@@ -3,7 +3,8 @@ import * as Crypto from 'expo-crypto';
 import { AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
-import type { InvoiceParsed } from '@home/shared';
+import type { InvoiceParsed, PlanEventLike } from '@home/shared';
+import { addDays as addDaysIso, validatePlan } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
 /**
@@ -373,6 +374,80 @@ export const mutations = {
       if (l.remember && l.itemId) ops.push(create('productAlias', aliasId(input.invoice.sellerId, l.name), { sellerId: input.invoice.sellerId, name: l.name, itemId: l.itemId, unit: l.unit, perUnit: l.perUnit, operationId: m.operationId }));
     }
     return { label: `登錄發票 ${input.invoice.number}`, ops, operationId: m.operationId };
+  },
+
+  // ── 家庭計劃 ──
+  savePlan(existing: PlanEventLike | null, fields: Omit<PlanEventLike, 'id'>): Mutation | string {
+    const err = validatePlan(fields);
+    if (err) return err;
+    const f = { ...fields, title: fields.title.trim(), endDate: fields.endDate && fields.endDate !== fields.startDate ? fields.endDate : null, startTime: fields.allDay ? null : fields.startTime };
+    if (existing) return { label: '更新計劃', ops: [patch('planEvent', existing.id, f)] };
+    const id = uuid();
+    return { label: `新增「${f.title}」`, ops: [create('planEvent', id, f)], ids: { id } };
+  },
+  /** 刪除整個項目（含所有重複） */
+  deletePlan(id: string): Mutation {
+    return { label: '刪除計劃', ops: [del('planEvent', id)] };
+  },
+  restorePlan(id: string): Mutation {
+    return { label: '復原計劃', ops: [restore('planEvent', id)] };
+  },
+  /** 只刪這一次（重複項） */
+  skipOccurrence(eventId: string, date: string): Mutation {
+    return { label: '刪除這一次', ops: [create('planException', `${eventId}:${date}`, { eventId, date })] };
+  },
+  unskipOccurrence(eventId: string, date: string): Mutation {
+    return { label: '復原這一次', ops: [del('planException', `${eventId}:${date}`)] };
+  },
+  /** 完成待辦的某一次（重複待辦逐次完成，下一次自動出現） */
+  completeTodo(eventId: string, date: string, memberId: string | null): Mutation {
+    return { label: '完成待辦', ops: [create('planCompletion', `${eventId}:${date}`, { eventId, date, completedBy: memberId })] };
+  },
+  uncompleteTodo(eventId: string, date: string): Mutation {
+    return { label: '取消完成', ops: [del('planCompletion', `${eventId}:${date}`)] };
+  },
+  /** 延到明天：不重複的改日期；重複的跳過這次並新增明天的一次性待辦 */
+  postponeTodo(e: PlanEventLike, occurrence: string, today: string): Mutation {
+    const tomorrow = addDaysIso(occurrence < today ? today : occurrence, 1);
+    if (e.repeat === 'None') return { label: '延到明天', ops: [patch('planEvent', e.id, { startDate: tomorrow })] };
+    return {
+      label: '延到明天',
+      ops: [
+        create('planException', `${e.id}:${occurrence}`, { eventId: e.id, date: occurrence }),
+        create('planEvent', uuid(), { kind: 'Todo', title: e.title, startDate: tomorrow, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: e.remind, assignees: e.assignees }),
+      ],
+    };
+  },
+  saveGoal(existing: { id: string } | null, fields: { name: string; targetAmount: number; targetDate: string; color: string; startDate: string }): Mutation | string {
+    if (!fields.name.trim()) return '請輸入目標名稱';
+    if (!(fields.targetAmount > 0)) return '目標金額需大於 0';
+    if (fields.targetDate <= fields.startDate) return '目標日需晚於今天';
+    if (existing) return { label: '更新目標', ops: [patch('savingsGoal', existing.id, { ...fields, name: fields.name.trim() })] };
+    const id = uuid();
+    return { label: `新增目標「${fields.name.trim()}」`, ops: [create('savingsGoal', id, { ...fields, name: fields.name.trim() })], ids: { id } };
+  },
+  deleteGoal(id: string): Mutation {
+    return { label: '刪除目標', ops: [del('savingsGoal', id)] };
+  },
+  restoreGoal(id: string): Mutation {
+    return { label: '復原目標', ops: [restore('savingsGoal', id)] };
+  },
+  /** 存入：寫入家計簿「儲蓄」轉帳（不計支出） */
+  deposit(goal: { id: string; name: string }, amount: number, date: string, memberId: string | null): Mutation | string {
+    if (!(amount > 0)) return '金額需大於 0';
+    const id = uuid();
+    const entryId = uuid();
+    return {
+      label: `存入「${goal.name}」`,
+      ops: [
+        create('savingsDeposit', id, { goalId: goal.id, amount, date, userId: memberId, ledgerEntryId: entryId }),
+        entryOp(entryId, { type: 'Transfer', amount, date, category: 'savings', paymentMethod: 'Bank', note: `存入「${goal.name}」`, source: 'Manual', sourceRefId: id }, null, undefined, null),
+      ],
+      ids: { id, entryId },
+    };
+  },
+  undoDeposit(depositId: string, entryId: string): Mutation {
+    return { label: '取消存入', ops: [del('savingsDeposit', depositId), del('ledgerEntry', entryId)] };
   },
 
   // ── 家計簿 ──
