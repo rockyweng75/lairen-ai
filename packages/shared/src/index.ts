@@ -3,3 +3,8 @@ export * from './invitation';
 export * from './membership';
 export * from './schemas';
 export * from './dto';
+export * from './locations';
+export * from './stock';
+export * from './assets';
+export * from './templates';
+export * from './inventorySchemas';

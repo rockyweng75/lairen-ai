@@ -1,8 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gt } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { SyncResponse } from '@home/shared';
 import { DB, Db } from '../db/db.module';
-import { householdModules, households, invitations, memberships, users } from '../db/schema';
+import {
+  assetDocuments, assetEvents, assets, batches, householdModules, households, invitations, items, locations, maintenanceSchedules, memberships,
+  stockTransactions, users,
+} from '../db/schema';
 import { badRequest } from '../common/problem';
 import { HouseholdContextService } from '../households/household-context.service';
 
@@ -37,6 +41,25 @@ export class SyncService {
     ]);
 
     const iso = (d: Date) => d.toISOString();
+    const scoped = (t: { householdId: AnyPgColumn; updatedAt: AnyPgColumn }) => and(eq(t.householdId, hid), gt(t.updatedAt, from));
+    // 倉管資料：原樣同步（用戶端以異動加總計算庫存，離線也能顯示）
+    const strip = <R extends { householdId: string; createdAt: Date; updatedAt: Date }>(r: R) => {
+      const { householdId: _h, ...rest } = r;
+      return { ...rest, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) };
+    };
+    const [locs, its, bats, txs, ass, evs, scheds, docs] = await Promise.all([
+      this.db.select().from(locations).where(scoped(locations)),
+      this.db.select().from(items).where(scoped(items)),
+      this.db.select().from(batches).where(scoped(batches)),
+      this.db.select().from(stockTransactions).where(scoped(stockTransactions)),
+      this.db.select().from(assets).where(scoped(assets)),
+      this.db.select().from(assetEvents).where(scoped(assetEvents)),
+      this.db.select().from(maintenanceSchedules).where(scoped(maintenanceSchedules)),
+      this.db
+        .select({ id: assetDocuments.id, assetId: assetDocuments.assetId, type: assetDocuments.type, takenAt: assetDocuments.takenAt, isDeleted: assetDocuments.isDeleted, updatedAt: assetDocuments.updatedAt })
+        .from(assetDocuments)
+        .where(and(eq(assetDocuments.householdId, hid), gt(assetDocuments.updatedAt, from))),
+    ]);
     return {
       cursor: new Date(Math.max(from.getTime(), startedAt - CURSOR_OVERLAP_MS)).toISOString(),
       changes: {
@@ -47,6 +70,14 @@ export class SyncService {
         module: mods.map((r) => ({
           id: r.id, key: r.moduleKey, isEnabled: r.isEnabled, sortOrder: r.sortOrder, updatedAt: iso(r.updatedAt), isDeleted: r.isDeleted,
         })),
+        location: locs.map(strip),
+        item: its.map(strip),
+        batch: bats.map(strip),
+        transaction: txs.map(strip),
+        asset: ass.map(strip),
+        assetEvent: evs.map(strip),
+        schedule: scheds.map(strip),
+        document: docs.map((d) => ({ ...d, takenAt: iso(d.takenAt), updatedAt: iso(d.updatedAt) })),
         invitation: invs.map((r) => ({
           id: r.id, code: r.code, role: r.role, expiresAt: iso(r.expiresAt), usedAt: r.usedAt && iso(r.usedAt),
           revokedAt: r.revokedAt && iso(r.revokedAt), updatedAt: iso(r.updatedAt), isDeleted: r.isDeleted,

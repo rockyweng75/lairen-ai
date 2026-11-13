@@ -45,6 +45,8 @@ export interface ProblemDetails {
   status: number;
   detail?: string;
   errors?: Record<string, string[]>;
+  /** 409 衝突時的伺服器版本 */
+  server?: unknown;
 }
 
 export function zodToFieldErrors(error: z.ZodError): Record<string, string[]> {
