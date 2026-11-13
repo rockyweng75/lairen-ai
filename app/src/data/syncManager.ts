@@ -1,12 +1,29 @@
-import { relayTransport, relayWsUrl, syncOnce, type Op, type SyncConfig, type SyncResult, type Transport } from '@home/shared';
+import { localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { persist } from './persist';
 
 /** 每個家庭在這台裝置上的祕密：金鑰與同步方式（不進變更紀錄） */
 export interface HouseholdSecret {
+  /** 目前的家庭金鑰與版本 */
   key: string;
+  epoch: number;
+  /** 所有版本的金鑰（解開換金鑰前的舊批次） */
+  keys: Record<number, string>;
   sync: SyncConfig | null;
 }
+
+/** 舊格式（沒有版本）補齊 */
+export function normalizeSecret(s: (Partial<HouseholdSecret> & { key: string; sync: SyncConfig | null }) | null): HouseholdSecret | null {
+  if (!s) return null;
+  const epoch = s.epoch ?? 1;
+  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync };
+}
+
+export interface SnapshotStore {
+  vector: Record<string, number>;
+  data: Materialized;
+}
+export const snapshotKey = (hid: string) => `snapshot.${hid}`;
 
 export const secretKey = (hid: string) => `household.${hid}`;
 export const random = (n: number) => Crypto.getRandomBytes(n);
@@ -34,12 +51,28 @@ export async function runSync(opts: {
   localOps: () => Promise<Op[]>;
   receive: (ops: Op[]) => Promise<number>;
   photoHashes: () => string[];
+  /** 目前畫面資料（產生快照用） */
+  materialized: () => Materialized;
+  /** 載入快照：取代本機資料基底 */
+  loadSnapshot: (snap: SnapshotStore) => Promise<void>;
 }): Promise<SyncResult> {
   const transport = opts.secret.sync ? transportFor(opts.hid, opts.secret.sync) : null;
   if (!transport) return { pulled: 0, pushed: 0, photosUp: 0, photosDown: 0 };
   return syncOnce({
-    transport, key: opts.secret.key, device: opts.device, random,
+    transport, key: opts.secret.key, epoch: opts.secret.epoch, keys: opts.secret.keys, device: opts.device, random,
     localOps: opts.localOps, receive: opts.receive,
+    snapshot: {
+      base: async () => (await persist.read<SnapshotStore>(snapshotKey(opts.hid)))?.vector ?? null,
+      load: async (vector, data) => {
+        const snap = { vector, data: data as Materialized };
+        await persist.write(snapshotKey(opts.hid), snap);
+        await opts.loadSnapshot(snap);
+      },
+      build: async () => {
+        const base = (await persist.read<SnapshotStore>(snapshotKey(opts.hid)))?.vector ?? {};
+        return { vector: localVector(await opts.localOps(), base), data: opts.materialized() };
+      },
+    },
     photos: {
       referenced: async () => opts.photoHashes(),
       readLocal: async (h) => {

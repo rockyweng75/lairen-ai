@@ -1,4 +1,4 @@
-import type { Envelope, Transport } from './engine';
+import type { Envelope, SnapshotEnvelope, Transport } from './engine';
 
 /**
  * 管道 B：家裡自架的同步中繼。中繼只存加密批次與照片，不理解內容。
@@ -46,6 +46,16 @@ export function relayTransport(cfg: { url: string; token: string; householdId: s
       const r = await call(`/photos/${hash}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: sealed as unknown as BodyInit });
       if (!r.ok) throw new RelayError('照片上傳失敗', r.status);
     },
+    async getSnapshot() {
+      const r = await call('/snapshot');
+      if (r.status === 404) return null;
+      if (!r.ok) throw new RelayError('同步伺服器錯誤', r.status);
+      return (await r.json()) as SnapshotEnvelope;
+    },
+    async putSnapshot(s) {
+      const r = await call('/snapshot', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
+      if (!r.ok && r.status !== 409) throw new RelayError('快照上傳失敗', r.status);
+    },
     async getPhoto(hash) {
       const r = await call(`/photos/${hash}`);
       if (r.status === 404) return null;
@@ -53,6 +63,21 @@ export function relayTransport(cfg: { url: string; token: string; householdId: s
       return new Uint8Array(await r.arrayBuffer());
     },
   };
+}
+
+/** 換權杖（移除成員時）：舊權杖之後只能讀取，30 天後失效 */
+export async function rotateRelayToken(cfg: { url: string; token: string; householdId: string }, newToken: string, f: typeof fetch = fetch) {
+  let res: Response;
+  try {
+    res = await f(`${cfg.url.replace(/\/+$/, '')}/h/${encodeURIComponent(cfg.householdId)}/rotate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.token}` },
+      body: JSON.stringify({ token: newToken }),
+    });
+  } catch {
+    throw new RelayError('連不上同步伺服器', 0);
+  }
+  if (!res.ok) throw new RelayError(res.status === 401 || res.status === 403 ? '沒有權限更換權杖' : '更換權杖失敗', res.status);
 }
 
 /** 第一次設定：在中繼登記家庭（自架伺服器可設定管理密碼） */

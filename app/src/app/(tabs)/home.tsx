@@ -2,7 +2,7 @@ import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatQuantity, DOCUMENT_L
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Badge, BottomSheet, Button, Card, DateField, EmptyState, isIsoDate, Screen, Section, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Card, DateField, EmptyState, isIsoDate, Notice, Screen, Section, SyncStatus, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { homeSummary } from '../../data/inventory';
 import { mutations } from '../../data/mutations';
@@ -46,6 +46,7 @@ export default function Home() {
 
   return (
     <Screen title={household?.name ?? ''} subtitle="居家倉管" headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}>
+      {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {showTasks ? (
         <Card testID="onboarding-card">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>

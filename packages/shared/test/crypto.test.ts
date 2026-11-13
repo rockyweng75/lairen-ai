@@ -37,3 +37,17 @@ describe('版本向量', () => {
     expect(localVector([op('A', 1), op('A', 2), op('A', 4), op('B', 2)])).toEqual({ A: 2, B: 0 });
   });
 });
+
+import { generateDeviceKeyPair, unwrapGrant, wrapGrant } from '../src';
+
+describe('換金鑰：包裝給裝置', () => {
+  it('只有收件裝置解得開；被移除的人解不開', () => {
+    const admin = generateDeviceKeyPair();
+    const mom = generateDeviceKeyPair();
+    const removed = generateDeviceKeyPair();
+    const grant = { epoch: 2, key: generateKey(), sync: { kind: 'relay' as const, url: 'http://x', token: 'new-token-xxxxxxxxxx' } };
+    const w = wrapGrant(admin.privateKey, mom.publicKey, grant);
+    expect(unwrapGrant(mom.privateKey, admin.publicKey, w)).toEqual(grant);
+    expect(() => unwrapGrant(removed.privateKey, admin.publicKey, w)).toThrow();
+  });
+});

@@ -25,11 +25,11 @@ const VERB: Record<TxType, string> = { In: '入庫', Use: '用掉', Discard: '�
 
 export const mutations = {
   // ── 家庭 ──
-  createHousehold(input: { name: string; memberId: string; displayName: string; modules: ModuleKey[]; spaces: string[]; items: string[] }): Mutation & { householdId: string } {
+  createHousehold(input: { name: string; memberId: string; displayName: string; modules: ModuleKey[]; spaces: string[]; items: string[]; devices: Record<string, string> }): Mutation & { householdId: string } {
     const householdId = uuid();
     const ops: OpDraft[] = [
       create('household', householdId, { name: input.name.trim() }),
-      create('member', input.memberId, { displayName: input.displayName.trim(), role: 'Admin' }),
+      create('member', input.memberId, { displayName: input.displayName.trim(), role: 'Admin', devices: input.devices }),
       create('onboarding', input.memberId, { done: ['household'], hidden: false }),
     ];
     for (const m of MODULE_REGISTRY) {
@@ -242,10 +242,10 @@ export const mutations = {
   },
 
   // ── 成員 ──
-  joinMember(memberId: string, displayName: string): Mutation {
+  joinMember(memberId: string, displayName: string, devices: Record<string, string>): Mutation {
     return {
       label: '加入家庭',
-      ops: [create('member', memberId, { displayName: displayName.trim(), role: 'Member' }), create('onboarding', memberId, { done: ['household', 'spaces', 'invite'], hidden: false })],
+      ops: [create('member', memberId, { displayName: displayName.trim(), role: 'Member', devices }), create('onboarding', memberId, { done: ['household', 'spaces', 'invite'], hidden: false })],
     };
   },
   updateMember(id: string, fields: { displayName?: string; role?: 'Admin' | 'Member' }): Mutation {
@@ -253,6 +253,14 @@ export const mutations = {
   },
   removeMember(id: string): Mutation {
     return { label: '移除成員', ops: [del('member', id)] };
+  },
+  /** 發布這台裝置的公鑰（換金鑰時用來包裝新金鑰） */
+  publishDevice(memberId: string, devices: Record<string, string>): Mutation {
+    return { label: '登記裝置', ops: [patch('member', memberId, { devices })] };
+  },
+  /** 換金鑰：把新金鑰分別包裝給每台裝置（用舊金鑰加密傳送，被移除的人沒有私鑰解不開） */
+  keyGrants(grants: Array<{ epoch: number; recipient: string; from: string; wrapped: string }>): Mutation {
+    return { label: '更換家庭金鑰', ops: grants.map((g) => create('keyring', `${g.epoch}:${g.recipient}`, g)) };
   },
   restoreMember(id: string): Mutation {
     return { label: '復原成員', ops: [restore('member', id)] };

@@ -14,7 +14,8 @@ interface ModuleRow { id: string; key: string; isEnabled: boolean }
 export default function Family() {
   const t = useTheme();
   const toast = useToast();
-  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode } = useSession();
+  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember } = useSession();
+  const [confirmRemove, setConfirmRemove] = useState<MemberRow | null>(null);
   const [relaySheet, setRelaySheet] = useState(false);
   const [relayUrl, setRelayUrl] = useState('http://');
   const [relaySecret, setRelaySecret] = useState('');
@@ -41,16 +42,25 @@ export default function Family() {
     mutate(mutations.updateMember(m.id, { role }));
     toast.show({ aboveNav: true, message: `已將 ${m.displayName} 設為${role === 'Admin' ? '管理者' : '成員'}` });
   };
-  const remove = (m: MemberRow) => {
-    const reason = checkAdminRetention(asMembers, { kind: 'remove', userId: m.id });
-    if (reason) return setError(reason);
-    mutate(mutations.removeMember(m.id));
-    toast.show({ aboveNav: true, message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
+  const remove = async (m: MemberRow) => {
+    setError(null);
+    try {
+      const r = await removeMember(m.id);
+      if (r.rotated) {
+        toast.show({ aboveNav: true, message: `已移除 ${m.displayName}，並更換家庭金鑰` });
+        if (r.missingDevices.length) setError(`${r.missingDevices.join('、')} 的裝置尚未登記，請他們重新加入。`);
+      } else {
+        toast.show({ aboveNav: true, message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '移除失敗');
+    }
   };
   const leaveReason = me ? checkAdminRetention(asMembers, { kind: 'leave', userId: me.id }) : null;
 
   return (
     <Screen title={household?.name ?? ''} subtitle={`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`} headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}>
+      {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {error ? <Notice text={error} /> : null}
 
       <Section title={`家庭成員・${members.length} 人`}>
@@ -77,7 +87,7 @@ export default function Family() {
               );
             }
             return (
-              <SwipeRow key={m.id} id={m.id} testID={`member-${m.displayName}`} actions={[{ label: m.role === 'Admin' ? '設為成員' : '設為管理者', icon: '★', onPress: () => changeRole(m) }, { label: '移除', icon: '✕', onPress: () => remove(m) }]}>
+              <SwipeRow key={m.id} id={m.id} testID={`member-${m.displayName}`} actions={[{ label: m.role === 'Admin' ? '設為成員' : '設為管理者', icon: '★', onPress: () => changeRole(m) }, { label: '移除', icon: '✕', onPress: () => (secret?.sync ? setConfirmRemove(m) : remove(m)) }]}>
                 {body}
               </SwipeRow>
             );
@@ -185,6 +195,15 @@ export default function Family() {
         <Button label="改用文字傳送" variant="outline" size="md" onPress={() => inviteCode && Share.share({ message: inviteCode }).catch(() => {})} />
         <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="invite-text">{inviteCode}</Text>
       </BottomSheet>
+
+      <ConfirmDialog
+        visible={!!confirmRemove}
+        title={`移除「${confirmRemove?.displayName ?? ''}」？`}
+        message="會同時更換家庭金鑰與同步權杖：對方之後讀不到新資料，也不能再寫入。對方手機上既有的資料無法收回。這個動作不能復原，需要的話請重新邀請。"
+        confirmLabel="移除並更換金鑰"
+        onConfirm={() => { const m = confirmRemove!; setConfirmRemove(null); remove(m); }}
+        onCancel={() => setConfirmRemove(null)}
+      />
 
       <ConfirmDialog
         visible={confirmStop}

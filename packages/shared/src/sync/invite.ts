@@ -13,6 +13,9 @@ export interface InvitePayload {
   householdId: string;
   name: string;
   key: string;
+  /** 目前金鑰版本與所有舊金鑰（換過金鑰的家庭，新成員才讀得到舊資料） */
+  epoch?: number;
+  keys?: Record<number, string>;
   sync: SyncConfig | null;
 }
 
