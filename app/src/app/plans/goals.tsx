@@ -21,6 +21,7 @@ export default function PlanGoals() {
   const [form, setForm] = useState<{ editing: GoalView | null; name: string; amount: string; date: string; color: string } | null>(null);
   const [error, setError] = useState<string>();
   const [depositFor, setDepositFor] = useState<GoalView | null>(null);
+  const [depositOpen, setDepositOpen] = useState(false);
   const [amount, setAmount] = useState('');
 
   const save = () => {
@@ -38,7 +39,7 @@ export default function PlanGoals() {
     if (typeof m === 'string') return setError(m);
     mutate(m);
     toast.show({ message: `已存入「${depositFor.name}」${formatNtd(Number(amount))}（家計簿記為轉帳）`, onUndo: async () => mutate(mutations.undoDeposit(m.ids!.id, m.ids!.entryId)) });
-    setDepositFor(null);
+    setDepositOpen(false);
   };
 
   return (
@@ -51,7 +52,7 @@ export default function PlanGoals() {
           {goals.map((g) => {
             const color = t.c[g.color as keyof typeof t.c] as string ?? t.accent;
             return (
-              <SwipeRow key={g.id} id={g.id} testID={`goal-${g.name}`} onPress={() => { setAmount(g.status.monthly ? String(g.status.monthly) : ''); setError(undefined); setDepositFor(g); }} actions={[
+              <SwipeRow key={g.id} id={g.id} testID={`goal-${g.name}`} onPress={() => { setAmount(g.status.monthly ? String(g.status.monthly) : ''); setError(undefined); setDepositFor(g); setDepositOpen(true); }} actions={[
                 { label: '編輯', icon: '✎', onPress: () => setForm({ editing: g, name: g.name, amount: String(g.targetAmount), date: g.targetDate, color: g.color }) },
                 { label: '刪除', icon: '🗑', onPress: () => { mutate(mutations.deleteGoal(g.id)); toast.show({ message: `已刪除「${g.name}」，已存金額轉為未分配`, onUndo: async () => mutate(mutations.restoreGoal(g.id)) }); } },
               ]}>
@@ -88,7 +89,7 @@ export default function PlanGoals() {
         ) : null}
       </BottomSheet>
 
-      <BottomSheet visible={!!depositFor} onClose={() => setDepositFor(null)} title={`存入「${depositFor?.name ?? ''}」`} testID="deposit-sheet" footer={<Button label="存入" block onPress={doDeposit} testID="deposit-save" />}>
+      <BottomSheet visible={depositOpen} onClose={() => setDepositOpen(false)} title={`存入「${depositFor?.name ?? ''}」`} testID="deposit-sheet" footer={<Button label="存入" block onPress={doDeposit} testID="deposit-save" />}>
         <FormField label="金額" value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="NT$" error={error} testID="deposit-amount" />
         {depositFor && !depositFor.status.done ? <Text style={[t.type.caption, { color: t.c.muted }]}>建議每月 {formatNtd(depositFor.status.monthly)}，還剩 {depositFor.status.monthsLeft} 個月</Text> : null}
       </BottomSheet>

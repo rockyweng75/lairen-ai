@@ -122,12 +122,14 @@ export default function VehicleStats() {
           <Card style={{ gap: t.space[3] }}>
             {recent.length ? (
               <>
-                <View style={{ height: 110, flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
-                  {eff.average ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: `${(eff.average / effMax) * 85}%`, borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.c.muted }} /> : null}
+                <View style={{ height: 120, flexDirection: 'row', gap: t.space[2], marginTop: t.space[2] }}>
+                  {eff.average ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: `${(eff.average / effMax) * 75}%`, borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.c.muted }} /> : null}
                   {recent.map((p, i) => (
-                    <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }} accessibilityLabel={`${p.date} ${p.value} ${unit.eff}`}>
-                      <Text style={[t.type.micro, { color: p.low ? t.c.danger : t.c.ink2 }]}>{p.value}</Text>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.low ? t.c.danger : t.accent, marginBottom: `${(p.value / effMax) * 85 - 10}%` }} />
+                    <View key={i} style={{ flex: 1, height: '100%' }} accessibilityLabel={`${p.date} ${p.value} ${unit.eff}`}>
+                      <View style={{ position: 'absolute', left: 0, right: 0, bottom: `${(p.value / effMax) * 75}%`, alignItems: 'center', transform: [{ translateY: 5 }] }}>
+                        <Text style={[t.type.micro, { color: p.low ? t.c.danger : t.c.ink2 }]}>{p.value}</Text>
+                        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.low ? t.c.danger : t.accent }} />
+                      </View>
                     </View>
                   ))}
                 </View>
