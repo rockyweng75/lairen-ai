@@ -1,9 +1,11 @@
 import { conversionPreview, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, toBase, validateConversions, type DocumentType } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, Notice, SegmentedControl } from '../components';
-import { ItemRow, mutations } from '../data/inventory';
-import { PickedPhoto, pickPhoto, uploadDocument } from '../data/files';
+import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl } from '../components';
+import { ItemRow } from '../data/inventory';
+import { mutations } from '../data/mutations';
+import { PickedPhoto, pickPhoto } from '../data/pickPhoto';
+import { savePhoto } from '../data/photos';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { LocationPicker } from './LocationPicker';
@@ -14,7 +16,7 @@ interface ConvDraft { unitName: string; factor: string }
 /** 新增／編輯物品面板；類型建立後不可更改 */
 export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boolean; onClose: () => void; editing?: ItemRow | null; onSaved: (msg: string) => void }) {
   const t = useTheme();
-  const { sync, mutate, offline } = useSession();
+  const { mutate } = useSession();
   const [kind, setKind] = useState<Kind>('Consumable');
   const [name, setName] = useState('');
   const [baseUnit, setBaseUnit] = useState('個');
@@ -106,21 +108,19 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
     const m = mutations.createAsset({ name: name.trim(), tags: tagList, locationId, serialNumber: serial.trim() || null, purchaseDate: purchaseDate || null, warrantyUntil: warranty || null });
     mutate(m);
     const picked = Object.entries(photos) as Array<[DocumentType, PickedPhoto]>;
-    if (!picked.length) {
-      onSaved(`已新增「${name.trim()}」`);
-      return onClose();
-    }
-    // 設備建立（待送佇列送出）後才能上傳照片
     setBusy(true);
-    let left = picked;
-    for (let attempt = 0; attempt < 10 && left.length; attempt++) {
-      await new Promise((r) => setTimeout(r, attempt === 0 ? 300 : 800));
-      const failed: typeof picked = [];
-      for (const [type, p] of left) await uploadDocument(m.assetId, type, p).catch(() => failed.push([type, p]));
-      left = failed;
+    let saved = 0;
+    for (const [type, p] of picked) {
+      try {
+        const ph = await savePhoto(p.uri);
+        mutate(mutations.addDocument(m.assetId, { type, photo: ph.hash, mimeType: ph.mimeType }));
+        saved += 1;
+      } catch {
+        /* 單張失敗不影響其他 */
+      }
     }
     setBusy(false);
-    onSaved(left.length ? `已新增「${name.trim()}」，${left.length} 張照片未上傳，請連線後在設備頁補拍` : `已新增「${name.trim()}」・憑證 ${picked.length}/3`);
+    onSaved(picked.length ? `已新增「${name.trim()}」・憑證 ${saved}/3` : `已新增「${name.trim()}」`);
     onClose();
   };
 
@@ -208,10 +208,9 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
           <DateField label="購買日期" value={purchaseDate} onChange={setPurchaseDate} error={errors.purchaseDate} quick={false} testID="asset-purchase" />
           <DateField label="保固到期" value={warranty} onChange={setWarranty} error={errors.warranty} hint="到期前 30 天會提醒" testID="asset-warranty" />
           <Text style={[t.type.label, { color: t.c.ink2 }]}>保固憑證・{Object.keys(photos).length}/3</Text>
-          {offline ? <Notice tone="info" text="目前離線，照片需連線後才能上傳；可先新增設備，之後在設備頁補拍。" /> : null}
           <View style={{ flexDirection: 'row', gap: t.space[2] }}>
             {REQUIRED_DOCUMENTS.map((d) => (
-              <PhotoSlot key={d} label={DOCUMENT_LABEL[d]} photo={photos[d]} disabled={offline} onPick={async () => {
+              <PhotoSlot key={d} label={DOCUMENT_LABEL[d]} photo={photos[d]} testID={`new-doc-${d}`} onPick={async () => {
                 const p = await pickPhoto('camera');
                 if (p) setPhotos((x) => ({ ...x, [d]: p }));
               }} />

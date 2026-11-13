@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "app",
-    "slug": "app",
+    "name": "居家倉管",
+    "slug": "home-inventory",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,7 +23,6 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store",
       "expo-sqlite"
     ]
   }

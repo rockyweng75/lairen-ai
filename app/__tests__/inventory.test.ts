@@ -1,60 +1,135 @@
-import { homeSummary, itemViews, batchViews, mutations, locationItemCounts, ItemRow } from '../src/data/inventory';
-import { applySync, dropOptimistic, emptySync, SyncState } from '../src/data/sync';
+import { applyOp, emptyMaterialized, HlcClock, type Materialized } from '@home/shared';
+import { batchViews, homeSummary, itemViews, ItemRow, locationItemCounts, locationNodes } from '../src/data/inventory';
+import { mutations, type Mutation } from '../src/data/mutations';
+import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
   return { randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
 });
 
-const createAndApply = (s: SyncState, m: ReturnType<typeof mutations.createConsumable>) => m.apply!(s);
+/** 模擬一台裝置：把 Mutation 轉成 Op 並套用 */
+function device(name: string, m: Materialized = emptyMaterialized()) {
+  let seq = 0;
+  let t = 1_700_000_000_000;
+  const clock = new HlcClock(name, undefined, () => (t += 10));
+  const ops: ReturnType<typeof toOps> = [];
+  function toOps(mu: Mutation) {
+    return mu.ops.map((d, i) => ({ ...d, id: `${name}-${seq + 1}-${i}`, device: name, seq: ++seq, hlc: clock.tick(), author: `member-${name}` }));
+  }
+  return {
+    m,
+    get s(): SyncState {
+      return { entities: m.entities };
+    },
+    run(mu: Mutation | string) {
+      if (typeof mu === 'string') throw new Error(mu);
+      const o = toOps(mu);
+      o.forEach((x) => applyOp(m, x));
+      ops.push(...o);
+      return mu;
+    },
+    receive(others: typeof ops) {
+      others.forEach((x) => {
+        applyOp(m, x);
+        clock.receive(x.hlc);
+      });
+    },
+    ops,
+  };
+}
 
-describe('離線寫入（樂觀更新）', () => {
-  it('新增耗材含初始庫存：本機立即算出庫存，送出後移除本機版本', () => {
-    const m = mutations.createConsumable({
-      name: '衛生紙', baseUnit: '包', conversions: [{ unitName: '串', factorToBase: 12 }], safetyStock: 24, trackExpiry: true,
-      defaultLocationId: null, tags: [], initial: { quantity: 1, unit: '串', expiryDate: null, locationId: null },
-    });
-    const s = createAndApply(emptySync, m);
-    const [item] = itemViews(s);
-    expect(item).toMatchObject({ name: '衛生紙', stock: 12, low: true, pending: true });
-    // 效期待補
-    expect(homeSummary(s).expiryMissing).toHaveLength(1);
-    const after = dropOptimistic(s, m.id);
-    expect(itemViews(after)).toHaveLength(0);
+describe('本機寫入', () => {
+  it('建立家庭：成員、模組、空間與範本物品', () => {
+    const a = device('A');
+    a.run(mutations.createHousehold({ name: '翁家', memberId: 'member-A', displayName: '爸爸', modules: ['ledger'], spaces: ['廚房', '儲藏室'], items: ['tissue', 'rice'] }));
+    expect(Object.values(a.s.entities.household)[0]).toMatchObject({ name: '翁家' });
+    expect(a.s.entities.member['member-A']).toMatchObject({ role: 'Admin', displayName: '爸爸' });
+    expect(Object.values(a.s.entities.module).filter((x) => x.isEnabled).map((x) => x.key).sort()).toEqual(['inventory', 'ledger']);
+    const items = itemViews(a.s);
+    expect(items.map((i) => i.name).sort()).toEqual(['白米', '衛生紙']);
+    expect(items.find((i) => i.name === '白米')).toMatchObject({ trackExpiry: true, stock: 0 });
   });
 
-  it('用掉依 FEFO 在本機先扣；庫存不足回傳訊息', () => {
-    const create = mutations.createConsumable({ name: '鮮奶', baseUnit: '瓶', conversions: [], safetyStock: null, trackExpiry: true, defaultLocationId: null, tags: [], initial: { quantity: 2, unit: '瓶', expiryDate: '2026-12-01', locationId: null } });
-    let s = create.apply!(emptySync);
-    const item = itemViews(s)[0] as ItemRow;
-    const inM = mutations.transaction(s, item, { type: 'In', quantity: 3, unit: '瓶', expiryDate: '2026-11-20' });
-    if (typeof inM === 'string') throw new Error(inM);
-    s = inM.apply!(s);
-    const use = mutations.transaction(s, item, { type: 'Use', quantity: 4, unit: '瓶' });
-    if (typeof use === 'string') throw new Error(use);
-    s = use.apply!(s);
-    const batches = batchViews(s, item.id);
-    expect(batches.map((b) => [b.expiryDate, b.remaining])).toEqual([['2026-12-01', 1]]);
-    expect(mutations.transaction(s, item, { type: 'Use', quantity: 5, unit: '瓶' })).toBe('庫存不足，目前只有 1 瓶');
-    expect(mutations.transaction(s, item, { type: 'Use', quantity: 1, unit: '箱' })).toBe('沒有「箱」這個單位');
+  it('新增耗材含初始庫存、效期待補；FEFO 用掉；庫存不足與單位錯誤', () => {
+    const a = device('A');
+    a.run(mutations.createConsumable({ name: '鮮奶', baseUnit: '瓶', conversions: [{ unitName: '箱', factorToBase: 6 }], safetyStock: 4, trackExpiry: true, defaultLocationId: null, tags: [], initial: { quantity: 1, unit: '箱', expiryDate: null, locationId: null } }));
+    const item = itemViews(a.s)[0] as ItemRow;
+    expect(itemViews(a.s)[0]).toMatchObject({ stock: 6 });
+    expect(homeSummary(a.s).expiryMissing).toHaveLength(1);
+    a.run(mutations.transaction(a.s, item, { type: 'In', quantity: 2, unit: '瓶', expiryDate: '2026-11-20' }));
+    a.run(mutations.transaction(a.s, item, { type: 'Use', quantity: 3, unit: '瓶' }));
+    expect(batchViews(a.s, item.id).map((b) => [b.expiryDate, b.remaining])).toEqual([[null, 5]]);
+    expect(mutations.transaction(a.s, item, { type: 'Use', quantity: 1, unit: '盒' })).toBe('沒有「盒」這個單位');
+    expect(mutations.transaction(a.s, item, { type: 'Use', quantity: 2, unit: '箱' })).toBe('庫存不足，目前只有 5 瓶');
   });
 
-  it('伺服器版本到達時覆蓋本機修改（保留原 updatedAt）', () => {
-    let s = applySync(emptySync, { cursor: 'c1', changes: { item: [{ id: 'i1', name: '舊名', trackingType: 'Consumable', baseUnit: '個', conversions: [], tags: [], updatedAt: '2026-11-13T01:00:00.000Z', isDeleted: false }] } });
-    const m = mutations.updateItem(itemViews(s)[0], { name: '本機改名' });
-    s = m.apply!(s);
-    expect(itemViews(s)[0].name).toBe('本機改名');
-    s = applySync(s, { cursor: 'c2', changes: { item: [{ id: 'i1', name: '伺服器名', trackingType: 'Consumable', baseUnit: '個', conversions: [], tags: [], updatedAt: '2026-11-13T02:00:00.000Z', isDeleted: false }] } });
-    expect(itemViews(s)[0].name).toBe('伺服器名');
+  it('復原異動：同一操作的所有紀錄一起撤銷', () => {
+    const a = device('A');
+    a.run(mutations.createConsumable({ name: '電池', baseUnit: '顆', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [], initial: { quantity: 2, unit: '顆', expiryDate: null, locationId: null } }));
+    const item = itemViews(a.s)[0] as ItemRow;
+    a.run(mutations.transaction(a.s, item, { type: 'In', quantity: 2, unit: '顆' }));
+    const use = a.run(mutations.transaction(a.s, item, { type: 'Use', quantity: 3, unit: '顆' })) as Mutation & { txId: string };
+    expect(itemViews(a.s)[0].stock).toBe(1);
+    a.run(mutations.undoTransaction(a.s, use.txId));
+    expect(itemViews(a.s)[0].stock).toBe(4);
   });
 
   it('刪除位置時物品跟著搬移', () => {
-    let s = mutations.createLocation({ name: '客廳', parentId: null }, 0).apply!(emptySync);
-    s = mutations.createLocation({ name: '廚房', parentId: null }, 1).apply!(s);
-    const [living, kitchen] = Object.values(s.entities.location);
-    s = mutations.createConsumable({ name: '電池', baseUnit: '顆', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: living.id, tags: [], initial: { quantity: 4, unit: '顆', expiryDate: null, locationId: living.id } }).apply!(s);
-    expect(locationItemCounts(s).get(living.id)).toBe(1);
-    s = mutations.deleteLocation(living.id, kitchen.id).apply!(s);
-    expect(locationItemCounts(s).get(kitchen.id)).toBe(1);
+    const a = device('A');
+    const living = a.run(mutations.createLocation({ name: '客廳', parentId: null }, 0)).ids!.id;
+    const kitchen = a.run(mutations.createLocation({ name: '廚房', parentId: null }, 1)).ids!.id;
+    a.run(mutations.createConsumable({ name: '電池', baseUnit: '顆', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: living, tags: [], initial: { quantity: 4, unit: '顆', expiryDate: null, locationId: living } }));
+    a.run(mutations.deleteLocation(a.s, living, kitchen));
+    expect(locationItemCounts(a.s).get(kitchen)).toBe(1);
+    expect(locationNodes(a.s).map((n) => n.name)).toEqual(['廚房']);
+  });
+});
+
+describe('兩台裝置合併', () => {
+  it('同時用掉造成負庫存 → 首頁提示庫存差異，補回後一致', () => {
+    const a = device('A');
+    a.run(mutations.createConsumable({ name: '衛生紙', baseUnit: '包', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [], initial: { quantity: 3, unit: '包', expiryDate: null, locationId: null } }));
+    const b = device('B');
+    b.receive(a.ops);
+    const itemA = itemViews(a.s)[0] as ItemRow;
+    const itemB = itemViews(b.s)[0] as ItemRow;
+    a.run(mutations.transaction(a.s, itemA, { type: 'Use', quantity: 2, unit: '包' }));
+    b.run(mutations.transaction(b.s, itemB, { type: 'Use', quantity: 2, unit: '包' }));
+    const aNew = a.ops.slice(-1);
+    a.receive(b.ops.slice(-1));
+    b.receive(aNew);
+    expect(itemViews(a.s)[0].stock).toBe(-1);
+    expect(itemViews(b.s)[0].stock).toBe(-1);
+    const issue = homeSummary(a.s).stockIssues[0];
+    expect(issue.shortage).toBe(1);
+    a.run(mutations.fixShortage(issue.batchId, issue.item, issue.shortage));
+    b.receive(a.ops.slice(-1));
+    expect(itemViews(b.s)[0].stock).toBe(0);
+    expect(homeSummary(b.s).stockIssues).toHaveLength(0);
+  });
+
+  it('同時改同一物品不同欄位：兩邊都保留；同時搬移造成循環 → 放回最上層並標記', () => {
+    const a = device('A');
+    const x = a.run(mutations.createLocation({ name: '客廳', parentId: null }, 0)).ids!.id;
+    const y = a.run(mutations.createLocation({ name: '櫃子', parentId: null }, 1)).ids!.id;
+    a.run(mutations.createConsumable({ name: '洗衣精', baseUnit: '瓶', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [], initial: undefined }));
+    const b = device('B');
+    b.receive(a.ops);
+    const item = itemViews(a.s)[0] as ItemRow;
+    const n = a.ops.length;
+    a.run(mutations.updateItem(item, { name: '洗衣精（大）' }));
+    b.run(mutations.updateItem(item, { safetyStock: 2 }));
+    a.run(mutations.updateLocation(x, { parentId: y }));
+    b.run(mutations.updateLocation(y, { parentId: x }));
+    const fromA = a.ops.slice(n);
+    a.receive(b.ops.slice(-2));
+    b.receive(fromA);
+    for (const d of [a, b]) {
+      expect(itemViews(d.s)[0]).toMatchObject({ name: '洗衣精（大）', safetyStock: 2 });
+      const nodes = locationNodes(d.s);
+      expect(nodes.filter((l) => l.conflict).length).toBeGreaterThan(0);
+    }
+    expect(JSON.stringify(locationNodes(a.s))).toBe(JSON.stringify(locationNodes(b.s)));
   });
 });

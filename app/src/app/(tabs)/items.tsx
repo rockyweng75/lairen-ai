@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
 import { Badge, ConfirmDialog, EmptyState, Fab, FormField, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { ItemSheet } from '../../features/ItemSheet';
-import { ItemView, itemViews, locationNodes, mutations } from '../../data/inventory';
+import { ItemView, itemViews, locationNodes } from '../../data/inventory';
+import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 
@@ -90,7 +91,6 @@ export default function Items() {
                     {i.missingDocs.length ? <Badge label={`憑證缺 ${i.missingDocs.length} 項`} tone="pending" /> : <Badge label="憑證齊全" tone="ok" />}
                   </View>
                 )}
-                {i.pending ? <Badge label="待送出" /> : null}
               </View>
             </SwipeRow>
           ))}
@@ -106,7 +106,10 @@ export default function Items() {
         alternative={{
           label: '改為丟棄並保留紀錄',
           onPress: () => {
-            if (confirm?.asset) mutate(mutations.assetEvent(confirm.asset.id, { type: 'Dispose', eventDate: today, description: '從物品清單丟棄' }));
+            if (confirm?.asset) {
+              const m = mutations.assetEvent(sync, confirm.asset, { type: 'Dispose', eventDate: today, description: '從物品清單丟棄' });
+              if (typeof m !== 'string') mutate(m);
+            }
             toast.show({ aboveNav: true, message: `已將「${confirm?.name}」標記為丟棄` });
             setConfirm(null);
           },

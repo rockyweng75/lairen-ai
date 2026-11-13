@@ -1,39 +1,40 @@
 import {
   ASSET_EVENT_LABEL, ASSET_STATUS_LABEL, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, locationPath, todayTaipei, warrantyState,
-  type AssetDetailDto, type AssetEventType, type DocumentDto, type DocumentType,
+  type AssetEventType, type DocumentType,
 } from '@home/shared';
-import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, DateField, EmptyState, FormField, isIsoDate, Notice, Section, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { PhotoSlot } from '../../features/ItemSheet';
-import { api, ApiError } from '../../data/api';
-import { pickPhoto, uploadDocument } from '../../data/files';
-import { AssetEventRow, itemViews, locationNodes, mutations, ScheduleRow } from '../../data/inventory';
+import { pickPhoto } from '../../data/pickPhoto';
+import { loadPhoto, savePhoto } from '../../data/photos';
+import { AssetEventRow, DocumentRow, itemViews, locationNodes, ScheduleRow } from '../../data/inventory';
+import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 
 const EVENT_CHOICES: AssetEventType[] = ['Maintenance', 'Repair', 'ConsumableReplace', 'Dispose', 'Sell'];
 
-/** 設備詳情：高頻「完成保養並記錄」置頂；憑證缺漏提示；照片走私有簽章 URL */
+/** 設備詳情：高頻「完成保養並記錄」置頂；憑證缺漏提示；照片存在本機 */
 export default function AssetDetail() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { sync, mutate, offline } = useSession();
+  const { sync, mutate } = useSession();
   const item = useMemo(() => itemViews(sync).find((i) => i.id === id), [sync, id]);
   const nodes = useMemo(() => locationNodes(sync), [sync]);
   const asset = item?.asset ?? null;
   const schedules = useMemo(() => (asset ? liveRows<ScheduleRow>(sync, 'schedule').filter((s) => s.assetId === asset.id).sort((a, b) => (a.nextDueAt < b.nextDueAt ? -1 : 1)) : []), [sync, asset]);
   const events = useMemo(() => (asset ? liveRows<AssetEventRow>(sync, 'assetEvent').filter((e) => e.assetId === asset.id).sort((a, b) => (a.eventDate === b.eventDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.eventDate < b.eventDate ? 1 : -1)) : []), [sync, asset]);
-  const [docs, setDocs] = useState<DocumentDto[]>([]);
+  const docs = useMemo(() => (asset ? liveRows<DocumentRow>(sync, 'document').filter((d) => d.assetId === asset.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)) : []), [sync, asset]);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [docError, setDocError] = useState<string>();
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
   const [eventSheet, setEventSheet] = useState<{ type: AssetEventType; scheduleId?: string } | null>(null);
   const [evDate, setEvDate] = useState(todayTaipei());
   const [evDesc, setEvDesc] = useState('');
@@ -46,20 +47,16 @@ export default function AssetDetail() {
   const [serial, setSerial] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const loadDocs = useCallback(async () => {
-    if (!item) return;
-    try {
-      const d = await api<AssetDetailDto>('GET', `/items/${item.id}/asset`);
-      setDocs(d.documents);
-      setDocError(undefined);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 0) setDocError('目前離線，連線後才能查看憑證照片');
-    }
-  }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => {
-    loadDocs();
-  }, [loadDocs, sync.cursor]);
+    let alive = true;
+    (async () => {
+      const entries = await Promise.all(docs.map(async (d) => [d.photo, await loadPhoto(d.photo)] as const));
+      if (alive) setPhotoUrls(Object.fromEntries(entries.filter(([, v]) => v)) as Record<string, string>);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [docs]);
 
   if (!item || !asset) {
     return (
@@ -78,26 +75,21 @@ export default function AssetDetail() {
   const takePhoto = async (type: DocumentType) => {
     const p = await pickPhoto('camera');
     if (!p) return;
-    setUploading(type);
+    setSaving(type);
     try {
-      await uploadDocument(asset.id, type, p);
-      toast.show({ message: `已上傳${DOCUMENT_LABEL[type]}` });
-      await loadDocs();
-    } catch (e) {
-      setDocError(e instanceof ApiError ? e.message : '上傳失敗');
+      const ph = await savePhoto(p.uri);
+      mutate(mutations.addDocument(asset.id, { type, photo: ph.hash, mimeType: ph.mimeType }));
+      toast.show({ message: `已存入${DOCUMENT_LABEL[type]}` });
+    } catch {
+      setDocError('照片儲存失敗，請再試一次');
     } finally {
-      setUploading(null);
+      setSaving(null);
     }
   };
 
-  const removeDoc = async (d: DocumentDto) => {
-    try {
-      await api('DELETE', `/documents/${d.id}`);
-      setDocs((x) => x.filter((y) => y.id !== d.id));
-      toast.show({ message: `已刪除${DOCUMENT_LABEL[d.type as DocumentType] ?? '憑證'}`, onUndo: async () => { await api('POST', `/documents/${d.id}/restore`); await loadDocs(); } });
-    } catch (e) {
-      setDocError(e instanceof ApiError ? e.message : '刪除失敗');
-    }
+  const removeDoc = (d: DocumentRow) => {
+    mutate(mutations.deleteDocument(d.id));
+    toast.show({ message: `已刪除${DOCUMENT_LABEL[d.type as DocumentType] ?? '憑證'}`, onUndo: async () => mutate(mutations.restoreDocument(d.id)) });
   };
 
   const openEvent = (type: AssetEventType, scheduleId?: string) => {
@@ -110,16 +102,17 @@ export default function AssetDetail() {
   const saveEvent = () => {
     if (!eventSheet || !isIsoDate(evDate)) return;
     const schedule = schedules.find((s) => s.id === eventSheet.scheduleId);
-    mutate(mutations.assetEvent(asset.id, { type: eventSheet.type, eventDate: evDate, description: evDesc.trim(), cost: evCost ? Number(evCost) : null, scheduleId: schedule?.id }, schedule));
+    const m = mutations.assetEvent(sync, asset, { type: eventSheet.type, eventDate: evDate, description: evDesc.trim(), cost: evCost ? Number(evCost) : null, scheduleId: schedule?.id });
+    if (typeof m === 'string') return;
+    mutate(m);
     toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}` });
     setEventSheet(null);
   };
 
-  const saveSchedule = async () => {
+  const saveSchedule = () => {
     const days = Number(schedDays);
     if (!schedTitle.trim() || !(days >= 1)) return;
-    const list = [...schedules.map((s) => ({ id: s.id, type: s.type, title: s.title, intervalDays: s.intervalDays, lastDoneAt: s.lastDoneAt })), { id: Crypto.randomUUID(), type: 'Maintenance', title: schedTitle.trim(), intervalDays: days, lastDoneAt: today }];
-    mutate({ id: Crypto.randomUUID(), method: 'PUT', path: `/assets/${asset.id}/schedules`, body: { schedules: list }, label: '保養排程' });
+    mutate(mutations.addSchedule(asset.id, { title: schedTitle.trim(), intervalDays: days, startFrom: today }));
     toast.show({ message: `已新增排程「${schedTitle.trim()}」・每 ${days} 天` });
     setSchedSheet(false);
   };
@@ -155,13 +148,13 @@ export default function AssetDetail() {
         </View>
 
         <Section title={`保固憑證${missing.length ? `・缺 ${missing.length} 項` : '・齊全'}`} testID="documents">
-          {docError ? <Notice tone="info" text={docError} /> : null}
+          {docError ? <Notice text={docError} /> : null}
           <View style={{ flexDirection: 'row', gap: t.space[2] }}>
             {REQUIRED_DOCUMENTS.map((type) => {
               const d = byType(type);
               return (
                 <View key={type} style={{ flex: 1, gap: 4 }}>
-                  <PhotoSlot label={uploading === type ? '上傳中…' : DOCUMENT_LABEL[type]} uri={d?.thumbnailUrl} disabled={offline || !!uploading} onPick={() => (d ? undefined : takePhoto(type))} testID={`doc-${type}`} />
+                  <PhotoSlot label={saving === type ? '儲存中…' : DOCUMENT_LABEL[type]} uri={d ? photoUrls[d.photo] : undefined} disabled={!!saving} onPick={() => (d ? undefined : takePhoto(type))} testID={`doc-${type}`} />
                   {d ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={`刪除${DOCUMENT_LABEL[type]}`} onPress={() => removeDoc(d)} hitSlop={6}>
                       <Text style={[t.type.micro, { color: t.c.danger, textAlign: 'center' }]}>刪除</Text>
@@ -171,7 +164,7 @@ export default function AssetDetail() {
               );
             })}
           </View>
-          <Text style={[t.type.caption, { color: t.c.muted }]}>照片只有家庭成員看得到；保固到期前 30 天會提醒並附上憑證。</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>照片存在這台裝置；設定同步後會加密分享給家人。</Text>
         </Section>
 
         <Section title="保養排程" right={<Pressable accessibilityRole="button" onPress={() => { setSchedTitle(''); setSchedDays('90'); setSchedSheet(true); }} hitSlop={8} testID="schedule-add"><Text style={[t.type.control, { color: t.accent }]}>＋ 新增</Text></Pressable>}>
@@ -221,7 +214,7 @@ export default function AssetDetail() {
 
       <BottomSheet visible={infoSheet} onClose={() => setInfoSheet(false)} title="編輯設備資料" footer={<Button label="儲存" block onPress={() => {
         if (warranty && !isIsoDate(warranty)) return;
-        mutate({ id: Crypto.randomUUID(), method: 'PATCH', path: `/assets/${asset.id}`, body: { warrantyUntil: warranty || null, serialNumber: serial.trim() || null }, label: '更新設備資料' });
+        mutate(mutations.updateAsset(asset.id, { warrantyUntil: warranty || null, serialNumber: serial.trim() || null }));
         toast.show({ message: '已更新設備資料' });
         setInfoSheet(false);
       }} />}>
@@ -234,7 +227,7 @@ export default function AssetDetail() {
         title={`刪除「${item.name}」？`}
         message="刪除會連同保養紀錄與憑證一起隱藏。如果設備壞了或送人，改用「丟棄」可以保留歷史紀錄。"
         confirmLabel="刪除"
-        alternative={retired ? undefined : { label: '改為丟棄並保留紀錄', onPress: () => { mutate(mutations.assetEvent(asset.id, { type: 'Dispose', eventDate: today, description: '' })); toast.show({ message: `已將「${item.name}」標記為丟棄` }); setConfirmDelete(false); } }}
+        alternative={retired ? undefined : { label: '改為丟棄並保留紀錄', onPress: () => { const m = mutations.assetEvent(sync, asset, { type: 'Dispose', eventDate: today, description: '' }); if (typeof m !== 'string') mutate(m); toast.show({ message: `已將「${item.name}」標記為丟棄` }); setConfirmDelete(false); } }}
         onConfirm={() => {
           mutate(mutations.deleteItem(item));
           toast.show({ message: `已刪除「${item.name}」`, onUndo: async () => mutate(mutations.restoreItem(item)) });

@@ -1,10 +1,17 @@
 {
   "name": "home-inventory",
   "private": true,
-  "workspaces": ["packages/*", "api", "app"],
+  "workspaces": [
+    "packages/*",
+    "api",
+    "app"
+  ],
   "scripts": {
-    "test": "npm test -w @home/shared && npm test -w api && npm test -w app",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "test": "npm test -w @home/shared && npm test -w app",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:api": "npm test -w api"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

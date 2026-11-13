@@ -1,24 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { applySync, emptySync, liveRows } from '../src/data/sync';
+import { liveRows } from '../src/data/sync';
 
-describe('同步快取', () => {
-  it('以 id upsert，較舊版本不覆蓋，軟刪除不出現在清單', () => {
-    let s = applySync(emptySync, {
-      cursor: 'c1',
-      changes: { membership: [{ id: 'm1', updatedAt: '2026-11-13T01:00:00.000Z', isDeleted: false, displayName: '爸爸' }] },
-    });
-    s = applySync(s, {
-      cursor: 'c2',
-      changes: {
-        membership: [
-          { id: 'm1', updatedAt: '2026-11-13T00:00:00.000Z', isDeleted: false, displayName: '舊名' },
-          { id: 'm2', updatedAt: '2026-11-13T02:00:00.000Z', isDeleted: true, displayName: '媽媽' },
-        ],
-      },
-    });
-    expect(s.cursor).toBe('c2');
-    expect(liveRows<{ displayName: string }>(s, 'membership').map((r) => r.displayName)).toEqual(['爸爸']);
+describe('本機資料', () => {
+  it('軟刪除不出現在清單', () => {
+    const s = { entities: { member: { m1: { id: 'm1', displayName: '爸爸', isDeleted: false, createdAt: '', updatedAt: '', createdBy: null }, m2: { id: 'm2', displayName: '媽媽', isDeleted: true, createdAt: '', updatedAt: '', createdBy: null } } } };
+    expect(liveRows<{ displayName: string }>(s, 'member').map((r) => r.displayName)).toEqual(['爸爸']);
   });
 });
 

@@ -7,7 +7,8 @@ import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptySta
 import { formatDate } from '../../components/DateField';
 import { ItemSheet } from '../../features/ItemSheet';
 import { LocationPicker } from '../../features/LocationPicker';
-import { batchViews, itemViews, locationNodes, mutations, transactionsOf } from '../../data/inventory';
+import { batchViews, itemViews, locationNodes, transactionsOf } from '../../data/inventory';
+import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
@@ -22,10 +23,10 @@ export default function ItemDetail() {
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { sync, mutate, user } = useSession();
+  const { sync, mutate, me } = useSession();
   const item = useMemo(() => itemViews(sync).find((i) => i.id === id), [sync, id]);
   const nodes = useMemo(() => locationNodes(sync), [sync]);
-  const members = useMemo(() => new Map(liveRows<{ userId: string; displayName: string }>(sync, 'membership').map((m) => [m.userId, m.displayName])), [sync]);
+  const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
   const [unit, setUnit] = useState<string | null>(null);
   const [sheet, setSheet] = useState<TxKind | null>(null);
   const [qty, setQty] = useState(1);
@@ -65,11 +66,11 @@ export default function ItemDetail() {
     const m = mutations.transaction(sync, item, { type: sheet, quantity: qty, unit: qtyUnit, expiryDate: sheet === 'In' ? expiry || null : undefined, locationId: sheet === 'In' ? loc : undefined, reason: sheet === 'Adjust' ? '盤點' : null });
     if (typeof m === 'string') return setError(m);
     mutate(m);
-    const txId = (m.body as { id: string }).id;
+    const txId = m.txId;
     const base = toBase(Math.abs(qty), item.baseUnit, item.conversions, qtyUnit) ?? 0;
     toast.show({
       message: `已${KIND_LABEL[sheet]}「${item.name}」${Math.abs(qty)} ${qtyUnit}${qtyUnit !== item.baseUnit ? `（${base} ${item.baseUnit}）` : ''}${sheet === 'In' && item.trackExpiry && !expiry ? '・效期待補' : ''}`,
-      onUndo: async () => mutate(mutations.undoTransaction(txId)),
+      onUndo: async () => mutate(mutations.undoTransaction(sync, txId)),
     });
     setSheet(null);
   };
@@ -122,7 +123,7 @@ export default function ItemDetail() {
         <Section title="異動紀錄">
           {!txs.length ? <EmptyState text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}
           {txs.slice(0, 30).map((x) => {
-            const canUndo = !x._op && x.createdBy === user?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
+            const canUndo = x.createdBy === me?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
             return (
               <View key={x.id} testID="tx-row" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -135,9 +136,8 @@ export default function ItemDetail() {
                   </Text>
                 </View>
                 {x.sourceMessageId ? <Badge label="AI 對話" tone="info" /> : null}
-                {x._op ? <Badge label="待送出" /> : null}
                 {canUndo ? (
-                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { mutate(mutations.undoTransaction(x.id)); toast.show({ message: '已復原這筆異動' }); }}>
+                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { mutate(mutations.undoTransaction(sync, x.id)); toast.show({ message: '已復原這筆異動' }); }}>
                     <Text style={[t.type.label, { color: t.accent }]}>復原</Text>
                   </Pressable>
                 ) : null}
