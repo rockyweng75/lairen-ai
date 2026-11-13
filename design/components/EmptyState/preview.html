@@ -1,0 +1,25 @@
+<!-- @dsCard group="資料顯示" height=150 subtitle="沒有資料時" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.empty{border:1px dashed var(--field-border);border-radius:var(--radius-lg);padding:20px;text-align:center;font-size:14px;color:var(--muted);background:var(--surface);max-width:360px}
+.act{border:1px dashed var(--inventory);color:var(--inventory);background:var(--surface);border-radius:var(--radius-lg);height:48px;font-size:15px;font-weight:500;max-width:360px;width:100%}
+</style>
+</head>
+<body>
+<div class="col">
+  <div class="empty">這天沒有安排</div>
+  <button class="act" type="button">＋ 新增空間（例：主臥室）</button>
+</div>
+</body>
+</html>

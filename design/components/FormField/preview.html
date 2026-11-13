@@ -1,0 +1,32 @@
+<!-- @dsCard group="表單" height=300 subtitle="標籤、輸入框、說明與錯誤" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.f{display:flex;flex-direction:column;gap:6px;max-width:360px}
+label{font-size:13px;font-weight:500;color:var(--ink-2)}
+input{height:46px;border:1px solid var(--field-border);border-radius:var(--radius-md);padding:0 12px;font-size:15px;font-family:inherit;background:var(--surface);color:var(--ink);box-sizing:border-box;width:100%}
+input.err{border-color:var(--danger)}
+.hint{font-size:12px;color:var(--muted)}.error{font-size:12px;color:var(--danger)}
+.unit{display:flex;align-items:center;gap:8px;height:46px;border:1px solid var(--field-border);border-radius:var(--radius-md);padding:0 12px;background:var(--surface)}
+.unit input{border:0;height:auto;padding:0;flex:1;min-width:0}
+.unit span{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="col">
+  <div class="f"><label for="n">名稱 *</label><input id="n" class="err" type="text" placeholder="例：衛生紙、客廳冷氣"><span class="error">請輸入名稱</span></div>
+  <div class="f"><label for="o">目前里程</label><div class="unit"><input id="o" type="number" inputmode="numeric" value="52340"><span>km</span></div><span class="hint">上次 52,340 km</span></div>
+  <div class="f"><label for="c">手機條碼</label><input id="c" type="text" value="/AB12C3D" style="font-family:var(--font-mono);letter-spacing:3px"><span class="hint">格式：「/」加 7 碼</span></div>
+</div>
+</body>
+</html>

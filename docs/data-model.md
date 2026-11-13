@@ -1,0 +1,224 @@
+# 居家倉管＋家計簿 App — 資料模型與開發規格
+
+## 開發原則
+1. **先靜態、後實作**：每個功能先以 Claude Design 產出靜態頁面（假資料）驗證操作流程，定稿後才由 Claude Code 實作 API 與真實資料。
+2. 靜態頁需可完整操作（新增、編輯、刪除、確認、復原等流程皆可點擊驗證）；以手機尺寸（390×844）設計。
+2a. 詳情頁依使用頻率排版：高頻動作置頂，低頻資訊（憑證、排程、基本資料）收合，少用操作（編輯、刪除）以 icon 直接放在頁首，不使用「⋯」選單；清單項目採左滑顯示「編輯／刪除」（iOS／Android 慣例）。
+3. 假資料（mock）的結構必須與本文件資料模型一致，實作時只需把 mock 換成 API 呼叫。
+4. 表單與 AI 助手共用同一組 API；AI 寫入前一律顯示預填表單卡片供使用者確認。
+
+5. **設計系統**：顏色、字級、間距、圓角與 15 個共用元件以「居家倉管」設計系統為準（https://claude.ai/artifact/KkDBpsdUsqL2VC4LQKbRUh）；實作時引用 token 名稱，不寫死色碼。
+
+## 技術
+- App：React Native（Expo）
+- 後端：ASP.NET Core Web API ＋ EF Core ＋ PostgreSQL（雲端部署）
+- 即時同步：SignalR；離線：App 端 SQLite 快取＋待送佇列
+- 認證：ASP.NET Core Identity ＋ JWT，邀請碼加入家庭
+- AI：本機優先的混合架構
+  - Android 本機：Gemini Nano（ML Kit GenAI Prompt API，以原生模組橋接到 React Native）
+  - 雲端備援：Claude API（Tool Use）；iOS 與不支援本機模型的 Android 一律走雲端
+
+## 通用欄位
+所有業務資料表皆含：`Id (Guid)`、`HouseholdId`、`CreatedAt`、`CreatedBy`、`UpdatedAt`、`IsDeleted`（軟刪除，供同步用）。
+
+---
+
+## 1. 家庭與成員
+**Household**：Name
+**Invitation**：HouseholdId、Code（6 碼，排除易混淆字元）、Role、ExpiresAt（7 天）、UsedAt?、RevokedAt?、CreatedBy
+- 單次使用；重新產生時舊碼立即失效；管理者可撤銷未使用的邀請
+**User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示）
+- 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
+**Membership**：HouseholdId、UserId、Role（Admin / Member）
+- 家庭至少保留一位 Admin（降級、移除、離開時檢查）；移除成員時其個人帳目隨之移出，共用資料保留
+**HouseholdModule**：HouseholdId、ModuleKey、IsEnabled、SortOrder
+- ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）
+- 模組清單定義在程式碼（registry），資料表只存各家庭的啟用狀態；停用只隱藏入口，不刪資料；僅 Admin 可變更
+- 各模組共用：家庭成員、AI 助手；模組產生的費用在資料層寫入 LedgerEntry
+- 每個模組有自己的首頁與底部選單，畫面內容不跨模組（例：倉管首頁不顯示收支）
+
+## 2. 物品
+**Location**（樹狀）：Name、ParentId?、SortOrder
+- 最多 4 層；同一層名稱不可重複；搬移時不可移到自己或子孫底下
+- 刪除：有子位置需先處理；有物品（Batch／Asset）需指定搬移目標；軟刪除可復原
+**Category**：Name、ParentId?、Icon
+**Tag**：Name、Color
+**ItemTag**：ItemId、TagId
+
+**Item**（品項）
+- Name、CategoryId、DefaultLocationId?、PhotoUrl?、Barcode?
+- TrackingType：`Consumable`（耗材）/ `Asset`（設備）
+- BaseUnit：最小單位（例：包）
+- SafetyStock?：安全存量（以 BaseUnit 計，耗材適用）
+- TrackExpiry：是否追蹤效期（false 則表單不顯示效期欄位、不列入補登提醒）
+- Note
+
+**UnitConversion**：ItemId、UnitName（例：串、箱）、FactorToBase（例：串=12、箱=72）
+
+**Batch**（耗材批次）
+- ItemId、LocationId、ExpiryDate?（可不填）、PurchaseLineId?
+- ExpirySource?：Manual / AiOcr（null = 未填）
+- ExpiryPhotoUrl?：效期照片（供 AI OCR 與日後查證）
+- 剩餘數量 = 該批次 StockTransaction 加總（不直接存數量）
+
+**Asset**（設備單件）
+- ItemId、LocationId、SerialNumber?、PurchaseDate、PurchaseLineId?
+- WarrantyUntil?、Status（InUse / Repairing / Disposed / Sold）
+
+**AssetDocument**（保固憑證照片）
+- AssetId、Type（WarrantyCard 保固卡 / Receipt 購買憑證 / SerialLabel 機身序號 / RepairOrder 維修單 / Manual 說明書 / Other）
+- PhotoUrl（私有物件儲存，僅家庭成員可存取）、ThumbnailUrl、TakenAt、Note?、AssetEventId?（維修單對應事件）
+- 必要憑證：WarrantyCard、Receipt、SerialLabel；缺漏時於設備詳情提示，保固到期前 30 天提醒並附上憑證
+
+## 3. 異動與事件
+**StockTransaction**（耗材庫存異動，唯一數量來源）
+- ItemId、BatchId、Type（In / Use / Discard / Adjust）
+- QuantityBase（正負值，最小單位）、InputQuantity、InputUnit（保留使用者原輸入）
+- Reason?、SourceMessageId?、AssetEventId?
+
+**AssetEvent**（設備生命週期）
+- AssetId、Type（Repair / Maintenance / ConsumableReplace / Dispose / Sell）
+- EventDate、Description、Cost?、Income?（轉賣）
+- LedgerEntryId?、SourceMessageId?
+- 耗材更換時產生對應 StockTransaction（Use）
+
+**MaintenanceSchedule**
+- AssetId、Type（Maintenance / ConsumableReplace）、ConsumableItemId?
+- IntervalDays、LastDoneAt?、NextDueAt
+
+## 4. 採購
+**ShoppingListItem**
+- ItemId? 或 FreeText、Quantity、Unit
+- Source（Auto 低於安全存量 / Manual）、Status（Pending / Bought / Cancelled）
+
+**Purchase**：PurchaseDate、Store?、PaymentMethod、Total?（可稍後補）、OwnerUserId?、LedgerEntryId、SourceMessageId?
+**PurchaseLine**：PurchaseId、ItemId?（null = 只記帳不入庫，用 FreeText）、FreeText?、Quantity、Unit、Amount、ExpiryDate?（可不填，帶入 Batch）
+- ShoppingListItemId?：對應採購清單項（有值 = 計畫內，完成時清單項轉 Bought）
+- UnplannedReason?：Impulse（衝動）/ Promotion（促銷囤貨）/ Urgent（臨時需要）/ Other；ShoppingListItemId 為 null 時填寫
+- 補登購買：PurchaseDate 可早於建立日；同一流程可混合清單內、清單外與只記帳品項
+- 完成採購（簡化流程）：只需確認數量，金額填發票總額一筆即可（不需逐項單價），也可留空先入庫；留空時 LedgerEntry 標記待補金額，列入首頁待辦；日期／商店／付款方式／歸屬預設沿用上次，收合於一行可修改；完成後提供復原
+- 完成採購時：耗材 → 建 Batch＋StockTransaction(In)；設備 → 建 Asset；並產生 LedgerEntry
+
+## 5. 家計簿
+**LedgerCategory**：Name、Type（Income / Expense）、ParentId?
+**LedgerEntry**
+- Type（Income / Expense）、Amount、Date、LedgerCategoryId
+- PaymentMethod（Cash / CreditCard / Bank / MobilePay / Other）
+- OwnerUserId?（null = 家庭共用；有值 = 個人帳，僅本人可見）
+- Source（Purchase / Repair / Sell / Manual）、SourceRefId?
+- Note、SourceMessageId?
+
+**Budget**：Month（yyyy-MM）、LedgerCategoryId、Amount、OwnerUserId?
+- LedgerEntry.Amount 可為 null＝金額待補（來自倉管採購未填），不計入合計，於家計簿總覽與倉管首頁「待補資料」提示
+- 預算狀態：使用率 ≥ 80% 警示、> 100% 超支；個人帳預設不設預算
+- 刪除或修改來自採購的帳目，不影響倉管的入庫紀錄
+
+## 6. 家庭計劃
+**PlanEvent**（行程與待辦共用一張表）
+- Kind（Event 行程 / Todo 待辦）、Title、StartDate、EndDate?（多天行程；不可與重複並用）
+- AllDay、StartTime?、Repeat（None / Weekly / Monthly / Yearly）、Remind（None / OnTime / Min30 / Day1）
+- Assignees：多選成員；空值＝全家
+**PlanException**：PlanEventId、Date（單次刪除重複項）
+**PlanCompletion**：PlanEventId、Date、CompletedBy（重複待辦逐次完成）
+- 刪除重複項時可選「只刪這一次」或「刪除所有重複」；編輯重複項套用到全部
+- 成員篩選：選某人時顯示他的與全家的項目
+- 待辦：完成重複待辦時自動排下一次；可「延到明天」；倉管的低庫存、保養提醒可轉成待辦（SourceRef）
+**SavingsGoal**：Name、TargetAmount、TargetDate、Color、PlanEventId?（月曆目標日）
+**SavingsDeposit**：SavingsGoalId、Amount、Date、UserId → 家計簿記為「儲蓄」轉帳（不計支出）；刪除目標時已存金額轉回未分配
+- 每月需存＝剩餘金額 ÷ 剩餘月數；進度低於時間比例 90% 標示「落後」
+
+## 7. 車輛管理
+**Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid）、Odometer、OdometerAt
+- ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate（保養以里程或時間先到者為準）
+- InsuranceExpiry、InspectionDue?（出廠滿 5 年每年驗車）
+**VehicleRecord**：VehicleId、Type（Fuel / Charge / Service / Repair / Tax / Insurance / Parking）、Date、Odometer?、Amount、Liters?、FullTank、Note、IsRegularService、LedgerEntryId
+- 加油、充電、保養、維修必填里程；里程大於目前值時自動更新車輛里程
+- 油耗只用「加滿到加滿」區間計算：km ÷ 公升；低於平均 90% 標紅
+- IsRegularService＝true 時重設 LastServiceKm／Date
+- 每筆紀錄同步寫入家計簿「交通」支出；刪除時一併刪除
+- 里程更新驗證：不可小於目前值；單次增加 > 5,000 km 需確認
+- 統計：每公里成本＝期間總花費 ÷ 行駛里程（含能源、保養維修、稅費保險停車）；月均里程不含未滿月
+- 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（汽油車）、強制險到期、驗車
+
+## 8. AI 助手
+**引擎路由（本機優先）**
+- 設定：Auto（預設，優先本機）／LocalOnly（資料不離開手機）／CloudOnly；不支援本機模型的裝置隱藏 LocalOnly
+- 本機處理：查庫存、記採購／使用／丟棄、設備保養維修、收據與效期影像辨識 → 以 Structured Output 產出意圖 JSON，由 App 呼叫同一組 API
+- 交給雲端：跨月份分析、預算建議等需多步推理的問題；LocalOnly 時先詢問是否改用雲端，只送出問題與統計摘要，不送照片
+- 本機失敗（模型未下載、逾時、輸出不合 schema）自動退回雲端；離線時只用本機，無法處理則提示
+- Message 記錄 Engine（Local / Cloud），畫面標示「本機 Gemini・離線處理」或「雲端 Claude」
+- 兩種引擎共用同一套意圖 schema 與確認卡片，寫入前一律由使用者確認
+**Conversation**：UserId、Title、StartedAt
+**Message**：ConversationId、Role（User / Assistant / Tool）、Content、ToolCalls?
+- 各異動表以 `SourceMessageId` 追溯資料由哪段對話產生
+- 確認卡片狀態：Pending（可修改欄位）→ Confirmed（寫入，顯示連結）／ Cancelled（不寫入）；缺必要欄位（金額）時阻擋並提示
+- 查詢類問題直接回答，不產生卡片；使用耗材預設 FEFO 扣批次
+
+---
+
+## 衍生規則
+- 庫存量 = Σ StockTransaction.QuantityBase（依 Item / Batch / Location 彙總）
+- 使用耗材時預設扣最早到期的批次（FEFO）
+- 庫存 < SafetyStock 且無 Pending 清單項 → 自動建立 ShoppingListItem
+- NextDueAt 到期前推播提醒；Batch 到期前推播提醒
+- 效期允許不填：TrackExpiry = true 且 ExpiryDate 為 null 的批次，列入首頁「效期待補」清單，不阻擋入庫
+- 效期 AI OCR（Phase 2）：採購時或事後對批次拍照 → Claude 辨識日期（支援 2026.12.01、EXP 01/12/26、民國年等格式）→ 以預填表單卡片確認後寫入，ExpirySource = AiOcr；辨識失敗則維持未填
+
+## 靜態頁面清單（Phase 2，家計簿模組）
+1. 總覽：月份切換、共用／個人切換、收支結餘與預算進度、待補金額、分類與預算、明細（左滑編輯／刪除）、記一筆（✓ 已完成）
+2. 報表：近 6 月支出長條（含預算線，點選切換月份）、本月支出／近 3 月平均／儲蓄率、分類占比與月增減、自動提示（大增分類、超支、非計畫購買）（✓ 已完成）
+3. 預算設定：分類預算即時編輯、建議值＝近 3 月平均取整 500、沿用上月、未儲存提示列（✓ 已完成）
+
+## 靜態頁面清單（Phase 3，家庭計劃模組）
+1. 月曆：月份切換、今天、成員篩選、日格彩點（依成員）、多天行程底色、選日看當天清單、待辦勾選、新增／編輯（行程／待辦、成員、多天、全天／時間、重複、提醒）、左滑刪除（重複項可只刪單次）（✓ 已完成）
+2. 待辦清單：逾期／今天／7 天內／之後／已完成分組、快速新增（期限、指派）、左滑延到明天／刪除（✓ 已完成）
+3. 儲蓄目標：進度環、每月需存、存入（建議金額）、新增／編輯、左滑刪除（✓ 已完成）
+
+## 靜態頁面清單（Phase 4，車輛管理模組）
+1. 總覽：車輛切換（汽車／電動機車）、里程更新、平均油耗、今年花費、接下來（保養進度條、強制險、驗車、稅費）、快捷記錄、紀錄篩選與左滑編輯／刪除（✓ 已完成）
+2. 統計：車輛切換、6 月總花費／每公里成本／平均油耗／月均里程、每月花費堆疊長條（點選看明細）、油耗趨勢（加滿點、平均線、最佳最差最近 3 次）、花費組成、自動提示（季節油耗、保養佔比、汽機車每公里成本比較）（✓ 已完成）
+
+## 通知中心（全家共用）
+**NotificationRule**（家庭層級，管理者設定）：Category（Stock / Expiry / Maintenance / Todo / Budget / Vehicle）、Audience（All / Owner 負責人 / Admin）、LeadDays?
+**NotificationPreference**（個人）：Category、Delivery（Push / Digest / Off）、QuietFrom、QuietTo、DigestTime
+**Notification**：UserId、Category、ModuleKey、Title、Body、SourceRef（物品／待辦／車輛…）、Action（主要動作代碼）、State（Open / Done / Snoozed / Dismissed）、ReadAt?、SnoozeUntil?
+- 每則通知最多一個主要動作（標記已用完、完成、記錄保養、查看清單），另有「明天再提醒」（延到下次摘要時間）與「略過」，皆可復原
+- 勿擾時段內只累積不推播；Digest 類別合併為每日一則摘要
+- 依模組篩選、全部已讀；入口為各模組首頁的鈴鐺（有未讀時顯示紅點）
+
+## 快速輸入
+**ItemBarcode**：ItemId、Barcode（家庭內唯一）、PackFactor?（例：一個條碼＝1 串＝12 包）、ProductName（商品資料庫名稱）
+- 掃到已綁定條碼：底部面板選「入庫／用掉／加採購」＋數量與單位，一次確認；可開「連續掃描」
+- 掃到新條碼：先查商品資料庫帶出名稱 → 歸到現有物品（合併庫存）或建立新物品 → 綁定後入庫
+**Invoice / InvoiceLine / ProductAlias**（見前述）：掃電子發票左側 QR Code 讀出發票號碼、日期、賣方、品項與金額
+- 依 ProductAlias（賣方＋品名 → 物品＋BaseQuantity）自動配對；未配對預設「只記帳（非計畫購買）」，可手動配對或建立新物品；「記住這些對應」寫入 ProductAlias
+- 以發票號碼去重：已登錄過的發票不再寫入，顯示登錄時間與登錄者
+- 確認後一次完成：入庫、劃掉採購清單、家計簿一筆支出（金額＝發票總額）
+**Android 桌面小工具**
+- 4×2 快速記錄：掃描、記一筆、加油、載具，以及「說一句」語音入口
+- 2×2 常用物品：一鍵用掉一個（低於安全存量標色）
+- 2×2 採購清單：直接勾選
+- 需要輸入時以小視窗（Dialog Activity）處理，不開完整 App；每次記錄後提供「復原」
+
+## 第一次使用（Onboarding）
+**流程**：歡迎 →（建立新的家：家庭名稱與稱呼 → 選模組 → 選空間 → 選常用物品 → 邀請家人）或（我有邀請碼：輸入 6 碼 → 確認家庭與稱呼）→ 完成 → 第一次的首頁
+- 居家倉管為必選模組；智能設備、網路管理顯示「即將推出」
+- 空間範本：客廳、廚房、浴室、主臥室、次臥室、陽台、儲藏室、玄關、書房，可自訂；至少選一個 → 建立第一層 Location
+- 物品範本（日用品、食品、設備耗材）帶預設單位與預設空間 → 建立 Item（數量 0、不建立批次）；食品預設 TrackExpiry
+- 物品與邀請步驟可略過；加入家庭者略過設定步驟
+**OnboardingTask**（每位使用者）：Household、Spaces、ItemQty、Carrier、Invite 完成狀態；首頁「開始使用」清單依此顯示進度，全部完成或手動隱藏後不再出現
+- 填數量：以 +／− 快速填寫，儲存時建立入庫批次；安全存量預設為目前數量的一半
+- 空狀態文案：說明「為什麼空」與「怎麼會有資料」（例：清單是空的・物品低於安全存量會自動加入）
+
+## 靜態頁面清單（Phase 1，Claude Design）
+0. 模組切換頁（首頁左上入口，啟用／停用模組）
+1. 倉管首頁（右上「載具」可出示手機條碼）：採購清單摘要、低庫存、即將到期、保養提醒（底部選單：首頁／物品／採購／位置／助手）
+2. 物品清單（依位置/分類/標籤篩選）＋ 物品詳情（批次或設備事件）
+3. 新增/編輯物品表單（耗材 vs 設備切換、單位換算設定）
+4. 位置樹管理（展開／收合、新增子位置、左滑編輯／刪除、點位置看內容物）
+5. 採購清單 ＋ 完成採購表單（效期可不填，預留拍照入口）
+5a. 補登購買（首頁入口；非計畫購買標記與原因、確認後一次完成入庫／劃清單／記帳）
+6. 設備事件紀錄（維修、保養、更換、丟棄/轉賣）＋保固憑證拍照留存
+7. 家計簿列表 ＋ 記帳表單 ＋ 月報/預算
+8. AI 對話頁（含預填表單確認卡片；查庫存、採購、使用／丟棄、設備保養維修）
+9. 家庭成員與邀請（模組頁右上進入；家庭層級，跨模組共用）

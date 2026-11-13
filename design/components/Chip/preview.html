@@ -1,0 +1,30 @@
+<!-- @dsCard group="操作" height=200 subtitle="篩選、單選、多選、成員" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.chip{height:36px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid var(--field-border);background:var(--surface);color:var(--ink-2);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"],.chip[aria-checked="true"]{border-color:var(--inventory);background:var(--inventory-tint);color:var(--inventory);font-weight:500}
+.sm{height:32px;padding:0 12px}
+.dot{width:8px;height:8px;border-radius:4px}
+.ava{width:30px;height:30px;padding:0;justify-content:center;font-weight:700;font-size:12px;border-width:2px}
+</style>
+</head>
+<body>
+<div class="col">
+  <div class="row" role="group" aria-label="篩選"><button class="chip" type="button" aria-pressed="true">全部</button><button class="chip" type="button" aria-pressed="false">耗材</button><button class="chip" type="button" aria-pressed="false">設備</button><button class="chip" type="button" aria-pressed="false">只看警示</button></div>
+  <div class="row" role="radiogroup" aria-label="付款方式"><button class="chip sm" type="button" role="radio" aria-checked="false">現金</button><button class="chip sm" type="button" role="radio" aria-checked="false">信用卡</button><button class="chip sm" type="button" role="radio" aria-checked="true">行動支付</button></div>
+  <div class="row" role="group" aria-label="成員"><button class="chip sm" type="button" aria-pressed="true"><span class="dot" style="background:var(--member-1)"></span>Rocky</button><button class="chip sm" type="button" aria-pressed="false"><span class="dot" style="background:var(--member-2)"></span>媽媽</button><button class="chip sm" type="button" aria-pressed="false"><span class="dot" style="background:var(--member-3)"></span>爸爸</button></div>
+  <span class="cap">選取：主色框＋淡底＋主色字；未選取：field-border 框</span>
+</div>
+</body>
+</html>

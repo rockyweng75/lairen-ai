@@ -1,0 +1,228 @@
+# 居家倉管 App — Claude Code 交接文件
+
+> 搭配 `claude/data-model.md`（資料模型與規則）、「居家倉管」設計系統（tokens 與 15 個元件）、Claude Design 畫布（25 個可操作原型）一起使用。
+> 本文件回答三件事：**先做什麼、每個畫面要接哪些 API／資料表、做到什麼程度才算完成**。
+
+## 1. 範圍與里程碑
+
+| 里程碑 | 內容 | 完成定義 |
+|---|---|---|
+| M0 骨架 | monorepo、認證、家庭與成員、模組開關、同步機制、設計系統 tokens | 兩支手機登入同一家庭，新增資料 3 秒內互相看到 |
+| M1 倉管核心 | 第一次使用、物品、位置、批次與異動、耗材／設備詳情、保固憑證 | 能從零建立家庭並管理 20 項物品，離線新增後上線同步 |
+| M2 採購與記帳 | 採購清單、完成採購（簡化）、補登購買、待補資料、家計簿總覽／記一筆 | 採購完成一次寫入庫存＋清單＋帳目，可復原 |
+| M3 快速輸入 | 商品條碼、發票 QR、手機條碼載具、Android 小工具 | 掃發票 30 秒內完成入庫與記帳，重複發票被擋下 |
+| M4 其他模組 | 家計簿報表／預算、家庭計劃（月曆／待辦／目標）、車輛（總覽／統計） | 各模組驗收條件全數通過 |
+| M5 AI 助手 | 意圖 schema、確認卡片、雲端 Claude；本機 Gemini 待 PoC 通過後接入 | 18 題測試集意圖正確 ≥ 90%，寫入前一律確認 |
+| M6 通知 | 通知規則、個人偏好、勿擾、每日摘要、推播 | 規則改變後下一次提醒即生效 |
+
+**暫不做**：智能設備、網路管理（無測試設備）、iOS 小工具、發票 API 直連（個人無法申請）。
+
+## 2. 專案結構
+
+```
+home-inventory/
+├── CLAUDE.md                 # 見第 7 節草稿
+├── app/                      # React Native（Expo，TypeScript）
+│   ├── src/theme/tokens.ts   # 由設計系統 tokens.json 產生，禁止手寫色碼
+│   ├── src/components/       # 15 個設計系統元件
+│   ├── src/modules/{inventory,ledger,plans,vehicle,shared}/
+│   ├── src/data/             # API client、SQLite 快取、同步佇列
+│   └── modules/expo-local-ai/  # （M5）Gemini Nano 原生模組
+├── api/                      # ASP.NET Core Web API ＋ EF Core ＋ PostgreSQL
+│   ├── Domain/  Application/  Infrastructure/  Api/
+│   └── tests/
+└── docs/                     # data-model.md、handoff.md、gemini-poc.md
+```
+
+## 3. 共用約定
+
+- **ID**：所有實體 `Guid`，由用戶端產生（離線可建立）。
+- **多租戶**：每個請求帶 JWT，後端依 `Membership` 取得 `HouseholdId`，所有查詢強制過濾；個人帳目再依 `OwnerUserId` 過濾。
+- **同步**：`GET /sync?since={cursor}` 回傳變更（含軟刪除）；寫入走一般 API，離線時進佇列依序重送；以 `UpdatedAt` 判斷衝突，衝突時保留伺服器版並回傳兩版給用戶端提示。
+- **SignalR**：`/hubs/household`，事件 `changed { entity, id }`，用戶端收到後拉增量。
+- **復原**：刪除一律軟刪除；`POST /{resource}/{id}/restore` 用於提示列的「復原」（10 分鐘內有效）。複合動作（完成採購、掃發票）以 `operationId` 一次復原。
+- **金額**：整數（新台幣元），`null` 表示待補。
+- **時間**：存 UTC，顯示 Asia/Taipei；「日期」型欄位存 `DateOnly`。
+- **錯誤**：RFC 7807 ProblemDetails，`errors` 依欄位回傳中文訊息（直接顯示在欄位下方）。
+
+## 4. API 清單
+
+| 資源 | 端點 | 說明 |
+|---|---|---|
+| 認證 | `POST /auth/register` `POST /auth/login` `POST /auth/refresh` | ASP.NET Core Identity ＋ JWT |
+| 家庭 | `POST /households` `PATCH /households/{id}` `GET /households/current` | 建立時一併建立 Membership(Admin) |
+| 邀請 | `POST /invitations` `DELETE /invitations/{id}` `POST /invitations/{code}/accept` `GET /invitations/{code}` | 6 碼、7 天、單次；預覽家庭名稱 |
+| 成員 | `GET /members` `PATCH /members/{id}`（角色）`DELETE /members/{id}` `POST /members/leave` | 至少一位 Admin |
+| 模組 | `GET /modules` `PUT /modules/{key}` | 啟用狀態 |
+| 第一次使用 | `POST /onboarding/templates`（空間＋物品範本）`GET/PATCH /onboarding/tasks` | 一次建立 Location 與 Item |
+| 位置 | `GET /locations`（樹）`POST` `PATCH /{id}`（改名／搬移）`DELETE /{id}?moveItemsTo=` | 4 層、防循環 |
+| 物品 | `GET /items?type=&q=&locationId=` `GET /items/{id}` `POST` `PATCH` `DELETE` | 含 UnitConversion、Tags |
+| 庫存異動 | `POST /items/{id}/transactions`（In/Use/Discard/Adjust）`GET /items/{id}/transactions` | Use 依 FEFO 扣批次 |
+| 批次 | `PATCH /batches/{id}`（效期、ExpirySource） | 待補效期 |
+| 設備 | `POST /assets/{id}/events` `GET /assets/{id}/events` `PUT /assets/{id}/schedules` | 保養完成更新 NextDueAt |
+| 憑證 | `POST /assets/{id}/documents`（multipart）`DELETE /documents/{id}` | 私有物件儲存，簽章 URL |
+| 採購清單 | `GET /shopping-list` `POST` `PATCH /{id}` `DELETE /{id}` | 低庫存自動加入 |
+| 採購 | `POST /purchases`（lines、total?、shoppingListItemIds）`PATCH /purchases/{id}`（補金額） | 一次寫入：批次＋異動＋清單＋帳目 |
+| 條碼 | `GET /barcodes/{code}` `POST /barcodes`（綁定）`GET /products/{code}`（商品資料庫） | 家庭內唯一 |
+| 發票 | `POST /invoices/parse`（QR 字串）`POST /invoices`（含配對結果）`GET /invoices/{number}` | 發票號碼去重；寫入 ProductAlias |
+| 帳目 | `GET /ledger?month=&scope=` `POST` `PATCH` `DELETE` `GET /ledger/pending` | scope=shared/me |
+| 預算 | `GET /budgets?month=` `PUT /budgets?month=` `POST /budgets/copy?from=` | 建議值由後端計算 |
+| 報表 | `GET /reports/ledger?months=6` `GET /reports/vehicle/{id}?months=6` | 已彙總，不在前端算 |
+| 家庭計劃 | `GET /plans?from=&to=` `POST` `PATCH /{id}` `DELETE /{id}?scope=one|all&date=` `POST /plans/{id}/complete?date=` | 重複規則、例外、逐次完成 |
+| 儲蓄目標 | `GET /goals` `POST` `PATCH` `DELETE` `POST /goals/{id}/deposits` | 存入寫入家計簿「儲蓄」轉帳 |
+| 車輛 | `GET /vehicles` `POST` `PATCH /{id}`（含里程）`GET/POST /vehicles/{id}/records` `PATCH/DELETE /records/{id}` | 加油油耗、保養重設 |
+| 通知 | `GET /notifications` `PATCH /notifications/{id}`（done/snooze/dismiss/read）`POST /notifications/read-all` `GET/PUT /notification-rules` `GET/PUT /notification-preferences` | 推播用 Expo Notifications |
+| AI | `POST /ai/intent`（雲端解析，回傳意圖 JSON）`POST /ai/confirm`（依意圖呼叫上述 API） | 本機與雲端共用 schema |
+
+## 5. 畫面對照與驗收條件
+
+格式：**畫面（原型 artboard）→ API → 資料表**，接著列驗收條件。原型中的假資料欄位已對齊資料表。
+
+### 共用
+
+**通知中心**（Notifications）→ notifications、notification-rules、notification-preferences → Notification、NotificationRule、NotificationPreference
+- [ ] 依模組篩選，數字即時更新；「全部已讀」後鈴鐺紅點消失
+- [ ] 主要動作執行對應 API 並顯示完成文字；明天再提醒、略過皆可復原
+- [ ] 管理者才能改「誰收到」；勿擾時段內不推播
+
+**家庭成員**（Members）→ members、invitations → Membership、Invitation
+- [ ] 邀請碼排除易混淆字元，重新產生後舊碼立即失效
+- [ ] 降級、移除、離開時，若會使管理者為 0 則阻擋並說明
+- [ ] 移除成員可在 10 分鐘內復原
+
+**模組切換**（Modules）→ modules → HouseholdModule
+- [ ] 居家倉管不可停用；停用模組不刪資料，重新啟用資料仍在
+
+**第一次使用**（Onboarding、EmptyHome）→ households、invitations、onboarding → Household、Location、Item、OnboardingTask
+- [ ] 建立路徑 5 步、加入路徑 2 步；物品與邀請可略過
+- [ ] 範本建立第一層位置與數量 0 的物品；食品預設追蹤效期
+- [ ] 首頁「開始使用」依完成狀態顯示，全部完成或隱藏後不再出現
+- [ ] 每個空狀態說明「為什麼空」與「怎麼會有資料」
+
+### 居家倉管
+
+**首頁**（Main）→ shopping-list、items（低庫存／到期）、assets（保養）、ledger/pending、batches（效期待補）
+- [ ] 不顯示其他模組的資料（收支等）
+- [ ] 待補資料可就地補金額或效期，補完即從清單移除
+
+**物品清單**（Items）→ items → Item、Batch、Asset、AssetDocument
+- [ ] 搜尋名稱與標籤；耗材／設備分段切換
+- [ ] 左滑露出編輯／刪除；刪除需確認，設備可改為丟棄並保留紀錄，皆可復原
+- [ ] 新增耗材可設定單位換算與初始庫存（換算預覽正確）；新增設備可拍三種保固憑證
+- [ ] 類型建立後不可更改
+
+**耗材詳情**（ItemDetail）→ items/{id}、transactions → Item、Batch、StockTransaction
+- [ ] 單位切換（包／串／箱）顯示正確換算
+- [ ] 使用時扣最早到期批次；異動紀錄標示來源（含 AI 對話）
+
+**設備詳情**（AssetDetail）→ assets、events、schedules、documents → Asset、AssetEvent、MaintenanceSchedule、AssetDocument
+- [ ] 「完成保養並記錄」新增事件並推算下次日期
+- [ ] 必要憑證缺漏時顯示「缺 N 項」；照片僅家庭成員可存取
+- [ ] 保固到期前 30 天通知並附憑證
+
+**位置**（Locations）→ locations → Location
+- [ ] 最多 4 層；搬移時排除自己與子孫；同層名稱不重複
+- [ ] 有子位置不能刪；有物品需選搬移目標；可復原
+
+**採購清單**（Shopping）→ shopping-list、purchases → ShoppingListItem、Purchase、PurchaseLine、Batch、StockTransaction、LedgerEntry
+- [ ] 低於安全存量自動加入且不重複
+- [ ] 完成採購面板：只需確認數量；總額可留空（帳目標記待補）
+- [ ] 一次寫入入庫、清單、帳目，提示列「復原」可整筆撤銷
+
+**補登購買**（PurchaseAdd）→ purchases → 同上＋UnplannedReason
+- [ ] 清單外品項必選非計畫原因；可加只記帳品項
+- [ ] 確認頁列出所有連動結果
+
+**掃描**（Scan）→ barcodes、products、invoices → ItemBarcode、Invoice、InvoiceLine、ProductAlias
+- [ ] 已綁定條碼：入庫／用掉／加採購一次完成，支援連續掃描
+- [ ] 新條碼可併到既有物品或建立新物品
+- [ ] 發票自動配對、手動配對、記住對應；同發票號碼第二次掃描被擋下
+
+**AI 助手**（Assistant）→ ai/intent、ai/confirm → Conversation、Message（SourceMessageId）
+- [ ] 查詢類直接回答；寫入類一律產生待確認卡片，可修改欄位
+- [ ] 缺必要欄位時阻擋並提示；取消不寫入任何資料
+- [ ] 每則回覆標示引擎（本機／雲端）；本機不可用時自動改雲端
+
+### 家計簿
+
+**總覽**（Ledger）→ ledger、budgets → LedgerEntry、Budget
+- [ ] 共用／個人分開，個人帳只有本人看得到
+- [ ] 待補金額不計入合計，可直接補
+- [ ] 分類預算 ≥ 80% 黃、> 100% 紅並顯示超出金額
+- [ ] 來自採購的帳目刪除時不影響庫存
+
+**報表**（LedgerReport）→ reports/ledger
+- [ ] 點長條切換月份，下方指標與分布同步
+- [ ] 提示由後端規則產生（大增分類、超支、非計畫購買）
+
+**預算**（LedgerBudget）→ budgets
+- [ ] 建議值＝近 3 月平均取整 500；沿用上月；未儲存時顯示提示列
+
+### 家庭計劃
+
+**月曆**（Plans）→ plans → PlanEvent、PlanException、PlanCompletion
+- [ ] 成員篩選：選某人顯示他的＋全家的
+- [ ] 多天行程整段標示；重複項可只刪單次
+- [ ] 重複待辦逐次完成
+
+**待辦**（PlanTodos）→ plans（kind=todo）
+- [ ] 逾期／今天／7 天內／之後／已完成分組
+- [ ] 完成重複待辦自動排下一次；左滑延到明天
+
+**目標**（PlanGoals）→ goals、deposits → SavingsGoal、SavingsDeposit、LedgerEntry
+- [ ] 每月需存與「落後」判斷正確；存入寫入家計簿轉帳（不計支出）
+
+### 車輛管理
+
+**總覽**（Vehicle）→ vehicles、records → Vehicle、VehicleRecord、LedgerEntry
+- [ ] 里程不可倒退，單次 > 5,000 km 需確認
+- [ ] 油耗只用加滿到加滿計算；定期保養重設下次保養
+- [ ] 每筆紀錄同步記帳，刪除時一併刪除
+
+**統計**（VehicleStats）→ reports/vehicle/{id}
+- [ ] 每公里成本＝期間總花費 ÷ 里程；月均里程不含未滿月
+
+### Android 小工具（Widget）
+- [ ] 一鍵用掉、勾選採購清單不開 App；記帳與加油以小視窗輸入
+- [ ] 每次記錄後提供復原
+
+## 6. 測試重點
+
+- **後端**：每條「衍生規則」各一組單元測試（FEFO、自動加入清單、油耗、預算建議、重複規則、管理者保留、發票去重、位置循環）。
+- **整合**：完成採購、掃發票、刪除位置搬移物品等複合動作需在單一交易內，並能整筆復原。
+- **同步**：兩台裝置同時編輯同一物品、離線新增 10 筆後上線。
+- **前端**：元件快照測試（兩種主題）；SwipeRow、BottomSheet 的手勢與鍵盤操作。
+
+## 7. CLAUDE.md 草稿
+
+```markdown
+# 居家倉管
+
+一家人共用的居家管理 App（React Native Expo + ASP.NET Core）。
+
+## 必讀
+- docs/data-model.md：資料模型與所有業務規則（以此為準）
+- docs/handoff.md：API 清單、畫面對照、驗收條件
+- 設計系統：app/src/theme/tokens.ts 與 app/src/components（來源：Claude 設計系統「居家倉管」）
+
+## 規則
+- 介面文字一律台灣繁體中文；按鈕用動詞，提示列用完成式並提供「復原」
+- 顏色、字級、間距只能用 tokens，禁止寫死色碼
+- 不使用「⋯」選單：清單項目用 SwipeRow（左滑編輯／刪除）
+- 新增、編輯用 BottomSheet；刪除用 ConfirmDialog 或可復原的 Toast
+- 所有查詢必須依 HouseholdId 過濾；個人帳目再依 OwnerUserId
+- 刪除一律軟刪除；複合動作包在單一交易並記錄 operationId
+- AI 產生的資料必須經使用者確認才寫入
+
+## 指令
+- app：`npx expo start`、`npm test`
+- api：`dotnet run --project api/Api`、`dotnet test`
+
+## 完成定義
+- 對照 docs/handoff.md 該畫面的驗收條件全部打勾
+- 新增的業務規則有單元測試
+```
+
+## 8. 給 Claude Code 的第一個任務（建議）
+
+> 讀 docs/data-model.md 與 docs/handoff.md。建立 M0：monorepo 骨架、ASP.NET Core 專案（Identity＋JWT、Household／Membership／Invitation／HouseholdModule 實體與 migration、對應 API 與單元測試）、Expo 專案（依設計系統 tokens 產生 theme、實作 Button／BottomSheet／Toast／SwipeRow 四個元件、登入與建立／加入家庭畫面）。完成後列出未完成項目。

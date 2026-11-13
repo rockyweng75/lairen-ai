@@ -1,0 +1,41 @@
+<!-- @dsCard group="容器" height=420 subtitle="新增、編輯、補資料都在這裡" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.scrim{background:var(--scrim);border-radius:var(--radius-xl);padding-top:40px;display:flex;flex-direction:column;justify-content:flex-end;max-width:390px}
+.sheet{background:var(--surface);border-radius:var(--radius-2xl) var(--radius-2xl) 0 0;padding:12px 20px 24px;display:flex;flex-direction:column;gap:14px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--field-border);align-self:center}
+.h{font-size:17px;font-weight:700}
+.amt{display:flex;align-items:center;gap:8px;height:56px;border:1px solid var(--field-border);border-radius:var(--radius-lg);padding:0 16px}
+.amt span{color:var(--muted)}.amt input{flex:1;min-width:0;border:0;outline:none;font-size:24px;font-weight:700;font-family:inherit;background:transparent;color:var(--ink)}
+.sum{min-height:44px;border:0;border-radius:10px;background:var(--bg);padding:0 12px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--ink-2)}
+.sum b{color:var(--inventory);font-weight:500}
+.go{height:var(--size-button);border-radius:var(--radius-lg);border:0;background:var(--inventory);color:var(--on-accent);font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="scrim">
+  <div class="sheet" role="dialog" aria-label="完成採購">
+    <span class="grab" aria-hidden="true"></span>
+    <span class="h">完成採購・2 項</span>
+    <label class="amt"><span>NT$</span><input id="total" type="number" inputmode="numeric" placeholder="可稍後補" aria-label="發票總金額"></label>
+    <button class="sum" type="button"><span>今天・全聯・行動支付・家庭共用</span><b>修改</b></button>
+    <button class="go" type="button">先入庫，金額稍後補</button>
+  </div>
+</div>
+<script>
+var i = document.getElementById('total'), g = document.querySelector('.go');
+i.addEventListener('input', function () { var v = parseFloat(i.value); g.textContent = v > 0 ? '入庫並記帳 NT$ ' + Math.round(v).toLocaleString('en-US') : '先入庫，金額稍後補'; });
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-12T07:10:00Z"
+ },
+ "title": "居家倉管",
+ "namespace": "HomeDS",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Rocky",
+  "at": "2026-11-12T07:10:00Z",
+  "via": "Claude",
+  "note": "從 17 個 Claude Design 原型畫面萃取 tokens 與 15 個元件"
+ }
+}

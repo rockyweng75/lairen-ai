@@ -1,0 +1,33 @@
+<!-- @dsCard group="操作" height=230 subtitle="主要、外框、次要、危險；三種高度" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.btn{border:0;border-radius:var(--radius-lg);font-size:15px;font-weight:700;min-height:var(--size-touch);padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+.lg{height:var(--size-button);font-size:16px}.md{height:48px}.sm{height:40px;font-size:14px;border-radius:var(--radius-md);padding:0 14px}
+.primary{background:var(--inventory);color:var(--on-accent)}.primary:hover{background:var(--inventory-strong)}
+.outline{background:var(--surface);color:var(--inventory);border:1px solid var(--inventory);font-weight:500}
+.secondary{background:var(--surface-subtle);color:var(--ink);font-weight:400}
+.danger{background:var(--danger);color:var(--on-accent);font-weight:500}
+.danger-outline{background:var(--surface);color:var(--danger);border:1px solid var(--danger-border);font-weight:500}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+</style>
+</head>
+<body>
+<div class="col">
+  <div class="row"><button class="btn lg primary" type="button">完成採購</button><button class="btn lg outline" type="button">入庫</button><button class="btn lg secondary" type="button">取消</button></div>
+  <div class="row"><button class="btn md danger" type="button">刪除</button><button class="btn md danger-outline" type="button">只刪除這一次</button><button class="btn md primary" type="button" disabled>儲存</button></div>
+  <div class="row"><button class="btn sm outline" type="button">建議 NT$ 5,000</button><button class="btn sm secondary" type="button">沿用上月</button></div>
+  <span class="cap">lg 52px：面板與表單底部　md 48px：對話框　sm 40px：卡片內次要動作</span>
+</div>
+</body>
+</html>

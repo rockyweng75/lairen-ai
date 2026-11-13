@@ -1,0 +1,48 @@
+<!-- @dsCard group="資料顯示" height=230 subtitle="左滑露出編輯／刪除（可在預覽中拖曳）" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.wrap{position:relative;border-radius:var(--radius-lg);overflow:hidden;max-width:360px}
+.acts{position:absolute;top:0;right:0;bottom:0;width:var(--size-swipe);display:flex}
+.act{flex:1;border:0;color:var(--on-accent);font-size:13px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.edit{background:var(--info)}.del{background:var(--danger)}
+.front{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);min-height:var(--size-row);display:flex;align-items:center;gap:12px;padding:10px 14px;box-sizing:border-box;transition:transform .22s ease;touch-action:pan-y;user-select:none}
+.ic{width:44px;height:44px;border-radius:12px;background:var(--inventory-tint);color:var(--inventory);display:flex;align-items:center;justify-content:center;font-weight:700}
+.t{display:flex;flex-direction:column;gap:2px;flex:1}.t b{font-weight:500}.t span{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){.front{transition:none}}
+</style>
+</head>
+<body>
+<div class="col">
+  <div class="wrap">
+    <div class="acts"><button class="act edit" type="button" aria-label="編輯 衛生紙"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>編輯</button><button class="act del" type="button" aria-label="刪除 衛生紙"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>刪除</button></div>
+    <div class="front" id="f1"><span class="ic" aria-hidden="true">紙</span><span class="t"><b>衛生紙</b><span>浴室 › 收納櫃 等 2 處</span></span><b>8 包</b></div>
+  </div>
+  <div class="wrap">
+    <div class="acts"><button class="act edit" type="button" aria-label="編輯 洗衣精"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>編輯</button><button class="act del" type="button" aria-label="刪除 洗衣精"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>刪除</button></div>
+    <div class="front" id="f2" style="transform:translateX(-144px)"><span class="ic" aria-hidden="true">洗</span><span class="t"><b>洗衣精</b><span>陽台 › 洗衣機上方</span></span><b>1 瓶</b></div>
+  </div>
+  <span class="cap">第二列為展開狀態。向左拖超過 64px 停在展開；點卡片收合。</span>
+</div>
+<script>
+document.querySelectorAll('.front').forEach(function (el) {
+  var x0 = null, base = 0, dx = 0;
+  function open() { return el.style.transform.indexOf('-144') >= 0; }
+  el.addEventListener('pointerdown', function (e) { x0 = e.clientX; base = open() ? -144 : 0; dx = 0; el.style.transition = 'none'; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', function (e) { if (x0 === null) return; dx = e.clientX - x0; el.style.transform = 'translateX(' + Math.max(-160, Math.min(0, base + dx)) + 'px)'; });
+  el.addEventListener('pointerup', function () { if (x0 === null) return; el.style.transition = ''; var end = Math.abs(dx) < 6 ? (base ? 0 : 0) : (base + dx < -64 ? -144 : 0); el.style.transform = 'translateX(' + end + 'px)'; x0 = null; });
+});
+document.querySelectorAll('.act').forEach(function (b) { b.addEventListener('focus', function () { b.closest('.wrap').querySelector('.front').style.transform = 'translateX(-144px)'; }); });
+</script>
+</body>
+</html>

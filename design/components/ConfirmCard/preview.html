@@ -1,0 +1,43 @@
+<!-- @dsCard group="AI 助手" height=360 subtitle="AI 產生的資料，確認後才寫入" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--ledger-tint);border-radius:var(--radius-xl);overflow:hidden;max-width:360px}
+.head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--ledger-tint)}
+.head b{font-size:15px}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:var(--radius-pill);background:var(--surface);color:var(--ledger-strong)}
+.body{padding:4px 14px 12px;display:flex;flex-direction:column}
+.fr{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-bottom:1px solid var(--divider)}
+.fr span{font-size:13px;color:var(--muted)}
+.fr input{width:160px;height:36px;border:1px solid var(--field-border);border-radius:8px;padding:0 10px;font-size:14px;font-family:inherit;text-align:right;background:var(--surface);color:var(--ink);box-sizing:border-box}
+.eff{font-size:12px;color:var(--ink-2);line-height:1.6;padding-top:10px}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 14px 14px}
+.btns button{height:44px;border-radius:12px;border:0;font-size:14px}
+.no{background:var(--surface-subtle);color:var(--ink)}.ok{background:var(--inventory);color:var(--on-accent);font-weight:700}
+.src{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--inventory);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head"><b>採購・洗衣精</b><span class="tag">待確認</span></div>
+  <div class="body">
+    <div class="fr"><span>數量（瓶）</span><input type="number" value="1" aria-label="數量"></div>
+    <div class="fr"><span>金額 NT$</span><input type="number" value="199" aria-label="金額"></div>
+    <div class="fr"><span>商店</span><input type="text" value="全聯" aria-label="商店"></div>
+    <div class="eff"><b>確認後會：</b><br>・入庫 1 瓶（庫存 1 → 2 瓶）<br>・採購清單劃掉「洗衣精」<br>・家計簿支出 NT$ 199・家庭共用</div>
+  </div>
+  <div class="btns"><button class="no" type="button">取消</button><button class="ok" type="button">確認寫入</button></div>
+</div>
+<span class="src"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg>本機 Gemini・離線處理</span>
+</body>
+</html>

@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+bin/
+obj/
+*.user
+.vs/
+.idea/
+.gradle/
+build/
+local.properties
+.env
+.env.*
