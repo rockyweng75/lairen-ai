@@ -9,3 +9,4 @@ export * from './assets';
 export * from './templates';
 export * from './inventorySchemas';
 export * from './oplog';
+export * from './sync';

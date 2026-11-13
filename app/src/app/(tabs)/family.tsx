@@ -1,7 +1,7 @@
 import { MODULE_REGISTRY, checkAdminRetention, type Role } from '@home/shared';
 import { useMemo, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { Button, ConfirmDialog, FormField, Notice, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, BottomSheet, useToast } from '../../components';
+import { Share, Switch, Text, View } from 'react-native';
+import { Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
@@ -14,7 +14,14 @@ interface ModuleRow { id: string; key: string; isEnabled: boolean }
 export default function Family() {
   const t = useTheme();
   const toast = useToast();
-  const { me, household, sync, mutate, leaveHousehold } = useSession();
+  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode } = useSession();
+  const [relaySheet, setRelaySheet] = useState(false);
+  const [relayUrl, setRelayUrl] = useState('http://');
+  const [relaySecret, setRelaySecret] = useState('');
+  const [relayError, setRelayError] = useState<string | null>(null);
+  const [relayBusy, setRelayBusy] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -76,7 +83,40 @@ export default function Family() {
             );
           })}
         </SwipeGroup>
-        <Notice tone="info" text="邀請家人：設定同步方式（雲端硬碟、家裡的電腦或同一個 Wi-Fi）後，可以在這裡出示 QR Code 讓家人掃描加入。" />
+        {inviteCode ? (
+          <Button label="邀請家人" variant="outline" onPress={() => setInviteOpen(true)} testID="invite-open" />
+        ) : (
+          <Notice tone="info" text="先設定下方的同步方式，就能出示 QR Code 讓家人掃描加入。" />
+        )}
+      </Section>
+
+      <Section title="同步方式" testID="sync-section">
+        {secret?.sync?.kind === 'relay' ? (
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>家裡的伺服器</Text>
+              <Badge label={syncStatus.live ? '即時同步' : syncStatus.state === 'offline' ? '離線' : syncStatus.state === 'error' ? '失敗' : '已連線'} tone={syncStatus.state === 'error' ? 'danger' : syncStatus.state === 'offline' ? 'warning' : 'ok'} />
+            </View>
+            <Text selectable style={[t.type.caption, { color: t.c.muted }]}>{secret.sync.url}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]} testID="last-sync">
+              {syncStatus.lastSyncAt ? `上次同步 ${new Date(syncStatus.lastSyncAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '尚未同步'}
+              {syncStatus.message ? `・${syncStatus.message}` : ''}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+              <Button label="立即同步" size="sm" variant="outline" onPress={() => syncNow()} testID="sync-now" />
+              <Button label="停止同步" size="sm" variant="secondary" onPress={() => setConfirmStop(true)} />
+            </View>
+          </Card>
+        ) : (
+          <>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>資料會用家庭金鑰加密後再傳出去，保管的地方看不到內容。</Text>
+            <Button label="家裡的伺服器（自架）" variant="outline" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
+            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+              <Chip label="Google 雲端硬碟（即將推出）" />
+              <Chip label="同一個 Wi-Fi（即將推出）" />
+            </View>
+          </>
+        )}
       </Section>
 
       <Section title="模組">
@@ -105,6 +145,56 @@ export default function Family() {
         <Button label="離開家庭" variant="danger-outline" size="sm" onPress={() => setConfirmLeave(true)} style={{ alignSelf: 'flex-start' }} testID="leave" />
       </View>
 
+      <BottomSheet
+        visible={relaySheet}
+        onClose={() => setRelaySheet(false)}
+        title="家裡的伺服器"
+        testID="relay-sheet"
+        footer={
+          <Button
+            label="連線並開始同步"
+            block
+            loading={relayBusy}
+            testID="relay-save"
+            onPress={async () => {
+              setRelayBusy(true);
+              setRelayError(null);
+              try {
+                await configureRelay(relayUrl, relaySecret);
+                setRelaySheet(false);
+                toast.show({ aboveNav: true, message: '已連上家裡的伺服器，開始同步' });
+              } catch (e) {
+                setRelayError(e instanceof Error ? e.message : '連線失敗');
+              } finally {
+                setRelayBusy(false);
+              }
+            }}
+          />
+        }
+      >
+        <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼（見 relay/README.md），輸入它的網址。</Text>
+        <FormField label="網址" value={relayUrl} onChangeText={setRelayUrl} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8787" testID="relay-url" />
+        <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
+        {relayError ? <Notice text={relayError} /> : null}
+      </BottomSheet>
+
+      <BottomSheet visible={inviteOpen} onClose={() => setInviteOpen(false)} title="邀請家人" testID="invite-sheet" footer={<Button label="完成" block onPress={() => setInviteOpen(false)} />}>
+        <Text style={[t.type.body, { color: t.c.ink2 }]}>請家人打開 App，選「加入家人的家」掃描這個 QR Code。</Text>
+        {inviteCode ? <QrCode value={inviteCode} testID="invite-qr" /> : null}
+        <Notice tone="info" text="QR Code 內含家庭金鑰，只給家人看。" />
+        <Button label="改用文字傳送" variant="outline" size="md" onPress={() => inviteCode && Share.share({ message: inviteCode }).catch(() => {})} />
+        <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="invite-text">{inviteCode}</Text>
+      </BottomSheet>
+
+      <ConfirmDialog
+        visible={confirmStop}
+        title="停止同步？"
+        message="這台裝置之後不會再和家人同步，資料仍保留在這台裝置。可以隨時重新設定。"
+        confirmLabel="停止同步"
+        onConfirm={async () => { setConfirmStop(false); await disableSync(); toast.show({ aboveNav: true, message: '已停止同步' }); }}
+        onCancel={() => setConfirmStop(false)}
+      />
+
       <BottomSheet visible={renaming !== null} onClose={() => setRenaming(null)} title="修改家庭名稱" footer={<Button label="儲存" block onPress={() => {
         if (!renaming?.trim() || !household) return;
         mutate(mutations.renameHousehold(household.id, renaming));
@@ -118,7 +208,7 @@ export default function Family() {
         visible={confirmLeave}
         blocked={!!leaveReason && members.length > 1}
         title="離開這個家？"
-        message={leaveReason && members.length > 1 ? leaveReason : '這台裝置上的家庭資料會被清除。尚未設定同步時，資料無法復原。'}
+        message={leaveReason && members.length > 1 ? leaveReason : secret?.sync ? '這台裝置上的家庭資料會被清除，家人那邊的資料不受影響。' : '這台裝置上的家庭資料會被清除。尚未設定同步，資料無法復原。'}
         confirmLabel="離開並清除資料"
         onConfirm={async () => { setConfirmLeave(false); await leaveHousehold(); }}
         onCancel={() => setConfirmLeave(false)}

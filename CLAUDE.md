@@ -20,12 +20,13 @@
 - 沒有伺服器可擋：驗證在 mutations 內完成；合併後的衝突（負庫存、位置循環）在畫面提示
 - 刪除一律軟刪除（delete／restore 紀錄）；複合動作放在同一個 Mutation 並記錄 operationId
 - AI 產生的資料必須經使用者確認才寫入
+- 家庭金鑰與同步設定只存在裝置（`household.<id>`），不可寫進變更紀錄或傳給中繼明文
 
 ## 指令
 - app：`npx expo start`、`npm test`
 - 安裝：根目錄 `npm install`
 - app：`npm start -w app`、`npm test -w app`
-- api：舊的 NestJS 業務 API，App 已不使用；M1.5c 改寫成同步中繼（`npm run test:api` 需 PostgreSQL）
+- relay：家裡自架同步中繼 `npm run dev -w relay`（PORT、DATA_DIR、RELAY_SECRET）、`npm test -w relay`
 - shared：`npm test -w @home/shared`
 
 ## 完成定義

@@ -1,0 +1,36 @@
+import { fromBase64Url, toBase64Url } from './crypto';
+import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
+
+/** 同步方式設定（存在每台裝置，跟著邀請碼給家人） */
+export type SyncConfig =
+  | { kind: 'relay'; url: string; token: string }
+  | { kind: 'gdrive'; folderId: string }
+  | { kind: 'lan' };
+
+/** QR Code／邀請連結內容：家庭 id、名稱、金鑰、同步方式 */
+export interface InvitePayload {
+  v: 1;
+  householdId: string;
+  name: string;
+  key: string;
+  sync: SyncConfig | null;
+}
+
+const PREFIX = 'homeinv1:';
+
+export function encodeInvite(p: InvitePayload): string {
+  return PREFIX + toBase64Url(utf8ToBytes(JSON.stringify(p)));
+}
+
+export function decodeInvite(text: string): InvitePayload | null {
+  const s = text.trim();
+  const i = s.indexOf(PREFIX);
+  if (i < 0) return null;
+  try {
+    const p = JSON.parse(bytesToUtf8(fromBase64Url(s.slice(i + PREFIX.length).split(/[\s"'<>]/)[0]))) as InvitePayload;
+    if (p.v !== 1 || !p.householdId || !p.key) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}

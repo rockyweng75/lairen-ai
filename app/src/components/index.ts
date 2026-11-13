@@ -17,3 +17,4 @@ export * from './Card';
 export * from './SyncStatus';
 export * from './DateField';
 export * from './BackHeader';
+export * from './QrCode';

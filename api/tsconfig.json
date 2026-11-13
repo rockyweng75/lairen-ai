@@ -1,9 +1,0 @@
-{
-  "compilerOptions": {
-    "target": "ES2022", "module": "commonjs", "outDir": "dist", "rootDir": ".",
-    "strict": true, "esModuleInterop": true, "skipLibCheck": true,
-    "experimentalDecorators": true, "emitDecoratorMetadata": true,
-    "resolveJsonModule": true
-  },
-  "include": ["src", "test", "drizzle.config.ts"]
-}
