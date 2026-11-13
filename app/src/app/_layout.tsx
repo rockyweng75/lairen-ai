@@ -4,10 +4,11 @@ import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
+import { PushScheduler } from '../features/PushScheduler';
 import { SessionProvider, useSession } from '../data/session';
 import { ThemeProvider, useTheme } from '../theme';
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'modules', 'ledger', 'scan', 'plans', 'vehicle'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'modules', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings'];
 
 /** 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 首頁（不需要帳號） */
 function Gate() {
@@ -47,6 +48,7 @@ export default function RootLayout() {
           <SessionProvider>
             <StatusBar style="auto" />
             <Gate />
+            <PushScheduler />
           </SessionProvider>
         </ToastProvider>
       </ThemeProvider>

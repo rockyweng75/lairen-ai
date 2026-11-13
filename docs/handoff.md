@@ -82,9 +82,9 @@ home-inventory/
 ### 共用
 
 **通知中心**（Notifications）→ notifications、notification-rules、notification-preferences → Notification、NotificationRule、NotificationPreference
-- [ ] 依模組篩選，數字即時更新；「全部已讀」後鈴鐺紅點消失
-- [ ] 主要動作執行對應 API 並顯示完成文字；明天再提醒、略過皆可復原
-- [ ] 管理者才能改「誰收到」；勿擾時段內不推播
+- [x] 依模組篩選，數字即時更新；「全部已讀」後鈴鐺紅點消失
+- [x] 主要動作執行對應 API 並顯示完成文字；明天再提醒、略過皆可復原
+- [x] 管理者才能改「誰收到」；勿擾時段內不推播
 
 **家庭成員**（Members）→ members、invitations → Membership、Invitation
 - [ ] 邀請碼排除易混淆字元，重新產生後舊碼立即失效
