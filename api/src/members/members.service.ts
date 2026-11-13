@@ -58,8 +58,9 @@ export class MembersService {
     if (membershipId === c.membershipId) throw conflict('要離開家庭請使用「離開家庭」');
     const { target } = await this.guard(c.householdId, membershipId, (uid) => ({ kind: 'remove', userId: uid }));
     await this.db.update(memberships).set({ isDeleted: true, updatedAt: new Date() }).where(eq(memberships.id, membershipId));
-    await this.realtime.refreshUser(target.userId);
+    // 先通知（含被移除的人，讓他的 App 回到開始設定），再重新分房
     this.realtime.emitChanged(c.householdId, 'membership', membershipId);
+    await this.realtime.refreshUser(target.userId);
   }
 
   async restore(userId: string, membershipId: string) {
