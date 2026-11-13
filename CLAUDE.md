@@ -1,6 +1,6 @@
 # 居家倉管
 
-一家人共用的居家管理 App（React Native Expo + ASP.NET Core）。
+一家人共用的居家管理 App（React Native Expo + NestJS，全 TypeScript，npm workspaces）。
 
 ## 必讀
 - docs/data-model.md：資料模型與所有業務規則（以此為準）
@@ -21,13 +21,16 @@
 
 ## 指令
 - app：`npx expo start`、`npm test`
-- api：`dotnet run --project api/Api`、`dotnet test`
+- 安裝：根目錄 `npm install`
+- app：`npm start -w app`、`npm test -w app`
+- api：`npm run dev -w api`、`npm test -w api`、`npm run db:migrate -w api`
+- shared：`npm test -w @home/shared`
 
 ## 完成定義
 - 對照 docs/handoff.md 該畫面的驗收條件全部打勾
 - 新增的業務規則有單元測試
 
 ## 雲端環境
-- .NET 8 SDK 由 scripts/cloud-setup.sh 安裝；PostgreSQL 16、Node 22 已內建
+- Node 22、PostgreSQL 16 已內建，不需額外安裝；ORM 用 Drizzle（純 JS，不需下載原生引擎）
 - 測試資料庫：`service postgresql start` 後使用本機 PostgreSQL
 - 無 Android 模擬器：App 以單元測試與 `npx expo export --platform web` 驗證，實機測試由使用者在本機進行

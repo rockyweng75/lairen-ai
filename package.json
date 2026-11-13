@@ -1,0 +1,10 @@
+{
+  "name": "home-inventory",
+  "private": true,
+  "workspaces": ["packages/*", "api", "app"],
+  "scripts": {
+    "test": "npm test -w @home/shared && npm test -w api && npm test -w app",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": { "node": ">=20" }
+}
