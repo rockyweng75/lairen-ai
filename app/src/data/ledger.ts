@@ -12,7 +12,7 @@ export interface PurchaseLineRow { id: string; purchaseId: string; itemId: strin
 
 /** 帳目內容；個人帳加密存放，只有本人解得開 */
 export interface EntryFields {
-  type: EntryType; amount: number | null; date: string; category: string; paymentMethod: string; note: string; source: 'Purchase' | 'Repair' | 'Sell' | 'Manual'; sourceRefId: string | null;
+  type: EntryType; amount: number | null; date: string; category: string; paymentMethod: string; note: string; source: 'Purchase' | 'Repair' | 'Sell' | 'Manual' | 'Vehicle'; sourceRefId: string | null;
 }
 export interface EntryRow extends Partial<EntryFields> { id: string; ownerUserId: string | null; sealed?: string; operationId?: string | null; isDeleted: boolean; createdBy: string | null; createdAt: string; updatedAt: string }
 export interface EntryView extends EntryFields { id: string; ownerUserId: string | null; createdBy: string | null; createdAt: string; operationId: string | null }

@@ -4,7 +4,8 @@ import { AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
 import type { InvoiceParsed, PlanEventLike } from '@home/shared';
-import { addDays as addDaysIso, validatePlan } from '@home/shared';
+import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
+import type { VehicleRecordRow, VehicleRow } from './vehicle';
 import { getRow, liveRows, SyncState } from './sync';
 
 /**
@@ -448,6 +449,78 @@ export const mutations = {
   },
   undoDeposit(depositId: string, entryId: string): Mutation {
     return { label: '取消存入', ops: [del('savingsDeposit', depositId), del('ledgerEntry', entryId)] };
+  },
+
+  // ── 車輛 ──
+  saveVehicle(existing: VehicleRow | null, fields: { name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; serviceEveryKm: number | null; serviceEveryMonths: number | null; lastServiceKm: number | null; lastServiceDate: string | null; insuranceExpiry: string | null; inspectionDue: string | null }, today: string): Mutation | string {
+    if (!fields.name.trim()) return '請輸入車輛名稱';
+    if (!(fields.odometer >= 0)) return '請輸入里程';
+    const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase() };
+    if (existing) {
+      const { odometer, ...rest } = f;
+      // 里程只能透過更新里程或紀錄往上調整
+      const ops = [patch('vehicle', existing.id, odometer > existing.odometer ? { ...rest, odometer, odometerAt: today } : rest)];
+      return { label: '更新車輛', ops };
+    }
+    const id = uuid();
+    return { label: `新增「${f.name}」`, ops: [create('vehicle', id, { ...f, odometerAt: today, lastServiceKm: f.lastServiceKm ?? f.odometer, lastServiceDate: f.lastServiceDate ?? today })], ids: { id } };
+  },
+  deleteVehicle(id: string): Mutation {
+    return { label: '刪除車輛', ops: [del('vehicle', id)] };
+  },
+  restoreVehicle(id: string): Mutation {
+    return { label: '復原車輛', ops: [restore('vehicle', id)] };
+  },
+  /** 更新里程：不可倒退；超過 5,000 km 需由畫面先確認（confirmed） */
+  updateOdometer(v: VehicleRow, km: number, date: string, confirmed = false): Mutation | string {
+    const r = validateOdometer(v.odometer, km);
+    if (r.error) return r.error;
+    if (r.confirm && !confirmed) return `confirm:${r.confirm}`;
+    return { label: '更新里程', ops: [patch('vehicle', v.id, { odometer: km, odometerAt: date })] };
+  },
+  /**
+   * 新增紀錄：同步寫入家計簿「交通」支出；里程大於目前值時更新車輛里程；
+   * 定期保養重設下次保養基準。全部同一個 operationId。
+   */
+  addRecord(v: VehicleRow, fields: { type: RecordType; date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; paymentMethod?: string }, memberId: string | null): Mutation | string {
+    const f = { ...fields, odometer: NEEDS_ODOMETER.includes(fields.type) || fields.odometer ? fields.odometer : null, liters: fields.type === 'Fuel' || fields.type === 'Charge' ? fields.liters : null, isRegularService: fields.type === 'Service' && fields.isRegularService };
+    const err = validateRecord(f);
+    if (err) return err;
+    const id = uuid();
+    const entryId = uuid();
+    const note = `${v.name} ${RECORD_LABEL[f.type]}${f.note.trim() ? `・${f.note.trim()}` : ''}`;
+    const { paymentMethod, ...rec } = f;
+    const ops: OpDraft[] = [
+      create('vehicleRecord', id, { ...rec, note: f.note.trim(), vehicleId: v.id, ledgerEntryId: entryId, operationId: id, userId: memberId }),
+      entryOp(entryId, { type: 'Expense', amount: f.amount, date: f.date, category: 'transport', paymentMethod: paymentMethod ?? 'Cash', note, source: 'Vehicle', sourceRefId: id }, null, undefined, id),
+    ];
+    const vp: Record<string, unknown> = {};
+    if (f.odometer != null && f.odometer > v.odometer) Object.assign(vp, { odometer: f.odometer, odometerAt: f.date });
+    if (f.isRegularService && f.odometer != null) Object.assign(vp, { lastServiceKm: f.odometer, lastServiceDate: f.date });
+    if (f.type === 'Insurance' && v.insuranceExpiry && f.date >= addDaysIso(v.insuranceExpiry, -60)) Object.assign(vp, { insuranceExpiry: `${Number(v.insuranceExpiry.slice(0, 4)) + 1}${v.insuranceExpiry.slice(4)}` });
+    if (Object.keys(vp).length) ops.push(patch('vehicle', v.id, vp));
+    return { label: `記錄${RECORD_LABEL[f.type]}`, ops, ids: { id, entryId } };
+  },
+  /** 修改紀錄（金額、日期、備註同步更新家計簿） */
+  updateRecord(v: VehicleRow, r: VehicleRecordRow, fields: { date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean }): Mutation | string {
+    const err = validateRecord({ type: r.type, ...fields });
+    if (err) return err;
+    const ops: OpDraft[] = [
+      patch('vehicleRecord', r.id, { ...fields, note: fields.note.trim(), isRegularService: r.type === 'Service' && fields.isRegularService }),
+      patch('ledgerEntry', r.ledgerEntryId, { amount: fields.amount, date: fields.date, note: `${v.name} ${RECORD_LABEL[r.type]}${fields.note.trim() ? `・${fields.note.trim()}` : ''}` }),
+    ];
+    const vp: Record<string, unknown> = {};
+    if (fields.odometer != null && fields.odometer > v.odometer) Object.assign(vp, { odometer: fields.odometer, odometerAt: fields.date });
+    if (r.type === 'Service' && fields.isRegularService && fields.odometer != null && fields.odometer >= (v.lastServiceKm ?? 0)) Object.assign(vp, { lastServiceKm: fields.odometer, lastServiceDate: fields.date });
+    if (Object.keys(vp).length) ops.push(patch('vehicle', v.id, vp));
+    return { label: '更新紀錄', ops };
+  },
+  /** 刪除紀錄：家計簿那筆一併刪除 */
+  deleteRecord(r: VehicleRecordRow): Mutation {
+    return { label: `刪除${RECORD_LABEL[r.type]}紀錄`, ops: [del('vehicleRecord', r.id), del('ledgerEntry', r.ledgerEntryId)] };
+  },
+  restoreRecord(r: VehicleRecordRow): Mutation {
+    return { label: '復原紀錄', ops: [restore('vehicleRecord', r.id), restore('ledgerEntry', r.ledgerEntryId)] };
   },
 
   // ── 家計簿 ──

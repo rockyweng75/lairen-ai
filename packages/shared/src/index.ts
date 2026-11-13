@@ -13,3 +13,4 @@ export * from './sync';
 export * from './ledger';
 export * from './einvoice';
 export * from './plans';
+export * from './vehicle';
