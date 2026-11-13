@@ -54,6 +54,7 @@ export default function Home() {
       <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID="module-switch" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: -t.space[3], alignSelf: 'flex-start', minHeight: t.size.touch }}>
         <Text style={[t.type.bodyStrong, { color: t.accent }]}>居家倉管 ▾</Text>
       </Pressable>
+      <Button label="掃描條碼／發票" variant="outline" onPress={() => router.push('/scan')} testID="home-scan" />
       {shoppingCount ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/shopping')} testID="home-shopping" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>
           <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong, flex: 1 }]}>採購清單・{shoppingCount} 項待買</Text>
