@@ -1,0 +1,124 @@
+import { formatQuantity, locationPath, todayTaipei, ASSET_STATUS_LABEL } from '@home/shared';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView } from 'react-native';
+import { Badge, ConfirmDialog, EmptyState, Fab, FormField, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { ItemSheet } from '../../features/ItemSheet';
+import { ItemView, itemViews, locationNodes, mutations } from '../../data/inventory';
+import { useSession } from '../../data/session';
+import { useTheme } from '../../theme';
+
+type Filter = 'Consumable' | 'Asset';
+
+export default function Items() {
+  const t = useTheme();
+  const router = useRouter();
+  const toast = useToast();
+  const params = useLocalSearchParams<{ add?: string }>();
+  const { sync, mutate } = useSession();
+  const [filter, setFilter] = useState<Filter>('Consumable');
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState<{ open: boolean; editing: ItemView | null }>({ open: false, editing: null });
+  const [confirm, setConfirm] = useState<ItemView | null>(null);
+
+  useEffect(() => {
+    if (params.add) setSheet({ open: true, editing: null });
+  }, [params.add]);
+
+  const nodes = useMemo(() => locationNodes(sync), [sync]);
+  const all = useMemo(() => itemViews(sync), [sync]);
+  const term = q.trim().toLowerCase().replace(/^#/, '');
+  const list = all.filter((i) => i.trackingType === filter && (!term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term))));
+  const today = todayTaipei();
+
+  const removeConsumable = (i: ItemView) => {
+    mutate(mutations.deleteItem(i));
+    toast.show({ aboveNav: true, message: `已刪除「${i.name}」`, onUndo: async () => mutate(mutations.restoreItem(i)) });
+  };
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>物品</Text>
+          <SyncStatus />
+        </View>
+        <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋名稱或 #標籤" testID="items-search" />
+        <SegmentedControl value={filter} onChange={setFilter} options={[{ value: 'Consumable', label: `耗材・${all.filter((i) => i.trackingType === 'Consumable').length}` }, { value: 'Asset', label: `設備・${all.filter((i) => i.trackingType === 'Asset').length}` }]} testID="items-filter" />
+        {list.length ? <SwipeHint /> : null}
+        {!list.length ? (
+          term ? (
+            <EmptyState text="沒有符合的物品，試試其他關鍵字或切換耗材／設備。" />
+          ) : (
+            <EmptyState
+              text={filter === 'Asset' ? '還沒有設備。家電、3C 加進來後，可以記錄保養並留存保固憑證。' : '還沒有耗材。加進來後，低於安全存量會提醒你補貨。'}
+              actionLabel={filter === 'Asset' ? '＋ 新增設備（例：客廳冷氣）' : '＋ 新增耗材（例：衛生紙）'}
+              onAction={() => setSheet({ open: true, editing: null })}
+            />
+          )
+        ) : null}
+        <SwipeGroup>
+          {list.map((i) => (
+            <SwipeRow
+              key={i.id}
+              id={i.id}
+              testID={`item-${i.name}`}
+              onPress={() => router.push(i.trackingType === 'Asset' ? `/asset/${i.id}` : `/item/${i.id}`)}
+              actions={[
+                { label: '編輯', icon: '✎', onPress: () => setSheet({ open: true, editing: i }) },
+                { label: '刪除', icon: '🗑', onPress: () => (i.trackingType === 'Asset' ? setConfirm(i) : removeConsumable(i)) },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{i.name}</Text>
+                  <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>
+                    {[locationPath(nodes, i.asset?.locationId ?? i.defaultLocationId), ...i.tags.map((g) => `#${g}`)].filter(Boolean).join('・') || '未指定位置'}
+                  </Text>
+                </View>
+                {i.trackingType === 'Consumable' ? (
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    <Text style={[t.type.bodyStrong, { color: i.low ? t.c.warning : t.c.ink }]}>{formatQuantity(i.stock, i.baseUnit, i.conversions)}</Text>
+                    {i.low ? <Badge label="低庫存" tone="warning" /> : null}
+                  </View>
+                ) : (
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    {i.asset && i.asset.status !== 'InUse' ? <Badge label={ASSET_STATUS_LABEL[i.asset.status]} /> : null}
+                    {i.nextDueAt && i.nextDueAt <= today ? <Badge label="該保養了" tone="info" /> : null}
+                    {i.missingDocs.length ? <Badge label={`憑證缺 ${i.missingDocs.length} 項`} tone="pending" /> : <Badge label="憑證齊全" tone="ok" />}
+                  </View>
+                )}
+                {i.pending ? <Badge label="待送出" /> : null}
+              </View>
+            </SwipeRow>
+          ))}
+        </SwipeGroup>
+      </ScrollView>
+      <Fab label="新增物品" onPress={() => setSheet({ open: true, editing: null })} testID="items-add" />
+      <ItemSheet visible={sheet.open} editing={sheet.editing} onClose={() => setSheet({ open: false, editing: null })} onSaved={(m) => toast.show({ aboveNav: true, message: m })} />
+      <ConfirmDialog
+        visible={!!confirm}
+        title={`刪除「${confirm?.name ?? ''}」？`}
+        message="刪除會連同保養紀錄與憑證一起隱藏。如果設備壞了或送人，改用「丟棄」可以保留歷史紀錄。"
+        confirmLabel="刪除"
+        alternative={{
+          label: '改為丟棄並保留紀錄',
+          onPress: () => {
+            if (confirm?.asset) mutate(mutations.assetEvent(confirm.asset.id, { type: 'Dispose', eventDate: today, description: '從物品清單丟棄' }));
+            toast.show({ aboveNav: true, message: `已將「${confirm?.name}」標記為丟棄` });
+            setConfirm(null);
+          },
+        }}
+        onConfirm={() => {
+          const i = confirm!;
+          mutate(mutations.deleteItem(i));
+          toast.show({ aboveNav: true, message: `已刪除「${i.name}」`, onUndo: async () => mutate(mutations.restoreItem(i)) });
+          setConfirm(null);
+        }}
+        onCancel={() => setConfirm(null)}
+      />
+    </SafeAreaView>
+  );
+}

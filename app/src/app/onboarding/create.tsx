@@ -1,17 +1,18 @@
-import { createHouseholdSchema, MODULE_REGISTRY, type InvitationDto, type ModuleKey } from '@home/shared';
+import { createHouseholdSchema, ITEM_TEMPLATES, MODULE_REGISTRY, SPACE_TEMPLATES, type InvitationDto, type ModuleKey } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Button, FormField, InviteCode, Notice, Screen } from '../../components';
+import { Button, Chip, FormField, InviteCode, Notice, Screen } from '../../components';
 import { api } from '../../data/api';
 import { useSession } from '../../data/session';
 import { useForm } from '../../data/useForm';
 import { useTheme } from '../../theme';
 
-type Step = 'name' | 'modules' | 'invite';
-const STEP_NO: Record<Step, number> = { name: 1, modules: 2, invite: 3 };
+type Step = 'name' | 'modules' | 'spaces' | 'items' | 'invite';
+const STEP_NO: Record<Step, number> = { name: 1, modules: 2, spaces: 3, items: 4, invite: 5 };
+const DEFAULT_SPACES = ['客廳', '廚房', '浴室', '主臥室'];
 
-/** 建立路徑（M0）：家庭名稱 → 選模組 → 邀請家人（可略過）。選空間、選常用物品在 M1 加入。 */
+/** 建立路徑：家庭名稱 → 選模組 → 選空間 → 選常用物品（可略過）→ 邀請家人（可略過） */
 export default function CreateHousehold() {
   const t = useTheme();
   const { reloadHousehold } = useSession();
@@ -23,6 +24,11 @@ export default function CreateHousehold() {
   const [invite, setInvite] = useState<InvitationDto | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [spaces, setSpaces] = useState<string[]>(DEFAULT_SPACES);
+  const [customSpace, setCustomSpace] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(['tissue', 'detergent', 'dish-soap', 'rice', 'eggs']));
+  const [tplBusy, setTplBusy] = useState(false);
+  const [tplError, setTplError] = useState<string | null>(null);
   const form = useForm(createHouseholdSchema);
 
   const toggle = (k: ModuleKey) =>
@@ -35,7 +41,7 @@ export default function CreateHousehold() {
   const create = () =>
     form.submit({ id: Crypto.randomUUID(), name, modules: [...modules] }, async (data) => {
       await api('POST', '/households', data);
-      setStep('invite');
+      setStep('spaces');
     });
 
   const makeInvite = async () => {
@@ -47,7 +53,70 @@ export default function CreateHousehold() {
     }
   };
 
-  const progress = <Text style={[t.type.label, { color: t.c.muted }]}>步驟 {STEP_NO[step]} / 3</Text>;
+  const progress = <Text style={[t.type.label, { color: t.c.muted }]}>步驟 {STEP_NO[step]} / 5</Text>;
+
+  const applyTemplates = async (items: string[]) => {
+    setTplBusy(true);
+    setTplError(null);
+    try {
+      await api('POST', '/onboarding/templates', { spaces, items });
+      setStep('invite');
+    } catch (e) {
+      setTplError(e instanceof Error ? e.message : '建立失敗');
+    } finally {
+      setTplBusy(false);
+    }
+  };
+
+  if (step === 'spaces') {
+    const all = Array.from(new Set([...SPACE_TEMPLATES, ...spaces]));
+    return (
+      <Screen title="家裡有哪些空間？" subtitle="至少選一個，之後可以在「位置」加上櫃子、抽屜。" footer={<Button label="下一步" block disabled={!spaces.length} onPress={() => setStep('items')} testID="spaces-next" />}>
+        {progress}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {all.map((sp) => (
+            <Chip key={sp} label={sp} selected={spaces.includes(sp)} onPress={() => setSpaces((x) => (x.includes(sp) ? x.filter((y) => y !== sp) : [...x, sp]))} testID={`space-${sp}`} />
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
+            <FormField label="自訂空間" value={customSpace} onChangeText={setCustomSpace} maxLength={20} placeholder="例：車庫" testID="space-custom" />
+          </View>
+          <Button label="加入" variant="outline" size="md" onPress={() => { const v = customSpace.trim(); if (v && !spaces.includes(v)) setSpaces((x) => [...x, v]); setCustomSpace(''); }} />
+        </View>
+        {!spaces.length ? <Text style={[t.type.caption, { color: t.c.danger }]}>至少選一個空間</Text> : null}
+      </Screen>
+    );
+  }
+
+  if (step === 'items') {
+    const groups = ['日用品', '食品', '設備耗材'] as const;
+    return (
+      <Screen
+        title="常用的東西"
+        subtitle="先加進來，數量之後再填。食品會自動追蹤效期。"
+        footer={
+          <>
+            <Button label={picked.size ? `加入 ${picked.size} 項並繼續` : '下一步'} block loading={tplBusy} onPress={() => applyTemplates([...picked])} testID="items-next" />
+            <Button label="略過" variant="secondary" size="md" block onPress={() => applyTemplates([])} testID="items-skip" />
+          </>
+        }
+      >
+        {progress}
+        {tplError ? <Notice text={tplError} /> : null}
+        {groups.map((g) => (
+          <View key={g} style={{ gap: t.space[2] }}>
+            <Text style={[t.type.label, { color: t.c.ink2 }]}>{g}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+              {ITEM_TEMPLATES.filter((x) => x.group === g).map((x) => (
+                <Chip key={x.key} label={x.name} selected={picked.has(x.key)} onPress={() => setPicked((p) => { const n = new Set(p); n.has(x.key) ? n.delete(x.key) : n.add(x.key); return n; })} testID={`tpl-${x.key}`} />
+              ))}
+            </View>
+          </View>
+        ))}
+      </Screen>
+    );
+  }
 
   if (step === 'name') {
     return (

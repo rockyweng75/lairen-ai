@@ -1,23 +1,22 @@
 import type { InvitationDto, ModuleDto, Role } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { BottomSheet, Button, InviteCode, Notice, Screen, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
-import { api, ApiError } from '../data/api';
-import { useSession } from '../data/session';
-import { liveRows } from '../data/sync';
-import { useTheme } from '../theme';
+import { BottomSheet, Button, InviteCode, Notice, Screen, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { api, ApiError } from '../../data/api';
+import { useSession } from '../../data/session';
+import { liveRows } from '../../data/sync';
+import { useTheme } from '../../theme';
 
 interface MemberRow { id: string; userId: string; displayName: string; role: Role }
 interface ModuleRow { id: string; key: string; isEnabled: boolean; sortOrder: number }
 
 /**
- * M0 首頁：家庭名稱、成員（即時同步）、邀請家人、模組狀態。
- * 用來驗收「兩支手機登入同一家庭，新增資料 3 秒內互相看到」；倉管首頁內容在 M1 取代。
+ * 家庭：成員（即時同步）、邀請家人、模組狀態、離開家庭。
  */
-export default function Home() {
+export default function Family() {
   const t = useTheme();
   const toast = useToast();
-  const { user, household, sync, live, logout, reloadHousehold } = useSession();
+  const { user, household, sync, logout, reloadHousehold } = useSession();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [invite, setInvite] = useState<InvitationDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,14 +57,14 @@ export default function Home() {
   const remove = (m: MemberRow) =>
     act(async () => {
       await api('DELETE', `/members/${m.id}`);
-      toast.show({ message: `已移除 ${m.displayName}`, onUndo: () => api('POST', `/members/${m.id}/restore`) });
+      toast.show({ aboveNav: true, message: `已移除 ${m.displayName}`, onUndo: () => api('POST', `/members/${m.id}/restore`) });
     });
 
   const changeRole = (m: MemberRow) =>
     act(async () => {
       const role: Role = m.role === 'Admin' ? 'Member' : 'Admin';
       await api('PATCH', `/members/${m.id}`, { role });
-      toast.show({ message: `已將 ${m.displayName} 設為${role === 'Admin' ? '管理者' : '成員'}` });
+      toast.show({ aboveNav: true, message: `已將 ${m.displayName} 設為${role === 'Admin' ? '管理者' : '成員'}` });
     });
 
   const leave = () =>
@@ -78,12 +77,7 @@ export default function Home() {
     <Screen
       title={household?.name ?? ''}
       subtitle={`${user?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`}
-      headerRight={
-        <View accessibilityLabel={live ? '即時同步中' : '離線'} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], paddingTop: t.space[2] }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: live ? t.accent : t.c.muted }} />
-          <Text style={[t.type.caption, { color: t.c.muted }]}>{live ? '即時同步' : '離線'}</Text>
-        </View>
-      }
+      headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}
       footer={<Button label="登出" variant="secondary" size="md" block onPress={logout} />}
     >
       {error ? <Notice text={error} /> : null}
