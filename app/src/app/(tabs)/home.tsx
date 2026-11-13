@@ -1,10 +1,11 @@
-import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatQuantity, DOCUMENT_LABEL, type DocumentType } from '@home/shared';
+import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, type DocumentType } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Badge, BottomSheet, Button, Card, DateField, EmptyState, isIsoDate, Notice, Screen, Section, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, Section, SyncStatus, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { homeSummary } from '../../data/inventory';
+import { entryViews, pendingAmounts, shoppingViews, type EntryView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { getRow, liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
@@ -18,7 +19,11 @@ export default function Home() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
-  const { household, sync, mutate, me } = useSession();
+  const { household, sync, mutate, me, openPersonal, sealPersonal } = useSession();
+  const pendingEntries = useMemo(() => pendingAmounts(entryViews(sync, me?.id ?? null, openPersonal)), [sync, me, openPersonal]);
+  const shoppingCount = useMemo(() => shoppingViews(sync, () => '').length, [sync]);
+  const [amountFor, setAmountFor] = useState<EntryView | null>(null);
+  const [amount, setAmount] = useState('');
   const summary = useMemo(() => homeSummary(sync), [sync]);
   const [expiryFor, setExpiryFor] = useState<{ batchId: string; name: string } | null>(null);
   const [expiry, setExpiry] = useState('');
@@ -42,10 +47,19 @@ export default function Home() {
     setExpiryFor(null);
   };
 
-  const nothing = !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
+  const nothing = !pendingEntries.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
 
   return (
-    <Screen title={household?.name ?? ''} subtitle="居家倉管" headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}>
+    <Screen title={household?.name ?? ''} headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}>
+      <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID="module-switch" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: -t.space[3], alignSelf: 'flex-start', minHeight: t.size.touch }}>
+        <Text style={[t.type.bodyStrong, { color: t.accent }]}>居家倉管 ▾</Text>
+      </Pressable>
+      {shoppingCount ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/shopping')} testID="home-shopping" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong, flex: 1 }]}>採購清單・{shoppingCount} 項待買</Text>
+          <Text style={[t.type.control, { color: t.accent }]}>查看</Text>
+        </Pressable>
+      ) : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {showTasks ? (
         <Card testID="onboarding-card">
@@ -70,6 +84,14 @@ export default function Home() {
 
       {nothing ? (
         <EmptyState testID="home-empty" text="目前沒有需要處理的事。低於安全存量、效期快到或待補資料的物品會出現在這裡。" actionLabel="＋ 新增物品（例：衛生紙）" onAction={() => router.push('/items?add=1')} />
+      ) : null}
+
+      {pendingEntries.length ? (
+        <Section title={`金額待補・${pendingEntries.length}`} testID="home-pending-amount">
+          {pendingEntries.map((e) => (
+            <Row key={e.id} title={e.note || '採購'} detail={`${e.date.slice(5).replace('-', '/')}・${e.ownerUserId ? '個人' : '共用'}・不計入家計簿合計`} action="補金額" onPress={() => { setAmount(''); setAmountFor(e); }} />
+          ))}
+        </Section>
       ) : null}
 
       {summary.stockIssues.length ? (
@@ -133,6 +155,18 @@ export default function Home() {
           ))}
         </Section>
       ) : null}
+
+      <BottomSheet visible={!!amountFor} onClose={() => setAmountFor(null)} title={`補金額・${amountFor?.note ?? ''}`} testID="amount-sheet" footer={<Button label="儲存金額" block testID="amount-save" onPress={() => {
+        const n = Number(amount);
+        if (!amountFor || !(n > 0)) return;
+        const m = mutations.updateEntry(amountFor, { ...amountFor, amount: n }, amountFor.ownerUserId, sealPersonal);
+        if (typeof m === 'string') return;
+        mutate(m);
+        toast.show({ aboveNav: true, message: `已補上金額 ${formatNtd(n)}` });
+        setAmountFor(null);
+      }} />}>
+        <FormField label="發票總金額" value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="NT$" testID="amount-input" />
+      </BottomSheet>
 
       <BottomSheet visible={!!expiryFor} onClose={() => setExpiryFor(null)} title={`補效期・${expiryFor?.name ?? ''}`} footer={<Button label="儲存效期" block onPress={saveExpiry} testID="expiry-save" />} testID="expiry-sheet">
         <DateField label="有效期限" value={expiry} onChange={(v) => { setExpiry(v); setExpiryError(undefined); }} error={expiryError} testID="expiry-input" />

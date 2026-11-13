@@ -1,6 +1,6 @@
 import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
-  RelayError, rotateRelayToken, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
+  openJson, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -9,6 +9,7 @@ import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
 import { getRow, liveRows, type SyncState } from './sync';
+import type { EntryFields } from './ledger';
 import { normalizeSecret, random, runSync, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
@@ -23,6 +24,8 @@ interface Profile {
   seq: number;
   /** 裝置金鑰（私鑰只在這台裝置） */
   keys?: DeviceKeyPair;
+  /** 個人帳金鑰：個人帳目以此加密，其他家人解不開 */
+  personalKey?: string;
 }
 
 export interface MemberView {
@@ -59,6 +62,9 @@ interface Session {
   inviteCode: string | null;
   /** 用邀請碼加入家庭 */
   joinWithInvite: (code: string, displayName: string) => Promise<void>;
+  /** 個人帳加密與解密（金鑰只在這台裝置） */
+  sealPersonal: (value: EntryFields) => string;
+  openPersonal: (sealed: string) => EntryFields | null;
   /** 移除成員；有設定同步時一併更換家庭金鑰與中繼權杖 */
   removeMember: (memberId: string) => Promise<{ rotated: boolean; missingDevices: string[] }>;
 }
@@ -127,8 +133,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         p = { deviceId: Crypto.randomUUID(), memberId: Crypto.randomUUID(), householdId: null, seq: 0 };
         await persist.write(PROFILE_KEY, p);
       }
-      if (!p.keys) {
-        p = { ...p, keys: generateDeviceKeyPair(random) };
+      if (!p.keys || !p.personalKey) {
+        p = { ...p, keys: p.keys ?? generateDeviceKeyPair(random), personalKey: p.personalKey ?? generateKey(random) };
         await persist.write(PROFILE_KEY, p);
       }
       profileRef.current = p;
@@ -422,6 +428,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       mutate: (m) => commit(m),
       createHousehold, leaveHousehold, allOps, receiveOps,
       secret, syncStatus, syncNow: doSync, configureRelay, disableSync, joinWithInvite, removeMember,
+      sealPersonal: (v) => sealJson(profileRef.current!.personalKey!, v, random),
+      openPersonal: (sealed) => {
+        try {
+          return openJson<EntryFields>(profileRef.current!.personalKey!, sealed);
+        } catch {
+          return null;
+        }
+      },
       inviteCode: hh && secret?.sync ? encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: secret.key, epoch: secret.epoch, keys: secret.keys, sync: secret.sync }) : null,
     };
     // version 觸發重新計算（mat 為就地更新）

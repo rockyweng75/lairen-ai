@@ -1,0 +1,168 @@
+import { formatNtd, toBase } from '@home/shared';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomSheet, Button, Chip, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { CarrierSheet } from '../../features/CarrierSheet';
+import { PurchaseMetaEditor, usePurchaseMeta } from '../../features/PurchaseMeta';
+import { itemViews } from '../../data/inventory';
+import { shoppingViews, type ShoppingView } from '../../data/ledger';
+import { mutations } from '../../data/mutations';
+import { useSession } from '../../data/session';
+import { liveRows } from '../../data/sync';
+import { useTheme } from '../../theme';
+
+/** 採購清單：勾選放進購物車 → 完成採購（只需確認數量，總額可留空）→ 一次入庫、劃清單、記帳，可整筆復原 */
+export default function Shopping() {
+  const t = useTheme();
+  const router = useRouter();
+  const toast = useToast();
+  const { sync, mutate, me, sealPersonal } = useSession();
+  const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
+  const rows = useMemo(() => shoppingViews(sync, (id) => (id ? members.get(id) ?? '家人' : '家人')), [sync, members]);
+  const items = useMemo(() => itemViews(sync), [sync]);
+  const [draft, setDraft] = useState('');
+  const [edit, setEdit] = useState<ShoppingView | null>(null);
+  const [editQty, setEditQty] = useState(1);
+  const [editUnit, setEditUnit] = useState('');
+  const [sheet, setSheet] = useState(false);
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [total, setTotal] = useState('');
+  const [carrier, setCarrier] = useState(false);
+  const { meta, setMeta, remember } = usePurchaseMeta();
+  const cart = rows.filter((r) => r.checked);
+  const term = draft.trim();
+  const suggestions = term ? items.filter((i) => i.name.includes(term) && !rows.some((r) => r.itemId === i.id)).slice(0, 4) : [];
+
+  const add = (itemId: string | null, name: string, unit = '個') => {
+    if (rows.some((r) => (itemId ? r.itemId === itemId : r.name === name))) {
+      toast.show({ aboveNav: true, message: `「${name}」已在清單上` });
+      return setDraft('');
+    }
+    mutate(mutations.addShopping({ itemId, name, quantity: 1, unit }));
+    toast.show({ aboveNav: true, message: `已加入「${name}」` });
+    setDraft('');
+  };
+
+  const openComplete = () => {
+    setQty(Object.fromEntries(cart.map((r) => [r.id, r.quantity])));
+    setTotal('');
+    setSheet(true);
+  };
+
+  const complete = () => {
+    const amount = total ? Number(total) : null;
+    if (total && !(amount! > 0)) return;
+    const m = mutations.purchase(sync, {
+      date: meta.date, store: meta.store.trim(), paymentMethod: meta.paymentMethod, ownerUserId: meta.personal ? me?.id ?? null : null, total: amount, seal: sealPersonal,
+      lines: cart.map((r) => ({ itemId: r.itemId, freeText: r.itemId ? null : r.name, quantity: qty[r.id] ?? r.quantity, unit: r.unit, shoppingListItemId: r.id })),
+    });
+    if (typeof m === 'string') return toast.show({ aboveNav: true, message: m });
+    mutate(m);
+    remember(meta);
+    setSheet(false);
+    const stocked = cart.filter((r) => r.item?.trackingType === 'Consumable').length;
+    toast.show({
+      aboveNav: true,
+      message: `已完成採購・入庫 ${stocked} 項${amount ? `・記帳 ${formatNtd(amount)}` : '・金額待補'}`,
+      onUndo: async () => mutate(mutations.undoPurchase(sync, m.operationId)),
+    });
+  };
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 160, gap: t.space[3] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>採購清單</Text>
+          <Button label="載具" variant="outline" size="sm" onPress={() => setCarrier(true)} testID="carrier-open" />
+        </View>
+        <SyncStatus />
+        <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
+            <FormField label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={() => term && add(null, term)} testID="shop-input" />
+          </View>
+          <Button label="加入" size="md" disabled={!term} onPress={() => add(null, term)} testID="shop-add" />
+        </View>
+        {suggestions.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+            {suggestions.map((i) => <Chip key={i.id} label={`物品：${i.name}`} onPress={() => add(i.id, i.name, i.baseUnit)} testID={`shop-suggest-${i.name}`} />)}
+          </View>
+        ) : null}
+        {rows.length ? <SwipeHint /> : <EmptyState text="清單是空的。物品低於安全存量會自動加入，也可以在上面手動新增。" />}
+        <SwipeGroup>
+          {rows.map((r) => (
+            <SwipeRow
+              key={r.id}
+              id={r.id}
+              testID={`shop-${r.name}`}
+              onPress={() => mutate(mutations.updateShopping(r.id, { checked: !r.checked }))}
+              actions={[
+                { label: '編輯', icon: '✎', onPress: () => { setEdit(r); setEditQty(r.quantity); setEditUnit(r.unit); } },
+                { label: '刪除', icon: '🗑', onPress: () => { mutate(mutations.deleteShopping(r.id)); toast.show({ aboveNav: true, message: `已刪除「${r.name}」`, onUndo: async () => mutate(mutations.restoreShopping(r.id)) }); } },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                <View accessibilityRole="checkbox" accessibilityState={{ checked: !!r.checked }} style={{ width: 24, height: 24, borderRadius: t.radius.sm, borderWidth: 2, borderColor: r.checked ? t.accent : t.c.fieldBorder, backgroundColor: r.checked ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
+                  {r.checked ? <Text style={{ color: t.c.onAccent, fontSize: 14, lineHeight: 16 }}>✓</Text> : null}
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{r.name}</Text>
+                  <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>{r.note}</Text>
+                </View>
+                <Text style={[t.type.bodyStrong, { color: t.c.ink2 }]}>{r.quantity} {r.unit}</Text>
+              </View>
+            </SwipeRow>
+          ))}
+        </SwipeGroup>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/purchase-add')} testID="purchase-add" style={{ minHeight: t.size.touch, justifyContent: 'center' }}>
+          <Text style={[t.type.control, { color: t.accent }]}>＋ 補登購買（清單外、已買過的）</Text>
+        </Pressable>
+      </ScrollView>
+
+      {cart.length ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: t.space[4], backgroundColor: t.c.surface, borderTopWidth: 1, borderTopColor: t.c.border, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>購物車・{cart.length} 項</Text>
+          <Button label="完成採購" onPress={openComplete} testID="complete-open" />
+        </View>
+      ) : null}
+
+      <BottomSheet visible={sheet} onClose={() => setSheet(false)} title={`完成採購・${cart.length} 項`} testID="complete-sheet" footer={<Button label="完成採購" block onPress={complete} testID="complete-submit" />}>
+        {cart.map((r) => (
+          <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{r.name}</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>
+                {r.item?.trackingType === 'Consumable'
+                  ? `入庫 ${r.item.conversions.length && r.unit !== r.item.baseUnit ? `（${toBase(qty[r.id] ?? r.quantity, r.item.baseUnit, r.item.conversions, r.unit)} ${r.item.baseUnit}）` : ''}`
+                  : r.item ? '新增一台設備' : '只記帳'}
+              </Text>
+            </View>
+            <Stepper value={qty[r.id] ?? r.quantity} onChange={(v) => setQty((q) => ({ ...q, [r.id]: v }))} min={1} unit={r.unit} testID={`complete-qty-${r.name}`} />
+          </View>
+        ))}
+        <FormField label="發票總金額（選填）" value={total} onChangeText={(v) => setTotal(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="NT$，可之後再補" testID="complete-total" />
+        <PurchaseMetaEditor value={meta} onChange={setMeta} />
+        <Text style={[t.type.caption, { color: t.c.muted }]}>效期可之後在首頁「效期待補」補上。</Text>
+      </BottomSheet>
+
+      <BottomSheet visible={!!edit} onClose={() => setEdit(null)} title={`編輯「${edit?.name ?? ''}」`} footer={<Button label="儲存" block onPress={() => {
+        if (!edit) return;
+        mutate(mutations.updateShopping(edit.id, { quantity: editQty, unit: editUnit }));
+        toast.show({ aboveNav: true, message: `已更新「${edit.name}」${editQty} ${editUnit}` });
+        setEdit(null);
+      }} />}>
+        <Stepper value={editQty} onChange={setEditQty} min={1} unit={editUnit} />
+        {edit?.item ? (
+          <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+            {[edit.item.baseUnit, ...edit.item.conversions.map((c) => c.unitName)].map((u) => <Chip key={u} role="radio" label={u} selected={editUnit === u} onPress={() => setEditUnit(u)} />)}
+          </View>
+        ) : (
+          <FormField label="單位" value={editUnit} onChangeText={setEditUnit} maxLength={6} />
+        )}
+      </BottomSheet>
+
+      <CarrierSheet visible={carrier} onClose={() => setCarrier(false)} />
+    </SafeAreaView>
+  );
+}

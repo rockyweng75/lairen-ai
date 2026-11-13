@@ -94,3 +94,19 @@ describe('物品 schema', () => {
     expect(createItemSchema.safeParse({ trackingType: 'Asset', name: '冷氣' }).success).toBe(false);
   });
 });
+
+import { budgetState, formatNtd, isValidCarrier, suggestedQuantity } from '../src';
+describe('家計簿規則', () => {
+  it('預算狀態、金額格式、建議量、載具格式', () => {
+    expect(budgetState(7900, 10000)).toBe('ok');
+    expect(budgetState(8000, 10000)).toBe('warn');
+    expect(budgetState(10001, 10000)).toBe('over');
+    expect(budgetState(100, null)).toBe('none');
+    expect(formatNtd(-1617)).toBe('-NT$ 1,617');
+    expect(formatNtd(389)).toBe('NT$ 389');
+    expect(suggestedQuantity(3, 4)).toBe(5);
+    expect(suggestedQuantity(10, 4)).toBe(1);
+    expect(isValidCarrier('/AB12C3D')).toBe(true);
+    expect(isValidCarrier('AB12C3D')).toBe(false);
+  });
+});

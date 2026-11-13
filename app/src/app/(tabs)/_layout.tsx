@@ -6,11 +6,12 @@ import { useTheme } from '../../theme';
 const TABS: Record<string, { label: string; icon: string }> = {
   home: { label: '首頁', icon: '⌂' },
   items: { label: '物品', icon: '▦' },
+  shopping: { label: '採購', icon: '🛒' },
   locations: { label: '位置', icon: '⌖' },
   family: { label: '家庭', icon: '☺' },
 };
 
-/** 居家倉管底部選單（採購、助手在 M2、M5 加入） */
+/** 居家倉管底部選單（助手在 M5 加入） */
 export default function TabsLayout() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -43,6 +44,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="home" />
       <Tabs.Screen name="items" />
+      <Tabs.Screen name="shopping" />
       <Tabs.Screen name="locations" />
       <Tabs.Screen name="family" />
     </Tabs>
