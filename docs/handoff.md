@@ -28,9 +28,10 @@ home-inventory/
 │   ├── src/modules/{inventory,ledger,plans,vehicle,shared}/
 │   ├── src/data/             # API client、SQLite 快取、同步佇列
 │   └── modules/expo-local-ai/  # （M5）Gemini Nano 原生模組
-├── api/                      # ASP.NET Core Web API ＋ EF Core ＋ PostgreSQL
-│   ├── Domain/  Application/  Infrastructure/  Api/
-│   └── tests/
+├── api/                      # NestJS ＋ Drizzle ORM ＋ PostgreSQL（TypeScript）
+│   ├── src/{auth,households,sync,realtime,db}/
+│   └── test/
+├── packages/shared/          # 共用型別、zod schema、業務規則（前後端共用）
 └── docs/                     # data-model.md、handoff.md、gemini-poc.md
 ```
 
@@ -39,17 +40,17 @@ home-inventory/
 - **ID**：所有實體 `Guid`，由用戶端產生（離線可建立）。
 - **多租戶**：每個請求帶 JWT，後端依 `Membership` 取得 `HouseholdId`，所有查詢強制過濾；個人帳目再依 `OwnerUserId` 過濾。
 - **同步**：`GET /sync?since={cursor}` 回傳變更（含軟刪除）；寫入走一般 API，離線時進佇列依序重送；以 `UpdatedAt` 判斷衝突，衝突時保留伺服器版並回傳兩版給用戶端提示。
-- **SignalR**：`/hubs/household`，事件 `changed { entity, id }`，用戶端收到後拉增量。
+- **即時通知**：Socket.IO namespace `/household`（以 HouseholdId 分房），事件 `changed { entity, id }`，用戶端收到後拉增量。
 - **復原**：刪除一律軟刪除；`POST /{resource}/{id}/restore` 用於提示列的「復原」（10 分鐘內有效）。複合動作（完成採購、掃發票）以 `operationId` 一次復原。
 - **金額**：整數（新台幣元），`null` 表示待補。
 - **時間**：存 UTC，顯示 Asia/Taipei；「日期」型欄位存 `DateOnly`。
-- **錯誤**：RFC 7807 ProblemDetails，`errors` 依欄位回傳中文訊息（直接顯示在欄位下方）。
+- **錯誤**：RFC 7807 格式（`type`／`title`／`status`／`errors`），`errors` 依欄位回傳中文訊息（直接顯示在欄位下方）。
 
 ## 4. API 清單
 
 | 資源 | 端點 | 說明 |
 |---|---|---|
-| 認證 | `POST /auth/register` `POST /auth/login` `POST /auth/refresh` | ASP.NET Core Identity ＋ JWT |
+| 認證 | `POST /auth/register` `POST /auth/login` `POST /auth/refresh` | argon2 ＋ JWT（access 15 分、refresh 30 天） |
 | 家庭 | `POST /households` `PATCH /households/{id}` `GET /households/current` | 建立時一併建立 Membership(Admin) |
 | 邀請 | `POST /invitations` `DELETE /invitations/{id}` `POST /invitations/{code}/accept` `GET /invitations/{code}` | 6 碼、7 天、單次；預覽家庭名稱 |
 | 成員 | `GET /members` `PATCH /members/{id}`（角色）`DELETE /members/{id}` `POST /members/leave` | 至少一位 Admin |
@@ -198,7 +199,7 @@ home-inventory/
 ```markdown
 # 居家倉管
 
-一家人共用的居家管理 App（React Native Expo + ASP.NET Core）。
+一家人共用的居家管理 App（React Native Expo + NestJS，全 TypeScript）。
 
 ## 必讀
 - docs/data-model.md：資料模型與所有業務規則（以此為準）
@@ -216,7 +217,7 @@ home-inventory/
 
 ## 指令
 - app：`npx expo start`、`npm test`
-- api：`dotnet run --project api/Api`、`dotnet test`
+- api：`npm run dev -w api`、`npm test -w api`
 
 ## 完成定義
 - 對照 docs/handoff.md 該畫面的驗收條件全部打勾
@@ -225,4 +226,4 @@ home-inventory/
 
 ## 8. 給 Claude Code 的第一個任務（建議）
 
-> 讀 docs/data-model.md 與 docs/handoff.md。建立 M0：monorepo 骨架、ASP.NET Core 專案（Identity＋JWT、Household／Membership／Invitation／HouseholdModule 實體與 migration、對應 API 與單元測試）、Expo 專案（依設計系統 tokens 產生 theme、實作 Button／BottomSheet／Toast／SwipeRow 四個元件、登入與建立／加入家庭畫面）。完成後列出未完成項目。
+> 讀 docs/data-model.md 與 docs/handoff.md。建立 M0：monorepo 骨架、NestJS 專案（JWT 認證、Household／Membership／Invitation／HouseholdModule 的 Drizzle schema 與 migration、對應 API 與測試）、Expo 專案（依設計系統 tokens 產生 theme、實作 Button／BottomSheet／Toast／SwipeRow 四個元件、登入與建立／加入家庭畫面）。完成後列出未完成項目。

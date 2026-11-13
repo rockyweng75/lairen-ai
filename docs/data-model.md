@@ -11,9 +11,9 @@
 
 ## 技術
 - App：React Native（Expo）
-- 後端：ASP.NET Core Web API ＋ EF Core ＋ PostgreSQL（雲端部署）
-- 即時同步：SignalR；離線：App 端 SQLite 快取＋待送佇列
-- 認證：ASP.NET Core Identity ＋ JWT，邀請碼加入家庭
+- 後端：Node.js（TypeScript）＋ NestJS ＋ Drizzle ORM ＋ PostgreSQL（雲端部署）；前後端以 npm workspaces 共用型別與驗證 schema（zod）
+- 即時同步：Socket.IO（NestJS Gateway）；離線：App 端 SQLite 快取＋待送佇列
+- 認證：自建帳號（argon2 雜湊）＋ JWT access／refresh token，邀請碼加入家庭
 - AI：本機優先的混合架構
   - Android 本機：Gemini Nano（ML Kit GenAI Prompt API，以原生模組橋接到 React Native）
   - 雲端備援：Claude API（Tool Use）；iOS 與不支援本機模型的 Android 一律走雲端
