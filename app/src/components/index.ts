@@ -19,3 +19,5 @@ export * from './DateField';
 export * from './BackHeader';
 export * from './QrCode';
 export * from './Barcode39';
+export * from './ModuleTabBar';
+export * from './ModuleHeader';

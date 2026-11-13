@@ -309,7 +309,7 @@ export const mutations = {
         }
       }
       ops.push(create('purchaseLine', uuid(), {
-        purchaseId, itemId: l.itemId, freeText: l.freeText ?? null, quantity: l.quantity, unit: l.unit, amount: l.amount ?? null,
+        purchaseId, itemId: l.itemId, freeText: l.freeText ?? null, quantity: l.quantity, unit: l.unit, amount: input.ownerUserId ? null : l.amount ?? null,
         shoppingListItemId: l.shoppingListItemId ?? null, unplannedReason: l.shoppingListItemId ? null : l.unplannedReason ?? null, expiryDate: l.expiryDate ?? null, operationId: op,
       }));
       // 劃掉清單：指定的項目，以及同一物品其他待買的自動項目
@@ -322,7 +322,8 @@ export const mutations = {
       type: 'Expense', amount: total, date: input.date, category: input.category ?? 'daily', paymentMethod: input.paymentMethod,
       note: `${input.store ? `${input.store}・` : ''}${names.slice(0, 3).join('、')}${names.length > 3 ? ` 等 ${names.length} 項` : ''}`, source: 'Purchase', sourceRefId: purchaseId,
     };
-    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op }));
+    // 個人帳：金額只放在加密的帳目裡，採購紀錄不留金額
+    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total: input.ownerUserId ? null : total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op }));
     ops.push(entryOp(entryId, fields, input.ownerUserId, input.seal, op));
     return { label: `採購 ${names.length} 項`, ops, operationId: op };
   },
@@ -391,7 +392,7 @@ export const mutations = {
       : { ownerUserId: null, sealed: null, ...f };
     const ops: OpDraft[] = [patch('ledgerEntry', entry.id, body)];
     // 補上採購金額時，一併更新採購的總額
-    if (entry.source === 'Purchase' && entry.sourceRefId && fields.amount !== entry.amount) ops.push(patch('purchase', entry.sourceRefId, { total: fields.amount }));
+    if (entry.source === 'Purchase' && entry.sourceRefId && fields.amount !== entry.amount && !ownerUserId) ops.push(patch('purchase', entry.sourceRefId, { total: fields.amount }));
     return { label: '更新帳目', ops };
   },
   /** 刪除帳目不影響倉管的入庫紀錄 */
@@ -400,6 +401,15 @@ export const mutations = {
   },
   restoreEntry(id: string): Mutation {
     return { label: '復原帳目', ops: [restore('ledgerEntry', id)] };
+  },
+  /** 儲存某月預算（分類 → 金額；0 代表不設） */
+  setBudgets(month: string, amounts: Record<string, number>): Mutation {
+    const ops: OpDraft[] = [];
+    for (const [category, amount] of Object.entries(amounts)) {
+      const id = `budget:${month}:${category}`;
+      ops.push(amount > 0 ? create('budget', id, { month, category, amount }) : del('budget', id));
+    }
+    return { label: `儲存 ${month} 預算`, ops };
   },
   setCarrier(memberId: string, carrier: string | null): Mutation {
     return { label: '設定載具', ops: [patch('member', memberId, { eInvoiceCarrier: carrier })] };

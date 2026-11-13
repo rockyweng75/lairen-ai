@@ -110,3 +110,18 @@ describe('家計簿規則', () => {
     expect(isValidCarrier('AB12C3D')).toBe(false);
   });
 });
+
+import { ledgerHints, shiftMonth, suggestBudget } from '../src';
+describe('預算與報表規則', () => {
+  it('建議值＝近 3 月平均取整 500', () => {
+    expect(suggestBudget([7350, 8100, 6720])).toBe(7500);
+    expect(suggestBudget([100, 0, 0])).toBe(500);
+    expect(suggestBudget([0, 0, 0])).toBe(0);
+    expect(suggestBudget([1000, 9000, 6000, 6000])).toBe(7000);
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+  });
+  it('提示：大增、超支、非計畫', () => {
+    const h = ledgerHints({ month: '2026-11', byCategory: { dining: 9000, daily: 3000 }, prevAvg: { dining: 6000, daily: 2900 }, budgets: { daily: 2500 }, unplanned: { amount: 368, count: 2 } });
+    expect(h).toEqual(['餐飲比近 3 個月平均多 50%（NT$ 3,000）', '日用品超出預算 NT$ 500', '非計畫購買 2 筆，共 NT$ 368']);
+  });
+});

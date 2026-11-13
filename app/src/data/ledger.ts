@@ -1,4 +1,4 @@
-import { formatQuantity, ledgerCategory, suggestedQuantity, type EntryType } from '@home/shared';
+import { formatQuantity, ledgerCategory, shiftMonth, suggestedQuantity, type EntryType } from '@home/shared';
 import { itemViews, type ItemView } from './inventory';
 import { liveRows, type SyncState } from './sync';
 
@@ -97,3 +97,46 @@ export function monthSummary(entries: EntryView[], month: string): MonthSummary 
 
 /** 所有月份裡金額待補的帳目（首頁待補資料） */
 export const pendingAmounts = (entries: EntryView[]) => entries.filter((e) => e.amount == null);
+
+// ── 預算與報表 ───────────────────────────────────
+export interface BudgetRow { id: string; month: string; category: string; amount: number; isDeleted: boolean }
+
+export function budgetsFor(s: SyncState, month: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const b of liveRows<BudgetRow>(s, 'budget')) if (b.month === month) out[b.category] = b.amount;
+  return out;
+}
+
+export function expenseByCategory(entries: EntryView[], month: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of entries) if (e.type === 'Expense' && e.amount != null && e.date.startsWith(month)) out[e.category] = (out[e.category] ?? 0) + e.amount;
+  return out;
+}
+
+/** 近 n 個月（含本月）的支出、收入 */
+export function monthSeries(entries: EntryView[], month: string, n = 6) {
+  return Array.from({ length: n }, (_, i) => {
+    const m = shiftMonth(month, i - n + 1);
+    const s = monthSummary(entries, m);
+    return { month: m, expense: s.expense, income: s.income };
+  });
+}
+
+/** 前 3 個月各分類平均 */
+export function prevAverage(entries: EntryView[], month: string): Record<string, number> {
+  const sums: Record<string, number> = {};
+  for (let i = 1; i <= 3; i++) for (const [k, v] of Object.entries(expenseByCategory(entries, shiftMonth(month, -i)))) sums[k] = (sums[k] ?? 0) + v;
+  return Object.fromEntries(Object.entries(sums).map(([k, v]) => [k, v / 3]));
+}
+
+/** 某月共用採購裡的非計畫購買 */
+export function unplannedFor(s: SyncState, month: string) {
+  const purchases = new Map(liveRows<PurchaseRow>(s, 'purchase').filter((p) => p.date.startsWith(month) && !p.ownerUserId).map((p) => [p.id, p]));
+  const lines = liveRows<PurchaseLineRow>(s, 'purchaseLine').filter((l) => purchases.has(l.purchaseId) && l.unplannedReason);
+  return { count: lines.length, amount: lines.reduce((n, l) => n + (l.amount ?? 0), 0) };
+}
+
+/** 每個分類近 3 個月的支出（建議預算用） */
+export function categoryHistory(entries: EntryView[], month: string, key: string): number[] {
+  return [3, 2, 1].map((i) => expenseByCategory(entries, shiftMonth(month, -i))[key] ?? 0);
+}
