@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import { Kv, makePersist, webKv } from './persist';
+import { Kv, makePersist, webKv } from './kv';
 
 /** 離線快取（手機版）：SQLite 的 kv 表 */
 let db: Promise<Kv> | null = null;
