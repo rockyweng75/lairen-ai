@@ -236,7 +236,14 @@ export const mutations = {
       if (typeof m === 'string') return m;
       ops.push(...m.ops);
     }
-    return { label: '新增設備紀錄', ops, ids: { id } };
+    // 設備花費（保養、維修）同步記入家計簿「居家維護」
+    let entryId: string | undefined;
+    if (input.cost && input.cost > 0 && (input.type === 'Repair' || input.type === 'Maintenance' || input.type === 'ConsumableReplace')) {
+      entryId = uuid();
+      const name = getRow<ItemRow>(s, 'item', asset.itemId)?.name ?? '設備';
+      ops.push(entryOp(entryId, { type: 'Expense', amount: input.cost, date: input.eventDate, category: 'home', paymentMethod: 'Cash', note: `${name} ${input.type === 'Repair' ? '維修' : '保養'}${input.description ? `・${input.description}` : ''}`, source: 'Repair', sourceRefId: id }, null, undefined, id));
+    }
+    return { label: '新增設備紀錄', ops, ids: entryId ? { id, entryId } : { id } };
   },
   addSchedule(assetId: string, input: { title: string; intervalDays: number; startFrom: string; type?: 'Maintenance' | 'ConsumableReplace' }): Mutation {
     const id = uuid();

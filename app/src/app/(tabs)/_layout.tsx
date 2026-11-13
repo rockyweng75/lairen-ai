@@ -1,4 +1,5 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
+import { AssistantTab } from '../../components/ModuleTabBar';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
@@ -11,10 +12,11 @@ const TABS: Record<string, { label: string; icon: string }> = {
   family: { label: '家庭', icon: '☺' },
 };
 
-/** 居家倉管底部選單（助手在 M5 加入） */
+/** 居家倉管底部選單；最後一格是共用的「助手」 */
 export default function TabsLayout() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   return (
     <Tabs
@@ -39,6 +41,7 @@ export default function TabsLayout() {
               </Pressable>
             );
           })}
+          <AssistantTab onPress={() => router.push('/assistant')} />
         </View>
       )}
     >

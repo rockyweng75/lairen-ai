@@ -9,7 +9,8 @@
 - design/tokens.json：設計 tokens 來源，產生 app/src/theme/tokens.ts（禁止手寫色碼）
 - design/components/*/README.md 與 preview.html：15 個元件的規格與外觀參考
 - design/brand.md：品牌與介面語氣
-- poc/gemini-nano：本機 Gemini PoC（M5 才接入，雲端環境無法建置 Android）
+- poc/gemini-nano：本機 Gemini PoC；正式版在 app/modules/expo-local-ai（原生模組，雲端環境無法建置 Android）
+- AI 助手只用 Android 上的 Gemini Nano，失敗退回內建規則（@home/shared ai/intent），不接雲端
 
 ## 規則
 - 介面文字一律台灣繁體中文；按鈕用動詞，提示列用完成式並提供「復原」

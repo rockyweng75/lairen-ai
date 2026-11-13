@@ -42,6 +42,14 @@
         {
           "color": "#0F6B5C"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
       ]
     ]
   }

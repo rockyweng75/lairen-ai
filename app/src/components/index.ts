@@ -21,3 +21,4 @@ export * from './QrCode';
 export * from './Barcode39';
 export * from './ModuleTabBar';
 export * from './ModuleHeader';
+export * from './ConfirmCard';
