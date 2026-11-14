@@ -1,0 +1,184 @@
+import { formatQuantity, locationPath, toBase } from '@home/shared';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Section, Stepper, useToast } from '../../components';
+import { formatDate } from '../../components/DateField';
+import { ItemSheet } from '../../features/ItemSheet';
+import { LocationPicker } from '../../features/LocationPicker';
+import { batchViews, itemViews, locationNodes, mutations, transactionsOf } from '../../data/inventory';
+import { liveRows } from '../../data/sync';
+import { useSession } from '../../data/session';
+import { useTheme } from '../../theme';
+
+type TxKind = 'Use' | 'In' | 'Discard' | 'Adjust';
+const KIND_LABEL: Record<TxKind, string> = { Use: '用掉', In: '入庫', Discard: '丟棄', Adjust: '盤點調整' };
+const UNDO_MS = 10 * 60 * 1000;
+
+/** 耗材詳情：高頻動作（用掉／入庫）置頂；單位切換；批次 FEFO；異動可追溯來源 */
+export default function ItemDetail() {
+  const t = useTheme();
+  const router = useRouter();
+  const toast = useToast();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { sync, mutate, user } = useSession();
+  const item = useMemo(() => itemViews(sync).find((i) => i.id === id), [sync, id]);
+  const nodes = useMemo(() => locationNodes(sync), [sync]);
+  const members = useMemo(() => new Map(liveRows<{ userId: string; displayName: string }>(sync, 'membership').map((m) => [m.userId, m.displayName])), [sync]);
+  const [unit, setUnit] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<TxKind | null>(null);
+  const [qty, setQty] = useState(1);
+  const [qtyUnit, setQtyUnit] = useState('');
+  const [expiry, setExpiry] = useState('');
+  const [loc, setLoc] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+  const [batchEdit, setBatchEdit] = useState<{ id: string; expiry: string } | null>(null);
+  const [edit, setEdit] = useState(false);
+
+  if (!item || item.trackingType !== 'Consumable') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4] }}>
+        <BackHeader title="物品" />
+        <EmptyState text="找不到這個物品，可能已被刪除。" actionLabel="回到物品清單" onAction={() => router.replace('/items')} />
+      </SafeAreaView>
+    );
+  }
+  const batches = batchViews(sync, item.id);
+  const txs = transactionsOf(sync, item.id);
+  const units = [item.baseUnit, ...item.conversions.map((c) => c.unitName)];
+  const shownUnit = unit && units.includes(unit) ? unit : item.baseUnit;
+
+  const open = (k: TxKind) => {
+    setSheet(k);
+    setQty(1);
+    setQtyUnit(item.baseUnit);
+    setExpiry('');
+    setLoc(item.defaultLocationId);
+    setError(undefined);
+  };
+
+  const submit = () => {
+    if (!sheet) return;
+    if (sheet === 'In' && expiry && !isIsoDate(expiry)) return setError('請輸入正確的日期');
+    if (qty === 0) return setError('數量不可為 0');
+    const m = mutations.transaction(sync, item, { type: sheet, quantity: qty, unit: qtyUnit, expiryDate: sheet === 'In' ? expiry || null : undefined, locationId: sheet === 'In' ? loc : undefined, reason: sheet === 'Adjust' ? '盤點' : null });
+    if (typeof m === 'string') return setError(m);
+    mutate(m);
+    const txId = (m.body as { id: string }).id;
+    const base = toBase(Math.abs(qty), item.baseUnit, item.conversions, qtyUnit) ?? 0;
+    toast.show({
+      message: `已${KIND_LABEL[sheet]}「${item.name}」${Math.abs(qty)} ${qtyUnit}${qtyUnit !== item.baseUnit ? `（${base} ${item.baseUnit}）` : ''}${sheet === 'In' && item.trackExpiry && !expiry ? '・效期待補' : ''}`,
+      onUndo: async () => mutate(mutations.undoTransaction(txId)),
+    });
+    setSheet(null);
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: 40 }}>
+        <BackHeader title={item.name} actions={[{ icon: '✎', label: '編輯', onPress: () => setEdit(true) }]} />
+
+        <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
+            <Text testID="stock-display" style={[t.type.display, { color: t.c.inventoryStrong }]}>{formatQuantity(item.stock, item.baseUnit, item.conversions, shownUnit)}</Text>
+            {item.low ? <Badge label="低庫存" tone="warning" /> : null}
+          </View>
+          {units.length > 1 ? (
+            <View style={{ flexDirection: 'row', gap: t.space[2] }} accessibilityRole="radiogroup">
+              {units.map((u) => <Chip key={u} role="radio" label={u} selected={shownUnit === u} onPress={() => setUnit(u)} testID={`unit-${u}`} />)}
+            </View>
+          ) : null}
+          <Text style={[t.type.caption, { color: t.c.ink2 }]}>
+            {item.safetyStock != null ? `安全存量 ${item.safetyStock} ${item.baseUnit}・` : ''}
+            {locationPath(nodes, item.defaultLocationId) || '未指定位置'}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+            <Button label="用掉" onPress={() => open('Use')} style={{ flex: 1 }} testID="tx-use" />
+            <Button label="入庫" variant="outline" onPress={() => open('In')} style={{ flex: 1 }} testID="tx-in" />
+          </View>
+          <View style={{ flexDirection: 'row', gap: t.space[4] }}>
+            <Pressable accessibilityRole="button" onPress={() => open('Discard')} hitSlop={8}><Text style={[t.type.control, { color: t.c.ink2 }]}>丟棄過期品</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => open('Adjust')} hitSlop={8} testID="tx-adjust"><Text style={[t.type.control, { color: t.c.ink2 }]}>盤點調整</Text></Pressable>
+          </View>
+        </View>
+
+        <Section title={`批次・${batches.length}`} right={<Text style={[t.type.caption, { color: t.c.muted }]}>用掉時先扣最早到期</Text>}>
+          {!batches.length ? <EmptyState text="目前沒有庫存。入庫後會依批次記錄效期與位置。" /> : null}
+          {batches.map((b, idx) => (
+            <Pressable key={b.id} accessibilityRole="button" onPress={() => item.trackExpiry && setBatchEdit({ id: b.id, expiry: b.expiryDate ?? '' })} testID={`batch-${idx}`}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3] }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{formatQuantity(b.remaining, item.baseUnit, item.conversions)}</Text>
+                  <Text style={[t.type.caption, { color: t.c.muted }]}>{locationPath(nodes, b.locationId) || '未指定位置'}・入庫 {b.createdAt.slice(0, 10).replace(/-/g, '/')}</Text>
+                </View>
+                {item.trackExpiry ? (b.expiryDate ? <Text style={[t.type.label, { color: t.c.ink2 }]}>到期 {formatDate(b.expiryDate)}</Text> : <Badge label="效期待補" tone="pending" />) : null}
+                {idx === 0 && batches.length > 1 ? <Badge label="先用" tone="ok" /> : null}
+              </Card>
+            </Pressable>
+          ))}
+        </Section>
+
+        <Section title="異動紀錄">
+          {!txs.length ? <EmptyState text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}
+          {txs.slice(0, 30).map((x) => {
+            const canUndo = !x._op && x.createdBy === user?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
+            return (
+              <View key={x.id} testID="tx-row" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[t.type.body, { color: t.c.ink }]}>
+                    {KIND_LABEL[x.type]} {x.inputQuantity > 0 && x.type !== 'In' ? '+' : ''}{x.type === 'In' ? '+' : ''}{x.inputQuantity} {x.inputUnit}
+                  </Text>
+                  <Text style={[t.type.caption, { color: t.c.muted }]}>
+                    {new Date(x.createdAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}・{x.createdBy ? members.get(x.createdBy) ?? '家人' : '我'}
+                    {x.reason ? `・${x.reason}` : ''}
+                  </Text>
+                </View>
+                {x.sourceMessageId ? <Badge label="AI 對話" tone="info" /> : null}
+                {x._op ? <Badge label="待送出" /> : null}
+                {canUndo ? (
+                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { mutate(mutations.undoTransaction(x.id)); toast.show({ message: '已復原這筆異動' }); }}>
+                    <Text style={[t.type.label, { color: t.accent }]}>復原</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
+        </Section>
+      </ScrollView>
+
+      <BottomSheet visible={!!sheet} onClose={() => setSheet(null)} title={`${sheet ? KIND_LABEL[sheet] : ''}・${item.name}`} footer={<Button label={sheet ? `${KIND_LABEL[sheet]} ${qty} ${qtyUnit}` : ''} block onPress={submit} testID="tx-submit" />} testID="tx-sheet">
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Stepper value={qty} onChange={setQty} min={sheet === 'Adjust' ? -9999 : 1} testID="tx-qty" />
+          <FormField label="" value={String(qty)} onChangeText={(v) => setQty(Number(v.replace(/[^\d.-]/g, '')) || 0)} keyboardType="numbers-and-punctuation" style={{ width: 90, textAlign: 'center' }} testID="tx-qty-input" />
+        </View>
+        {sheet === 'Adjust' ? <Text style={[t.type.caption, { color: t.c.muted }]}>正數為盤盈、負數為盤虧</Text> : null}
+        {units.length > 1 ? (
+          <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+            {units.map((u) => <Chip key={u} role="radio" label={u} selected={qtyUnit === u} onPress={() => setQtyUnit(u)} testID={`tx-unit-${u}`} />)}
+          </View>
+        ) : null}
+        {qtyUnit !== item.baseUnit ? <Text style={[t.type.caption, { color: t.accent }]}>= {toBase(Math.abs(qty), item.baseUnit, item.conversions, qtyUnit)} {item.baseUnit}</Text> : null}
+        {sheet === 'In' ? (
+          <>
+            {item.trackExpiry ? <DateField label="有效期限（可不填）" value={expiry} onChange={setExpiry} hint="不填會列入首頁「效期待補」" testID="tx-expiry" /> : null}
+            <LocationPicker label="放在哪裡" value={loc} onChange={setLoc} />
+          </>
+        ) : null}
+        {error ? <Text accessibilityRole="alert" style={[t.type.caption, { color: t.c.danger }]} testID="tx-error">{error}</Text> : null}
+      </BottomSheet>
+
+      <BottomSheet visible={!!batchEdit} onClose={() => setBatchEdit(null)} title="修改效期" footer={<Button label="儲存效期" block onPress={() => {
+        if (!batchEdit) return;
+        if (batchEdit.expiry && !isIsoDate(batchEdit.expiry)) return;
+        mutate(mutations.updateBatch(batchEdit.id, { expiryDate: batchEdit.expiry || null }));
+        toast.show({ message: batchEdit.expiry ? `已更新效期 ${formatDate(batchEdit.expiry)}` : '已清除效期' });
+        setBatchEdit(null);
+      }} />}>
+        <DateField label="有效期限" value={batchEdit?.expiry ?? ''} onChange={(v) => setBatchEdit((b) => (b ? { ...b, expiry: v } : b))} />
+      </BottomSheet>
+
+      <ItemSheet visible={edit} editing={item} onClose={() => setEdit(false)} onSaved={(m) => toast.show({ message: m })} />
+    </SafeAreaView>
+  );
+}

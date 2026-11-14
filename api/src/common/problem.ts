@@ -16,6 +16,11 @@ export const forbidden = (title = '你沒有權限執行這個動作') => new Pr
 export const notFound = (title = '找不到資料') => new Problem(404, title);
 export const conflict = (title: string) => new Problem(409, title);
 
+/** 409 衝突：附上伺服器版本，用戶端提示並讓使用者選擇 */
+export function conflictWithServer(title: string, server: unknown) {
+  return new HttpException({ type: 'conflict', title, status: 409, server }, 409);
+}
+
 export function parse<S extends ZodTypeAny>(schema: S, value: unknown): z.output<S> {
   const r = schema.safeParse(value);
   if (!r.success) throw badRequest('輸入資料有誤', zodToFieldErrors(r.error));

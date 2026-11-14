@@ -16,6 +16,12 @@ import { ModulesService } from './modules/modules.service';
 import { RealtimeGateway } from './realtime/realtime.gateway';
 import { SyncController } from './sync/sync.controller';
 import { SyncService } from './sync/sync.service';
+import { AssetsService } from './inventory/assets.service';
+import { FilesService } from './inventory/files.service';
+import { FilesController, InventoryControllers } from './inventory';
+import { ItemsService } from './inventory/items.service';
+import { LocationsService } from './inventory/locations.service';
+import { OnboardingService } from './inventory/onboarding.service';
 
 @Controller('health')
 class HealthController {
@@ -31,11 +37,11 @@ class HealthController {
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET ?? 'dev-secret-change-me' }),
   ],
   controllers: [
-    HealthController, AuthController, HouseholdsController, InvitationsController, MembersController, ModulesController, SyncController,
+    HealthController, AuthController, HouseholdsController, InvitationsController, MembersController, ModulesController, SyncController, ...InventoryControllers, FilesController,
   ],
   providers: [
     JwtGuard, AuthService, HouseholdContextService, HouseholdsService, InvitationsService, MembersService, ModulesService,
-    SyncService, RealtimeGateway,
+    SyncService, RealtimeGateway, LocationsService, ItemsService, AssetsService, FilesService, OnboardingService,
   ],
 })
 export class AppModule {}
