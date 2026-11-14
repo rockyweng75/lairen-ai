@@ -51,6 +51,7 @@
 - BaseUnit：最小單位（例：包）
 - SafetyStock?：安全存量（以 BaseUnit 計，耗材適用）
 - TrackExpiry：是否追蹤效期（false 則表單不顯示效期欄位、不列入補登提醒）
+- Icon?：自己挑的品項圖示（線條圖示名稱）。null 時依名稱與標籤自動配對（`@home/shared` itemIcon：關鍵字對照、最長關鍵字優先；配不到時耗材用箱子、設備用插頭），完全離線
 - Note
 
 **UnitConversion**：ItemId、UnitName（例：串、箱）、FactorToBase（例：串=12、箱=72）

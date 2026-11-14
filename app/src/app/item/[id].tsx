@@ -12,6 +12,7 @@ import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { ItemIcon } from '../../components/ItemIcon';
 
 type TxKind = 'Use' | 'In' | 'Discard' | 'Adjust';
 const KIND_LABEL: Record<TxKind, string> = { Use: '用掉', In: '入庫', Discard: '丟棄', Adjust: '盤點調整' };
@@ -81,7 +82,8 @@ export default function ItemDetail() {
         <BackHeader title={item.name} actions={[{ icon: 'edit', label: '編輯', onPress: () => setEdit(true) }]} />
 
         <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+            <ItemIcon item={item} size={48} />
             <Text testID="stock-display" style={[t.type.display, { color: t.c.inventoryStrong }]}>{formatQuantity(item.stock, item.baseUnit, item.conversions, shownUnit)}</Text>
             {item.low ? <Badge label="低庫存" tone="warning" /> : null}
           </View>

@@ -10,7 +10,7 @@ import { ItemView, itemViews, locationNodes } from '../../data/inventory';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
-import { IconTile } from '../../components/Icon';
+import { ItemIcon } from '../../components/ItemIcon';
 
 type Filter = 'Consumable' | 'Asset';
 
@@ -75,7 +75,7 @@ export default function Items() {
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-                {i.trackingType === 'Asset' ? <IconTile name="asset" tint={t.c.infoTint} color={t.c.info} /> : <IconTile name="consumable" tint={t.c.inventoryTint} color={t.c.inventory} />}
+                <ItemIcon item={i} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{i.name}</Text>
                   <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>

@@ -16,3 +16,4 @@ export * from './plans';
 export * from './vehicle';
 export * from './notifications';
 export * from './ai/intent';
+export * from './itemIcon';
