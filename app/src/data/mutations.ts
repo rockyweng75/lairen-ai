@@ -3,7 +3,9 @@ import * as Crypto from 'expo-crypto';
 import { AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
-import type { InvoiceParsed } from '@home/shared';
+import type { InvoiceParsed, PlanEventLike } from '@home/shared';
+import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
+import type { VehicleRecordRow, VehicleRow } from './vehicle';
 import { getRow, liveRows, SyncState } from './sync';
 
 /**
@@ -309,7 +311,7 @@ export const mutations = {
         }
       }
       ops.push(create('purchaseLine', uuid(), {
-        purchaseId, itemId: l.itemId, freeText: l.freeText ?? null, quantity: l.quantity, unit: l.unit, amount: l.amount ?? null,
+        purchaseId, itemId: l.itemId, freeText: l.freeText ?? null, quantity: l.quantity, unit: l.unit, amount: input.ownerUserId ? null : l.amount ?? null,
         shoppingListItemId: l.shoppingListItemId ?? null, unplannedReason: l.shoppingListItemId ? null : l.unplannedReason ?? null, expiryDate: l.expiryDate ?? null, operationId: op,
       }));
       // 劃掉清單：指定的項目，以及同一物品其他待買的自動項目
@@ -322,7 +324,8 @@ export const mutations = {
       type: 'Expense', amount: total, date: input.date, category: input.category ?? 'daily', paymentMethod: input.paymentMethod,
       note: `${input.store ? `${input.store}・` : ''}${names.slice(0, 3).join('、')}${names.length > 3 ? ` 等 ${names.length} 項` : ''}`, source: 'Purchase', sourceRefId: purchaseId,
     };
-    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op }));
+    // 個人帳：金額只放在加密的帳目裡，採購紀錄不留金額
+    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total: input.ownerUserId ? null : total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op }));
     ops.push(entryOp(entryId, fields, input.ownerUserId, input.seal, op));
     return { label: `採購 ${names.length} 項`, ops, operationId: op };
   },
@@ -374,6 +377,152 @@ export const mutations = {
     return { label: `登錄發票 ${input.invoice.number}`, ops, operationId: m.operationId };
   },
 
+  // ── 家庭計劃 ──
+  savePlan(existing: PlanEventLike | null, fields: Omit<PlanEventLike, 'id'>): Mutation | string {
+    const err = validatePlan(fields);
+    if (err) return err;
+    const f = { ...fields, title: fields.title.trim(), endDate: fields.endDate && fields.endDate !== fields.startDate ? fields.endDate : null, startTime: fields.allDay ? null : fields.startTime };
+    if (existing) return { label: '更新計劃', ops: [patch('planEvent', existing.id, f)] };
+    const id = uuid();
+    return { label: `新增「${f.title}」`, ops: [create('planEvent', id, f)], ids: { id } };
+  },
+  /** 刪除整個項目（含所有重複） */
+  deletePlan(id: string): Mutation {
+    return { label: '刪除計劃', ops: [del('planEvent', id)] };
+  },
+  restorePlan(id: string): Mutation {
+    return { label: '復原計劃', ops: [restore('planEvent', id)] };
+  },
+  /** 只刪這一次（重複項） */
+  skipOccurrence(eventId: string, date: string): Mutation {
+    return { label: '刪除這一次', ops: [create('planException', `${eventId}:${date}`, { eventId, date })] };
+  },
+  unskipOccurrence(eventId: string, date: string): Mutation {
+    return { label: '復原這一次', ops: [del('planException', `${eventId}:${date}`)] };
+  },
+  /** 完成待辦的某一次（重複待辦逐次完成，下一次自動出現） */
+  completeTodo(eventId: string, date: string, memberId: string | null): Mutation {
+    return { label: '完成待辦', ops: [create('planCompletion', `${eventId}:${date}`, { eventId, date, completedBy: memberId })] };
+  },
+  uncompleteTodo(eventId: string, date: string): Mutation {
+    return { label: '取消完成', ops: [del('planCompletion', `${eventId}:${date}`)] };
+  },
+  /** 延到明天：不重複的改日期；重複的跳過這次並新增明天的一次性待辦 */
+  postponeTodo(e: PlanEventLike, occurrence: string, today: string): Mutation {
+    const tomorrow = addDaysIso(occurrence < today ? today : occurrence, 1);
+    if (e.repeat === 'None') return { label: '延到明天', ops: [patch('planEvent', e.id, { startDate: tomorrow })] };
+    return {
+      label: '延到明天',
+      ops: [
+        create('planException', `${e.id}:${occurrence}`, { eventId: e.id, date: occurrence }),
+        create('planEvent', uuid(), { kind: 'Todo', title: e.title, startDate: tomorrow, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: e.remind, assignees: e.assignees }),
+      ],
+    };
+  },
+  saveGoal(existing: { id: string } | null, fields: { name: string; targetAmount: number; targetDate: string; color: string; startDate: string }): Mutation | string {
+    if (!fields.name.trim()) return '請輸入目標名稱';
+    if (!(fields.targetAmount > 0)) return '目標金額需大於 0';
+    if (fields.targetDate <= fields.startDate) return '目標日需晚於今天';
+    if (existing) return { label: '更新目標', ops: [patch('savingsGoal', existing.id, { ...fields, name: fields.name.trim() })] };
+    const id = uuid();
+    return { label: `新增目標「${fields.name.trim()}」`, ops: [create('savingsGoal', id, { ...fields, name: fields.name.trim() })], ids: { id } };
+  },
+  deleteGoal(id: string): Mutation {
+    return { label: '刪除目標', ops: [del('savingsGoal', id)] };
+  },
+  restoreGoal(id: string): Mutation {
+    return { label: '復原目標', ops: [restore('savingsGoal', id)] };
+  },
+  /** 存入：寫入家計簿「儲蓄」轉帳（不計支出） */
+  deposit(goal: { id: string; name: string }, amount: number, date: string, memberId: string | null): Mutation | string {
+    if (!(amount > 0)) return '金額需大於 0';
+    const id = uuid();
+    const entryId = uuid();
+    return {
+      label: `存入「${goal.name}」`,
+      ops: [
+        create('savingsDeposit', id, { goalId: goal.id, amount, date, userId: memberId, ledgerEntryId: entryId }),
+        entryOp(entryId, { type: 'Transfer', amount, date, category: 'savings', paymentMethod: 'Bank', note: `存入「${goal.name}」`, source: 'Manual', sourceRefId: id }, null, undefined, null),
+      ],
+      ids: { id, entryId },
+    };
+  },
+  undoDeposit(depositId: string, entryId: string): Mutation {
+    return { label: '取消存入', ops: [del('savingsDeposit', depositId), del('ledgerEntry', entryId)] };
+  },
+
+  // ── 車輛 ──
+  saveVehicle(existing: VehicleRow | null, fields: { name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; serviceEveryKm: number | null; serviceEveryMonths: number | null; lastServiceKm: number | null; lastServiceDate: string | null; insuranceExpiry: string | null; inspectionDue: string | null }, today: string): Mutation | string {
+    if (!fields.name.trim()) return '請輸入車輛名稱';
+    if (!(fields.odometer >= 0)) return '請輸入里程';
+    const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase() };
+    if (existing) {
+      const { odometer, ...rest } = f;
+      // 里程只能透過更新里程或紀錄往上調整
+      const ops = [patch('vehicle', existing.id, odometer > existing.odometer ? { ...rest, odometer, odometerAt: today } : rest)];
+      return { label: '更新車輛', ops };
+    }
+    const id = uuid();
+    return { label: `新增「${f.name}」`, ops: [create('vehicle', id, { ...f, odometerAt: today, lastServiceKm: f.lastServiceKm ?? f.odometer, lastServiceDate: f.lastServiceDate ?? today })], ids: { id } };
+  },
+  deleteVehicle(id: string): Mutation {
+    return { label: '刪除車輛', ops: [del('vehicle', id)] };
+  },
+  restoreVehicle(id: string): Mutation {
+    return { label: '復原車輛', ops: [restore('vehicle', id)] };
+  },
+  /** 更新里程：不可倒退；超過 5,000 km 需由畫面先確認（confirmed） */
+  updateOdometer(v: VehicleRow, km: number, date: string, confirmed = false): Mutation | string {
+    const r = validateOdometer(v.odometer, km);
+    if (r.error) return r.error;
+    if (r.confirm && !confirmed) return `confirm:${r.confirm}`;
+    return { label: '更新里程', ops: [patch('vehicle', v.id, { odometer: km, odometerAt: date })] };
+  },
+  /**
+   * 新增紀錄：同步寫入家計簿「交通」支出；里程大於目前值時更新車輛里程；
+   * 定期保養重設下次保養基準。全部同一個 operationId。
+   */
+  addRecord(v: VehicleRow, fields: { type: RecordType; date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; paymentMethod?: string }, memberId: string | null): Mutation | string {
+    const f = { ...fields, odometer: NEEDS_ODOMETER.includes(fields.type) || fields.odometer ? fields.odometer : null, liters: fields.type === 'Fuel' || fields.type === 'Charge' ? fields.liters : null, isRegularService: fields.type === 'Service' && fields.isRegularService };
+    const err = validateRecord(f);
+    if (err) return err;
+    const id = uuid();
+    const entryId = uuid();
+    const note = `${v.name} ${RECORD_LABEL[f.type]}${f.note.trim() ? `・${f.note.trim()}` : ''}`;
+    const { paymentMethod, ...rec } = f;
+    const ops: OpDraft[] = [
+      create('vehicleRecord', id, { ...rec, note: f.note.trim(), vehicleId: v.id, ledgerEntryId: entryId, operationId: id, userId: memberId }),
+      entryOp(entryId, { type: 'Expense', amount: f.amount, date: f.date, category: 'transport', paymentMethod: paymentMethod ?? 'Cash', note, source: 'Vehicle', sourceRefId: id }, null, undefined, id),
+    ];
+    const vp: Record<string, unknown> = {};
+    if (f.odometer != null && f.odometer > v.odometer) Object.assign(vp, { odometer: f.odometer, odometerAt: f.date });
+    if (f.isRegularService && f.odometer != null) Object.assign(vp, { lastServiceKm: f.odometer, lastServiceDate: f.date });
+    if (f.type === 'Insurance' && v.insuranceExpiry && f.date >= addDaysIso(v.insuranceExpiry, -60)) Object.assign(vp, { insuranceExpiry: `${Number(v.insuranceExpiry.slice(0, 4)) + 1}${v.insuranceExpiry.slice(4)}` });
+    if (Object.keys(vp).length) ops.push(patch('vehicle', v.id, vp));
+    return { label: `記錄${RECORD_LABEL[f.type]}`, ops, ids: { id, entryId } };
+  },
+  /** 修改紀錄（金額、日期、備註同步更新家計簿） */
+  updateRecord(v: VehicleRow, r: VehicleRecordRow, fields: { date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean }): Mutation | string {
+    const err = validateRecord({ type: r.type, ...fields });
+    if (err) return err;
+    const ops: OpDraft[] = [
+      patch('vehicleRecord', r.id, { ...fields, note: fields.note.trim(), isRegularService: r.type === 'Service' && fields.isRegularService }),
+      patch('ledgerEntry', r.ledgerEntryId, { amount: fields.amount, date: fields.date, note: `${v.name} ${RECORD_LABEL[r.type]}${fields.note.trim() ? `・${fields.note.trim()}` : ''}` }),
+    ];
+    const vp: Record<string, unknown> = {};
+    if (fields.odometer != null && fields.odometer > v.odometer) Object.assign(vp, { odometer: fields.odometer, odometerAt: fields.date });
+    if (r.type === 'Service' && fields.isRegularService && fields.odometer != null && fields.odometer >= (v.lastServiceKm ?? 0)) Object.assign(vp, { lastServiceKm: fields.odometer, lastServiceDate: fields.date });
+    if (Object.keys(vp).length) ops.push(patch('vehicle', v.id, vp));
+    return { label: '更新紀錄', ops };
+  },
+  /** 刪除紀錄：家計簿那筆一併刪除 */
+  deleteRecord(r: VehicleRecordRow): Mutation {
+    return { label: `刪除${RECORD_LABEL[r.type]}紀錄`, ops: [del('vehicleRecord', r.id), del('ledgerEntry', r.ledgerEntryId)] };
+  },
+  restoreRecord(r: VehicleRecordRow): Mutation {
+    return { label: '復原紀錄', ops: [restore('vehicleRecord', r.id), restore('ledgerEntry', r.ledgerEntryId)] };
+  },
+
   // ── 家計簿 ──
   addEntry(fields: EntryFields, ownerUserId: string | null, seal?: (f: EntryFields) => string): Mutation | string {
     if (fields.amount != null && !(fields.amount > 0)) return '金額需大於 0';
@@ -391,7 +540,7 @@ export const mutations = {
       : { ownerUserId: null, sealed: null, ...f };
     const ops: OpDraft[] = [patch('ledgerEntry', entry.id, body)];
     // 補上採購金額時，一併更新採購的總額
-    if (entry.source === 'Purchase' && entry.sourceRefId && fields.amount !== entry.amount) ops.push(patch('purchase', entry.sourceRefId, { total: fields.amount }));
+    if (entry.source === 'Purchase' && entry.sourceRefId && fields.amount !== entry.amount && !ownerUserId) ops.push(patch('purchase', entry.sourceRefId, { total: fields.amount }));
     return { label: '更新帳目', ops };
   },
   /** 刪除帳目不影響倉管的入庫紀錄 */
@@ -400,6 +549,15 @@ export const mutations = {
   },
   restoreEntry(id: string): Mutation {
     return { label: '復原帳目', ops: [restore('ledgerEntry', id)] };
+  },
+  /** 儲存某月預算（分類 → 金額；0 代表不設） */
+  setBudgets(month: string, amounts: Record<string, number>): Mutation {
+    const ops: OpDraft[] = [];
+    for (const [category, amount] of Object.entries(amounts)) {
+      const id = `budget:${month}:${category}`;
+      ops.push(amount > 0 ? create('budget', id, { month, category, amount }) : del('budget', id));
+    }
+    return { label: `儲存 ${month} 預算`, ops };
   },
   setCarrier(memberId: string, carrier: string | null): Mutation {
     return { label: '設定載具', ops: [patch('member', memberId, { eInvoiceCarrier: carrier })] };

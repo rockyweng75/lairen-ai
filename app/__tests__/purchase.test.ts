@@ -206,3 +206,20 @@ describe('發票', () => {
     expect(findBarcode(a.s, '4710088432018')?.itemId).toBe(findBarcode(b.s, '4710088432018')?.itemId);
   });
 });
+
+import { budgetsFor, unplannedFor } from '../src/data/ledger';
+describe('預算與報表資料', () => {
+  it('預算儲存與刪除；非計畫購買統計只算共用；個人採購不留明文金額', () => {
+    const a = device('A');
+    a.run(mutations.setBudgets('2026-11', { dining: 8000, daily: 6000, fun: 0 }));
+    expect(budgetsFor(a.s, '2026-11')).toEqual({ dining: 8000, daily: 6000 });
+    a.run(mutations.setBudgets('2026-11', { daily: 0 }));
+    expect(budgetsFor(a.s, '2026-11')).toEqual({ dining: 8000 });
+    a.run(mutations.purchase(a.s, { date: '2026-11-10', store: '', paymentMethod: 'Cash', ownerUserId: null, total: null, lines: [{ itemId: null, freeText: '洋芋片', quantity: 1, unit: '包', amount: 59, unplannedReason: 'Impulse' }] }));
+    a.run(mutations.purchase(a.s, { date: '2026-11-11', store: '', paymentMethod: 'Cash', ownerUserId: a.member, seal: a.seal, total: null, lines: [{ itemId: null, freeText: '公仔', quantity: 1, unit: '個', amount: 999, unplannedReason: 'Impulse' }] }));
+    expect(unplannedFor(a.s, '2026-11')).toEqual({ count: 1, amount: 59 });
+    expect(JSON.stringify(a.s.entities.purchase)).not.toContain('999');
+    expect(JSON.stringify(a.s.entities.purchaseLine)).not.toContain('999');
+    expect(entryViews(a.s, a.member, a.open).find((e) => e.ownerUserId)?.amount).toBe(999);
+  });
+});

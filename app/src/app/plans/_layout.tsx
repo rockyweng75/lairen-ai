@@ -1,0 +1,24 @@
+import { Tabs } from 'expo-router';
+import { ModuleTabBar } from '../../components';
+import { ThemeProvider, useTheme } from '../../theme';
+
+const TABS = { index: { label: '月曆', icon: '▦' }, todos: { label: '待辦', icon: '☑' }, goals: { label: '目標', icon: '◎' } };
+
+function PlanTabs() {
+  const t = useTheme();
+  return (
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: t.c.plansBg } }} tabBar={({ state, navigateToTab }) => <ModuleTabBar tabs={TABS} state={state} navigateToTab={navigateToTab} />}>
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="todos" />
+      <Tabs.Screen name="goals" />
+    </Tabs>
+  );
+}
+
+export default function PlansLayout() {
+  return (
+    <ThemeProvider module="plans">
+      <PlanTabs />
+    </ThemeProvider>
+  );
+}

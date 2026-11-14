@@ -6,7 +6,7 @@ import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { useTheme } from '../theme';
 
-const ROUTE: Record<string, string> = { inventory: '/home', ledger: '/ledger' };
+const ROUTE: Record<string, string> = { inventory: '/home', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle' };
 const ACCENT: Record<string, 'inventory' | 'ledger' | 'plans' | 'vehicle'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle' };
 
 /** 模組切換：只列出家庭已啟用的模組；開關在「家庭」頁 */

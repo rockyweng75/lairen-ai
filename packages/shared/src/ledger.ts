@@ -1,5 +1,6 @@
 /** 家計簿與採購（data-model §4、§5） */
-export type EntryType = 'Income' | 'Expense';
+/** Transfer：儲蓄等轉帳，不計入支出與收入 */
+export type EntryType = 'Income' | 'Expense' | 'Transfer';
 
 export interface LedgerCategoryDef {
   key: string;
@@ -21,6 +22,7 @@ export const LEDGER_CATEGORIES: readonly LedgerCategoryDef[] = [
   { key: 'salary', name: '薪資', type: 'Income', color: 'inventory', tint: 'inventoryTint' },
   { key: 'sell', name: '轉賣', type: 'Income', color: 'info', tint: 'infoTint' },
   { key: 'otherInc', name: '其他收入', type: 'Income', color: 'ink2', tint: 'surfaceSubtle' },
+  { key: 'savings', name: '儲蓄', type: 'Transfer', color: 'plans', tint: 'plansTint' },
 ];
 
 export function ledgerCategory(key: string, type: EntryType = 'Expense'): LedgerCategoryDef {
@@ -62,3 +64,41 @@ export function suggestedQuantity(stock: number, safetyStock: number): number {
 
 /** 載具條碼：/ 開頭 + 7 碼（0-9 A-Z . - +） */
 export const isValidCarrier = (s: string) => /^\/[0-9A-Z.+-]{7}$/.test(s);
+
+/** 預算建議＝近 3 個月平均，取整到 500（沒有支出時為 0） */
+export function suggestBudget(lastMonths: number[]): number {
+  const list = lastMonths.slice(-3);
+  if (!list.length) return 0;
+  const avg = list.reduce((a, b) => a + b, 0) / list.length;
+  if (avg <= 0) return 0;
+  return Math.max(500, Math.round(avg / 500) * 500);
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+/** 報表提示（規則產生）：分類大增、超支、非計畫購買 */
+export function ledgerHints(input: {
+  month: string;
+  byCategory: Record<string, number>;
+  /** 前 3 個月各分類平均 */
+  prevAvg: Record<string, number>;
+  budgets: Record<string, number>;
+  unplanned: { amount: number; count: number };
+}): string[] {
+  const hints: string[] = [];
+  for (const [key, amount] of Object.entries(input.byCategory)) {
+    const prev = input.prevAvg[key] ?? 0;
+    if (prev > 0 && amount - prev >= 1000 && amount / prev >= 1.3) {
+      hints.push(`${ledgerCategory(key).name}比近 3 個月平均多 ${Math.round((amount / prev - 1) * 100)}%（${formatNtd(amount - prev)}）`);
+    }
+  }
+  for (const [key, budget] of Object.entries(input.budgets)) {
+    const spent = input.byCategory[key] ?? 0;
+    if (budget > 0 && spent > budget) hints.push(`${ledgerCategory(key).name}超出預算 ${formatNtd(spent - budget)}`);
+  }
+  if (input.unplanned.count > 0) hints.push(`非計畫購買 ${input.unplanned.count} 筆，共 ${formatNtd(input.unplanned.amount)}`);
+  return hints;
+}

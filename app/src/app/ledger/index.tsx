@@ -1,13 +1,12 @@
-import { formatNtd, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, todayTaipei, type EntryType } from '@home/shared';
-import { useRouter } from 'expo-router';
+import { budgetState, formatNtd, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, todayTaipei, type EntryType } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
-import { entryViews, monthSummary, type EntryFields, type EntryView } from '../../data/ledger';
+import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, ModuleHeader, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
+import { budgetsFor, entryViews, monthSummary, type EntryFields, type EntryView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
-import { ThemeProvider, useTheme } from '../../theme';
+import { useTheme } from '../../theme';
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split('-').map(Number);
@@ -16,18 +15,9 @@ const shiftMonth = (m: string, d: number) => {
 };
 const monthLabel = (m: string) => `${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`;
 
-export default function LedgerScreen() {
-  return (
-    <ThemeProvider module="ledger">
-      <LedgerOverview />
-    </ThemeProvider>
-  );
-}
-
 /** 家計簿總覽：共用／個人分開（個人帳只有本人看得到）；待補金額不計入合計；來自採購的帳目刪除不影響庫存 */
-function LedgerOverview() {
+export default function LedgerOverview() {
   const t = useTheme();
-  const router = useRouter();
   const toast = useToast();
   const { sync, mutate, me, openPersonal, sealPersonal } = useSession();
   const [month, setMonth] = useState(todayTaipei().slice(0, 7));
@@ -65,18 +55,16 @@ function LedgerOverview() {
     mutate(mutations.deleteEntry(e.id));
     toast.show({ message: e.source === 'Purchase' ? '已刪除帳目（入庫紀錄不受影響）' : '已刪除帳目', onUndo: async () => mutate(mutations.restoreEntry(e.id)) });
   };
+  const budgets = scope === 'shared' ? budgetsFor(sync, month) : {};
   const maxCat = Math.max(1, ...summary.byCategory.map((c) => c.amount));
+  // 有預算但還沒花的分類也列出
+  const catRows = [...summary.byCategory, ...Object.keys(budgets).filter((k) => !summary.byCategory.some((c) => c.key === k)).map((k) => ({ ...ledgerCategory(k), key: k, amount: 0 }))];
   const cats = LEDGER_CATEGORIES.filter((c) => c.type === form?.type);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.ledgerBg }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.ledgerBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[4] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID="ledger-switch" style={{ flex: 1, minHeight: t.size.touch, justifyContent: 'center' }}>
-            <Text style={[t.type.title, { color: t.c.ink }]}>家計簿 <Text style={[t.type.bodyStrong, { color: t.accent }]}>▾</Text></Text>
-          </Pressable>
-          <SyncStatus />
-        </View>
+        <ModuleHeader title="家計簿" testID="ledger-switch" />
         <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'shared', label: '家庭共用' }, { value: 'personal', label: '我的個人帳' }]} testID="ledger-scope" />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>‹</Text></Pressable>
@@ -101,19 +89,28 @@ function LedgerOverview() {
         ) : null}
 
         <View style={{ gap: t.space[2] }}>
-          <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>分類</Text>
-          {!summary.byCategory.length ? <EmptyState text="這個月還沒有支出。" /> : null}
-          {summary.byCategory.map((c) => (
-            <View key={c.key} style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row' }}>
-                <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{c.name}</Text>
-                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{formatNtd(c.amount)}</Text>
+          <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>分類與預算</Text>
+          {!catRows.length ? <EmptyState text="這個月還沒有支出。" /> : null}
+          {catRows.map((c) => {
+            const budget = budgets[c.key];
+            const st = budgetState(c.amount, budget);
+            const barColor = st === 'over' ? t.c.danger : st === 'warn' ? t.c.caution : (t.c[c.color as keyof typeof t.c] as string);
+            const ratio = budget ? Math.min(1, c.amount / budget) : c.amount / maxCat;
+            return (
+              <View key={c.key} style={{ gap: 4 }} testID={`cat-${c.key}`}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                  <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{c.name}</Text>
+                  {st === 'over' ? <Text style={[t.type.caption, { color: t.c.danger }]}>超出 {formatNtd(c.amount - budget!)}</Text> : null}
+                  <Text style={[t.type.bodyStrong, { color: st === 'over' ? t.c.danger : t.c.ink }]}>
+                    {formatNtd(c.amount)}{budget ? <Text style={[t.type.caption, { color: t.c.muted }]}> / {formatNtd(budget)}</Text> : null}
+                  </Text>
+                </View>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: t.c.ledgerBorder }}>
+                  <View style={{ width: `${ratio * 100}%`, height: 6, borderRadius: 3, backgroundColor: barColor }} />
+                </View>
               </View>
-              <View style={{ height: 6, borderRadius: 3, backgroundColor: t.c.ledgerBorder }}>
-                <View style={{ width: `${(c.amount / maxCat) * 100}%`, height: 6, borderRadius: 3, backgroundColor: t.c[c.color as keyof typeof t.c] as string }} />
-              </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         <View style={{ gap: t.space[2] }}>

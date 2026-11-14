@@ -1,0 +1,131 @@
+import { energyType, energyUnit, NEEDS_ODOMETER, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
+import { useEffect, useState } from 'react';
+import { Switch, Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl } from '../components';
+import { mutations } from '../data/mutations';
+import { useSession } from '../data/session';
+import type { VehicleRecordRow, VehicleRow } from '../data/vehicle';
+import { useTheme } from '../theme';
+
+const num = (v: string) => (v.trim() === '' ? null : Number(v));
+
+/** 新增／編輯車輛 */
+export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: boolean; editing: VehicleRow | null; onClose: () => void; onSaved: (msg: string, id?: string) => void }) {
+  const t = useTheme();
+  const { mutate } = useSession();
+  const today = todayTaipei();
+  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', serviceEveryKm: '5000', serviceEveryMonths: '6', insuranceExpiry: '', inspectionDue: '' };
+  const [f, setF] = useState(blank);
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    if (!visible) return;
+    setError(undefined);
+    setF(editing ? { name: editing.name, model: editing.model ?? '', year: editing.year ? String(editing.year) : '', plate: editing.plate ?? '', kind: editing.kind, odometer: String(editing.odometer), serviceEveryKm: editing.serviceEveryKm ? String(editing.serviceEveryKm) : '', serviceEveryMonths: editing.serviceEveryMonths ? String(editing.serviceEveryMonths) : '', insuranceExpiry: editing.insuranceExpiry ?? '', inspectionDue: editing.inspectionDue ?? '' } : blank);
+  }, [visible, editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  const save = () => {
+    for (const d of [f.insuranceExpiry, f.inspectionDue]) if (d && !isIsoDate(d)) return setError('日期格式不正確');
+    const m = mutations.saveVehicle(editing, {
+      name: f.name, model: f.model.trim(), year: num(f.year), plate: f.plate, kind: f.kind, odometer: Number(f.odometer) || 0,
+      serviceEveryKm: num(f.serviceEveryKm), serviceEveryMonths: num(f.serviceEveryMonths),
+      lastServiceKm: editing?.lastServiceKm ?? null, lastServiceDate: editing?.lastServiceDate ?? null,
+      insuranceExpiry: f.insuranceExpiry || null, inspectionDue: f.inspectionDue || null,
+    }, today);
+    if (typeof m === 'string') return setError(m);
+    mutate(m);
+    onSaved(editing ? '已更新車輛' : `已新增「${f.name.trim()}」`, m.ids?.id);
+    onClose();
+  };
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={editing ? '編輯車輛' : '新增車輛'} testID="vehicle-sheet" footer={<Button label="儲存" block onPress={save} testID="vehicle-save" />}>
+      <FormField label="名稱" value={f.name} onChangeText={(v) => set({ name: v })} placeholder="例：家裡的車、電動機車" error={error} testID="vehicle-name" />
+      <SegmentedControl value={f.kind} onChange={(v) => set({ kind: v })} options={(['Gasoline', 'Hybrid', 'EV'] as const).map((k) => ({ value: k, label: VEHICLE_KIND_LABEL[k] }))} testID="vehicle-kind" />
+      <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+        <View style={{ flex: 1 }}><FormField label="車牌" value={f.plate} onChangeText={(v) => set({ plate: v })} autoCapitalize="characters" placeholder="ABC-1234" /></View>
+        <View style={{ flex: 1 }}><FormField label="目前里程（km）" value={f.odometer} onChangeText={(v) => set({ odometer: v.replace(/\D/g, '') })} keyboardType="number-pad" editable={!editing} hint={editing ? '請用「更新里程」' : undefined} testID="vehicle-odometer" /></View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+        <View style={{ flex: 1 }}><FormField label="車型" value={f.model} onChangeText={(v) => set({ model: v })} placeholder="例：Altis" /></View>
+        <View style={{ flex: 1 }}><FormField label="出廠年" value={f.year} onChangeText={(v) => set({ year: v.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" /></View>
+      </View>
+      <Text style={[t.type.caption, { color: t.c.muted }]}>保養週期（里程或時間先到者為準）</Text>
+      <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+        <View style={{ flex: 1 }}><FormField label="每幾 km" value={f.serviceEveryKm} onChangeText={(v) => set({ serviceEveryKm: v.replace(/\D/g, '') })} keyboardType="number-pad" /></View>
+        <View style={{ flex: 1 }}><FormField label="每幾個月" value={f.serviceEveryMonths} onChangeText={(v) => set({ serviceEveryMonths: v.replace(/\D/g, '') })} keyboardType="number-pad" /></View>
+      </View>
+      <DateField label="強制險到期（選填）" value={f.insuranceExpiry} onChange={(v) => set({ insuranceExpiry: v })} quick={false} />
+      <DateField label="下次驗車（選填）" value={f.inspectionDue} onChange={(v) => set({ inspectionDue: v })} quick={false} />
+    </BottomSheet>
+  );
+}
+
+/** 新增／編輯紀錄：同步記入家計簿「交通」 */
+export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved }: { visible: boolean; vehicle: VehicleRow | null; type: RecordType; editing: VehicleRecordRow | null; onClose: () => void; onSaved: (msg: string, undo?: () => void) => void }) {
+  const t = useTheme();
+  const { mutate, me } = useSession();
+  const [f, setF] = useState({ type, date: todayTaipei(), odometer: '', amount: '', liters: '', fullTank: true, note: '', isRegularService: true });
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    if (!visible) return;
+    setError(undefined);
+    setF(editing
+      ? { type: editing.type, date: editing.date, odometer: editing.odometer != null ? String(editing.odometer) : '', amount: String(editing.amount), liters: editing.liters != null ? String(editing.liters) : '', fullTank: editing.fullTank, note: editing.note, isRegularService: editing.isRegularService }
+      : { type, date: todayTaipei(), odometer: '', amount: '', liters: '', fullTank: true, note: '', isRegularService: true });
+  }, [visible, editing, type]);
+  if (!vehicle) return null;
+  const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  const energy = f.type === 'Fuel' || f.type === 'Charge';
+  const unit = energyUnit(vehicle.kind);
+  const types: RecordType[] = [energyType(vehicle.kind), 'Service', 'Repair', 'Parking', 'Tax', 'Insurance'];
+  const save = () => {
+    if (!isIsoDate(f.date)) return setError('日期格式不正確');
+    const fields = { date: f.date, odometer: num(f.odometer), amount: Number(f.amount) || 0, liters: energy ? num(f.liters) : null, fullTank: energy ? f.fullTank : false, note: f.note, isRegularService: f.isRegularService };
+    if (editing) {
+      const m = mutations.updateRecord(vehicle, editing, fields);
+      if (typeof m === 'string') return setError(m);
+      mutate(m);
+      onSaved('已更新紀錄（家計簿同步更新）');
+    } else {
+      const m = mutations.addRecord(vehicle, { ...fields, type: f.type }, me?.id ?? null);
+      if (typeof m === 'string') return setError(m);
+      mutate(m);
+      const label = RECORD_LABEL[f.type];
+      onSaved(`已記錄${label}，並記入家計簿「交通」`, () => {
+        const ids = m.ids!;
+        mutate({ label: '復原', ops: [{ entity: 'vehicleRecord', entityId: ids.id, kind: 'delete' }, { entity: 'ledgerEntry', entityId: ids.entryId, kind: 'delete' }] });
+      });
+    }
+    onClose();
+  };
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={editing ? `編輯${RECORD_LABEL[f.type]}` : `記錄・${vehicle.name}`} testID="record-sheet" footer={<Button label="儲存" block onPress={save} testID="record-save" />}>
+      {!editing ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {types.map((k) => <Chip key={k} role="radio" label={RECORD_LABEL[k]} selected={f.type === k} onPress={() => set({ type: k })} testID={`record-type-${k}`} />)}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+        <View style={{ flex: 1 }}><FormField label="金額" value={f.amount} onChangeText={(v) => set({ amount: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="NT$" error={error} testID="record-amount" /></View>
+        <View style={{ flex: 1 }}><DateField label="日期" value={f.date} onChange={(v) => set({ date: v })} testID="record-date" /></View>
+      </View>
+      <FormField label={NEEDS_ODOMETER.includes(f.type) ? '里程（km）' : '里程（選填）'} value={f.odometer} onChangeText={(v) => set({ odometer: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder={`目前 ${vehicle.odometer.toLocaleString('en-US')}`} testID="record-odometer" />
+      {energy ? (
+        <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center' }}>
+          <View style={{ flex: 1 }}><FormField label={`${unit.amount}`} value={f.liters} onChangeText={(v) => set({ liters: v.replace(/[^\d.]/g, '') })} keyboardType="decimal-pad" testID="record-liters" /></View>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+            <Switch value={f.fullTank} onValueChange={(v) => set({ fullTank: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={vehicle.kind === 'EV' ? '充飽' : '加滿'} testID="record-full" />
+            <Text style={[t.type.control, { color: t.c.ink }]}>{vehicle.kind === 'EV' ? '充飽' : '加滿'}</Text>
+          </View>
+        </View>
+      ) : null}
+      {f.type === 'Service' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <Switch value={f.isRegularService} onValueChange={(v) => set({ isRegularService: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="定期保養" testID="record-regular" />
+          <Text style={[t.type.control, { color: t.c.ink, flex: 1 }]}>定期保養（重新計算下次保養）</Text>
+        </View>
+      ) : null}
+      <FormField label="備註" value={f.note} onChangeText={(v) => set({ note: v })} placeholder={energy ? '例：95 無鉛' : '例：換機油、輪胎'} />
+      {energy ? <Text style={[t.type.caption, { color: t.c.muted }]}>油耗只用「加滿到加滿」計算，沒加滿的量會併入下一次。</Text> : null}
+    </BottomSheet>
+  );
+}

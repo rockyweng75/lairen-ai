@@ -1,0 +1,23 @@
+import { Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../theme';
+
+/** 模組底部選單（主色依模組） */
+export function ModuleTabBar({ tabs, state, navigateToTab }: { tabs: Record<string, { label: string; icon: string }>; state: { index: number; routes: Array<{ key: string; name: string }> }; navigateToTab: (key: string) => void }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', height: t.size.nav - 8 + Math.max(8, insets.bottom), paddingBottom: Math.max(8, insets.bottom), backgroundColor: t.c.surface, borderTopWidth: 1, borderTopColor: t.c.border }}>
+      {state.routes.map((r, i) => {
+        const meta = tabs[r.name] ?? { label: r.name, icon: '•' };
+        const on = state.index === i;
+        return (
+          <Pressable key={r.key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={meta.label} testID={`tab-${r.name}`} onPress={() => !on && navigateToTab(r.key)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+            <Text style={{ fontSize: 22, lineHeight: 26, color: on ? t.accent : t.c.muted }}>{meta.icon}</Text>
+            <Text style={[t.type.micro, { color: on ? t.accent : t.c.muted, fontWeight: on ? '700' : '500' }]}>{meta.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
