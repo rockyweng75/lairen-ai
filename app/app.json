@@ -36,6 +36,12 @@
         {
           "cameraPermission": "用來拍攝保固憑證與商品"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F6B5C"
+        }
       ]
     ]
   }

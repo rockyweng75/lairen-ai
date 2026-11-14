@@ -2,6 +2,7 @@ import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity,
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { NotifyBell } from '../../features/NotifyBell';
 import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, Section, SyncStatus, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { homeSummary } from '../../data/inventory';
@@ -50,7 +51,7 @@ export default function Home() {
   const nothing = !pendingEntries.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
 
   return (
-    <Screen title={household?.name ?? ''} headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}>
+    <Screen title={household?.name ?? ''} headerRight={<View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}><SyncStatus /><NotifyBell /></View>}>
       <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID="module-switch" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: -t.space[3], alignSelf: 'flex-start', minHeight: t.size.touch }}>
         <Text style={[t.type.bodyStrong, { color: t.accent }]}>居家倉管 ▾</Text>
       </Pressable>

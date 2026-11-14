@@ -1,0 +1,42 @@
+import type { PlannedPush } from '@home/shared';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+export const pushSupported = true;
+let ready: Promise<boolean> | null = null;
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true }),
+});
+
+async function ensure(): Promise<boolean> {
+  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('reminders', { name: '提醒', importance: Notifications.AndroidImportance.DEFAULT });
+  const cur = await Notifications.getPermissionsAsync();
+  if (cur.granted) return true;
+  if (!cur.canAskAgain) return false;
+  return (await Notifications.requestPermissionsAsync()).granted;
+}
+
+/** 重新排定本機推播（全部取消後重排，規則或資料改變後下一次提醒即生效） */
+export async function schedulePushes(list: PlannedPush[]): Promise<void> {
+  if (!list.length) {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    return;
+  }
+  if (!(await (ready ??= ensure()))) return;
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  const now = Date.now();
+  for (const p of list.slice(0, 30)) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: p.id,
+      content: { title: p.title, body: p.body, data: { url: '/notifications' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Math.max(p.at, now + 2000)), channelId: 'reminders' },
+    });
+  }
+}
+
+/** 點推播打開通知中心 */
+export function onPushOpen(cb: () => void): () => void {
+  const sub = Notifications.addNotificationResponseReceivedListener(() => cb());
+  return () => sub.remove();
+}

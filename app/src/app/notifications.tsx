@@ -1,0 +1,87 @@
+import { MODULE_REGISTRY, nextDigest, todayTaipei, type ModuleKey, type NotifyView } from '@home/shared';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackHeader, Button, Chip, EmptyState, useToast } from '../components';
+import { prefsOf, statesOf } from '../data/notifications';
+import { mutations } from '../data/mutations';
+import { useSession } from '../data/session';
+import { runNotifyAction } from '../features/notifyActions';
+import { useNotifications } from '../features/useNotifications';
+import { useTheme } from '../theme';
+
+const ACCENT: Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', smarthome: 'inventory', network: 'inventory' } as Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle'>;
+
+/** 通知中心：依模組篩選、全部已讀；每則一個主要動作＋明天再提醒＋略過，皆可復原 */
+export default function Notifications() {
+  const t = useTheme();
+  const toast = useToast();
+  const router = useRouter();
+  const { sync, me, mutate } = useSession();
+  const list = useNotifications();
+  const [filter, setFilter] = useState<ModuleKey | 'all'>('all');
+  if (!me) return null;
+  const modules = MODULE_REGISTRY.filter((m) => list.some((n) => n.module === m.key));
+  const shown = list.filter((n) => filter === 'all' || n.module === filter);
+  const unread = shown.filter((n) => !n.read);
+
+  /** 改狀態並提供復原（先記下原本狀態再寫入） */
+  const setState = (n: NotifyView, fields: Parameters<typeof mutations.notifyState>[2], message: string) => {
+    const prev = statesOf(sync, me.id).get(n.key);
+    mutate(mutations.notifyState(me.id, n.key, fields));
+    toast.show({ message, onUndo: async () => mutate(mutations.revertNotify(me.id, n.key, prev)) });
+  };
+  const act = (n: NotifyView) => {
+    const prev = statesOf(sync, me.id).get(n.key);
+    const r = runNotifyAction(sync, n, me.id, mutate, router);
+    if (typeof r === 'string') return toast.show({ message: r });
+    const now = new Date().toISOString();
+    mutate(mutations.notifyState(me.id, n.key, r.done ? { state: 'Done', readAt: now } : { readAt: now }));
+    if (r.done) toast.show({ message: r.message, onUndo: async () => { if (r.undo) mutate(r.undo); mutate(mutations.revertNotify(me.id, n.key, prev)); } });
+  };
+  const snooze = (n: NotifyView) => {
+    const until = new Date(nextDigest(Date.now(), prefsOf(sync, me.id).settings));
+    setState(n, { state: 'Snoozed', snoozeUntil: until.toISOString(), readAt: null }, `明天 ${prefsOf(sync, me.id).settings.digestTime} 再提醒「${n.title}」`);
+  };
+  const dismiss = (n: NotifyView) => {
+    setState(n, { state: 'Dismissed' }, `已略過「${n.title}」`);
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+        <BackHeader title="通知" actions={[{ icon: '⚙', label: '通知設定', onPress: () => router.push('/notification-settings') }]} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          <Chip role="radio" label={`全部 ${list.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} testID="nf-all" />
+          {modules.map((m) => <Chip key={m.key} role="radio" label={`${m.name} ${list.filter((n) => n.module === m.key).length}`} selected={filter === m.key} onPress={() => setFilter(m.key)} testID={`nf-${m.key}`} />)}
+        </View>
+        {unread.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[t.type.caption, { color: t.c.muted, flex: 1 }]} testID="nf-unread">{unread.length} 則未讀</Text>
+            <Button label="全部已讀" variant="outline" size="sm" onPress={() => { mutate(mutations.markAllRead(me.id, unread.map((n) => n.key), new Date().toISOString())); toast.show({ message: `已將 ${unread.length} 則標為已讀` }); }} testID="nf-read-all" />
+          </View>
+        ) : null}
+        {!shown.length ? <EmptyState text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
+        {shown.map((n) => {
+          const accent = t.c[ACCENT[n.module]];
+          return (
+            <View key={n.key} testID={`nf-item-${n.title}`} style={{ backgroundColor: n.read ? t.c.surface : t.c.surfaceSubtle, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], gap: t.space[2], borderLeftWidth: 4, borderLeftColor: accent }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                {!n.read ? <View accessibilityLabel="未讀" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.c.danger }} /> : null}
+                <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{n.title}</Text>
+              </View>
+              {n.body ? <Text style={[t.type.caption, { color: t.c.ink2 }]}>{n.body}</Text> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], flexWrap: 'wrap' }}>
+                {n.actionLabel ? <Button label={n.actionLabel} size="sm" onPress={() => act(n)} testID={`nf-act-${n.title}`} /> : null}
+                <Pressable accessibilityRole="button" onPress={() => snooze(n)} hitSlop={8} testID={`nf-snooze-${n.title}`}><Text style={[t.type.control, { color: t.c.ink2 }]}>明天再提醒</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => dismiss(n)} hitSlop={8} testID={`nf-dismiss-${n.title}`}><Text style={[t.type.control, { color: t.c.muted }]}>略過</Text></Pressable>
+              </View>
+            </View>
+          );
+        })}
+        <Text style={[t.type.micro, { color: t.c.muted }]}>通知依家裡的資料自動產生，只存在你們的裝置・{todayTaipei().replace(/-/g, '/')}</Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

@@ -6,6 +6,7 @@ import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
 import type { InvoiceParsed, PlanEventLike } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import type { VehicleRecordRow, VehicleRow } from './vehicle';
+import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
 /**
@@ -521,6 +522,34 @@ export const mutations = {
   },
   restoreRecord(r: VehicleRecordRow): Mutation {
     return { label: '復原紀錄', ops: [restore('vehicleRecord', r.id), restore('ledgerEntry', r.ledgerEntryId)] };
+  },
+
+  // ── 通知 ──
+  /** 個人通知狀態（已讀、完成、略過、明天再提醒）；以成員＋通知 key 決定 id，多台裝置合併 */
+  notifyState(memberId: string, key: string, fields: Partial<{ state: NotifyState; readAt: string | null; snoozeUntil: string | null }>, label = '更新通知'): Mutation {
+    return { label, ops: [create('notificationState', `${memberId}:${key}`, { memberId, key, ...fields })] };
+  },
+  markAllRead(memberId: string, keys: string[], nowIso: string): Mutation {
+    return { label: '全部已讀', ops: keys.map((key) => create('notificationState', `${memberId}:${key}`, { memberId, key, readAt: nowIso })) };
+  },
+  /** 復原到之前的狀態 */
+  revertNotify(memberId: string, key: string, prev: NotifyStateRow | undefined): Mutation {
+    return mutations.notifyState(memberId, key, { state: prev?.state ?? 'Open', readAt: prev?.readAt ?? null, snoozeUntil: prev?.snoozeUntil ?? null }, '復原通知');
+  },
+  /** 家庭規則：只有管理者能改「誰收到」與提前天數 */
+  saveNotifyRule(role: Role, category: NotifyCategory, fields: { audience: Audience; leadDays: number | null }): Mutation | string {
+    if (role !== 'Admin') return '只有管理者可以修改誰收到通知';
+    if (fields.leadDays != null && !(fields.leadDays >= 0 && fields.leadDays <= 90)) return '提前天數需在 0–90 天';
+    return { label: '更新通知規則', ops: [create('notificationRule', `rule:${category}`, { category, ...fields })] };
+  },
+  saveNotifyPref(memberId: string, category: NotifyCategory, delivery: Delivery): Mutation {
+    return { label: '更新通知方式', ops: [create('notificationPref', `${memberId}:${category}`, { memberId, category, delivery })] };
+  },
+  saveNotifySettings(memberId: string, st: NotifySettings): Mutation | string {
+    const ok = (v: string | null) => v == null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+    if (!ok(st.quietFrom) || !ok(st.quietTo) || !ok(st.digestTime)) return '時間格式應為 HH:MM';
+    if ((st.quietFrom == null) !== (st.quietTo == null)) return '勿擾時段需同時設定開始與結束';
+    return { label: '更新通知設定', ops: [create('notificationSettings', memberId, { memberId, ...st })] };
   },
 
   // ── 家計簿 ──
