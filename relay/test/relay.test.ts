@@ -1,4 +1,4 @@
-import { applyOp, emptyMaterialized, formatHlc, generateKey, registerHousehold, relayTransport, syncOnce, type Op } from '@home/shared';
+import { applyOp, emptyMaterialized, formatHlc, generateKey, materialize, registerHousehold, relayTransport, rotateRelayToken, syncOnce, type Materialized, type Op } from '@home/shared';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
@@ -128,4 +128,57 @@ describe('同步中繼', () => {
     const bad = new WebSocket(`${url.replace('http', 'ws')}/h/${hid}/ws?token=nope`);
     await new Promise<void>((r) => bad.on('error', () => r()));
   });
+
+  it('換權杖：舊權杖只能讀、不能寫；新權杖可讀寫；批次不可被覆寫', async () => {
+    const newToken = 'token-rotated-0000000001';
+    await rotateRelayToken({ url, token, householdId: hid }, newToken);
+    const oldT = relayTransport({ url, token, householdId: hid });
+    const newT = relayTransport({ url, token: newToken, householdId: hid });
+    expect(Object.keys(await oldT.vector()).length).toBeGreaterThan(0);
+    await expect(oldT.push([{ device: 'dev-eeeeeeee', fromSeq: 1, toSeq: 1, data: 'x' }])).rejects.toThrow();
+    // 覆寫既有批次無效
+    const before = await newT.pull({});
+    await newT.push([{ device: before[0].device, fromSeq: before[0].fromSeq, toSeq: before[0].toSeq, data: 'garbage' }]);
+    const after = await newT.pull({});
+    expect(after[0].data).toBe(before[0].data);
+    await expect(rotateRelayToken({ url, token, householdId: hid }, 'token-by-old-xxxxxxxxx')).rejects.toThrow();
+  });
+
+  it('快照：累積夠多紀錄自動產生；新裝置先載入快照，只拉之後的批次', async () => {
+    const hid2 = 'household-0002';
+    const tok = 'token-snapshot-xxxxxxxxx';
+    await registerHousehold(url, hid2, tok, 'secret');
+    const t = relayTransport({ url, token: tok, householdId: hid2 });
+    const a = device('dev-ffffffff');
+    for (let i = 0; i < 6; i++) a.write('item', `i${i}`, 'create', { name: `物品${i}` });
+    const ctxA = {
+      ...a.ctx(t, key),
+      snapshot: { every: 5, base: async () => null, load: async () => {}, build: async () => ({ vector: { 'dev-ffffffff': a.ops.length }, data: a.m }) },
+    };
+    const r = await syncOnce(ctxA);
+    expect(r.snapshotSaved).toBe(true);
+    a.write('item', 'i6', 'create', { name: '物品6' });
+    await syncOnce({ ...ctxA, snapshot: { ...ctxA.snapshot, every: 1000 } });
+
+    // 新裝置
+    const d = device('dev-99999999');
+    let base: Record<string, number> = {};
+    const ctxD = {
+      ...d.ctx(t, key),
+      snapshot: {
+        base: async () => base,
+        load: async (v: Record<string, number>, data: unknown) => {
+          base = v;
+          Object.assign(d.m, data as Materialized);
+        },
+        build: async () => null,
+      },
+    };
+    const rd = await syncOnce(ctxD);
+    expect(rd.snapshotLoaded).toBe(true);
+    expect(rd.pulled).toBe(1); // 只拉快照之後的 1 筆
+    expect(Object.keys(d.m.entities.item)).toHaveLength(7);
+    expect(canonical(d.m.entities)).toBe(canonical(materialize(a.ops).entities));
+  });
 });
+

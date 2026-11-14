@@ -1,6 +1,6 @@
 import {
-  applyOp, decodeInvite, emptyMaterialized, encodeInvite, generateKey, HlcClock, materialize, registerHousehold, RelayError, toBase64Url,
-  type Materialized, type ModuleKey, type Op, type Role,
+  applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
+  RelayError, rotateRelayToken, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -9,7 +9,7 @@ import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
 import { getRow, liveRows, type SyncState } from './sync';
-import { random, runSync, secretKey, subscribe, type HouseholdSecret, type SyncStatusInfo } from './syncManager';
+import { normalizeSecret, random, runSync, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
 
@@ -21,6 +21,8 @@ interface Profile {
   householdId: string | null;
   /** 這台裝置的流水號 */
   seq: number;
+  /** 裝置金鑰（私鑰只在這台裝置） */
+  keys?: DeviceKeyPair;
 }
 
 export interface MemberView {
@@ -57,6 +59,8 @@ interface Session {
   inviteCode: string | null;
   /** 用邀請碼加入家庭 */
   joinWithInvite: (code: string, displayName: string) => Promise<void>;
+  /** 移除成員；有設定同步時一併更換家庭金鑰與中繼權杖 */
+  removeMember: (memberId: string) => Promise<{ rotated: boolean; missingDevices: string[] }>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -72,7 +76,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const writeChain = useRef<Promise<void>>(Promise.resolve());
   const [secret, setSecret] = useState<HouseholdSecret | null>(null);
   const secretRef = useRef<HouseholdSecret | null>(null);
-  const [syncStatus, setSyncStatus] = useState<SyncStatusInfo>({ state: 'off', lastSyncAt: null, message: null, live: false });
+  const [syncStatus, setSyncStatusRaw] = useState<SyncStatusInfo>({ state: 'off', lastSyncAt: null, message: null, live: false });
+  const syncStatusRef = useRef(syncStatus);
+  const setSyncStatus = useCallback((fn: (x: SyncStatusInfo) => SyncStatusInfo) => {
+    setSyncStatusRaw((x) => {
+      const n = fn(x);
+      syncStatusRef.current = n;
+      return n;
+    });
+  }, []);
   const syncing = useRef<Promise<void> | null>(null);
   const again = useRef(false);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,9 +106,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     secretRef.current = null;
     setSecret(null);
     if (p.householdId) {
+      // 先套用快照（若有），再套用本機紀錄
+      const snap = await persist.read<SnapshotStore>(snapshotKey(p.householdId));
       const ops = await opStore.load(p.householdId);
-      mat.current = materialize(ops);
-      const sec = await persist.read<HouseholdSecret>(secretKey(p.householdId));
+      mat.current = materialize(ops, snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized());
+      const sec = normalizeSecret(await persist.read<HouseholdSecret>(secretKey(p.householdId)));
       secretRef.current = sec;
       setSecret(sec);
     }
@@ -111,6 +125,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       let p = await persist.read<Profile>(PROFILE_KEY);
       if (!p) {
         p = { deviceId: Crypto.randomUUID(), memberId: Crypto.randomUUID(), householdId: null, seq: 0 };
+        await persist.write(PROFILE_KEY, p);
+      }
+      if (!p.keys) {
+        p = { ...p, keys: generateDeviceKeyPair(random) };
         await persist.write(PROFILE_KEY, p);
       }
       profileRef.current = p;
@@ -148,11 +166,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const createHousehold = useCallback<Session['createHousehold']>(
     async (input) => {
       const p = profileRef.current!;
-      const m = mutations.createHousehold({ ...input, memberId: p.memberId });
+      const m = mutations.createHousehold({ ...input, memberId: p.memberId, devices: { [p.deviceId]: p.keys!.publicKey } });
       mat.current = emptyMaterialized();
       clock.current = new HlcClock(p.deviceId);
       commit(m, m.householdId);
-      await saveSecret(m.householdId, { key: generateKey(random), sync: null });
+      const key = generateKey(random);
+      await saveSecret(m.householdId, { key, epoch: 1, keys: { 1: key }, sync: null });
       await writeChain.current;
       setStatus('ready');
     },
@@ -192,6 +211,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ── 同步 ──
+  const loadSnapshot = useCallback(async (snap: SnapshotStore) => {
+    const hid = profileRef.current?.householdId;
+    if (!hid) return;
+    mat.current = materialize(await opStore.load(hid), JSON.parse(JSON.stringify(snap.data)) as Materialized);
+    if (mat.current.maxHlc) clock.current?.receive(mat.current.maxHlc);
+    setVersion((v) => v + 1);
+  }, []);
+
+  /** 收到給這台裝置的新金鑰：解開並切換（之後的批次用新金鑰） */
+  const applyGrants = useCallback(async (): Promise<boolean> => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    if (!p?.householdId || !p.keys || !sec) return false;
+    const mine = liveRows<{ epoch: number; recipient: string; from: string; wrapped: string }>({ entities: mat.current.entities }, 'keyring')
+      .filter((g) => g.recipient === p.deviceId && g.epoch > sec.epoch)
+      .sort((a, b) => b.epoch - a.epoch);
+    for (const g of mine) {
+      try {
+        const grant = unwrapGrant(p.keys.privateKey, g.from, g.wrapped);
+        await saveSecret(p.householdId, { key: grant.key, epoch: grant.epoch, keys: { ...sec.keys, [grant.epoch]: grant.key }, sync: grant.sync ?? sec.sync });
+        return true;
+      } catch {
+        /* 不是給我的或已損壞 */
+      }
+    }
+    return false;
+  }, [saveSecret]);
+
   const doSync = useCallback(async () => {
     const p = profileRef.current;
     const sec = secretRef.current;
@@ -208,9 +255,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           again.current = false;
           await writeChain.current;
           await runSync({
-            hid, secret: sec, device: p.deviceId, localOps: () => opStore.load(hid), receive: receiveOps,
+            hid, secret: secretRef.current ?? sec, device: p.deviceId, localOps: () => opStore.load(hid), receive: receiveOps,
             photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+            materialized: () => mat.current, loadSnapshot,
           });
+          if (await applyGrants()) again.current = true;
         } while (again.current);
         setSyncStatus((x) => ({ ...x, state: 'idle', lastSyncAt: new Date().toISOString(), message: null }));
       } catch (e) {
@@ -221,7 +270,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     })();
     return syncing.current;
-  }, [receiveOps]);
+  }, [receiveOps, loadSnapshot, applyGrants, setSyncStatus]);
 
   doSyncRef.current = doSync;
 
@@ -285,7 +334,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const p = profileRef.current!;
     const next: Profile = { ...p, householdId: inv.householdId, memberId: Crypto.randomUUID() };
     // 先拉取家裡現有資料，確認邀請碼可用
-    const sec: HouseholdSecret = { key: inv.key, sync: inv.sync };
+    const epoch = inv.epoch ?? 1;
+    const sec: HouseholdSecret = { key: inv.key, epoch, keys: { ...(inv.keys ?? {}), [epoch]: inv.key }, sync: inv.sync };
+    await persist.write(snapshotKey(inv.householdId), null);
     mat.current = emptyMaterialized();
     clock.current = new HlcClock(p.deviceId);
     const result = await runSync({
@@ -302,14 +353,63 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return fresh.length;
       },
       photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+      materialized: () => mat.current,
+      loadSnapshot: async (snap) => {
+        mat.current = materialize(await opStore.load(inv.householdId), JSON.parse(JSON.stringify(snap.data)) as Materialized);
+        if (mat.current.maxHlc) clock.current?.receive(mat.current.maxHlc);
+      },
     });
-    if (!result.pulled) throw new Error('沒有收到家庭資料，請確認同步伺服器是否開著');
+    if (!result.pulled && !result.snapshotLoaded) throw new Error('沒有收到家庭資料，請確認同步伺服器是否開著');
     await saveProfile(next);
     await saveSecret(inv.householdId, sec);
-    commit(mutations.joinMember(next.memberId, displayName), inv.householdId);
+    commit(mutations.joinMember(next.memberId, displayName, { [p.deviceId]: p.keys!.publicKey }), inv.householdId);
     await writeChain.current;
     setStatus('ready');
   }, [commit, saveProfile, saveSecret]);
+
+  // 發布這台裝置的公鑰到成員資料（舊資料或新裝置）
+  useEffect(() => {
+    const p = profileRef.current;
+    if (status !== 'ready' || !p?.keys) return;
+    const me = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', p.memberId);
+    if (me && me.devices?.[p.deviceId] !== p.keys.publicKey) commit(mutations.publishDevice(p.memberId, { ...(me.devices ?? {}), [p.deviceId]: p.keys.publicKey }));
+  }, [status, version, commit]);
+
+  const removeMember = useCallback(async (memberId: string) => {
+    const p = profileRef.current!;
+    const sec = secretRef.current;
+    const s: SyncState = { entities: mat.current.entities };
+    const members = liveRows<{ id: string; displayName: string; role: Role; devices?: Record<string, string> }>(s, 'member');
+    const reason = checkAdminRetention(members.map((m) => ({ userId: m.id, role: m.role })), { kind: 'remove', userId: memberId });
+    if (reason) throw new Error(reason);
+    if (!sec?.sync || !p.keys || !p.householdId) {
+      commit(mutations.removeMember(memberId));
+      return { rotated: false, missingDevices: [] };
+    }
+    // 1. 新金鑰、新權杖，包裝給其餘成員的每台裝置
+    const epoch = sec.epoch + 1;
+    const key = generateKey(random);
+    const sync = sec.sync.kind === 'relay' ? { ...sec.sync, token: toBase64Url(random(24)) } : sec.sync;
+    const grants: Array<{ epoch: number; recipient: string; from: string; wrapped: string }> = [];
+    const missing: string[] = [];
+    for (const m of members.filter((x) => x.id !== memberId)) {
+      const devs = Object.entries(m.devices ?? {});
+      if (!devs.length) missing.push(m.displayName);
+      for (const [deviceId, pub] of devs) {
+        grants.push({ epoch, recipient: deviceId, from: p.keys.publicKey, wrapped: wrapGrant(p.keys.privateKey, pub, { epoch, key, sync }, random) });
+      }
+    }
+    commit({ label: '移除成員並更換金鑰', ops: [...mutations.removeMember(memberId).ops, ...mutations.keyGrants(grants).ops] });
+    // 2. 用舊金鑰把移除與新金鑰包裝送出
+    await doSync();
+    if (syncStatusRef.current.state === 'error' || syncStatusRef.current.state === 'offline') throw new Error('目前無法連上同步伺服器，已在這台裝置移除，連線後請再試一次換金鑰');
+    // 3. 中繼換權杖：舊權杖之後只能讀取
+    if (sec.sync.kind === 'relay' && sync.kind === 'relay') await rotateRelayToken({ url: sec.sync.url, token: sec.sync.token, householdId: p.householdId }, sync.token);
+    // 4. 這台裝置切換到新金鑰
+    await saveSecret(p.householdId, { key, epoch, keys: { ...sec.keys, [epoch]: key }, sync });
+    await doSync();
+    return { rotated: true, missingDevices: missing };
+  }, [commit, doSync, saveSecret]);
 
   const value = useMemo<Session>(() => {
     const sync: SyncState = { entities: mat.current.entities };
@@ -321,12 +421,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       household: hh ? { id: hh.id, name: hh.name, role: me?.role ?? 'Member' } : null,
       mutate: (m) => commit(m),
       createHousehold, leaveHousehold, allOps, receiveOps,
-      secret, syncStatus, syncNow: doSync, configureRelay, disableSync, joinWithInvite,
-      inviteCode: hh && secret?.sync ? encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: secret.key, sync: secret.sync }) : null,
+      secret, syncStatus, syncNow: doSync, configureRelay, disableSync, joinWithInvite, removeMember,
+      inviteCode: hh && secret?.sync ? encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: secret.key, epoch: secret.epoch, keys: secret.keys, sync: secret.sync }) : null,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, disableSync, joinWithInvite]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, disableSync, joinWithInvite, removeMember]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

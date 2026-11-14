@@ -1,0 +1,86 @@
+const { chromium } = require('playwright');
+// 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/rotate.web.js <截圖資料夾>；需要 Playwright
+const SHOTS = process.argv[2] ?? '.';
+(async () => {
+  const browser = await chromium.launch();
+  const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 };
+  const [A, B, C] = await Promise.all([0, 1, 2].map(async () => (await browser.newContext(phone)).newPage()));
+  const errs = [];
+  for (const [n, p] of [['A', A], ['B', B], ['C', C]]) p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', n, String(e).slice(0, 200)); });
+
+  await A.goto('http://localhost:8081/');
+  await A.getByTestId('go-create').click();
+  await A.getByTestId('household-name').fill('翁家');
+  await A.getByTestId('display-name').fill('爸爸');
+  await A.getByTestId('name-next').click();
+  await A.getByTestId('create-submit').click();
+  await A.getByTestId('spaces-next').click();
+  await A.getByTestId('items-skip').click();
+  await A.getByTestId('tab-family').click();
+  await A.getByTestId('setup-relay').click();
+  await A.getByTestId('relay-url').fill('http://localhost:8787');
+  await A.getByTestId('relay-secret').fill('test-secret');
+  await A.getByTestId('relay-save').click();
+  await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
+  await A.getByTestId('invite-open').click();
+  const code = (await A.getByTestId('invite-text').textContent()).trim();
+  await A.mouse.click(195, 40);
+
+  async function join(p, name) {
+    await p.goto('http://localhost:8081/');
+    await p.getByTestId('go-join').click();
+    await p.getByTestId('join-code').fill(code);
+    await p.getByTestId('join-name').fill(name);
+    await p.getByTestId('join-submit').click();
+    await p.getByTestId('tab-family').waitFor({ timeout: 15000 });
+  }
+  await join(B, '媽媽');
+  await join(C, '房客');
+  await A.getByTestId('member-房客').waitFor({ timeout: 10000 });
+  await A.getByTestId('member-媽媽').waitFor();
+  // 等每個人的裝置公鑰同步到 A
+  await A.waitForTimeout(3000);
+  console.log('3 members joined');
+
+  // A 移除房客（換金鑰）
+  const card = A.getByTestId('member-房客-card');
+  const box = await card.boundingBox();
+  await A.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+  await A.mouse.down();
+  for (let i = 1; i <= 10; i++) await A.mouse.move(box.x + box.width * 0.5 - i * 15, box.y + box.height / 2);
+  await A.mouse.up();
+  await A.waitForTimeout(300);
+  await A.getByTestId('member-房客-action-1').click();
+  await A.getByText('移除並更換金鑰').waitFor();
+  await A.screenshot({ path: `${SHOTS}/k1-confirm.png` });
+  await A.getByTestId('dialog-confirm').click();
+  await A.getByText('已移除 房客，並更換家庭金鑰').waitFor({ timeout: 15000 });
+  console.log('A removed C with key rotation');
+
+  // A 新增物品：B 收得到（自動換新金鑰），C 收不到
+  await A.getByTestId('tab-items').click();
+  await A.getByTestId('items-add').click();
+  await A.getByTestId('item-name').fill('換金鑰後的新物品');
+  await A.getByTestId('item-save').click();
+  await B.getByTestId('tab-items').click();
+  await B.getByTestId('item-換金鑰後的新物品').waitFor({ timeout: 20000 });
+  console.log('B received item after rotation');
+  await C.getByTestId('tab-home').click();
+  await C.getByTestId('removed-notice').waitFor({ timeout: 20000 });
+  await C.waitForTimeout(3000);
+  await C.getByTestId('tab-items').click();
+  const cSees = await C.getByTestId('item-換金鑰後的新物品').count();
+  console.log('C sees new item:', cSees);
+  // C 嘗試寫入：送不出去，A 看不到
+  await C.getByTestId('items-add').click();
+  await C.getByTestId('item-name').fill('被移除者寫的');
+  await C.getByTestId('item-save').click();
+  await C.waitForTimeout(4000);
+  await C.screenshot({ path: `${SHOTS}/k2-removed.png` });
+  console.log('C status:', await C.getByTestId('sync-status').first().getAttribute('aria-label'));
+  await A.goto('http://localhost:8081/items');
+  await A.waitForTimeout(3000);
+  console.log('A sees C write:', await A.getByTestId('item-被移除者寫的').count());
+  console.log('page errors:', errs.length ? errs : 'none');
+  await browser.close();
+})().catch((e) => { console.error('FAILED', e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });
