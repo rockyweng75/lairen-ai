@@ -75,6 +75,7 @@ export default function Shopping() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 160, gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>採購清單</Text>
+          <Button label="掃描" variant="outline" size="sm" onPress={() => router.push('/scan')} testID="shop-scan" />
           <Button label="載具" variant="outline" size="sm" onPress={() => setCarrier(true)} testID="carrier-open" />
         </View>
         <SyncStatus />

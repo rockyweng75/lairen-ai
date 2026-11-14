@@ -2,6 +2,8 @@ import { addDays, allocateUse, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type Mod
 import * as Crypto from 'expo-crypto';
 import { AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
+import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
+import type { InvoiceParsed } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
 /**
@@ -327,11 +329,49 @@ export const mutations = {
   /** 整筆復原採購：刪除同一 operationId 建立的資料，清單項目恢復待買 */
   undoPurchase(s: SyncState, operationId: string): Mutation {
     const ops: OpDraft[] = [];
-    for (const entity of ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset']) {
+    for (const entity of ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode']) {
       for (const r of liveRows<{ id: string; operationId?: string }>(s, entity)) if (r.operationId === operationId) ops.push(del(entity, r.id));
     }
     for (const r of liveRows<ShoppingRow & { boughtBy?: string }>(s, 'shopping')) if (r.boughtBy === operationId) ops.push(patch('shopping', r.id, { status: 'Pending', boughtBy: null, checked: true }));
     return { label: '復原採購', ops };
+  },
+
+  // ── 快速輸入 ──
+  /** 綁定條碼到物品；unit 為掃一次代表的單位（例：1 串） */
+  bindBarcode(barcode: string, itemId: string, unit: string, productName: string | null): Mutation {
+    return { label: '綁定條碼', ops: [create('itemBarcode', barcodeId(barcode), { barcode: barcode.trim(), itemId, unit, productName })] };
+  },
+  /**
+   * 發票：以發票號碼去重；一次完成入庫、劃掉清單、家計簿支出（金額＝發票總額）；勾選記住的品名寫入對應。
+   * 全部帶同一個 operationId，可整筆復原。
+   */
+  saveInvoice(
+    s: SyncState,
+    input: {
+      invoice: InvoiceParsed; store: string; paymentMethod: string; ownerUserId: string | null; seal?: (f: EntryFields) => string;
+      lines: Array<{ name: string; quantity: number; unitPrice: number; itemId: string | null; unit: string; perUnit: number; remember: boolean; shoppingListItemId: string | null }>;
+    },
+    memberName: (id: string | null) => string,
+  ): (Mutation & { operationId: string }) | string {
+    const dup = findInvoice(s, input.invoice.number);
+    if (dup) {
+      const when = new Date(dup.createdAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return `這張發票已在 ${when} 由${memberName(dup.createdBy)}登錄過`;
+    }
+    const m = mutations.purchase(s, {
+      date: input.invoice.date, store: input.store, paymentMethod: input.paymentMethod, ownerUserId: input.ownerUserId, total: input.invoice.totalAmount, seal: input.seal,
+      lines: input.lines.map((l) => ({
+        itemId: l.itemId, freeText: l.itemId ? null : l.name, quantity: l.itemId ? l.quantity * l.perUnit : l.quantity, unit: l.itemId ? l.unit : '件',
+        amount: Math.round(l.quantity * l.unitPrice), shoppingListItemId: l.shoppingListItemId, unplannedReason: l.shoppingListItemId ? null : 'Other',
+      })),
+    });
+    if (typeof m === 'string') return m;
+    const ops = [...m.ops];
+    ops.push(create('invoice', invoiceId(input.invoice.number), { number: input.invoice.number, date: input.invoice.date, sellerId: input.invoice.sellerId, total: input.invoice.totalAmount, operationId: m.operationId }));
+    for (const l of input.lines) {
+      if (l.remember && l.itemId) ops.push(create('productAlias', aliasId(input.invoice.sellerId, l.name), { sellerId: input.invoice.sellerId, name: l.name, itemId: l.itemId, unit: l.unit, perUnit: l.perUnit, operationId: m.operationId }));
+    }
+    return { label: `登錄發票 ${input.invoice.number}`, ops, operationId: m.operationId };
   },
 
   // ── 家計簿 ──

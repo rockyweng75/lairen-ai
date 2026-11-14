@@ -155,3 +155,54 @@ describe('個人帳', () => {
     expect(entryViews(b.s, b.member, b.open).find((e) => e.note === '咖啡')?.amount).toBe(160);
   });
 });
+
+import { parseInvoiceLeft, toBase64Url } from '@home/shared';
+import { findAlias, findBarcode } from '../src/data/scan';
+
+const hex = (n: number) => n.toString(16).toUpperCase().padStart(8, '0');
+const invoiceText = (number = 'AB12345678') =>
+  `${number}1151113${'1234'}${hex(260)}${hex(273)}00000000${'12345678'}${'A'.repeat(24)}:**********:2:2:1:衛生紙12捲:2:89:洋芋片:1:95`;
+
+describe('發票', () => {
+  it('配對品項入庫、未配對只記帳、金額＝發票總額、記住對應；重複發票擋下；復原後可再登錄', () => {
+    const a = device('A');
+    a.run(consumable('衛生紙', 3, 24));
+    const tissue = itemViews(a.s)[0] as ItemRow;
+    a.run(mutations.transaction(a.s, tissue, { type: 'Use', quantity: 1, unit: '包' }));
+    const pendingId = shoppingViews(a.s, nameOf)[0].id;
+    const inv = parseInvoiceLeft(invoiceText())!;
+    const lines = [
+      { name: '衛生紙12捲', quantity: 2, unitPrice: 89, itemId: tissue.id, unit: '包', perUnit: 12, remember: true, shoppingListItemId: pendingId },
+      { name: '洋芋片', quantity: 1, unitPrice: 95, itemId: null, unit: '件', perUnit: 1, remember: false, shoppingListItemId: null },
+    ];
+    const m = a.run(mutations.saveInvoice(a.s, { invoice: inv, store: '全聯', paymentMethod: 'MobilePay', ownerUserId: null, lines }, nameOf));
+    expect(itemViews(a.s)[0].stock).toBe(26);
+    expect(shoppingViews(a.s, nameOf)).toHaveLength(0);
+    const [entry] = entryViews(a.s, a.member, a.open);
+    expect(entry).toMatchObject({ amount: 273, date: '2026-11-13', note: '全聯・衛生紙、洋芋片' });
+    expect(findAlias(a.s, '12345678', '衛生紙 12捲')).toMatchObject({ itemId: tissue.id, perUnit: 12 });
+
+    expect(mutations.saveInvoice(a.s, { invoice: inv, store: '全聯', paymentMethod: 'MobilePay', ownerUserId: null, lines }, nameOf)).toMatch('這張發票已在');
+    a.run(mutations.undoPurchase(a.s, m.operationId));
+    expect(itemViews(a.s)[0].stock).toBe(2);
+    expect(findAlias(a.s, '12345678', '衛生紙12捲')).toBeUndefined();
+    expect(typeof mutations.saveInvoice(a.s, { invoice: inv, store: '全聯', paymentMethod: 'MobilePay', ownerUserId: null, lines }, nameOf)).toBe('object');
+    void toBase64Url;
+  });
+
+  it('條碼綁定家庭內唯一：兩台裝置綁定同一條碼合併成一筆', () => {
+    const a = device('A');
+    const b = device('B');
+    a.run(consumable('衛生紙', 3, null));
+    a.run(consumable('面紙', 3, null));
+    b.receive(a.ops);
+    const [x, y] = itemViews(a.s);
+    const n = a.ops.length;
+    a.run(mutations.bindBarcode('4710088432018', x.id, '串', null));
+    b.run(mutations.bindBarcode('4710088432018', y.id, '包', null));
+    a.receive(b.ops.slice(-1));
+    b.receive(a.ops.slice(n));
+    expect(Object.keys(a.s.entities.itemBarcode)).toHaveLength(1);
+    expect(findBarcode(a.s, '4710088432018')?.itemId).toBe(findBarcode(b.s, '4710088432018')?.itemId);
+  });
+});
