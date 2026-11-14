@@ -1,274 +1,169 @@
+import { applyOp, emptyMaterialized, HlcClock, materialize, type Materialized, type ModuleKey, type Op, type Role } from '@home/shared';
+import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
-import type { AuthResponse, CurrentHouseholdResponse, HouseholdDto, LoginInput, RegisterInput, SyncResponse, UserDto } from '@home/shared';
-import { api, ApiError, API_URL, tokens } from './api';
-import type { Mutation } from './inventory';
+import { mutations, type Mutation } from './mutations';
+import { opStore } from './opstore';
 import { persist } from './persist';
-import { applySync, dropOptimistic, emptySync, SyncState } from './sync';
+import { getRow, type SyncState } from './sync';
 
-type Status = 'loading' | 'signedOut' | 'noHousehold' | 'ready';
+type Status = 'loading' | 'noHousehold' | 'ready';
 
-/** 待送佇列（不含 apply 函式，可存檔） */
-export type QueuedMutation = Omit<Mutation, 'apply'>;
+/** 這台裝置的身分（不需要帳號） */
+interface Profile {
+  deviceId: string;
+  memberId: string;
+  /** 目前家庭 id */
+  householdId: string | null;
+  /** 這台裝置的流水號 */
+  seq: number;
+}
 
-export interface SyncIssue {
-  label: string;
-  message: string;
+export interface MemberView {
+  id: string;
+  displayName: string;
+  role: Role;
 }
 
 interface Session {
   status: Status;
-  user: UserDto | null;
-  household: HouseholdDto | null;
+  /** 目前使用者（這台裝置的成員） */
+  me: MemberView | null;
+  household: { id: string; name: string; role: Role } | null;
+  /** 本機資料（由變更紀錄套用而來） */
   sync: SyncState;
-  /** 即時連線狀態 */
-  live: boolean;
-  /** 最近一次連線失敗（離線） */
-  offline: boolean;
-  /** 尚未送到伺服器的變更 */
-  outbox: QueuedMutation[];
-  register: (input: RegisterInput) => Promise<void>;
-  login: (input: LoginInput) => Promise<void>;
-  logout: () => Promise<void>;
-  reloadHousehold: () => Promise<void>;
-  pull: () => Promise<void>;
-  /** 寫入：先套用到本機，再依序送出；離線時保留到上線 */
+  deviceId: string | null;
+  /** 寫入：產生變更紀錄、套用、保存 */
   mutate: (m: Mutation) => void;
-  /** 送出失敗（驗證錯誤、衝突）時呼叫，由畫面顯示提示 */
-  onIssue: (cb: ((issue: SyncIssue) => void) | null) => void;
+  createHousehold: (input: { name: string; displayName: string; modules: ModuleKey[]; spaces: string[]; items: string[] }) => Promise<void>;
+  /** 離開家庭：清除這台裝置上的資料 */
+  leaveHousehold: () => Promise<void>;
+  /** 取出全部變更紀錄（同步管道與匯出用） */
+  allOps: () => Promise<Op[]>;
+  /** 收到其他裝置的紀錄 */
+  receiveOps: (ops: Op[]) => Promise<number>;
 }
 
 const SessionContext = createContext<Session | null>(null);
-const RETRY_MS = 5000;
-const cacheKey = (householdId: string) => `cache.${householdId}`;
+const PROFILE_KEY = 'profile';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
-  const [user, setUser] = useState<UserDto | null>(null);
-  const [household, setHousehold] = useState<HouseholdDto | null>(null);
-  const [sync, setSync] = useState<SyncState>(emptySync);
-  const [outbox, setOutbox] = useState<QueuedMutation[]>([]);
-  const [live, setLive] = useState(false);
-  const [offline, setOffline] = useState(false);
-  const syncRef = useRef(sync);
-  const outboxRef = useRef(outbox);
-  const householdRef = useRef<string | null>(null);
-  const socket = useRef<Socket | null>(null);
-  const flushing = useRef(false);
-  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const issueCb = useRef<((i: SyncIssue) => void) | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [version, setVersion] = useState(0);
+  const mat = useRef<Materialized>(emptyMaterialized());
+  const clock = useRef<HlcClock | null>(null);
+  const profileRef = useRef<Profile | null>(null);
+  const writeChain = useRef<Promise<void>>(Promise.resolve());
 
-  const setSyncBoth = useCallback((fn: (s: SyncState) => SyncState) => {
-    syncRef.current = fn(syncRef.current);
-    setSync(syncRef.current);
-  }, []);
-  const setOutboxBoth = useCallback((fn: (o: QueuedMutation[]) => QueuedMutation[]) => {
-    outboxRef.current = fn(outboxRef.current);
-    setOutbox(outboxRef.current);
+  const saveProfile = useCallback(async (p: Profile) => {
+    profileRef.current = p;
+    setProfile(p);
+    await persist.write(PROFILE_KEY, p);
   }, []);
 
-  // 快取寫回（同步快照＋待送佇列）
-  useEffect(() => {
-    const hid = householdRef.current;
-    if (!hid || status !== 'ready') return;
-    const t = setTimeout(() => persist.write(cacheKey(hid), { sync, outbox }).catch(() => {}), 300);
-    return () => clearTimeout(t);
-  }, [sync, outbox, status]);
-
-  const signOutLocal = useCallback(() => {
-    socket.current?.close();
-    socket.current = null;
-    householdRef.current = null;
-    setUser(null);
-    setHousehold(null);
-    setSyncBoth(() => emptySync);
-    setOutboxBoth(() => []);
-    setStatus('signedOut');
-  }, [setSyncBoth, setOutboxBoth]);
-
-  const pull = useCallback(async () => {
-    const cursor = syncRef.current.cursor;
-    const q = cursor ? `?since=${encodeURIComponent(cursor)}` : '';
-    try {
-      const res = await api<SyncResponse>('GET', `/sync${q}`);
-      setOffline(false);
-      setSyncBoth((s) => applySync(s, res));
-      const hh = res.changes.household?.[0] as { name?: string } | undefined;
-      if (hh?.name) setHousehold((h) => (h ? { ...h, name: hh.name! } : h));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 0) setOffline(true);
-      throw e;
+  const loadHousehold = useCallback(async (p: Profile) => {
+    mat.current = emptyMaterialized();
+    if (p.householdId) {
+      const ops = await opStore.load(p.householdId);
+      mat.current = materialize(ops);
     }
-  }, [setSyncBoth]);
-
-  const flush = useCallback(async () => {
-    if (flushing.current) return;
-    flushing.current = true;
-    let sentAny = false;
-    try {
-      while (outboxRef.current.length) {
-        const m = outboxRef.current[0];
-        try {
-          await api('method' in m ? m.method : 'POST', m.path, m.body);
-          setOffline(false);
-        } catch (e) {
-          if (e instanceof ApiError && e.status === 0) {
-            setOffline(true);
-            if (retryTimer.current) clearTimeout(retryTimer.current);
-            retryTimer.current = setTimeout(() => flush().catch(() => {}), RETRY_MS);
-            return;
-          }
-          // 伺服器拒絕：移除這筆，改用伺服器版本並通知畫面
-          const message =
-            e instanceof ApiError
-              ? e.problem.type === 'conflict' ? `${e.problem.title}，已改用最新版本` : e.problem.title
-              : '送出失敗';
-          issueCb.current?.({ label: m.label, message });
-        }
-        setOutboxBoth((o) => o.filter((x) => x.id !== m.id));
-        setSyncBoth((s) => dropOptimistic(s, m.id));
-        sentAny = true;
-      }
-    } finally {
-      flushing.current = false;
-      if (sentAny) pull().catch(() => {});
-    }
-  }, [pull, setOutboxBoth, setSyncBoth]);
-
-  const mutate = useCallback(
-    (m: Mutation) => {
-      const { apply, ...queued } = m;
-      if (apply) setSyncBoth(apply);
-      setOutboxBoth((o) => [...o, queued]);
-      flush().catch(() => {});
-    },
-    [flush, setOutboxBoth, setSyncBoth],
-  );
-
-  const loadCache = useCallback(
-    async (householdId: string) => {
-      const cached = await persist.read<{ sync: SyncState; outbox: QueuedMutation[] }>(cacheKey(householdId));
-      setSyncBoth(() => cached?.sync ?? emptySync);
-      setOutboxBoth(() => cached?.outbox ?? []);
-    },
-    [setSyncBoth, setOutboxBoth],
-  );
-
-  const reloadHousehold = useCallback(async () => {
-    let hh: HouseholdDto | null;
-    try {
-      hh = (await api<CurrentHouseholdResponse>('GET', '/households/current')).household;
-      await persist.write('lastHousehold', hh);
-    } catch (e) {
-      // 離線開啟：沿用上次的家庭與快取
-      if (e instanceof ApiError && e.status === 0) {
-        setOffline(true);
-        hh = await persist.read<HouseholdDto>('lastHousehold');
-        if (!hh) throw e;
-      } else throw e;
-    }
-    if (hh?.id !== householdRef.current) {
-      householdRef.current = hh?.id ?? null;
-      if (hh) await loadCache(hh.id);
-      else {
-        setSyncBoth(() => emptySync);
-        setOutboxBoth(() => []);
-      }
-    }
-    setHousehold(hh);
-    setStatus(hh ? 'ready' : 'noHousehold');
-    socket.current?.disconnect().connect(); // 重新分房
-    if (hh) {
-      await pull().catch(() => {});
-      flush().catch(() => {});
-    }
-  }, [pull, flush, loadCache, setSyncBoth, setOutboxBoth]);
-
-  const afterAuth = useCallback(
-    async (r: AuthResponse) => {
-      await tokens.save(r);
-      setUser(r.user);
-      await persist.write('lastUser', r.user);
-      await reloadHousehold();
-    },
-    [reloadHousehold],
-  );
+    clock.current = new HlcClock(p.deviceId, mat.current.maxHlc || undefined);
+    setVersion((v) => v + 1);
+    const hasHousehold = !!p.householdId && !!Object.values(mat.current.entities.household ?? {}).some((h) => !h.isDeleted);
+    setStatus(hasHousehold ? 'ready' : 'noHousehold');
+  }, []);
 
   useEffect(() => {
-    tokens.onSignedOut(signOutLocal);
     (async () => {
-      if (!(await tokens.load())) return setStatus('signedOut');
-      try {
-        const me = await api<UserDto>('GET', '/auth/me').catch(async (e) => {
-          if (e instanceof ApiError && e.status === 0) {
-            const u = await persist.read<UserDto>('lastUser');
-            if (u) return u;
-          }
-          throw e;
-        });
-        setUser(me);
-        await reloadHousehold();
-      } catch {
-        await tokens.clear();
-        setStatus('signedOut');
+      let p = await persist.read<Profile>(PROFILE_KEY);
+      if (!p) {
+        p = { deviceId: Crypto.randomUUID(), memberId: Crypto.randomUUID(), householdId: null, seq: 0 };
+        await persist.write(PROFILE_KEY, p);
       }
+      profileRef.current = p;
+      setProfile(p);
+      await loadHousehold(p);
     })();
-    return () => tokens.onSignedOut(null);
-  }, [signOutLocal, reloadHousehold]);
+  }, [loadHousehold]);
 
-  // 即時通知：收到 changed 後拉增量；重新連上時送出待送佇列
-  useEffect(() => {
-    if (!user) return;
-    const s = io(`${API_URL}/household`, { auth: (cb) => cb({ token: tokens.access }), transports: ['websocket'] });
-    socket.current = s;
-    s.on('ready', () => {
-      setLive(true);
-      setOffline(false);
-      pull().catch(() => {});
-      flush().catch(() => {});
-    });
-    s.on('disconnect', () => setLive(false));
-    s.on('changed', () =>
-      pull().catch((e) => {
-        // 被移出家庭：回到開始設定
-        if (e instanceof ApiError && e.problem.type === 'no-household') reloadHousehold().catch(() => {});
-      }),
-    );
-    s.on('unauthorized', () => setLive(false));
-    return () => {
-      s.close();
-      socket.current = null;
-      setLive(false);
-    };
-  }, [user, pull, flush, reloadHousehold]);
-
-  // 網頁版：瀏覽器回到線上時立即重送（手機版靠重試計時與即時連線恢復）
-  useEffect(() => {
-    const w = globalThis as unknown as { addEventListener?: (e: string, f: () => void) => void; removeEventListener?: (e: string, f: () => void) => void };
-    const onOnline = () => {
-      flush().catch(() => {});
-      pull().catch(() => {});
-    };
-    w.addEventListener?.('online', onOnline);
-    return () => {
-      w.removeEventListener?.('online', onOnline);
-      if (retryTimer.current) clearTimeout(retryTimer.current);
-    };
-  }, [flush, pull]);
-
-  const value = useMemo<Session>(
-    () => ({
-      status, user, household, sync, live, offline, outbox, pull, reloadHousehold, mutate,
-      onIssue: (cb) => (issueCb.current = cb),
-      register: async (input) => afterAuth(await api<AuthResponse>('POST', '/auth/register', input)),
-      login: async (input) => afterAuth(await api<AuthResponse>('POST', '/auth/login', input)),
-      logout: async () => {
-        await tokens.clear();
-        signOutLocal();
-      },
-    }),
-    [status, user, household, sync, live, offline, outbox, pull, reloadHousehold, mutate, afterAuth, signOutLocal],
+  const commit = useCallback(
+    (m: Mutation, householdId?: string) => {
+      const p = profileRef.current;
+      const hid = householdId ?? p?.householdId;
+      if (!p || !hid || !clock.current || !m.ops.length) return;
+      let seq = p.seq;
+      const ops: Op[] = m.ops.map((d) => ({ ...d, id: Crypto.randomUUID(), device: p.deviceId, seq: ++seq, hlc: clock.current!.tick(), author: p.memberId }));
+      for (const o of ops) applyOp(mat.current, o);
+      const next = { ...p, seq, householdId: hid };
+      profileRef.current = next;
+      setProfile(next);
+      setVersion((v) => v + 1);
+      // 依序寫入，避免並行寫入打亂順序
+      writeChain.current = writeChain.current.then(async () => {
+        await opStore.append(hid, ops);
+        await persist.write(PROFILE_KEY, profileRef.current);
+      }).catch(() => {});
+    },
+    [],
   );
+
+  const createHousehold = useCallback<Session['createHousehold']>(
+    async (input) => {
+      const p = profileRef.current!;
+      const m = mutations.createHousehold({ ...input, memberId: p.memberId });
+      mat.current = emptyMaterialized();
+      clock.current = new HlcClock(p.deviceId);
+      commit(m, m.householdId);
+      await writeChain.current;
+      setStatus('ready');
+    },
+    [commit],
+  );
+
+  const leaveHousehold = useCallback(async () => {
+    const p = profileRef.current!;
+    if (p.householdId) await opStore.clear(p.householdId);
+    const next = { ...p, householdId: null, memberId: Crypto.randomUUID() };
+    await saveProfile(next);
+    await loadHousehold(next);
+  }, [saveProfile, loadHousehold]);
+
+  const allOps = useCallback(async () => {
+    const hid = profileRef.current?.householdId;
+    await writeChain.current;
+    return hid ? opStore.load(hid) : [];
+  }, []);
+
+  const receiveOps = useCallback(async (ops: Op[]) => {
+    const hid = profileRef.current?.householdId;
+    if (!hid || !ops.length) return 0;
+    const known = await opStore.load(hid);
+    const ids = new Set(known.map((o) => o.id));
+    const fresh = ops.filter((o) => !ids.has(o.id));
+    for (const o of fresh) {
+      applyOp(mat.current, o);
+      clock.current?.receive(o.hlc);
+    }
+    await opStore.append(hid, fresh);
+    if (fresh.length) setVersion((v) => v + 1);
+    return fresh.length;
+  }, []);
+
+  const value = useMemo<Session>(() => {
+    const sync: SyncState = { entities: mat.current.entities };
+    const hh = Object.values(mat.current.entities.household ?? {}).find((h) => !h.isDeleted) as { id: string; name: string } | undefined;
+    const meRow = profile ? getRow<{ id: string; displayName: string; role: Role }>(sync, 'member', profile.memberId) : undefined;
+    const me = meRow ? { id: meRow.id, displayName: meRow.displayName, role: meRow.role } : null;
+    return {
+      status, sync, me, deviceId: profile?.deviceId ?? null,
+      household: hh ? { id: hh.id, name: hh.name, role: me?.role ?? 'Member' } : null,
+      mutate: (m) => commit(m),
+      createHousehold, leaveHousehold, allOps, receiveOps,
+    };
+    // version 觸發重新計算（mat 為就地更新）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps]);
+
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

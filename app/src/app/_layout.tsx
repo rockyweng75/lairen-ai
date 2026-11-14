@@ -9,7 +9,7 @@ import { ThemeProvider, useTheme } from '../theme';
 
 const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities'];
 
-/** 依登入與家庭狀態導向：未登入 → 登入；沒有家庭 → 開始設定；有家庭 → 首頁 */
+/** 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 首頁（不需要帳號） */
 function Gate() {
   const { status } = useSession();
   const segments = useSegments();
@@ -20,8 +20,7 @@ function Gate() {
     if (status === 'loading') return;
     const area = segments[0];
     const target =
-      status === 'signedOut' && area !== '(auth)' ? '/login'
-      : status === 'noHousehold' && area !== 'onboarding' ? '/onboarding'
+      status === 'noHousehold' && area !== 'onboarding' ? '/onboarding'
       : status === 'ready' && !READY_AREAS.includes(area ?? '') ? '/home'
       : null;
     if (!target) return;

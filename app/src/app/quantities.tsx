@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BackHeader, Button, Card, EmptyState, Notice, Screen, Stepper, useToast } from '../components';
-import { api, ApiError } from '../data/api';
+import { mutations } from '../data/mutations';
 import { itemViews } from '../data/inventory';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
@@ -12,24 +12,23 @@ export default function Quantities() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
-  const { sync, pull } = useSession();
+  const { sync, mutate, me } = useSession();
   const items = useMemo(() => itemViews(sync).filter((i) => i.trackingType === 'Consumable' && i.stock === 0), [sync]);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const filled = Object.values(qty).filter((v) => v > 0).length;
 
-  const save = async () => {
+  const save = () => {
+    if (!me) return;
     setBusy(true);
-    setError(null);
     try {
-      await api('POST', '/onboarding/quantities', { items: Object.entries(qty).filter(([, v]) => v > 0).map(([itemId, quantity]) => ({ itemId, quantity })) });
-      await pull();
+      mutate(mutations.quantities(sync, items.filter((i) => (qty[i.id] ?? 0) > 0).map((i) => ({ item: i, quantity: qty[i.id] })), me.id));
       toast.show({ aboveNav: true, message: `已填寫 ${filled} 項物品的數量` });
       if (router.canGoBack()) router.back();
       else router.replace('/home');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '儲存失敗');
+      setError(e instanceof Error ? e.message : '儲存失敗');
     } finally {
       setBusy(false);
     }

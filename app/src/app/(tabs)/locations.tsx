@@ -4,7 +4,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet, Button, Chip, ConfirmDialog, EmptyState, Fab, FormField, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { LocationPicker } from '../../features/LocationPicker';
-import { LocationRow, locationItemCounts, locationNodes, mutations } from '../../data/inventory';
+import { LocationRow, locationItemCounts, locationNodes } from '../../data/inventory';
+import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 
@@ -68,7 +69,7 @@ export default function Locations() {
     doDelete(n);
   };
   const doDelete = (n: LocationRow, moveTo?: string) => {
-    mutate(mutations.deleteLocation(n.id, moveTo));
+    mutate(mutations.deleteLocation(sync, n.id, moveTo));
     toast.show({
       aboveNav: true,
       message: moveTo ? `已刪除「${n.name}」，物品搬到「${locationPath(nodes, moveTo)}」` : `已刪除「${n.name}」`,
