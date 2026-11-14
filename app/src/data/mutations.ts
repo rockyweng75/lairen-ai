@@ -141,7 +141,7 @@ export const mutations = {
   },
 
   /** 庫存異動；Use／Discard 依 FEFO 決定扣哪些批次並寫進紀錄，其他裝置照紀錄套用 */
-  transaction(s: SyncState, item: ItemRow, input: { type: TxType; quantity: number; unit: string; expiryDate?: string | null; locationId?: string | null; reason?: string | null; assetEventId?: string | null; operationId?: string }): (Mutation & { txId: string }) | string {
+  transaction(s: SyncState, item: ItemRow, input: { type: TxType; quantity: number; unit: string; expiryDate?: string | null; locationId?: string | null; reason?: string | null; assetEventId?: string | null; operationId?: string; occurredOn?: string | null }): (Mutation & { txId: string }) | string {
     const q = toBase(Math.abs(input.quantity), item.baseUnit, item.conversions, input.unit);
     if (q === null) return `沒有「${input.unit}」這個單位`;
     if (q === 0) return '數量不可為 0';
@@ -151,6 +151,7 @@ export const mutations = {
       create('transaction', first ? txId : uuid(), {
         itemId: item.id, batchId, type: input.type, quantityBase: qty, inputQuantity: first ? input.quantity : 0, inputUnit: input.unit,
         reason: input.reason ?? null, sourceMessageId: null, assetEventId: input.assetEventId ?? null, operationId: input.operationId ?? txId,
+        ...(input.occurredOn ? { occurredOn: input.occurredOn } : {}),
       });
     const batches = batchViews(s, item.id);
     if (input.type === 'In' || (input.type === 'Adjust' && input.quantity > 0 && batches.length === 0)) {
@@ -174,8 +175,24 @@ export const mutations = {
     const ops = plan.map((p, i) => tx(p.batchId, -p.quantity, i === 0));
     // 低於安全存量：自動加入採購清單（已有待買項目就不重複）
     const auto = autoShoppingDraft(item, stockNow - q);
-    if (auto && !hasPendingShopping(s, item.id)) ops.push(create('shopping', uuid(), auto));
+    if (auto && !hasPendingShopping(s, item.id)) ops.push(create('shopping', uuid(), { ...auto, operationId: input.operationId ?? txId }));
     return { label, txId, ops };
+  },
+  /**
+   * 用完再補登：用完 1 個基本單位，或全部用完；日期可選過去。
+   * 全部用完時一定加入採購清單（沿用上次買進的數量與單位）。
+   */
+  markUsedUp(s: SyncState, item: ItemRow, input: { amount: 'one' | 'all'; date: string }): (Mutation & { txId: string }) | string {
+    const stock = batchViews(s, item.id).reduce((n, b) => n + b.remaining, 0);
+    if (stock <= 0) return `「${item.name}」已經沒有庫存`;
+    const quantity = input.amount === 'all' ? stock : Math.min(1, stock);
+    const m = mutations.transaction(s, item, { type: 'Use', quantity, unit: item.baseUnit, reason: '用完補登', occurredOn: input.date });
+    if (typeof m === 'string') return m;
+    if (input.amount === 'all' && !hasPendingShopping(s, item.id) && !m.ops.some((o) => o.entity === 'shopping')) {
+      const lastIn = liveRows<TxRow>(s, 'transaction').filter((t) => t.itemId === item.id && t.type === 'In' && t.inputQuantity > 0).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+      m.ops.push(create('shopping', uuid(), { itemId: item.id, name: item.name, quantity: lastIn?.inputQuantity ?? 1, unit: lastIn?.inputUnit ?? item.baseUnit, source: 'Auto', status: 'Pending', checked: false, operationId: m.txId }));
+    }
+    return { ...m, label: input.amount === 'all' ? `「${item.name}」全部用完` : `「${item.name}」用完 1 ${item.baseUnit}` };
   },
   /** 復原一次異動（同 operationId 一起） */
   undoTransaction(s: SyncState, txId: string): Mutation {
@@ -185,6 +202,8 @@ export const mutations = {
     const ops: OpDraft[] = rows.map((r) => del('transaction', r.id));
     // 入庫產生的批次一併隱藏
     for (const r of rows) if (r.type === 'In') ops.push(del('batch', r.batchId));
+    // 這次異動自動加入的採購項目一併撤銷（還沒買的才撤）
+    for (const r of liveRows<ShoppingRow & { operationId?: string }>(s, 'shopping')) if (r.operationId === op && r.status === 'Pending') ops.push(del('shopping', r.id));
     return { label: '復原異動', ops };
   },
   /** 合併後出現負庫存：盤點補回到 0 */

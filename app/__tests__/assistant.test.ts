@@ -103,4 +103,17 @@ describe('助手：回覆與確認卡片', () => {
     expect(respond(s, { intent: 'needs_cloud', item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null }, today).link?.href).toBe('/ledger/report');
     expect(respond(s, { intent: 'unknown', item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null }, today).text).toContain('查庫存');
   });
+
+  it('「衛生紙上週用完了」：全部用完、記錄用完日並加入採購清單', () => {
+    const d = home();
+    const card = respond(d.s, { intent: 'consume', item: '衛生紙', quantity: null, unit: null, amount: null, store: null, date: '2026-11-06', asset: null, eventType: null, allUsed: true }, today).card!;
+    expect(card.fields).toMatchObject({ quantity: '4', date: '2026-11-06' });
+    expect(cardEffects(d.s, card)).toEqual(['全部用完（4 包），用完日 2026/11/06', '加入採購清單']);
+    const r = confirmCard(d.s, card, 'm5');
+    if ('error' in r) throw new Error(r.error);
+    d.run(r.mutation);
+    expect(itemViews(d.s).find((i) => i.name === '衛生紙')!.stock).toBe(0);
+    expect(liveRows<{ occurredOn: string; type: string }>(d.s, 'transaction').find((x) => x.type === 'Use')!.occurredOn).toBe('2026-11-06');
+    expect(liveRows<{ status: string }>(d.s, 'shopping').filter((x) => x.status === 'Pending')).toHaveLength(1);
+  });
 });

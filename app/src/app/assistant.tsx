@@ -92,7 +92,7 @@ export default function Assistant() {
       { key: 'quantity', label: '數量', value: f.quantity, keyboard: 'decimal-pad', error: e('quantity') },
       { key: 'unit', label: '單位', value: f.unit, error: e('unit') },
     ];
-    if (m.card!.kind !== 'purchase') return base;
+    if (m.card!.kind !== 'purchase') return [...base, { key: 'date', label: m.card!.kind === 'consume' ? '用完日' : '日期', value: f.date, error: e('date') }];
     return [...base, { key: 'amount', label: '金額 NT$', value: f.amount, keyboard: 'number-pad', error: e('amount') }, { key: 'store', label: '商店', value: f.store, placeholder: '選填' }, { key: 'date', label: '日期', value: f.date, error: e('date') }];
   };
 

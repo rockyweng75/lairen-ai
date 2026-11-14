@@ -17,6 +17,8 @@ export interface Intent {
   date: string | null;
   asset: string | null;
   eventType: 'maintenance' | 'repair' | null;
+  /** 「用完了」沒說數量：全部用完（只有內建規則會設） */
+  allUsed?: boolean;
 }
 export const emptyIntent = (intent: IntentKind): Intent => ({ intent, item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null });
 
@@ -116,6 +118,7 @@ function normalize(text: string) {
 
 function relDate(t: string, today: string): string | null {
   if (/今天|剛剛|剛才/.test(t)) return today;
+  if (/(上|前一)(週|周|禮拜|星期)(?![一二三四五六日天])/.test(t)) return addDays(today, -7);
   if (/前天/.test(t)) return addDays(today, -2);
   if (/昨天|昨晚/.test(t)) return addDays(today, -1);
   const w = t.match(/(上|這|本)(?:週|周|禮拜|星期)([一二三四五六日天])/);
@@ -194,9 +197,13 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     r.amount = null;
     return r;
   }
-  if (/用了|用掉|拿了|拿走|吃了|吃掉|喝了|喝掉|開了|消耗/.test(t)) {
+  if (/用完|用光|用了|用掉|拿了|拿走|吃了|吃掉|吃完|喝了|喝掉|喝完|開了|消耗/.test(t)) {
     r.intent = 'consume';
-    r.item = item ?? strip(t.split(/用了|用掉|拿了|拿走|吃了|吃掉|喝了|喝掉|開了|消耗/).slice(1).join(''));
+    // 「洗衣精上週用完了」：物品在前；「用了 2 包衛生紙」：物品在後
+    const parts = t.split(/用完了?|用光了?|用了|用掉|拿了|拿走|吃了|吃掉|吃完了?|喝了|喝掉|喝完了?|開了|消耗/);
+    const before = strip(parts[0].replace(/(今天|昨天|前天|剛剛|剛才|(上|這|本|前一)(週|周|禮拜|星期)[一二三四五六日天]?|\d{1,2}[月/]\d{1,2}[日號]?)/g, ''));
+    r.item = item ?? (strip(parts.slice(1).join('')) || before);
+    if (/用完|用光|吃完|喝完/.test(t) && r.quantity == null) r.allUsed = true;
     r.amount = null;
     return r;
   }

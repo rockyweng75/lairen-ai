@@ -2,11 +2,12 @@ import {
   addDays, budgetState, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, fixedReminders, formatNtd, formatQuantity, ledgerCategory, nextService, NOTIFY_CATEGORIES,
   visibleNotifications, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
-import { budgetsFor, entryViews, expenseByCategory } from './ledger';
+import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from './ledger';
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from './inventory';
 import { todoViews } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
 import { vehicles } from './vehicle';
+import { usageViews } from './usage';
 
 /** 家庭規則（管理者設定，未設定用預設） */
 export function rulesOf(s: SyncState): Record<NotifyCategory, NotifyRule> {
@@ -50,6 +51,18 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   }
   for (const i of items.filter((x) => x.low)) {
     out.push({ key: `stock:${i.id}:${lastIn.get(i.id)?.id ?? '0'}`, category: 'Stock', title: `${i.name}不足`, body: `剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}，已加入採購清單`, action: 'openShopping', actionLabel: '查看清單', date: today, owners: [], ref: { itemId: i.id } });
+  }
+
+  // 用完再補登的推估（低於安全存量的已在上面通知）：一律標示「推估」與依據
+  for (const { item: i, usage: u } of usageViews(s, today)) {
+    if (i.low) continue;
+    const pending = hasPendingShopping(s, i.id);
+    const stock = `${Math.round(u.stock * 100) / 100} ${i.baseUnit}`;
+    if (u.state === 'soon') {
+      out.push({ key: `est:${i.id}:${u.lastUsedOn}:${stock}`, category: 'Stock', title: `推估：${i.name}約 ${u.days} 天後用完`, body: `依近 ${u.reports} 次用完紀錄推算，實際可能不同・剩 ${stock}`, action: pending ? 'openShopping' : 'addShopping', actionLabel: pending ? '查看清單' : '加入採購清單', date: today, owners: [], ref: { itemId: i.id } });
+    } else if (u.state === 'out' && u.lastUsedOn) {
+      out.push({ key: `out:${i.id}:${u.lastUsedOn}`, category: 'Stock', title: `${i.name}用完了`, body: `${Number(u.lastUsedOn.slice(5, 7))}/${Number(u.lastUsedOn.slice(8))} 補登・${pending ? '已在採購清單' : '還沒加入採購清單'}`, action: pending ? 'openShopping' : 'addShopping', actionLabel: pending ? '查看清單' : '加入採購清單', date: today, owners: [], ref: { itemId: i.id } });
+    }
   }
 
   // 即將到期

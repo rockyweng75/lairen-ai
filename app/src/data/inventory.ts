@@ -14,6 +14,8 @@ export interface BatchRow { id: string; itemId: string; locationId: string | nul
 export interface TxRow {
   id: string; itemId: string; batchId: string; type: 'In' | 'Use' | 'Discard' | 'Adjust'; quantityBase: number; inputQuantity: number; inputUnit: string;
   reason: string | null; sourceMessageId: string | null; assetEventId: string | null; operationId: string | null; createdBy: string | null;
+  /** 實際發生日（用完補登可選過去的日期；沒有時以建立時間為準） */
+  occurredOn?: string | null;
   isDeleted: boolean; createdAt: string; updatedAt: string;
 }
 export interface AssetRow { id: string; itemId: string; locationId: string | null; serialNumber: string | null; purchaseDate: string | null; warrantyUntil: string | null; status: 'InUse' | 'Repairing' | 'Disposed' | 'Sold'; isDeleted: boolean; updatedAt: string; createdAt: string }

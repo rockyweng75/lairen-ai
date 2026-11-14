@@ -1,4 +1,4 @@
-import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, type DocumentType } from '@home/shared';
+import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, todayTaipei, usageText, type DocumentType } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
+import { usageViews } from '../../data/usage';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/family' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -28,6 +29,12 @@ export default function Home() {
   const [amountFor, setAmountFor] = useState<EntryView | null>(null);
   const [amount, setAmount] = useState('');
   const summary = useMemo(() => homeSummary(sync), [sync]);
+  // 用完再補登的推估：已用完或推估 7 天內用完（低於安全存量的另外列在「庫存不足」）
+  const restock = useMemo(() => {
+    const low = new Set(summary.low.map((i) => i.id));
+    return usageViews(sync, todayTaipei()).filter(({ item, usage }) => !low.has(item.id) && (usage.state === 'soon' || (usage.state === 'out' && usage.lastUsedOn)))
+      .sort((a, b) => (a.usage.days ?? -1) - (b.usage.days ?? -1));
+  }, [sync, summary]);
   const [expiryFor, setExpiryFor] = useState<{ batchId: string; name: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const [expiryError, setExpiryError] = useState<string>();
@@ -50,7 +57,7 @@ export default function Home() {
     setExpiryFor(null);
   };
 
-  const nothing = !pendingEntries.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
+  const nothing = !pendingEntries.length && !restock.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
 
   return (
     <Screen title={household?.name ?? ''} headerRight={<View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}><SyncStatus /><NotifyBell /></View>}>
@@ -107,6 +114,14 @@ export default function Home() {
               mutate(mutations.fixShortage(batchId, item, shortage));
               toast.show({ aboveNav: true, message: `已補回「${item.name}」${shortage} ${item.baseUnit}` });
             }} />
+          ))}
+        </Section>
+      ) : null}
+
+      {restock.length ? (
+        <Section icon="shopping" title={`該補貨了・${restock.length}`} testID="home-restock">
+          {restock.map(({ item, usage }) => (
+            <Row key={item.id} item={item} title={item.name} detail={usageText(usage, item.baseUnit)} badge={<Badge label={usage.state === 'out' ? '用完了' : `推估 ${usage.days} 天`} tone={usage.state === 'out' ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)} />
           ))}
         </Section>
       ) : null}
