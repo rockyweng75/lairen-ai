@@ -1,9 +1,10 @@
 import { decodeInvite } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Button, FormField, Notice, Screen } from '../../components';
 import { InviteScanner } from '../../features/InviteScanner';
+import { driveAccount, useGoogleSignIn } from '../../data/gdriveAuth';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 
@@ -18,6 +19,10 @@ export default function JoinHousehold() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const invite = decodeInvite(code);
+  const needsGoogle = invite?.sync?.kind === 'gdrive';
+  const google = useGoogleSignIn();
+  const [googleEmail, setGoogleEmail] = useState<string | null>(null);
+  useEffect(() => { if (needsGoogle) void driveAccount().then((a) => setGoogleEmail(a ? a.email ?? '' : null)); }, [needsGoogle]);
 
   if (scanning) {
     return (
@@ -39,10 +44,23 @@ export default function JoinHousehold() {
       footer={
         invite ? (
           <>
+            {needsGoogle && googleEmail == null ? (
+              <Button
+                label="登入 Google"
+                block
+                disabled={!google.ready}
+                testID="join-google"
+                onPress={async () => {
+                  setError(null);
+                  try { const e = await google.signIn(); if (e !== null) setGoogleEmail(e); } catch (err) { setError(err instanceof Error ? err.message : '登入失敗'); }
+                }}
+              />
+            ) : null}
             <Button
               label="加入這個家"
               block
               loading={busy}
+              disabled={needsGoogle && googleEmail == null}
               testID="join-submit"
               onPress={async () => {
                 setBusy(true);
@@ -71,7 +89,8 @@ export default function JoinHousehold() {
         <>
           <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], gap: t.space[1] }}>
             <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong }]}>{invite.name}</Text>
-            <Text style={[t.type.caption, { color: t.c.ink2 }]}>{invite.sync?.kind === 'relay' ? `經由家裡的伺服器同步（${invite.sync.url}）` : '尚未設定同步方式'}</Text>
+            <Text style={[t.type.caption, { color: t.c.ink2 }]}>{invite.sync?.kind === 'relay' ? `經由家裡的伺服器同步（${invite.sync.url}）` : invite.sync?.kind === 'gdrive' ? '經由 Google 雲端硬碟共用資料夾同步' : '尚未設定同步方式'}</Text>
+            {needsGoogle ? <Text style={[t.type.caption, { color: t.c.ink2 }]} testID="join-google-hint">{googleEmail != null ? `已登入 ${googleEmail || 'Google 帳號'}` : !google.configured ? '這個版本尚未設定 Google 用戶端 ID，無法加入' : '請先登入家人分享資料夾給你的 Google 帳號'}</Text> : null}
           </View>
           <FormField label="你的稱呼" value={displayName} onChangeText={setDisplayName} maxLength={20} placeholder="例：媽媽" testID="join-name" />
         </>

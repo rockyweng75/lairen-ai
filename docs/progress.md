@@ -251,3 +251,22 @@
 3. 助手 → ⚙：狀態顯示「可下載」時按「下載 Gemini Nano」，完成後顯示「可使用」
 4. 送 18 題測試句，訊息下方應顯示「本機 Gemini・離線處理」；退回時會註明原因
 5. 若編譯錯誤，多半是 `genai-prompt` beta 版 API 名稱變動，對照 PoC 修正 `ExpoLocalAiModule.kt`
+
+## M1.5d 同步管道 A：Google 雲端硬碟（分支 m15d-gdrive）
+
+### 已完成
+- `@home/shared` `gdriveTransport`：家人共用一個資料夾；加密批次、快照、照片平放，只新增不覆寫；上傳中斷重送不重複；權杖過期自動更新一次再重試；列表分頁
+- `prepareDriveFolder`：空資料夾寫入 `household.json`；別的家庭的資料夾、已有其他資料的資料夾拒絕
+- App：`家庭 → 同步方式 → Google 雲端硬碟`：登入 Google → 建立新資料夾或貼上分享連結 → 開始同步；失敗時顯示原因，登入過期出現「重新登入 Google」
+- 加入家庭：邀請碼是雲端硬碟時，先登入 Google 才能加入
+- 移除成員：換金鑰後提醒到雲端硬碟取消分享
+- 權杖只存在裝置；範圍用 `drive`（原因見 sync-design §5A）
+
+### 驗證
+- shared 69 項（含雲端硬碟 6 項：連結解析、資料夾標記、兩台裝置同步＋照片、重送不重複、權杖更新、快照保留）、relay 6 項、app 53 項
+- `e2e/drive.web.js`：以模擬的 Google 雲端硬碟（攔截 googleapis 請求）跑兩台瀏覽器：A 建立資料夾並同步 → 檔案裡沒有明文 → B 用邀請碼加入 → A 看到新成員 → 權杖失效時顯示「重新登入 Google」；無頁面錯誤
+- 既有 `e2e/relay.web.js` 回歸通過
+
+### 需要你做
+- 依 docs/sync-design.md §5A 建立 Google OAuth 用戶端，把 ID 填到 `app/app.json` → `expo.extra.google`
+- 用真的 Google 帳號實測：登入、分享資料夾給家人、家人加入
