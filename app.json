@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "居家倉管",
+    "slug": "home-inventory",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "tw.home.inventory"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "tw.home.inventory"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "用來掃描家人的邀請 QR Code",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "用來拍攝保固憑證與商品"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F6B5C"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-web-browser"
+    ],
+    "scheme": "homeinventory",
+    "extra": {
+      "google": {
+        "webClientId": "",
+        "androidClientId": "",
+        "iosClientId": ""
+      }
+    }
+  }
+}

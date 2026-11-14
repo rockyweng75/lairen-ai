@@ -9,6 +9,7 @@ import { savePhoto } from '../data/photos';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { LocationPicker } from './LocationPicker';
+import { Icon } from '../components/Icon';
 
 type Kind = 'Consumable' | 'Asset';
 interface ConvDraft { unitName: string; factor: string }
@@ -163,13 +164,13 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
                 </View>
                 <Text style={[t.type.body, { color: t.c.ink2 }]}>{baseUnit || '個'}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel="移除換算" hitSlop={8} onPress={() => setConvs((x) => x.filter((_, j) => j !== i))}>
-                  <Text style={[t.type.bodyStrong, { color: t.c.muted }]}>✕</Text>
+                  <Icon name="close" size={20} color={t.c.muted} />
                 </Pressable>
               </View>
             ))}
             {errors.conversions ? <Text style={[t.type.caption, { color: t.c.danger }]}>{errors.conversions}</Text> : null}
             {preview.map((p) => <Text key={p} testID="conv-preview" style={[t.type.caption, { color: t.accent }]}>{p}</Text>)}
-            {convs.length < 3 ? <Button label="＋ 加一種單位" variant="outline" size="sm" onPress={() => setConvs((x) => [...x, { unitName: '', factor: '' }])} testID="conv-add" style={{ alignSelf: 'flex-start' }} /> : null}
+            {convs.length < 3 ? <Button icon="add" label="加一種單位" variant="outline" size="sm" onPress={() => setConvs((x) => [...x, { unitName: '', factor: '' }])} testID="conv-add" style={{ alignSelf: 'flex-start' }} /> : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
             <View style={{ flex: 1 }}>
@@ -234,7 +235,7 @@ export function PhotoSlot({ label, photo, uri, onPick, disabled, testID }: { lab
       testID={testID}
       style={{ flex: 1, aspectRatio: 1, borderRadius: t.radius.md, borderWidth: 1, borderStyle: src ? 'solid' : 'dashed', borderColor: src ? t.c.border : t.c.fieldBorder, backgroundColor: t.c.surfaceSubtle, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}
     >
-      {src ? <Image source={{ uri: src }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" /> : <Text style={{ fontSize: 22, color: t.c.muted }}>＋</Text>}
+      {src ? <Image source={{ uri: src }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" /> : <Icon name="camera" size={24} color={t.c.muted} />}
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: src ? t.c.scrim : 'transparent', paddingVertical: 2 }}>
         <Text style={[t.type.micro, { color: src ? t.c.onAccent : t.c.muted, textAlign: 'center' }]}>{label}</Text>
       </View>

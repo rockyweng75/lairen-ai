@@ -7,6 +7,8 @@ import { prefsOf, rulesOf } from '../data/notifications';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
+import { NOTIFY_ICON } from '../features/icons';
+import { Icon } from '../components/Icon';
 
 const LEAD_HINT: Partial<Record<NotifyCategory, string>> = { Expiry: '到期前幾天', Maintenance: '保養日前幾天', Todo: '到期前幾天（0＝當天）', Vehicle: '稅費、保險、驗車前幾天' };
 
@@ -71,7 +73,10 @@ export default function NotificationSettings() {
         <Text style={[t.type.caption, { color: t.c.muted }]}>{admin ? '你是管理者，可以設定每類通知「誰收到」與提前天數（全家適用）。' : '「誰收到」與提前天數由管理者設定。'}</Text>
         {NOTIFY_CATEGORIES.map((c) => (
           <Card key={c} style={{ gap: t.space[3] }} testID={`ns-${c}`}>
-            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{CATEGORY_LABEL[c]}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+              <Icon name={NOTIFY_ICON[c]} size={20} color={t.c.ink2} />
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{CATEGORY_LABEL[c]}</Text>
+            </View>
             <SegmentedControl value={prefs.delivery[c]} onChange={(d) => setDelivery(c, d)} options={(['Push', 'Digest', 'Off'] as const).map((d) => ({ value: d, label: DELIVERY_LABEL[d] }))} testID={`ns-delivery-${c}`} />
             {admin ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }}>

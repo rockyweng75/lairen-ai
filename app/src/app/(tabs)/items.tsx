@@ -10,6 +10,7 @@ import { ItemView, itemViews, locationNodes } from '../../data/inventory';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { IconTile } from '../../components/Icon';
 
 type Filter = 'Consumable' | 'Asset';
 
@@ -51,11 +52,12 @@ export default function Items() {
         {list.length ? <SwipeHint /> : null}
         {!list.length ? (
           term ? (
-            <EmptyState text="沒有符合的物品，試試其他關鍵字或切換耗材／設備。" />
+            <EmptyState icon="search" text="沒有符合的物品，試試其他關鍵字或切換耗材／設備。" />
           ) : (
             <EmptyState
+              icon={filter === 'Asset' ? 'asset' : 'consumable'}
               text={filter === 'Asset' ? '還沒有設備。家電、3C 加進來後，可以記錄保養並留存保固憑證。' : '還沒有耗材。加進來後，低於安全存量會提醒你補貨。'}
-              actionLabel={filter === 'Asset' ? '＋ 新增設備（例：客廳冷氣）' : '＋ 新增耗材（例：衛生紙）'}
+              actionLabel={filter === 'Asset' ? '新增設備（例：客廳冷氣）' : '新增耗材（例：衛生紙）'}
               onAction={() => setSheet({ open: true, editing: null })}
             />
           )
@@ -68,11 +70,12 @@ export default function Items() {
               testID={`item-${i.name}`}
               onPress={() => router.push(i.trackingType === 'Asset' ? `/asset/${i.id}` : `/item/${i.id}`)}
               actions={[
-                { label: '編輯', icon: '✎', onPress: () => setSheet({ open: true, editing: i }) },
-                { label: '刪除', icon: '🗑', onPress: () => (i.trackingType === 'Asset' ? setConfirm(i) : removeConsumable(i)) },
+                { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
+                { label: '刪除', icon: 'delete', onPress: () => (i.trackingType === 'Asset' ? setConfirm(i) : removeConsumable(i)) },
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                {i.trackingType === 'Asset' ? <IconTile name="asset" tint={t.c.infoTint} color={t.c.info} /> : <IconTile name="consumable" tint={t.c.inventoryTint} color={t.c.inventory} />}
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{i.name}</Text>
                   <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>

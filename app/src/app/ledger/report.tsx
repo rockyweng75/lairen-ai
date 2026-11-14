@@ -62,7 +62,7 @@ export default function LedgerReport() {
 
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>支出分布</Text>
-          {!summary.byCategory.length ? <EmptyState text="這個月沒有支出。" /> : null}
+          {!summary.byCategory.length ? <EmptyState icon="report" text="這個月沒有支出。" /> : null}
           {summary.byCategory.map((c) => (
             <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
               <Text style={[t.type.body, { color: t.c.ink, width: 72 }]}>{c.name}</Text>

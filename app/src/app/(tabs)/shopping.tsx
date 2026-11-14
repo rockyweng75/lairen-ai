@@ -12,6 +12,7 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 /** 採購清單：勾選放進購物車 → 完成採購（只需確認數量，總額可留空）→ 一次入庫、劃清單、記帳，可整筆復原 */
 export default function Shopping() {
@@ -90,7 +91,7 @@ export default function Shopping() {
             {suggestions.map((i) => <Chip key={i.id} label={`物品：${i.name}`} onPress={() => add(i.id, i.name, i.baseUnit)} testID={`shop-suggest-${i.name}`} />)}
           </View>
         ) : null}
-        {rows.length ? <SwipeHint /> : <EmptyState text="清單是空的。物品低於安全存量會自動加入，也可以在上面手動新增。" />}
+        {rows.length ? <SwipeHint /> : <EmptyState icon="shopping" text="清單是空的。物品低於安全存量會自動加入，也可以在上面手動新增。" />}
         <SwipeGroup>
           {rows.map((r) => (
             <SwipeRow
@@ -99,13 +100,13 @@ export default function Shopping() {
               testID={`shop-${r.name}`}
               onPress={() => mutate(mutations.updateShopping(r.id, { checked: !r.checked }))}
               actions={[
-                { label: '編輯', icon: '✎', onPress: () => { setEdit(r); setEditQty(r.quantity); setEditUnit(r.unit); } },
-                { label: '刪除', icon: '🗑', onPress: () => { mutate(mutations.deleteShopping(r.id)); toast.show({ aboveNav: true, message: `已刪除「${r.name}」`, onUndo: async () => mutate(mutations.restoreShopping(r.id)) }); } },
+                { label: '編輯', icon: 'edit', onPress: () => { setEdit(r); setEditQty(r.quantity); setEditUnit(r.unit); } },
+                { label: '刪除', icon: 'delete', onPress: () => { mutate(mutations.deleteShopping(r.id)); toast.show({ aboveNav: true, message: `已刪除「${r.name}」`, onUndo: async () => mutate(mutations.restoreShopping(r.id)) }); } },
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                 <View accessibilityRole="checkbox" accessibilityState={{ checked: !!r.checked }} style={{ width: 24, height: 24, borderRadius: t.radius.sm, borderWidth: 2, borderColor: r.checked ? t.accent : t.c.fieldBorder, backgroundColor: r.checked ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
-                  {r.checked ? <Text style={{ color: t.c.onAccent, fontSize: 14, lineHeight: 16 }}>✓</Text> : null}
+                  {r.checked ? <Icon name="check" size={16} color={t.c.onAccent} strokeWidth={3} /> : null}
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{r.name}</Text>
@@ -117,7 +118,7 @@ export default function Shopping() {
           ))}
         </SwipeGroup>
         <Pressable accessibilityRole="button" onPress={() => router.push('/purchase-add')} testID="purchase-add" style={{ minHeight: t.size.touch, justifyContent: 'center' }}>
-          <Text style={[t.type.control, { color: t.accent }]}>＋ 補登購買（清單外、已買過的）</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="add" size={16} color={t.accent} /><Text style={[t.type.control, { color: t.accent }]}>補登購買（清單外、已買過的）</Text></View>
         </Pressable>
       </ScrollView>
 

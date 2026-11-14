@@ -10,6 +10,8 @@ import { useSession } from '../data/session';
 import { runNotifyAction } from '../features/notifyActions';
 import { useNotifications } from '../features/useNotifications';
 import { useTheme } from '../theme';
+import { NOTIFY_ICON } from '../features/icons';
+import { IconTile } from '../components/Icon';
 
 const ACCENT: Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', smarthome: 'inventory', network: 'inventory' } as Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle'>;
 
@@ -51,7 +53,7 @@ export default function Notifications() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
-        <BackHeader title="通知" actions={[{ icon: '⚙', label: '通知設定', onPress: () => router.push('/notification-settings') }]} />
+        <BackHeader title="通知" actions={[{ icon: 'settings', label: '通知設定', onPress: () => router.push('/notification-settings') }]} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
           <Chip role="radio" label={`全部 ${list.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} testID="nf-all" />
           {modules.map((m) => <Chip key={m.key} role="radio" label={`${m.name} ${list.filter((n) => n.module === m.key).length}`} selected={filter === m.key} onPress={() => setFilter(m.key)} testID={`nf-${m.key}`} />)}
@@ -62,12 +64,13 @@ export default function Notifications() {
             <Button label="全部已讀" variant="outline" size="sm" onPress={() => { mutate(mutations.markAllRead(me.id, unread.map((n) => n.key), new Date().toISOString())); toast.show({ message: `已將 ${unread.length} 則標為已讀` }); }} testID="nf-read-all" />
           </View>
         ) : null}
-        {!shown.length ? <EmptyState text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
+        {!shown.length ? <EmptyState icon="bell" text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
         {shown.map((n) => {
           const accent = t.c[ACCENT[n.module]];
           return (
-            <View key={n.key} testID={`nf-item-${n.title}`} style={{ backgroundColor: n.read ? t.c.surface : t.c.surfaceSubtle, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], gap: t.space[2], borderLeftWidth: 4, borderLeftColor: accent }}>
+            <View key={n.key} testID={`nf-item-${n.title}`} style={{ backgroundColor: n.read ? t.c.surface : t.c.surfaceSubtle, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], gap: t.space[2] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                <IconTile name={NOTIFY_ICON[n.category]} tint={t.c[`${ACCENT[n.module]}Tint` as keyof typeof t.c] as string} color={accent} size={32} />
                 {!n.read ? <View accessibilityLabel="未讀" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.c.danger }} /> : null}
                 <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{n.title}</Text>
               </View>

@@ -1,11 +1,12 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
+import { Icon, type IconName } from './Icon';
 
 export interface SwipeAction {
   label: string;
-  /** 圖示字元或元件（20px） */
-  icon?: ReactNode;
+  /** 圖示名稱或元件（20px） */
+  icon?: IconName | ReactNode;
   /** 預設左 info（編輯）、右 danger（刪除） */
   color?: string;
   onPress: () => void;
@@ -119,7 +120,7 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
             }}
             style={[styles.action, { backgroundColor: a.color ?? (i === actions.length - 1 && actions.length > 1 ? t.c.danger : t.c.info) }]}
           >
-            {a.icon ? <View style={{ marginBottom: 2 }}>{typeof a.icon === 'string' ? <Text style={{ color: t.c.onAccent, fontSize: 20 }}>{a.icon}</Text> : a.icon}</View> : null}
+            {a.icon ? <View style={{ marginBottom: 2 }}>{typeof a.icon === 'string' ? <Icon name={a.icon as IconName} size={20} color={t.c.onAccent} /> : a.icon}</View> : null}
             <Text style={[t.type.label, { color: t.c.onAccent }]}>{a.label}</Text>
           </Pressable>
         ))}
@@ -145,9 +146,14 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
 }
 
 /** 清單上方的提示 */
-export function SwipeHint({ text = '← 向左滑可編輯或刪除' }: { text?: string }) {
+export function SwipeHint({ text = '向左滑可編輯或刪除' }: { text?: string }) {
   const t = useTheme();
-  return <Text style={[t.type.caption, { color: t.c.muted }]}>{text}</Text>;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Icon name="swipe" size={14} color={t.c.muted} />
+      <Text style={[t.type.caption, { color: t.c.muted }]}>{text.replace(/^←\s*/, '')}</Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

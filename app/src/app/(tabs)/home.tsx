@@ -11,6 +11,7 @@ import { mutations } from '../../data/mutations';
 import { getRow, liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/family' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -53,12 +54,13 @@ export default function Home() {
   return (
     <Screen title={household?.name ?? ''} headerRight={<View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}><SyncStatus /><NotifyBell /></View>}>
       <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID="module-switch" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: -t.space[3], alignSelf: 'flex-start', minHeight: t.size.touch }}>
-        <Text style={[t.type.bodyStrong, { color: t.accent }]}>居家倉管 ▾</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={[t.type.bodyStrong, { color: t.accent }]}>居家倉管</Text><Icon name="chevronDown" size={18} color={t.accent} /></View>
       </Pressable>
-      <Button label="掃描條碼／發票" variant="outline" onPress={() => router.push('/scan')} testID="home-scan" />
+      <Button icon="scan" label="掃描條碼／發票" variant="outline" onPress={() => router.push('/scan')} testID="home-scan" />
       {shoppingCount ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/shopping')} testID="home-shopping" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong, flex: 1 }]}>採購清單・{shoppingCount} 項待買</Text>
+          <Icon name="shopping" size={20} color={t.c.inventoryStrong} />
+          <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong, flex: 1, marginLeft: t.space[2] }]}>採購清單・{shoppingCount} 項待買</Text>
           <Text style={[t.type.control, { color: t.accent }]}>查看</Text>
         </Pressable>
       ) : null}
@@ -75,7 +77,7 @@ export default function Home() {
             const isDone = done.has(k);
             return (
               <Pressable key={k} accessibilityRole="button" disabled={isDone} onPress={() => TASK_ROUTE[k] && router.push(TASK_ROUTE[k] as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size.touch }}>
-                <Text style={[t.type.bodyStrong, { color: isDone ? t.accent : t.c.muted, width: 20 }]}>{isDone ? '✓' : '○'}</Text>
+                <Icon name={isDone ? 'done' : 'pending'} size={20} color={isDone ? t.accent : t.c.muted} />
                 <Text style={[t.type.body, { color: isDone ? t.c.muted : t.c.ink, flex: 1, textDecorationLine: isDone ? 'line-through' : 'none' }]}>{ONBOARDING_TASK_LABEL[k]}</Text>
                 {!isDone ? <Text style={[t.type.label, { color: t.accent }]}>前往</Text> : null}
               </Pressable>
@@ -85,11 +87,11 @@ export default function Home() {
       ) : null}
 
       {nothing ? (
-        <EmptyState testID="home-empty" text="目前沒有需要處理的事。低於安全存量、效期快到或待補資料的物品會出現在這裡。" actionLabel="＋ 新增物品（例：衛生紙）" onAction={() => router.push('/items?add=1')} />
+        <EmptyState icon="done" testID="home-empty" text="目前沒有需要處理的事。低於安全存量、效期快到或待補資料的物品會出現在這裡。" actionLabel="新增物品（例：衛生紙）" onAction={() => router.push('/items?add=1')} />
       ) : null}
 
       {pendingEntries.length ? (
-        <Section title={`金額待補・${pendingEntries.length}`} testID="home-pending-amount">
+        <Section icon="receipt" title={`金額待補・${pendingEntries.length}`} testID="home-pending-amount">
           {pendingEntries.map((e) => (
             <Row key={e.id} title={e.note || '採購'} detail={`${e.date.slice(5).replace('-', '/')}・${e.ownerUserId ? '個人' : '共用'}・不計入家計簿合計`} action="補金額" onPress={() => { setAmount(''); setAmountFor(e); }} />
           ))}
@@ -97,7 +99,7 @@ export default function Home() {
       ) : null}
 
       {summary.stockIssues.length ? (
-        <Section title="庫存差異" testID="home-stock-issues">
+        <Section icon="warning" title="庫存差異" testID="home-stock-issues">
           <Text style={[t.type.caption, { color: t.c.muted }]}>家人在不同裝置同時用掉，合併後數量變成負的。請確認實際數量。</Text>
           {summary.stockIssues.map(({ item, batchId, shortage }) => (
             <Row key={batchId} title={item.name} detail={`多扣了 ${shortage} ${item.baseUnit}`} badge={<Badge label="待盤點" tone="danger" />} action="補回" onPress={() => {
@@ -109,7 +111,7 @@ export default function Home() {
       ) : null}
 
       {summary.low.length ? (
-        <Section title={`庫存不足・${summary.low.length}`} testID="home-low">
+        <Section icon="lowStock" title={`庫存不足・${summary.low.length}`} testID="home-low">
           {summary.low.map((i) => (
             <Row key={i.id} title={i.name} detail={`剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}・安全存量 ${i.safetyStock}`} badge={<Badge label="低庫存" tone="warning" />} onPress={() => router.push(`/item/${i.id}`)} />
           ))}
@@ -117,7 +119,7 @@ export default function Home() {
       ) : null}
 
       {summary.expiryMissing.length ? (
-        <Section title={`效期待補・${summary.expiryMissing.length}`} testID="home-expiry-missing">
+        <Section icon="expiry" title={`效期待補・${summary.expiryMissing.length}`} testID="home-expiry-missing">
           {summary.expiryMissing.map(({ batch, item }) => (
             <Row
               key={batch.id}
@@ -135,7 +137,7 @@ export default function Home() {
       ) : null}
 
       {summary.expiringSoon.length ? (
-        <Section title="即將到期（14 天內）" testID="home-expiring">
+        <Section icon="expiry" title="即將到期（14 天內）" testID="home-expiring">
           {summary.expiringSoon.map(({ batch, item, days }) => (
             <Row key={batch.id} title={item.name} detail={`${formatQuantity(batch.remaining, item.baseUnit, item.conversions)}・${formatDate(batch.expiryDate!)}`} badge={<Badge label={days < 0 ? `過期 ${-days} 天` : days === 0 ? '今天到期' : `${days} 天後`} tone={days <= 0 ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)} />
           ))}
@@ -143,7 +145,7 @@ export default function Home() {
       ) : null}
 
       {summary.maintenanceDue.length ? (
-        <Section title="保養提醒">
+        <Section icon="service" title="保養提醒">
           {summary.maintenanceDue.map((i) => (
             <Row key={i.id} title={i.name} detail={`下次保養 ${formatDate(i.nextDueAt!)}`} badge={<Badge label="保養" tone="info" />} onPress={() => router.push(`/asset/${i.id}`)} />
           ))}
@@ -151,7 +153,7 @@ export default function Home() {
       ) : null}
 
       {summary.missingDocs.length ? (
-        <Section title="保固憑證待補">
+        <Section icon="document" title="保固憑證待補">
           {summary.missingDocs.map((i) => (
             <Row key={i.id} title={i.name} detail={`缺 ${i.missingDocs.map((d) => DOCUMENT_LABEL[d as DocumentType]).join('、')}`} badge={<Badge label={`缺 ${i.missingDocs.length} 項`} tone="pending" />} onPress={() => router.push(`/asset/${i.id}`)} />
           ))}

@@ -10,6 +10,7 @@ import { todoViews, type TodoView } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 const ORDER: TodoGroup[] = ['overdue', 'today', 'week', 'later', 'done'];
 
@@ -38,7 +39,7 @@ export default function PlanTodos() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
         <ModuleHeader title="待辦" />
         <MemberFilter value={member} onChange={setMember} />
-        {list.length ? <SwipeHint text="← 向左滑可延到明天或刪除" /> : <EmptyState text="沒有待辦。按右下 ＋ 新增，例如每月繳電費。" />}
+        {list.length ? <SwipeHint text="向左滑可延到明天或刪除" /> : <EmptyState icon="todo" text="沒有待辦。按右下 ＋ 新增，例如每月繳電費。" />}
         {ORDER.map((g) => {
           const rows = list.filter((v) => v.group === g);
           if (!rows.length) return null;
@@ -52,13 +53,13 @@ export default function PlanTodos() {
                     testID={`todo-${v.event.title}`}
                     onPress={() => complete(v)}
                     actions={[
-                      { label: '延到明天', icon: '→', onPress: () => { if (!v.due) return; mutate(mutations.postponeTodo(v.event, v.due, today)); toast.show({ message: `已延到明天「${v.event.title}」` }); } },
-                      { label: '刪除', icon: '🗑', onPress: () => { mutate(mutations.deletePlan(v.event.id)); toast.show({ message: `已刪除「${v.event.title}」`, onUndo: async () => mutate(mutations.restorePlan(v.event.id)) }); } },
+                      { label: '延到明天', icon: 'postpone', onPress: () => { if (!v.due) return; mutate(mutations.postponeTodo(v.event, v.due, today)); toast.show({ message: `已延到明天「${v.event.title}」` }); } },
+                      { label: '刪除', icon: 'delete', onPress: () => { mutate(mutations.deletePlan(v.event.id)); toast.show({ message: `已刪除「${v.event.title}」`, onUndo: async () => mutate(mutations.restorePlan(v.event.id)) }); } },
                     ]}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                       <View accessibilityRole="checkbox" accessibilityState={{ checked: g === 'done' }} style={{ width: 22, height: 22, borderRadius: t.radius.sm, borderWidth: 2, borderColor: g === 'done' ? t.accent : t.c.fieldBorder, backgroundColor: g === 'done' ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
-                        {g === 'done' ? <Text style={{ color: t.c.onAccent, fontSize: 12 }}>✓</Text> : null}
+                        {g === 'done' ? <Icon name="check" size={14} color={t.c.onAccent} strokeWidth={3} /> : null}
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[t.type.bodyStrong, { color: g === 'done' ? t.c.muted : t.c.ink, textDecorationLine: g === 'done' ? 'line-through' : 'none' }]}>{v.event.title}</Text>

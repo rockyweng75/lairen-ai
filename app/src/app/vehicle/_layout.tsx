@@ -3,7 +3,7 @@ import { ModuleTabBar } from '../../components';
 import { VehicleSelection } from '../../features/VehicleContext';
 import { ThemeProvider, useTheme } from '../../theme';
 
-const TABS = { index: { label: '總覽', icon: '◉' }, stats: { label: '統計', icon: '▤' } };
+const TABS = { index: { label: '總覽', icon: 'car' }, stats: { label: '統計', icon: 'stats' } } as const;
 
 function VehicleTabs() {
   const t = useTheme();

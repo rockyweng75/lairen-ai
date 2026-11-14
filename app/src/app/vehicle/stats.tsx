@@ -7,6 +7,7 @@ import { useSelectedVehicle } from '../../features/VehicleContext';
 import { useSession } from '../../data/session';
 import { recordsOf } from '../../data/vehicle';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 const GROUPS: CostGroup[] = ['energy', 'maintenance', 'fees', 'parking'];
 
@@ -27,7 +28,7 @@ export default function VehicleStats() {
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.vehicleBg }}>
         <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4] }}>
           <ModuleHeader title="統計" />
-          <EmptyState text="先在總覽新增車輛與紀錄。" />
+          <EmptyState icon="stats" text="先在總覽新增車輛與紀錄。" />
         </ScrollView>
       </SafeAreaView>
     );
@@ -161,7 +162,7 @@ export default function VehicleStats() {
         {hints.length ? (
           <Section title="提示">
             <Card style={{ gap: t.space[2] }}>
-              {hints.map((h) => <Text key={h} style={[t.type.control, { color: t.c.ink }]}>💡 {h}</Text>)}
+              {hints.map((h) => <View key={h} style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-start' }}><Icon name="tip" size={18} color={t.c.warning} /><Text style={[t.type.control, { color: t.c.ink, flex: 1 }]}>{h}</Text></View>)}
             </Card>
           </Section>
         ) : null}

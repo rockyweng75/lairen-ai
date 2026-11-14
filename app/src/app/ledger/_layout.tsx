@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { ModuleTabBar } from '../../components';
 import { ThemeProvider, useTheme } from '../../theme';
 
-const TABS = { index: { label: '總覽', icon: '◉' }, report: { label: '報表', icon: '▤' }, budget: { label: '預算', icon: '◔' } };
+const TABS = { index: { label: '總覽', icon: 'overview' }, report: { label: '報表', icon: 'report' }, budget: { label: '預算', icon: 'budget' } } as const;
 
 function LedgerTabs() {
   const t = useTheme();

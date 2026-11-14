@@ -39,7 +39,7 @@ export default function Quantities() {
       <BackHeader title="填寫目前數量" />
       <Text style={[t.type.body, { color: t.c.ink2 }]}>大概的數量就好，安全存量會先設成一半，低於時提醒你補貨。</Text>
       {error ? <Notice text={error} /> : null}
-      {!items.length ? <EmptyState text="沒有數量為 0 的物品，都填好了。" /> : null}
+      {!items.length ? <EmptyState icon="done" text="沒有數量為 0 的物品，都填好了。" /> : null}
       {items.map((i) => (
         <Card key={i.id} testID={`qty-${i.name}`} style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3] }}>
           <View style={{ flex: 1 }}>

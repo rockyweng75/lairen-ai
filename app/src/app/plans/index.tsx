@@ -10,6 +10,7 @@ import { itemsInRange, type DayItem } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -53,9 +54,9 @@ export default function PlansCalendar() {
         <ModuleHeader title="家庭計劃" testID="plans-switch" />
         <MemberFilter value={member} onChange={setMember} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>‹</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="cal-month">{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>›</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="forward" size={22} color={t.c.ink2} /></Pressable>
         </View>
         <View style={{ backgroundColor: t.c.surface, borderRadius: t.radius.xl, padding: t.space[2], borderWidth: 1, borderColor: t.c.plansBorder }}>
           <View style={{ flexDirection: 'row' }}>
@@ -84,14 +85,14 @@ export default function PlansCalendar() {
         </View>
 
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="day-title">{formatDate(selected)}・{dayList.length} 項</Text>
-        {!dayList.length ? <EmptyState text="這天沒有安排。按右下 ＋ 新增行程或待辦。" /> : null}
+        {!dayList.length ? <EmptyState icon="calendar" text="這天沒有安排。按右下 ＋ 新增行程或待辦。" /> : null}
         <SwipeGroup>
           {dayList.map((it) => (
-            <SwipeRow key={`${it.event.id}-${it.date}`} id={`${it.event.id}-${it.date}`} testID={`plan-${it.event.title}`} onPress={() => (it.event.kind === 'Todo' ? toggleDone(it) : setSheet({ editing: it.event }))} actions={[{ label: '編輯', icon: '✎', onPress: () => setSheet({ editing: it.event }) }, { label: '刪除', icon: '🗑', onPress: () => remove(it) }]}>
+            <SwipeRow key={`${it.event.id}-${it.date}`} id={`${it.event.id}-${it.date}`} testID={`plan-${it.event.title}`} onPress={() => (it.event.kind === 'Todo' ? toggleDone(it) : setSheet({ editing: it.event }))} actions={[{ label: '編輯', icon: 'edit', onPress: () => setSheet({ editing: it.event }) }, { label: '刪除', icon: 'delete', onPress: () => remove(it) }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                 {it.event.kind === 'Todo' ? (
                   <View accessibilityRole="checkbox" accessibilityState={{ checked: it.done }} style={{ width: 22, height: 22, borderRadius: t.radius.sm, borderWidth: 2, borderColor: it.done ? t.accent : t.c.fieldBorder, backgroundColor: it.done ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
-                    {it.done ? <Text style={{ color: t.c.onAccent, fontSize: 12 }}>✓</Text> : null}
+                    {it.done ? <Icon name="check" size={14} color={t.c.onAccent} strokeWidth={3} /> : null}
                   </View>
                 ) : (
                   <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: t.accent }} />

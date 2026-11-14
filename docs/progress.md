@@ -270,3 +270,12 @@
 ### 需要你做
 - 依 docs/sync-design.md §5A 建立 Google OAuth 用戶端，把 ID 填到 `app/app.json` → `expo.extra.google`
 - 用真的 Google 帳號實測：登入、分享資料夾給家人、家人加入
+
+## 線條圖示（分支 icons）
+
+- 新增 `Icon` 元件（lucide-react-native，依 design/brand.md：24 格線、筆畫 1.8／小尺寸 2、圓角端點、顏色跟隨文字），以用途命名（`edit`、`delete`、`expiry`…），換圖只改 `components/Icon.tsx`
+- 取代所有拿 emoji／符號字元當圖示的地方：底部選單、模組選單、頁首返回與操作、左滑動作、FAB、數量增減、勾選框、月份切換、連結箭頭、通知鈴鐺、車輛紀錄
+- 新增圖示：物品列（耗材／設備）、帳目列與分類／付款方式、通知卡片與通知設定、模組清單、首頁各區塊標題、同步方式、空白狀態、按鈕（掃描、送出、新增）
+- `Button`、`Chip`、`EmptyState`、`Section`、`Fab` 支援 `icon`；類別對應集中在 `features/icons.ts`
+- 規則測試：src 內不得再用 emoji 或符號字元當圖示
+- 驗證：app 54 項、shared 69 項測試通過；m4／m5／m6／relay 端到端回歸通過；成品庫網頁版已更新

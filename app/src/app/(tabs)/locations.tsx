@@ -8,6 +8,7 @@ import { LocationRow, locationItemCounts, locationNodes } from '../../data/inven
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 type SheetState = { mode: 'add'; parentId: string | null } | { mode: 'edit'; node: LocationRow };
 
@@ -89,11 +90,11 @@ export default function Locations() {
           <SyncStatus />
         </View>
         <Text style={[t.type.caption, { color: t.c.muted }]}>例：客廳 › 電視櫃 › 左抽屜，最多 {MAX_LOCATION_DEPTH} 層</Text>
-        {ordered.length ? <SwipeHint /> : <EmptyState text="還沒有位置。先建立家裡的空間，物品就知道放在哪。" actionLabel="＋ 新增空間（例：主臥室）" onAction={() => openAdd(null)} />}
+        {ordered.length ? <SwipeHint /> : <EmptyState icon="locations" text="還沒有位置。先建立家裡的空間，物品就知道放在哪。" actionLabel="新增空間（例：主臥室）" onAction={() => openAdd(null)} />}
         <SwipeGroup>
           {ordered.map((n) => (
             <View key={n.id} style={{ marginLeft: (n.depth - 1) * 16 }}>
-              <SwipeRow id={n.id} testID={`loc-${n.name}`} onPress={() => openEdit(n)} actions={[{ label: '編輯', icon: '✎', onPress: () => openEdit(n) }, { label: '刪除', icon: '🗑', onPress: () => remove(n) }]}>
+              <SwipeRow id={n.id} testID={`loc-${n.name}`} onPress={() => openEdit(n)} actions={[{ label: '編輯', icon: 'edit', onPress: () => openEdit(n) }, { label: '刪除', icon: 'delete', onPress: () => remove(n) }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{n.name}</Text>
@@ -101,7 +102,7 @@ export default function Locations() {
                   </View>
                   {n.depth < MAX_LOCATION_DEPTH ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={`在「${n.name}」底下新增`} hitSlop={8} onPress={() => openAdd(n.id)} testID={`loc-add-child-${n.name}`}>
-                      <Text style={[t.type.control, { color: t.accent }]}>＋ 子位置</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="add" size={16} color={t.accent} /><Text style={[t.type.control, { color: t.accent }]}>子位置</Text></View>
                     </Pressable>
                   ) : null}
                 </View>
@@ -114,7 +115,7 @@ export default function Locations() {
             <Text style={[t.type.label, { color: t.c.muted }]}>快速加入空間</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
               {unusedTemplates.map((s) => (
-                <Chip key={s} label={`＋ ${s}`} onPress={() => { mutate(mutations.createLocation({ name: s, parentId: null }, ordered.filter((o) => o.depth === 1).length)); toast.show({ aboveNav: true, message: `已新增「${s}」` }); }} />
+                <Chip key={s} icon="add" label={s} onPress={() => { mutate(mutations.createLocation({ name: s, parentId: null }, ordered.filter((o) => o.depth === 1).length)); toast.show({ aboveNav: true, message: `已新增「${s}」` }); }} />
               ))}
             </View>
           </View>

@@ -1,4 +1,4 @@
-import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, fixedReminders, formatNtd, nextService, RECORD_ICON, RECORD_LABEL, todayTaipei, type CostGroup, type RecordType } from '@home/shared';
+import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, fixedReminders, formatNtd, nextService, RECORD_LABEL, todayTaipei, type CostGroup, type RecordType } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,8 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { recordsOf, type VehicleRecordRow } from '../../data/vehicle';
 import { useTheme } from '../../theme';
+import { RECORD_ICON } from '../../features/icons';
+import { Icon, IconTile } from '../../components/Icon';
 
 const km = (n: number) => `${Math.round(n).toLocaleString('en-US')} km`;
 
@@ -34,7 +36,7 @@ export default function VehicleOverview() {
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.vehicleBg }}>
         <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4] }}>
           <ModuleHeader title="車輛管理" />
-          <EmptyState text="還沒有車輛。新增後可以記錄加油、保養，並自動記入家計簿。" actionLabel="＋ 新增車輛" onAction={() => setVehicleSheet({ editing: false })} testID="vehicle-empty" />
+          <EmptyState icon="car" text="還沒有車輛。新增後可以記錄加油、保養，並自動記入家計簿。" actionLabel="新增車輛" onAction={() => setVehicleSheet({ editing: false })} testID="vehicle-empty" />
         </ScrollView>
         <VehicleSheet visible={!!vehicleSheet} editing={null} onClose={() => setVehicleSheet(null)} onSaved={(m, id) => { toast.show({ message: m }); if (id) select(id); }} />
       </SafeAreaView>
@@ -73,13 +75,13 @@ export default function VehicleOverview() {
         <ModuleHeader title="車輛管理" />
         <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
           {list.length > 1 ? list.map((x) => <Chip key={x.id} role="radio" label={x.name} selected={x.id === v.id} onPress={() => select(x.id)} testID={`vehicle-${x.name}`} />) : null}
-          <Chip label="＋ 新增車輛" onPress={() => setVehicleSheet({ editing: false })} testID="vehicle-add" />
+          <Chip icon="add" label="新增車輛" onPress={() => setVehicleSheet({ editing: false })} testID="vehicle-add" />
         </View>
 
         <View style={{ backgroundColor: t.c.vehicleHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`編輯 ${v.name}`} onPress={() => setVehicleSheet({ editing: true })} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
             <Text style={[t.type.bodyStrong, { color: t.c.onAccent, flex: 1 }]}>{v.name}{v.plate ? `・${v.plate}` : ''}</Text>
-            <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>編輯 ✎</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="edit" size={14} color={t.c.onAccent} /><Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>編輯</Text></View>
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] }}>
             <View style={{ flex: 1 }}>
@@ -105,7 +107,7 @@ export default function VehicleOverview() {
             {service ? (
               <View style={{ gap: t.space[2] }} testID="service-next">
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                  <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>🔧 下次保養</Text>
+                  <Icon name="service" size={18} color={t.accent} /><Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>下次保養</Text>
                   {service.status === 'over' ? <Badge label="已到期" tone="danger" /> : service.status === 'soon' ? <Badge label="快到了" tone="warning" /> : null}
                 </View>
                 <View style={{ height: 8, borderRadius: 4, backgroundColor: t.c.vehicleTint }}>
@@ -129,7 +131,7 @@ export default function VehicleOverview() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
             {([energy, 'Service', 'Repair', 'Parking', 'Tax', 'Insurance'] as RecordType[]).map((k) => (
               <Pressable key={k} accessibilityRole="button" accessibilityLabel={`記錄${RECORD_LABEL[k]}`} onPress={() => setRecordSheet({ type: k, editing: null })} testID={`quick-${k}`} style={{ width: '31%', flexGrow: 1, alignItems: 'center', gap: 4, paddingVertical: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.vehicleBorder }}>
-                <Text style={{ fontSize: 20 }}>{RECORD_ICON[k]}</Text>
+                <Icon name={RECORD_ICON[k]} size={24} color={t.accent} />
                 <Text style={[t.type.control, { color: t.c.ink }]}>{RECORD_LABEL[k]}</Text>
               </Pressable>
             ))}
@@ -140,15 +142,15 @@ export default function VehicleOverview() {
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', marginBottom: t.space[2] }}>
             {(['all', 'energy', 'maintenance', 'fees', 'parking'] as const).map((g) => <Chip key={g} role="radio" label={g === 'all' ? '全部' : COST_GROUP_LABEL[g]} selected={filter === g} onPress={() => setFilter(g)} testID={`rec-filter-${g}`} />)}
           </View>
-          {shown.length ? <SwipeHint text="← 向左滑可編輯或刪除" /> : <EmptyState text="還沒有紀錄。用上方快速記錄加一筆。" />}
+          {shown.length ? <SwipeHint text="向左滑可編輯或刪除" /> : <EmptyState icon="receipt" text="還沒有紀錄。用上方快速記錄加一筆。" />}
           <SwipeGroup>
             {shown.map((r) => {
               const low = r.odometer != null && lowSet.has(`${r.date}:${r.odometer}`);
               const p = eff.points.find((x) => x.date === r.date && x.odometer === r.odometer);
               return (
-                <SwipeRow key={r.id} id={r.id} testID={`rec-${r.type}-${r.date}`} onPress={() => setRecordSheet({ type: r.type, editing: r })} actions={[{ label: '編輯', icon: '✎', onPress: () => setRecordSheet({ type: r.type, editing: r }) }, { label: '刪除', icon: '🗑', onPress: () => remove(r) }]}>
+                <SwipeRow key={r.id} id={r.id} testID={`rec-${r.type}-${r.date}`} onPress={() => setRecordSheet({ type: r.type, editing: r })} actions={[{ label: '編輯', icon: 'edit', onPress: () => setRecordSheet({ type: r.type, editing: r }) }, { label: '刪除', icon: 'delete', onPress: () => remove(r) }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-                    <Text style={{ fontSize: 18 }}>{RECORD_ICON[r.type]}</Text>
+                    <IconTile name={RECORD_ICON[r.type]} tint={t.c.vehicleTint} color={t.accent} />
                     <View style={{ flex: 1 }}>
                       <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{RECORD_LABEL[r.type]}{r.note ? `・${r.note}` : ''}{r.isRegularService ? '（定期）' : ''}</Text>
                       <Text style={[t.type.caption, { color: low ? t.c.danger : t.c.muted }]}>

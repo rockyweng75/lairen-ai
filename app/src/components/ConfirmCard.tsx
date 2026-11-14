@@ -1,6 +1,7 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Button } from './Button';
+import { Icon } from './Icon';
 
 export interface ConfirmField { key: string; label: string; value: string; keyboard?: 'default' | 'number-pad' | 'decimal-pad'; error?: string; placeholder?: string }
 
@@ -69,7 +70,7 @@ export function ConfirmCard({ title, state, fields, effects, extra, onChange, on
           {state === 'confirmed' && result ? (
             <>
               <Text style={[t.type.control, { color: t.c.ink }]}>{result.text}</Text>
-              {onOpen ? <Pressable accessibilityRole="link" onPress={onOpen} testID={testID ? `${testID}-open` : undefined}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{result.linkLabel} ›</Text></Pressable> : null}
+              {onOpen ? <Pressable accessibilityRole="link" onPress={onOpen} testID={testID ? `${testID}-open` : undefined}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{result.linkLabel}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
             </>
           ) : <Text style={[t.type.caption, { color: t.c.muted }]}>已取消，沒有寫入任何資料</Text>}
         </View>

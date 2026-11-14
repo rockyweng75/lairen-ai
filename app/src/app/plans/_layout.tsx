@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { ModuleTabBar } from '../../components';
 import { ThemeProvider, useTheme } from '../../theme';
 
-const TABS = { index: { label: '月曆', icon: '▦' }, todos: { label: '待辦', icon: '☑' }, goals: { label: '目標', icon: '◎' } };
+const TABS = { index: { label: '月曆', icon: 'calendar' }, todos: { label: '待辦', icon: 'todo' }, goals: { label: '目標', icon: 'goal' } } as const;
 
 function PlanTabs() {
   const t = useTheme();

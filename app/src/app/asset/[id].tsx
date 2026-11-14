@@ -16,6 +16,7 @@ import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 const EVENT_CHOICES: AssetEventType[] = ['Maintenance', 'Repair', 'ConsumableReplace', 'Dispose', 'Sell'];
 
@@ -62,7 +63,7 @@ export default function AssetDetail() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4] }}>
         <BackHeader title="設備" />
-        <EmptyState text="找不到這個設備，可能已被刪除。" actionLabel="回到物品清單" onAction={() => router.replace('/items')} />
+        <EmptyState text="找不到這個設備，可能已被刪除。" actionLabel="回到物品清單" actionIcon="back" onAction={() => router.replace('/items')} />
       </SafeAreaView>
     );
   }
@@ -126,8 +127,8 @@ export default function AssetDetail() {
         <BackHeader
           title={item.name}
           actions={[
-            { icon: '✎', label: '編輯', onPress: () => { setWarranty(asset.warrantyUntil ?? ''); setSerial(asset.serialNumber ?? ''); setInfoSheet(true); } },
-            { icon: '🗑', label: '刪除', danger: true, onPress: () => setConfirmDelete(true) },
+            { icon: 'edit', label: '編輯', onPress: () => { setWarranty(asset.warrantyUntil ?? ''); setSerial(asset.serialNumber ?? ''); setInfoSheet(true); } },
+            { icon: 'delete', label: '刪除', danger: true, onPress: () => setConfirmDelete(true) },
           ]}
         />
 
@@ -167,8 +168,8 @@ export default function AssetDetail() {
           <Text style={[t.type.caption, { color: t.c.muted }]}>{secret?.sync ? '照片會加密後同步給家人，保管的地方看不到內容。' : '照片存在這台裝置；設定同步後會加密分享給家人。'}</Text>
         </Section>
 
-        <Section title="保養排程" right={<Pressable accessibilityRole="button" onPress={() => { setSchedTitle(''); setSchedDays('90'); setSchedSheet(true); }} hitSlop={8} testID="schedule-add"><Text style={[t.type.control, { color: t.accent }]}>＋ 新增</Text></Pressable>}>
-          {!schedules.length ? <EmptyState text="還沒有保養排程。例如冷氣每 90 天清洗濾網，到期前會提醒你。" /> : null}
+        <Section title="保養排程" right={<Pressable accessibilityRole="button" onPress={() => { setSchedTitle(''); setSchedDays('90'); setSchedSheet(true); }} hitSlop={8} testID="schedule-add"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="add" size={16} color={t.accent} /><Text style={[t.type.control, { color: t.accent }]}>新增</Text></View></Pressable>}>
+          {!schedules.length ? <EmptyState icon="repeat" text="還沒有保養排程。例如冷氣每 90 天清洗濾網，到期前會提醒你。" /> : null}
           {schedules.map((s) => (
             <Card key={s.id} style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3] }}>
               <View style={{ flex: 1, gap: 2 }}>
@@ -181,7 +182,7 @@ export default function AssetDetail() {
         </Section>
 
         <Section title="紀錄">
-          {!events.length ? <EmptyState text="還沒有紀錄。保養、維修、更換耗材都會記在這裡。" /> : null}
+          {!events.length ? <EmptyState icon="service" text="還沒有紀錄。保養、維修、更換耗材都會記在這裡。" /> : null}
           {events.map((e) => (
             <View key={e.id} style={{ flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
               <Text style={[t.type.label, { color: t.c.muted, width: 84 }]}>{e.eventDate.replace(/-/g, '/')}</Text>
