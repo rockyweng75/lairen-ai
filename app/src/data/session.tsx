@@ -1,6 +1,6 @@
 import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
-  openJson, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
+  openJson, DriveError, gdriveClient, prepareDriveFolder, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -10,6 +10,7 @@ import { opStore } from './opstore';
 import { persist } from './persist';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
+import { getDriveToken } from './gdriveAuth';
 import { normalizeSecret, random, runSync, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
@@ -57,6 +58,8 @@ interface Session {
   syncNow: () => Promise<void>;
   /** 設定家裡的同步中繼 */
   configureRelay: (url: string, adminSecret?: string) => Promise<void>;
+  /** 連結 Google 雲端硬碟資料夾（先登入 Google）；folder 為 null 時建立新資料夾 */
+  configureDrive: (folderId: string | null) => Promise<{ name: string }>;
   disableSync: () => Promise<void>;
   /** 邀請碼（QR Code 內容）；尚未設定同步時為 null */
   inviteCode: string | null;
@@ -269,7 +272,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         } while (again.current);
         setSyncStatus((x) => ({ ...x, state: 'idle', lastSyncAt: new Date().toISOString(), message: null }));
       } catch (e) {
-        const offline = e instanceof RelayError && e.status === 0;
+        const offline = (e instanceof RelayError || e instanceof DriveError) && e.status === 0;
         setSyncStatus((x) => ({ ...x, state: offline ? 'offline' : 'error', message: e instanceof Error ? e.message : '同步失敗' }));
       } finally {
         syncing.current = null;
@@ -325,6 +328,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await saveSecret(p.householdId, { ...sec, sync: { kind: 'relay', url: clean, token } });
   }, [saveSecret]);
 
+  const configureDrive = useCallback(async (folderId: string | null) => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    if (!p?.householdId || !sec) throw new Error('尚未建立家庭');
+    const hname = liveRows<{ name: string }>({ entities: mat.current.entities }, 'household')[0]?.name ?? '家';
+    const id = folderId ?? (await gdriveClient({ getToken: getDriveToken }).createFolder(`居家倉管-${hname}`));
+    const r = await prepareDriveFolder({ folderId: id, householdId: p.householdId, getToken: getDriveToken });
+    await saveSecret(p.householdId, { ...sec, sync: { kind: 'gdrive', folderId: id } });
+    return { name: r.name };
+  }, [saveSecret]);
+
   const disableSync = useCallback(async () => {
     const p = profileRef.current;
     const sec = secretRef.current;
@@ -365,7 +379,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (mat.current.maxHlc) clock.current?.receive(mat.current.maxHlc);
       },
     });
-    if (!result.pulled && !result.snapshotLoaded) throw new Error('沒有收到家庭資料，請確認同步伺服器是否開著');
+    if (!result.pulled && !result.snapshotLoaded) throw new Error(inv.sync.kind === 'gdrive' ? '資料夾裡沒有家庭資料，請確認家人已把資料夾分享給這個 Google 帳號' : '沒有收到家庭資料，請確認同步伺服器是否開著');
     await saveProfile(next);
     await saveSecret(inv.householdId, sec);
     commit(mutations.joinMember(next.memberId, displayName, { [p.deviceId]: p.keys!.publicKey }), inv.householdId);
@@ -427,7 +441,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       household: hh ? { id: hh.id, name: hh.name, role: me?.role ?? 'Member' } : null,
       mutate: (m) => commit(m),
       createHousehold, leaveHousehold, allOps, receiveOps,
-      secret, syncStatus, syncNow: doSync, configureRelay, disableSync, joinWithInvite, removeMember,
+      secret, syncStatus, syncNow: doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember,
       sealPersonal: (v) => sealJson(profileRef.current!.personalKey!, v, random),
       openPersonal: (sealed) => {
         try {
@@ -440,7 +454,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, disableSync, joinWithInvite, removeMember]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

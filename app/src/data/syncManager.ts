@@ -1,5 +1,6 @@
-import { localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport } from '@home/shared';
+import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport } from '@home/shared';
 import * as Crypto from 'expo-crypto';
+import { getDriveToken } from './gdriveAuth';
 import { persist } from './persist';
 
 /** 每個家庭在這台裝置上的祕密：金鑰與同步方式（不進變更紀錄） */
@@ -30,7 +31,8 @@ export const random = (n: number) => Crypto.getRandomBytes(n);
 
 export function transportFor(hid: string, cfg: SyncConfig): Transport | null {
   if (cfg.kind === 'relay') return relayTransport({ url: cfg.url, token: cfg.token, householdId: hid });
-  return null; // 雲端硬碟、同網路直連：後續階段
+  if (cfg.kind === 'gdrive') return gdriveTransport({ folderId: cfg.folderId, householdId: hid, getToken: getDriveToken });
+  return null; // 同網路直連：後續階段
 }
 
 export interface SyncStatusInfo {

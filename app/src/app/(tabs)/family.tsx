@@ -5,6 +5,7 @@ import { Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notic
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
+import { DriveSheet } from '../../features/DriveSheet';
 import { useTheme } from '../../theme';
 
 interface MemberRow { id: string; displayName: string; role: Role }
@@ -22,6 +23,7 @@ export default function Family() {
   const [relayError, setRelayError] = useState<string | null>(null);
   const [relayBusy, setRelayBusy] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export default function Family() {
       const r = await removeMember(m.id);
       if (r.rotated) {
         toast.show({ aboveNav: true, message: `已移除 ${m.displayName}，並更換家庭金鑰` });
+        if (secret?.sync?.kind === 'gdrive') setError(`記得到 Google 雲端硬碟取消分享給 ${m.displayName}：對方讀不到新資料，但仍看得到資料夾裡的加密檔案。`);
         if (r.missingDevices.length) setError(`${r.missingDevices.join('、')} 的裝置尚未登記，請他們重新加入。`);
       } else {
         toast.show({ aboveNav: true, message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
@@ -101,19 +104,20 @@ export default function Family() {
       </Section>
 
       <Section title="同步方式" testID="sync-section">
-        {secret?.sync?.kind === 'relay' ? (
+        {secret?.sync && secret.sync.kind !== 'lan' ? (
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-              <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>家裡的伺服器</Text>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{secret.sync.kind === 'relay' ? '家裡的伺服器' : 'Google 雲端硬碟'}</Text>
               <Badge label={syncStatus.live ? '即時同步' : syncStatus.state === 'offline' ? '離線' : syncStatus.state === 'error' ? '失敗' : '已連線'} tone={syncStatus.state === 'error' ? 'danger' : syncStatus.state === 'offline' ? 'warning' : 'ok'} />
             </View>
-            <Text selectable style={[t.type.caption, { color: t.c.muted }]}>{secret.sync.url}</Text>
+            <Text selectable style={[t.type.caption, { color: t.c.muted }]}>{secret.sync.kind === 'relay' ? secret.sync.url : `資料夾 ${secret.sync.folderId}`}</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]} testID="last-sync">
               {syncStatus.lastSyncAt ? `上次同步 ${new Date(syncStatus.lastSyncAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '尚未同步'}
               {syncStatus.message ? `・${syncStatus.message}` : ''}
             </Text>
-            <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
               <Button label="立即同步" size="sm" variant="outline" onPress={() => syncNow()} testID="sync-now" />
+              {secret.sync.kind === 'gdrive' && syncStatus.state === 'error' && /登入/.test(syncStatus.message ?? '') ? <Button label="重新登入 Google" size="sm" onPress={() => setDriveOpen(true)} testID="drive-relogin" /> : null}
               <Button label="停止同步" size="sm" variant="secondary" onPress={() => setConfirmStop(true)} />
             </View>
           </Card>
@@ -121,8 +125,8 @@ export default function Family() {
           <>
             <Text style={[t.type.caption, { color: t.c.muted }]}>資料會用家庭金鑰加密後再傳出去，保管的地方看不到內容。</Text>
             <Button label="家裡的伺服器（自架）" variant="outline" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
+            <Button label="Google 雲端硬碟（共用資料夾）" variant="outline" onPress={() => setDriveOpen(true)} testID="setup-drive" />
             <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-              <Chip label="Google 雲端硬碟（即將推出）" />
               <Chip label="同一個 Wi-Fi（即將推出）" />
             </View>
           </>
@@ -187,6 +191,8 @@ export default function Family() {
         <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
         {relayError ? <Notice text={relayError} /> : null}
       </BottomSheet>
+
+      <DriveSheet visible={driveOpen} onClose={() => setDriveOpen(false)} onDone={(msg) => toast.show({ aboveNav: true, message: msg })} />
 
       <BottomSheet visible={inviteOpen} onClose={() => setInviteOpen(false)} title="邀請家人" testID="invite-sheet" footer={<Button label="完成" block onPress={() => setInviteOpen(false)} />}>
         <Text style={[t.type.body, { color: t.c.ink2 }]}>請家人打開 App，選「加入家人的家」掃描這個 QR Code。</Text>
