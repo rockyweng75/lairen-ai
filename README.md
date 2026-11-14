@@ -16,6 +16,7 @@
 ```bash
 npm install
 npm start -w app        # 手機用 Expo Go 掃描；網頁版按 w
-npm test                # shared ＋ app 測試
+npm test                # shared ＋ relay ＋ app 測試
+npm run dev -w relay    # 家裡自架同步中繼（http://localhost:8787）
 ```
 進度與未完成項目見 `docs/progress.md`。

@@ -3,13 +3,12 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "api",
+    "relay",
     "app"
   ],
   "scripts": {
-    "test": "npm test -w @home/shared && npm test -w app",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test:api": "npm test -w api"
+    "test": "npm test -w @home/shared && npm test -w relay && npm test -w app",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "engines": {
     "node": ">=20"

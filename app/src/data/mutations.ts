@@ -242,6 +242,12 @@ export const mutations = {
   },
 
   // ── 成員 ──
+  joinMember(memberId: string, displayName: string): Mutation {
+    return {
+      label: '加入家庭',
+      ops: [create('member', memberId, { displayName: displayName.trim(), role: 'Member' }), create('onboarding', memberId, { done: ['household', 'spaces', 'invite'], hidden: false })],
+    };
+  },
   updateMember(id: string, fields: { displayName?: string; role?: 'Admin' | 'Member' }): Mutation {
     return { label: '更新成員', ops: [patch('member', id, fields)] };
   },

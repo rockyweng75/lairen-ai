@@ -1,0 +1,16 @@
+{
+  "name": "relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "居家倉管 家裡自架同步中繼：只存加密批次與照片，不理解內容",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "ts-node --transpile-only src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": { "ws": "^8.18.0" },
+  "devDependencies": { "@home/shared": "*", "@types/node": "^22.10.2", "@types/ws": "^8.5.13", "ts-node": "^10.9.2", "typescript": "~5.6.3", "vitest": "^2.1.8" }
+}

@@ -25,7 +25,7 @@ export default function AssetDetail() {
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { sync, mutate } = useSession();
+  const { sync, mutate, secret } = useSession();
   const item = useMemo(() => itemViews(sync).find((i) => i.id === id), [sync, id]);
   const nodes = useMemo(() => locationNodes(sync), [sync]);
   const asset = item?.asset ?? null;
@@ -164,7 +164,7 @@ export default function AssetDetail() {
               );
             })}
           </View>
-          <Text style={[t.type.caption, { color: t.c.muted }]}>照片存在這台裝置；設定同步後會加密分享給家人。</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>{secret?.sync ? '照片會加密後同步給家人，保管的地方看不到內容。' : '照片存在這台裝置；設定同步後會加密分享給家人。'}</Text>
         </Section>
 
         <Section title="保養排程" right={<Pressable accessibilityRole="button" onPress={() => { setSchedTitle(''); setSchedDays('90'); setSchedSheet(true); }} hitSlop={8} testID="schedule-add"><Text style={[t.type.control, { color: t.accent }]}>＋ 新增</Text></Pressable>}>
