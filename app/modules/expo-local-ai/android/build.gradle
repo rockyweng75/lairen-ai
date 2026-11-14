@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tw.home.inventory'
+version = '0.1.0'
+
+expoModule {
+  v2 true
+}
+
+android {
+  namespace "expo.modules.localai"
+  defaultConfig {
+    // ML Kit GenAI Prompt API 需要 API 26 以上
+    minSdkVersion 26
+  }
+}
+
+dependencies {
+  implementation "com.google.mlkit:genai-prompt:1.0.0-beta5"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
+}

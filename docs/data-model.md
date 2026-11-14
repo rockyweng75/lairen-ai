@@ -141,15 +141,15 @@
 - 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（汽油車）、強制險到期、驗車
 
 ## 8. AI 助手
-**引擎路由（本機優先）**
-- 設定：Auto（預設，優先本機）／LocalOnly（資料不離開手機）／CloudOnly；不支援本機模型的裝置隱藏 LocalOnly
-- 本機處理：查庫存、記採購／使用／丟棄、設備保養維修、收據與效期影像辨識 → 以 Structured Output 產出意圖 JSON，由 App 呼叫同一組 API
-- 交給雲端：跨月份分析、預算建議等需多步推理的問題；LocalOnly 時先詢問是否改用雲端，只送出問題與統計摘要，不送照片
-- 本機失敗（模型未下載、逾時、輸出不合 schema）自動退回雲端；離線時只用本機，無法處理則提示
-- Message 記錄 Engine（Local / Cloud），畫面標示「本機 Gemini・離線處理」或「雲端 Claude」
-- 兩種引擎共用同一套意圖 schema 與確認卡片，寫入前一律由使用者確認
-**Conversation**：UserId、Title、StartedAt
-**Message**：ConversationId、Role（User / Assistant / Tool）、Content、ToolCalls?
+**引擎（決策 2026-11-13：只用 Android 上的 Gemini，不接雲端）**
+- Android：裝置端 Gemini Nano（ML Kit GenAI Prompt API，`app/modules/expo-local-ai` 原生模組）解析意圖
+- 內建規則解析：沒有 Gemini 的裝置（網頁、iPhone、不支援的 Android、Expo Go）或本機失敗（未下載、逾時、輸出不合 schema）時使用
+- 設定：優先本機 Gemini（預設）／只用內建規則；兩者都在手機上處理，資料不離開裝置
+- 分析類問題（needs_cloud）不送雲端，回覆引導到報表／預算頁
+- Message 記錄 Engine（Local / Rules），畫面標示「本機 Gemini・離線處理」或「內建規則・離線處理」
+- 兩種引擎共用同一套意圖 schema（`@home/shared` ai/intent）與確認卡片，寫入前一律由使用者確認
+**對話**：只存在這台裝置（每位成員各自一份，最多 200 則），不寫入變更紀錄、不同步給家人
+**Message**：Role（User / Assistant）、Text、Engine、Card?（待確認卡片）
 - 各異動表以 `SourceMessageId` 追溯資料由哪段對話產生
 - 確認卡片狀態：Pending（可修改欄位）→ Confirmed（寫入，顯示連結）／ Cancelled（不寫入）；缺必要欄位（金額）時阻擋並提示
 - 查詢類問題直接回答，不產生卡片；使用耗材預設 FEFO 扣批次
