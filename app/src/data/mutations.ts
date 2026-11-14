@@ -1,6 +1,7 @@
 import { addDays, allocateUse, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
+import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { getRow, liveRows, SyncState } from './sync';
 
 /**
@@ -117,8 +118,15 @@ export const mutations = {
     };
   },
   /** 類型建立後不可更改（不接受 trackingType） */
-  updateItem(item: ItemRow, fields: Partial<Pick<ItemRow, 'name' | 'baseUnit' | 'conversions' | 'safetyStock' | 'trackExpiry' | 'defaultLocationId' | 'tags' | 'note'>>): Mutation {
-    return { label: `更新「${item.name}」`, ops: [patch('item', item.id, fields)] };
+  updateItem(item: ItemRow, fields: Partial<Pick<ItemRow, 'name' | 'baseUnit' | 'conversions' | 'safetyStock' | 'trackExpiry' | 'defaultLocationId' | 'tags' | 'note'>>, s?: SyncState): Mutation {
+    const ops: OpDraft[] = [patch('item', item.id, fields)];
+    // 調高安全存量後低於標準：自動加入採購清單
+    if (s && fields.safetyStock !== undefined && item.trackingType === 'Consumable') {
+      const stock = batchViews(s, item.id).reduce((n, b) => n + b.remaining, 0);
+      const auto = autoShoppingDraft({ ...item, ...fields, safetyStock: fields.safetyStock ?? null }, stock);
+      if (auto && !hasPendingShopping(s, item.id)) ops.push(create('shopping', uuid(), auto));
+    }
+    return { label: `更新「${item.name}」`, ops };
   },
   deleteItem(item: ItemRow): Mutation {
     return { label: `刪除「${item.name}」`, ops: [del('item', item.id)] };
@@ -128,7 +136,7 @@ export const mutations = {
   },
 
   /** 庫存異動；Use／Discard 依 FEFO 決定扣哪些批次並寫進紀錄，其他裝置照紀錄套用 */
-  transaction(s: SyncState, item: ItemRow, input: { type: TxType; quantity: number; unit: string; expiryDate?: string | null; locationId?: string | null; reason?: string | null; assetEventId?: string | null }): (Mutation & { txId: string }) | string {
+  transaction(s: SyncState, item: ItemRow, input: { type: TxType; quantity: number; unit: string; expiryDate?: string | null; locationId?: string | null; reason?: string | null; assetEventId?: string | null; operationId?: string }): (Mutation & { txId: string }) | string {
     const q = toBase(Math.abs(input.quantity), item.baseUnit, item.conversions, input.unit);
     if (q === null) return `沒有「${input.unit}」這個單位`;
     if (q === 0) return '數量不可為 0';
@@ -137,7 +145,7 @@ export const mutations = {
     const tx = (batchId: string, qty: number, first: boolean) =>
       create('transaction', first ? txId : uuid(), {
         itemId: item.id, batchId, type: input.type, quantityBase: qty, inputQuantity: first ? input.quantity : 0, inputUnit: input.unit,
-        reason: input.reason ?? null, sourceMessageId: null, assetEventId: input.assetEventId ?? null, operationId: txId,
+        reason: input.reason ?? null, sourceMessageId: null, assetEventId: input.assetEventId ?? null, operationId: input.operationId ?? txId,
       });
     const batches = batchViews(s, item.id);
     if (input.type === 'In' || (input.type === 'Adjust' && input.quantity > 0 && batches.length === 0)) {
@@ -146,7 +154,7 @@ export const mutations = {
       return {
         label, txId,
         ops: [
-          create('batch', batchId, { itemId: item.id, locationId: input.locationId ?? item.defaultLocationId, expiryDate: item.trackExpiry ? input.expiryDate ?? null : null, expirySource: item.trackExpiry && input.expiryDate ? 'Manual' : null }),
+          create('batch', batchId, { itemId: item.id, locationId: input.locationId ?? item.defaultLocationId, expiryDate: item.trackExpiry ? input.expiryDate ?? null : null, expirySource: item.trackExpiry && input.expiryDate ? 'Manual' : null, operationId: input.operationId ?? txId }),
           tx(batchId, q, true),
         ],
       };
@@ -156,8 +164,13 @@ export const mutations = {
       return { label, txId, ops: [tx(newest.id, q, true)] };
     }
     const plan = allocateUse(batches.map((b) => ({ id: b.id, expiryDate: b.expiryDate, createdAt: b.createdAt, remaining: b.remaining })), q);
-    if (!plan) return `庫存不足，目前只有 ${Math.round(batches.reduce((n, b) => n + b.remaining, 0) * 1000) / 1000} ${item.baseUnit}`;
-    return { label, txId, ops: plan.map((p, i) => tx(p.batchId, -p.quantity, i === 0)) };
+    const stockNow = batches.reduce((n, b) => n + b.remaining, 0);
+    if (!plan) return `庫存不足，目前只有 ${Math.round(stockNow * 1000) / 1000} ${item.baseUnit}`;
+    const ops = plan.map((p, i) => tx(p.batchId, -p.quantity, i === 0));
+    // 低於安全存量：自動加入採購清單（已有待買項目就不重複）
+    const auto = autoShoppingDraft(item, stockNow - q);
+    if (auto && !hasPendingShopping(s, item.id)) ops.push(create('shopping', uuid(), auto));
+    return { label, txId, ops };
   },
   /** 復原一次異動（同 operationId 一起） */
   undoTransaction(s: SyncState, txId: string): Mutation {
@@ -241,6 +254,117 @@ export const mutations = {
     return { label: '復原憑證', ops: [restore('document', id)] };
   },
 
+  // ── 採購清單 ──
+  addShopping(input: { itemId: string | null; name: string; quantity: number; unit: string }): Mutation {
+    const id = uuid();
+    return { label: `加入「${input.name}」`, ops: [create('shopping', id, { ...input, source: 'Manual', status: 'Pending', checked: false })], ids: { id } };
+  },
+  updateShopping(id: string, fields: Partial<Pick<ShoppingRow, 'quantity' | 'unit' | 'name' | 'checked'>>): Mutation {
+    return { label: '更新採購項目', ops: [patch('shopping', id, fields)] };
+  },
+  deleteShopping(id: string): Mutation {
+    return { label: '刪除採購項目', ops: [del('shopping', id)] };
+  },
+  restoreShopping(id: string): Mutation {
+    return { label: '復原採購項目', ops: [restore('shopping', id)] };
+  },
+
+  /**
+   * 採購（完成採購與補登共用）：一次寫入入庫、劃掉清單、家計簿支出，全部帶同一個 operationId 以便整筆復原。
+   * 金額可留空：帳目標記待補（不計入合計）。
+   */
+  purchase(
+    s: SyncState,
+    input: {
+      date: string; store: string; paymentMethod: string; ownerUserId: string | null; total: number | null;
+      lines: Array<{ itemId: string | null; freeText?: string | null; quantity: number; unit: string; amount?: number | null; shoppingListItemId?: string | null; unplannedReason?: string | null; expiryDate?: string | null }>;
+      /** 個人帳加密 */
+      seal?: (f: EntryFields) => string;
+      category?: string;
+    },
+  ): (Mutation & { operationId: string }) | string {
+    if (!input.lines.length) return '請至少加入一個品項';
+    const op = uuid();
+    const purchaseId = uuid();
+    const entryId = uuid();
+    const ops: OpDraft[] = [];
+    const names: string[] = [];
+    const items = new Map(liveRows<ItemRow>(s, 'item').map((i) => [i.id, i]));
+    const shopping = liveRows<ShoppingRow>(s, 'shopping');
+    for (const l of input.lines) {
+      const item = l.itemId ? items.get(l.itemId) : undefined;
+      if (l.itemId && !item) return '找不到品項，可能已被刪除';
+      if (!(l.quantity > 0)) return `「${item?.name ?? l.freeText}」數量需大於 0`;
+      if (!l.itemId && !l.freeText?.trim()) return '請輸入品項名稱';
+      names.push(item?.name ?? l.freeText!.trim());
+      if (item?.trackingType === 'Consumable') {
+        const m = mutations.transaction(s, item, { type: 'In', quantity: l.quantity, unit: l.unit, expiryDate: l.expiryDate ?? null, reason: input.store ? `${input.store} 採購` : '採購', operationId: op });
+        if (typeof m === 'string') return m;
+        ops.push(...m.ops);
+      } else if (item?.trackingType === 'Asset') {
+        for (let i = 0; i < Math.max(1, Math.round(l.quantity)); i++) {
+          ops.push(create('asset', uuid(), { itemId: item.id, locationId: item.defaultLocationId, serialNumber: null, purchaseDate: input.date, warrantyUntil: null, status: 'InUse', operationId: op }));
+        }
+      }
+      ops.push(create('purchaseLine', uuid(), {
+        purchaseId, itemId: l.itemId, freeText: l.freeText ?? null, quantity: l.quantity, unit: l.unit, amount: l.amount ?? null,
+        shoppingListItemId: l.shoppingListItemId ?? null, unplannedReason: l.shoppingListItemId ? null : l.unplannedReason ?? null, expiryDate: l.expiryDate ?? null, operationId: op,
+      }));
+      // 劃掉清單：指定的項目，以及同一物品其他待買的自動項目
+      const done = shopping.filter((r) => r.status === 'Pending' && (r.id === l.shoppingListItemId || (l.itemId && r.itemId === l.itemId && (r.source === 'Auto' || r.id === l.shoppingListItemId))));
+      for (const r of done) ops.push(patch('shopping', r.id, { status: 'Bought', checked: false, boughtBy: op }));
+    }
+    const lineSum = input.lines.reduce((n, l) => n + (l.amount ?? 0), 0);
+    const total = input.total ?? (input.lines.some((l) => l.amount != null) ? lineSum : null);
+    const fields: EntryFields = {
+      type: 'Expense', amount: total, date: input.date, category: input.category ?? 'daily', paymentMethod: input.paymentMethod,
+      note: `${input.store ? `${input.store}・` : ''}${names.slice(0, 3).join('、')}${names.length > 3 ? ` 等 ${names.length} 項` : ''}`, source: 'Purchase', sourceRefId: purchaseId,
+    };
+    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op }));
+    ops.push(entryOp(entryId, fields, input.ownerUserId, input.seal, op));
+    return { label: `採購 ${names.length} 項`, ops, operationId: op };
+  },
+  /** 整筆復原採購：刪除同一 operationId 建立的資料，清單項目恢復待買 */
+  undoPurchase(s: SyncState, operationId: string): Mutation {
+    const ops: OpDraft[] = [];
+    for (const entity of ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset']) {
+      for (const r of liveRows<{ id: string; operationId?: string }>(s, entity)) if (r.operationId === operationId) ops.push(del(entity, r.id));
+    }
+    for (const r of liveRows<ShoppingRow & { boughtBy?: string }>(s, 'shopping')) if (r.boughtBy === operationId) ops.push(patch('shopping', r.id, { status: 'Pending', boughtBy: null, checked: true }));
+    return { label: '復原採購', ops };
+  },
+
+  // ── 家計簿 ──
+  addEntry(fields: EntryFields, ownerUserId: string | null, seal?: (f: EntryFields) => string): Mutation | string {
+    if (fields.amount != null && !(fields.amount > 0)) return '金額需大於 0';
+    if (ownerUserId && !seal) return '無法加密個人帳';
+    const id = uuid();
+    return { label: '記一筆', ops: [entryOp(id, fields, ownerUserId, seal, null)], ids: { id } };
+  },
+  /** 修改帳目（個人帳整筆重新加密）；可在共用與個人之間切換 */
+  updateEntry(entry: EntryView, fields: EntryFields, ownerUserId: string | null, seal?: (f: EntryFields) => string): Mutation | string {
+    if (fields.amount != null && !(fields.amount > 0)) return '金額需大於 0';
+    if (ownerUserId && !seal) return '無法加密個人帳';
+    const f = pickEntryFields(fields);
+    const body = ownerUserId
+      ? { ownerUserId, sealed: seal!(f), type: null, amount: null, date: null, category: null, paymentMethod: null, note: null, source: null, sourceRefId: null }
+      : { ownerUserId: null, sealed: null, ...f };
+    const ops: OpDraft[] = [patch('ledgerEntry', entry.id, body)];
+    // 補上採購金額時，一併更新採購的總額
+    if (entry.source === 'Purchase' && entry.sourceRefId && fields.amount !== entry.amount) ops.push(patch('purchase', entry.sourceRefId, { total: fields.amount }));
+    return { label: '更新帳目', ops };
+  },
+  /** 刪除帳目不影響倉管的入庫紀錄 */
+  deleteEntry(id: string): Mutation {
+    return { label: '刪除帳目', ops: [del('ledgerEntry', id)] };
+  },
+  restoreEntry(id: string): Mutation {
+    return { label: '復原帳目', ops: [restore('ledgerEntry', id)] };
+  },
+  setCarrier(memberId: string, carrier: string | null): Mutation {
+    return { label: '設定載具', ops: [patch('member', memberId, { eInvoiceCarrier: carrier })] };
+  },
+
   // ── 成員 ──
   joinMember(memberId: string, displayName: string, devices: Record<string, string>): Mutation {
     return {
@@ -266,3 +390,20 @@ export const mutations = {
     return { label: '復原成員', ops: [restore('member', id)] };
   },
 };
+
+/** 只取帳目內容欄位（避免把畫面用的欄位寫進資料） */
+function pickEntryFields(f: EntryFields): EntryFields {
+  return { type: f.type, amount: f.amount, date: f.date, category: f.category, paymentMethod: f.paymentMethod, note: f.note, source: f.source, sourceRefId: f.sourceRefId };
+}
+
+/** 帳目資料列：個人帳只存加密內容與擁有者 */
+function entryOp(id: string, raw: EntryFields, ownerUserId: string | null, seal: ((f: EntryFields) => string) | undefined, operationId: string | null): OpDraft {
+  const fields = pickEntryFields(raw);
+  if (ownerUserId) {
+    if (!seal) throw new Error('無法加密個人帳');
+    return create('ledgerEntry', id, { ownerUserId, sealed: seal(fields), operationId });
+  }
+  return create('ledgerEntry', id, { ownerUserId: null, ...fields, operationId });
+}
+
+export type { PurchaseLineRow };

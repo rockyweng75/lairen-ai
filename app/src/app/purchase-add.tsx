@@ -1,0 +1,194 @@
+import { formatNtd, formatQuantity, paymentName, toBase, UNPLANNED_REASONS } from '@home/shared';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, useToast } from '../components';
+import { PurchaseMetaEditor, usePurchaseMeta } from '../features/PurchaseMeta';
+import { itemViews, type ItemView } from '../data/inventory';
+import { shoppingViews } from '../data/ledger';
+import { mutations } from '../data/mutations';
+import { useSession } from '../data/session';
+import { useTheme } from '../theme';
+
+interface Line { key: number; itemId: string | null; name: string; qty: string; unit: string; amount: string; reason: string | null; expiry: string; shoppingId: string | null }
+
+/** 補登購買：可混合清單內、清單外（必選非計畫原因）與只記帳品項；確認頁列出所有連動結果；可撤銷 */
+export default function PurchaseAdd() {
+  const t = useTheme();
+  const router = useRouter();
+  const toast = useToast();
+  const { sync, mutate, me, sealPersonal } = useSession();
+  const items = useMemo(() => itemViews(sync), [sync]);
+  const pending = useMemo(() => shoppingViews(sync, () => ''), [sync]);
+  const { meta, setMeta, remember } = usePurchaseMeta();
+  const [lines, setLines] = useState<Line[]>([]);
+  const [step, setStep] = useState<'form' | 'confirm' | 'done'>('form');
+  const [picker, setPicker] = useState(false);
+  const [pq, setPq] = useState('');
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [lastOp, setLastOp] = useState<string | null>(null);
+  const [seq, setSeq] = useState(1);
+  const byId = new Map(items.map((i) => [i.id, i]));
+
+  const set = (key: number, p: Partial<Line>) => {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
+    setErrors((e) => ({ ...e, [key]: '' }));
+  };
+  const addItem = (i: ItemView | null, name?: string) => {
+    const planned = i ? pending.find((r) => r.itemId === i.id) : undefined;
+    setLines((ls) => [...ls, { key: seq, itemId: i?.id ?? null, name: i?.name ?? name ?? '', qty: String(planned?.quantity ?? 1), unit: planned?.unit ?? i?.baseUnit ?? '個', amount: '', reason: planned ? null : 'Impulse', expiry: '', shoppingId: planned?.id ?? null }]);
+    setSeq((n) => n + 1);
+    setPicker(false);
+    setPq('');
+  };
+
+  const validate = () => {
+    const e: Record<number, string> = {};
+    for (const l of lines) {
+      if (!l.name.trim()) e[l.key] = '請輸入品項名稱';
+      else if (!(Number(l.qty) > 0)) e[l.key] = '數量需大於 0';
+      else if (l.amount && !(Number(l.amount) > 0)) e[l.key] = '金額需大於 0';
+      else if (!l.shoppingId && !l.reason) e[l.key] = '清單外的品項請選擇原因';
+      else if (l.expiry && !isIsoDate(l.expiry)) e[l.key] = '效期格式不正確';
+    }
+    setErrors(e);
+    if (!lines.length) setFormError('請至少加入一個品項');
+    else if (!isIsoDate(meta.date)) setFormError('購買日期格式不正確');
+    else setFormError(null);
+    return !Object.values(e).some(Boolean) && lines.length > 0 && isIsoDate(meta.date);
+  };
+
+  const total = lines.reduce((n, l) => n + (Number(l.amount) || 0), 0);
+  const unplanned = lines.filter((l) => !l.shoppingId);
+
+  const commit = () => {
+    const m = mutations.purchase(sync, {
+      date: meta.date, store: meta.store.trim(), paymentMethod: meta.paymentMethod, ownerUserId: meta.personal ? me?.id ?? null : null, total: null, seal: sealPersonal,
+      lines: lines.map((l) => ({ itemId: l.itemId, freeText: l.itemId ? null : l.name.trim(), quantity: Number(l.qty), unit: l.unit, amount: l.amount ? Number(l.amount) : null, shoppingListItemId: l.shoppingId, unplannedReason: l.shoppingId ? null : l.reason, expiryDate: l.expiry || null })),
+    });
+    if (typeof m === 'string') return setFormError(m);
+    mutate(m);
+    remember(meta);
+    setLastOp(m.operationId);
+    setStep('done');
+  };
+
+  if (step === 'done') {
+    return (
+      <Screen
+        footer={
+          <>
+            <Button label="回首頁" block onPress={() => router.replace('/home')} />
+            <Button label="再補一筆" variant="outline" block onPress={() => { setLines([]); setStep('form'); }} testID="add-again" />
+            <Button label="撤銷這次補登" variant="danger-outline" size="md" block testID="undo-add" onPress={() => {
+              if (lastOp) mutate(mutations.undoPurchase(sync, lastOp));
+              toast.show({ message: '已撤銷這次補登' });
+              setLines([]);
+              setStep('form');
+            }} />
+          </>
+        }
+      >
+        <BackHeader title="補登購買" />
+        <Card>
+          <Text style={[t.type.sheetTitle, { color: t.c.ink }]} testID="add-done">已補登 {lines.length} 項</Text>
+          <Text style={[t.type.body, { color: t.c.ink2 }]}>{total ? `已記帳 ${formatNtd(total)}` : '金額待補，已列入首頁待補資料'}</Text>
+        </Card>
+      </Screen>
+    );
+  }
+
+  if (step === 'confirm') {
+    return (
+      <Screen footer={<><Button label="確認寫入" block onPress={commit} testID="add-commit" /><Button label="返回修改" variant="secondary" size="md" block onPress={() => setStep('form')} /></>}>
+        <BackHeader title="確認補登" />
+        <Text style={[t.type.body, { color: t.c.ink2 }]}>確認後會同時完成以下動作：</Text>
+        {formError ? <Notice text={formError} /> : null}
+        <Card testID="add-effects">
+          {lines.map((l) => {
+            const item = l.itemId ? byId.get(l.itemId) : undefined;
+            const base = item?.trackingType === 'Consumable' ? toBase(Number(l.qty), item.baseUnit, item.conversions, l.unit) : null;
+            return (
+              <Text key={l.key} style={[t.type.body, { color: t.c.ink }]}>
+                {item?.trackingType === 'Consumable' ? `・入庫「${l.name}」${l.qty} ${l.unit}${base != null && l.unit !== item.baseUnit ? `（${base} ${item.baseUnit}）` : ''}` : item ? `・新增設備「${l.name}」` : `・只記帳「${l.name}」`}
+                {l.shoppingId ? '，劃掉採購清單' : ''}
+              </Text>
+            );
+          })}
+          <Text style={[t.type.body, { color: t.c.ink }]}>・家計簿支出 {total ? formatNtd(total) : '（金額待補）'}，{paymentName(meta.paymentMethod)}，{meta.personal ? '個人帳' : '家庭共用'}，{meta.date}</Text>
+          {unplanned.length ? <Text style={[t.type.body, { color: t.c.ledgerStrong }]}>・非計畫購買 {unplanned.length} 項{unplanned.some((l) => l.amount) ? ` ${formatNtd(unplanned.reduce((n, l) => n + (Number(l.amount) || 0), 0))}` : ''}</Text> : null}
+        </Card>
+      </Screen>
+    );
+  }
+
+  const results = pq.trim() ? items.filter((i) => i.name.includes(pq.trim())) : items;
+  return (
+    <Screen footer={<Button label="下一步" block onPress={() => validate() && setStep('confirm')} testID="add-next" />}>
+      <BackHeader title="補登購買" />
+      {formError ? <Notice text={formError} /> : null}
+      <PurchaseMetaEditor value={meta} onChange={setMeta} collapsible={false} />
+      <Text style={[t.type.label, { color: t.c.ink2 }]}>品項・{lines.length}</Text>
+      {!lines.length ? <EmptyState text="尚未加入品項。可以加入要入庫的物品，或只記帳的東西（例：零食）。" /> : null}
+      {lines.map((l) => {
+        const item = l.itemId ? byId.get(l.itemId) : undefined;
+        const units = item ? [item.baseUnit, ...item.conversions.map((c) => c.unitName)] : [];
+        return (
+          <Card key={l.key} testID={`line-${l.name}`} style={{ borderColor: errors[l.key] ? t.c.dangerBorder : l.shoppingId ? t.c.border : t.c.ledgerBorder }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{l.name || '只記帳品項'}</Text>
+              <Badge label={item ? '入庫' : '只記帳'} tone={item ? 'ok' : 'neutral'} />
+              {l.shoppingId ? <Badge label="清單內" tone="info" /> : <Badge label="非計畫" tone="pending" />}
+              <Pressable accessibilityRole="button" accessibilityLabel={`移除 ${l.name}`} hitSlop={8} onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                <Text style={[t.type.bodyStrong, { color: t.c.muted }]}>✕</Text>
+              </Pressable>
+            </View>
+            {!item ? <FormField label="名稱" value={l.name} onChangeText={(v) => set(l.key, { name: v })} testID={`line-name-${l.key}`} /> : null}
+            <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+              <View style={{ flex: 1 }}>
+                <FormField label="數量" value={l.qty} onChangeText={(v) => set(l.key, { qty: v.replace(/[^\d.]/g, '') })} keyboardType="decimal-pad" testID={`line-qty-${l.key}`} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <FormField label="金額（選填）" value={l.amount} onChangeText={(v) => set(l.key, { amount: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="NT$" testID={`line-amount-${l.key}`} />
+              </View>
+            </View>
+            {units.length > 1 ? (
+              <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+                {units.map((u) => <Chip key={u} role="radio" label={u} selected={l.unit === u} onPress={() => set(l.key, { unit: u })} />)}
+              </View>
+            ) : null}
+            {item?.trackExpiry ? <DateField label="效期（可不填）" value={l.expiry} onChange={(v) => set(l.key, { expiry: v })} /> : null}
+            {!l.shoppingId ? (
+              <View style={{ gap: t.space[1] }}>
+                <Text style={[t.type.label, { color: t.c.ledgerStrong }]}>非計畫購買・原因</Text>
+                <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+                  {UNPLANNED_REASONS.map((r) => <Chip key={r.key} role="radio" label={r.name} selected={l.reason === r.key} onPress={() => set(l.key, { reason: r.key })} testID={`line-reason-${l.key}-${r.key}`} />)}
+                </View>
+              </View>
+            ) : (
+              <Text style={[t.type.caption, { color: t.c.muted }]}>清單上 {pending.find((p) => p.id === l.shoppingId)?.quantity} {pending.find((p) => p.id === l.shoppingId)?.unit}，完成後劃掉</Text>
+            )}
+            {errors[l.key] ? <Text accessibilityRole="alert" style={[t.type.caption, { color: t.c.danger }]}>{errors[l.key]}</Text> : null}
+          </Card>
+        );
+      })}
+      <Button label="＋ 加入品項" variant="outline" onPress={() => setPicker(true)} testID="add-line" />
+      {total ? <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'right' }]}>合計 {formatNtd(total)}</Text> : null}
+
+      <BottomSheet visible={picker} onClose={() => setPicker(false)} title="加入品項" testID="line-picker">
+        <FormField label="" value={pq} onChangeText={setPq} placeholder="搜尋物品，或輸入只記帳的名稱" testID="picker-search" />
+        {pq.trim() ? <Button label={`只記帳：${pq.trim()}`} variant="secondary" size="md" onPress={() => addItem(null, pq.trim())} testID="picker-ledger-only" /> : null}
+        {results.slice(0, 20).map((i) => (
+          <Pressable key={i.id} accessibilityRole="button" onPress={() => addItem(i)} testID={`picker-${i.name}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.row, borderBottomWidth: 1, borderBottomColor: t.c.divider, gap: t.space[2] }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[t.type.body, { color: t.c.ink }]}>{i.name}</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>{i.trackingType === 'Asset' ? '設備' : `目前 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}`}</Text>
+            </View>
+            {pending.some((p) => p.itemId === i.id) ? <Badge label="清單上" tone="info" /> : null}
+          </Pressable>
+        ))}
+      </BottomSheet>
+    </Screen>
+  );
+}

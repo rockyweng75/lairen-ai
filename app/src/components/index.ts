@@ -18,3 +18,4 @@ export * from './SyncStatus';
 export * from './DateField';
 export * from './BackHeader';
 export * from './QrCode';
+export * from './Barcode39';
