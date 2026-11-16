@@ -1,4 +1,4 @@
-import { applyOp, emptyMaterialized, HlcClock, type Materialized } from '@home/shared';
+import { applyOp, emptyMaterialized, HlcClock, itemIconOf, type Materialized } from '@home/shared';
 import { batchViews, homeSummary, itemViews, ItemRow, locationItemCounts, locationNodes } from '../src/data/inventory';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
@@ -83,6 +83,25 @@ describe('本機寫入', () => {
     a.run(mutations.deleteLocation(a.s, living, kitchen));
     expect(locationItemCounts(a.s).get(kitchen)).toBe(1);
     expect(locationNodes(a.s).map((n) => n.name)).toEqual(['廚房']);
+  });
+});
+
+describe('品項圖示', () => {
+  it('預設依名稱自動配對；自己挑的會保存，改名後仍保留；改回自動後跟著名稱', () => {
+    const a = device('A');
+    a.run(mutations.createConsumable({ name: '洗衣精', baseUnit: '瓶', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [] }));
+    let item = itemViews(a.s)[0] as ItemRow;
+    expect(item.icon).toBeNull();
+    expect(itemIconOf(item)).toBe('washing-machine');
+    a.run(mutations.updateItem(item, { icon: 'spray-can' }));
+    a.run(mutations.updateItem(itemViews(a.s)[0] as ItemRow, { name: '洗碗精' }));
+    item = itemViews(a.s)[0] as ItemRow;
+    expect(itemIconOf(item)).toBe('spray-can');
+    a.run(mutations.updateItem(item, { icon: null }));
+    expect(itemIconOf(itemViews(a.s)[0])).toBe('soap-dispenser-droplet');
+    const m = mutations.createAsset({ name: '除濕機', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: null });
+    a.run(m);
+    expect(itemIconOf(itemViews(a.s).find((i) => i.name === '除濕機')!)).toBe('droplets');
   });
 });
 

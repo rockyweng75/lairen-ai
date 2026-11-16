@@ -98,10 +98,10 @@ export const mutations = {
   // ── 物品 ──
   createConsumable(input: {
     name: string; baseUnit: string; conversions: ItemRow['conversions']; safetyStock: number | null; trackExpiry: boolean;
-    defaultLocationId: string | null; tags: string[]; initial?: { quantity: number; unit: string; expiryDate: string | null; locationId: string | null };
+    defaultLocationId: string | null; tags: string[]; icon?: string | null; initial?: { quantity: number; unit: string; expiryDate: string | null; locationId: string | null };
   }): Mutation {
     const id = uuid();
-    const ops: OpDraft[] = [create('item', id, { name: input.name, trackingType: 'Consumable', baseUnit: input.baseUnit, conversions: input.conversions, safetyStock: input.safetyStock, trackExpiry: input.trackExpiry, defaultLocationId: input.defaultLocationId, tags: input.tags, note: null })];
+    const ops: OpDraft[] = [create('item', id, { name: input.name, trackingType: 'Consumable', baseUnit: input.baseUnit, conversions: input.conversions, safetyStock: input.safetyStock, trackExpiry: input.trackExpiry, defaultLocationId: input.defaultLocationId, tags: input.tags, note: null, icon: input.icon ?? null })];
     if (input.initial) {
       const batchId = uuid();
       const txId = uuid();
@@ -111,19 +111,19 @@ export const mutations = {
     }
     return { label: `新增「${input.name}」`, ops, ids: { itemId: id } };
   },
-  createAsset(input: { name: string; tags: string[]; locationId: string | null; serialNumber: string | null; purchaseDate: string | null; warrantyUntil: string | null }): Mutation & { itemId: string; assetId: string } {
+  createAsset(input: { name: string; tags: string[]; icon?: string | null; locationId: string | null; serialNumber: string | null; purchaseDate: string | null; warrantyUntil: string | null }): Mutation & { itemId: string; assetId: string } {
     const itemId = uuid();
     const assetId = uuid();
     return {
       label: `新增「${input.name}」`, itemId, assetId,
       ops: [
-        create('item', itemId, { name: input.name, trackingType: 'Asset', baseUnit: '台', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: input.locationId, tags: input.tags, note: null }),
+        create('item', itemId, { name: input.name, trackingType: 'Asset', baseUnit: '台', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: input.locationId, tags: input.tags, note: null, icon: input.icon ?? null }),
         create('asset', assetId, { itemId, locationId: input.locationId, serialNumber: input.serialNumber, purchaseDate: input.purchaseDate, warrantyUntil: input.warrantyUntil, status: 'InUse' }),
       ],
     };
   },
   /** 類型建立後不可更改（不接受 trackingType） */
-  updateItem(item: ItemRow, fields: Partial<Pick<ItemRow, 'name' | 'baseUnit' | 'conversions' | 'safetyStock' | 'trackExpiry' | 'defaultLocationId' | 'tags' | 'note'>>, s?: SyncState): Mutation {
+  updateItem(item: ItemRow, fields: Partial<Pick<ItemRow, 'name' | 'baseUnit' | 'conversions' | 'safetyStock' | 'trackExpiry' | 'defaultLocationId' | 'tags' | 'note' | 'icon'>>, s?: SyncState): Mutation {
     const ops: OpDraft[] = [patch('item', item.id, fields)];
     // 調高安全存量後低於標準：自動加入採購清單
     if (s && fields.safetyStock !== undefined && item.trackingType === 'Consumable') {

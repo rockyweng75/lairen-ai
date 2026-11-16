@@ -10,6 +10,7 @@ import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { LocationPicker } from './LocationPicker';
 import { Icon } from '../components/Icon';
+import { ItemIconPicker } from './ItemIconPicker';
 
 type Kind = 'Consumable' | 'Asset';
 interface ConvDraft { unitName: string; factor: string }
@@ -35,6 +36,7 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
   const [photos, setPhotos] = useState<Partial<Record<DocumentType, PickedPhoto>>>({});
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const [icon, setIcon] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -51,6 +53,7 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
       setTrackExpiry(editing.trackExpiry);
       setLocationId(editing.defaultLocationId);
       setTags(editing.tags.join(' '));
+      setIcon(editing.icon ?? null);
     } else {
       setKind('Consumable');
       setName('');
@@ -61,6 +64,7 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
       setTrackExpiry(false);
       setLocationId(null);
       setTags('');
+      setIcon(null);
       setSerial('');
       setPurchaseDate('');
       setWarranty('');
@@ -92,7 +96,7 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
     if (editing) {
       mutate(
         mutations.updateItem(editing, {
-          name: name.trim(), tags: tagList, defaultLocationId: locationId,
+          name: name.trim(), tags: tagList, defaultLocationId: locationId, icon,
           ...(kind === 'Consumable' ? { baseUnit: baseUnit.trim(), conversions, safetyStock: safety ? Number(safety) : null, trackExpiry } : {}),
         }),
       );
@@ -101,12 +105,12 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
     }
     if (kind === 'Consumable') {
       const initial = qty ? { quantity: Number(qty), unit: units.includes(qtyUnit) ? qtyUnit : units[0], expiryDate: trackExpiry && expiry ? expiry : null, locationId } : undefined;
-      mutate(mutations.createConsumable({ name: name.trim(), baseUnit: baseUnit.trim(), conversions, safetyStock: safety ? Number(safety) : null, trackExpiry, defaultLocationId: locationId, tags: tagList, initial }));
+      mutate(mutations.createConsumable({ name: name.trim(), baseUnit: baseUnit.trim(), conversions, safetyStock: safety ? Number(safety) : null, trackExpiry, defaultLocationId: locationId, icon, tags: tagList, initial }));
       const base = initial ? toBase(initial.quantity, baseUnit.trim(), conversions, initial.unit) : 0;
       onSaved(initial ? `已新增「${name.trim()}」・庫存 ${base} ${baseUnit.trim()}${trackExpiry && !expiry ? '・效期待補' : ''}` : `已新增「${name.trim()}」`);
       return onClose();
     }
-    const m = mutations.createAsset({ name: name.trim(), tags: tagList, locationId, serialNumber: serial.trim() || null, purchaseDate: purchaseDate || null, warrantyUntil: warranty || null });
+    const m = mutations.createAsset({ name: name.trim(), tags: tagList, icon, locationId, serialNumber: serial.trim() || null, purchaseDate: purchaseDate || null, warrantyUntil: warranty || null });
     mutate(m);
     const picked = Object.entries(photos) as Array<[DocumentType, PickedPhoto]>;
     setBusy(true);
@@ -139,6 +143,7 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
         <SegmentedControl value={kind} onChange={setKind} options={[{ value: 'Consumable', label: '耗材' }, { value: 'Asset', label: '設備' }]} testID="item-kind" />
       )}
       <FormField label="名稱" value={name} onChangeText={setName} placeholder={kind === 'Asset' ? '例：客廳冷氣' : '例：衛生紙'} error={errors.name} testID="item-name" />
+      <ItemIconPicker name={name} tags={tagList} kind={editing?.trackingType ?? kind} value={icon} onChange={setIcon} />
 
       {kind === 'Consumable' ? (
         <>

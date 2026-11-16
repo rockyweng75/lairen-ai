@@ -12,6 +12,7 @@ import { getRow, liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { ItemIcon } from '../../components/ItemIcon';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/family' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -102,7 +103,7 @@ export default function Home() {
         <Section icon="warning" title="庫存差異" testID="home-stock-issues">
           <Text style={[t.type.caption, { color: t.c.muted }]}>家人在不同裝置同時用掉，合併後數量變成負的。請確認實際數量。</Text>
           {summary.stockIssues.map(({ item, batchId, shortage }) => (
-            <Row key={batchId} title={item.name} detail={`多扣了 ${shortage} ${item.baseUnit}`} badge={<Badge label="待盤點" tone="danger" />} action="補回" onPress={() => {
+            <Row key={batchId} item={item} title={item.name} detail={`多扣了 ${shortage} ${item.baseUnit}`} badge={<Badge label="待盤點" tone="danger" />} action="補回" onPress={() => {
               mutate(mutations.fixShortage(batchId, item, shortage));
               toast.show({ aboveNav: true, message: `已補回「${item.name}」${shortage} ${item.baseUnit}` });
             }} />
@@ -113,7 +114,7 @@ export default function Home() {
       {summary.low.length ? (
         <Section icon="lowStock" title={`庫存不足・${summary.low.length}`} testID="home-low">
           {summary.low.map((i) => (
-            <Row key={i.id} title={i.name} detail={`剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}・安全存量 ${i.safetyStock}`} badge={<Badge label="低庫存" tone="warning" />} onPress={() => router.push(`/item/${i.id}`)} />
+            <Row key={i.id} item={i} title={i.name} detail={`剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}・安全存量 ${i.safetyStock}`} badge={<Badge label="低庫存" tone="warning" />} onPress={() => router.push(`/item/${i.id}`)} />
           ))}
         </Section>
       ) : null}
@@ -123,6 +124,7 @@ export default function Home() {
           {summary.expiryMissing.map(({ batch, item }) => (
             <Row
               key={batch.id}
+              item={item}
               title={item.name}
               detail={`${formatQuantity(batch.remaining, item.baseUnit, item.conversions)}・入庫 ${batch.createdAt.slice(5, 10).replace('-', '/')}`}
               action="補效期"
@@ -139,7 +141,7 @@ export default function Home() {
       {summary.expiringSoon.length ? (
         <Section icon="expiry" title="即將到期（14 天內）" testID="home-expiring">
           {summary.expiringSoon.map(({ batch, item, days }) => (
-            <Row key={batch.id} title={item.name} detail={`${formatQuantity(batch.remaining, item.baseUnit, item.conversions)}・${formatDate(batch.expiryDate!)}`} badge={<Badge label={days < 0 ? `過期 ${-days} 天` : days === 0 ? '今天到期' : `${days} 天後`} tone={days <= 0 ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)} />
+            <Row key={batch.id} item={item} title={item.name} detail={`${formatQuantity(batch.remaining, item.baseUnit, item.conversions)}・${formatDate(batch.expiryDate!)}`} badge={<Badge label={days < 0 ? `過期 ${-days} 天` : days === 0 ? '今天到期' : `${days} 天後`} tone={days <= 0 ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)} />
           ))}
         </Section>
       ) : null}
@@ -147,7 +149,7 @@ export default function Home() {
       {summary.maintenanceDue.length ? (
         <Section icon="service" title="保養提醒">
           {summary.maintenanceDue.map((i) => (
-            <Row key={i.id} title={i.name} detail={`下次保養 ${formatDate(i.nextDueAt!)}`} badge={<Badge label="保養" tone="info" />} onPress={() => router.push(`/asset/${i.id}`)} />
+            <Row key={i.id} item={i} title={i.name} detail={`下次保養 ${formatDate(i.nextDueAt!)}`} badge={<Badge label="保養" tone="info" />} onPress={() => router.push(`/asset/${i.id}`)} />
           ))}
         </Section>
       ) : null}
@@ -155,7 +157,7 @@ export default function Home() {
       {summary.missingDocs.length ? (
         <Section icon="document" title="保固憑證待補">
           {summary.missingDocs.map((i) => (
-            <Row key={i.id} title={i.name} detail={`缺 ${i.missingDocs.map((d) => DOCUMENT_LABEL[d as DocumentType]).join('、')}`} badge={<Badge label={`缺 ${i.missingDocs.length} 項`} tone="pending" />} onPress={() => router.push(`/asset/${i.id}`)} />
+            <Row key={i.id} item={i} title={i.name} detail={`缺 ${i.missingDocs.map((d) => DOCUMENT_LABEL[d as DocumentType]).join('、')}`} badge={<Badge label={`缺 ${i.missingDocs.length} 項`} tone="pending" />} onPress={() => router.push(`/asset/${i.id}`)} />
           ))}
         </Section>
       ) : null}
@@ -179,10 +181,11 @@ export default function Home() {
   );
 }
 
-function Row({ title, detail, badge, action, onPress }: { title: string; detail: string; badge?: React.ReactNode; action?: string; onPress?: () => void }) {
+function Row({ title, detail, badge, action, onPress, item }: { title: string; detail: string; badge?: React.ReactNode; action?: string; onPress?: () => void; item?: Parameters<typeof ItemIcon>[0]['item'] }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ backgroundColor: t.c.surface, borderColor: t.c.border, borderWidth: 1, borderRadius: t.radius.lg, minHeight: t.size.row, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+      {item ? <ItemIcon item={item} size={32} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{title}</Text>
         <Text style={[t.type.caption, { color: t.c.muted }]}>{detail}</Text>

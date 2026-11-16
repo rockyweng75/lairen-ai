@@ -17,6 +17,7 @@ import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { ItemIcon } from '../../components/ItemIcon';
 
 const EVENT_CHOICES: AssetEventType[] = ['Maintenance', 'Repair', 'ConsumableReplace', 'Dispose', 'Sell'];
 
@@ -133,7 +134,8 @@ export default function AssetDetail() {
         />
 
         <View style={{ backgroundColor: t.c.infoTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[2] }}>
-          <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', alignItems: 'center' }}>
+            <ItemIcon item={item} size={40} />
             <Badge label={ASSET_STATUS_LABEL[asset.status]} tone={retired ? 'neutral' : 'ok'} />
             {ws === 'expiring' ? <Badge label={`保固剩 ${daysLeft} 天`} tone="warning" /> : ws === 'expired' ? <Badge label="保固已過期" tone="danger" /> : ws === 'active' ? <Badge label="保固中" tone="info" /> : null}
             {missing.length ? <Badge label={`憑證缺 ${missing.length} 項`} tone="pending" /> : null}

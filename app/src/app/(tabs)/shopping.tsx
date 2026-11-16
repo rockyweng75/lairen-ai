@@ -13,6 +13,7 @@ import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { ItemIcon } from '../../components/ItemIcon';
 
 /** 採購清單：勾選放進購物車 → 完成採購（只需確認數量，總額可留空）→ 一次入庫、劃清單、記帳，可整筆復原 */
 export default function Shopping() {
@@ -108,6 +109,7 @@ export default function Shopping() {
                 <View accessibilityRole="checkbox" accessibilityState={{ checked: !!r.checked }} style={{ width: 24, height: 24, borderRadius: t.radius.sm, borderWidth: 2, borderColor: r.checked ? t.accent : t.c.fieldBorder, backgroundColor: r.checked ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
                   {r.checked ? <Icon name="check" size={16} color={t.c.onAccent} strokeWidth={3} /> : null}
                 </View>
+                <ItemIcon item={r.item ?? { name: r.name, trackingType: 'Consumable' }} size={32} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{r.name}</Text>
                   <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>{r.note}</Text>

@@ -6,6 +6,7 @@ import { mutations } from '../data/mutations';
 import { itemViews } from '../data/inventory';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
+import { ItemIcon } from '../components/ItemIcon';
 
 /** 快速填數量：以 ＋／－ 填寫，儲存時建立入庫批次；安全存量預設為目前數量的一半 */
 export default function Quantities() {
@@ -41,7 +42,8 @@ export default function Quantities() {
       {error ? <Notice text={error} /> : null}
       {!items.length ? <EmptyState icon="done" text="沒有數量為 0 的物品，都填好了。" /> : null}
       {items.map((i) => (
-        <Card key={i.id} testID={`qty-${i.name}`} style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3] }}>
+        <Card key={i.id} testID={`qty-${i.name}`} style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3], gap: t.space[3] }}>
+          <ItemIcon item={i} size={32} />
           <View style={{ flex: 1 }}>
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{i.name}</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>以「{i.baseUnit}」計</Text>
