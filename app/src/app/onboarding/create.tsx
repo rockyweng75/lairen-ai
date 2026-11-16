@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Button, Chip, FormField, Notice, Screen } from '../../components';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 type Step = 'name' | 'modules' | 'spaces' | 'items';
 const STEP_NO: Record<Step, number> = { name: 1, modules: 2, spaces: 3, items: 4 };
@@ -154,7 +155,7 @@ export default function CreateHousehold() {
                 <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{m.name}</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>{m.required ? '核心功能，一定會開啟' : m.comingSoon ? '即將推出' : on ? '已選擇' : '點一下選擇'}</Text>
               </View>
-              <Text style={[t.type.bodyStrong, { color: on ? t.accent : t.c.muted }]}>{on ? '✓' : '＋'}</Text>
+              <Icon name={on ? 'check' : 'add'} size={20} color={on ? t.accent : t.c.muted} />
             </Pressable>
           );
         })}

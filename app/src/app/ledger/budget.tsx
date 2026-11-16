@@ -7,6 +7,7 @@ import { budgetsFor, categoryHistory, entryViews } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { Icon } from '../../components/Icon';
 
 const EXPENSE = LEDGER_CATEGORIES.filter((c) => c.type === 'Expense');
 
@@ -45,9 +46,9 @@ export default function LedgerBudget() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
         <ModuleHeader title="預算" />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>‹</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="budget-month">{month.slice(0, 4)} 年 {Number(month.slice(5))} 月・合計 {formatNtd(total)}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>›</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="forward" size={22} color={t.c.ink2} /></Pressable>
         </View>
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>
           <Button label="沿用上月" variant="outline" size="sm" onPress={copyPrev} testID="budget-copy" />

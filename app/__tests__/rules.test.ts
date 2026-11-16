@@ -37,4 +37,21 @@ describe('設計規則', () => {
     walk(path.join(__dirname, '..', 'src'));
     expect(hits).toEqual([]);
   });
+
+  it('圖示一律用線條圖示（Icon），不用 emoji 或符號字元當圖示', () => {
+    // 這些字元過去被拿來當圖示；說明文字裡的「按右下 ＋」與路徑分隔「›」不算
+    const glyph = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]|[✎🗑✓‹▾✕☑⚙▦◉▤✦☐◎◔○★⌂⌖☺]/u;
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of fs.readdirSync(dir)) {
+        const p = path.join(dir, f);
+        if (fs.statSync(p).isDirectory()) walk(p);
+        else fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+          if (!/^\s*(\/\/|\*|\/\*)/.test(line) && glyph.test(line)) hits.push(`${path.relative(path.join(__dirname, '..'), p)}:${i + 1}`);
+        });
+      }
+    };
+    walk(path.join(__dirname, '..', 'src'));
+    expect(hits).toEqual([]);
+  });
 });

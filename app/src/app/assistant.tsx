@@ -10,6 +10,7 @@ import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { STATUS_LABEL, useLocalAi } from '../features/useLocalAi';
 import { useTheme } from '../theme';
+import { Icon } from '../components/Icon';
 
 const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '冷氣清洗好了，花了 1800'];
 const MAX = 200;
@@ -100,7 +101,7 @@ export default function Assistant() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: t.space[4] }}>
-          <BackHeader title="助手" actions={[{ icon: '⚙', label: '助手設定', onPress: () => setSettings(true) }]} />
+          <BackHeader title="助手" actions={[{ icon: 'settings', label: '助手設定', onPress: () => setSettings(true) }]} />
           <Pressable accessibilityRole="button" onPress={() => setSettings(true)} testID="ai-engine" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill, backgroundColor: engineOk && mode === 'auto' ? t.c.inventoryTint : t.c.surfaceSubtle, marginBottom: t.space[2] }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: engineOk && mode === 'auto' ? t.c.inventory : t.c.muted }} />
             <Text style={[t.type.caption, { color: t.c.ink2 }]}>{engineOk && mode === 'auto' ? '本機 Gemini' : `內建規則${ai.status !== 'missing' && mode === 'auto' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}`}・資料不離開手機</Text>
@@ -119,7 +120,7 @@ export default function Assistant() {
             <View key={m.id} style={{ alignItems: m.role === 'user' ? 'flex-end' : 'stretch', gap: 6 }} testID={`ai-msg-${m.role}`}>
               <View style={{ maxWidth: m.role === 'user' ? '85%' : '100%', alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', backgroundColor: m.role === 'user' ? t.c.inventory : t.c.surface, borderRadius: t.radius.lg, paddingHorizontal: 14, paddingVertical: 10, borderWidth: m.role === 'user' ? 0 : 1, borderColor: t.c.border }}>
                 <Text style={[t.type.body, { color: m.role === 'user' ? t.c.onAccent : t.c.ink }]}>{m.text}</Text>
-                {m.link ? <Pressable accessibilityRole="link" onPress={() => router.push(m.link!.href as never)}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700', marginTop: 4 }]}>{m.link.label} ›</Text></Pressable> : null}
+                {m.link ? <Pressable accessibilityRole="link" onPress={() => router.push(m.link!.href as never)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{m.link.label}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
               </View>
               {m.card ? (
                 <ConfirmCard
@@ -150,7 +151,7 @@ export default function Assistant() {
         </ScrollView>
         <View style={{ flexDirection: 'row', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.c.border, backgroundColor: t.c.surface }}>
           <TextInput value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
-          <Button label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
+          <Button icon="send" label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
         </View>
       </KeyboardAvoidingView>
 

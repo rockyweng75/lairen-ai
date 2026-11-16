@@ -84,7 +84,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   // ── 車輛 ──
   await A.goto('http://localhost:8081/vehicle');
   await A.getByTestId('vehicle-empty').waitFor();
-  await A.getByText('＋ 新增車輛').click();
+  await A.getByText('新增車輛').click();
   await A.getByTestId('vehicle-name').fill('家裡的車');
   await A.getByTestId('vehicle-odometer').fill('50000');
   await A.getByTestId('vehicle-save').click();

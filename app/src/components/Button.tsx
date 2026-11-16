@@ -1,11 +1,14 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useTheme } from '../theme';
+import { Icon, type IconName } from './Icon';
 
 export type ButtonVariant = 'primary' | 'outline' | 'secondary' | 'danger' | 'danger-outline';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 
 export interface ButtonProps {
   label: string;
+  /** 文字前的圖示 */
+  icon?: IconName;
   onPress?: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -20,7 +23,7 @@ export interface ButtonProps {
 const HEIGHT: Record<ButtonSize, number> = { lg: 52, md: 48, sm: 40 };
 
 /** 設計系統 Button：文字用動詞；一個畫面只有一個 primary；disabled 透明度 45% */
-export function Button({ label, onPress, variant = 'primary', size = 'lg', disabled, loading, block, style, testID }: ButtonProps) {
+export function Button({ label, icon, onPress, variant = 'primary', size = 'lg', disabled, loading, block, style, testID }: ButtonProps) {
   const t = useTheme();
   const palette = {
     primary: { bg: t.accent, fg: t.c.onAccent, border: t.accent },
@@ -56,7 +59,10 @@ export function Button({ label, onPress, variant = 'primary', size = 'lg', disab
       {loading ? (
         <ActivityIndicator color={palette.fg} />
       ) : (
-        <Text style={[size === 'sm' ? t.type.control : t.type.bodyStrong, { color: palette.fg, fontWeight: '700' }]}>{label}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          {icon ? <Icon name={icon} size={size === 'sm' ? 16 : 20} color={palette.fg} /> : null}
+          <Text style={[size === 'sm' ? t.type.control : t.type.bodyStrong, { color: palette.fg, fontWeight: '700' }]}>{label}</Text>
+        </View>
       )}
     </Pressable>
   );

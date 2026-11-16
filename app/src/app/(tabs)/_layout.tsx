@@ -3,13 +3,14 @@ import { AssistantTab } from '../../components/ModuleTabBar';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
+import { Icon, type IconName } from '../../components/Icon';
 
-const TABS: Record<string, { label: string; icon: string }> = {
-  home: { label: '首頁', icon: '⌂' },
-  items: { label: '物品', icon: '▦' },
-  shopping: { label: '採購', icon: '🛒' },
-  locations: { label: '位置', icon: '⌖' },
-  family: { label: '家庭', icon: '☺' },
+const TABS: Record<string, { label: string; icon: IconName }> = {
+  home: { label: '首頁', icon: 'home' },
+  items: { label: '物品', icon: 'items' },
+  shopping: { label: '採購', icon: 'shopping' },
+  locations: { label: '位置', icon: 'locations' },
+  family: { label: '家庭', icon: 'family' },
 };
 
 /** 居家倉管底部選單；最後一格是共用的「助手」 */
@@ -24,7 +25,7 @@ export default function TabsLayout() {
       tabBar={({ state, navigateToTab }) => (
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', height: t.size.nav - 8 + Math.max(8, insets.bottom), paddingBottom: Math.max(8, insets.bottom), backgroundColor: t.c.surface, borderTopWidth: 1, borderTopColor: t.c.border }}>
           {state.routes.map((r, i) => {
-            const meta = TABS[r.name] ?? { label: r.name, icon: '•' };
+            const meta = TABS[r.name] ?? { label: r.name, icon: 'more' as IconName };
             const on = state.index === i;
             return (
               <Pressable
@@ -36,7 +37,7 @@ export default function TabsLayout() {
                 onPress={() => !on && navigateToTab(r.key)}
                 style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
               >
-                <Text style={{ fontSize: 22, lineHeight: 26, color: on ? t.accent : t.c.muted }}>{meta.icon}</Text>
+                <Icon name={meta.icon} size={22} color={on ? t.accent : t.c.muted} />
                 <Text style={[t.type.micro, { color: on ? t.accent : t.c.muted, fontWeight: on ? '700' : '500' }]}>{meta.label}</Text>
               </Pressable>
             );

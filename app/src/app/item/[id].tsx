@@ -41,7 +41,7 @@ export default function ItemDetail() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4] }}>
         <BackHeader title="物品" />
-        <EmptyState text="找不到這個物品，可能已被刪除。" actionLabel="回到物品清單" onAction={() => router.replace('/items')} />
+        <EmptyState text="找不到這個物品，可能已被刪除。" actionLabel="回到物品清單" actionIcon="back" onAction={() => router.replace('/items')} />
       </SafeAreaView>
     );
   }
@@ -78,7 +78,7 @@ export default function ItemDetail() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: 40 }}>
-        <BackHeader title={item.name} actions={[{ icon: '✎', label: '編輯', onPress: () => setEdit(true) }]} />
+        <BackHeader title={item.name} actions={[{ icon: 'edit', label: '編輯', onPress: () => setEdit(true) }]} />
 
         <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
@@ -105,7 +105,7 @@ export default function ItemDetail() {
         </View>
 
         <Section title={`批次・${batches.length}`} right={<Text style={[t.type.caption, { color: t.c.muted }]}>用掉時先扣最早到期</Text>}>
-          {!batches.length ? <EmptyState text="目前沒有庫存。入庫後會依批次記錄效期與位置。" /> : null}
+          {!batches.length ? <EmptyState icon="box" text="目前沒有庫存。入庫後會依批次記錄效期與位置。" /> : null}
           {batches.map((b, idx) => (
             <Pressable key={b.id} accessibilityRole="button" onPress={() => item.trackExpiry && setBatchEdit({ id: b.id, expiry: b.expiryDate ?? '' })} testID={`batch-${idx}`}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3] }}>
@@ -121,7 +121,7 @@ export default function ItemDetail() {
         </Section>
 
         <Section title="異動紀錄">
-          {!txs.length ? <EmptyState text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}
+          {!txs.length ? <EmptyState icon="repeat" text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}
           {txs.slice(0, 30).map((x) => {
             const canUndo = x.createdBy === me?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
             return (

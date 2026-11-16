@@ -15,6 +15,7 @@ import { findAlias, findBarcode, findInvoice } from '../data/scan';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { useTheme } from '../theme';
+import { Icon } from '../components/Icon';
 
 type Action = 'In' | 'Use' | 'Shop';
 interface Line { name: string; quantity: number; unitPrice: number; itemId: string | null; unit: string; perUnit: number; remember: boolean; auto: boolean }
@@ -205,7 +206,7 @@ export default function Scan() {
                   </Pressable>
                   {item && !l.auto ? (
                     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: l.remember }} onPress={() => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, remember: !x.remember } : x)))} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                      <Text style={[t.type.control, { color: l.remember ? t.accent : t.c.muted }]}>{l.remember ? '☑' : '☐'} 記住這個對應</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={l.remember ? 'checked' : 'unchecked'} size={18} color={l.remember ? t.accent : t.c.muted} /><Text style={[t.type.control, { color: l.remember ? t.accent : t.c.muted }]}>記住這個對應</Text></View>
                     </Pressable>
                   ) : null}
                 </Card>

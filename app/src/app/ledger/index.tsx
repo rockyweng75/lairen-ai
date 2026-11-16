@@ -7,6 +7,8 @@ import { budgetsFor, entryViews, monthSummary, type EntryFields, type EntryView 
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { LEDGER_ICON, PAY_ICON } from '../../features/icons';
+import { Icon, IconTile } from '../../components/Icon';
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split('-').map(Number);
@@ -67,9 +69,9 @@ export default function LedgerOverview() {
         <ModuleHeader title="家計簿" testID="ledger-switch" />
         <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'shared', label: '家庭共用' }, { value: 'personal', label: '我的個人帳' }]} testID="ledger-scope" />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>‹</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="ledger-month">{monthLabel(month)}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Text style={[t.type.sheetTitle, { color: t.c.ink2 }]}>›</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="forward" size={22} color={t.c.ink2} /></Pressable>
         </View>
 
         <View style={{ backgroundColor: t.c.ledgerHero, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }} testID="ledger-hero">
@@ -84,13 +86,13 @@ export default function LedgerOverview() {
         {summary.pending.length ? (
           <Pressable accessibilityRole="button" onPress={() => openEdit(summary.pending[0])} testID="ledger-pending" style={{ backgroundColor: t.c.ledgerTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[t.type.control, { color: t.c.ledgerStrong, flex: 1 }]}>{summary.pending.length} 筆金額待補，不計入合計</Text>
-            <Text style={[t.type.control, { color: t.accent }]}>補上 ›</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={[t.type.control, { color: t.accent }]}>補上</Text><Icon name="forward" size={16} color={t.accent} /></View>
           </Pressable>
         ) : null}
 
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>分類與預算</Text>
-          {!catRows.length ? <EmptyState text="這個月還沒有支出。" /> : null}
+          {!catRows.length ? <EmptyState icon="budget" text="這個月還沒有支出。" /> : null}
           {catRows.map((c) => {
             const budget = budgets[c.key];
             const st = budgetState(c.amount, budget);
@@ -115,19 +117,17 @@ export default function LedgerOverview() {
 
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>明細・{list.length}</Text>
-          {list.length ? <SwipeHint /> : <EmptyState text={scope === 'personal' ? '沒有個人帳。個人帳只有你看得到，家人的裝置上解不開。' : '沒有紀錄，按右下 ＋ 記一筆。完成採購也會自動記帳。'} />}
+          {list.length ? <SwipeHint /> : <EmptyState icon="wallet" text={scope === 'personal' ? '沒有個人帳。個人帳只有你看得到，家人的裝置上解不開。' : '沒有紀錄，按右下 ＋ 記一筆。完成採購也會自動記帳。'} />}
           <SwipeGroup>
             {list.map((e) => {
               const c = ledgerCategory(e.category, e.type);
               return (
-                <SwipeRow key={e.id} id={e.id} testID={`entry-${e.note || c.name}`} onPress={() => openEdit(e)} actions={[{ label: '編輯', icon: '✎', onPress: () => openEdit(e) }, { label: '刪除', icon: '🗑', onPress: () => remove(e) }]}>
+                <SwipeRow key={e.id} id={e.id} testID={`entry-${e.note || c.name}`} onPress={() => openEdit(e)} actions={[{ label: '編輯', icon: 'edit', onPress: () => openEdit(e) }, { label: '刪除', icon: 'delete', onPress: () => remove(e) }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-                    <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.pill, backgroundColor: t.c[c.tint as keyof typeof t.c] as string }}>
-                      <Text style={[t.type.micro, { color: t.c[c.color as keyof typeof t.c] as string }]}>{c.name}</Text>
-                    </View>
+                    <IconTile name={LEDGER_ICON[e.category] ?? 'other'} tint={t.c[c.tint as keyof typeof t.c] as string} color={t.c[c.color as keyof typeof t.c] as string} />
                     <View style={{ flex: 1 }}>
                       <Text style={[t.type.body, { color: t.c.ink }]} numberOfLines={1}>{e.note || c.name}</Text>
-                      <Text style={[t.type.caption, { color: t.c.muted }]}>{e.date.slice(5).replace('-', '/')}・{paymentName(e.paymentMethod)}{e.source === 'Purchase' ? '・採購' : ''}</Text>
+                      <Text style={[t.type.caption, { color: t.c.muted }]}>{e.note ? `${c.name}・` : ''}{e.date.slice(5).replace('-', '/')}・{paymentName(e.paymentMethod)}{e.source === 'Purchase' ? '・採購' : ''}</Text>
                     </View>
                     <Text style={[t.type.bodyStrong, { color: e.amount == null ? t.c.ledgerStrong : e.type === 'Income' ? t.c.inventory : t.c.ink }]}>
                       {e.amount == null ? '待補' : `${e.type === 'Income' ? '+' : '-'}${formatNtd(e.amount)}`}
@@ -147,12 +147,12 @@ export default function LedgerOverview() {
             <SegmentedControl value={form.type} onChange={(v) => setForm({ ...form, type: v, category: v === 'Income' ? 'salary' : 'dining' })} options={[{ value: 'Expense', label: '支出' }, { value: 'Income', label: '收入' }]} testID="entry-type" />
             <FormField label="金額" value={form.amount} onChangeText={(v) => setForm({ ...form, amount: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="NT$" error={formError} testID="entry-amount" />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }} accessibilityRole="radiogroup">
-              {cats.map((c) => <Chip key={c.key} role="radio" label={c.name} selected={form.category === c.key} onPress={() => setForm({ ...form, category: c.key })} testID={`entry-cat-${c.key}`} />)}
+              {cats.map((c) => <Chip key={c.key} role="radio" icon={LEDGER_ICON[c.key]} label={c.name} selected={form.category === c.key} onPress={() => setForm({ ...form, category: c.key })} testID={`entry-cat-${c.key}`} />)}
             </View>
             <FormField label="說明" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} placeholder="例：家庭晚餐" testID="entry-note" />
             <DateField label="日期" value={form.date} onChange={(v) => setForm({ ...form, date: v })} quick={false} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-              {PAYMENT_METHODS.map((p) => <Chip key={p.key} role="radio" label={p.name} selected={form.pay === p.key} onPress={() => setForm({ ...form, pay: p.key })} />)}
+              {PAYMENT_METHODS.map((p) => <Chip key={p.key} role="radio" icon={PAY_ICON[p.key]} label={p.name} selected={form.pay === p.key} onPress={() => setForm({ ...form, pay: p.key })} />)}
             </View>
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               <Chip role="radio" label="家庭共用" selected={!form.personal} onPress={() => setForm({ ...form, personal: false })} />

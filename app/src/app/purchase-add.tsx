@@ -9,6 +9,7 @@ import { shoppingViews } from '../data/ledger';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
+import { Icon } from '../components/Icon';
 
 interface Line { key: number; itemId: string | null; name: string; qty: string; unit: string; amount: string; reason: string | null; expiry: string; shoppingId: string | null }
 
@@ -130,7 +131,7 @@ export default function PurchaseAdd() {
       {formError ? <Notice text={formError} /> : null}
       <PurchaseMetaEditor value={meta} onChange={setMeta} collapsible={false} />
       <Text style={[t.type.label, { color: t.c.ink2 }]}>品項・{lines.length}</Text>
-      {!lines.length ? <EmptyState text="尚未加入品項。可以加入要入庫的物品，或只記帳的東西（例：零食）。" /> : null}
+      {!lines.length ? <EmptyState icon="receipt" text="尚未加入品項。可以加入要入庫的物品，或只記帳的東西（例：零食）。" /> : null}
       {lines.map((l) => {
         const item = l.itemId ? byId.get(l.itemId) : undefined;
         const units = item ? [item.baseUnit, ...item.conversions.map((c) => c.unitName)] : [];
@@ -141,7 +142,7 @@ export default function PurchaseAdd() {
               <Badge label={item ? '入庫' : '只記帳'} tone={item ? 'ok' : 'neutral'} />
               {l.shoppingId ? <Badge label="清單內" tone="info" /> : <Badge label="非計畫" tone="pending" />}
               <Pressable accessibilityRole="button" accessibilityLabel={`移除 ${l.name}`} hitSlop={8} onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                <Text style={[t.type.bodyStrong, { color: t.c.muted }]}>✕</Text>
+                <Icon name="close" size={20} color={t.c.muted} />
               </Pressable>
             </View>
             {!item ? <FormField label="名稱" value={l.name} onChangeText={(v) => set(l.key, { name: v })} testID={`line-name-${l.key}`} /> : null}
@@ -173,7 +174,7 @@ export default function PurchaseAdd() {
           </Card>
         );
       })}
-      <Button label="＋ 加入品項" variant="outline" onPress={() => setPicker(true)} testID="add-line" />
+      <Button icon="add" label="加入品項" variant="outline" onPress={() => setPicker(true)} testID="add-line" />
       {total ? <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'right' }]}>合計 {formatNtd(total)}</Text> : null}
 
       <BottomSheet visible={picker} onClose={() => setPicker(false)} title="加入品項" testID="line-picker">

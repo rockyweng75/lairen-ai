@@ -6,7 +6,6 @@ export type RecordType = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Tax' | 'Ins
 
 export const VEHICLE_KIND_LABEL: Record<VehicleKind, string> = { Gasoline: '汽油', EV: '電動', Hybrid: '油電' };
 export const RECORD_LABEL: Record<RecordType, string> = { Fuel: '加油', Charge: '充電', Service: '保養', Repair: '維修', Tax: '稅費', Insurance: '保險', Parking: '停車' };
-export const RECORD_ICON: Record<RecordType, string> = { Fuel: '⛽', Charge: '🔌', Service: '🔧', Repair: '🛠', Tax: '🧾', Insurance: '🛡', Parking: '🅿' };
 /** 必填里程的紀錄類型 */
 export const NEEDS_ODOMETER: readonly RecordType[] = ['Fuel', 'Charge', 'Service', 'Repair'];
 /** 花費組成分組 */

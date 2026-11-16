@@ -5,6 +5,8 @@ import { BackHeader, Badge, Screen } from '../components';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { useTheme } from '../theme';
+import { MODULE_ICON } from '../features/icons';
+import { IconTile } from '../components/Icon';
 
 const ROUTE: Record<string, string> = { inventory: '/home', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle' };
 const ACCENT: Record<string, 'inventory' | 'ledger' | 'plans' | 'vehicle'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle' };
@@ -31,7 +33,7 @@ export default function Modules() {
             testID={`module-open-${m.key}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: t.radius.xl, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border, opacity: ready ? 1 : 0.6 }}
           >
-            <View style={{ width: 12, height: 40, borderRadius: t.radius.pill, backgroundColor: accent }} />
+            <IconTile name={MODULE_ICON[m.key]} tint={t.c[`${ACCENT[m.key] ?? 'inventory'}Tint` as keyof typeof t.c] as string} color={accent} size={40} />
             <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{m.name}</Text>
             {ready ? <Text style={[t.type.control, { color: accent }]}>開啟</Text> : <Badge label="即將推出" />}
           </Pressable>

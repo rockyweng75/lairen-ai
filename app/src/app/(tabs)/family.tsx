@@ -67,7 +67,7 @@ export default function Family() {
       {error ? <Notice text={error} /> : null}
 
       <Section title={`家庭成員・${members.length} 人`}>
-        {isAdmin && members.length > 1 ? <SwipeHint text="← 向左滑可變更角色或移除" /> : null}
+        {isAdmin && members.length > 1 ? <SwipeHint text="向左滑可變更角色或移除" /> : null}
         <SwipeGroup>
           {members.map((m) => {
             const mine = m.id === me?.id;
@@ -90,7 +90,7 @@ export default function Family() {
               );
             }
             return (
-              <SwipeRow key={m.id} id={m.id} testID={`member-${m.displayName}`} actions={[{ label: m.role === 'Admin' ? '設為成員' : '設為管理者', icon: '★', onPress: () => changeRole(m) }, { label: '移除', icon: '✕', onPress: () => (secret?.sync ? setConfirmRemove(m) : remove(m)) }]}>
+              <SwipeRow key={m.id} id={m.id} testID={`member-${m.displayName}`} actions={[{ label: m.role === 'Admin' ? '設為成員' : '設為管理者', icon: 'admin', onPress: () => changeRole(m) }, { label: '移除', icon: 'close', onPress: () => (secret?.sync ? setConfirmRemove(m) : remove(m)) }]}>
                 {body}
               </SwipeRow>
             );
@@ -124,10 +124,10 @@ export default function Family() {
         ) : (
           <>
             <Text style={[t.type.caption, { color: t.c.muted }]}>資料會用家庭金鑰加密後再傳出去，保管的地方看不到內容。</Text>
-            <Button label="家裡的伺服器（自架）" variant="outline" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
-            <Button label="Google 雲端硬碟（共用資料夾）" variant="outline" onPress={() => setDriveOpen(true)} testID="setup-drive" />
+            <Button icon="server" label="家裡的伺服器（自架）" variant="outline" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
+            <Button icon="cloud" label="Google 雲端硬碟（共用資料夾）" variant="outline" onPress={() => setDriveOpen(true)} testID="setup-drive" />
             <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-              <Chip label="同一個 Wi-Fi（即將推出）" />
+              <Chip icon="wifi" label="同一個 Wi-Fi（即將推出）" />
             </View>
           </>
         )}

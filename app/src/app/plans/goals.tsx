@@ -47,14 +47,14 @@ export default function PlanGoals() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
         <ModuleHeader title="儲蓄目標" />
         {unassigned > 0 ? <Notice tone="info" text={`未分配 ${formatNtd(unassigned)}：來自已刪除的目標`} /> : null}
-        {!goals.length ? <EmptyState text="還沒有目標。例如：明年暑假旅行 NT$ 60,000，每月會算出需要存多少。" actionLabel="＋ 新增目標" onAction={() => setForm({ editing: null, name: '', amount: '', date: addDays(today, 180), color: 'plans' })} /> : null}
+        {!goals.length ? <EmptyState icon="goal" text="還沒有目標。例如：明年暑假旅行 NT$ 60,000，每月會算出需要存多少。" actionLabel="新增目標" onAction={() => setForm({ editing: null, name: '', amount: '', date: addDays(today, 180), color: 'plans' })} /> : null}
         <SwipeGroup>
           {goals.map((g) => {
             const color = t.c[g.color as keyof typeof t.c] as string ?? t.accent;
             return (
               <SwipeRow key={g.id} id={g.id} testID={`goal-${g.name}`} onPress={() => { setAmount(g.status.monthly ? String(g.status.monthly) : ''); setError(undefined); setDepositFor(g); setDepositOpen(true); }} actions={[
-                { label: '編輯', icon: '✎', onPress: () => setForm({ editing: g, name: g.name, amount: String(g.targetAmount), date: g.targetDate, color: g.color }) },
-                { label: '刪除', icon: '🗑', onPress: () => { mutate(mutations.deleteGoal(g.id)); toast.show({ message: `已刪除「${g.name}」，已存金額轉為未分配`, onUndo: async () => mutate(mutations.restoreGoal(g.id)) }); } },
+                { label: '編輯', icon: 'edit', onPress: () => setForm({ editing: g, name: g.name, amount: String(g.targetAmount), date: g.targetDate, color: g.color }) },
+                { label: '刪除', icon: 'delete', onPress: () => { mutate(mutations.deleteGoal(g.id)); toast.show({ message: `已刪除「${g.name}」，已存金額轉為未分配`, onUndo: async () => mutate(mutations.restoreGoal(g.id)) }); } },
               ]}>
                 <View style={{ gap: t.space[2], paddingVertical: t.space[1] }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>

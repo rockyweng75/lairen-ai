@@ -1,8 +1,9 @@
 import { Pressable, Text } from 'react-native';
 import { useTheme } from '../theme';
+import { Icon, type IconName } from './Icon';
 
 /** 浮動新增按鈕：右下、底部選單上方 20px */
-export function Fab({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+export function Fab({ label, icon = 'add', onPress, testID }: { label: string; icon?: IconName; onPress: () => void; testID?: string }) {
   const t = useTheme();
   return (
     <Pressable
@@ -18,7 +19,7 @@ export function Fab({ label, onPress, testID }: { label: string; onPress: () => 
         t.shadow.fab,
       ]}
     >
-      <Text style={{ color: t.c.onAccent, fontSize: 24, lineHeight: 26 }}>＋</Text>
+      <Icon name={icon} size={24} color={t.c.onAccent} />
     </Pressable>
   );
 }
