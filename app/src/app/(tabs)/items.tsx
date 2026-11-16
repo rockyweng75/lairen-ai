@@ -1,7 +1,7 @@
 import { formatQuantity, locationPath, todayTaipei, ASSET_STATUS_LABEL } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
 import { Badge, ConfirmDialog, EmptyState, Fab, FormField, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
@@ -11,6 +11,9 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { ItemIcon } from '../../components/ItemIcon';
+import { usageText } from '@home/shared';
+import { usageViews } from '../../data/usage';
+import { UsedUpSheet } from '../../features/UsedUpSheet';
 
 type Filter = 'Consumable' | 'Asset';
 
@@ -24,6 +27,7 @@ export default function Items() {
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<{ open: boolean; editing: ItemView | null }>({ open: false, editing: null });
   const [confirm, setConfirm] = useState<ItemView | null>(null);
+  const [usedUp, setUsedUp] = useState<ItemView | null>(null);
 
   useEffect(() => {
     if (params.add) setSheet({ open: true, editing: null });
@@ -34,6 +38,7 @@ export default function Items() {
   const term = q.trim().toLowerCase().replace(/^#/, '');
   const list = all.filter((i) => i.trackingType === filter && (!term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term))));
   const today = todayTaipei();
+  const usage = useMemo(() => new Map(usageViews(sync, today).map((u) => [u.item.id, u.usage])), [sync, today]);
 
   const removeConsumable = (i: ItemView) => {
     mutate(mutations.deleteItem(i));
@@ -81,11 +86,22 @@ export default function Items() {
                   <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>
                     {[locationPath(nodes, i.asset?.locationId ?? i.defaultLocationId), ...i.tags.map((g) => `#${g}`)].filter(Boolean).join('・') || '未指定位置'}
                   </Text>
+                  {i.trackingType === 'Consumable' && usage.get(i.id) && usage.get(i.id)!.state !== 'unknown' && usage.get(i.id)!.reports > 0 ? (
+                    <Text style={[t.type.caption, { color: usage.get(i.id)!.state === 'ok' ? t.c.ink2 : usage.get(i.id)!.state === 'soon' ? t.c.warning : t.c.danger }]} numberOfLines={1} testID={`usage-${i.name}`}>
+                      {usageText(usage.get(i.id)!, i.baseUnit).replace(/^剩 [^・]+・/, '')}
+                    </Text>
+                  ) : null}
                 </View>
                 {i.trackingType === 'Consumable' ? (
                   <View style={{ alignItems: 'flex-end', gap: 2 }}>
                     <Text style={[t.type.bodyStrong, { color: i.low ? t.c.warning : t.c.ink }]}>{formatQuantity(i.stock, i.baseUnit, i.conversions)}</Text>
-                    {i.low ? <Badge label="低庫存" tone="warning" /> : null}
+                    {i.low ? <Badge label="低庫存" tone="warning" /> : usage.get(i.id)?.state === 'soon' ? <Badge label="快用完" tone="warning" /> : null}
+                    {i.stock > 0 ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`${i.name}用完了`} onPress={() => setUsedUp(i)} hitSlop={6} testID={`usedup-open-${i.name}`}
+                        style={{ borderWidth: 1, borderColor: t.c.fieldBorder, borderRadius: t.radius.sm, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text style={[t.type.caption, { color: t.c.ink2 }]}>用完了</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 ) : (
                   <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -125,6 +141,7 @@ export default function Items() {
         }}
         onCancel={() => setConfirm(null)}
       />
+      <UsedUpSheet item={usedUp} onClose={() => setUsedUp(null)} onDone={(message, undo) => toast.show({ aboveNav: true, message, onUndo: async () => undo() })} />
     </SafeAreaView>
   );
 }

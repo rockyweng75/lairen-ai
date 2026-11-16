@@ -1,4 +1,4 @@
-import { formatQuantity, locationPath, toBase } from '@home/shared';
+import { formatQuantity, locationPath, todayTaipei, toBase, usageText } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,6 +13,9 @@ import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { ItemIcon } from '../../components/ItemIcon';
+import { Icon } from '../../components/Icon';
+import { UsedUpSheet } from '../../features/UsedUpSheet';
+import { usageOf } from '../../data/usage';
 
 type TxKind = 'Use' | 'In' | 'Discard' | 'Adjust';
 const KIND_LABEL: Record<TxKind, string> = { Use: '用掉', In: '入庫', Discard: '丟棄', Adjust: '盤點調整' };
@@ -37,6 +40,7 @@ export default function ItemDetail() {
   const [error, setError] = useState<string>();
   const [batchEdit, setBatchEdit] = useState<{ id: string; expiry: string } | null>(null);
   const [edit, setEdit] = useState(false);
+  const [usedUp, setUsedUp] = useState(false);
 
   if (!item || item.trackingType !== 'Consumable') {
     return (
@@ -47,6 +51,7 @@ export default function ItemDetail() {
     );
   }
   const batches = batchViews(sync, item.id);
+  const usage = usageOf(sync, item, todayTaipei());
   const txs = transactionsOf(sync, item.id);
   const units = [item.baseUnit, ...item.conversions.map((c) => c.unitName)];
   const shownUnit = unit && units.includes(unit) ? unit : item.baseUnit;
@@ -96,11 +101,20 @@ export default function ItemDetail() {
             {item.safetyStock != null ? `安全存量 ${item.safetyStock} ${item.baseUnit}・` : ''}
             {locationPath(nodes, item.defaultLocationId) || '未指定位置'}
           </Text>
+          {usage.state !== 'out' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+              <Icon name="expiry" size={16} color={usage.state === 'soon' ? t.c.warning : t.c.ink2} />
+              <Text style={[t.type.caption, { color: usage.state === 'soon' ? t.c.warning : t.c.ink2, flex: 1 }]} testID="usage-text">
+                {usage.state === 'unknown' ? `用完時補登一下，再 ${usage.need} 次就能推估什麼時候用完` : usageText(usage, item.baseUnit).replace(/^剩 [^・]+・/, '')}
+              </Text>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-            <Button label="用掉" onPress={() => open('Use')} style={{ flex: 1 }} testID="tx-use" />
+            {item.stock > 0 ? <Button label="用完了" onPress={() => setUsedUp(true)} style={{ flex: 1 }} testID="usedup-open" /> : null}
             <Button label="入庫" variant="outline" onPress={() => open('In')} style={{ flex: 1 }} testID="tx-in" />
           </View>
-          <View style={{ flexDirection: 'row', gap: t.space[4] }}>
+          <View style={{ flexDirection: 'row', gap: t.space[4], flexWrap: 'wrap' }}>
+            <Pressable accessibilityRole="button" onPress={() => open('Use')} hitSlop={8} testID="tx-use"><Text style={[t.type.control, { color: t.c.ink2 }]}>用掉指定數量</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => open('Discard')} hitSlop={8}><Text style={[t.type.control, { color: t.c.ink2 }]}>丟棄過期品</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => open('Adjust')} hitSlop={8} testID="tx-adjust"><Text style={[t.type.control, { color: t.c.ink2 }]}>盤點調整</Text></Pressable>
           </View>
@@ -181,6 +195,7 @@ export default function ItemDetail() {
       </BottomSheet>
 
       <ItemSheet visible={edit} editing={item} onClose={() => setEdit(false)} onSaved={(m) => toast.show({ message: m })} />
+      <UsedUpSheet item={usedUp ? item : null} onClose={() => setUsedUp(false)} onDone={(message, undo) => toast.show({ message, onUndo: async () => undo() })} />
     </SafeAreaView>
   );
 }

@@ -32,3 +32,11 @@ describe('AI 意圖', () => {
     expect(ruleParse('11/10 在屈臣氏買牙膏 2 條 158 元', { today: '2026-11-13' })).toMatchObject({ intent: 'purchase', item: '牙膏', quantity: 2, unit: '條', amount: 158, store: '屈臣氏', date: '2026-11-10' });
   });
 });
+
+describe('用完補登', () => {
+  it('「X 用完了」：全部用完、物品在前、相對日期', () => {
+    expect(ruleParse('洗衣精上週用完了', { today: '2026-11-14' })).toMatchObject({ intent: 'consume', item: '洗衣精', allUsed: true, date: '2026-11-07' });
+    expect(ruleParse('衛生紙用完一包', { today: '2026-11-14' })).toMatchObject({ intent: 'consume', item: '衛生紙', quantity: 1, unit: '包' });
+    expect(ruleParse('牙膏昨天用完', { today: '2026-11-14', items: ['牙膏'] })).toMatchObject({ intent: 'consume', item: '牙膏', allUsed: true, date: '2026-11-13' });
+  });
+});

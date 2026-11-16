@@ -1,6 +1,6 @@
 import { todayTaipei, type NotifyView } from '@home/shared';
-import { getRow, type SyncState } from '../data/sync';
-import { remainingByBatch, type AssetRow, type ItemRow, type ScheduleRow } from '../data/inventory';
+import { getRow, liveRows, type SyncState } from '../data/sync';
+import { remainingByBatch, type AssetRow, type ItemRow, type ScheduleRow, type TxRow } from '../data/inventory';
 import { mutations, type Mutation } from '../data/mutations';
 
 export interface ActionResult { message: string; undo?: Mutation; done: boolean }
@@ -37,6 +37,14 @@ export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | 
     case 'completeTodo': {
       mutate(mutations.completeTodo(n.ref.eventId, n.ref.date, memberId));
       return { message: `已完成「${n.title}」`, undo: mutations.uncompleteTodo(n.ref.eventId, n.ref.date), done: true };
+    }
+    case 'addShopping': {
+      const item = getRow<ItemRow>(s, 'item', n.ref.itemId);
+      if (!item) return '找不到這個物品';
+      const lastIn = liveRows<TxRow>(s, 'transaction').filter((x) => x.itemId === item.id && x.type === 'In' && x.inputQuantity > 0).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+      const m = mutations.addShopping({ itemId: item.id, name: item.name, quantity: lastIn?.inputQuantity ?? 1, unit: lastIn?.inputUnit ?? item.baseUnit });
+      mutate(m);
+      return { message: `已把「${item.name}」加入採購清單`, undo: { label: '復原', ops: [{ entity: 'shopping', entityId: m.ids!.id, kind: 'delete' }] }, done: true };
     }
     case 'openShopping':
       router.push('/shopping');

@@ -91,7 +91,7 @@ export function respond(s: SyncState, intent: Intent, today: string): Pick<ChatM
     case 'consume':
     case 'discard': {
       const it = matchItem(s, intent.item, 'Consumable');
-      const fields: CardFields = { ...blank, item: it?.name ?? intent.item ?? '', quantity: intent.quantity != null ? String(intent.quantity) : intent.intent === 'purchase' ? '1' : '1', unit: intent.unit ?? it?.baseUnit ?? '', amount: intent.amount != null ? String(intent.amount) : '', store: intent.store ?? '', date: intent.date ?? today };
+      const fields: CardFields = { ...blank, item: it?.name ?? intent.item ?? '', quantity: intent.quantity != null ? String(intent.quantity) : intent.allUsed && it && it.stock > 0 ? String(Math.round(it.stock * 100) / 100) : '1', unit: intent.unit ?? it?.baseUnit ?? '', amount: intent.amount != null ? String(intent.amount) : '', store: intent.store ?? '', date: intent.date ?? today };
       const text = intent.intent === 'purchase' ? '幫你整理成採購紀錄，確認後才會寫入：' : intent.intent === 'consume' ? '幫你整理成使用紀錄，確認後才會扣庫存：' : '幫你整理成丟棄紀錄，確認後才會扣庫存：';
       return { text, card: { kind: intent.intent, fields, state: 'pending' } };
     }
@@ -128,7 +128,9 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     if (num(f.amount)) out.push(`記帳 ${formatNtd(num(f.amount)!)}（日用品）`);
     return out;
   }
-  return it ? [`扣除 ${q} ${f.unit || it.baseUnit}（先扣最早到期的批次）`] : [];
+  if (!it) return [];
+  const all = c.kind === 'consume' && q >= it.stock;
+  return [all ? `全部用完（${q} ${f.unit || it.baseUnit}），用完日 ${f.date.replace(/-/g, '/')}` : `扣除 ${q} ${f.unit || it.baseUnit}（先扣最早到期的批次）`, ...(all ? ['加入採購清單'] : [])];
 }
 
 /** 加上來源對話（SourceMessageId），追溯資料由哪段對話產生 */
@@ -165,7 +167,10 @@ export function confirmCard(s: SyncState, c: Card, msgId: string): { mutation: M
   }
 
   if (!it) return { field: 'item', error: `家裡沒有登記「${f.item}」` };
-  const m = mutations.transaction(s, it, { type: c.kind === 'consume' ? 'Use' : 'Discard', quantity: q, unit: f.unit || it.baseUnit, reason: c.kind === 'discard' ? '過期或損壞' : null });
+  const base = toBase(q, it.baseUnit, it.conversions, f.unit || it.baseUnit);
+  const m = c.kind === 'consume' && base != null && base >= it.stock - 1e-9
+    ? mutations.markUsedUp(s, it, { amount: 'all', date: f.date })
+    : mutations.transaction(s, it, { type: c.kind === 'consume' ? 'Use' : 'Discard', quantity: q, unit: f.unit || it.baseUnit, reason: c.kind === 'discard' ? '過期或損壞' : null, occurredOn: f.date });
   if (typeof m === 'string') return { field: m.includes('單位') ? 'unit' : 'quantity', error: m };
   return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已${c.kind === 'consume' ? '扣除' : '丟棄'}「${it.name}」${q} ${f.unit || it.baseUnit}`, href: `/item/${it.id}` } };
 }
