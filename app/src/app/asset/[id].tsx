@@ -41,6 +41,8 @@ export default function AssetDetail() {
   const [evDate, setEvDate] = useState(todayTaipei());
   const [evDesc, setEvDesc] = useState('');
   const [evCost, setEvCost] = useState('');
+  const [evReplace, setEvReplace] = useState<string | null>(null);
+  const others = useMemo(() => itemViews(sync).filter((i) => i.trackingType === 'Asset' && i.id !== id && i.asset?.status !== 'Disposed' && i.asset?.status !== 'Sold'), [sync, id]);
   const [schedSheet, setSchedSheet] = useState(false);
   const [schedTitle, setSchedTitle] = useState('');
   const [schedDays, setSchedDays] = useState('90');
@@ -99,15 +101,16 @@ export default function AssetDetail() {
     setEvDate(today);
     setEvDesc(scheduleId ? schedules.find((s) => s.id === scheduleId)?.title ?? '' : '');
     setEvCost('');
+    setEvReplace(null);
   };
 
   const saveEvent = () => {
     if (!eventSheet || !isIsoDate(evDate)) return;
     const schedule = schedules.find((s) => s.id === eventSheet.scheduleId);
-    const m = mutations.assetEvent(sync, asset, { type: eventSheet.type, eventDate: evDate, description: evDesc.trim(), cost: evCost ? Number(evCost) : null, scheduleId: schedule?.id });
+    const m = mutations.assetEvent(sync, asset, { type: eventSheet.type, eventDate: evDate, description: evDesc.trim(), cost: evCost ? Number(evCost) : null, scheduleId: schedule?.id, replacedByItemId: evReplace });
     if (typeof m === 'string') return;
     mutate(m);
-    toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}` });
+    toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : evReplace ? `已將「${item.name}」替換成「${others.find((o) => o.id === evReplace)?.name ?? ''}」` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}` });
     setEventSheet(null);
   };
 
@@ -148,6 +151,14 @@ export default function AssetDetail() {
             <Button label={`完成${schedules[0].title}並記錄`} onPress={() => openEvent('Maintenance', schedules[0].id)} testID="maintenance-done" />
           ) : null}
           {!retired ? <Button label="新增紀錄" variant="outline" onPress={() => openEvent('Repair')} testID="event-add" /> : null}
+          {retired ? (
+            <Button label="恢復使用" variant="outline" icon="undo" testID="asset-reinstate" onPress={() => {
+              const m = mutations.reinstateAsset(sync, asset);
+              if (typeof m === 'string') return toast.show({ message: m });
+              mutate(m);
+              toast.show({ message: `「${item.name}」已恢復使用` });
+            }} />
+          ) : null}
         </View>
 
         <Section title={`保固憑證${missing.length ? `・缺 ${missing.length} 項` : '・齊全'}`} testID="documents">
@@ -206,6 +217,14 @@ export default function AssetDetail() {
         <DateField label="日期" value={evDate} onChange={setEvDate} quick={false} />
         <FormField label="說明" value={evDesc} onChangeText={setEvDesc} placeholder="例：清洗濾網" />
         <FormField label="費用（選填，新台幣）" value={evCost} onChangeText={(v) => setEvCost(v.replace(/\D/g, ''))} keyboardType="number-pad" />
+        {(eventSheet?.type === 'Dispose' || eventSheet?.type === 'Sell') && others.length ? (
+          <View style={{ gap: t.space[2] }}>
+            <Text style={[t.type.label, { color: t.c.ink2 }]}>換成哪一台（選填）</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }} accessibilityRole="radiogroup">
+              {others.slice(0, 12).map((o) => <Chip key={o.id} role="radio" label={o.name} selected={evReplace === o.id} onPress={() => setEvReplace(evReplace === o.id ? null : o.id)} testID={`replace-${o.name}`} />)}
+            </View>
+          </View>
+        ) : null}
         {eventSheet?.type === 'Dispose' || eventSheet?.type === 'Sell' ? <Text style={[t.type.caption, { color: t.c.muted }]}>設備會改為「{eventSheet.type === 'Dispose' ? '已丟棄' : '已轉賣'}」並保留所有紀錄。</Text> : null}
       </BottomSheet>
 

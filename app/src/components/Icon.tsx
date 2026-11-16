@@ -1,4 +1,5 @@
 import {
+  History, ArrowLeftRight, Barcode, SlidersHorizontal,
   ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronLeft, ChevronRight,
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
@@ -25,6 +26,7 @@ const ICONS = {
   up: TrendingUp, down: TrendingDown,
   // 倉管
   consumable: Package, asset: Plug, box: Box, expiry: CalendarClock, lowStock: PackageMinus, tag: Tag, photo: Image, document: FileText, receipt: Receipt,
+  history: History, replace: ArrowLeftRight, barcode: Barcode, adjust: SlidersHorizontal, warranty: ShieldCheck,
   // 車輛
   car: Car, fuel: Fuel, charge: PlugZap, service: Wrench, repair: Hammer, tax: Receipt, insurance: ShieldCheck, parking: SquareParking,
   // 家計簿

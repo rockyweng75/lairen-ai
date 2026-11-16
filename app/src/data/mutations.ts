@@ -1,6 +1,6 @@
 import { addDays, allocateUse, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
-import { AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
+import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
 import type { InvoiceParsed, PlanEventLike } from '@home/shared';
@@ -240,10 +240,14 @@ export const mutations = {
   assetEvent(
     s: SyncState,
     asset: AssetRow,
-    input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number },
+    input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number; replacedByItemId?: string | null },
   ): Mutation | string {
     const id = uuid();
-    const ops: OpDraft[] = [create('assetEvent', id, { assetId: asset.id, type: input.type, eventDate: input.eventDate, description: input.description, cost: input.cost ?? null, income: null, sourceMessageId: null })];
+    if (input.replacedByItemId && input.replacedByItemId === asset.itemId) return '不能替換成自己';
+    const ops: OpDraft[] = [create('assetEvent', id, {
+      assetId: asset.id, type: input.type, eventDate: input.eventDate, description: input.description, cost: input.cost ?? null, income: null, sourceMessageId: null,
+      ...((input.type === 'Dispose' || input.type === 'Sell') && input.replacedByItemId ? { replacedByItemId: input.replacedByItemId } : {}),
+    })];
     if (input.type === 'Dispose' || input.type === 'Sell') ops.push(patch('asset', asset.id, { status: input.type === 'Dispose' ? 'Disposed' : 'Sold' }));
     if (input.type === 'Repair' && asset.status === 'Repairing') ops.push(patch('asset', asset.id, { status: 'InUse' }));
     if (input.scheduleId) {
@@ -263,6 +267,12 @@ export const mutations = {
       ops.push(entryOp(entryId, { type: 'Expense', amount: input.cost, date: input.eventDate, category: 'home', paymentMethod: 'Cash', note: `${name} ${input.type === 'Repair' ? '維修' : '保養'}${input.description ? `・${input.description}` : ''}`, source: 'Repair', sourceRefId: id }, null, undefined, id));
     }
     return { label: '新增設備紀錄', ops, ids: entryId ? { id, entryId } : { id } };
+  },
+  /** 丟棄或轉賣後恢復使用：狀態改回使用中，最近一筆丟棄／轉賣紀錄隱藏 */
+  reinstateAsset(s: SyncState, asset: AssetRow): Mutation | string {
+    if (asset.status !== 'Disposed' && asset.status !== 'Sold') return '這個設備還在使用中';
+    const last = liveRows<AssetEventRow>(s, 'assetEvent').filter((e) => e.assetId === asset.id && (e.type === 'Dispose' || e.type === 'Sell')).sort((a, b) => (a.eventDate === b.eventDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.eventDate < b.eventDate ? 1 : -1))[0];
+    return { label: '恢復使用', ops: [patch('asset', asset.id, { status: 'InUse' }), ...(last ? [del('assetEvent', last.id)] : [])] };
   },
   addSchedule(assetId: string, input: { title: string; intervalDays: number; startFrom: string; type?: 'Maintenance' | 'ConsumableReplace' }): Mutation {
     const id = uuid();
@@ -371,6 +381,18 @@ export const mutations = {
   bindBarcode(barcode: string, itemId: string, unit: string, productName: string | null): Mutation {
     return { label: '綁定條碼', ops: [create('itemBarcode', barcodeId(barcode), { barcode: barcode.trim(), itemId, unit, productName })] };
   },
+  unbindBarcode(id: string): Mutation {
+    return { label: '解除條碼', ops: [del('itemBarcode', id)] };
+  },
+  restoreBarcode(id: string): Mutation {
+    return { label: '復原條碼', ops: [restore('itemBarcode', id)] };
+  },
+  removeAlias(id: string): Mutation {
+    return { label: '移除發票品名', ops: [del('productAlias', id)] };
+  },
+  restoreAlias(id: string): Mutation {
+    return { label: '復原發票品名', ops: [restore('productAlias', id)] };
+  },
   /**
    * 發票：以發票號碼去重；一次完成入庫、劃掉清單、家計簿支出（金額＝發票總額）；勾選記住的品名寫入對應。
    * 全部帶同一個 operationId，可整筆復原。
@@ -477,6 +499,9 @@ export const mutations = {
   undoDeposit(depositId: string, entryId: string): Mutation {
     return { label: '取消存入', ops: [del('savingsDeposit', depositId), del('ledgerEntry', entryId)] };
   },
+  restoreDeposit(depositId: string, entryId: string): Mutation {
+    return { label: '復原存入', ops: [restore('savingsDeposit', depositId), restore('ledgerEntry', entryId)] };
+  },
 
   // ── 車輛 ──
   saveVehicle(existing: VehicleRow | null, fields: { name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; serviceEveryKm: number | null; serviceEveryMonths: number | null; lastServiceKm: number | null; lastServiceDate: string | null; insuranceExpiry: string | null; inspectionDue: string | null }, today: string): Mutation | string {
@@ -552,7 +577,7 @@ export const mutations = {
 
   // ── 通知 ──
   /** 個人通知狀態（已讀、完成、略過、明天再提醒）；以成員＋通知 key 決定 id，多台裝置合併 */
-  notifyState(memberId: string, key: string, fields: Partial<{ state: NotifyState; readAt: string | null; snoozeUntil: string | null }>, label = '更新通知'): Mutation {
+  notifyState(memberId: string, key: string, fields: Partial<{ state: NotifyState; readAt: string | null; snoozeUntil: string | null; title: string; body: string; category: string; handledAt: string | null }>, label = '更新通知'): Mutation {
     return { label, ops: [create('notificationState', `${memberId}:${key}`, { memberId, key, ...fields })] };
   },
   markAllRead(memberId: string, keys: string[], nowIso: string): Mutation {

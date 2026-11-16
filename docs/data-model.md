@@ -91,6 +91,8 @@
 - EventDate、Description、Cost?、Income?（轉賣）
 - LedgerEntryId?、SourceMessageId?
 - 耗材更換時產生對應 StockTransaction（Use）
+- ReplacedByItemId?（Dispose / Sell 時選填「換成哪一台」，不可是自己）；丟棄或轉賣後可「恢復使用」：狀態改回 InUse，最近一筆 Dispose／Sell 紀錄軟刪除
+- 已丟棄、已轉賣的設備不出現在物品清單（設備分頁底部顯示「已丟棄或轉賣 N 項」連到丟棄與替換）
 
 **MaintenanceSchedule**
 - AssetId、Type（Maintenance / ConsumableReplace）、ConsumableItemId?
@@ -196,10 +198,19 @@
 1. 總覽：車輛切換（汽車／電動機車）、里程更新、平均油耗、今年花費、接下來（保養進度條、強制險、驗車、稅費）、快捷記錄、紀錄篩選與左滑編輯／刪除（✓ 已完成）
 2. 統計：車輛切換、6 月總花費／每公里成本／平均油耗／月均里程、每月花費堆疊長條（點選看明細）、油耗趨勢（加滿點、平均線、最佳最差最近 3 次）、花費組成、自動提示（季節油耗、保養佔比、汽機車每公里成本比較）（✓ 已完成）
 
+## 紀錄與總覽（由現有資料計算，不新增資料表）
+- **異動紀錄**（物品頁「紀錄」、物品詳情「全家紀錄」）：全家的入庫、用掉、丟棄、盤點調整，依日期分組（用完補登用實際日期），可依類型、成員篩選與搜尋；自己 24 小時內的異動可左滑撤銷，採購產生的入庫不在這裡撤銷（整筆撤銷）
+- **丟棄與替換**：已丟棄／轉賣的設備（用了多久、修理次數與花費、保養次數、換成哪台）與丟掉的耗材（數量、原因；金額依最近一次買價推估並標示）；今年丟掉的耗材次數、推估金額、最常丟（2 次以上）
+- **到期總覽**（首頁「即將到期」「保養提醒」的「全部」）：30 天內的效期批次、保養排程、保固到期（含剛過期 30 天內），分「已過期／7 天內／30 天內」；過期批次可直接丟棄（可復原）；已丟棄的設備不列
+- **已買**（採購清單「待買／已買」）：近 90 天清單劃掉的項目（計畫內）與採購明細中清單外的品項（衝動、促銷、臨時、清單外），左滑「再買一次」
+- **存入明細**（儲蓄目標點進去）：每筆存入的日期、存入者與金額，可刪除（連同家計簿轉帳，可復原）
+- **條碼與發票品名**（物品詳情）：綁定的條碼與記住的發票品名，左滑解除（可復原）
+
 ## 通知中心（全家共用）
 **NotificationRule**（家庭層級，管理者設定）：Category（Stock / Expiry / Maintenance / Todo / Budget / Vehicle）、Audience（All / Owner 負責人 / Admin）、LeadDays?
 **NotificationPreference**（個人）：Category、Delivery（Push / Digest / Off）、QuietFrom、QuietTo、DigestTime
 **Notification**：UserId、Category、ModuleKey、Title、Body、SourceRef（物品／待辦／車輛…）、Action（主要動作代碼）、State（Open / Done / Snoozed / Dismissed）、ReadAt?、SnoozeUntil?
+- 完成或略過時記下 Title、Body、Category、HandledAt（通知條件消失後仍可在「已處理」看到，保留 30 天）；略過的可「移回待處理」
 - 每則通知最多一個主要動作（標記已用完、完成、記錄保養、查看清單），另有「明天再提醒」（延到下次摘要時間）與「略過」，皆可復原
 - 勿擾時段內只累積不推播；Digest 類別合併為每日一則摘要
 - 依模組篩選、全部已讀；入口為各模組首頁的鈴鐺（有未讀時顯示紅點）

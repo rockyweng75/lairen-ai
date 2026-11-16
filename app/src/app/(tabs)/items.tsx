@@ -11,6 +11,7 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { ItemIcon } from '../../components/ItemIcon';
+import { Icon } from '../../components/Icon';
 import { usageText } from '@home/shared';
 import { usageViews } from '../../data/usage';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
@@ -34,7 +35,10 @@ export default function Items() {
   }, [params.add]);
 
   const nodes = useMemo(() => locationNodes(sync), [sync]);
-  const all = useMemo(() => itemViews(sync), [sync]);
+  const everything = useMemo(() => itemViews(sync), [sync]);
+  // 已丟棄、已轉賣的設備移到「紀錄 → 丟棄與替換」
+  const retired = everything.filter((i) => i.asset && (i.asset.status === 'Disposed' || i.asset.status === 'Sold'));
+  const all = useMemo(() => everything.filter((i) => !(i.asset && (i.asset.status === 'Disposed' || i.asset.status === 'Sold'))), [everything]);
   const term = q.trim().toLowerCase().replace(/^#/, '');
   const list = all.filter((i) => i.trackingType === filter && (!term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term))));
   const today = todayTaipei();
@@ -50,6 +54,11 @@ export default function Items() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>物品</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="紀錄" onPress={() => router.push('/history')} hitSlop={8} testID="items-history"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: t.space[3] }}>
+            <Icon name="history" size={20} color={t.c.ink2} />
+            <Text style={[t.type.control, { color: t.c.ink2 }]}>紀錄</Text>
+          </Pressable>
           <SyncStatus />
         </View>
         <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋名稱或 #標籤" testID="items-search" />
@@ -114,6 +123,12 @@ export default function Items() {
             </SwipeRow>
           ))}
         </SwipeGroup>
+        {filter === 'Asset' && retired.length && !term ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/history?tab=disposal')} testID="items-retired" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: t.space[2] }}>
+            <Text style={[t.type.control, { color: t.c.ink2 }]}>已丟棄或轉賣 {retired.length} 項</Text>
+            <Icon name="forward" size={16} color={t.c.ink2} />
+          </Pressable>
+        ) : null}
       </ScrollView>
       <Fab label="新增物品" onPress={() => setSheet({ open: true, editing: null })} testID="items-add" />
       <ItemSheet visible={sheet.open} editing={sheet.editing} onClose={() => setSheet({ open: false, editing: null })} onSaved={(m) => toast.show({ aboveNav: true, message: m })} />
