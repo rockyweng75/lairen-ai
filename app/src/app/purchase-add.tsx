@@ -1,11 +1,13 @@
 import { formatNtd, formatQuantity, paymentName, toBase, UNPLANNED_REASONS } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, useToast } from '../components';
 import { PurchaseMetaEditor, usePurchaseMeta } from '../features/PurchaseMeta';
 import { itemViews, type ItemView } from '../data/inventory';
 import { shoppingViews } from '../data/ledger';
+import { takeReceiptDraft } from '../data/handoff';
+import { matchItem } from '../data/assistant';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
@@ -21,7 +23,9 @@ export default function PurchaseAdd() {
   const { sync, mutate, me, sealPersonal } = useSession();
   const items = useMemo(() => itemViews(sync), [sync]);
   const pending = useMemo(() => shoppingViews(sync, () => ''), [sync]);
-  const { meta, setMeta, remember } = usePurchaseMeta();
+  // 從助手的收據辨識進來：預先填好商店、日期與品項（仍需逐項確認）
+  const [draft] = useState(() => takeReceiptDraft());
+  const { meta, setMeta, remember } = usePurchaseMeta(draft ? { date: draft.date ?? undefined, store: draft.store ?? undefined } : null);
   const [lines, setLines] = useState<Line[]>([]);
   const [step, setStep] = useState<'form' | 'confirm' | 'done'>('form');
   const [picker, setPicker] = useState(false);
@@ -31,6 +35,16 @@ export default function PurchaseAdd() {
   const [lastOp, setLastOp] = useState<string | null>(null);
   const [seq, setSeq] = useState(1);
   const byId = new Map(items.map((i) => [i.id, i]));
+  useEffect(() => {
+    if (!draft?.items.length) return;
+    const next: Line[] = draft.items.map((x, k) => {
+      const i = matchItem(sync, x.name, 'Consumable');
+      const planned = i ? pending.find((r) => r.itemId === i.id) : undefined;
+      return { key: k + 1, itemId: i?.id ?? null, name: i?.name ?? x.name, qty: String(x.quantity ?? planned?.quantity ?? 1), unit: x.unit && i && (x.unit === i.baseUnit || i.conversions.some((c) => c.unitName === x.unit)) ? x.unit : i?.baseUnit ?? x.unit ?? '個', amount: x.amount != null ? String(x.amount) : '', reason: planned ? null : 'Impulse', expiry: '', shoppingId: planned?.id ?? null };
+    });
+    setLines(next);
+    setSeq(next.length + 1);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (key: number, p: Partial<Line>) => {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
@@ -128,6 +142,7 @@ export default function PurchaseAdd() {
   return (
     <Screen footer={<Button label="下一步" block onPress={() => validate() && setStep('confirm')} testID="add-next" />}>
       <BackHeader title="補登購買" />
+      {draft ? <Notice tone="info" text={`已從收據帶入${draft.items.length ? ` ${draft.items.length} 個品項` : '商店與日期'}${draft.total != null ? `，收據總額 ${formatNtd(draft.total)}` : ''}。請逐項確認金額與對應的物品。`} testID="receipt-notice" /> : null}
       {formError ? <Notice text={formError} /> : null}
       <PurchaseMetaEditor value={meta} onChange={setMeta} collapsible={false} />
       <Text style={[t.type.label, { color: t.c.ink2 }]}>品項・{lines.length}</Text>

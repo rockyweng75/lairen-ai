@@ -36,7 +36,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "用來拍攝保固憑證與商品"
+          "cameraPermission": "用來拍攝保固憑證、收據、效期標籤與商品"
         }
       ],
       [
@@ -53,7 +53,17 @@
           }
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*",
+            "image/*"
+          ],
+          "disableIOS": true
+        }
+      ]
     ],
     "scheme": "homeinventory",
     "extra": {

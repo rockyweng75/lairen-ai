@@ -151,15 +151,23 @@
 - 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（汽油車）、強制險到期、驗車
 
 ## 8. AI 助手
-**引擎（決策 2026-11-13：只用 Android 上的 Gemini，不接雲端）**
-- Android：裝置端 Gemini Nano（ML Kit GenAI Prompt API，`app/modules/expo-local-ai` 原生模組）解析意圖
-- 內建規則解析：沒有 Gemini 的裝置（網頁、iPhone、不支援的 Android、Expo Go）或本機失敗（未下載、逾時、輸出不合 schema）時使用
-- 設定：優先本機 Gemini（預設）／只用內建規則；兩者都在手機上處理，資料不離開裝置
-- 分析類問題（needs_cloud）不送雲端，回覆引導到報表／預算頁
-- Message 記錄 Engine（Local / Rules），畫面標示「本機 Gemini・離線處理」或「內建規則・離線處理」
-- 兩種引擎共用同一套意圖 schema（`@home/shared` ai/intent）與確認卡片，寫入前一律由使用者確認
+**引擎（決策 2026-11-16：本機優先，可自選線上模型；取代 2026-11-13「不接雲端」）**
+- 順序：裝置端 Gemini Nano（ML Kit GenAI Prompt API，`app/modules/expo-local-ai`）→ 線上模型（有開啟才用）→ 內建規則（`@home/shared` ai/intent）
+- 線上模型（自備 API 金鑰，`@home/shared` ai/online）：Google Gemini、Anthropic Claude、OpenAI、OpenAI 相容（OpenRouter、DeepSeek、Groq、Ollama、LM Studio 等自訂網址）；預設關閉，按「測試並開啟」連線成功才開啟
+  - 設定與金鑰只存在這台裝置（`ai.online`），不寫進變更紀錄、不放進邀請、不同步給家人
+  - 送出的內容：使用者這句話＋家裡的物品名稱（最多 200 個）；照片縮到 1024px JPEG 後送出；不送數量、金額或帳目
+  - 分析類問題（needs_cloud）：先顯示要送出的彙總（共用帳近 3 個月分類支出＋本月預算，不含個別帳目、備註、個人帳），使用者按「送出並分析」才送；沒有線上模型時引導到報表／預算頁
+  - 失敗（逾時 25 秒、金鑰無效、額度、輸出不合 schema）退回內建規則並說明原因
+- 設定：自動（預設）／只用內建規則（完全不送出資料，也不能辨識照片）
+- Message 記錄 Engine（Local / Online / Rules）與 Provider，畫面標示「線上模型（Google Gemini）・已傳送文字／照片／彙總數字」
+- 所有引擎共用同一套意圖 schema 與確認卡片，寫入前一律由使用者確認
+**照片辨識（需要線上模型，`@home/shared` ai/vision）**：助手相機按鈕「拍照／從相簿選擇」，或從其他 App 分享照片進來
+- 收據 → 列出品項與總額，「開啟採購單確認」帶入補登購買（日期、商店、品項、金額；比對家裡物品與採購清單），逐項確認後才寫入
+- 效期標籤 → 「補效期」卡片：寫入該物品最舊未填效期的批次（都有就寫最新批次），並開啟效期追蹤
+- 商品 → 快速回覆「還剩多少／用完了／買了」
+**分享進 App（Android）**：其他 App（Gemini、Google 智慧鏡頭、相機、相簿）分享文字或照片 → 開啟助手直接處理；文字走一般解析、照片走辨識（`expo-share-intent`，需要重新打包，Expo Go 不支援）
 **對話**：只存在這台裝置（每位成員各自一份，最多 200 則），不寫入變更紀錄、不同步給家人
-**Message**：Role（User / Assistant）、Text、Engine、Card?（待確認卡片）
+**Message**：Role（User / Assistant）、Text、Engine、Provider?、Card?（待確認卡片）、Photo?（本機照片路徑）、Consent?（待同意的彙總）、Receipt?（收據辨識結果）
 - 各異動表以 `SourceMessageId` 追溯資料由哪段對話產生
 - 確認卡片狀態：Pending（可修改欄位）→ Confirmed（寫入，顯示連結）／ Cancelled（不寫入）；缺必要欄位（金額）時阻擋並提示
 - 查詢類問題直接回答，不產生卡片；使用耗材預設 FEFO 扣批次

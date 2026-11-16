@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { PushScheduler } from '../features/PushScheduler';
+import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { SessionProvider, useSession } from '../data/session';
 import { ThemeProvider, useTheme } from '../theme';
 
@@ -46,9 +47,12 @@ export default function RootLayout() {
       <ThemeProvider>
         <ToastProvider>
           <SessionProvider>
-            <StatusBar style="auto" />
-            <Gate />
-            <PushScheduler />
+            <ShareInProvider>
+              <StatusBar style="auto" />
+              <Gate />
+              <PushScheduler />
+              <ShareInHandler />
+            </ShareInProvider>
           </SessionProvider>
         </ToastProvider>
       </ThemeProvider>

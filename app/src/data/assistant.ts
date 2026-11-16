@@ -1,13 +1,13 @@
-import { formatNtd, formatQuantity, intentSystemPrompt, locationPath, parseIntentJson, ruleParse, toBase, type Intent, type OpDraft } from '@home/shared';
+import { formatNtd, formatQuantity, intentSystemPrompt, locationPath, ONLINE_PROVIDERS, parseIntentJson, ruleParse, toBase, type Intent, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from './inventory';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
 import type { ShoppingRow } from './ledger';
 
-export type Engine = 'local' | 'rules';
-export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', rules: '內建規則・離線處理' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備' };
+export type Engine = 'local' | 'online' | 'rules';
+export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期' };
 
 export interface CardFields {
   item: string;
@@ -35,6 +35,16 @@ export interface ChatMessage {
   note?: string;
   link?: { label: string; href: string };
   card?: Card;
+  /** 線上模型服務名稱（engine 為 online 時） */
+  provider?: string;
+  /** 使用者傳的照片（只存縮圖網址在這台裝置） */
+  photo?: string;
+  /** 送出彙總前的同意 */
+  consent?: { question: string; summary: string; state: 'pending' | 'sent' | 'declined' };
+  /** 收據辨識結果：開啟採購單確認 */
+  receipt?: PhotoResult & { opened?: boolean };
+  /** 快速回覆 */
+  quick?: string[];
 }
 
 // ── 理解：本機 Gemini 優先，失敗退回內建規則 ──
@@ -45,17 +55,41 @@ export interface LocalModel {
 }
 export type EngineMode = 'auto' | 'rules';
 
-export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000): Promise<{ intent: Intent; engine: Engine; note?: string }> {
+export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, req: OnlineRequest) => Promise<string> }
+
+/**
+ * 理解一句話：本機 Gemini → 線上模型（有設定才用）→ 內建規則。
+ * 線上模型只送這句話與家裡的物品名稱。
+ */
+export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
   const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name) };
   const rules = (note?: string) => ({ intent: ruleParse(text, ctx), engine: 'rules' as const, note });
-  if (mode === 'rules' || !local) return rules();
-  if (!(await local.available().catch(() => false))) return rules('本機模型尚未可用');
-  const res = await Promise.race([local.generate(intentSystemPrompt(today), text), new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]).catch((e: Error) => ({ text: '', error: e.message }));
-  if (!res) return rules(`本機逾時（> ${timeoutMs / 1000} 秒）`);
-  if (res.error) return rules('本機模型發生錯誤');
-  const p = parseIntentJson(res.text);
-  if (!p.ok) return rules(`本機輸出不合格式（${p.reason}）`);
-  return { intent: p.intent, engine: 'local' };
+  if (mode === 'rules') return rules();
+  let note: string | undefined;
+  if (local && (await local.available().catch(() => false))) {
+    const res = await Promise.race([local.generate(intentSystemPrompt(today), text), new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]).catch((e: Error) => ({ text: '', error: e.message }));
+    if (!res) note = `本機逾時（> ${timeoutMs / 1000} 秒）`;
+    else if (res.error) note = '本機模型發生錯誤';
+    else {
+      const p = parseIntentJson(res.text);
+      if (p.ok) return { intent: p.intent, engine: 'local' };
+      note = `本機輸出不合格式（${p.reason}）`;
+    }
+  } else if (local) note = '本機模型尚未可用';
+  if (online) {
+    const provider = ONLINE_PROVIDERS[online.config.provider].name;
+    const names = [...ctx.items, ...ctx.assets].slice(0, 200);
+    const system = `${intentSystemPrompt(today)}${names.length ? `\n家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。` : ''}`;
+    try {
+      const raw = await online.call(online.config, { system, text, json: true, maxTokens: 256 });
+      const p = parseIntentJson(raw);
+      if (p.ok) return { intent: p.intent, engine: 'online', provider };
+      return rules(`${provider} 輸出不合格式（${p.reason}）`);
+    } catch (e) {
+      return rules((e as Error).message);
+    }
+  }
+  return rules(note);
 }
 
 // ── 比對家裡的物品 ──
@@ -73,7 +107,7 @@ export function matchItem(s: SyncState, name: string | null, tracking: 'Consumab
 const HELP = '我可以幫你查庫存、記採購、記使用或丟棄、記設備保養維修。例如「用了 2 包衛生紙」「昨天在全聯買洗衣精 199 元」。';
 
 /** 依意圖產生回覆：查詢直接回答；寫入類產生待確認卡片 */
-export function respond(s: SyncState, intent: Intent, today: string): Pick<ChatMessage, 'text' | 'card' | 'link'> {
+export function respond(s: SyncState, intent: Intent, today: string, opts: { onlineProvider?: string | null; question?: string; summary?: string } = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   switch (intent.intent) {
     case 'query_stock': {
@@ -100,7 +134,10 @@ export function respond(s: SyncState, intent: Intent, today: string): Pick<ChatM
       return { text: '幫你整理成設備紀錄，確認後才會寫入：', card: { kind: 'asset_event', fields: { ...blank, item: it?.name ?? intent.asset ?? '', amount: intent.amount != null ? String(intent.amount) : '', date: intent.date ?? today, eventType: intent.eventType ?? 'maintenance' }, state: 'pending' } };
     }
     case 'needs_cloud':
-      return { text: '這類分析問題需要較強的模型，目前助手只在手機上處理，不會把資料送到雲端。可以先看報表與預算頁的趨勢和提示。', link: { label: '前往報表', href: '/ledger/report' } };
+      if (opts.onlineProvider && opts.summary != null) {
+        return { text: `這類分析需要把彙總數字送到 ${opts.onlineProvider}。只會送出共用帳近 3 個月的分類支出與本月預算，不含個別帳目、備註或個人帳。要送出嗎？`, consent: { question: opts.question ?? '', summary: opts.summary, state: 'pending' } };
+      }
+      return { text: '這類分析問題需要線上模型。可以到助手設定開啟線上模型，或先看報表與預算頁的趨勢和提示。', link: { label: '前往報表', href: '/ledger/report' } };
     default:
       return { text: HELP };
   }
@@ -146,6 +183,18 @@ export function confirmCard(s: SyncState, c: Card, msgId: string): { mutation: M
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '日期格式應為 YYYY-MM-DD' };
   if (amount != null && !(amount > 0)) return { field: 'amount', error: '金額需大於 0' };
 
+  if (c.kind === 'expiry') {
+    const it = matchItem(s, f.item, 'Consumable');
+    if (!it) return { field: 'item', error: `家裡沒有登記「${f.item}」` };
+    const batches = batchViews(s, it.id).filter((b) => b.remaining > 0);
+    if (!batches.length) return { field: 'item', error: `「${it.name}」目前沒有庫存，入庫時再填效期` };
+    // 先補沒有效期的批次（最早入庫的），都有效期時更新最新一批
+    const target = batches.filter((b) => !b.expiryDate).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? [...batches].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const ops: OpDraft[] = [...mutations.updateBatch(target.id, { expiryDate: f.date }).ops];
+    if (!it.trackExpiry) ops.push(...mutations.updateItem(it, { trackExpiry: true }).ops);
+    return { mutation: { label: `補「${it.name}」效期`, ops: tagSource(ops, msgId) }, result: { text: `已補上「${it.name}」效期 ${f.date.replace(/-/g, '/')}`, href: `/item/${it.id}` } };
+  }
+
   if (c.kind === 'asset_event') {
     const it = matchItem(s, f.item, 'Asset');
     if (!it?.asset) return { field: 'item', error: `找不到設備「${f.item}」` };
@@ -173,4 +222,23 @@ export function confirmCard(s: SyncState, c: Card, msgId: string): { mutation: M
     : mutations.transaction(s, it, { type: c.kind === 'consume' ? 'Use' : 'Discard', quantity: q, unit: f.unit || it.baseUnit, reason: c.kind === 'discard' ? '過期或損壞' : null, occurredOn: f.date });
   if (typeof m === 'string') return { field: m.includes('單位') ? 'unit' : 'quantity', error: m };
   return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已${c.kind === 'consume' ? '扣除' : '丟棄'}「${it.name}」${q} ${f.unit || it.baseUnit}`, href: `/item/${it.id}` } };
+}
+
+/** 照片辨識結果 → 回覆：收據開啟採購單、效期產生補效期卡片、商品給快速回覆 */
+export function photoReply(s: SyncState, r: PhotoResult, today: string): Pick<ChatMessage, 'text' | 'card' | 'receipt' | 'quick'> {
+  const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
+  if (r.kind === 'receipt') {
+    const n = r.items.length;
+    return { text: `讀到一張${r.store ? `「${r.store}」的` : ''}收據${r.date ? `（${r.date.replace(/-/g, '/')}）` : ''}：${n ? `${n} 個品項` : '沒有讀到品項'}${r.total != null ? `，總額 ${formatNtd(r.total)}` : ''}。開啟採購單逐項確認後才會寫入。`, receipt: r };
+  }
+  if (r.kind === 'expiry') {
+    const it = matchItem(s, r.product, 'Consumable');
+    return { text: `讀到有效期限 ${r.expiryDate!.replace(/-/g, '/')}${r.product ? `（${r.product}）` : ''}。確認是哪個物品後補上：`, card: { kind: 'expiry', fields: { ...blank, item: it?.name ?? r.product ?? '', date: r.expiryDate! }, state: 'pending' } };
+  }
+  if (r.kind === 'product' && r.product) {
+    const it = matchItem(s, r.product, 'Consumable');
+    const name = it?.name ?? r.product;
+    return { text: `看起來是「${r.product}」${it ? `，家裡登記為「${it.name}」` : '，家裡還沒有登記'}。要做什麼？`, quick: [`${name}還剩多少`, `${name}用完了`, `買了${name}`] };
+  }
+  return { text: '看不出是收據、效期標籤或商品，換個角度或拍清楚一點再試試。' };
 }
