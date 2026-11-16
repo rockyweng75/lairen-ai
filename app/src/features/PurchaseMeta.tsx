@@ -15,11 +15,12 @@ export interface PurchaseMetaValue {
 
 const KEY = 'purchaseMeta';
 
-export function usePurchaseMeta() {
-  const [meta, setMeta] = useState<PurchaseMetaValue>({ date: todayTaipei(), store: '', paymentMethod: 'MobilePay', personal: false });
+/** 上次的付款方式、商店會記住；override（例如收據辨識結果）優先 */
+export function usePurchaseMeta(override?: Partial<Pick<PurchaseMetaValue, 'date' | 'store'>> | null) {
+  const [meta, setMeta] = useState<PurchaseMetaValue>({ date: override?.date ?? todayTaipei(), store: override?.store ?? '', paymentMethod: 'MobilePay', personal: false });
   useEffect(() => {
-    persist.read<PurchaseMetaValue>(KEY).then((m) => m && setMeta({ ...m, date: todayTaipei() })).catch(() => {});
-  }, []);
+    persist.read<PurchaseMetaValue>(KEY).then((m) => m && setMeta({ ...m, date: override?.date ?? todayTaipei(), store: override?.store ?? m.store })).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const remember = (m: PurchaseMetaValue) => persist.write(KEY, m).catch(() => {});
   return { meta, setMeta, remember };
 }

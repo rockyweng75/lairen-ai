@@ -18,3 +18,5 @@ export * from './notifications';
 export * from './ai/intent';
 export * from './itemIcon';
 export * from './usage';
+export * from './ai/online';
+export * from './ai/vision';

@@ -1,11 +1,16 @@
-import { todayTaipei } from '@home/shared';
+import { ONLINE_PROVIDERS, parsePhotoJson, photoSystemPrompt, analysisSystemPrompt, todayTaipei } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, SegmentedControl, useToast, type ConfirmField } from '../components';
-import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode } from '../data/assistant';
+import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, photoReply, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { analysisSummary } from '../data/analysis';
+import { onSharedIn, setReceiptDraft, takeSharedIn } from '../data/handoff';
+import { callOnline, DEFAULT_ONLINE, loadOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
+import { pickPhoto } from '../data/pickPhoto';
+import { OnlineModelSettings } from '../features/OnlineModelSettings';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { STATUS_LABEL, useLocalAi } from '../features/useLocalAi';
@@ -28,6 +33,9 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, { field: string; error: string }>>({});
   const [settings, setSettings] = useState(false);
+  const [photoSheet, setPhotoSheet] = useState(false);
+  const [online, setOnline] = useState<OnlineSettings>(DEFAULT_ONLINE);
+  const msgsRef = useRef<ChatMessage[]>([]);
   const scroll = useRef<ScrollViewInstance>(null);
   const key = household && me ? `assistant.${household.id}.${me.id}` : null;
 
@@ -37,11 +45,18 @@ export default function Assistant() {
     void persist.read<ChatMessage[]>(key).then((m) => m && setMsgs(m));
     void persist.read<EngineMode>('assistant.mode').then((m) => m && setMode(m));
   }, [key]);
+  useEffect(() => { void loadOnline().then(setOnline); }, []);
   const save = (next: ChatMessage[]) => {
     const trimmed = next.slice(-MAX);
+    msgsRef.current = trimmed;
     setMsgs(trimmed);
     if (key) void persist.write(key, trimmed);
   };
+  useEffect(() => { msgsRef.current = msgs; }, [msgs]);
+  const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
+  const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
+  const onlineModel: OnlineModel | null = onlineReady(online) ? { config: online, call: (c, r) => callOnline(c, r) } : null;
+  const providerName = onlineModel ? ONLINE_PROVIDERS[online.provider].name : null;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [msgs.length]);
 
   const send = async (input: string) => {
@@ -49,23 +64,77 @@ export default function Assistant() {
     if (!q || busy) return;
     setText('');
     setBusy(true);
-    const now = new Date().toISOString();
-    const user: ChatMessage = { id: Crypto.randomUUID(), role: 'user', text: q, at: now };
-    const withUser = [...msgs, user];
-    save(withUser);
+    append({ role: 'user', text: q });
     const today = todayTaipei();
-    const u = await understand(q, sync, today, mode, ai.engine);
-    const reply = respond(sync, u.intent, today);
-    save([...withUser, { id: Crypto.randomUUID(), role: 'assistant', at: new Date().toISOString(), engine: u.engine, note: u.note, ...reply }]);
+    const u = await understand(q, sync, today, mode, ai.engine, 8000, mode === 'rules' ? null : onlineModel);
+    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined });
+    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply });
     setBusy(false);
   };
 
-  const updateCard = (id: string, card: Card) => save(msgs.map((m) => (m.id === id ? { ...m, card } : m)));
+  /** 分析問題：使用者同意後才送出彙總 */
+  const answerConsent = async (m: ChatMessage, ok: boolean) => {
+    if (!m.consent || m.consent.state !== 'pending') return;
+    patch(m.id, { consent: { ...m.consent, state: ok ? 'sent' : 'declined' } });
+    if (!ok) { append({ role: 'assistant', text: '好的，沒有送出。可以到報表頁看趨勢與提示。', link: { label: '前往報表', href: '/ledger/report' } }); return; }
+    if (!onlineModel) return;
+    setBusy(true);
+    try {
+      const text = await onlineModel.call(onlineModel.config, { system: analysisSystemPrompt(), text: `問題：${m.consent.question}\n\n彙總：\n${m.consent.summary}`, maxTokens: 600 });
+      append({ role: 'assistant', text: text.trim(), engine: 'online', provider: providerName ?? undefined, note: '已傳送彙總數字' });
+    } catch (e) {
+      append({ role: 'assistant', text: `${(e as Error).message}。` });
+    }
+    setBusy(false);
+  };
+
+  /** 照片：縮圖後送線上模型辨識，結果一律先產生確認 */
+  const sendPhoto = async (uri: string) => {
+    if (busy) return;
+    append({ role: 'user', text: '（照片）', photo: uri });
+    if (!onlineModel) {
+      append({ role: 'assistant', text: '辨識照片需要線上模型。請到助手設定開啟線上模型並填入 API 金鑰。' });
+      setSettings(true);
+      return;
+    }
+    setBusy(true);
+    const today = todayTaipei();
+    try {
+      const image = await photoForModel(uri);
+      const raw = await onlineModel.call(onlineModel.config, { system: photoSystemPrompt(today), text: '請辨識這張照片。', image, json: true, maxTokens: 1024 });
+      const p = parsePhotoJson(raw);
+      if (!p.ok) append({ role: 'assistant', text: `沒有辨識出來（${p.reason}）。換個角度或拍清楚一點再試試。`, engine: 'online', provider: providerName ?? undefined, note: '已傳送照片' });
+      else append({ role: 'assistant', engine: 'online', provider: providerName ?? undefined, note: '已傳送照片', ...photoReply(sync, p.result, today) });
+    } catch (e) {
+      append({ role: 'assistant', text: `${(e as Error).message}。` });
+    }
+    setBusy(false);
+  };
+  const choosePhoto = async (source: 'camera' | 'library') => {
+    setPhotoSheet(false);
+    const ph = await pickPhoto(source);
+    if (ph) void sendPhoto(ph.uri);
+  };
+
+  // 從其他 App 分享進來的文字或照片
+  useEffect(() => {
+    const consume = () => {
+      const v = takeSharedIn();
+      if (!v) return;
+      if (v.image) void sendPhoto(v.image.uri);
+      else if (v.text) void send(v.text);
+    };
+    const t0 = setTimeout(consume, 300);
+    const off = onSharedIn(() => setTimeout(consume, 100));
+    return () => { clearTimeout(t0); off(); };
+  }, [online, key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const updateCard = (id: string, card: Card) => patch(id, { card });
   const confirm = (m: ChatMessage) => {
     const r = confirmCard(sync, m.card!, m.id);
     if ('error' in r) {
       setErrors({ ...errors, [m.id]: r });
-      save([...msgs, { id: Crypto.randomUUID(), role: 'assistant', text: `${r.error}，請在卡片上修改後再確認。`, at: new Date().toISOString() }]);
+      append({ role: 'assistant', text: `${r.error}，請在卡片上修改後再確認。` });
       return;
     }
     mutate(r.mutation);
@@ -79,6 +148,12 @@ export default function Assistant() {
     const f = m.card!.fields;
     const err = errors[m.id];
     const e = (k: keyof CardFields) => (err?.field === k ? err.error : undefined);
+    if (m.card!.kind === 'expiry') {
+      return [
+        { key: 'item', label: '物品', value: f.item, error: e('item') },
+        { key: 'date', label: '有效期限', value: f.date, error: e('date') },
+      ];
+    }
     if (m.card!.kind === 'asset_event') {
       return [
         { key: 'item', label: '設備', value: f.item, error: e('item') },
@@ -103,8 +178,10 @@ export default function Assistant() {
         <View style={{ paddingHorizontal: t.space[4] }}>
           <BackHeader title="助手" actions={[{ icon: 'settings', label: '助手設定', onPress: () => setSettings(true) }]} />
           <Pressable accessibilityRole="button" onPress={() => setSettings(true)} testID="ai-engine" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill, backgroundColor: engineOk && mode === 'auto' ? t.c.inventoryTint : t.c.surfaceSubtle, marginBottom: t.space[2] }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: engineOk && mode === 'auto' ? t.c.inventory : t.c.muted }} />
-            <Text style={[t.type.caption, { color: t.c.ink2 }]}>{engineOk && mode === 'auto' ? '本機 Gemini' : `內建規則${ai.status !== 'missing' && mode === 'auto' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}`}・資料不離開手機</Text>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: (engineOk || onlineModel) && mode === 'auto' ? t.c.inventory : t.c.muted }} />
+            <Text style={[t.type.caption, { color: t.c.ink2 }]}>
+              {mode === 'rules' ? '內建規則・資料不離開手機' : engineOk ? `本機 Gemini${providerName ? `，失敗時用 ${providerName}` : '・資料不離開手機'}` : providerName ? `線上模型：${providerName}` : `內建規則${ai.status !== 'missing' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}・資料不離開手機`}
+            </Text>
           </Pressable>
         </View>
         <ScrollView ref={scroll} contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[6] }} keyboardShouldPersistTaps="handled">
@@ -119,7 +196,26 @@ export default function Assistant() {
           {msgs.map((m) => (
             <View key={m.id} style={{ alignItems: m.role === 'user' ? 'flex-end' : 'stretch', gap: 6 }} testID={`ai-msg-${m.role}`}>
               <View style={{ maxWidth: m.role === 'user' ? '85%' : '100%', alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', backgroundColor: m.role === 'user' ? t.c.inventory : t.c.surface, borderRadius: t.radius.lg, paddingHorizontal: 14, paddingVertical: 10, borderWidth: m.role === 'user' ? 0 : 1, borderColor: t.c.border }}>
-                <Text style={[t.type.body, { color: m.role === 'user' ? t.c.onAccent : t.c.ink }]}>{m.text}</Text>
+                {m.photo ? <Image source={{ uri: m.photo }} accessibilityLabel="傳送的照片" style={{ width: 180, height: 180, borderRadius: t.radius.md, marginBottom: 6 }} resizeMode="cover" /> : null}
+                {m.photo && m.text === '（照片）' ? null : <Text style={[t.type.body, { color: m.role === 'user' ? t.c.onAccent : t.c.ink }]}>{m.text}</Text>}
+                {m.consent ? (
+                  m.consent.state === 'pending' ? (
+                    <View style={{ gap: t.space[2], marginTop: t.space[2] }}>
+                      <Text selectable style={[t.type.caption, { color: t.c.muted }]} testID="ai-consent-summary">{m.consent.summary}</Text>
+                      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+                        <View style={{ flex: 1 }}><Button label="不要送出" variant="secondary" size="sm" block onPress={() => void answerConsent(m, false)} testID="ai-consent-no" /></View>
+                        <View style={{ flex: 1 }}><Button label="送出並分析" size="sm" block onPress={() => void answerConsent(m, true)} testID="ai-consent-yes" /></View>
+                      </View>
+                    </View>
+                  ) : <Text style={[t.type.caption, { color: t.c.muted, marginTop: 4 }]}>{m.consent.state === 'sent' ? '已送出彙總' : '沒有送出'}</Text>
+                ) : null}
+                {m.receipt ? (
+                  <View style={{ gap: 4, marginTop: t.space[2] }}>
+                    {m.receipt.items.slice(0, 8).map((x, i) => <Text key={i} style={[t.type.caption, { color: t.c.ink2 }]}>・{x.name}{x.quantity != null ? ` ×${x.quantity}${x.unit ?? ''}` : ''}{x.amount != null ? `　NT$ ${x.amount}` : ''}</Text>)}
+                    {m.receipt.items.length > 8 ? <Text style={[t.type.caption, { color: t.c.muted }]}>還有 {m.receipt.items.length - 8} 項</Text> : null}
+                    <Button label={m.receipt.opened ? '再開一次採購單' : '開啟採購單確認'} icon="receipt" size="sm" onPress={() => { setReceiptDraft(m.receipt!); patch(m.id, { receipt: { ...m.receipt!, opened: true } }); router.push('/purchase-add'); }} testID="ai-receipt-open" />
+                  </View>
+                ) : null}
                 {m.link ? <Pressable accessibilityRole="link" onPress={() => router.push(m.link!.href as never)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{m.link.label}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
               </View>
               {m.card ? (
@@ -144,13 +240,26 @@ export default function Assistant() {
                   onOpen={m.card.result ? () => router.push(m.card!.result!.href as never) : undefined}
                 />
               ) : null}
-              {m.engine ? <Text style={[t.type.micro, { color: m.engine === 'local' ? t.c.inventory : t.c.muted }]} testID="ai-engine-label">{ENGINE_LABEL[m.engine]}{m.note ? `（${m.note}）` : ''}</Text> : null}
+              {m.quick?.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+                  {m.quick.map((q) => <Chip key={q} label={q} onPress={() => void send(q)} testID={`ai-quick-${q}`} />)}
+                </View>
+              ) : null}
+              {m.engine ? (
+                <Text style={[t.type.micro, { color: m.engine === 'rules' ? t.c.muted : t.c.inventory }]} testID="ai-engine-label">
+                  {m.engine === 'online' ? `線上模型（${m.provider ?? '已設定的服務'}）・${m.note ?? '已傳送文字'}` : `${ENGINE_LABEL[m.engine]}${m.note ? `（${m.note}）` : ''}`}
+                </Text>
+              ) : null}
             </View>
           ))}
           {busy ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="ai-busy">思考中…</Text> : null}
         </ScrollView>
-        <View style={{ flexDirection: 'row', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.c.border, backgroundColor: t.c.surface }}>
-          <TextInput value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.c.border, backgroundColor: t.c.surface }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="拍照或選照片" onPress={() => setPhotoSheet(true)} disabled={busy} testID="ai-photo"
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surfaceSubtle }}>
+            <Icon name="camera" size={22} color={t.c.ink2} />
+          </Pressable>
+          <TextInput value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
           <Button icon="send" label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
         </View>
       </KeyboardAvoidingView>
@@ -163,10 +272,19 @@ export default function Assistant() {
         {ai.status === 'downloadable' ? <Button label="下載 Gemini Nano" onPress={() => void ai.download()} testID="ai-download" /> : null}
         {ai.status === 'missing' ? <Text style={[t.type.caption, { color: t.c.muted }]}>網頁版、iPhone 與 Expo Go 沒有本機模型，會使用內建規則解析，一樣不會送出資料。</Text> : null}
         {ai.status === 'unavailable' ? <Text style={[t.type.caption, { color: t.c.muted }]}>需要支援 Gemini Nano 的 Android 手機（AICore）。不支援時使用內建規則。</Text> : null}
-        <Text style={[t.type.bodyStrong, { color: t.c.ink, marginTop: t.space[2] }]}>解析方式</Text>
-        <SegmentedControl value={mode} onChange={(v) => { setMode(v); void persist.write('assistant.mode', v); }} options={[{ value: 'auto', label: '優先本機 Gemini' }, { value: 'rules', label: '只用內建規則' }]} testID="ai-mode" />
-        <Text style={[t.type.caption, { color: t.c.muted }]}>兩種方式都在手機上處理，產生同一種確認卡片。本機模型失敗（逾時、格式錯誤）時自動改用內建規則。</Text>
+        <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+        <OnlineModelSettings value={online} onChange={setOnline} />
+        <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+        <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>
+        <SegmentedControl value={mode} onChange={(v) => { setMode(v); void persist.write('assistant.mode', v); }} options={[{ value: 'auto', label: '自動' }, { value: 'rules', label: '只用內建規則' }]} testID="ai-mode" />
+        <Text style={[t.type.caption, { color: t.c.muted }]}>自動：本機 Gemini → 線上模型（有開啟才用）→ 內建規則，都產生同一種確認卡片。「只用內建規則」完全不送出資料，也不能辨識照片。</Text>
         <Button label="清除對話紀錄" variant="danger-outline" size="sm" onPress={() => { save([]); setSettings(false); toast.show({ message: '已清除對話紀錄' }); }} testID="ai-clear" />
+      </BottomSheet>
+
+      <BottomSheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="辨識照片" testID="ai-photo-sheet">
+        <Text style={[t.type.caption, { color: t.c.muted }]}>收據會帶入採購單、效期標籤會補上有效期限、商品照片會問你要記什麼。照片縮小後送到{providerName ? ` ${providerName}` : '線上模型'}辨識，確認後才寫入。</Text>
+        <Button label="拍照" icon="camera" block onPress={() => void choosePhoto('camera')} testID="ai-photo-camera" />
+        <Button label="從相簿選擇" icon="photo" variant="outline" block onPress={() => void choosePhoto('library')} testID="ai-photo-library" />
       </BottomSheet>
     </SafeAreaView>
   );

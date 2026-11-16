@@ -10,7 +10,7 @@
 - design/components/*/README.md 與 preview.html：15 個元件的規格與外觀參考
 - design/brand.md：品牌與介面語氣
 - poc/gemini-nano：本機 Gemini PoC；正式版在 app/modules/expo-local-ai（原生模組，雲端環境無法建置 Android）
-- AI 助手只用 Android 上的 Gemini Nano，失敗退回內建規則（@home/shared ai/intent），不接雲端
+- AI 助手：本機 Gemini Nano → 使用者自選的線上模型（自備金鑰，只存在裝置 `ai.online`）→ 內建規則（@home/shared ai/intent）；送出線上前的範圍見 docs/data-model.md §8
 
 ## 規則
 - 介面文字一律台灣繁體中文；按鈕用動詞，提示列用完成式並提供「復原」
