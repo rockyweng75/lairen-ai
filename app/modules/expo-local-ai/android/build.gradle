@@ -18,6 +18,13 @@ android {
   }
 }
 
+// genai-prompt 1.0.0-beta5 以 Kotlin 2.4 編譯，專案的 Kotlin 編譯器較舊，略過 metadata 版本檢查
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  compilerOptions {
+    freeCompilerArgs.add("-Xskip-metadata-version-check")
+  }
+}
+
 dependencies {
   implementation "com.google.mlkit:genai-prompt:1.0.0-beta5"
   implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
