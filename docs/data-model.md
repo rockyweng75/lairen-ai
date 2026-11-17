@@ -102,6 +102,8 @@
 **ShoppingListItem**
 - ItemId? 或 FreeText、Quantity、Unit
 - Source（Auto 低於安全存量 / Manual）、Status（Pending / Bought / Cancelled）
+- 手動輸入比對：輸入文字與現有物品名稱「相同」（忽略前後空白與全形空白、全半形英數、英文大小寫，連續空白視為一個）且只有一個時，自動連到該物品（ItemId、名稱用物品名、Unit 用基本單位），完成採購後入庫；部分相同或同名物品不只一個時維持自由文字，由建議清單讓使用者選（`app/src/data/shoppingMatch.ts`）
+- 重複：清單上已有同一物品，或正規化後同名的 Pending 項目時不再加入，提示「已在清單上」
 
 **Purchase**：PurchaseDate、Store?、PaymentMethod、Total?（可稍後補）、OwnerUserId?、LedgerEntryId、SourceMessageId?、Source?
 - Source：Invoice（掃電子發票）/ Receipt（助手收據照片 → 補登）/ Manual（其他補登）/ Shopping（採購清單完成採購）/ Assistant（助手確認卡）

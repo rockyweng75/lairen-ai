@@ -332,3 +332,11 @@
 - 到期總覽入口：物品頁標題列「紀錄」旁加「到期」（有到期項目時顯示數字）
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
+
+## 採購清單輸入自動連到物品（分支 issue-22-shopping-match，#22）
+
+- 採購清單輸入框按「加入」或送出：與現有物品同名（忽略前後空白、全半形、英文大小寫）時自動帶 itemId 與基本單位，完成採購後入庫；不完全相同時維持建議清單
+- 建議清單也改用同樣的正規化比對；重複判斷涵蓋同名的自由文字項目
+- 比對規則 `app/src/data/shoppingMatch.ts`（`normalizeItemName`、`exactItemMatch`、`resolveShoppingInput`），單元測試 `app/__tests__/shoppingMatch.test.ts`
+- 驗證：shared 103、app 92 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+
