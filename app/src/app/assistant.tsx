@@ -2,10 +2,11 @@ import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei } from '@home/share
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, SegmentedControl, useToast, type ConfirmField } from '../components';
 import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
 import { analysisSummary } from '../data/analysis';
 import { onSharedIn, setReceiptDraft, setScanCodes, takeSharedIn } from '../data/handoff';
 import { analyzePhoto } from '../data/photoPipeline';
@@ -42,6 +43,8 @@ export default function Assistant() {
   const [settings, setSettings] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
   const [online, setOnline] = useState<OnlineSettings>(DEFAULT_ONLINE);
+  const [access, setAccess] = useState<Partial<AccessChoices> | null>(null);
+  const deviceModel = deviceModelEnabled(access);
   const msgsRef = useRef<ChatMessage[]>([]);
   const scroll = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
@@ -55,7 +58,7 @@ export default function Assistant() {
     void persist.read<ChatMessage[]>(key).then((m) => m && setMsgs(m));
     void persist.read<EngineMode>('assistant.mode').then((m) => m && setMode(m));
   }, [key]);
-  useEffect(() => { void loadOnline().then(setOnline); }, []);
+  useEffect(() => { void loadOnline().then(setOnline); void persist.read<AccessChoices>(ACCESS_KEY).then(setAccess).catch(() => 0); }, []);
   const save = (next: ChatMessage[]) => {
     const trimmed = next.slice(-MAX);
     msgsRef.current = trimmed;
@@ -76,7 +79,7 @@ export default function Assistant() {
     setBusy(true);
     append({ role: 'user', text: q });
     const today = todayTaipei();
-    const u = await understand(q, sync, today, mode, ai.engine, 8000, mode === 'rules' ? null : onlineModel);
+    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel);
     const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined });
     append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply });
     setBusy(false);
@@ -194,7 +197,7 @@ export default function Assistant() {
     return [...base, { key: 'amount', label: '金額 NT$', value: f.amount, keyboard: 'number-pad', error: e('amount') }, { key: 'store', label: '商店', value: f.store, placeholder: '選填' }, { key: 'date', label: '日期', value: f.date, error: e('date') }];
   };
 
-  const engineOk = ai.status === 'available';
+  const engineOk = deviceModel && ai.status === 'available';
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
@@ -203,7 +206,7 @@ export default function Assistant() {
           <Pressable accessibilityRole="button" onPress={() => setSettings(true)} testID="ai-engine" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill, backgroundColor: engineOk && mode === 'auto' ? t.c.inventoryTint : t.c.surfaceSubtle, marginBottom: t.space[2] }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: (engineOk || onlineModel) && mode === 'auto' ? t.c.inventory : t.c.muted }} />
             <Text style={[t.type.caption, { color: t.c.ink2 }]}>
-              {mode === 'rules' ? '內建規則・資料不離開手機' : engineOk ? `本機 Gemini${providerName ? `，看不懂時用 ${providerName}` : '・資料不離開手機'}` : providerName ? `內建規則，看不懂時用 ${providerName}` : `內建規則${ai.status !== 'missing' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}・資料不離開手機`}
+              {mode === 'rules' ? '內建規則・資料不離開手機' : engineOk ? `本機 Gemini${providerName ? `，看不懂時用 ${providerName}` : '・資料不離開手機'}` : providerName ? `內建規則，看不懂時用 ${providerName}` : `內建規則${deviceModel && ai.status !== 'missing' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}・資料不離開手機`}
             </Text>
           </Pressable>
         </View>
@@ -295,6 +298,13 @@ export default function Assistant() {
         {ai.status === 'downloadable' ? <Button label="下載 Gemini Nano" onPress={() => void ai.download()} testID="ai-download" /> : null}
         {ai.status === 'missing' ? <Text style={[t.type.caption, { color: t.c.muted }]}>網頁版、iPhone 與 Expo Go 沒有本機模型，會使用內建規則解析，一樣不會送出資料。</Text> : null}
         {ai.status === 'unavailable' ? <Text style={[t.type.caption, { color: t.c.muted }]}>需要支援 Gemini Nano 的 Android 手機（AICore）。不支援時使用內建規則。</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[t.type.body, { color: t.c.ink }]}>使用手機上的模型</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>關閉後只用內建規則解析，資料一樣不離開手機</Text>
+          </View>
+          <Switch value={deviceModel} onValueChange={(v) => { const next = { ...(access ?? {}), aiLocal: v }; setAccess(next); void persist.write(ACCESS_KEY, next); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用手機上的模型" testID="ai-device-model" />
+        </View>
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />

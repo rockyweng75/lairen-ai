@@ -37,10 +37,11 @@ async function personalExpense(P) {
   // A 爸爸手機：建立家庭、記一筆個人帳
   await A.goto('http://localhost:8081/');
   await A.getByTestId('go-create').click();
-  await A.getByTestId('household-name').fill('翁家');
+  await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
   await A.getByTestId('name-next').click();
   await A.getByTestId('create-submit').click();
+  await A.getByTestId('access-next').click();
   await A.getByTestId('spaces-next').click();
   await A.getByTestId('items-next').click();
   await A.getByTestId('home-scan').waitFor();

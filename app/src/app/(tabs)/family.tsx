@@ -1,5 +1,6 @@
 import { MODULE_REGISTRY, checkAdminRetention, type Role } from '@home/shared';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Share, Switch, Text, View } from 'react-native';
 import { Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { mutations } from '../../data/mutations';
@@ -30,6 +31,14 @@ export default function Family() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const isAdmin = household?.role === 'Admin';
+  // 首次設定選了同步方式：?setup=drive|relay 直接打開對應的設定
+  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  useEffect(() => {
+    if (secret?.sync) return;
+    if (setup === 'drive') setDriveOpen(true);
+    else if (setup === 'relay') { setRelayError(null); setRelaySheet(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setup]);
 
   const members = useMemo(
     () => liveRows<MemberRow>(sync, 'member').sort((a, b) => (a.role === b.role ? a.displayName.localeCompare(b.displayName) : a.role === 'Admin' ? -1 : 1)),

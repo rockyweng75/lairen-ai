@@ -1,11 +1,13 @@
 import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, todayTaipei, usageText, type DocumentType } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { NotifyBell } from '../../features/NotifyBell';
 import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, Section, SyncStatus, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
+import { PENDING_SYNC_KEY } from '../../data/access';
 import { homeSummary } from '../../data/inventory';
+import { persist } from '../../data/persist';
 import { entryViews, pendingAmounts, shoppingViews, type EntryView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { getRow, liveRows } from '../../data/sync';
@@ -22,6 +24,14 @@ const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
 export default function Home() {
   const t = useTheme();
   const router = useRouter();
+  // 首次設定選了雲端硬碟或自架服務：完成後帶到同步設定（只帶一次）
+  useEffect(() => {
+    void persist.read<string>(PENDING_SYNC_KEY).then((target) => {
+      if (!target) return;
+      void persist.write(PENDING_SYNC_KEY, null);
+      router.push(target as never);
+    }).catch(() => 0);
+  }, [router]);
   const toast = useToast();
   const { household, sync, mutate, me, openPersonal, sealPersonal } = useSession();
   const pendingEntries = useMemo(() => pendingAmounts(entryViews(sync, me?.id ?? null, openPersonal)), [sync, me, openPersonal]);

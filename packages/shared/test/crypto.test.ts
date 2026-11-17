@@ -23,7 +23,7 @@ describe('家庭金鑰加密', () => {
 
 describe('邀請碼', () => {
   it('編碼與解碼；可從連結或文字中取出', () => {
-    const p = { v: 1 as const, householdId: 'h1', name: '翁家', key: generateKey(), sync: { kind: 'relay' as const, url: 'http://192.168.1.10:8787', token: 't'.repeat(24) } };
+    const p = { v: 1 as const, householdId: 'h1', name: '甜蜜的家', key: generateKey(), sync: { kind: 'relay' as const, url: 'http://192.168.1.10:8787', token: 't'.repeat(24) } };
     const code = encodeInvite(p);
     expect(decodeInvite(code)).toEqual(p);
     expect(decodeInvite(`請掃描或貼上：${code} 謝謝`)).toEqual(p);

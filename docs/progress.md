@@ -331,7 +331,7 @@
   - 新原生套件 `@react-native-ml-kit/text-recognition`，需要重新打包 APK
 - 到期總覽入口：物品頁標題列「紀錄」旁加「到期」（有到期項目時顯示數字）
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
-- 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
+- 需要你在 Android 實機測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
 
 ## Android 桌面小工具與全螢幕載具條碼（issue #32，分支 issue-32-widgets）
 
@@ -344,7 +344,19 @@
 - 載具：設定時驗證格式（mutations 內）；新增「讓家人在賣場模式出示我的載具」（ShareCarrier）；採購頁載具面板加「全螢幕顯示」
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
-- 需要你在 Pixel 10a 測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+- 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 首次設定：通用字眼、資料存取設定、72 項常用物品（issue #34，分支 issue-34-onboarding）
+
+- 通用字眼：家庭名稱範例改「甜蜜的家」（畫面、單元測試、e2e、docs/sync-design.md 資料夾範例）；設計規範成員色範例與 Chip 預覽改「爸爸」（第 3 位改「奶奶」避免重複）、design-system.json 作者改「居家倉管」；docs 的實機型號改「Android 實機」
+- 首次設定改 5 步：名稱 → 功能 → **資料存取設定** → 空間 → 物品
+  - 資料存在哪裡（只存在這支手機／Google 雲端硬碟／家裡自架同步服務）；選後兩者完成後自動開家庭頁對應的同步設定（`/family?setup=drive|relay`，只帶一次）
+  - 手機權限：相機、通知、相簿開關，開＝現在請求系統權限、被拒時自動關回並提示；網頁版只顯示說明（`app/src/data/permissions*.ts`）
+  - AI：只在手機上處理（預設開）、允許線上模型（預設關）；兩個都關＝助手「只用內建規則」；助手設定新增「使用手機上的模型」開關
+  - 選擇只存在裝置（`device.access`、`assistant.mode`、`onboarding.syncSetup`），不寫進變更紀錄（`app/src/data/access.ts`）
+- 常用物品範本 15 → 72 項、9 組（`@home/shared` templates）：每項有基本單位、包裝換算、預設空間、是否追蹤效期、比對用關鍵字（給 #35 發票配對）；既有 key 不變（`battery-aa` 改名「電池（3 號）」並移到日用品）
+- 畫面：搜尋框（名稱與關鍵字，忽略全半形）、每組「全選／取消全選」；預設勾 6 項
+- 驗證：shared 124、app 123 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/onboarding.web.js`（5 步、72 項、搜尋、整組全選、選雲端硬碟後開同步設定）、`e2e/local.web.js` 通過；其他 e2e 腳本加上第 3 步
+- 需要你在 Android 實機測：資料存取設定的三個權限開關會跳出系統權限對話框，拒絕時開關自動關回
 ## 個人帳金鑰轉交給本人的其他裝置（分支 issue-26-personal-key-grant，#26，需統籌確認）
 
 - `@home/shared` `personalKey`：sealed box（臨時 X25519＋HKDF＋AES-GCM）、配對碼 HMAC 證明、`planPersonalKeyGrants`、`receivePersonalKey`
