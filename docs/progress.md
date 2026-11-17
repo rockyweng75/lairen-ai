@@ -333,6 +333,12 @@
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
 
+## 照片辨識結果快取（分支 issue-24-photo-cache，#24）
+
+- `app/src/data/photoCache.ts`：以內容雜湊（SHA-256）快取線上辨識結果，存在裝置 `ai.photoCache`，最多 50 筆、30 天過期，不同步
+- `photoPipeline`：收據文字（第 3 層）與照片（第 4 層）送出前先查快取，命中標示「使用先前的辨識結果，沒有傳送資料」
+- 助手設定「清除對話紀錄」一併清除快取
+- 驗證：shared 103、app 90 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 ## 助手先用內建規則（分支 issue-23-rules-first，#23）
 
 - `understand()` 順序改為 本機 Gemini → 內建規則 → 線上模型：規則有把握（`@home/shared` `ruleConfident`：意圖明確、必要欄位齊全）就不呼叫線上模型；看不懂或缺欄位才送；線上失敗退回規則並說明

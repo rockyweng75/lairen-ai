@@ -9,6 +9,7 @@ import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand
 import { analysisSummary } from '../data/analysis';
 import { onSharedIn, setReceiptDraft, setScanCodes, takeSharedIn } from '../data/handoff';
 import { analyzePhoto } from '../data/photoPipeline';
+import { makePhotoCache } from '../data/photoCache';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { callOnline, DEFAULT_ONLINE, loadOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
 import { pickPhoto } from '../data/pickPhoto';
@@ -21,6 +22,10 @@ import { Icon } from '../components/Icon';
 
 const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '冷氣清洗好了，花了 1800'];
 const MAX = 200;
+
+/** 照片辨識結果快取（只在這台裝置） */
+const photoCache = makePhotoCache(persist);
+const sha256 = (data: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, data);
 
 /** AI 助手：本機 Gemini → 內建規則 → 線上模型；寫入前一律以確認卡片讓使用者確認 */
 export default function Assistant() {
@@ -97,7 +102,7 @@ export default function Assistant() {
     setBusy(true);
     const today = todayTaipei();
     try {
-      const r = await analyzePhoto(sync, uri, today, { scanCodes, recognizeText, online: onlineModel, photoForModel }, providerName ?? undefined);
+      const r = await analyzePhoto(sync, uri, today, { scanCodes, recognizeText, online: onlineModel, photoForModel, cache: photoCache, hash: sha256 }, providerName ?? undefined);
       if (r.kind === 'invoice') {
         // 電子發票：交給掃描頁的發票確認（與掃描 QR 相同流程）
         append({ role: 'assistant', text: '讀到電子發票 QR Code，開啟發票確認。', engine: 'device', note: '讀取條碼，沒有傳送資料', link: { label: '開啟發票確認', href: '/scan' } });
@@ -282,7 +287,7 @@ export default function Assistant() {
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>
         <SegmentedControl value={mode} onChange={(v) => { setMode(v); void persist.write('assistant.mode', v); }} options={[{ value: 'auto', label: '自動' }, { value: 'rules', label: '只用內建規則' }]} testID="ai-mode" />
         <Text style={[t.type.caption, { color: t.c.muted }]}>自動：本機 Gemini → 內建規則 → 線上模型（有開啟、且規則看不懂才用），都產生同一種確認卡片。內建規則看得懂的句子不會送出。「只用內建規則」完全不送出資料，也不能辨識照片。</Text>
-        <Button label="清除對話紀錄" variant="danger-outline" size="sm" onPress={() => { save([]); setSettings(false); toast.show({ message: '已清除對話紀錄' }); }} testID="ai-clear" />
+        <Button label="清除對話紀錄" variant="danger-outline" size="sm" onPress={() => { save([]); void photoCache.clear(); setSettings(false); toast.show({ message: '已清除對話紀錄' }); }} testID="ai-clear" />
       </BottomSheet>
 
       <BottomSheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="辨識照片" testID="ai-photo-sheet">
