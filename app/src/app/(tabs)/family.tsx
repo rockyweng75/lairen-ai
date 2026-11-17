@@ -15,7 +15,8 @@ interface ModuleRow { id: string; key: string; isEnabled: boolean }
 export default function Family() {
   const t = useTheme();
   const toast = useToast();
-  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember } = useSession();
+  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember, deviceInviteCode } = useSession();
+  const [deviceCode, setDeviceCode] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<MemberRow | null>(null);
   const [relaySheet, setRelaySheet] = useState(false);
   const [relayUrl, setRelayUrl] = useState('http://');
@@ -97,7 +98,10 @@ export default function Family() {
           })}
         </SwipeGroup>
         {inviteCode ? (
-          <Button label="邀請家人" variant="outline" onPress={() => setInviteOpen(true)} testID="invite-open" />
+          <>
+            <Button label="邀請家人" variant="outline" onPress={() => setInviteOpen(true)} testID="invite-open" />
+            <Button label="加入我的另一台裝置" variant="secondary" size="md" onPress={async () => setDeviceCode(await deviceInviteCode())} testID="device-invite-open" />
+          </>
         ) : (
           <Notice tone="info" text="先設定下方的同步方式，就能出示 QR Code 讓家人掃描加入。" />
         )}
@@ -200,6 +204,13 @@ export default function Family() {
         <Notice tone="info" text="QR Code 內含家庭金鑰，只給家人看。" />
         <Button label="改用文字傳送" variant="outline" size="md" onPress={() => inviteCode && Share.share({ message: inviteCode }).catch(() => {})} />
         <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="invite-text">{inviteCode}</Text>
+      </BottomSheet>
+
+      <BottomSheet visible={!!deviceCode} onClose={() => setDeviceCode(null)} title="加入我的另一台裝置" testID="device-invite-sheet" footer={<Button label="完成" block onPress={() => setDeviceCode(null)} />}>
+        <Text style={[t.type.body, { color: t.c.ink2 }]}>在你的另一台裝置打開 App，選「加入家人的家」掃描這個 QR Code。加入後會沿用你的身分，個人帳金鑰會加密轉過去。</Text>
+        {deviceCode ? <QrCode value={deviceCode} testID="device-invite-qr" /> : null}
+        <Notice tone="info" text="只給自己的裝置掃描：10 分鐘內有效、只能用一次。QR Code 內含家庭金鑰與配對碼。" />
+        <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="device-invite-text">{deviceCode}</Text>
       </BottomSheet>
 
       <ConfirmDialog

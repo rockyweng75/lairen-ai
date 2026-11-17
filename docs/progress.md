@@ -333,6 +333,14 @@
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
 
+## 個人帳金鑰轉交給本人的其他裝置（分支 issue-26-personal-key-grant，#26，需統籌確認）
+
+- `@home/shared` `personalKey`：sealed box（臨時 X25519＋HKDF＋AES-GCM）、配對碼 HMAC 證明、`planPersonalKeyGrants`、`receivePersonalKey`
+- 家人頁「加入我的另一台裝置」QR（10 分鐘、一次）→ 新裝置沿用成員加入、寫 `deviceClaim` → 原本的裝置驗證後寫 `personalKeyGrant` → 新裝置解封存在 `household.<id>`
+- 沒有配對碼證明的公鑰（例如家人登記到我名下）不封裝；金鑰明文與配對碼不進紀錄、不經中繼
+- 驗證：shared 108、app 87、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；`e2e/personal-key.web.js`（爸爸手機＋平板＋媽媽三個瀏覽器經中繼：平板看得到爸爸個人帳、媽媽看不到、中繼資料夾沒有金鑰、配對碼與備註明文）通過
+- 待做：移除裝置時輪換個人帳金鑰
+- 需要你在實機測：兩台手機掃 QR 配對，確認個人帳出現
 ## 到期總覽左滑（分支 issue-25-due-swipe，#25）
 
 - `/due` 清單改用 SwipeGroup／SwipeRow：效期「已用完／丟棄」（整批，只扣這一批）、保養「延後 7 天／略過這次」、保固「不再提醒」，提示列皆可復原

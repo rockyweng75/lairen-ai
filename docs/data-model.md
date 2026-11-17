@@ -30,6 +30,8 @@
 **User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示）
 - 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
 **Membership**：HouseholdId、UserId、Role（Admin / Member）
+**DeviceClaim**（本機優先）：Member、DeviceId（＝id）、PublicKey、Proof（配對碼 HMAC）——同一成員的另一台裝置登記
+**PersonalKeyGrant**：Member、Recipient（裝置 id）、PublicKey、Sealed（只含密文）——個人帳金鑰封裝給本人其他裝置；只有通過配對碼驗證的裝置會收到（docs/sync-design.md §4.1）
 - 家庭至少保留一位 Admin（降級、移除、離開時檢查）；移除成員時其個人帳目隨之移出，共用資料保留
 **HouseholdModule**：HouseholdId、ModuleKey、IsEnabled、SortOrder
 - ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）
