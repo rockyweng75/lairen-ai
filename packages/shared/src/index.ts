@@ -22,3 +22,4 @@ export * from './usage';
 export * from './ai/online';
 export * from './ai/vision';
 export * from './ai/ocr';
+export * from './invoiceMatch';

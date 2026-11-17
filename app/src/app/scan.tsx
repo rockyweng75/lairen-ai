@@ -1,5 +1,6 @@
 import {
-  classifyScan, formatNtd, formatQuantity, invoiceNeedsRight, mergeInvoiceRight, parseInvoiceLeft, toBase, type InvoiceParsed,
+  classifyScan, coreName, foldText, formatNtd, formatQuantity, guessNewItem, invoiceNeedsRight, ITEM_TEMPLATES, mergeInvoiceRight, nameSimilarity, parseInvoiceLeft, parsePack, perUnitFor, rankItems, toBase,
+  type InvoiceParsed, type MatchableItem,
 } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -13,14 +14,28 @@ import { shoppingViews } from '../data/ledger';
 import { mutations } from '../data/mutations';
 import { persist } from '../data/persist';
 import { takeScanCodes } from '../data/handoff';
-import { findAlias, findBarcode, findInvoice } from '../data/scan';
+import {
+  addAllNew, applyAllSuggestions, applySuggestion, asLedgerOnly, asNewItem, draftLine, lineStatus, matchableItems, matchSummary, recentItemIds, restLedgerOnly, spaceLocationId, type InvoiceLineDraft,
+} from '../data/invoiceMatch';
+import { findBarcode, findInvoice } from '../data/scan';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { useTheme } from '../theme';
 import { Icon } from '../components/Icon';
 
 type Action = 'In' | 'Use' | 'Shop';
-interface Line { name: string; quantity: number; unitPrice: number; itemId: string | null; unit: string; perUnit: number; remember: boolean; auto: boolean }
+type Line = InvoiceLineDraft;
+const TEMPLATE_BY_KEY = new Map(ITEM_TEMPLATES.map((x) => [x.key, x]));
+
+/** 配對面板搜尋：名稱、別名、範本關鍵字或名稱相近 */
+function itemMatchesQuery(i: MatchableItem, q: string): boolean {
+  const f = foldText(q);
+  if (!f) return true;
+  if (foldText(i.name).includes(f) || (i.aliases ?? []).some((a) => foldText(a).includes(f))) return true;
+  const tpl = i.templateKey ? TEMPLATE_BY_KEY.get(i.templateKey) : undefined;
+  if (tpl?.keywords.some((k) => foldText(k).includes(f) || (f.length >= 2 && f.includes(foldText(k)) && foldText(k).length >= 2))) return true;
+  return nameSimilarity(q, i.name) >= 0.34;
+}
 
 /** 掃描：商品條碼（已綁定一次完成入庫／用掉／加採購，可連續掃描；新條碼歸檔）與電子發票（配對、去重、一次入庫＋記帳） */
 export default function Scan() {
@@ -29,6 +44,8 @@ export default function Scan() {
   const router = useRouter();
   const { sync, mutate, me, sealPersonal } = useSession();
   const items = useMemo(() => itemViews(sync), [sync]);
+  const matchItems = useMemo(() => matchableItems(sync), [sync]);
+  const recent = useMemo(() => recentItemIds(sync), [sync]);
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
   const memberName = (id: string | null) => (id ? members.get(id) ?? '家人' : '家人');
   const [notice, setNotice] = useState<{ text: string; tone: 'danger' | 'info' } | null>(null);
@@ -47,6 +64,8 @@ export default function Scan() {
   const [startedAt, setStartedAt] = useState(0);
   const [pickFor, setPickForRaw] = useState<number | null>(null);
   const [pickName, setPickName] = useState('');
+  const [pickQuery, setPickQuery] = useState('');
+  const [pickPrefill, setPickPrefill] = useState('');
   const { meta, setMeta, remember: rememberMeta } = usePurchaseMeta();
   const busy = !!bound || !!fresh || !!invoice;
 
@@ -67,7 +86,7 @@ export default function Scan() {
     }
     setStartedAt(Date.now());
     setInvoice(inv);
-    setLines(inv.lines.map((l) => matchLine(l, inv.sellerId)));
+    setLines(inv.lines.map((l) => draftLine(sync, inv.sellerId, l, matchItems)));
     setStore((await persist.read<string>(`seller.${inv.sellerId}`)) ?? '');
   };
   // 從助手照片讀到的電子發票 QR
@@ -88,7 +107,7 @@ export default function Scan() {
       if (!invoice) return setNotice({ text: '請先掃描發票左側的 QR Code', tone: 'info' });
       const merged = mergeInvoiceRight(invoice, text);
       setInvoice(merged);
-      setLines((ls) => [...ls, ...merged.lines.slice(ls.length).map((l) => matchLine(l, merged.sellerId))]);
+      setLines((ls) => [...ls, ...merged.lines.slice(ls.length).map((l) => draftLine(sync, merged.sellerId, l, matchItems))]);
       return;
     }
     if (kind === 'barcode') {
@@ -100,13 +119,6 @@ export default function Scan() {
       return;
     }
     setNotice({ text: '無法辨識這個代碼', tone: 'danger' });
-  };
-
-  /** 依「賣方＋品名」對應自動配對；未配對預設只記帳 */
-  const matchLine = (l: { name: string; quantity: number; unitPrice: number }, sellerId: string): Line => {
-    const a = findAlias(sync, sellerId, l.name);
-    if (a && items.some((i) => i.id === a.itemId)) return { ...l, itemId: a.itemId, unit: a.unit, perUnit: a.perUnit, remember: false, auto: true };
-    return { ...l, itemId: null, unit: '件', perUnit: 1, remember: true, auto: false };
   };
 
   const doBound = () => {
@@ -150,7 +162,11 @@ export default function Scan() {
     const pending = shoppingViews(sync, () => '');
     const m = mutations.saveInvoice(sync, {
       invoice, store: store.trim(), paymentMethod: meta.paymentMethod, ownerUserId: meta.personal ? me?.id ?? null : null, seal: sealPersonal,
-      lines: lines.map((l) => ({ ...l, shoppingListItemId: l.itemId ? pending.find((p) => p.itemId === l.itemId)?.id ?? null : null })),
+      lines: lines.map((l) => ({
+        ...l,
+        shoppingListItemId: l.itemId ? pending.find((p) => p.itemId === l.itemId)?.id ?? null : null,
+        newItem: l.newItem ? { ...l.newItem, defaultLocationId: spaceLocationId(sync, l.newItem.defaultSpace) } : null,
+      })),
     }, memberName);
     if (typeof m === 'string') return setNotice({ text: m, tone: 'danger' });
     mutate(m);
@@ -164,8 +180,45 @@ export default function Scan() {
   };
 
   const setPickFor = (i: number | null) => {
-    if (i !== null) setPickName(lines[i]?.name ?? '');
+    if (i !== null) {
+      const l = lines[i];
+      const prefill = l?.suggestion?.keyword ?? coreName(l?.name ?? '');
+      setPickName(l?.name ?? '');
+      setPickQuery(prefill);
+      setPickPrefill(prefill);
+    }
     setPickForRaw(i);
+  };
+  const setLine = (i: number, f: (l: Line) => Line) => setLines((ls) => ls.map((x, j) => (j === i ? f(x) : x)));
+  const summary = matchSummary(lines);
+
+  // 配對面板：建議 → 最近買過 → 其他；搜尋框預填品名關鍵字
+  const pick = useMemo(() => {
+    if (pickFor === null) return null;
+    const q = pickQuery.trim();
+    const filtered = matchItems.filter((i) => itemMatchesQuery(i, q));
+    const ranked = rankItems(pickName, q === pickPrefill.trim() ? matchItems : filtered).filter((r) => r.score >= 0.34).slice(0, 5);
+    const sugIds = new Set(ranked.map((r) => r.item.id));
+    const byId = new Map(filtered.map((i) => [i.id, i]));
+    const recentList = recent.filter((id) => byId.has(id) && !sugIds.has(id)).map((id) => byId.get(id)!);
+    const recentIds = new Set(recentList.map((i) => i.id));
+    const others = filtered.filter((i) => !sugIds.has(i.id) && !recentIds.has(i.id)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, q ? 30 : 12);
+    const guess = guessNewItem(pickName, undefined, q || undefined);
+    return { ranked, recentList, others, guess, pack: parsePack(pickName) };
+  }, [pickFor, pickQuery, pickPrefill, pickName, matchItems, recent]);
+  const chooseItem = (i: MatchableItem, unit: string, per: number) => { if (pickFor === null) return; setLine(pickFor, (x) => ({ ...x, itemId: i.id, newItem: null, unit, perUnit: per, auto: false, remember: true, ledgerOnly: false })); setPickFor(null); };
+  const optionRow = (i: MatchableItem, why: string | null, highlight: boolean) => {
+    const per = perUnitFor(pick?.pack ?? null, i);
+    const opts = [{ per, label: `每件 ${per} ${i.baseUnit}` }, ...(i.conversions ?? []).filter((c) => c.factorToBase !== per).map((c) => ({ per: c.factorToBase, label: `1 ${c.unitName}＝${c.factorToBase} ${i.baseUnit}` }))];
+    return (
+      <View key={i.id} style={{ gap: t.space[1], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
+        <Text style={[t.type.body, { color: t.c.ink }]}>{i.name}</Text>
+        {why ? <Text style={[t.type.caption, { color: t.c.muted }]}>{why}</Text> : null}
+        <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+          {opts.map((o, k) => <Chip key={`${o.per}`} label={o.label} selected={highlight && k === 0} onPress={() => chooseItem(i, i.baseUnit, o.per)} testID={`match-${i.name}-${o.per}`} />)}
+        </View>
+      </View>
+    );
   };
 
   return (
@@ -204,23 +257,60 @@ export default function Scan() {
             ) : null}
             {invoice.namesUnreadable ? <Notice text="部分品名無法辨識，請手動配對或改為只記帳。" /> : null}
             <FormField label="商店" value={store} onChangeText={setStore} placeholder="例：全聯（下次同一賣方自動帶入）" testID="invoice-store" />
+            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }} testID="invoice-summary">
+              <Badge label={`已配對 ${summary.matched}`} tone="ok" />
+              <Badge label={`有建議 ${summary.suggested}`} tone="info" />
+              <Badge label={`新品項 ${summary.new}`} tone="pending" />
+              {summary.ledger ? <Badge label={`只記帳 ${summary.ledger}`} /> : null}
+            </View>
+            {summary.suggested || summary.new ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
+                <Button label={`全部套用建議（${summary.suggested}）`} size="sm" disabled={!summary.suggested} onPress={() => setLines(applyAllSuggestions)} testID="invoice-apply-all" />
+                <Button label="新品項都新增成物品" size="sm" variant="outline" disabled={!summary.new} onPress={() => setLines(addAllNew)} testID="invoice-new-all" />
+                <Button label="其餘只記帳" size="sm" variant="outline" onPress={() => setLines(restLedgerOnly)} testID="invoice-rest-ledger" />
+              </ScrollView>
+            ) : null}
             {lines.map((l, i) => {
               const item = l.itemId ? items.find((x) => x.id === l.itemId) : undefined;
+              const st = lineStatus(l);
+              const sug = l.suggestion;
               return (
                 <Card key={i} testID={`invoice-line-${i}`} style={{ padding: t.space[3] }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
                     <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{l.name}</Text>
                     <Text style={[t.type.body, { color: t.c.ink2 }]}>{l.quantity} × {l.unitPrice}</Text>
                   </View>
-                  <Pressable accessibilityRole="button" onPress={() => setPickFor(i)} testID={`invoice-match-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }}>
-                    {item ? <Badge label={l.auto ? '自動配對' : '入庫'} tone="ok" /> : <Badge label="只記帳・非計畫" tone="pending" />}
-                    <Text style={[t.type.control, { color: item ? t.c.ink : t.c.muted, flex: 1 }]} numberOfLines={1}>
-                      {item ? `${item.name}・每件 ${l.perUnit} ${l.unit}（共 ${l.quantity * l.perUnit} ${l.unit}）` : '點一下配對到物品'}
-                    </Text>
-                    <Text style={[t.type.control, { color: t.accent }]}>更改</Text>
-                  </Pressable>
-                  {item && !l.auto ? (
-                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: l.remember }} onPress={() => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, remember: !x.remember } : x)))} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                  {st === 'matched' || st === 'ledger' ? (
+                    <Pressable accessibilityRole="button" onPress={() => setPickFor(i)} testID={`invoice-match-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }}>
+                      {l.newItem ? <Badge label="新增物品" tone="ok" /> : item ? <Badge label={l.auto ? '自動配對' : '已配對'} tone="ok" /> : <Badge label="只記帳" />}
+                      <Text style={[t.type.control, { color: st === 'matched' ? t.c.ink : t.c.muted, flex: 1 }]} numberOfLines={2}>
+                        {l.newItem
+                          ? `新增「${l.newItem.name}」・每件 ${l.perUnit} ${l.unit}`
+                          : item ? `${item.name}・每件 ${l.perUnit} ${l.unit}（共 ${l.quantity * l.perUnit} ${l.unit}）${l.auto ? '・上次記住的' : ''}` : '不入庫，只記在家計簿'}
+                      </Text>
+                      <Text style={[t.type.control, { color: t.accent }]}>更改</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap', minHeight: t.size.touch }}>
+                      {st === 'suggested' && sug ? (
+                        <>
+                          <Badge label="建議" tone="info" />
+                          <Chip label={`${sug.name}・每件 ${sug.perUnit} ${sug.unit}`} onPress={() => setLine(i, applySuggestion)} testID={`invoice-apply-${i}`} />
+                        </>
+                      ) : (
+                        <>
+                          <Badge label="家裡還沒有" tone="pending" />
+                          <Chip label={`＋ 新增「${guessNewItem(l.name).name}」`} onPress={() => setLine(i, (x) => asNewItem(x))} testID={`invoice-new-${i}`} />
+                          <Chip label="只記帳" onPress={() => setLine(i, asLedgerOnly)} testID={`invoice-ledger-${i}`} />
+                        </>
+                      )}
+                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setPickFor(i)} testID={`invoice-match-${i}`}>
+                        <Text style={[t.type.control, { color: t.accent }]}>其他</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  {st === 'matched' && !l.auto ? (
+                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: l.remember }} onPress={() => setLine(i, (x) => ({ ...x, remember: !x.remember }))} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={l.remember ? 'checked' : 'unchecked'} size={18} color={l.remember ? t.accent : t.c.muted} /><Text style={[t.type.control, { color: l.remember ? t.accent : t.c.muted }]}>記住這個對應</Text></View>
                     </Pressable>
                   ) : null}
@@ -228,7 +318,7 @@ export default function Scan() {
               );
             })}
             <PurchaseMetaEditor value={{ ...meta, date: invoice.date, store }} onChange={(v) => { setMeta(v); setStore(v.store); }} />
-            <Button label={`確認・入庫 ${lines.filter((l) => l.itemId).length} 項＋記帳 ${formatNtd(invoice.totalAmount)}`} block onPress={saveInvoice} testID="invoice-save" />
+            <Button label={`確認・入庫 ${summary.matched} 項＋記帳 ${formatNtd(invoice.totalAmount)}`} block onPress={saveInvoice} testID="invoice-save" />
             <Button label="取消" variant="secondary" size="md" block onPress={() => { setInvoice(null); setLines([]); }} />
           </>
         ) : null}
@@ -269,22 +359,28 @@ export default function Scan() {
       </BottomSheet>
 
       <BottomSheet visible={pickFor !== null} onClose={() => setPickFor(null)} title={`配對「${pickName}」`} testID="match-sheet">
-        <Button label="只記帳（不入庫）" variant="secondary" size="md" onPress={() => { setLines((ls) => ls.map((x, j) => (j === pickFor ? { ...x, itemId: null, unit: '件', perUnit: 1, auto: false } : x))); setPickFor(null); }} />
-        {items.filter((i) => i.trackingType === 'Consumable').map((i) => (
-          <View key={i.id} style={{ gap: t.space[1], paddingVertical: t.space[1], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
-            <Text style={[t.type.body, { color: t.c.ink }]}>{i.name}</Text>
-            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-              {[{ unit: i.baseUnit, per: 1 }, ...i.conversions.map((c) => ({ unit: i.baseUnit, per: c.factorToBase, label: `1 ${c.unitName}` }))].map((o) => (
-                <Chip
-                  key={`${o.per}`}
-                  label={`每件＝${o.per} ${o.unit}`}
-                  onPress={() => { setLines((ls) => ls.map((x, j) => (j === pickFor ? { ...x, itemId: i.id, unit: o.unit, perUnit: o.per, auto: false, remember: true } : x))); setPickFor(null); }}
-                  testID={`match-${i.name}-${o.per}`}
-                />
-              ))}
-            </View>
-          </View>
-        ))}
+        <FormField label="搜尋物品" value={pickQuery} onChangeText={setPickQuery} placeholder="輸入物品名稱" maxLength={30} testID="match-search" />
+        {pick?.ranked.length ? <Text style={[t.type.label, { color: t.c.muted }]}>建議</Text> : null}
+        {pick?.ranked.map((r, k) => optionRow(r.item, r.score >= 0.9 ? '名稱相同' : r.keyword && r.keyword !== r.item.name ? `品名有「${r.keyword}」` : '名稱相近', k === 0))}
+        {pick?.recentList.length ? <Text style={[t.type.label, { color: t.c.muted }]}>最近買過</Text> : null}
+        {pick?.recentList.map((i) => optionRow(i, null, false))}
+        {pick?.others.length ? <Text style={[t.type.label, { color: t.c.muted }]}>其他</Text> : null}
+        {pick?.others.map((i) => optionRow(i, null, false))}
+        {pick && !pick.ranked.length && !pick.recentList.length && !pick.others.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>家裡沒有符合「{pickQuery.trim()}」的物品</Text> : null}
+        {pick ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => { if (pickFor === null) return; setLine(pickFor, (x) => asNewItem(x, pickQuery.trim() || undefined)); setPickFor(null); }}
+            testID="match-new"
+            style={{ gap: 2, padding: t.space[3], borderRadius: t.radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: t.accent }}
+          >
+            <Text style={[t.type.bodyStrong, { color: t.accent }]}>＋ 新增物品「{pick.guess.name}」</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>
+              單位「{pick.guess.baseUnit}」{pick.guess.defaultSpace ? `、放「${pick.guess.defaultSpace}」` : ''}{pick.guess.trackExpiry ? '、追蹤效期' : ''}（從品名與範本推測，之後可在物品頁修改）
+            </Text>
+          </Pressable>
+        ) : null}
+        <Button label="只記帳（不入庫）" variant="secondary" size="md" onPress={() => { if (pickFor !== null) setLine(pickFor, asLedgerOnly); setPickFor(null); }} testID="match-ledger" />
       </BottomSheet>
     </SafeAreaView>
   );
