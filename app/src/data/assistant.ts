@@ -1,4 +1,4 @@
-import { formatNtd, formatQuantity, intentSystemPrompt, locationPath, ONLINE_PROVIDERS, parseIntentJson, ruleParse, toBase, type Intent, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult } from '@home/shared';
+import { formatNtd, formatQuantity, intentSystemPrompt, locationPath, ONLINE_PROVIDERS, parseIntentJson, ruleConfident, ruleParse, toBase, type Intent, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from './inventory';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
@@ -47,7 +47,7 @@ export interface ChatMessage {
   quick?: string[];
 }
 
-// ── 理解：本機 Gemini 優先，失敗退回內建規則 ──
+// ── 理解：本機 Gemini → 內建規則（有把握）→ 線上模型 ──
 
 export interface LocalModel {
   available: () => Promise<boolean>;
@@ -58,12 +58,13 @@ export type EngineMode = 'auto' | 'rules';
 export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, req: OnlineRequest) => Promise<string> }
 
 /**
- * 理解一句話：本機 Gemini → 線上模型（有設定才用）→ 內建規則。
- * 線上模型只送這句話與家裡的物品名稱。
+ * 理解一句話：本機 Gemini（可用時）→ 內建規則（有把握就直接用）→ 線上模型（有開啟才用）→ 規則結果加說明。
+ * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
 export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
   const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name) };
-  const rules = (note?: string) => ({ intent: ruleParse(text, ctx), engine: 'rules' as const, note });
+  const parsed = ruleParse(text, ctx);
+  const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
   if (mode === 'rules') return rules();
   let note: string | undefined;
   if (local && (await local.available().catch(() => false))) {
@@ -76,6 +77,8 @@ export async function understand(text: string, s: SyncState, today: string, mode
       note = `本機輸出不合格式（${p.reason}）`;
     }
   } else if (local) note = '本機模型尚未可用';
+  // 規則有把握（意圖明確、必要欄位齊全）就不送線上，省用量也不傳資料
+  if (ruleConfident(parsed)) return rules(note);
   if (online) {
     const provider = ONLINE_PROVIDERS[online.config.provider].name;
     const names = [...ctx.items, ...ctx.assets].slice(0, 200);

@@ -1,7 +1,8 @@
-import { applyOp, emptyMaterialized, HlcClock, type OnlineConfig, type OnlineRequest, type Op } from '@home/shared';
+import { applyOp, emptyMaterialized, HlcClock, type OnlineConfig, type OnlineRequest, type Op, type PhotoResult } from '@home/shared';
 import { itemViews } from '../src/data/inventory';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { analyzePhoto, type PhotoDeps } from '../src/data/photoPipeline';
+import { insertCache, lookupCache, makePhotoCache, PHOTO_CACHE_KEY, PHOTO_CACHE_MAX, PHOTO_CACHE_TTL_MS, type PhotoCacheEntry } from '../src/data/photoCache';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {
@@ -109,5 +110,78 @@ describe('助手照片分層辨識', () => {
     // 辨識失敗不會讓流程中斷
     const broken = await analyzePhoto(h.s, 'u', today, deps({ scanCodes: async () => { throw new Error('x'); }, recognizeText: async () => { throw new Error('y'); } }).d);
     expect(broken.kind).toBe('needsOnline');
+  });
+});
+
+describe('照片辨識結果快取', () => {
+  const product = JSON.stringify({ kind: 'product', product: '鮮奶', store: null, date: null, total: null, items: [], expiryDate: null });
+  const memStore = () => {
+    const data = new Map<string, unknown>();
+    return { data, read: async <T,>(k: string) => (data.get(k) ?? null) as T | null, write: async (k: string, v: unknown) => { data.set(k, v); } };
+  };
+  const hash = async (x: string) => [...x].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16);
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('同一張照片第二次不呼叫線上模型，標示使用先前的結果', async () => {
+    const h = setup();
+    const store = memStore();
+    const cache = makePhotoCache(store, () => 1_000);
+    const photoForModel = jest.fn(async (uri: string) => ({ mimeType: 'image/jpeg', base64: `img-${uri}` }));
+    const { d, calls } = deps({ reply: product, photoForModel, cache, hash });
+    expect(await analyzePhoto(h.s, 'a', today, d, 'OpenAI')).toMatchObject({ layer: 'photo' });
+    const again = await analyzePhoto(h.s, 'a', today, d, 'OpenAI');
+    expect(again).toMatchObject({ kind: 'reply', layer: 'cache', message: { engine: 'device', note: '使用先前的辨識結果，沒有傳送資料', quick: ['鮮奶還剩多少', '鮮奶用完了', '買了鮮奶'] } });
+    expect(again.kind === 'reply' && again.message.provider).toBeFalsy();
+    expect(calls).toHaveLength(1);
+    // 另一張照片照常送出
+    await analyzePhoto(h.s, 'b', today, d);
+    expect(calls).toHaveLength(2);
+    // 快取只存結果，不存照片內容
+    expect(JSON.stringify(store.data.get(PHOTO_CACHE_KEY))).not.toContain('img-a');
+  });
+
+  it('收據文字也快取；格式錯誤的結果不快取', async () => {
+    const h = setup();
+    const text = '全聯福利中心\n鮮乳 936ml 95\n合計 95';
+    const receipt = JSON.stringify({ kind: 'receipt', store: '全聯', date: '2026-11-16', total: 95, items: [{ name: '鮮奶', quantity: 1, unit: '瓶', amount: 95 }], expiryDate: null, product: null });
+    const cache = makePhotoCache(memStore(), () => 1_000);
+    const one = deps({ recognizeText: async () => text, reply: receipt, cache, hash });
+    await analyzePhoto(h.s, 'x', today, one.d);
+    expect(await analyzePhoto(h.s, 'y', today, one.d)).toMatchObject({ layer: 'cache', message: { receipt: { store: '全聯' } } });
+    expect(one.calls).toHaveLength(1);
+    const bad = deps({ reply: 'not json', cache: makePhotoCache(memStore()), hash });
+    await analyzePhoto(h.s, 'z', today, bad.d);
+    await analyzePhoto(h.s, 'z', today, bad.d);
+    expect(bad.calls).toHaveLength(2);
+  });
+
+  it('文字與照片分開計：同內容不互相命中', () => {
+    const r = { kind: 'product', product: '鮮奶', store: null, date: null, total: null, items: [], expiryDate: null } as PhotoResult;
+    const e = insertCache([], 'text:abc', r, 0);
+    expect(lookupCache(e, 'text:abc', 1)).toEqual(r);
+    expect(lookupCache(e, 'photo:abc', 1)).toBeNull();
+  });
+
+  it('30 天過期、超過 50 筆淘汰最舊的', async () => {
+    const r = { kind: 'unknown', product: null, store: null, date: null, total: null, items: [], expiryDate: null } as PhotoResult;
+    let entries: PhotoCacheEntry[] = [];
+    for (let i = 0; i < PHOTO_CACHE_MAX + 5; i++) entries = insertCache(entries, `photo:${i}`, r, i);
+    expect(entries).toHaveLength(PHOTO_CACHE_MAX);
+    expect(lookupCache(entries, 'photo:0', 100)).toBeNull();
+    expect(lookupCache(entries, 'photo:4', 100)).toBeNull();
+    expect(lookupCache(entries, 'photo:5', 100)).toEqual(r);
+    expect(lookupCache(entries, 'photo:54', PHOTO_CACHE_TTL_MS + 54)).toBeNull();
+    expect(lookupCache(entries, 'photo:54', PHOTO_CACHE_TTL_MS + 53)).toEqual(r);
+
+    let now = 0;
+    const store = memStore();
+    const cache = makePhotoCache(store, () => now);
+    await cache.put('photo', 'old', r);
+    now = 31 * DAY;
+    expect(await cache.get('photo', 'old')).toBeNull();
+    await cache.put('text', 'new', r);
+    expect((store.data.get(PHOTO_CACHE_KEY) as PhotoCacheEntry[]).map((x) => x.key)).toEqual(['text:new']);
+    await cache.clear();
+    expect(await cache.get('text', 'new')).toBeNull();
   });
 });

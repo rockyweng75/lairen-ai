@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { benchmarkCases, extractJson, intentSystemPrompt, parseIntentJson, ruleParse, scoreIntent } from '../src/ai/intent';
+import { benchmarkCases, emptyIntent, extractJson, intentSystemPrompt, parseIntentJson, ruleConfident, ruleParse, scoreIntent } from '../src/ai/intent';
+
+describe('內建規則有把握才直接採用', () => {
+  const today = '2026-11-16';
+  const p = (s: string) => ruleParse(s, { today, items: ['衛生紙', '洗衣精'], assets: ['冷氣'] });
+  it('意圖明確且必要欄位齊全', () => {
+    expect(ruleConfident(p('用了 2 包衛生紙'))).toBe(true);
+    expect(ruleConfident(p('洗衣精用完了'))).toBe(true);
+    expect(ruleConfident(p('昨天在全聯買洗衣精 199 元'))).toBe(true);
+    expect(ruleConfident(p('衛生紙還剩幾包'))).toBe(true);
+    expect(ruleConfident(p('冷氣今天清洗濾網'))).toBe(true);
+  });
+  it('看不懂、分析類或缺必要欄位就不採用', () => {
+    expect(ruleConfident(p('今天天氣不錯'))).toBe(false);
+    expect(ruleConfident(p('這個月為什麼花這麼多'))).toBe(false);
+    expect(ruleConfident(p('買了洗衣精'))).toBe(false); // 缺金額
+    expect(ruleConfident({ ...emptyIntent('consume'), item: '衛生紙' })).toBe(false); // 缺數量
+    expect(ruleConfident({ ...emptyIntent('discard'), quantity: 1, item: ' ' })).toBe(false);
+    expect(ruleConfident({ ...emptyIntent('asset_event'), asset: '冷氣' })).toBe(false);
+  });
+});
 
 describe('AI 意圖', () => {
   it('擷取被 Markdown 或說明包住的 JSON', () => {
