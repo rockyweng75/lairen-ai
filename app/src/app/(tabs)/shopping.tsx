@@ -12,6 +12,7 @@ import { shoppingViews, type ShoppingView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
+import { normalizeItemName, resolveShoppingInput } from '../../data/shoppingMatch';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
@@ -38,7 +39,7 @@ export default function Shopping() {
   const { meta, setMeta, remember } = usePurchaseMeta();
   const cart = rows.filter((r) => r.checked);
   const term = draft.trim();
-  const suggestions = term ? items.filter((i) => i.name.includes(term) && !rows.some((r) => r.itemId === i.id)).slice(0, 4) : [];
+  const suggestions = term ? items.filter((i) => normalizeItemName(i.name).includes(normalizeItemName(term)) && !rows.some((r) => r.itemId === i.id)).slice(0, 4) : [];
 
   const add = (itemId: string | null, name: string, unit = '個') => {
     if (rows.some((r) => (itemId ? r.itemId === itemId : r.name === name))) {
@@ -48,6 +49,17 @@ export default function Shopping() {
     mutate(mutations.addShopping({ itemId, name, quantity: 1, unit }));
     toast.show({ aboveNav: true, message: `已加入「${name}」` });
     setDraft('');
+  };
+
+  /** 輸入框「加入」／送出：與現有物品同名（忽略前後空白、全半形）時自動連到該物品 */
+  const addTyped = () => {
+    const r = resolveShoppingInput(items, rows, draft);
+    if (!r) return;
+    if (r.kind === 'duplicate') {
+      toast.show({ aboveNav: true, message: `「${r.name}」已在清單上` });
+      return setDraft('');
+    }
+    add(r.itemId, r.name, r.unit);
   };
 
   const openComplete = () => {
@@ -131,9 +143,9 @@ export default function Shopping() {
         <>
         <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
-            <FormField key={`shop-input-${focusTick}`} autoFocus={focusTick > 0} label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={() => term && add(null, term)} testID="shop-input" />
+            <FormField key={`shop-input-${focusTick}`} autoFocus={focusTick > 0} label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={addTyped} testID="shop-input" />
           </View>
-          <Button label="加入" size="md" disabled={!term} onPress={() => add(null, term)} testID="shop-add" />
+          <Button label="加入" size="md" disabled={!term} onPress={addTyped} testID="shop-add" />
         </View>
         {suggestions.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>

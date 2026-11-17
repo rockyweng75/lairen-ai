@@ -52,7 +52,7 @@ export function OnlineModelSettings({ value, onChange }: { value: OnlineSettings
         <Switch value={draft.enabled} onValueChange={(v) => { void save(v).then((ok) => ok && setStatus(v ? { tone: 'ok', text: `已開啟 ${info.name}` } : { tone: 'ok', text: '已關閉線上模型' })); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用線上模型" testID="online-enabled" />
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>
-        用你自己的 API 金鑰，手機直接連到服務。開啟後會把你輸入的那句話和物品名稱、要辨識的照片送到 {info.sendsTo}；分析問題送出彙總前會先問你。金鑰只存在這支手機。
+        用你自己的 API 金鑰，手機直接連到服務。開啟後，內建規則看不懂的那句話和物品名稱、手機上辨識不出來的照片才會送到 {info.sendsTo}；分析問題送出彙總前會先問你。金鑰只存在這支手機。
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
         {ORDER.map((p) => <Chip key={p} role="radio" label={ONLINE_PROVIDERS[p].name} selected={draft.provider === p} onPress={() => pick(p)} testID={`online-provider-${p}`} />)}

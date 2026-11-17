@@ -22,7 +22,7 @@ export interface Profile {
   seq: number;
   /** 裝置金鑰（私鑰只在這台裝置） */
   keys?: DeviceKeyPair;
-  /** 個人帳金鑰：個人帳目以此加密，其他家人解不開 */
+  /** 個人帳金鑰：個人帳目以此加密，其他家人解不開（同一成員其他裝置轉交來的存在 household secret） */
   personalKey?: string;
 }
 

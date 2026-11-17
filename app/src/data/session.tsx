@@ -1,6 +1,7 @@
 import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
-  openJson, DriveError, gdriveClient, prepareDriveFolder, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
+  openJson, DriveError, gdriveClient, generatePairingToken, pairingProof, planPersonalKeyGrants, prepareDriveFolder, receivePersonalKey, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant,
+  type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { todayTaipei } from '@home/shared';
 import { AppState } from 'react-native';
@@ -54,6 +55,8 @@ interface Session {
   disableSync: () => Promise<void>;
   /** 邀請碼（QR Code 內容）；尚未設定同步時為 null */
   inviteCode: string | null;
+  /** 「加入我的另一台裝置」的 QR Code 內容（附 10 分鐘有效的一次性配對碼）；尚未設定同步時為 null */
+  deviceInviteCode: () => Promise<string | null>;
   /** 用邀請碼加入家庭 */
   joinWithInvite: (code: string, displayName: string) => Promise<void>;
   /** 個人帳加密與解密（金鑰只在這台裝置） */
@@ -229,7 +232,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     for (const g of mine) {
       try {
         const grant = unwrapGrant(p.keys.privateKey, g.from, g.wrapped);
-        await saveSecret(p.householdId, { key: grant.key, epoch: grant.epoch, keys: { ...sec.keys, [grant.epoch]: grant.key }, sync: grant.sync ?? sec.sync });
+        await saveSecret(p.householdId, { ...sec, key: grant.key, epoch: grant.epoch, keys: { ...sec.keys, [grant.epoch]: grant.key }, sync: grant.sync ?? sec.sync });
         return true;
       } catch {
         /* 不是給我的或已損壞 */
@@ -340,9 +343,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const inv = decodeInvite(code);
     if (!inv) throw new Error('邀請碼格式不正確，請重新掃描或貼上');
     if (!inv.sync) throw new Error('這個家庭還沒有設定同步方式，請家人先設定');
-    if (!displayName.trim()) throw new Error('請輸入你的稱呼');
+    if (!displayName.trim() && !(inv.member && inv.pair)) throw new Error('請輸入你的稱呼');
     const p = profileRef.current!;
-    const next: Profile = { ...p, householdId: inv.householdId, memberId: Crypto.randomUUID() };
+    // 「加入我的另一台裝置」：沿用 QR 上的成員（稱呼不用重填）
+    const asDevice = !!(inv.member && inv.pair);
+    const next: Profile = { ...p, householdId: inv.householdId, memberId: asDevice ? inv.member! : Crypto.randomUUID() };
     // 先拉取家裡現有資料，確認邀請碼可用
     const epoch = inv.epoch ?? 1;
     const sec: HouseholdSecret = { key: inv.key, epoch, keys: { ...(inv.keys ?? {}), [epoch]: inv.key }, sync: inv.sync };
@@ -370,6 +375,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     });
     if (!result.pulled && !result.snapshotLoaded) throw new Error(inv.sync.kind === 'gdrive' ? '資料夾裡沒有家庭資料，請確認家人已把資料夾分享給這個 Google 帳號' : '沒有收到家庭資料，請確認同步伺服器是否開著');
+    if (asDevice) {
+      const meRow = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', next.memberId);
+      if (!meRow) throw new Error('家裡找不到這位成員，請在原本的裝置重新產生 QR Code');
+      await saveProfile(next);
+      await saveSecret(inv.householdId, sec);
+      // 登記這台裝置：公鑰＋配對碼證明（配對碼本身不寫進紀錄），原本的裝置驗證後才轉交個人帳金鑰
+      const claim: DeviceClaim = { member: next.memberId, deviceId: p.deviceId, publicKey: p.keys!.publicKey, proof: pairingProof(inv.pair!, { householdId: inv.householdId, member: next.memberId, deviceId: p.deviceId, publicKey: p.keys!.publicKey }) };
+      commit({ label: '加入我的另一台裝置', ops: [...mutations.publishDevice(next.memberId, { ...(meRow.devices ?? {}), [p.deviceId]: p.keys!.publicKey }).ops, ...mutations.deviceClaim(claim).ops] }, inv.householdId);
+      await writeChain.current;
+      setStatus('ready');
+      return;
+    }
     await saveProfile(next);
     await saveSecret(inv.householdId, sec);
     commit(mutations.joinMember(next.memberId, displayName, { [p.deviceId]: p.keys!.publicKey }), inv.householdId);
@@ -384,6 +401,44 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const me = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', p.memberId);
     if (me && me.devices?.[p.deviceId] !== p.keys.publicKey) commit(mutations.publishDevice(p.memberId, { ...(me.devices ?? {}), [p.deviceId]: p.keys.publicKey }));
   }, [status, version, commit]);
+
+  /** 這台裝置目前用的個人帳金鑰：轉交來的優先（與本人其他裝置共用），否則用這台自己的 */
+  const personalKeyNow = () => secretRef.current?.personalKey ?? profileRef.current?.personalKey ?? null;
+
+  // 個人帳金鑰轉交：收下給這台的封裝；有待用配對碼時，為通過驗證的本人新裝置封裝
+  useEffect(() => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    if (status !== 'ready' || !p?.householdId || !p.keys || !sec) return;
+    const s: SyncState = { entities: mat.current.entities };
+    const grants = liveRows<PersonalKeyGrant & { id: string }>(s, 'personalKeyGrant');
+    if (!sec.personalKey) {
+      const got = receivePersonalKey({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants });
+      if (got) { void saveSecret(p.householdId, { ...sec, personalKey: got }); return; }
+    }
+    const now = Date.now();
+    const tokens = (sec.pairing ?? []).filter((x) => Date.parse(x.expiresAt) > now);
+    const key = personalKeyNow();
+    if (!tokens.length || !key) {
+      if ((sec.pairing ?? []).length !== tokens.length) void saveSecret(p.householdId, { ...sec, pairing: tokens });
+      return;
+    }
+    const claims = liveRows<DeviceClaim & { id: string }>(s, 'deviceClaim');
+    const plan = planPersonalKeyGrants({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, personalKey: key, claims, grants, tokens, now, random });
+    if (plan.grants.length) commit(mutations.personalKeyGrants(plan.grants));
+    if (plan.used.length || tokens.length !== (sec.pairing ?? []).length) void saveSecret(p.householdId, { ...sec, pairing: tokens.filter((x) => !plan.used.includes(x.token)) });
+  }, [status, version, commit, saveSecret]);
+
+  const deviceInviteCode = useCallback(async () => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    const hh = liveRows<{ id: string; name: string }>({ entities: mat.current.entities }, 'household')[0];
+    if (!p?.householdId || !sec?.sync || !hh) return null;
+    const now = Date.now();
+    const token = generatePairingToken(now, random);
+    await saveSecret(p.householdId, { ...sec, pairing: [...(sec.pairing ?? []).filter((x) => Date.parse(x.expiresAt) > now), token] });
+    return encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: sec.key, epoch: sec.epoch, keys: sec.keys, sync: sec.sync, member: p.memberId, pair: token.token });
+  }, [saveSecret]);
 
   const removeMember = useCallback(async (memberId: string) => {
     const p = profileRef.current!;
@@ -416,7 +471,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // 3. 中繼換權杖：舊權杖之後只能讀取
     if (sec.sync.kind === 'relay' && sync.kind === 'relay') await rotateRelayToken({ url: sec.sync.url, token: sec.sync.token, householdId: p.householdId }, sync.token);
     // 4. 這台裝置切換到新金鑰
-    await saveSecret(p.householdId, { key, epoch, keys: { ...sec.keys, [epoch]: key }, sync });
+    await saveSecret(p.householdId, { ...(secretRef.current ?? sec), key, epoch, keys: { ...sec.keys, [epoch]: key }, sync });
     await doSync();
     return { rotated: true, missingDevices: missing };
   }, [commit, doSync, saveSecret]);
@@ -446,19 +501,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       mutate: (m) => commit(m),
       createHousehold, leaveHousehold, allOps, receiveOps,
       secret, syncStatus, syncNow: doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember,
-      sealPersonal: (v) => sealJson(profileRef.current!.personalKey!, v, random),
+      sealPersonal: (v) => sealJson(personalKeyNow()!, v, random),
       openPersonal: (sealed) => {
-        try {
-          return openJson<EntryFields>(profileRef.current!.personalKey!, sealed);
-        } catch {
-          return null;
+        // 轉交來的金鑰優先；這台自己的金鑰作為備援（收到轉交前在這台記的個人帳）
+        for (const k of [secretRef.current?.personalKey, profileRef.current?.personalKey]) {
+          if (!k) continue;
+          try {
+            return openJson<EntryFields>(k, sealed);
+          } catch {
+            /* 換下一把 */
+          }
         }
+        return null;
       },
+      deviceInviteCode,
       inviteCode: hh && secret?.sync ? encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: secret.key, epoch: secret.epoch, keys: secret.keys, sync: secret.sync }) : null,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember, deviceInviteCode]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

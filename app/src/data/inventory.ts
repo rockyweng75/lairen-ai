@@ -18,7 +18,7 @@ export interface TxRow {
   occurredOn?: string | null;
   isDeleted: boolean; createdAt: string; updatedAt: string;
 }
-export interface AssetRow { id: string; itemId: string; locationId: string | null; serialNumber: string | null; purchaseDate: string | null; warrantyUntil: string | null; status: 'InUse' | 'Repairing' | 'Disposed' | 'Sold'; isDeleted: boolean; updatedAt: string; createdAt: string }
+export interface AssetRow { id: string; itemId: string; locationId: string | null; serialNumber: string | null; purchaseDate: string | null; warrantyUntil: string | null; status: 'InUse' | 'Repairing' | 'Disposed' | 'Sold'; isDeleted: boolean; updatedAt: string; createdAt: string; /** 保固「不再提醒」 */ warrantyReminderOff?: boolean }
 export interface ScheduleRow { id: string; assetId: string; type: string; title: string; intervalDays: number; lastDoneAt: string | null; nextDueAt: string; isDeleted: boolean }
 export interface DocumentRow { id: string; assetId: string; type: string; photo: string; mimeType: string; takenAt: string; isDeleted: boolean; createdAt: string }
 export interface AssetEventRow { id: string; assetId: string; type: string; eventDate: string; description: string; cost: number | null; isDeleted: boolean; createdAt: string }

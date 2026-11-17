@@ -200,7 +200,7 @@ export function dueViews(s: SyncState, today: string): DueView[] {
   }
   for (const a of assets.values()) {
     const item = items.get(a.itemId);
-    if (!item || !a.warrantyUntil || a.status === 'Disposed' || a.status === 'Sold') continue;
+    if (!item || !a.warrantyUntil || a.warrantyReminderOff || a.status === 'Disposed' || a.status === 'Sold') continue;
     const st = warrantyState(a.warrantyUntil, today);
     const d = dayDiff(today, a.warrantyUntil);
     // 保固只列快到期與剛過期 30 天內的
