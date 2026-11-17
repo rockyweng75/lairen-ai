@@ -10,6 +10,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   const shot = (n) => A.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
   const swipe = async (id) => {
     await A.waitForTimeout(1500);
+    await A.getByTestId(id + '-card').scrollIntoViewIfNeeded();
     const box = await A.getByTestId(id + '-card').boundingBox();
     await A.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
     await A.mouse.down();
@@ -25,6 +26,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
   await A.getByTestId('name-next').click();
+  await A.getByTestId('module-vehicle').click(); // 車輛管理預設不開；停用的模組畫面會導回起始模組（#37）
   await A.getByTestId('create-submit').click();
   await A.getByTestId('access-next').click();
   await A.getByTestId('spaces-next').click();
@@ -106,23 +108,25 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await fuel(addDays(today, -30), 50600, 30, 900); // 500/40 = 12.5
   await fuel(addDays(today, -10), 50900, 40, 1200); // 300/40 = 7.5 偏低
   console.log('odo:', await A.getByTestId('vehicle-odo').textContent(), 'eff:', await A.getByTestId('vehicle-eff').textContent(), 'year:', await A.getByTestId('vehicle-year').textContent());
-  // 保養（定期）
-  await A.getByTestId('quick-Service').click();
-  await A.getByTestId('record-amount').fill('2500');
-  await A.getByTestId('record-odometer').fill('51000');
-  await A.getByTestId('record-save').click();
-  await A.getByText('已記錄保養，並記入家計簿「交通」').waitFor();
-  console.log('service:', await A.getByTestId('service-detail').textContent());
-  // 里程：倒退擋下、+5,000 需確認
+  // 保養：補登保養（#38 保養項目，各自重新起算）
+  await A.getByTestId('shortcut-service').click();
+  await A.getByTestId('logsvc-item-機油').click();
+  await A.getByTestId('logsvc-odo').fill('51000');
+  await A.getByTestId('logsvc-amount').fill('2500');
+  await A.getByTestId('logsvc-save').click();
+  await A.getByText('已補登保養（1 項），並記入家計簿「交通」').waitFor();
+  console.log('service:', await A.getByTestId('svcitem-detail-機油').textContent());
+  // 里程（快速里程）：倒退擋下、+5,000 需確認
+  const typeKm = async (n) => { await A.getByTestId('qodo-key-clear').click(); for (const k of String(n)) await A.getByTestId(`qodo-key-${k}`).click(); };
   await A.getByTestId('odo-update').click();
-  await A.getByTestId('odo-input').fill('40000');
-  await A.getByTestId('odo-save').click();
+  await typeKm(40000);
+  await A.getByTestId('qodo-save').click();
   await A.getByText(/里程不可小於/).waitFor();
-  await A.getByTestId('odo-input').fill('57000');
-  await A.getByTestId('odo-save').click();
+  await typeKm(57000);
+  await A.getByTestId('qodo-save').click();
   await A.getByText(/這次增加 6,000 km/).waitFor();
   await A.getByText('確定更新').click();
-  await A.getByText('已更新里程 57,000 km').waitFor();
+  await A.getByText('已更新「家裡的車」里程 57,000 km').waitFor();
   await A.waitForTimeout(800); await shot('v1-overview');
   // 刪除紀錄 → 家計簿一併刪除
   const recId = `rec-Service-${today}`;

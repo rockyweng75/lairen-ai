@@ -345,6 +345,16 @@
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
 - 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 車輛管理改版：保險保單、保修項目、共用車調配（issue #38，分支 issue-38-vehicle）
+
+- `@home/shared` `vehicleCare`：保單狀態與續保（`policyStatus`、`renewalDraft`、`currentPolicies`）、保養項目先到為準與「快到了」規則（`serviceItemStatus`）、保固、總覽「接下來」（`upcomingFor`）、舊資料移轉（`legacyVehicleDrafts`）、快速里程補位（`completeOdometer`）、預約驗證與空檔建議（`checkBooking`、`nextAvailable`、`bookingState`、`overdueForNext`）；車種新增機車
+- mutations：`savePolicy`／`renewPolicy`／`deletePolicy`（保費＝車輛保險紀錄＋家計簿交通）、理賠、保養項目、`logService`（里程金額選填，沒填金額之後補）、`saveBooking`（備註用個人金鑰加密另存 bookingNote）、`cancelBooking`、`returnVehicle`、`migrateVehicles`、`vehicleTodo`／`completeVehicleTodo`；Session 新增 `sealPrivate`／`openPrivate`
+- 畫面：車輛底部選單「總覽、保險、調配、統計」；總覽快捷（快速里程、補登保養、加油、預約用車）、現在誰在用、接下來（左滑轉成待辦）、保修（進度條）；保險頁（續保、理賠、歷年保單）；調配頁（週曆、這週清單、保養停用、已還車）；新增車輛可設共用車、保固、依車種勾保養項目
+- 連動：通知中心（保單依自己的提醒天數、保養快到了、未還車只通知下一位）、到期總覽「車輛」、待辦完成時記支出、家庭計劃行程「預約用車」、助手「家用車 48500」開快速里程確認、桌面小工具「記里程」
+- 舊資料移轉：開 App 自動把強制險到期轉成強制險保單、保養週期轉成「定期保養」項目（固定 id，舊欄位保留）
+- 驗證：shared 193、app 151 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/vehicle.web.js`（經中繼兩個瀏覽器：新增車 → 保單 → 續保；補登保養勾兩個項目；快速里程只打後三碼；媽媽預約和爸爸重疊被提示並套用建議時段，媽媽看不到爸爸的備註）；`e2e/m4.web.js` 改用補登保養與快速里程，`e2e/modules.web.js`、`e2e/m6.web.js` 通過
+- 需要你在實機測：快速里程數字鍵盤手感、保單照片拍照、桌面小工具「記里程」連結、週曆在小螢幕的可讀性
+
 ## 模組選單統一、居家倉管可停用、模組關聯（issue #37，分支 issue-37-modules）
 
 - 模組選單：所有模組（含居家倉管）頁首改用 `ModuleHeader`（名稱 ▾＋右側家庭名稱），切換改成 BottomSheet：已啟用模組附今日摘要（`app/src/data/modules.ts` `moduleSummaries`）、全家共用入口「家庭與設定」「通知」「助手」；移除 `/modules` 頁

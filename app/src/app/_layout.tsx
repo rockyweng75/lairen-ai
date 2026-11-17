@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { PushScheduler } from '../features/PushScheduler';
+import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
@@ -75,6 +76,7 @@ export default function RootLayout() {
               <StatusBar style="auto" />
               <Gate />
               <PushScheduler />
+              <VehicleMigrator />
               <ShareInHandler />
             </ShareInProvider>
           </SessionProvider>

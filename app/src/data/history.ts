@@ -2,7 +2,8 @@
  * 紀錄與總覽：把散在各物品頁、做完就看不到的資料整理成清單。
  * 全部由同步快照計算（離線可用），不新增資料表。
  */
-import { addDays, ASSET_EVENT_LABEL, formatQuantity, toBase, warrantyState, type AssetEventType } from '@home/shared';
+import { addDays, ASSET_EVENT_LABEL, formatQuantity, toBase, upcomingFor, warrantyState, type AssetEventType, type Upcoming } from '@home/shared';
+import { kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { itemViews, remainingByBatch, type AssetEventRow, type AssetRow, type BatchRow, type ItemRow, type ScheduleRow, type TxRow } from './inventory';
 import type { DepositRow } from './plans';
 import type { AliasRow, BarcodeRow } from './scan';
@@ -161,11 +162,13 @@ export function disposalStats(list: DisposalView[], today: string) {
 
 // ── 到期總覽 ─────────────────────────────
 
-export type DueKind = 'expiry' | 'maintenance' | 'warranty';
+export type DueKind = 'expiry' | 'maintenance' | 'warranty' | 'vehicle';
 export type DueBucket = 'overdue' | 'week' | 'month';
 export interface DueView {
   key: string; kind: DueKind; bucket: DueBucket; date: string; days: number;
   title: string; sub: string; itemId: string; assetId: string | null; batchId: string | null; scheduleId: string | null;
+  /** 車輛到期項目（#38）：保單、保養項目、驗車、稅費、保固 */
+  vehicle?: { id: string; upcoming: Upcoming } | null;
 }
 export const DUE_BUCKET_LABEL: Record<DueBucket, string> = { overdue: '已過期', week: '7 天內', month: '30 天內' };
 
@@ -211,6 +214,20 @@ export function dueViews(s: SyncState, today: string): DueView[] {
       sub: d < 0 ? `${-d} 天前到期` : `${Number(a.warrantyUntil.slice(5, 7))}/${Number(a.warrantyUntil.slice(8))}・要延長保固可以趁現在`,
       itemId: item.id, assetId: a.id, batchId: null, scheduleId: null,
     });
+  }
+  // 車輛（模組啟用時）：30 天內到期或已「快到了／已過期」的項目
+  const vehicleOn = liveRows<{ key: string; isEnabled: boolean }>(s, 'module').some((m) => m.key === 'vehicle' && m.isEnabled);
+  for (const v of vehicleOn ? vehicles(s) : []) {
+    for (const u of upcomingFor(v, policiesOf(s, v.id), serviceItemsOf(s, v.id), today, kmPerDay(s, v, today))) {
+      const date = u.date ?? today;
+      if (date > limit && u.status === 'ok') continue;
+      const d = dayDiff(today, date);
+      out.push({
+        key: `veh:${v.id}:${u.key}`, kind: 'vehicle', bucket: u.status === 'over' ? 'overdue' : bucket(d), date, days: d, title: `${v.name}・${u.label}`,
+        sub: [u.date ? `${d < 0 ? `晚了 ${-d} 天` : d === 0 ? '今天' : `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`}` : null, u.kmLeft != null ? (u.kmLeft >= 0 ? `還有 ${u.kmLeft.toLocaleString('en-US')} km` : `超過 ${(-u.kmLeft).toLocaleString('en-US')} km`) : null, u.window ? `繳納期間 ${u.window}` : null].filter(Boolean).join('・'),
+        itemId: '', assetId: null, batchId: null, scheduleId: null, vehicle: { id: v.id, upcoming: u },
+      });
+    }
   }
   return out.sort((a, b) => (a.date === b.date ? a.title.localeCompare(b.title, 'zh-Hant') : a.date < b.date ? -1 : 1));
 }

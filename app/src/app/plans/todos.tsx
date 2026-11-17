@@ -7,6 +7,7 @@ import { formatDate } from '../../components/DateField';
 import { MemberFilter } from '../../features/MemberFilter';
 import { PlanSheet } from '../../features/PlanSheet';
 import { TripDetailSheet } from '../../features/TripDetailSheet';
+import { VehicleTodoSheet } from '../../features/VehicleTodoSheet';
 import { todoViews, type PlanRow, type TodoView } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
@@ -25,6 +26,7 @@ export default function PlanTodos() {
   const [sheet, setSheet] = useState<{ editing: PlanEventLike | null } | null>(null);
   const list = useMemo(() => todoViews(sync, member, today), [sync, member, today]);
   const [trip, setTrip] = useState<{ event: PlanRow; due: string } | null>(null);
+  const [vtodo, setVtodo] = useState<{ event: PlanRow; due: string } | null>(null);
 
   const complete = (v: TodoView) => {
     if (!v.due) {
@@ -53,7 +55,7 @@ export default function PlanTodos() {
                     key={v.event.id}
                     id={v.event.id}
                     testID={`todo-${v.event.title}`}
-                    onPress={() => (isShoppingTrip(v.event) && v.due ? setTrip({ event: v.event, due: v.due }) : complete(v))}
+                    onPress={() => (isShoppingTrip(v.event) && v.due ? setTrip({ event: v.event, due: v.due }) : v.event.source?.kind === 'vehicle' && v.due ? setVtodo({ event: v.event, due: v.due }) : complete(v))}
                     actions={[
                       { label: '延到明天', icon: 'postpone', onPress: () => { if (!v.due) return; mutate(mutations.postponeTodo(v.event, v.due, today)); toast.show({ message: `已延到明天「${v.event.title}」` }); } },
                       { label: '刪除', icon: 'delete', onPress: () => { mutate(mutations.deletePlan(v.event.id)); toast.show({ message: `已刪除「${v.event.title}」`, onUndo: async () => mutate(mutations.restorePlan(v.event.id)) }); } },
@@ -79,6 +81,7 @@ export default function PlanTodos() {
       </ScrollView>
       <Fab label="新增待辦" onPress={() => setSheet({ editing: null })} testID="todo-add" />
       <TripDetailSheet trip={trip} onClose={() => setTrip(null)} onComplete={() => trip && complete({ event: trip.event, due: trip.due, group: 'today' })} />
+      <VehicleTodoSheet todo={vtodo} onClose={() => setVtodo(null)} onDone={(message, undo) => toast.show({ message, onUndo: async () => undo() })} />
       <PlanSheet visible={!!sheet} editing={sheet?.editing ?? null} kind="Todo" date={today} onClose={() => setSheet(null)} onSaved={(m) => toast.show({ message: m })} />
     </SafeAreaView>
   );

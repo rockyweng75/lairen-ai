@@ -1,11 +1,54 @@
 import type { RecordLike, VehicleLike } from '@home/shared';
+import { completeOdometer, currentPolicies, VEHICLE_SCHEMA, vehicleStats, type BookingLike, type ClaimStatus, type PolicyLike, type ServiceItemLike } from '@home/shared';
+
 import { getRow, liveRows, type SyncState } from './sync';
 
-export interface VehicleRow extends VehicleLike { model: string; year: number | null; plate: string; isDeleted: boolean; createdAt: string }
-export interface VehicleRecordRow extends RecordLike { ledgerEntryId: string; operationId: string; isDeleted: boolean; createdAt: string }
+export interface VehicleRow extends VehicleLike { model: string; year: number | null; plate: string; warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; isDeleted: boolean; createdAt: string }
+export interface VehicleRecordRow extends RecordLike { ledgerEntryId: string | null; serviceItemIds?: string[]; policyId?: string | null; operationId: string; isDeleted: boolean; createdAt: string }
 
 export const vehicles = (s: SyncState) => liveRows<VehicleRow>(s, 'vehicle').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 export const vehicleById = (s: SyncState, id: string) => getRow<VehicleRow>(s, 'vehicle', id);
 /** 某車的紀錄，新到舊 */
 export const recordsOf = (s: SyncState, vehicleId: string) =>
   liveRows<VehicleRecordRow>(s, 'vehicleRecord').filter((r) => r.vehicleId === vehicleId).sort((a, b) => b.date.localeCompare(a.date) || (b.odometer ?? 0) - (a.odometer ?? 0) || b.createdAt.localeCompare(a.createdAt));
+
+// ── #38 保險、保養項目、共用車調配 ──
+
+export interface PolicyRow extends PolicyLike { recordId: string | null; photo?: string | null; isDeleted: boolean; createdAt: string }
+export interface ClaimRow { id: string; policyId: string; date: string; reason: string; amount: number | null; status: ClaimStatus; isDeleted: boolean; createdAt: string }
+export interface ServiceItemRow extends ServiceItemLike { isDeleted: boolean; createdAt: string }
+export interface BookingRow extends BookingLike { isDeleted: boolean; createdAt: string }
+/** 預約備註：只有預約人看得到（內容用個人金鑰加密） */
+export interface BookingNoteRow { id: string; ownerUserId: string; sealed: string; isDeleted: boolean }
+
+export const policiesOf = (s: SyncState, vehicleId: string) => liveRows<PolicyRow>(s, 'vehiclePolicy').filter((p) => p.vehicleId === vehicleId).sort((a, b) => b.endDate.localeCompare(a.endDate));
+export const currentPoliciesOf = (s: SyncState, vehicleId: string) => currentPolicies(policiesOf(s, vehicleId));
+export const claimsOf = (s: SyncState, policyId: string) => liveRows<ClaimRow>(s, 'vehicleClaim').filter((c) => c.policyId === policyId).sort((a, b) => b.date.localeCompare(a.date));
+export const serviceItemsOf = (s: SyncState, vehicleId: string) => liveRows<ServiceItemRow>(s, 'serviceItem').filter((i) => i.vehicleId === vehicleId).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.name.localeCompare(b.name));
+export const allBookings = (s: SyncState) => liveRows<BookingRow>(s, 'vehicleBooking').sort((a, b) => a.start.localeCompare(b.start));
+export const sharedVehicles = (s: SyncState) => vehicles(s).filter((v) => v.shared);
+
+/** 還沒移轉成新結構的車（舊的保險到期、保養週期欄位） */
+export const vehiclesToMigrate = (s: SyncState) => vehicles(s).filter((v) => (v.schema ?? 1) < VEHICLE_SCHEMA);
+
+/** 每天平均里程（用統計的月均里程；資料不足時 null），給只有里程的到期項目推估日期 */
+export function kmPerDay(s: SyncState, v: VehicleRow, today: string): number | null {
+  const from = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const st = vehicleStats(recordsOf(s, v.id), from, today, [{ date: v.odometerAt, odometer: v.odometer }]);
+  return st.monthlyKm ? st.monthlyKm / 30 : null;
+}
+
+/**
+ * 助手快速里程：「家用車 48500」「家用車里程 500」「機車 12,345 km」→ 車輛與補位後的里程（只打後幾碼也可以）。
+ * 只有一台車時可省略車名（「里程 48500」）。只解析，不寫入：由快速里程面板讓使用者確認。
+ */
+export function parseOdometerCommand(text: string, list: Array<{ id: string; name: string; odometer: number }>): { vehicleId: string; name: string; km: number } | null {
+  const t = text.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/(\d),(\d{3})/g, '$1$2').trim();
+  const m = t.match(/^(.*?)\s*(?:里程(?:數)?|跑了|到了)?\s*[:：]?\s*(\d{1,7})\s*(?:km|公里|KM)?$/);
+  if (!m) return null;
+  const name = m[1].replace(/(的)?(里程(?:數)?|跑了|到了)$/, '').trim();
+  const hit = name ? [...list].sort((a, b) => b.name.length - a.name.length).find((v) => name === v.name || name.includes(v.name)) : list.length === 1 && /里程/.test(t) ? list[0] : undefined;
+  if (!hit) return null;
+  const km = completeOdometer(hit.odometer, m[2]);
+  return km == null ? null : { vehicleId: hit.id, name: hit.name, km };
+}

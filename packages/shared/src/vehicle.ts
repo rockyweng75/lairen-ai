@@ -1,10 +1,10 @@
 /** 車輛管理（data-model §7）：里程、加滿到加滿油耗、保養、統計、固定提醒 */
 import { addDays } from './stock';
 
-export type VehicleKind = 'Gasoline' | 'EV' | 'Hybrid';
+export type VehicleKind = 'Gasoline' | 'EV' | 'Hybrid' | 'Motorcycle';
 export type RecordType = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Tax' | 'Insurance' | 'Parking';
 
-export const VEHICLE_KIND_LABEL: Record<VehicleKind, string> = { Gasoline: '汽油', EV: '電動', Hybrid: '油電' };
+export const VEHICLE_KIND_LABEL: Record<VehicleKind, string> = { Gasoline: '汽油', EV: '電動', Hybrid: '油電', Motorcycle: '機車' };
 export const RECORD_LABEL: Record<RecordType, string> = { Fuel: '加油', Charge: '充電', Service: '保養', Repair: '維修', Tax: '稅費', Insurance: '保險', Parking: '停車' };
 /** 必填里程的紀錄類型 */
 export const NEEDS_ODOMETER: readonly RecordType[] = ['Fuel', 'Charge', 'Service', 'Repair'];
@@ -27,6 +27,10 @@ export interface VehicleLike {
   lastServiceDate: string | null;
   insuranceExpiry: string | null;
   inspectionDue: string | null;
+  /** 資料版本：2＝保單與保養項目已移轉成新結構（#38） */
+  schema?: number;
+  /** 家裡共用的車：才出現在「調配」 */
+  shared?: boolean;
 }
 export interface RecordLike {
   id: string;

@@ -62,6 +62,9 @@ interface Session {
   /** 個人帳加密與解密（金鑰只在這台裝置） */
   sealPersonal: (value: EntryFields) => string;
   openPersonal: (sealed: string) => EntryFields | null;
+  /** 只有本人看得到的資料（例：用車預約的備註），同一把個人金鑰 */
+  sealPrivate: (value: unknown) => string;
+  openPrivate: <T>(sealed: string) => T | null;
   /** 移除成員；有設定同步時一併更換家庭金鑰與中繼權杖 */
   removeMember: (memberId: string) => Promise<{ rotated: boolean; missingDevices: string[] }>;
 }
@@ -508,6 +511,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (!k) continue;
           try {
             return openJson<EntryFields>(k, sealed);
+          } catch {
+            /* 換下一把 */
+          }
+        }
+        return null;
+      },
+      sealPrivate: (v) => sealJson(personalKeyNow()!, v, random),
+      openPrivate: <T,>(sealed: string): T | null => {
+        for (const k of [secretRef.current?.personalKey, profileRef.current?.personalKey]) {
+          if (!k) continue;
+          try {
+            return openJson<T>(k, sealed);
           } catch {
             /* 換下一把 */
           }
