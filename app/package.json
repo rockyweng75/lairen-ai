@@ -1,12 +1,13 @@
 {
   "name": "app",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "dependencies": {
     "@home/shared": "*",
     "@react-native-ml-kit/text-recognition": "^2.0.0",
     "expo": "~58.0.25",
     "expo-auth-session": "~58.0.18",
+    "expo-brightness": "~58.0.3",
     "expo-build-properties": "~58.0.12",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
@@ -25,6 +26,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-android-widget": "^0.26.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",

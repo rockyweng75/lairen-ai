@@ -2,6 +2,7 @@ import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
   openJson, DriveError, gdriveClient, prepareDriveFolder, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant, type DeviceKeyPair, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
+import { todayTaipei } from '@home/shared';
 import { AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,23 +12,13 @@ import { persist } from './persist';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
 import { getDriveToken } from './gdriveAuth';
+import { PROFILE_KEY, setLiveSession, type Profile } from './localStore';
+import { widgetData } from './widgets';
+import { refreshWidgets } from '../widgets/bridge';
 import { normalizeSecret, random, runSync, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
 
-/** 這台裝置的身分（不需要帳號） */
-interface Profile {
-  deviceId: string;
-  memberId: string;
-  /** 目前家庭 id */
-  householdId: string | null;
-  /** 這台裝置的流水號 */
-  seq: number;
-  /** 裝置金鑰（私鑰只在這台裝置） */
-  keys?: DeviceKeyPair;
-  /** 個人帳金鑰：個人帳目以此加密，其他家人解不開 */
-  personalKey?: string;
-}
 
 export interface MemberView {
   id: string;
@@ -73,7 +64,6 @@ interface Session {
 }
 
 const SessionContext = createContext<Session | null>(null);
-const PROFILE_KEY = 'profile';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
@@ -430,6 +420,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await doSync();
     return { rotated: true, missingDevices: missing };
   }, [commit, doSync, saveSecret]);
+
+  // 桌面小工具：App 開著時，小工具的寫入交給這個工作階段；資料變動後更新小工具（網頁版不載入小工具模組）
+  useEffect(() => {
+    setLiveSession({ sync: () => ({ entities: mat.current.entities }), memberId: () => profileRef.current?.householdId ? profileRef.current.memberId : null, commit: (m) => commit(m) });
+    return () => setLiveSession(null);
+  }, [commit]);
+  useEffect(() => {
+    if (status === 'loading') return;
+    const timer = setTimeout(() => {
+      const p = profileRef.current;
+      refreshWidgets(widgetData({ entities: mat.current.entities }, { meId: p?.householdId ? p.memberId : null, today: todayTaipei() }));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [status, version]);
 
   const value = useMemo<Session>(() => {
     const sync: SyncState = { entities: mat.current.entities };

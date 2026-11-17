@@ -1,5 +1,5 @@
 import { todayTaipei } from '@home/shared';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +20,9 @@ export default function Due() {
   const router = useRouter();
   const toast = useToast();
   const { sync, mutate } = useSession();
-  const [filter, setFilter] = useState<Filter>('all');
+  // 桌面小工具帶 ?filter=expiry／maintenance 進來
+  const { filter: initial } = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<Filter>(initial === 'expiry' || initial === 'maintenance' || initial === 'warranty' ? initial : 'all');
   const today = todayTaipei();
   const all = useMemo(() => dueViews(sync, today), [sync, today]);
   const count = (k: DueKind) => all.filter((d) => d.kind === k).length;

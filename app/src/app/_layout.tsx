@@ -9,7 +9,7 @@ import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { SessionProvider, useSession } from '../data/session';
 import { ThemeProvider, useTheme } from '../theme';
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'modules', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'modules', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up'];
 
 /** 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 首頁（不需要帳號） */
 function Gate() {

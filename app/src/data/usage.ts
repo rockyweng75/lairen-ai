@@ -27,3 +27,12 @@ export function usageOf(s: SyncState, item: ItemView, today: string): UsageEstim
 export function usageViews(s: SyncState, today: string): Array<{ item: ItemView; usage: UsageEstimate }> {
   return itemViews(s).filter((i) => i.trackingType === 'Consumable').map((item) => ({ item, usage: usageOf(s, item, today) }));
 }
+
+/**
+ * 首頁「該補貨了」的推估部分：已用完（有用完紀錄）或推估 7 天內用完；
+ * 低於安全存量的另外列在「庫存不足」（傳入 lowIds 排除）。
+ */
+export function restockViews(s: SyncState, today: string, lowIds: Set<string>): Array<{ item: ItemView; usage: UsageEstimate }> {
+  return usageViews(s, today).filter(({ item, usage }) => !lowIds.has(item.id) && (usage.state === 'soon' || (usage.state === 'out' && !!usage.lastUsedOn)))
+    .sort((a, b) => (a.usage.days ?? -1) - (b.usage.days ?? -1));
+}

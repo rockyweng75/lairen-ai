@@ -172,7 +172,7 @@
 - Android 打包成功
 
 ### 尚未完成
-- **Android 桌面小工具**：需要原生模組與開發版建置（`react-native-android-widget` 之類），雲端環境無法建置與驗證；建議在實機測試階段一起做
+- **Android 桌面小工具**：已於 issue #32（分支 issue-32-widgets）實作，見文末
 - Big5 品名：依掃描器轉出的文字使用；無法辨識時提示手動配對
 - 兩台裝置「離線時」同時登錄同一張發票：發票本身會合併成一筆，但採購會各記一次，需在家計簿刪除重複的一筆
 - 商品資料庫查名稱：目前手動輸入（不連外部服務）
@@ -332,3 +332,16 @@
 - 到期總覽入口：物品頁標題列「紀錄」旁加「到期」（有到期項目時顯示數字）
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
+
+## Android 桌面小工具與全螢幕載具條碼（issue #32，分支 issue-32-widgets）
+
+- 五個小工具（`react-native-android-widget` 0.26）：今日摘要＋快速動作（4×2）、採購清單（4×3，可捲動勾選）、賣場模式（4×4，清單＋載具條碼、切換成員、完成採購）、載具條碼（4×1）、掃描捷徑（1×1）；Android App Shortcuts：掃描、拍照問助手、採購清單
+- 資料組裝純函式 `app/src/data/widgets.ts`（摘要數字與到期總覽／首頁一致，不含金額）；首頁「該補貨」抽成 `restockViews` 共用
+- 寫入：小工具勾選走 `mutations.toggleShopping`；App 沒開時由 `localStore.commitLocal` 附加到本機變更紀錄
+- 更新：App 寫入或同步後重畫；Android 每 30 分鐘更新
+- 網頁版不載入小工具模組（`*.android.ts` 分檔，`app/index.ts` 進入點先登記背景工作再載入 expo-router）
+- 新畫面：`/carrier` 全螢幕條碼（亮度最高，離開還原，可切換成員）、`/used-up` 選物品後用完補登；`/due?filter=`、`/assistant?action=photo|type`、`/shopping?action=add|checkout|carrier`
+- 載具：設定時驗證格式（mutations 內）；新增「讓家人在賣場模式出示我的載具」（ShareCarrier）；採購頁載具面板加「全螢幕顯示」
+- `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
+- 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
+- 需要你在 Pixel 10a 測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描

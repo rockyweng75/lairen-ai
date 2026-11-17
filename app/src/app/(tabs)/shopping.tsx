@@ -1,6 +1,6 @@
 import { formatNtd, toBase, todayTaipei } from '@home/shared';
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, BottomSheet, Button, Chip, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
@@ -55,6 +55,22 @@ export default function Shopping() {
     setTotal('');
     setSheet(true);
   };
+
+  // 桌面小工具帶 ?action= 進來：add 聚焦輸入、checkout 開完成採購、carrier 開載具設定
+  const { action } = useLocalSearchParams<{ action?: string }>();
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (!action) return;
+    if (action === 'add') {
+      setView('pending');
+      setFocusTick((n) => n + 1);
+    } else if (action === 'checkout') {
+      setView('pending');
+      if (cart.length) openComplete();
+      else toast.show({ aboveNav: true, message: '還沒有勾選要買的項目' });
+    } else if (action === 'carrier') setCarrier(true);
+    router.setParams({ action: undefined });
+  }, [action]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const complete = () => {
     const amount = total ? Number(total) : null;
@@ -115,7 +131,7 @@ export default function Shopping() {
         <>
         <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
-            <FormField label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={() => term && add(null, term)} testID="shop-input" />
+            <FormField key={`shop-input-${focusTick}`} autoFocus={focusTick > 0} label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={() => term && add(null, term)} testID="shop-input" />
           </View>
           <Button label="加入" size="md" disabled={!term} onPress={() => add(null, term)} testID="shop-add" />
         </View>
@@ -131,7 +147,7 @@ export default function Shopping() {
               key={r.id}
               id={r.id}
               testID={`shop-${r.name}`}
-              onPress={() => mutate(mutations.updateShopping(r.id, { checked: !r.checked }))}
+              onPress={() => { const m = mutations.toggleShopping(sync, r.id); if (typeof m === 'string') toast.show({ aboveNav: true, message: m }); else mutate(m); }}
               actions={[
                 { label: '編輯', icon: 'edit', onPress: () => { setEdit(r); setEditQty(r.quantity); setEditUnit(r.unit); } },
                 { label: '刪除', icon: 'delete', onPress: () => { mutate(mutations.deleteShopping(r.id)); toast.show({ aboveNav: true, message: `已刪除「${r.name}」`, onUndo: async () => mutate(mutations.restoreShopping(r.id)) }); } },

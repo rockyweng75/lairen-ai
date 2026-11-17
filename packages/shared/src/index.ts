@@ -11,6 +11,7 @@ export * from './inventorySchemas';
 export * from './oplog';
 export * from './sync';
 export * from './ledger';
+export * from './code39';
 export * from './einvoice';
 export * from './plans';
 export * from './vehicle';

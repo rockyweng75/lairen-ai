@@ -1,4 +1,4 @@
-import { addDays, allocateUse, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
+import { addDays, allocateUse, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
@@ -305,6 +305,13 @@ export const mutations = {
   },
   updateShopping(id: string, fields: Partial<Pick<ShoppingRow, 'quantity' | 'unit' | 'name' | 'checked'>>): Mutation {
     return { label: '更新採購項目', ops: [patch('shopping', id, fields)] };
+  },
+  /** 勾選／取消勾選（App 與桌面小工具共用）；只有待買的項目可以勾 */
+  toggleShopping(s: SyncState, id: string, checked?: boolean): Mutation | string {
+    const r = getRow<ShoppingRow>(s, 'shopping', id);
+    if (!r || r.status !== 'Pending') return '這個項目已經不在待買清單上';
+    const next = checked ?? !r.checked;
+    return { label: next ? `勾選「${r.name}」` : `取消勾選「${r.name}」`, ops: [patch('shopping', id, { checked: next })] };
   },
   deleteShopping(id: string): Mutation {
     return { label: '刪除採購項目', ops: [del('shopping', id)] };
@@ -727,8 +734,13 @@ export const mutations = {
     }
     return { label: `儲存 ${month} 預算`, ops };
   },
-  setCarrier(memberId: string, carrier: string | null): Mutation {
+  setCarrier(memberId: string, carrier: string | null): Mutation | string {
+    if (carrier !== null && !isValidCarrier(carrier)) return '格式為「/」加 7 碼英數字，例如 /AB12C3D';
     return { label: '設定載具', ops: [patch('member', memberId, { eInvoiceCarrier: carrier })] };
+  },
+  /** 是否讓家人在賣場模式與條碼頁出示我的載具 */
+  setCarrierShare(memberId: string, share: boolean): Mutation {
+    return { label: share ? '讓家人出示載具' : '不讓家人出示載具', ops: [patch('member', memberId, { shareCarrier: share })] };
   },
 
   // ── 成員 ──
