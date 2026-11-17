@@ -102,6 +102,8 @@
 **ShoppingListItem**
 - ItemId? 或 FreeText、Quantity、Unit
 - Source（Auto 低於安全存量 / Manual）、Status（Pending / Bought / Cancelled）
+- 手動輸入比對：輸入文字與現有物品名稱「相同」（忽略前後空白與全形空白、全半形英數、英文大小寫，連續空白視為一個）且只有一個時，自動連到該物品（ItemId、名稱用物品名、Unit 用基本單位），完成採購後入庫；部分相同或同名物品不只一個時維持自由文字，由建議清單讓使用者選（`app/src/data/shoppingMatch.ts`）
+- 重複：清單上已有同一物品，或正規化後同名的 Pending 項目時不再加入，提示「已在清單上」
 
 **Purchase**：PurchaseDate、Store?、PaymentMethod、Total?（可稍後補）、OwnerUserId?、LedgerEntryId、SourceMessageId?、Source?
 - Source：Invoice（掃電子發票）/ Receipt（助手收據照片 → 補登）/ Manual（其他補登）/ Shopping（採購清單完成採購）/ Assistant（助手確認卡）
@@ -170,7 +172,10 @@
 
 ## 8. AI 助手
 **引擎（決策 2026-11-16：本機優先，可自選線上模型；取代 2026-11-13「不接雲端」）**
-- 順序：裝置端 Gemini Nano（ML Kit GenAI Prompt API，`app/modules/expo-local-ai`）→ 線上模型（有開啟才用）→ 內建規則（`@home/shared` ai/intent）
+- 順序（決策 2026-11-17：先用內建規則，省線上用量）：裝置端 Gemini Nano（ML Kit GenAI Prompt API，`app/modules/expo-local-ai`，可用時）→ 內建規則（`@home/shared` ai/intent）→ 線上模型（有開啟、且規則沒把握才用）→ 規則結果加說明
+  - 規則「有把握」（`ruleConfident`）才直接採用：意圖不是 unknown／needs_cloud，且必要欄位齊全——查庫存：品項；記採購：品項＋金額；記使用：品項＋數量（或「用完了」）；記丟棄：品項＋數量；記設備：設備＋保養或維修
+  - 規則沒把握且沒有線上模型時，仍用規則結果（確認卡片補欄位）；needs_cloud 交給線上模型判斷後走同意流程
+  - 回覆標示實際用的引擎（內建規則／線上模型）
 - 線上模型（自備 API 金鑰，`@home/shared` ai/online）：Google Gemini、Anthropic Claude、OpenAI、OpenAI 相容（OpenRouter、DeepSeek、Groq、Ollama、LM Studio 等自訂網址）；預設關閉，按「測試並開啟」連線成功才開啟
   - 設定與金鑰只存在這台裝置（`ai.online`），不寫進變更紀錄、不放進邀請、不同步給家人
   - 送出的內容：使用者這句話＋家裡的物品名稱（最多 200 個）；照片縮到寬 768px、JPEG 0.6 後送出（只有手機上辨識不出來時）；不送數量、金額或帳目

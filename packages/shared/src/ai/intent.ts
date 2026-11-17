@@ -218,6 +218,26 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   return r.date ? { ...emptyIntent('unknown') } : r;
 }
 
+/**
+ * 內建規則「有把握」：意圖不是 unknown／needs_cloud，且依意圖必要欄位都有，才直接採用、不送線上模型。
+ * - 查庫存：品項
+ * - 記採購：品項＋金額（確認卡片缺金額會擋）
+ * - 記使用：品項＋數量（或「用完了」全部用完）
+ * - 記丟棄：品項＋數量
+ * - 記設備：設備＋保養或維修
+ */
+export function ruleConfident(r: Intent): boolean {
+  const has = (v: string | null) => v != null && v.trim() !== '';
+  switch (r.intent) {
+    case 'query_stock': return has(r.item);
+    case 'purchase': return has(r.item) && r.amount != null && r.amount > 0;
+    case 'consume': return has(r.item) && ((r.quantity != null && r.quantity > 0) || r.allUsed === true);
+    case 'discard': return has(r.item) && r.quantity != null && r.quantity > 0;
+    case 'asset_event': return has(r.asset) && r.eventType != null;
+    default: return false;
+  }
+}
+
 /** 18 題中文測試集（與 poc/gemini-nano TestCases.kt 相同；日期依當天計算） */
 export function benchmarkCases(today: string): Array<{ input: string } & Partial<Intent> & { intent: IntentKind }> {
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay();

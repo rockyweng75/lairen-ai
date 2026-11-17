@@ -40,18 +40,35 @@ const model = (out: string | Error): OnlineModel & { calls: { system: string; te
 };
 
 describe('線上模型：路由', () => {
-  it('本機不可用時改用線上模型，系統提示附上家裡的物品名稱', async () => {
+  it('規則看得懂的句子不呼叫線上模型', async () => {
     const m = model('{"intent":"consume","item":"牛奶","quantity":1,"unit":"瓶"}');
-    const u = await understand('喝掉一瓶牛奶', home().s, today, 'auto', null, 8000, m);
+    const d = home();
+    d.run(mutations.createConsumable({ name: '衛生紙', baseUnit: '包', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [], initial: { quantity: 5, unit: '包', expiryDate: null, locationId: null } }));
+    expect(await understand('用了 2 包衛生紙', d.s, today, 'auto', null, 8000, m)).toMatchObject({ engine: 'rules', intent: { intent: 'consume', item: '衛生紙', quantity: 2 } });
+    expect(await understand('喝掉一瓶牛奶', d.s, today, 'auto', null, 8000, m)).toMatchObject({ engine: 'rules' });
+    expect(await understand('昨天在全聯買牛奶 65 元', d.s, today, 'auto', null, 8000, m)).toMatchObject({ engine: 'rules', intent: { intent: 'purchase', amount: 65 } });
+    expect(m.calls).toHaveLength(0);
+  });
+  it('規則看不懂或缺必要欄位才呼叫線上模型，系統提示附上家裡的物品名稱', async () => {
+    const m = model('{"intent":"consume","item":"牛奶","quantity":1,"unit":"瓶"}');
+    const u = await understand('早餐配了點牛奶', home().s, today, 'auto', null, 8000, m);
     expect(u).toMatchObject({ engine: 'online', provider: 'Google Gemini', intent: { intent: 'consume', item: '牛奶' } });
+    expect(m.calls).toHaveLength(1);
     expect(m.calls[0].system).toContain('牛奶');
+    // 記採購缺金額：規則沒把握 → 線上
+    await understand('買了牛奶', home().s, today, 'auto', null, 8000, m);
+    expect(m.calls).toHaveLength(2);
+  });
+  it('分析類問題交給線上判斷，維持同意流程', async () => {
+    const m = model('{"intent":"needs_cloud"}');
+    expect(await understand('這個月為什麼花這麼多', home().s, today, 'auto', null, 8000, m)).toMatchObject({ engine: 'online', intent: { intent: 'needs_cloud' } });
   });
   it('線上失敗或格式錯 → 退回內建規則並說明；只用規則時不呼叫線上', async () => {
     const s = home().s;
-    expect(await understand('用了 1 瓶牛奶', s, today, 'auto', null, 8000, model(new Error('API 金鑰無效')))).toMatchObject({ engine: 'rules', note: 'API 金鑰無效' });
-    expect(await understand('用了 1 瓶牛奶', s, today, 'auto', null, 8000, model('{"intent":"x"}'))).toMatchObject({ engine: 'rules', note: expect.stringContaining('不合格式') });
+    expect(await understand('早餐配了點牛奶', s, today, 'auto', null, 8000, model(new Error('API 金鑰無效')))).toMatchObject({ engine: 'rules', note: 'API 金鑰無效' });
+    expect(await understand('早餐配了點牛奶', s, today, 'auto', null, 8000, model('{"intent":"x"}'))).toMatchObject({ engine: 'rules', note: expect.stringContaining('不合格式') });
     const m = model('{}');
-    await understand('用了 1 瓶牛奶', s, today, 'rules', null, 8000, m);
+    await understand('早餐配了點牛奶', s, today, 'rules', null, 8000, m);
     expect(m.calls).toHaveLength(0);
   });
   it('分析問題：有線上模型時先徵求同意，彙總只含分類數字', () => {

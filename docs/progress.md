@@ -339,4 +339,15 @@
 - `photoPipeline`：收據文字（第 3 層）與照片（第 4 層）送出前先查快取，命中標示「使用先前的辨識結果，沒有傳送資料」
 - 助手設定「清除對話紀錄」一併清除快取
 - 驗證：shared 103、app 90 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 助手先用內建規則（分支 issue-23-rules-first，#23）
+
+- `understand()` 順序改為 本機 Gemini → 內建規則 → 線上模型：規則有把握（`@home/shared` `ruleConfident`：意圖明確、必要欄位齊全）就不呼叫線上模型；看不懂或缺欄位才送；線上失敗退回規則並說明
+- 助手設定與線上模型說明文字同步更新
+- 驗證：shared 105、app 88、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 採購清單輸入自動連到物品（分支 issue-22-shopping-match，#22）
+
+- 採購清單輸入框按「加入」或送出：與現有物品同名（忽略前後空白、全半形、英文大小寫）時自動帶 itemId 與基本單位，完成採購後入庫；不完全相同時維持建議清單
+- 建議清單也改用同樣的正規化比對；重複判斷涵蓋同名的自由文字項目
+- 比對規則 `app/src/data/shoppingMatch.ts`（`normalizeItemName`、`exactItemMatch`、`resolveShoppingInput`），單元測試 `app/__tests__/shoppingMatch.test.ts`
+- 驗證：shared 103、app 92 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 
