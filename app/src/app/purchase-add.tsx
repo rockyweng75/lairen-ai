@@ -2,7 +2,7 @@ import { formatNtd, formatQuantity, paymentName, toBase, UNPLANNED_REASONS } fro
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, useToast } from '../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Notice, Screen } from '../components';
 import { PurchaseMetaEditor, usePurchaseMeta } from '../features/PurchaseMeta';
 import { itemViews, type ItemView } from '../data/inventory';
 import { shoppingViews } from '../data/ledger';
@@ -13,13 +13,12 @@ import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { Icon } from '../components/Icon';
 
-interface Line { key: number; itemId: string | null; name: string; qty: string; unit: string; amount: string; reason: string | null; expiry: string; shoppingId: string | null }
+interface Line { key: number; itemId: string | null; name: string; qty: string; unit: string; amount: string; reason: string | null; expiry: string; shoppingId: string | null; sourceName?: string }
 
 /** 補登購買：可混合清單內、清單外（必選非計畫原因）與只記帳品項；確認頁列出所有連動結果；可撤銷 */
 export default function PurchaseAdd() {
   const t = useTheme();
   const router = useRouter();
-  const toast = useToast();
   const { sync, mutate, me, sealPersonal } = useSession();
   const items = useMemo(() => itemViews(sync), [sync]);
   const pending = useMemo(() => shoppingViews(sync, () => ''), [sync]);
@@ -27,12 +26,11 @@ export default function PurchaseAdd() {
   const [draft] = useState(() => takeReceiptDraft());
   const { meta, setMeta, remember } = usePurchaseMeta(draft ? { date: draft.date ?? undefined, store: draft.store ?? undefined } : null);
   const [lines, setLines] = useState<Line[]>([]);
-  const [step, setStep] = useState<'form' | 'confirm' | 'done'>('form');
+  const [step, setStep] = useState<'form' | 'confirm'>('form');
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState('');
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [lastOp, setLastOp] = useState<string | null>(null);
   const [seq, setSeq] = useState(1);
   const byId = new Map(items.map((i) => [i.id, i]));
   useEffect(() => {
@@ -40,7 +38,7 @@ export default function PurchaseAdd() {
     const next: Line[] = draft.items.map((x, k) => {
       const i = matchItem(sync, x.name, 'Consumable');
       const planned = i ? pending.find((r) => r.itemId === i.id) : undefined;
-      return { key: k + 1, itemId: i?.id ?? null, name: i?.name ?? x.name, qty: String(x.quantity ?? planned?.quantity ?? 1), unit: x.unit && i && (x.unit === i.baseUnit || i.conversions.some((c) => c.unitName === x.unit)) ? x.unit : i?.baseUnit ?? x.unit ?? '個', amount: x.amount != null ? String(x.amount) : '', reason: planned ? null : 'Impulse', expiry: '', shoppingId: planned?.id ?? null };
+      return { key: k + 1, itemId: i?.id ?? null, name: i?.name ?? x.name, qty: String(x.quantity ?? planned?.quantity ?? 1), unit: x.unit && i && (x.unit === i.baseUnit || i.conversions.some((c) => c.unitName === x.unit)) ? x.unit : i?.baseUnit ?? x.unit ?? '個', amount: x.amount != null ? String(x.amount) : '', reason: planned ? null : 'Impulse', expiry: '', shoppingId: planned?.id ?? null, sourceName: x.name };
     });
     setLines(next);
     setSeq(next.length + 1);
@@ -80,39 +78,15 @@ export default function PurchaseAdd() {
   const commit = () => {
     const m = mutations.purchase(sync, {
       date: meta.date, store: meta.store.trim(), paymentMethod: meta.paymentMethod, ownerUserId: meta.personal ? me?.id ?? null : null, total: null, seal: sealPersonal,
-      lines: lines.map((l) => ({ itemId: l.itemId, freeText: l.itemId ? null : l.name.trim(), quantity: Number(l.qty), unit: l.unit, amount: l.amount ? Number(l.amount) : null, shoppingListItemId: l.shoppingId, unplannedReason: l.shoppingId ? null : l.reason, expiryDate: l.expiry || null })),
+      lines: lines.map((l) => ({ itemId: l.itemId, freeText: l.itemId ? null : l.name.trim(), quantity: Number(l.qty), unit: l.unit, amount: l.amount ? Number(l.amount) : null, shoppingListItemId: l.shoppingId, unplannedReason: l.shoppingId ? null : l.reason, expiryDate: l.expiry || null, sourceName: l.sourceName ?? null })),
+      source: draft ? 'Receipt' : 'Manual',
     });
     if (typeof m === 'string') return setFormError(m);
     mutate(m);
     remember(meta);
-    setLastOp(m.operationId);
-    setStep('done');
+    // 直接開「這次採購」看入庫結果；返回時不回到這張表單
+    router.replace(`/purchase/${m.purchaseId}?done=1`);
   };
-
-  if (step === 'done') {
-    return (
-      <Screen
-        footer={
-          <>
-            <Button label="回首頁" block onPress={() => router.replace('/home')} />
-            <Button label="再補一筆" variant="outline" block onPress={() => { setLines([]); setStep('form'); }} testID="add-again" />
-            <Button label="撤銷這次補登" variant="danger-outline" size="md" block testID="undo-add" onPress={() => {
-              if (lastOp) mutate(mutations.undoPurchase(sync, lastOp));
-              toast.show({ message: '已撤銷這次補登' });
-              setLines([]);
-              setStep('form');
-            }} />
-          </>
-        }
-      >
-        <BackHeader title="補登購買" />
-        <Card>
-          <Text style={[t.type.sheetTitle, { color: t.c.ink }]} testID="add-done">已補登 {lines.length} 項</Text>
-          <Text style={[t.type.body, { color: t.c.ink2 }]}>{total ? `已記帳 ${formatNtd(total)}` : '金額待補，已列入首頁待補資料'}</Text>
-        </Card>
-      </Screen>
-    );
-  }
 
   if (step === 'confirm') {
     return (

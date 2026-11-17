@@ -141,7 +141,9 @@ export default function Assistant() {
     const { [m.id]: _, ...rest } = errors;
     setErrors(rest);
     updateCard(m.id, { ...m.card!, state: 'confirmed', result: r.result });
-    toast.show({ message: r.result.text });
+    // 採購確認後直接開「這次採購」看入庫結果
+    if (r.result.href.startsWith('/purchase/')) router.push(r.result.href as never);
+    else toast.show({ message: r.result.text });
   };
 
   const fieldsOf = (m: ChatMessage): ConfirmField[] => {
@@ -236,7 +238,7 @@ export default function Assistant() {
                   }}
                   onConfirm={() => confirm(m)}
                   onCancel={() => updateCard(m.id, { ...m.card!, state: 'cancelled' })}
-                  result={m.card.result ? { text: m.card.result.text, linkLabel: m.card.result.href.startsWith('/asset') ? '查看設備' : m.card.result.href === '/ledger' ? '查看家計簿' : '查看物品' } : undefined}
+                  result={m.card.result ? { text: m.card.result.text, linkLabel: m.card.result.href.startsWith('/asset') ? '查看設備' : m.card.result.href.startsWith('/purchase') ? '查看這次採購' : m.card.result.href === '/ledger' ? '查看家計簿' : '查看物品' } : undefined}
                   onOpen={m.card.result ? () => router.push(m.card!.result!.href as never) : undefined}
                 />
               ) : null}

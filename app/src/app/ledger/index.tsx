@@ -1,5 +1,6 @@
 import { budgetState, formatNtd, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, todayTaipei, type EntryType } from '@home/shared';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, ModuleHeader, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
@@ -21,6 +22,8 @@ const monthLabel = (m: string) => `${m.slice(0, 4)} 年 ${Number(m.slice(5))} �
 export default function LedgerOverview() {
   const t = useTheme();
   const toast = useToast();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ edit?: string }>();
   const { sync, mutate, me, openPersonal, sealPersonal } = useSession();
   const [month, setMonth] = useState(todayTaipei().slice(0, 7));
   const [scope, setScope] = useState<'shared' | 'personal'>('shared');
@@ -39,6 +42,16 @@ export default function LedgerOverview() {
     setFormError(undefined);
     setForm({ editing: e, type: e.type, amount: e.amount != null ? String(e.amount) : '', category: e.category, date: e.date, pay: e.paymentMethod, note: e.note, personal: !!e.ownerUserId });
   };
+  // 從「這次採購」的「修改金額或分類」進來：直接開那筆帳目
+  useEffect(() => {
+    const e = params.edit ? all.find((x) => x.id === params.edit) : undefined;
+    if (!e) return;
+    setScope(e.ownerUserId ? 'personal' : 'shared');
+    setMonth(e.date.slice(0, 7));
+    openEdit(e);
+  }, [params.edit]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 採購產生的帳目：點進去看這次買了什麼、入庫結果 */
+  const openRow = (e: EntryView) => (e.source === 'Purchase' && e.sourceRefId ? router.push(`/purchase/${e.sourceRefId}`) : openEdit(e));
   const save = () => {
     if (!form) return;
     const amount = form.amount ? Number(form.amount) : null;
@@ -122,7 +135,7 @@ export default function LedgerOverview() {
             {list.map((e) => {
               const c = ledgerCategory(e.category, e.type);
               return (
-                <SwipeRow key={e.id} id={e.id} testID={`entry-${e.note || c.name}`} onPress={() => openEdit(e)} actions={[{ label: '編輯', icon: 'edit', onPress: () => openEdit(e) }, { label: '刪除', icon: 'delete', onPress: () => remove(e) }]}>
+                <SwipeRow key={e.id} id={e.id} testID={`entry-${e.note || c.name}`} onPress={() => openRow(e)} actions={[{ label: '編輯', icon: 'edit', onPress: () => openEdit(e) }, { label: '刪除', icon: 'delete', onPress: () => remove(e) }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                     <IconTile name={LEDGER_ICON[e.category] ?? 'other'} tint={t.c[c.tint as keyof typeof t.c] as string} color={t.c[c.color as keyof typeof t.c] as string} />
                     <View style={{ flex: 1 }}>

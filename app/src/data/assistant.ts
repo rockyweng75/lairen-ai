@@ -210,9 +210,9 @@ export function confirmCard(s: SyncState, c: Card, msgId: string): { mutation: M
   if (c.kind === 'purchase') {
     if (amount == null) return { field: 'amount', error: '請輸入金額' };
     const pending = it ? liveRows<ShoppingRow>(s, 'shopping').find((r) => r.status === 'Pending' && r.itemId === it.id) : undefined;
-    const m = mutations.purchase(s, { date: f.date, store: f.store.trim(), paymentMethod: 'Cash', ownerUserId: null, total: amount, lines: [{ itemId: it?.id ?? null, freeText: it ? null : f.item.trim(), quantity: q, unit: f.unit || it?.baseUnit || '個', amount, shoppingListItemId: pending?.id ?? null }] });
+    const m = mutations.purchase(s, { date: f.date, store: f.store.trim(), paymentMethod: 'Cash', ownerUserId: null, total: amount, lines: [{ itemId: it?.id ?? null, freeText: it ? null : f.item.trim(), quantity: q, unit: f.unit || it?.baseUnit || '個', amount, shoppingListItemId: pending?.id ?? null }], source: 'Assistant' });
     if (typeof m === 'string') return { field: m.includes('單位') ? 'unit' : 'item', error: m };
-    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記錄採購「${it?.name ?? f.item.trim()}」${formatNtd(amount)}`, href: it ? `/item/${it.id}` : '/ledger' } };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記錄採購「${it?.name ?? f.item.trim()}」${formatNtd(amount)}`, href: `/purchase/${m.purchaseId}` } };
   }
 
   if (!it) return { field: 'item', error: `家裡沒有登記「${f.item}」` };

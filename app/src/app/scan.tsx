@@ -1,6 +1,7 @@
 import {
   classifyScan, formatNtd, formatQuantity, invoiceNeedsRight, mergeInvoiceRight, parseInvoiceLeft, toBase, type InvoiceParsed,
 } from '@home/shared';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,6 +25,7 @@ interface Line { name: string; quantity: number; unitPrice: number; itemId: stri
 export default function Scan() {
   const t = useTheme();
   const toast = useToast();
+  const router = useRouter();
   const { sync, mutate, me, sealPersonal } = useSession();
   const items = useMemo(() => itemViews(sync), [sync]);
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
@@ -142,10 +144,10 @@ export default function Scan() {
     if (store.trim()) persist.write(`seller.${invoice.sellerId}`, store.trim()).catch(() => {});
     rememberMeta({ ...meta, store: store.trim() });
     const secs = Math.round((Date.now() - startedAt) / 1000);
-    const stocked = lines.filter((l) => l.itemId).length;
-    toast.show({ message: `已登錄發票・入庫 ${stocked} 項・記帳 ${formatNtd(invoice.totalAmount)}（${secs} 秒）`, onUndo: async () => mutate(mutations.undoPurchase(sync, m.operationId)) });
     setInvoice(null);
     setLines([]);
+    // 直接開「這次採購」：看每一項入庫到哪裡、庫存變成多少，也能在那裡撤銷
+    router.push(`/purchase/${m.purchaseId}?done=1&secs=${secs}`);
   };
 
   const setPickFor = (i: number | null) => {
