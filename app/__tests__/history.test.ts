@@ -109,6 +109,64 @@ describe('到期總覽', () => {
   });
 });
 
+describe('到期總覽左滑', () => {
+  const setup = () => {
+    const d = device();
+    d.run(mutations.createConsumable({ name: '優格', baseUnit: '包', conversions: [], safetyStock: 3, trackExpiry: true, defaultLocationId: null, tags: [], initial: null } as never));
+    d.run(mutations.transaction(d.s, d.item('優格'), { type: 'In', quantity: 2, unit: '包', expiryDate: '2026-11-20' }));
+    d.run(mutations.transaction(d.s, d.item('優格'), { type: 'In', quantity: 3, unit: '包', expiryDate: '2026-11-14' }));
+    const ac = d.run(mutations.createAsset({ name: '冷氣', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: '2026-12-08' }));
+    d.run(mutations.addSchedule(ac.assetId, { title: '清濾網', intervalDays: 90, startFrom: '2026-08-23' }));
+    return { d, assetId: ac.assetId };
+  };
+  const batchOf = (d: ReturnType<typeof device>, exp: string) => dueViews(d.s, today).find((x) => x.kind === 'expiry' && x.date === exp)!;
+
+  it('已用完：只扣這一批（不走 FEFO），低於安全存量加入採購清單；復原一起撤銷', () => {
+    const { d } = setup();
+    const later = batchOf(d, '2026-11-20');
+    const m = d.run(mutations.batchOut(d.s, d.item('優格'), later.batchId!, 'Use'));
+    expect(d.item('優格').stock).toBe(3);
+    expect(batchOf(d, '2026-11-20')).toBeUndefined();
+    expect(batchOf(d, '2026-11-14')).toBeDefined();
+    const tx = Object.values(d.s.entities.transaction).find((t) => (t as { id: string }).id === m.txId) as unknown as { type: string; quantityBase: number };
+    expect(tx).toMatchObject({ type: 'Use', quantityBase: -2 });
+    expect(Object.values(d.s.entities.shopping ?? {}).filter((r) => !(r as { isDeleted: boolean }).isDeleted)).toHaveLength(0); // 3 不低於 3
+    const m2 = d.run(mutations.batchOut(d.s, d.item('優格'), batchOf(d, '2026-11-14').batchId!, 'Discard'));
+    expect(d.item('優格').stock).toBe(0);
+    expect(Object.values(d.s.entities.shopping ?? {}).filter((r) => !(r as { isDeleted: boolean }).isDeleted)).toHaveLength(1);
+    d.run(mutations.undoTransaction(d.s, m2.txId));
+    expect(d.item('優格').stock).toBe(3);
+    expect(Object.values(d.s.entities.shopping ?? {}).filter((r) => !(r as { isDeleted: boolean }).isDeleted)).toHaveLength(0);
+    // 已經沒有庫存的批次
+    expect(mutations.batchOut(d.s, d.item('優格'), later.batchId!, 'Use')).toContain('沒有庫存');
+  });
+
+  it('保養：延後 7 天、略過這次（從今天重算），都可還原', () => {
+    const { d } = setup();
+    const sch = () => Object.values(d.s.entities.schedule)[0] as unknown as { id: string; nextDueAt: string; intervalDays: number; assetId: string; type: string; title: string; lastDoneAt: string | null; isDeleted: boolean };
+    expect(sch().nextDueAt).toBe('2026-11-21');
+    d.run(mutations.postponeSchedule(sch()));
+    expect(sch().nextDueAt).toBe('2026-11-28');
+    d.run(mutations.setScheduleDue(sch().id, '2026-11-21'));
+    expect(sch().nextDueAt).toBe('2026-11-21');
+    d.run(mutations.skipSchedule(sch(), today));
+    expect(sch().nextDueAt).toBe('2027-02-14');
+    expect(sch().lastDoneAt).toBe('2026-08-23'); // 略過不算完成
+    expect(dueViews(d.s, today).some((x) => x.kind === 'maintenance')).toBe(false);
+    expect(mutations.postponeSchedule(sch(), 0)).toContain('大於 0');
+  });
+
+  it('保固不再提醒：到期總覽不列，恢復後再出現；保固日期不變', () => {
+    const { d, assetId } = setup();
+    expect(dueViews(d.s, today).some((x) => x.kind === 'warranty')).toBe(true);
+    d.run(mutations.setWarrantyReminder(assetId, true));
+    expect(dueViews(d.s, today).some((x) => x.kind === 'warranty')).toBe(false);
+    expect(d.item('冷氣').asset?.warrantyUntil).toBe('2026-12-08');
+    d.run(mutations.setWarrantyReminder(assetId, false));
+    expect(dueViews(d.s, today).some((x) => x.kind === 'warranty')).toBe(true);
+  });
+});
+
 describe('歷史補齊', () => {
   it('已買：清單內標計畫內，清單外帶原因；可依商店與人顯示', () => {
     const d = device();

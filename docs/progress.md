@@ -333,6 +333,12 @@
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
 
+## 到期總覽左滑（分支 issue-25-due-swipe，#25）
+
+- `/due` 清單改用 SwipeGroup／SwipeRow：效期「已用完／丟棄」（整批，只扣這一批）、保養「延後 7 天／略過這次」、保固「不再提醒」，提示列皆可復原
+- mutations：`batchOut`、`postponeSchedule`、`skipSchedule`、`setScheduleDue`、`setWarrantyReminder`；`dueViews` 過濾 `warrantyReminderOff`
+- 過期批次的「丟棄」按鈕改為只丟這一批（原本走 FEFO 可能扣到別批）
+- 驗證：shared 103、app 89 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；`e2e/due.web.js`（網頁版滑鼠拖曳左滑五種動作與復原）通過
 ## 照片辨識結果快取（分支 issue-24-photo-cache，#24）
 
 - `app/src/data/photoCache.ts`：以內容雜湊（SHA-256）快取線上辨識結果，存在裝置 `ai.photoCache`，最多 50 筆、30 天過期，不同步

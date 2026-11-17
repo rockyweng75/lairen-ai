@@ -209,6 +209,24 @@ export const mutations = {
     for (const r of liveRows<ShoppingRow & { operationId?: string }>(s, 'shopping')) if (r.operationId === op && r.status === 'Pending') ops.push(del('shopping', r.id));
     return { label: '復原異動', ops };
   },
+  /**
+   * 整批用完或丟棄（到期總覽左滑）：只扣這一批的剩餘數量，不走 FEFO；
+   * 低於安全存量時照常自動加入採購清單。復原用 undoTransaction(txId)。
+   */
+  batchOut(s: SyncState, item: ItemRow, batchId: string, type: 'Use' | 'Discard', reason?: string | null): (Mutation & { txId: string }) | string {
+    const batches = batchViews(s, item.id);
+    const b = batches.find((x) => x.id === batchId);
+    if (!b || b.remaining <= 0) return `這批「${item.name}」已經沒有庫存`;
+    const txId = uuid();
+    const stockNow = batches.reduce((n, x) => n + x.remaining, 0);
+    const ops: OpDraft[] = [create('transaction', txId, {
+      itemId: item.id, batchId, type, quantityBase: -b.remaining, inputQuantity: b.remaining, inputUnit: item.baseUnit,
+      reason: reason ?? (type === 'Discard' ? '過期' : null), sourceMessageId: null, assetEventId: null, operationId: txId,
+    })];
+    const auto = autoShoppingDraft(item, stockNow - b.remaining);
+    if (auto && !hasPendingShopping(s, item.id)) ops.push(create('shopping', uuid(), { ...auto, operationId: txId }));
+    return { label: `${type === 'Use' ? '用完' : '丟棄'}這批「${item.name}」`, txId, ops };
+  },
   /** 合併後出現負庫存：盤點補回到 0 */
   fixShortage(batchId: string, item: ItemRow, shortage: number): Mutation {
     const txId = uuid();
@@ -283,6 +301,24 @@ export const mutations = {
       label: `新增排程「${input.title}」`,
       ops: [create('schedule', id, { assetId, type: input.type ?? 'Maintenance', title: input.title, consumableItemId: null, intervalDays: input.intervalDays, lastDoneAt: input.startFrom, nextDueAt: addDays(input.startFrom, input.intervalDays) })],
     };
+  },
+  /** 保養排程延後 N 天（預設 7）；復原用 setScheduleDue(id, 原本的 nextDueAt) */
+  postponeSchedule(sch: ScheduleRow, days = 7): Mutation | string {
+    if (!(days > 0)) return '延後天數需大於 0';
+    return { label: '延後保養', ops: [patch('schedule', sch.id, { nextDueAt: addDays(sch.nextDueAt, days) })] };
+  },
+  /** 略過這次：不記保養紀錄，從今天起重算下一次（今天＋間隔天數） */
+  skipSchedule(sch: ScheduleRow, today: string): Mutation | string {
+    if (!(sch.intervalDays > 0)) return '排程間隔需大於 0';
+    return { label: '略過這次保養', ops: [patch('schedule', sch.id, { nextDueAt: addDays(today, sch.intervalDays) })] };
+  },
+  /** 直接設定下次到期日（延後、略過的復原） */
+  setScheduleDue(id: string, nextDueAt: string): Mutation {
+    return { label: '還原保養日期', ops: [patch('schedule', id, { nextDueAt })] };
+  },
+  /** 保固「不再提醒」：只影響到期總覽與通知，不改保固日期 */
+  setWarrantyReminder(assetId: string, off: boolean): Mutation {
+    return { label: off ? '保固不再提醒' : '恢復保固提醒', ops: [patch('asset', assetId, { warrantyReminderOff: off })] };
   },
   deleteSchedule(id: string): Mutation {
     return { label: '刪除排程', ops: [del('schedule', id)] };
