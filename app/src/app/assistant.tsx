@@ -22,7 +22,7 @@ import { Icon } from '../components/Icon';
 const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '冷氣清洗好了，花了 1800'];
 const MAX = 200;
 
-/** AI 助手：本機 Gemini 優先、退回內建規則；寫入前一律以確認卡片讓使用者確認 */
+/** AI 助手：本機 Gemini → 內建規則 → 線上模型；寫入前一律以確認卡片讓使用者確認 */
 export default function Assistant() {
   const t = useTheme();
   const toast = useToast();
@@ -184,7 +184,7 @@ export default function Assistant() {
           <Pressable accessibilityRole="button" onPress={() => setSettings(true)} testID="ai-engine" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: t.radius.pill, backgroundColor: engineOk && mode === 'auto' ? t.c.inventoryTint : t.c.surfaceSubtle, marginBottom: t.space[2] }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: (engineOk || onlineModel) && mode === 'auto' ? t.c.inventory : t.c.muted }} />
             <Text style={[t.type.caption, { color: t.c.ink2 }]}>
-              {mode === 'rules' ? '內建規則・資料不離開手機' : engineOk ? `本機 Gemini${providerName ? `，失敗時用 ${providerName}` : '・資料不離開手機'}` : providerName ? `線上模型：${providerName}` : `內建規則${ai.status !== 'missing' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}・資料不離開手機`}
+              {mode === 'rules' ? '內建規則・資料不離開手機' : engineOk ? `本機 Gemini${providerName ? `，看不懂時用 ${providerName}` : '・資料不離開手機'}` : providerName ? `內建規則，看不懂時用 ${providerName}` : `內建規則${ai.status !== 'missing' ? `（Gemini ${STATUS_LABEL[ai.status]}）` : ''}・資料不離開手機`}
             </Text>
           </Pressable>
         </View>
@@ -281,7 +281,7 @@ export default function Assistant() {
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>
         <SegmentedControl value={mode} onChange={(v) => { setMode(v); void persist.write('assistant.mode', v); }} options={[{ value: 'auto', label: '自動' }, { value: 'rules', label: '只用內建規則' }]} testID="ai-mode" />
-        <Text style={[t.type.caption, { color: t.c.muted }]}>自動：本機 Gemini → 線上模型（有開啟才用）→ 內建規則，都產生同一種確認卡片。「只用內建規則」完全不送出資料，也不能辨識照片。</Text>
+        <Text style={[t.type.caption, { color: t.c.muted }]}>自動：本機 Gemini → 內建規則 → 線上模型（有開啟、且規則看不懂才用），都產生同一種確認卡片。內建規則看得懂的句子不會送出。「只用內建規則」完全不送出資料，也不能辨識照片。</Text>
         <Button label="清除對話紀錄" variant="danger-outline" size="sm" onPress={() => { save([]); setSettings(false); toast.show({ message: '已清除對話紀錄' }); }} testID="ai-clear" />
       </BottomSheet>
 

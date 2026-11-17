@@ -332,3 +332,10 @@
 - 到期總覽入口：物品頁標題列「紀錄」旁加「到期」（有到期項目時顯示數字）
 - 驗證：shared 103、app 86 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需要你在 Pixel 10a 測：拍照、QR 讀取（電子發票左右 QR、商品條碼）、ML Kit 文字辨識（效期標籤、收據）、分享進 App
+
+## 助手先用內建規則（分支 issue-23-rules-first，#23）
+
+- `understand()` 順序改為 本機 Gemini → 內建規則 → 線上模型：規則有把握（`@home/shared` `ruleConfident`：意圖明確、必要欄位齊全）就不呼叫線上模型；看不懂或缺欄位才送；線上失敗退回規則並說明
+- 助手設定與線上模型說明文字同步更新
+- 驗證：shared 105、app 88、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+
