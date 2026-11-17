@@ -1,13 +1,15 @@
-import { ONLINE_PROVIDERS, parsePhotoJson, photoSystemPrompt, analysisSystemPrompt, todayTaipei } from '@home/shared';
+import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, SegmentedControl, useToast, type ConfirmField } from '../components';
-import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, photoReply, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
 import { analysisSummary } from '../data/analysis';
-import { onSharedIn, setReceiptDraft, takeSharedIn } from '../data/handoff';
+import { onSharedIn, setReceiptDraft, setScanCodes, takeSharedIn } from '../data/handoff';
+import { analyzePhoto } from '../data/photoPipeline';
+import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { callOnline, DEFAULT_ONLINE, loadOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
 import { pickPhoto } from '../data/pickPhoto';
 import { OnlineModelSettings } from '../features/OnlineModelSettings';
@@ -88,23 +90,23 @@ export default function Assistant() {
     setBusy(false);
   };
 
-  /** 照片：縮圖後送線上模型辨識，結果一律先產生確認 */
+  /** 照片：能在手機上做的先做（條碼 → 文字辨識 → 只送文字），最後才送照片；結果一律先產生確認 */
   const sendPhoto = async (uri: string) => {
     if (busy) return;
     append({ role: 'user', text: '（照片）', photo: uri });
-    if (!onlineModel) {
-      append({ role: 'assistant', text: '辨識照片需要線上模型。請到助手設定開啟線上模型並填入 API 金鑰。' });
-      setSettings(true);
-      return;
-    }
     setBusy(true);
     const today = todayTaipei();
     try {
-      const image = await photoForModel(uri);
-      const raw = await onlineModel.call(onlineModel.config, { system: photoSystemPrompt(today), text: '請辨識這張照片。', image, json: true, maxTokens: 1024 });
-      const p = parsePhotoJson(raw);
-      if (!p.ok) append({ role: 'assistant', text: `沒有辨識出來（${p.reason}）。換個角度或拍清楚一點再試試。`, engine: 'online', provider: providerName ?? undefined, note: '已傳送照片' });
-      else append({ role: 'assistant', engine: 'online', provider: providerName ?? undefined, note: '已傳送照片', ...photoReply(sync, p.result, today) });
+      const r = await analyzePhoto(sync, uri, today, { scanCodes, recognizeText, online: onlineModel, photoForModel }, providerName ?? undefined);
+      if (r.kind === 'invoice') {
+        // 電子發票：交給掃描頁的發票確認（與掃描 QR 相同流程）
+        append({ role: 'assistant', text: '讀到電子發票 QR Code，開啟發票確認。', engine: 'device', note: '讀取條碼，沒有傳送資料', link: { label: '開啟發票確認', href: '/scan' } });
+        setScanCodes(r.codes);
+        router.push('/scan');
+      } else {
+        append({ role: 'assistant', ...r.message });
+        if (r.kind === 'needsOnline' && !onlineModel && !r.message.engine) setSettings(true);
+      }
     } catch (e) {
       append({ role: 'assistant', text: `${(e as Error).message}。` });
     }

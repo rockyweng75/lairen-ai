@@ -38,10 +38,10 @@ export async function callOnline(cfg: OnlineConfig, req: OnlineRequest, timeoutM
   return text;
 }
 
-/** 照片縮到長邊 1024px、JPEG，轉成 base64 給模型（原圖不上傳） */
+/** 照片縮到寬 768px、JPEG 0.6，轉成 base64 給模型（原圖不上傳） */
 export async function photoForModel(uri: string): Promise<OnlineImage> {
   const M = await import('expo-image-manipulator');
-  const r = await M.manipulateAsync(uri, [{ resize: { width: 1024 } }], { compress: 0.7, format: M.SaveFormat.JPEG, base64: true });
+  const r = await M.manipulateAsync(uri, [{ resize: { width: 768 } }], { compress: 0.6, format: M.SaveFormat.JPEG, base64: true });
   if (!r.base64) throw new OnlineError('照片處理失敗');
   return { mimeType: 'image/jpeg', base64: r.base64 };
 }

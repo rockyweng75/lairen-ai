@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@home/shared": "*",
+    "@react-native-ml-kit/text-recognition": "^2.0.0",
     "expo": "~58.0.25",
     "expo-auth-session": "~58.0.18",
     "expo-build-properties": "~58.0.12",

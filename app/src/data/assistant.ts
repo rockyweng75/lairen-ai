@@ -4,8 +4,8 @@ import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
 import type { ShoppingRow } from './ledger';
 
-export type Engine = 'local' | 'online' | 'rules';
-export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理' };
+export type Engine = 'local' | 'online' | 'rules' | 'device';
+export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
 export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry';
 export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期' };
 

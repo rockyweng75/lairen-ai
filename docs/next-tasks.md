@@ -1,5 +1,7 @@
 # 待實作：採購紀錄、免費辨識、到期總覽入口
 
+> 狀態：三項已在分支 `purchase-records` 實作完成（見 docs/progress.md）；需要在 Pixel 10a 實機測拍照、QR 讀取與文字辨識。
+
 分支 `purchase-records`（從 `history-views` 開出，PR #17 尚未合併；#17 合併後改以 main 為 base）。
 依 CLAUDE.md 規則實作，每項完成後補單元測試、更新 docs/data-model.md 與 docs/progress.md。
 

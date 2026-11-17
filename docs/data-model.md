@@ -103,13 +103,29 @@
 - ItemId? 或 FreeText、Quantity、Unit
 - Source（Auto 低於安全存量 / Manual）、Status（Pending / Bought / Cancelled）
 
-**Purchase**：PurchaseDate、Store?、PaymentMethod、Total?（可稍後補）、OwnerUserId?、LedgerEntryId、SourceMessageId?
-**PurchaseLine**：PurchaseId、ItemId?（null = 只記帳不入庫，用 FreeText）、FreeText?、Quantity、Unit、Amount、ExpiryDate?（可不填，帶入 Batch）
+**Purchase**：PurchaseDate、Store?、PaymentMethod、Total?（可稍後補）、OwnerUserId?、LedgerEntryId、SourceMessageId?、Source?
+- Source：Invoice（掃電子發票）/ Receipt（助手收據照片 → 補登）/ Manual（其他補登）/ Shopping（採購清單完成採購）/ Assistant（助手確認卡）
+- 舊資料沒有 Source 時推算：同 operationId 有 Invoice → Invoice；有 PurchaseLine.SourceMessageId → Assistant；有清單項 BoughtBy＝operationId → Shopping；其餘 Manual
+**PurchaseLine**：PurchaseId、ItemId?（null = 只記帳不入庫，用 FreeText）、FreeText?、Quantity、Unit、Amount、ExpiryDate?（可不填，帶入 Batch）、SourceName?（發票或收據上的原始品名）、NoStock?（只記帳且「以後不要問」）
 - ShoppingListItemId?：對應採購清單項（有值 = 計畫內，完成時清單項轉 Bought）
 - UnplannedReason?：Impulse（衝動）/ Promotion（促銷囤貨）/ Urgent（臨時需要）/ Other；ShoppingListItemId 為 null 時填寫
 - 補登購買：PurchaseDate 可早於建立日；同一流程可混合清單內、清單外與只記帳品項
 - 完成採購（簡化流程）：只需確認數量，金額填發票總額一筆即可（不需逐項單價），也可留空先入庫；留空時 LedgerEntry 標記待補金額，列入首頁待辦；日期／商店／付款方式／歸屬預設沿用上次，收合於一行可修改；完成後提供復原
 - 完成採購時：耗材 → 建 Batch＋StockTransaction(In)；設備 → 建 Asset；並產生 LedgerEntry
+- 掃發票、補登、完成採購、助手確認採購後，直接開「這次採購」（不只跳提示列），提示列可復原
+
+**採購紀錄與入庫結果**（`app/src/data/purchases.ts`，全部由快照計算，不新增資料表）
+- 採購紀錄清單：日期、商店、總額（null＝待補金額；個人帳金額只在加密帳目）、品項數、入庫數、設備數、只記帳數、來源、發票號碼、建立者；依月分組附月總額（待補不計）；搜尋商店、品項（含原始品名）、發票號碼；篩選 全部／電子發票／待補金額／有只記帳品項（NoStock 的不算）
+- 這次採購：抬頭（商店、總額、日期時間、發票號碼、付款、歸屬、帳目與分類）＋每行入庫結果
+  - 耗材：同 operationId＋ItemId 的 StockTransaction(In) → 數量、批次位置、入庫前後庫存（前＝目前庫存扣掉這次數量，依目前庫存推算）、是否未填效期、是否劃掉採購清單、這次買的已用掉多少（撤銷前提示）
+  - 設備：同 operationId 的 Asset → 保固、連到設備頁
+  - 只記帳：可「對應到物品並入庫」或「維持只記帳，以後不要問」
+- 物品的購買紀錄：每基本單位價格（近 6 次長條圖）、這次比之前平均、各店最低單價與次數、購買間隔推估（2 次以上才顯示，標示「推估」）；沒填金額的不算單價但算次數
+- 修正（同一 operationId、可復原）
+  - 補效期：這次入庫的批次填效期（+3／+7／+14 天／自訂），物品沒追蹤效期時一併開啟
+  - 只記帳品項對應物品：新建耗材或選現有物品，入庫帶這次採購的 operationId（撤銷整筆時一起撤銷）；單位不在物品單位裡時用基本單位
+  - 撤銷整筆：刪除同 operationId 的採購、明細、帳目、批次、異動、設備、發票、發票品名、條碼，清單項恢復待買；被撤銷的資料標記 UndoneBy，「復原」只還原這次撤銷的部分並把清單項再劃掉
+- 入口：採購頁「採購紀錄」、首頁「金額待補」、家計簿採購帳目、物品頁「購買紀錄」與異動紀錄的「買進」
 
 ## 5. 家計簿
 **LedgerCategory**：Name、Type（Income / Expense）、ParentId?
@@ -157,19 +173,25 @@
 - 順序：裝置端 Gemini Nano（ML Kit GenAI Prompt API，`app/modules/expo-local-ai`）→ 線上模型（有開啟才用）→ 內建規則（`@home/shared` ai/intent）
 - 線上模型（自備 API 金鑰，`@home/shared` ai/online）：Google Gemini、Anthropic Claude、OpenAI、OpenAI 相容（OpenRouter、DeepSeek、Groq、Ollama、LM Studio 等自訂網址）；預設關閉，按「測試並開啟」連線成功才開啟
   - 設定與金鑰只存在這台裝置（`ai.online`），不寫進變更紀錄、不放進邀請、不同步給家人
-  - 送出的內容：使用者這句話＋家裡的物品名稱（最多 200 個）；照片縮到 1024px JPEG 後送出；不送數量、金額或帳目
+  - 送出的內容：使用者這句話＋家裡的物品名稱（最多 200 個）；照片縮到寬 768px、JPEG 0.6 後送出（只有手機上辨識不出來時）；不送數量、金額或帳目
   - 分析類問題（needs_cloud）：先顯示要送出的彙總（共用帳近 3 個月分類支出＋本月預算，不含個別帳目、備註、個人帳），使用者按「送出並分析」才送；沒有線上模型時引導到報表／預算頁
   - 失敗（逾時 25 秒、金鑰無效、額度、輸出不合 schema）退回內建規則並說明原因
 - 設定：自動（預設）／只用內建規則（完全不送出資料，也不能辨識照片）
 - Message 記錄 Engine（Local / Online / Rules）與 Provider，畫面標示「線上模型（Google Gemini）・已傳送文字／照片／彙總數字」
 - 所有引擎共用同一套意圖 schema 與確認卡片，寫入前一律由使用者確認
-**照片辨識（需要線上模型，`@home/shared` ai/vision）**：助手相機按鈕「拍照／從相簿選擇」，或從其他 App 分享照片進來
+**照片辨識分層（決策 2026-11-17：能免費做的先做）**：助手相機按鈕「拍照／從相簿選擇」，或從其他 App 分享照片進來
+1. 讀 QR／條碼（`expo-camera` scanFromURLAsync）：電子發票左右 QR → 掃描頁的發票確認（與掃描相同）；已綁定的商品條碼 → 快速回覆
+2. 手機上文字辨識（Android，`@react-native-ml-kit/text-recognition` 中文；網頁版略過）：`expiryFromText` 抓到日期 → 「補效期」卡片（有已綁定條碼時帶入該物品）
+3. 收據文字：只把辨識出的文字送線上模型整理成品項（`receiptTextSystemPrompt`），不送照片
+4. 以上都不行且線上模型已開啟 → 才送照片（`@home/shared` ai/vision）
+- 每則回覆標示用了哪一層、送出了什麼：「手機上辨識（讀取條碼／文字辨識，沒有傳送資料）」「線上模型・已傳送辨識出的文字，沒有傳送照片」「線上模型・已傳送照片（縮小到 768 寬）」
+- `expiryFromText(text, today)`：2026.12.01、2026/12/01、2026-12-01、2026年12月1日、20261201、民國 115.12.01、01.12.2026（日.月.年）、EXP 12/26（月/年）；只有年月取月底；多個日期取標示有效（有效日期／有效期限／保存期限／賞味期限／EXP／到期，含上一行標示與「…前食用」），不取製造日期；都沒標示時取最晚、且不早於今天往前一年的日期
 - 收據 → 列出品項與總額，「開啟採購單確認」帶入補登購買（日期、商店、品項、金額；比對家裡物品與採購清單），逐項確認後才寫入
 - 效期標籤 → 「補效期」卡片：寫入該物品最舊未填效期的批次（都有就寫最新批次），並開啟效期追蹤
 - 商品 → 快速回覆「還剩多少／用完了／買了」
 **分享進 App（Android）**：其他 App（Gemini、Google 智慧鏡頭、相機、相簿）分享文字或照片 → 開啟助手直接處理；文字走一般解析、照片走辨識（`expo-share-intent`，需要重新打包，Expo Go 不支援）
 **對話**：只存在這台裝置（每位成員各自一份，最多 200 則），不寫入變更紀錄、不同步給家人
-**Message**：Role（User / Assistant）、Text、Engine、Provider?、Card?（待確認卡片）、Photo?（本機照片路徑）、Consent?（待同意的彙總）、Receipt?（收據辨識結果）
+**Message**：Role（User / Assistant）、Text、Engine（Local / Online / Rules / Device＝手機上辨識）、Provider?、Card?（待確認卡片）、Photo?（本機照片路徑）、Consent?（待同意的彙總）、Receipt?（收據辨識結果）
 - 各異動表以 `SourceMessageId` 追溯資料由哪段對話產生
 - 確認卡片狀態：Pending（可修改欄位）→ Confirmed（寫入，顯示連結）／ Cancelled（不寫入）；缺必要欄位（金額）時阻擋並提示
 - 查詢類問題直接回答，不產生卡片；使用耗材預設 FEFO 扣批次
@@ -182,7 +204,7 @@
 - 庫存 < SafetyStock 且無 Pending 清單項 → 自動建立 ShoppingListItem
 - NextDueAt 到期前推播提醒；Batch 到期前推播提醒
 - 效期允許不填：TrackExpiry = true 且 ExpiryDate 為 null 的批次，列入首頁「效期待補」清單，不阻擋入庫
-- 效期 AI OCR（Phase 2）：採購時或事後對批次拍照 → Claude 辨識日期（支援 2026.12.01、EXP 01/12/26、民國年等格式）→ 以預填表單卡片確認後寫入，ExpirySource = AiOcr；辨識失敗則維持未填
+- 效期辨識：助手拍效期標籤 → 手機上文字辨識＋`expiryFromText`（辨識不出來且有線上模型才送照片）→ 「補效期」卡片確認後寫入；辨識失敗則維持未填
 
 ## 靜態頁面清單（Phase 2，家計簿模組）
 1. 總覽：月份切換、共用／個人切換、收支結餘與預算進度、待補金額、分類與預算、明細（左滑編輯／刪除）、記一筆（✓ 已完成）
@@ -201,7 +223,7 @@
 ## 紀錄與總覽（由現有資料計算，不新增資料表）
 - **異動紀錄**（物品頁「紀錄」、物品詳情「全家紀錄」）：全家的入庫、用掉、丟棄、盤點調整，依日期分組（用完補登用實際日期），可依類型、成員篩選與搜尋；自己 24 小時內的異動可左滑撤銷，採購產生的入庫不在這裡撤銷（整筆撤銷）
 - **丟棄與替換**：已丟棄／轉賣的設備（用了多久、修理次數與花費、保養次數、換成哪台）與丟掉的耗材（數量、原因；金額依最近一次買價推估並標示）；今年丟掉的耗材次數、推估金額、最常丟（2 次以上）
-- **到期總覽**（首頁「即將到期」「保養提醒」的「全部」）：30 天內的效期批次、保養排程、保固到期（含剛過期 30 天內），分「已過期／7 天內／30 天內」；過期批次可直接丟棄（可復原）；已丟棄的設備不列
+- **到期總覽**（首頁「即將到期」「保養提醒」的「全部」；物品頁標題列「到期」，有到期項目時顯示數字，只有保固快到期時也有入口）：30 天內的效期批次、保養排程、保固到期（含剛過期 30 天內），分「已過期／7 天內／30 天內」；過期批次可直接丟棄（可復原）；已丟棄的設備不列
 - **已買**（採購清單「待買／已買」）：近 90 天清單劃掉的項目（計畫內）與採購明細中清單外的品項（衝動、促銷、臨時、清單外），左滑「再買一次」
 - **存入明細**（儲蓄目標點進去）：每筆存入的日期、存入者與金額，可刪除（連同家計簿轉帳，可復原）
 - **條碼與發票品名**（物品詳情）：綁定的條碼與記住的發票品名，左滑解除（可復原）

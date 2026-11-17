@@ -2,7 +2,7 @@ import {
   classifyScan, formatNtd, formatQuantity, invoiceNeedsRight, mergeInvoiceRight, parseInvoiceLeft, toBase, type InvoiceParsed,
 } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, Card, Chip, FormField, Notice, Stepper, useToast } from '../components';
@@ -12,6 +12,7 @@ import { itemViews, type ItemView } from '../data/inventory';
 import { shoppingViews } from '../data/ledger';
 import { mutations } from '../data/mutations';
 import { persist } from '../data/persist';
+import { takeScanCodes } from '../data/handoff';
 import { findAlias, findBarcode, findInvoice } from '../data/scan';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
@@ -54,21 +55,33 @@ export default function Scan() {
     setQty(1);
   };
 
+  /** 開啟發票確認（掃描或助手照片讀到的左側 QR，可一併帶入右側） */
+  const openInvoice = async (left: string, rights: string[] = []) => {
+    const parsed = parseInvoiceLeft(left);
+    if (!parsed) return setNotice({ text: '看不懂這張發票的 QR Code，請重新對準左側 QR Code', tone: 'danger' });
+    const inv = rights.reduce((acc, r) => mergeInvoiceRight(acc, r), parsed);
+    const dup = findInvoice(sync, inv.number);
+    if (dup) {
+      const when = new Date(dup.createdAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return setNotice({ text: `發票 ${inv.number} 已在 ${when} 由${memberName(dup.createdBy)}登錄過，不會重複記帳`, tone: 'danger' });
+    }
+    setStartedAt(Date.now());
+    setInvoice(inv);
+    setLines(inv.lines.map((l) => matchLine(l, inv.sellerId)));
+    setStore((await persist.read<string>(`seller.${inv.sellerId}`)) ?? '');
+  };
+  // 從助手照片讀到的電子發票 QR
+  useEffect(() => {
+    const codes = takeScanCodes();
+    const left = codes?.find((c) => classifyScan(c) === 'invoiceLeft');
+    if (left) void openInvoice(left, codes!.filter((c) => classifyScan(c) === 'invoiceRight'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onScan = async (text: string) => {
     setNotice(null);
     const kind = classifyScan(text);
     if (kind === 'invoiceLeft') {
-      const inv = parseInvoiceLeft(text);
-      if (!inv) return setNotice({ text: '看不懂這張發票的 QR Code，請重新對準左側 QR Code', tone: 'danger' });
-      const dup = findInvoice(sync, inv.number);
-      if (dup) {
-        const when = new Date(dup.createdAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-        return setNotice({ text: `發票 ${inv.number} 已在 ${when} 由${memberName(dup.createdBy)}登錄過，不會重複記帳`, tone: 'danger' });
-      }
-      setStartedAt(Date.now());
-      setInvoice(inv);
-      setLines(inv.lines.map((l) => matchLine(l, inv.sellerId)));
-      setStore((await persist.read<string>(`seller.${inv.sellerId}`)) ?? '');
+      await openInvoice(text);
       return;
     }
     if (kind === 'invoiceRight') {
