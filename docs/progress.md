@@ -345,6 +345,13 @@
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
 - 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 紀錄畫面依月份與日期分組＋期間篩選（issue #36，分支 issue-36-date-groups）
+
+- `@home/shared` period：`dayTitle`（今天／昨天／M/D（週））、`monthTitle`、`groupByDay`、`groupByMonth`（筆數、金額、日期分組）、`periodRange`（本週週一起算、本月、上個月、自訂）、`filterByPeriod`、`periodText`、`taipeiDay`
+- 共用元件 `MonthHeader`（網頁版吸頂）、`DayHeader`、`PeriodFilter`（全部期間、本週、本月、上個月、自訂期間 BottomSheet）
+- 套用：採購紀錄、丟棄與替換（月份＋日期、期間）；異動紀錄、已買（加月份標題與期間）；通知已處理（日期）；存入明細、物品頁購買紀錄（月份）
+- 驗證：shared 172、app 129 項測試通過（新增 `period.test.ts`：跨月、跨年、閏年、週一起算、時區）；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/records.web.js`（四張不同日期的假發票：月份與日期標題、本月／上個月／本週／自訂期間、異動紀錄與已買）通過；`invoice-match`、`onboarding`、`local`、`usedup`、`due` 通過
+- 需要你在 Android 實機測：手機版月份標題不吸頂（只在網頁版吸頂），確認捲動時好不好讀；自訂期間輸入日期的鍵盤
 ## 發票配對：自動建議、整批快捷、可搜尋配對面板（issue #35，分支 issue-35-invoice-match）
 
 - `@home/shared` invoiceMatch：`suggestMatch`（記住的對應 → 家裡物品名稱／別名 → 範本關鍵字，回傳建議物品與信心分數）、`parsePack`（x12包、10入、24瓶/箱、1.5kg）、`perUnitFor`、`rankItems`、`matchTemplate`、`guessNewItem`

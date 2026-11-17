@@ -24,3 +24,4 @@ export * from './ModuleHeader';
 export * from './ConfirmCard';
 export * from './Icon';
 export * from './ItemIcon';
+export * from './DateGroups';

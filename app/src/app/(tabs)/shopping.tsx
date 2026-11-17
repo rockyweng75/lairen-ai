@@ -1,13 +1,13 @@
-import { formatNtd, toBase, todayTaipei } from '@home/shared';
+import { daysBetween, filterByPeriod, formatNtd, groupByMonth, periodRange, toBase, todayTaipei, type Period } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, BottomSheet, Button, Chip, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Chip, DayHeader, MonthHeader, PeriodFilter, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { CarrierSheet } from '../../features/CarrierSheet';
 import { PurchaseMetaEditor, usePurchaseMeta } from '../../features/PurchaseMeta';
 import { itemViews } from '../../data/inventory';
-import { boughtViews, groupByDate, UNPLANNED_LABEL } from '../../data/history';
+import { boughtViews, UNPLANNED_LABEL } from '../../data/history';
 import { shoppingViews, type ShoppingView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
@@ -35,7 +35,11 @@ export default function Shopping() {
   const [total, setTotal] = useState('');
   const [carrier, setCarrier] = useState(false);
   const [view, setView] = useState<'pending' | 'bought'>('pending');
-  const bought = useMemo(() => boughtViews(sync, (id) => (id ? members.get(id) ?? null : null), 90, todayTaipei()), [sync, members]);
+  const [boughtPeriod, setBoughtPeriod] = useState<Period>({ kind: 'all' });
+  // 預設近 90 天；期間早於 90 天時往前多抓
+  const boughtDays = useMemo(() => { const from = periodRange(boughtPeriod, todayTaipei()).from; return from ? Math.max(90, daysBetween(from, todayTaipei()) + 1) : 90; }, [boughtPeriod]);
+  const boughtAll = useMemo(() => boughtViews(sync, (id) => (id ? members.get(id) ?? null : null), boughtDays, todayTaipei()), [sync, members, boughtDays]);
+  const bought = filterByPeriod(boughtAll, boughtPeriod, todayTaipei(), (b) => b.date);
   const { meta, setMeta, remember } = usePurchaseMeta();
   const cart = rows.filter((r) => r.checked);
   const term = draft.trim();
@@ -117,25 +121,31 @@ export default function Shopping() {
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'pending', label: `待買・${rows.length}` }, { value: 'bought', label: '已買' }]} testID="shop-view" />
         {view === 'bought' ? (
           <>
-            {!bought.length ? <EmptyState icon="receipt" text="近 90 天還沒有買過東西。完成採購、補登購買或掃發票後，會列在這裡。" testID="bought-empty" /> : <SwipeHint text="向左滑可再買一次" />}
-            {groupByDate(bought, todayTaipei()).map((g) => (
-              <View key={g.date} style={{ gap: t.space[2] }}>
-                <Text style={[t.type.label, { color: t.c.ink2, paddingTop: t.space[1] }]}>{g.label}</Text>
-                <SwipeGroup>
-                  {g.rows.map((b) => (
-                    <SwipeRow key={b.id} id={b.id} testID={`bought-${b.name}`} onPress={() => b.itemId && router.push(`/item/${b.itemId}`)}
-                      actions={[{ label: '再買一次', icon: 'repeat', onPress: () => add(b.itemId, b.name, b.unit) }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-                        <ItemIcon item={items.find((i) => i.id === b.itemId) ?? { name: b.name, trackingType: 'Consumable' }} size={32} />
-                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                          <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{b.name} {b.quantity} {b.unit}</Text>
-                          <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>{[b.byName, b.store].filter(Boolean).join('・') || '已買'}</Text>
-                        </View>
-                        <Badge label={b.planned ? '計畫內' : UNPLANNED_LABEL[b.reason ?? 'Other'] ?? '清單外'} tone={b.planned ? 'ok' : b.reason === 'Impulse' ? 'warning' : 'neutral'} />
-                      </View>
-                    </SwipeRow>
-                  ))}
-                </SwipeGroup>
+            <PeriodFilter value={boughtPeriod} onChange={setBoughtPeriod} testID="bought-period" />
+            {!bought.length ? <EmptyState icon="receipt" text={boughtPeriod.kind !== 'all' ? '這段期間沒有買過東西，換個期間試試。' : '近 90 天還沒有買過東西。完成採購、補登購買或掃發票後，會列在這裡。'} testID="bought-empty" /> : <SwipeHint text="向左滑可再買一次" />}
+            {groupByMonth(bought, todayTaipei(), (b) => b.date).map((m) => (
+              <View key={m.month} style={{ gap: t.space[2] }} testID={`bought-month-${m.month}`}>
+                <MonthHeader label={m.label} count={m.count} />
+                {m.days.map((g) => (
+                  <View key={g.date} style={{ gap: t.space[2] }}>
+                    <DayHeader label={g.label} count={g.rows.length} />
+                    <SwipeGroup>
+                      {g.rows.map((b) => (
+                        <SwipeRow key={b.id} id={b.id} testID={`bought-${b.name}`} onPress={() => b.itemId && router.push(`/item/${b.itemId}`)}
+                          actions={[{ label: '再買一次', icon: 'repeat', onPress: () => add(b.itemId, b.name, b.unit) }]}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                            <ItemIcon item={items.find((i) => i.id === b.itemId) ?? { name: b.name, trackingType: 'Consumable' }} size={32} />
+                            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                              <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{b.name} {b.quantity} {b.unit}</Text>
+                              <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>{[b.byName, b.store].filter(Boolean).join('・') || '已買'}</Text>
+                            </View>
+                            <Badge label={b.planned ? '計畫內' : UNPLANNED_LABEL[b.reason ?? 'Other'] ?? '清單外'} tone={b.planned ? 'ok' : b.reason === 'Impulse' ? 'warning' : 'neutral'} />
+                          </View>
+                        </SwipeRow>
+                      ))}
+                    </SwipeGroup>
+                  </View>
+                ))}
               </View>
             ))}
           </>

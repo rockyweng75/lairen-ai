@@ -1,9 +1,9 @@
-import { formatQuantity, locationPath, todayTaipei, toBase, usageText } from '@home/shared';
+import { formatQuantity, groupByMonth, locationPath, todayTaipei, toBase, usageText } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Section, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, MonthHeader, Section, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { barcodesOf } from '../../data/history';
 import { formatDate } from '../../components/DateField';
 import { ItemSheet } from '../../features/ItemSheet';
@@ -213,14 +213,19 @@ export default function ItemDetail() {
                 ))}
               </Card>
             ) : null}
-            {bought.entries.slice(0, 5).map((e) => (
-              <Pressable key={`${e.purchaseId}-${e.quantity}-${e.unit}`} accessibilityRole="button" onPress={() => router.push(`/purchase/${e.purchaseId}`)} testID={`item-purchase-${e.date}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[t.type.body, { color: t.c.ink }]}>{Number(e.date.slice(5, 7))}/{e.date.slice(8)}・{e.store || '未填商店'}</Text>
-                  <Text style={[t.type.caption, { color: t.c.muted }]}>{e.quantity} {e.unit}{e.baseQty != null && e.unit !== item.baseUnit ? `（${e.baseQty} ${item.baseUnit}）` : ''}{e.amount != null ? `・${formatNtd(e.amount)}` : '・金額待補'}</Text>
-                </View>
-                <Icon name="forward" size={16} color={t.c.muted} />
-              </Pressable>
+            {groupByMonth(bought.entries.slice(0, 12), todayTaipei(), (e) => e.date, (e) => e.amount).map((g) => (
+              <View key={g.month} testID={`item-purchase-month-${g.month}`}>
+                <MonthHeader label={g.label} count={g.count} total={g.total || null} />
+                {g.rows.map((e) => (
+                  <Pressable key={`${e.purchaseId}-${e.quantity}-${e.unit}`} accessibilityRole="button" onPress={() => router.push(`/purchase/${e.purchaseId}`)} testID={`item-purchase-${e.date}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[t.type.body, { color: t.c.ink }]}>{Number(e.date.slice(5, 7))}/{e.date.slice(8)}・{e.store || '未填商店'}</Text>
+                      <Text style={[t.type.caption, { color: t.c.muted }]}>{e.quantity} {e.unit}{e.baseQty != null && e.unit !== item.baseUnit ? `（${e.baseQty} ${item.baseUnit}）` : ''}{e.amount != null ? `・${formatNtd(e.amount)}` : '・金額待補'}</Text>
+                    </View>
+                    <Icon name="forward" size={16} color={t.c.muted} />
+                  </Pressable>
+                ))}
+              </View>
             ))}
           </Section>
         ) : null}

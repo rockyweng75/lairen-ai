@@ -1,9 +1,9 @@
-import { MODULE_REGISTRY, nextDigest, todayTaipei, type ModuleKey, type NotifyView } from '@home/shared';
+import { groupByDay, MODULE_REGISTRY, nextDigest, taipeiDay, todayTaipei, type ModuleKey, type NotifyView } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, Button, Chip, EmptyState, SegmentedControl, useToast } from '../components';
+import { BackHeader, Badge, Button, Chip, DayHeader, EmptyState, SegmentedControl, useToast } from '../components';
 import { handledNotices, type HandledNotice } from '../data/history';
 import { prefsOf, statesOf } from '../data/notifications';
 import { mutations } from '../data/mutations';
@@ -67,16 +67,21 @@ export default function Notifications() {
         {view === 'handled' ? (
           <>
             {!handled.length ? <EmptyState icon="done" text="近 30 天沒有處理過的通知。完成或略過的通知會留在這裡。" testID="nf-handled-empty" /> : null}
-            {handled.map((h) => (
-              <View key={h.key} testID={`nf-handled-${h.title}`} style={{ backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], gap: 4 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                  <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{h.title}</Text>
-                  <Badge label={h.state === 'Done' ? '完成' : '略過'} tone={h.state === 'Done' ? 'ok' : 'neutral'} />
-                </View>
-                <Text style={[t.type.caption, { color: t.c.muted }]}>{new Date(h.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' })}{h.body ? `・${h.body}` : ''}</Text>
-                {h.state === 'Dismissed' ? (
-                  <Pressable accessibilityRole="button" onPress={() => reopen(h)} hitSlop={8} testID={`nf-reopen-${h.title}`}><Text style={[t.type.control, { color: t.accent }]}>移回待處理</Text></Pressable>
-                ) : null}
+            {groupByDay(handled, todayTaipei(), (h) => taipeiDay(h.at)).map((g) => (
+              <View key={g.date} style={{ gap: t.space[2] }} testID={`nf-day-${g.date}`}>
+                <DayHeader label={g.label} count={g.rows.length} />
+                {g.rows.map((h) => (
+                  <View key={h.key} testID={`nf-handled-${h.title}`} style={{ backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], gap: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                      <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{h.title}</Text>
+                      <Badge label={h.state === 'Done' ? '完成' : '略過'} tone={h.state === 'Done' ? 'ok' : 'neutral'} />
+                    </View>
+                    <Text style={[t.type.caption, { color: t.c.muted }]}>{new Date(h.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' })}{h.body ? `・${h.body}` : ''}</Text>
+                    {h.state === 'Dismissed' ? (
+                      <Pressable accessibilityRole="button" onPress={() => reopen(h)} hitSlop={8} testID={`nf-reopen-${h.title}`}><Text style={[t.type.control, { color: t.accent }]}>移回待處理</Text></Pressable>
+                    ) : null}
+                  </View>
+                ))}
               </View>
             ))}
           </>
