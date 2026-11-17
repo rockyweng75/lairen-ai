@@ -27,7 +27,7 @@
 **Household**：Name
 **Invitation**：HouseholdId、Code（6 碼，排除易混淆字元）、Role、ExpiresAt（7 天）、UsedAt?、RevokedAt?、CreatedBy
 - 單次使用；重新產生時舊碼立即失效；管理者可撤銷未使用的邀請
-**User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示；未設定視為同意）
+**User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示；預設不分享，本人開啟才出示）
 - 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描（`@home/shared` code39）；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
 **Membership**：HouseholdId、UserId、Role（Admin / Member）
 **DeviceClaim**（本機優先）：Member、DeviceId（＝id）、PublicKey、Proof（配對碼 HMAC）——同一成員的另一台裝置登記
@@ -266,7 +266,7 @@
 - 桌面不顯示金額與個人帳；顏色由 design tokens 轉成色碼常數（`widgets/theme.ts`）；條碼固定白底黑條
 - 沒有建立家庭（或已被移出）：顯示「開啟 App 建立你的家」
 - 載具號碼只存在這台裝置的資料與家人的同步紀錄（加密），連結只帶成員 id；每個小工具各自記住目前顯示的成員（`widget.carrier.<widgetId>`，只存在裝置）
-- 出示的載具：自己排第一，其次是 ShareCarrier 不為 false 的家人（載具設定可關閉「讓家人在賣場模式出示我的載具」）
+- 出示的載具：自己排第一，其次是 ShareCarrier 為 true 的家人（預設不分享；本人在載具設定開啟「讓家人在賣場模式出示我的載具」）
 
 | 小工具 | 大小 | 內容 | 點擊 |
 |---|---|---|---|

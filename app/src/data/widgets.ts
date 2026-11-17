@@ -82,7 +82,7 @@ interface MemberRow { id: string; displayName: string; eInvoiceCarrier?: string 
 export function widgetCarriers(s: SyncState, meId: string | null): WidgetCarrier[] {
   const rows = liveRows<MemberRow>(s, 'member').filter((m) => m.eInvoiceCarrier && isValidCarrier(m.eInvoiceCarrier));
   const mine = rows.filter((m) => m.id === meId);
-  const others = rows.filter((m) => m.id !== meId && m.shareCarrier !== false).sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-Hant'));
+  const others = rows.filter((m) => m.id !== meId && m.shareCarrier === true).sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-Hant'));
   return [...mine, ...others].map((m) => ({ memberId: m.id, name: m.displayName, code: m.eInvoiceCarrier! }));
 }
 

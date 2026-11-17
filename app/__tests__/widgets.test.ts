@@ -136,15 +136,21 @@ describe('桌面小工具：載具', () => {
     d.run(mutations.setCarrier(ME, '/AB12C3D'));
     d.run(mutations.joinMember('mom', '媽媽', {}));
     d.run(mutations.setCarrier('mom', '/MOM1234'));
+    d.run(mutations.setCarrierShare('mom', true));
     d.run(mutations.joinMember('kid', '小明', {}));
     d.run(mutations.setCarrier('kid', '/KID1234'));
-    d.run(mutations.setCarrierShare('kid', false));
     return d;
   }
 
-  it('自己排第一，不出示關閉分享的家人', () => {
+  it('自己排第一；家人預設不分享，本人開啟才出示', () => {
     const w = widgetData(family().s, { meId: ME, today });
     expect(w.carriers.map((c) => [c.name, c.code])).toEqual([['爸爸', '/AB12C3D'], ['媽媽', '/MOM1234']]);
+  });
+
+  it('關閉分享後不再出示', () => {
+    const d = family();
+    d.run(mutations.setCarrierShare('mom', false));
+    expect(widgetData(d.s, { meId: ME, today }).carriers.map((c) => c.name)).toEqual(['爸爸']);
   });
 
   it('切換成員會循環', () => {

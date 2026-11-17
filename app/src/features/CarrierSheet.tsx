@@ -18,7 +18,7 @@ export function CarrierSheet({ visible, onClose }: { visible: boolean; onClose: 
   const { me, sync, mutate } = useSession();
   const row = me ? getRow<{ eInvoiceCarrier?: string | null; shareCarrier?: boolean }>(sync, 'member', me.id) : undefined;
   const carrier = row?.eInvoiceCarrier ?? null;
-  const share = row?.shareCarrier !== false;
+  const share = row?.shareCarrier === true;
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
