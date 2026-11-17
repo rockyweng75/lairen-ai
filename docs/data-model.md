@@ -27,8 +27,8 @@
 **Household**：Name
 **Invitation**：HouseholdId、Code（6 碼，排除易混淆字元）、Role、ExpiresAt（7 天）、UsedAt?、RevokedAt?、CreatedBy
 - 單次使用；重新產生時舊碼立即失效；管理者可撤銷未使用的邀請
-**User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示）
-- 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
+**User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示；預設不分享，本人開啟才出示）
+- 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描（`@home/shared` code39）；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
 **Membership**：HouseholdId、UserId、Role（Admin / Member）
 **DeviceClaim**（本機優先）：Member、DeviceId（＝id）、PublicKey、Proof（配對碼 HMAC）——同一成員的另一台裝置登記
 **PersonalKeyGrant**：Member、Recipient（裝置 id）、PublicKey、Sealed（只含密文）——個人帳金鑰封裝給本人其他裝置；只有通過配對碼驗證的裝置會收到（docs/sync-design.md §4.1）
@@ -256,11 +256,30 @@
 - 依 ProductAlias（賣方＋品名 → 物品＋BaseQuantity）自動配對；未配對預設「只記帳（非計畫購買）」，可手動配對或建立新物品；「記住這些對應」寫入 ProductAlias
 - 以發票號碼去重：已登錄過的發票不再寫入，顯示登錄時間與登錄者
 - 確認後一次完成：入庫、劃掉採購清單、家計簿一筆支出（金額＝發票總額）
-**Android 桌面小工具**
-- 4×2 快速記錄：掃描、記一筆、加油、載具，以及「說一句」語音入口
-- 2×2 常用物品：一鍵用掉一個（低於安全存量標色）
-- 2×2 採購清單：直接勾選
-- 需要輸入時以小視窗（Dialog Activity）處理，不開完整 App；每次記錄後提供「復原」
+**Android 桌面小工具**：見下方「桌面小工具」（2026-11-17 取代原本的快速記錄／常用物品規劃）
+
+## 桌面小工具（Android，issue #32）
+`react-native-android-widget`（Expo config plugin）以 JSX 畫小工具；資料讀手機上的同步快照（快照＋本機變更紀錄），不連網、不新增資料表。
+- 資料組裝為純函式（`app/src/data/widgets.ts`）：摘要數字、採購清單項目、載具；畫面在 `app/src/widgets/`（只在 Android 載入：`register.android.ts`、`bridge.android.ts`，網頁版與 iOS 載入空模組）
+- 更新時機：App 每次寫入或收到同步（資料版本變動後 0.4 秒）重畫全部小工具；另設 Android 最短週期 30 分鐘更新（家人同步過來的變更、日期變化）
+- 寫入：小工具內勾選採購清單走 `mutations.toggleShopping`（只有待買項目可勾）。App 開著時交給工作階段寫入；沒開時由背景工作直接附加到本機變更紀錄並遞增流水號（`localStore.commitLocal`），下次同步送出
+- 桌面不顯示金額與個人帳；顏色由 design tokens 轉成色碼常數（`widgets/theme.ts`）；條碼固定白底黑條
+- 沒有建立家庭（或已被移出）：顯示「開啟 App 建立你的家」
+- 載具號碼只存在這台裝置的資料與家人的同步紀錄（加密），連結只帶成員 id；每個小工具各自記住目前顯示的成員（`widget.carrier.<widgetId>`，只存在裝置）
+- 出示的載具：自己排第一，其次是 ShareCarrier 為 true 的家人（預設不分享；本人在載具設定開啟「讓家人在賣場模式出示我的載具」）
+
+| 小工具 | 大小 | 內容 | 點擊 |
+|---|---|---|---|
+| 今日摘要 | 4×2 | 快到期（30 天內效期，同到期總覽「效期」）、該補貨（庫存不足＋推估快用完／已用完，同首頁）、待買、該保養（30 天內保養排程）；快到期／該補貨有數字時用警示色；下排 掃描、拍照問助手、用完了、記一筆 | `/due?filter=expiry`、`/home`、`/shopping`、`/due?filter=maintenance`；`/scan`、`/assistant?action=photo`（開相機）、`/used-up`（選物品＋用完補登）、`/assistant?action=type`（聚焦輸入） |
+| 採購清單 | 4×3 | 待買清單（名稱、數量單位、快用完標籤），可捲動、可勾選；空清單「清單都買齊了」；底部「＋ 加入項目」 | 勾選寫入；`/shopping?action=add`（聚焦輸入） |
+| 賣場模式 | 4×4 | 上半同採購清單；有勾選時「完成採購（已勾 N 項）」；下半手機條碼載具，多位成員時可「切換成員」 | `/shopping?action=checkout`（完成採購面板）；條碼 → `/carrier?member=<id>` |
+| 載具條碼 | 4×1 | 只顯示條碼與號碼；沒設定時「設定手機條碼載具」 | `/carrier?member=<id>`；`/shopping?action=carrier` |
+| 掃描 | 1×1 | 掃描捷徑 | `/scan` |
+
+- 「快用完」標籤：清單項目對應的物品低於安全存量，或推估 7 天內用完／已用完
+- Android App Shortcuts（長按 App 圖示）：掃描、拍照問助手、採購清單（`app/plugins/withAppShortcuts.js` 產生 `res/xml/shortcuts.xml`）
+- 全螢幕條碼頁 `/carrier`：白底大條碼＋號碼，進入時把這個畫面的亮度調到最高（`expo-brightness`，不改系統設定），離開還原；可切換成員；採購頁載具面板也有「全螢幕顯示」
+- Code 39（`@home/shared` code39）：字元表、前後加 `*` 起止碼、字元間 1 個窄空、寬窄比 3；`code39Bars`／`code39Modules`／`code39Svg`（小工具用 SVG，顏色由呼叫端傳入）；`isValidCarrier` 驗證 `/` ＋ 7 碼 [0-9A-Z.+-]
 
 ## 第一次使用（Onboarding）
 **流程**：歡迎 →（建立新的家：家庭名稱與稱呼 → 選模組 → 選空間 → 選常用物品 → 邀請家人）或（我有邀請碼：輸入 6 碼 → 確認家庭與稱呼）→ 完成 → 第一次的首頁

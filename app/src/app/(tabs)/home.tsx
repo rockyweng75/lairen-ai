@@ -13,7 +13,7 @@ import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
-import { usageViews } from '../../data/usage';
+import { restockViews } from '../../data/usage';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/family' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -30,11 +30,7 @@ export default function Home() {
   const [amount, setAmount] = useState('');
   const summary = useMemo(() => homeSummary(sync), [sync]);
   // 用完再補登的推估：已用完或推估 7 天內用完（低於安全存量的另外列在「庫存不足」）
-  const restock = useMemo(() => {
-    const low = new Set(summary.low.map((i) => i.id));
-    return usageViews(sync, todayTaipei()).filter(({ item, usage }) => !low.has(item.id) && (usage.state === 'soon' || (usage.state === 'out' && usage.lastUsedOn)))
-      .sort((a, b) => (a.usage.days ?? -1) - (b.usage.days ?? -1));
-  }, [sync, summary]);
+  const restock = useMemo(() => restockViews(sync, todayTaipei(), new Set(summary.low.map((i) => i.id))), [sync, summary]);
   const [expiryFor, setExpiryFor] = useState<{ batchId: string; name: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const [expiryError, setExpiryError] = useState<string>();

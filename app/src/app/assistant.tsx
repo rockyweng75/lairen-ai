@@ -1,8 +1,8 @@
 import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei } from '@home/shared';
 import * as Crypto from 'expo-crypto';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, SegmentedControl, useToast, type ConfirmField } from '../components';
 import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
@@ -44,6 +44,9 @@ export default function Assistant() {
   const [online, setOnline] = useState<OnlineSettings>(DEFAULT_ONLINE);
   const msgsRef = useRef<ChatMessage[]>([]);
   const scroll = useRef<ScrollViewInstance>(null);
+  const input = useRef<TextInputInstance>(null);
+  // 桌面小工具與 App 捷徑：?action=photo 直接開相機、?action=type 聚焦輸入
+  const { action } = useLocalSearchParams<{ action?: string }>();
   const key = household && me ? `assistant.${household.id}.${me.id}` : null;
 
   // 對話只存在這台裝置（不同步給家人）
@@ -122,6 +125,17 @@ export default function Assistant() {
     const ph = await pickPhoto(source);
     if (ph) void sendPhoto(ph.uri);
   };
+
+  useEffect(() => {
+    if (action === 'type') {
+      const t0 = setTimeout(() => input.current?.focus(), 300);
+      return () => clearTimeout(t0);
+    }
+    if (action === 'photo') {
+      const t0 = setTimeout(() => void choosePhoto('camera'), 300);
+      return () => clearTimeout(t0);
+    }
+  }, [action]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 從其他 App 分享進來的文字或照片
   useEffect(() => {
@@ -268,7 +282,7 @@ export default function Assistant() {
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surfaceSubtle }}>
             <Icon name="camera" size={22} color={t.c.ink2} />
           </Pressable>
-          <TextInput value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
+          <TextInput ref={input} value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
           <Button icon="send" label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
         </View>
       </KeyboardAvoidingView>

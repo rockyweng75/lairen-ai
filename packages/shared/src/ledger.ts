@@ -62,9 +62,6 @@ export function suggestedQuantity(stock: number, safetyStock: number): number {
   return Math.max(1, Math.ceil(safetyStock * 2 - stock));
 }
 
-/** 載具條碼：/ 開頭 + 7 碼（0-9 A-Z . - +） */
-export const isValidCarrier = (s: string) => /^\/[0-9A-Z.+-]{7}$/.test(s);
-
 /** 預算建議＝近 3 個月平均，取整到 500（沒有支出時為 0） */
 export function suggestBudget(lastMonths: number[]): number {
   const list = lastMonths.slice(-3);
