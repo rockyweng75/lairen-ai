@@ -345,6 +345,18 @@
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
 - 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 模組選單統一、居家倉管可停用、模組關聯（issue #37，分支 issue-37-modules）
+
+- 模組選單：所有模組（含居家倉管）頁首改用 `ModuleHeader`（名稱 ▾＋右側家庭名稱），切換改成 BottomSheet：已啟用模組附今日摘要（`app/src/data/modules.ts` `moduleSummaries`）、全家共用入口「家庭與設定」「通知」「助手」；移除 `/modules` 頁
+- 居家倉管底部選單移除「家庭」（首頁、物品、採購、位置＋助手）；`(tabs)/family.tsx` 搬到全家共用 `/household`（加進 READY_AREAS），新增「通知設定」入口
+- 居家倉管可停用：registry `required: false`；`checkModuleToggle(key, enable, enabledKeys)` 改成至少保留一個模組（`mutations.toggleModule` 內驗證）；`startModule`／`startRoute` 開 App 進上次使用的模組（`ui.lastModule`）；停用模組的畫面導回起始模組（`areaAllowed`）
+- 首次設定：模組步驟不再標示核心、至少選一個；沒選居家倉管時略過空間與常用物品（共 3 步）；同步設定改導到 `/household?setup=`
+- 預約採購：採購清單「預約」→ 家庭計劃待辦（SourceRef＝shopping）；待辦點開即時顯示清單、「買好了：完成採購」；完成採購時待辦一起打勾（同 operationId，撤銷採購一起取消），每週重複排下一次；採購清單顯示已預約橫幅
+- 其他關聯：快用完「加到下次採購」、保養排程左滑「轉成待辦」、保固到期轉成待辦、行程「要準備的東西」加進採購清單；待辦顯示「來自…」，可點回來源（來源模組停用時只顯示文字）
+- 驗證：shared 177、app 140 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/modules.web.js`（底部選單沒有家庭、模組選單、停用居家倉管後家計簿與家庭計劃可用且重開回到上次模組、最後一個模組不能停用、預約週六採購 → 家庭計劃待辦 → 完成採購後排到下週）；`e2e/onboarding.web.js`、`e2e/local.web.js` 通過；其他 e2e 的「家庭」分頁改走模組選單 → 家庭與設定
+- 留給 #38：車輛驗車／保養轉成待辦、完成時記支出
+- 需要你在實機測：模組選單 BottomSheet 的手勢、重開 App 回到上次使用的模組
+
 ## 紀錄畫面依月份與日期分組＋期間篩選（issue #36，分支 issue-36-date-groups）
 
 - `@home/shared` period：`dayTitle`（今天／昨天／M/D（週））、`monthTitle`、`groupByDay`、`groupByMonth`（筆數、金額、日期分組）、`periodRange`（本週週一起算、本月、上個月、自訂）、`filterByPeriod`、`periodText`、`taipeiDay`

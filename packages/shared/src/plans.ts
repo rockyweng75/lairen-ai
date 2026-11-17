@@ -1,12 +1,14 @@
 /** 家庭計劃（data-model §6）：行程與待辦共用；重複、例外、逐次完成；儲蓄目標 */
 import { addDays } from './stock';
+import type { ModuleKey } from './modules';
+import { weekdayOf } from './period';
 
 export type PlanKind = 'Event' | 'Todo';
 export type Repeat = 'None' | 'Weekly' | 'Monthly' | 'Yearly';
-export type Remind = 'None' | 'OnTime' | 'Min30' | 'Day1';
+export type Remind = 'None' | 'OnTime' | 'Min30' | 'Day1' | 'Evening';
 
 export const REPEAT_LABEL: Record<Repeat, string> = { None: '不重複', Weekly: '每週', Monthly: '每月', Yearly: '每年' };
-export const REMIND_LABEL: Record<Remind, string> = { None: '不提醒', OnTime: '準時', Min30: '30 分鐘前', Day1: '前一天' };
+export const REMIND_LABEL: Record<Remind, string> = { None: '不提醒', OnTime: '準時', Min30: '30 分鐘前', Day1: '前一天', Evening: '前一天晚上' };
 
 export interface PlanEventLike {
   id: string;
@@ -19,7 +21,27 @@ export interface PlanEventLike {
   repeat: Repeat;
   remind: Remind;
   assignees: string[];
+  /** 從其他模組轉來的（預約採購、保養、驗車…）；兩邊可互相點回 */
+  source?: SourceRef | null;
+  /** 預約採購的範圍：全部待買／只選快用完 */
+  shoppingScope?: ShoppingScope | null;
+  /** 行程要準備的東西（可加進採購清單） */
+  prep?: string[] | null;
 }
+
+/**
+ * 模組關聯的來源（#37）：記在轉出來的資料上，兩邊可以互相點回；
+ * 來源模組停用時只顯示 label 文字、不可點。
+ */
+export interface SourceRef {
+  module: ModuleKey;
+  kind: 'shopping' | 'schedule' | 'warranty' | 'vehicle' | 'planEvent';
+  /** 來源資料 id；採購清單是整張清單，沒有 id */
+  id: string | null;
+  label: string;
+}
+
+export type ShoppingScope = 'all' | 'low';
 
 export function validatePlan(p: Pick<PlanEventLike, 'title' | 'startDate' | 'endDate' | 'repeat' | 'allDay' | 'startTime'>): string | null {
   if (!p.title.trim()) return '請輸入標題';
@@ -104,4 +126,58 @@ export function goalStatus(g: { targetAmount: number; targetDate: string; startD
   const elapsed = Math.min(1, Math.max(0, (Date.parse(today) - Date.parse(g.startDate)) / total));
   const progress = g.targetAmount > 0 ? Math.min(1, saved / g.targetAmount) : 1;
   return { remaining, monthsLeft, monthly, progress, elapsed, behind: remaining > 0 && progress < elapsed * 0.9, done: remaining === 0, overdue: today > g.targetDate && remaining > 0 };
+}
+
+// ── 預約採購（採購清單 → 家庭計劃待辦，#37）────────────
+export type TripDay = 'today' | 'tomorrow' | 'sat' | 'sun' | 'pick';
+export const TRIP_DAY_LABEL: Record<TripDay, string> = { today: '今天', tomorrow: '明天', sat: '最近週六', sun: '週日', pick: '選日期' };
+export type TripRemind = 'None' | 'Evening' | 'Morning10';
+export const TRIP_REMIND_LABEL: Record<TripRemind, string> = { None: '不提醒', Evening: '前一天晚上', Morning10: '當天 10:00' };
+export const SHOPPING_SCOPE_LABEL: Record<ShoppingScope, string> = { all: '全部待買', low: '只選快用完' };
+
+/** 最近的星期幾（含今天）：0＝週日、6＝週六 */
+export function nextWeekday(today: string, dow: number): string {
+  return addDays(today, (dow - weekdayOf(today) + 7) % 7);
+}
+
+/** 預約日期：今天／明天／最近週六／週日（最近的週日）；選日期時用 picked */
+export function tripDate(day: TripDay, today: string, picked?: string | null): string | null {
+  if (day === 'today') return today;
+  if (day === 'tomorrow') return addDays(today, 1);
+  if (day === 'sat') return nextWeekday(today, 6);
+  if (day === 'sun') return nextWeekday(today, 0);
+  return picked && /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : null;
+}
+
+/** 提醒選項轉成待辦欄位：當天 10:00 是有時間的準時提醒 */
+export function tripRemindFields(r: TripRemind): Pick<PlanEventLike, 'allDay' | 'startTime' | 'remind'> {
+  if (r === 'Morning10') return { allDay: false, startTime: '10:00', remind: 'OnTime' };
+  return { allDay: true, startTime: null, remind: r === 'Evening' ? 'Evening' : 'None' };
+}
+
+/** 預約採購的標題：「週六採購」「11/20 採購」 */
+export function tripTitle(date: string, today: string): string {
+  if (date === today) return '今天採購';
+  if (date === addDays(today, 1)) return '明天採購';
+  const diff = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+  if (diff > 0 && diff < 7) return `週${'日一二三四五六'[weekdayOf(date)]}採購`;
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))} 採購`;
+}
+
+export const isShoppingTrip = (e: { kind: PlanKind; source?: SourceRef | null }) => e.kind === 'Todo' && e.source?.kind === 'shopping';
+
+/** 預約採購要買的東西：全部待買，或只選快用完（自動加入、或在快用完名單裡的物品） */
+export function tripItems<T extends { itemId: string | null; source: string }>(rows: T[], scope: ShoppingScope, lowItemIds: Set<string>): T[] {
+  if (scope === 'all') return rows;
+  return rows.filter((r) => r.source === 'Auto' || (!!r.itemId && lowItemIds.has(r.itemId)));
+}
+
+/** 行程要準備的東西：去掉空白、重複，最多 20 項 */
+export function parsePrep(text: string): string[] {
+  const out: string[] = [];
+  for (const x of text.split(/[,，、\n]/)) {
+    const v = x.trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out.slice(0, 20);
 }

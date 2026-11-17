@@ -1,10 +1,11 @@
-import { addDays, allocateUse, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
+import { addDays, allocateUse, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
 import type { PurchaseSource } from './purchases';
-import type { InvoiceParsed, PlanEventLike } from '@home/shared';
+import type { InvoiceParsed, PlanEventLike, Remind, ShoppingScope, SourceRef, TripRemind } from '@home/shared';
+import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import type { VehicleRecordRow, VehicleRow } from './vehicle';
 import type { DeviceClaim, PersonalKeyGrant } from '@home/shared';
@@ -31,7 +32,7 @@ const restore = (entity: string, entityId: string): OpDraft => ({ entity, entity
 type TxType = 'In' | 'Use' | 'Discard' | 'Adjust';
 const VERB: Record<TxType, string> = { In: '入庫', Use: '用掉', Discard: '丟棄', Adjust: '調整' };
 /** 一次採購會建立的資料（同一個 operationId） */
-const PURCHASE_ENTITIES = ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode'];
+const PURCHASE_ENTITIES = ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode', 'planCompletion'];
 
 export const mutations = {
   // ── 家庭 ──
@@ -42,8 +43,10 @@ export const mutations = {
       create('member', input.memberId, { displayName: input.displayName.trim(), role: 'Admin', devices: input.devices }),
       create('onboarding', input.memberId, { done: ['household'], hidden: false }),
     ];
+    // 至少保留一個模組：都沒選時開啟居家倉管
+    const chosen = MODULE_REGISTRY.some((m) => !m.comingSoon && input.modules.includes(m.key)) ? input.modules : (['inventory'] as ModuleKey[]);
     for (const m of MODULE_REGISTRY) {
-      ops.push(create('module', m.key, { key: m.key, isEnabled: m.required || (!m.comingSoon && input.modules.includes(m.key)), sortOrder: m.sortOrder }));
+      ops.push(create('module', m.key, { key: m.key, isEnabled: m.required || (!m.comingSoon && chosen.includes(m.key)), sortOrder: m.sortOrder }));
     }
     const spaceIds = new Map<string, string>();
     input.spaces.forEach((name, i) => {
@@ -65,8 +68,12 @@ export const mutations = {
   renameHousehold(id: string, name: string): Mutation {
     return { label: '修改家庭名稱', ops: [patch('household', id, { name: name.trim() })] };
   },
-  toggleModule(key: string, isEnabled: boolean): Mutation {
-    return { label: '模組開關', ops: [patch('module', key, { isEnabled })] };
+  /** 模組開關：停用只隱藏入口、不刪資料；家庭至少保留一個模組 */
+  toggleModule(s: SyncState, key: string, isEnabled: boolean): Mutation | string {
+    const enabled = liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key);
+    const err = checkModuleToggle(key, isEnabled, enabled);
+    if (err) return err;
+    return { label: '模組開關', ops: [getRow(s, 'module', key) ? patch('module', key, { isEnabled }) : create('module', key, { key, isEnabled, sortOrder: MODULE_REGISTRY.find((m) => m.key === key)?.sortOrder ?? 99 })] };
   },
   onboarding(s: SyncState, memberId: string, change: { done?: string[]; hidden?: boolean }): Mutation {
     const cur = getRow<{ done: string[] }>(s, 'onboarding', memberId);
@@ -371,6 +378,9 @@ export const mutations = {
       /** 個人帳加密 */
       seal?: (f: EntryFields) => string;
       category?: string;
+      /** 預約採購的待辦：完成採購時一起打勾（同一個 operationId，撤銷採購時一起取消） */
+      tripCompletions?: Array<{ eventId: string; occurrence: string }>;
+      memberId?: string | null;
     },
   ): (Mutation & { operationId: string; purchaseId: string }) | string {
     if (!input.lines.length) return '請至少加入一個品項';
@@ -414,6 +424,11 @@ export const mutations = {
     // 個人帳：金額只放在加密的帳目裡，採購紀錄不留金額
     ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total: input.ownerUserId ? null : total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op, source: input.source ?? 'Manual' }));
     ops.push(entryOp(entryId, fields, input.ownerUserId, input.seal, op));
+    const doneIds = new Set(liveRows<{ id: string }>(s, 'planCompletion').map((r) => r.id));
+    for (const c of input.tripCompletions ?? []) {
+      const id = `${c.eventId}:${c.occurrence}`;
+      if (!doneIds.has(id)) ops.push(create('planCompletion', id, { eventId: c.eventId, date: c.occurrence, completedBy: input.memberId ?? null, operationId: op, purchaseId }));
+    }
     return { label: `採購 ${names.length} 項`, ops, operationId: op, purchaseId, ids: { purchaseId } };
   },
   /**
@@ -590,6 +605,47 @@ export const mutations = {
     if (existing) return { label: '更新計劃', ops: [patch('planEvent', existing.id, f)] };
     const id = uuid();
     return { label: `新增「${f.title}」`, ops: [create('planEvent', id, f)], ids: { id } };
+  },
+  /**
+   * 預約採購（#37）：在家庭計劃建立一個待辦，來源記成採購清單（SourceRef）；
+   * 待辦內容即時顯示清單，完成採購時一起打勾，每週重複則排下一次。
+   */
+  scheduleShopping(input: { date: string | null; remind: TripRemind; assignee: string | null; scope: ShoppingScope; weekly: boolean; today: string }): Mutation | string {
+    if (!input.date) return '請選擇日期';
+    if (input.date < input.today) return '日期不能早於今天';
+    const title = input.weekly ? `每週${'日一二三四五六'[weekdayOf(input.date)]}採購` : tripTitle(input.date, input.today);
+    const fields: Omit<PlanEventLike, 'id'> = {
+      kind: 'Todo', title, startDate: input.date, endDate: null, ...tripRemindFields(input.remind), repeat: input.weekly ? 'Weekly' : 'None',
+      assignees: input.assignee ? [input.assignee] : [], source: { module: 'inventory', kind: 'shopping', id: null, label: '採購清單' }, shoppingScope: input.scope,
+    };
+    const id = uuid();
+    return { label: `預約「${title}」`, ops: [create('planEvent', id, fields)], ids: { id } };
+  },
+  /**
+   * 從其他模組轉成待辦（保養、保固、驗車…）：記下來源，待辦可點回去；
+   * 同一個來源還有未完成的待辦時不重複建立。
+   */
+  linkTodo(s: SyncState, input: { title: string; date: string; source: SourceRef; assignee: string | null; remind: Remind }): Mutation | string {
+    const exists = liveRows<PlanEventLike>(s, 'planEvent').find((e) => e.kind === 'Todo' && e.source?.kind === input.source.kind && e.source.id === input.source.id && !getRow(s, 'planCompletion', `${e.id}:${e.startDate}`));
+    if (exists) return `「${exists.title}」已在待辦裡`;
+    const m = mutations.savePlan(null, { kind: 'Todo', title: input.title, startDate: input.date, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: input.remind, assignees: input.assignee ? [input.assignee] : [], source: input.source });
+    if (typeof m === 'string') return m;
+    return { ...m, label: `轉成待辦「${input.title.trim()}」` };
+  },
+  /** 行程要準備的東西加進採購清單（已在清單上的略過）；來源記成這個行程 */
+  prepToShopping(s: SyncState, e: PlanEventLike): (Mutation & { undo: Mutation }) | string {
+    const names = e.prep ?? [];
+    if (!names.length) return '這個行程還沒有要準備的東西';
+    const pending = liveRows<ShoppingRow>(s, 'shopping').filter((r) => r.status === 'Pending');
+    const items = liveRows<ItemRow>(s, 'item');
+    const ops: OpDraft[] = [];
+    for (const name of names) {
+      const item = items.find((i) => i.name === name);
+      if (pending.some((r) => (item ? r.itemId === item.id : r.name === name))) continue;
+      ops.push(create('shopping', uuid(), { itemId: item?.id ?? null, name, quantity: 1, unit: item?.baseUnit ?? '個', source: 'Manual', status: 'Pending', checked: false, sourceRef: { module: 'plans', kind: 'planEvent', id: e.id, label: e.title } }));
+    }
+    if (!ops.length) return '要準備的東西都已在採購清單上';
+    return { label: `加入採購清單 ${ops.length} 項`, ops, undo: { label: '復原加入採購清單', ops: ops.map((o) => del('shopping', o.entityId)) } };
   },
   /** 刪除整個項目（含所有重複） */
   deletePlan(id: string): Mutation {

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { ModuleTabBar } from '../../components';
+import { ModuleTabBar, useRememberModule } from '../../components';
 import { ThemeProvider, useTheme } from '../../theme';
 
 const TABS = { index: { label: '月曆', icon: 'calendar' }, todos: { label: '待辦', icon: 'todo' }, goals: { label: '目標', icon: 'goal' } } as const;
@@ -16,6 +16,7 @@ function PlanTabs() {
 }
 
 export default function PlansLayout() {
+  useRememberModule('plans');
   return (
     <ThemeProvider module="plans">
       <PlanTabs />

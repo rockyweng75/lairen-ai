@@ -17,7 +17,8 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('access-next').click();
   await A.getByTestId('spaces-next').click();
   await A.getByTestId('items-skip').click();
-  await A.getByTestId('tab-family').click();
+  await A.getByTestId('module-switch').click();
+  await A.getByTestId('household-open').click();
   await A.getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill('http://localhost:8787');
   await A.getByTestId('relay-secret').fill('test-secret');
@@ -33,7 +34,7 @@ const SHOTS = process.argv[2] ?? '.';
     await p.getByTestId('join-code').fill(code);
     await p.getByTestId('join-name').fill(name);
     await p.getByTestId('join-submit').click();
-    await p.getByTestId('tab-family').waitFor({ timeout: 15000 });
+    await p.getByTestId('tab-home').waitFor({ timeout: 15000 });
   }
   await join(B, '媽媽');
   await join(C, '房客');

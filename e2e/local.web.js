@@ -97,7 +97,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.goto('http://localhost:8081/items');
   await A.getByTestId('item-客廳冷氣').count();
   console.log('items after reload:', await A.getByTestId('items-filter-Consumable').textContent());
-  await A.goto('http://localhost:8081/family');
+  await A.goto('http://localhost:8081/household');
   await A.getByTestId('member-爸爸').waitFor();
   await shot('l05-family');
   const opsCount = await A.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ops.')).map((k) => JSON.parse(localStorage.getItem(k)).length));

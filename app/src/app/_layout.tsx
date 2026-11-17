@@ -1,37 +1,61 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { PushScheduler } from '../features/PushScheduler';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
+import { PENDING_SYNC_KEY } from '../data/access';
+import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
+import { persist } from '../data/persist';
 import { SessionProvider, useSession } from '../data/session';
 import { ThemeProvider, useTheme } from '../theme';
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'modules', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up'];
 
-/** 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 首頁（不需要帳號） */
+/**
+ * 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 上次使用的模組，否則第一個啟用的模組（不需要帳號）。
+ * 模組停用時，停在該模組畫面的會被導回起始模組。
+ */
 function Gate() {
-  const { status } = useSession();
+  const { status, sync } = useSession();
   const segments = useSegments();
   const router = useRouter();
   const t = useTheme();
+  // 上次使用的模組（只存在這台裝置）；undefined＝還在讀
+  const [last, setLast] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    persist.read<string>(LAST_MODULE_KEY).then((v) => setLast(v ?? null), () => setLast(null));
+  }, []);
+  const area = segments[0];
 
   useEffect(() => {
-    if (status === 'loading') return;
-    const area = segments[0];
+    if (status === 'loading' || last === undefined) return;
     const target =
       status === 'noHousehold' && area !== 'onboarding' ? '/onboarding'
-      : status === 'ready' && !READY_AREAS.includes(area ?? '') ? '/home'
+      : status === 'ready' && (!READY_AREAS.includes(area ?? '') || !areaAllowed(sync, area)) ? startRoute(sync, last)
       : null;
     if (!target) return;
     // 換區域時清掉舊的堆疊，避免返回鍵回到上一個區域
     if (router.canDismiss()) router.dismissAll();
-    router.replace(target);
-  }, [status, segments, router]);
+    router.replace(target as never);
+  }, [status, area, sync, last, router]);
 
-  if (status === 'loading') {
+  // 首次設定選了雲端硬碟或自架服務：進到模組後帶到同步設定（只帶一次）
+  const pendingChecked = useRef(false);
+  useEffect(() => {
+    if (status !== 'ready') { pendingChecked.current = false; return; }
+    if (pendingChecked.current || !READY_AREAS.includes(area ?? '')) return;
+    pendingChecked.current = true;
+    void persist.read<string>(PENDING_SYNC_KEY).then((target) => {
+      if (!target) return;
+      void persist.write(PENDING_SYNC_KEY, null);
+      router.push(target as never);
+    }).catch(() => 0);
+  }, [status, area, router]);
+
+  if (status === 'loading' || last === undefined) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.bg }}>
         <ActivityIndicator color={t.accent} />

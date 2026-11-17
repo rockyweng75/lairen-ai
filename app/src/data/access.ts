@@ -34,7 +34,7 @@ export const deviceModelEnabled = (c: Partial<AccessChoices> | null | undefined)
 
 /** 完成設定後要開的同步設定畫面；只存在手機時不導 */
 export function syncSetupTarget(storage: StorageChoice): string | null {
-  return storage === 'gdrive' ? '/family?setup=drive' : storage === 'relay' ? '/family?setup=relay' : null;
+  return storage === 'gdrive' ? '/household?setup=drive' : storage === 'relay' ? '/household?setup=relay' : null;
 }
 
 export const STORAGE_OPTIONS: Array<{ value: StorageChoice; label: string; desc: string }> = [

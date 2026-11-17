@@ -5,6 +5,10 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, BottomSheet, Button, Chip, DayHeader, MonthHeader, PeriodFilter, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { CarrierSheet } from '../../features/CarrierSheet';
+import { ShoppingTripSheet } from '../../features/ShoppingTripSheet';
+import { formatDate } from '../../components/DateField';
+import { isModuleOn } from '../../data/modules';
+import { dueTrips, tripShoppingList, tripViews } from '../../data/plans';
 import { PurchaseMetaEditor, usePurchaseMeta } from '../../features/PurchaseMeta';
 import { itemViews } from '../../data/inventory';
 import { boughtViews, UNPLANNED_LABEL } from '../../data/history';
@@ -42,6 +46,13 @@ export default function Shopping() {
   const bought = filterByPeriod(boughtAll, boughtPeriod, todayTaipei(), (b) => b.date);
   const { meta, setMeta, remember } = usePurchaseMeta();
   const cart = rows.filter((r) => r.checked);
+  // 預約採購（#37）：家庭計劃啟用時才能預約；完成採購時到期的預約一起打勾
+  const plansOn = isModuleOn(sync, 'plans');
+  const trips = useMemo(() => (plansOn ? tripViews(sync) : []), [sync, plansOn]);
+  const [tripOpen, setTripOpen] = useState(false);
+  const [tripId, setTripId] = useState<string | null>(null);
+  // 完成採購面板的品項：購物車，或從預約採購「買好了」帶進來的清單
+  const [checkout, setCheckout] = useState<ShoppingView[]>([]);
   const term = draft.trim();
   const suggestions = term ? items.filter((i) => normalizeItemName(i.name).includes(normalizeItemName(term)) && !rows.some((r) => r.itemId === i.id)).slice(0, 4) : [];
 
@@ -66,14 +77,15 @@ export default function Shopping() {
     add(r.itemId, r.name, r.unit);
   };
 
-  const openComplete = () => {
-    setQty(Object.fromEntries(cart.map((r) => [r.id, r.quantity])));
+  const openComplete = (list: ShoppingView[] = cart) => {
+    setCheckout(list);
+    setQty(Object.fromEntries(list.map((r) => [r.id, r.quantity])));
     setTotal('');
     setSheet(true);
   };
 
   // 桌面小工具帶 ?action= 進來：add 聚焦輸入、checkout 開完成採購、carrier 開載具設定
-  const { action } = useLocalSearchParams<{ action?: string }>();
+  const { action, trip } = useLocalSearchParams<{ action?: string; trip?: string }>();
   const [focusTick, setFocusTick] = useState(0);
   useEffect(() => {
     if (!action) return;
@@ -82,19 +94,32 @@ export default function Shopping() {
       setFocusTick((n) => n + 1);
     } else if (action === 'checkout') {
       setView('pending');
-      if (cart.length) openComplete();
-      else toast.show({ aboveNav: true, message: '還沒有勾選要買的項目' });
+      const tv = trip ? tripViews(sync).find((x) => x.event.id === trip) : undefined;
+      setTripId(tv ? tv.event.id : null);
+      const list = tv && !cart.length ? tripShoppingList(sync, tv.event, todayTaipei()) : cart;
+      if (list.length) openComplete(list);
+      else toast.show({ aboveNav: true, message: tv ? '清單是空的，沒有要買的東西' : '還沒有勾選要買的項目' });
     } else if (action === 'carrier') setCarrier(true);
-    router.setParams({ action: undefined });
+    router.setParams({ action: undefined, trip: undefined });
   }, [action]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** 這次採購要打勾的預約：從「買好了」帶進來的那一次，以及到今天為止該去的預約 */
+  const tripCompletions = () => {
+    const out = dueTrips(sync, todayTaipei());
+    const tv = tripId ? tripViews(sync).find((x) => x.event.id === tripId) : undefined;
+    if (tv && !out.some((x) => x.event.id === tv.event.id)) out.push(tv);
+    return out.map((x) => ({ eventId: x.event.id, occurrence: x.due }));
+  };
 
   const complete = () => {
     const amount = total ? Number(total) : null;
     if (total && !(amount! > 0)) return;
     const m = mutations.purchase(sync, {
       date: meta.date, store: meta.store.trim(), paymentMethod: meta.paymentMethod, ownerUserId: meta.personal ? me?.id ?? null : null, total: amount, seal: sealPersonal,
-      lines: cart.map((r) => ({ itemId: r.itemId, freeText: r.itemId ? null : r.name, quantity: qty[r.id] ?? r.quantity, unit: r.unit, shoppingListItemId: r.id })),
+      lines: checkout.map((r) => ({ itemId: r.itemId, freeText: r.itemId ? null : r.name, quantity: qty[r.id] ?? r.quantity, unit: r.unit, shoppingListItemId: r.id })),
       source: 'Shopping',
+      memberId: me?.id ?? null,
+      tripCompletions: tripCompletions(),
     });
     if (typeof m === 'string') return toast.show({ aboveNav: true, message: m });
     mutate(m);
@@ -108,6 +133,7 @@ export default function Shopping() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 160, gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>採購清單</Text>
+          {plansOn ? <Button label="預約" variant="outline" size="sm" onPress={() => setTripOpen(true)} testID="trip-open" /> : null}
           <Button label="掃描" variant="outline" size="sm" onPress={() => router.push('/scan')} testID="shop-scan" />
           <Button label="載具" variant="outline" size="sm" onPress={() => setCarrier(true)} testID="carrier-open" />
         </View>
@@ -118,6 +144,13 @@ export default function Shopping() {
             <Text style={[t.type.control, { color: t.accent }]}>採購紀錄</Text>
           </Pressable>
         </View>
+        {trips.length ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/plans/todos')} testID="trip-banner" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[3], flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+            <Icon name="calendar" size={18} color={t.c.inventoryStrong} />
+            <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong, flex: 1 }]} numberOfLines={1}>已預約：{trips[0].event.title}・{formatDate(trips[0].due)}</Text>
+            <Text style={[t.type.control, { color: t.accent }]}>家庭計劃</Text>
+          </Pressable>
+        ) : null}
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'pending', label: `待買・${rows.length}` }, { value: 'bought', label: '已買' }]} testID="shop-view" />
         {view === 'bought' ? (
           <>
@@ -199,12 +232,12 @@ export default function Shopping() {
       {cart.length && view === 'pending' ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: t.space[4], backgroundColor: t.c.surface, borderTopWidth: 1, borderTopColor: t.c.border, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>購物車・{cart.length} 項</Text>
-          <Button label="完成採購" onPress={openComplete} testID="complete-open" />
+          <Button label="完成採購" onPress={() => { setTripId(null); openComplete(); }} testID="complete-open" />
         </View>
       ) : null}
 
-      <BottomSheet visible={sheet} onClose={() => setSheet(false)} title={`完成採購・${cart.length} 項`} testID="complete-sheet" footer={<Button label="完成採購" block onPress={complete} testID="complete-submit" />}>
-        {cart.map((r) => (
+      <BottomSheet visible={sheet} onClose={() => setSheet(false)} title={`完成採購・${checkout.length} 項`} testID="complete-sheet" footer={<Button label="完成採購" block onPress={complete} testID="complete-submit" />}>
+        {checkout.map((r) => (
           <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
             <View style={{ flex: 1 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{r.name}</Text>
@@ -239,6 +272,7 @@ export default function Shopping() {
       </BottomSheet>
 
       <CarrierSheet visible={carrier} onClose={() => setCarrier(false)} />
+      <ShoppingTripSheet visible={tripOpen} onClose={() => setTripOpen(false)} onDone={(message, undo) => toast.show({ aboveNav: true, message, onUndo: async () => undo() })} />
     </SafeAreaView>
   );
 }

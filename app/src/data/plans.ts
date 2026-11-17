@@ -1,4 +1,7 @@
-import { addDays, currentTodoOccurrence, goalStatus, occurrencesInRange, todoGroup, visibleTo, type PlanEventLike, type TodoGroup } from '@home/shared';
+import { addDays, currentTodoOccurrence, goalStatus, isShoppingTrip, occurrencesInRange, todoGroup, tripItems, visibleTo, type PlanEventLike, type TodoGroup } from '@home/shared';
+import { homeSummary } from './inventory';
+import { shoppingViews, type ShoppingView } from './ledger';
+import { restockViews } from './usage';
 import { liveRows, type SyncState } from './sync';
 
 export interface PlanRow extends PlanEventLike { isDeleted: boolean; createdAt: string; createdBy: string | null }
@@ -58,3 +61,33 @@ export function goalViews(s: SyncState, today: string): { goals: GoalView[]; una
 }
 
 export const tomorrowOf = (d: string) => addDays(d, 1);
+
+// ── 預約採購（#37）──
+export interface TripView { event: PlanRow; due: string }
+
+/** 還沒完成的預約採購（每個待辦目前要做的那一次），依日期排序 */
+export function tripViews(s: SyncState): TripView[] {
+  const { exceptions, done } = sets(s);
+  const out: TripView[] = [];
+  for (const e of liveRows<PlanRow>(s, 'planEvent')) {
+    if (!isShoppingTrip(e)) continue;
+    const due = currentTodoOccurrence(e, done.get(e.id) ?? new Set(), exceptions.get(e.id) ?? new Set());
+    if (due) out.push({ event: e, due });
+  }
+  return out.sort((a, b) => (a.due < b.due ? -1 : 1));
+}
+
+/** 下一次預約採購（快用完的東西會在這次一起買） */
+export const nextTrip = (s: SyncState): TripView | null => tripViews(s)[0] ?? null;
+
+/** 到今天為止該去的預約採購：完成採購時一起打勾 */
+export const dueTrips = (s: SyncState, today: string): TripView[] => tripViews(s).filter((t) => t.due <= today);
+
+/** 預約採購的清單（即時）：全部待買，或只選快用完／庫存不足的 */
+export function tripShoppingList(s: SyncState, e: Pick<PlanEventLike, 'shoppingScope'>, today: string): ShoppingView[] {
+  const rows = shoppingViews(s, () => '');
+  if ((e.shoppingScope ?? 'all') === 'all') return rows;
+  const low = new Set(homeSummary(s, today).low.map((i) => i.id));
+  for (const r of restockViews(s, today, low)) low.add(r.item.id);
+  return tripItems(rows, 'low', low);
+}

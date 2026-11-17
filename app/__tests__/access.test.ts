@@ -13,8 +13,8 @@ describe('首次設定：資料存取設定', () => {
   });
   it('選雲端硬碟或自架服務，完成後導到同步設定；只存在手機不導', () => {
     expect(syncSetupTarget('local')).toBeNull();
-    expect(syncSetupTarget('gdrive')).toBe('/family?setup=drive');
-    expect(syncSetupTarget('relay')).toBe('/family?setup=relay');
+    expect(syncSetupTarget('gdrive')).toBe('/household?setup=drive');
+    expect(syncSetupTarget('relay')).toBe('/household?setup=relay');
   });
   it('AI 兩個都關＝只用內建規則；其餘自動', () => {
     expect(assistantModeFor({ aiLocal: true, aiOnline: false })).toBe('auto');

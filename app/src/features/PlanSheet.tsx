@@ -1,7 +1,9 @@
-import { REMIND_LABEL, REPEAT_LABEL, type PlanEventLike, type PlanKind, type Remind, type Repeat } from '@home/shared';
+import { parsePrep, REMIND_LABEL, REPEAT_LABEL, type PlanEventLike, type PlanKind, type Remind, type Repeat } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, FormField, SegmentedControl } from '../components';
+import { BottomSheet, Button, Chip, DateField, FormField, SegmentedControl, useToast } from '../components';
+import { isModuleOn } from '../data/modules';
+import { SourceLink } from './TripDetailSheet';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
@@ -11,6 +13,8 @@ import { useTheme } from '../theme';
 export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Event', date, onSaved }: { visible: boolean; onClose: () => void; editing: PlanEventLike | null; kind?: PlanKind; date: string; onSaved: (msg: string) => void }) {
   const t = useTheme();
   const { sync, mutate } = useSession();
+  const toast = useToast();
+  const [prepText, setPrepText] = useState('');
   const members = liveRows<{ id: string; displayName: string }>(sync, 'member');
   const [f, setF] = useState<Omit<PlanEventLike, 'id'>>({ kind: initialKind, title: '', startDate: date, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: 'None', assignees: [] });
   const [error, setError] = useState<string>();
@@ -18,11 +22,13 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
     if (!visible) return;
     setError(undefined);
     setF(editing ? { ...editing } : { kind: initialKind, title: '', startDate: date, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: 'None', assignees: [] });
+    setPrepText((editing?.prep ?? []).join('、'));
   }, [visible, editing, initialKind, date]);
   const set = (p: Partial<typeof f>) => { setF((x) => ({ ...x, ...p })); setError(undefined); };
 
   const save = () => {
-    const m = mutations.savePlan(editing, f);
+    const prep = f.kind === 'Event' ? parsePrep(prepText) : [];
+    const m = mutations.savePlan(editing, { ...f, prep: prep.length ? prep : f.prep ? [] : undefined });
     if (typeof m === 'string') return setError(m);
     mutate(m);
     onSaved(editing ? `已更新「${f.title.trim()}」${editing.repeat !== 'None' ? '（套用到所有重複）' : ''}` : `已新增${f.kind === 'Todo' ? '待辦' : '行程'}「${f.title.trim()}」`);
@@ -48,6 +54,16 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
         {(Object.keys(REMIND_LABEL) as Remind[]).map((r) => <Chip key={r} role="radio" label={REMIND_LABEL[r]} selected={f.remind === r} onPress={() => set({ remind: r })} />)}
       </View>
+      {f.kind === 'Event' ? <FormField label="要準備的東西（選填，用頓號分隔）" value={prepText} onChangeText={setPrepText} placeholder="例：木炭、烤肉醬、紙盤" testID="plan-prep" /> : null}
+      {editing && f.kind === 'Event' && isModuleOn(sync, 'inventory') && parsePrep(prepText).length ? (
+        <Button icon="shopping" label="把要準備的東西加進採購清單" variant="outline" size="md" testID="plan-prep-shopping" onPress={() => {
+          const m = mutations.prepToShopping(sync, { ...editing, prep: parsePrep(prepText) });
+          if (typeof m === 'string') return toast.show({ message: m });
+          mutate(m);
+          toast.show({ message: `已把 ${m.ops.length} 項加進採購清單`, onUndo: async () => mutate(m.undo) });
+        }} />
+      ) : null}
+      {editing?.source ? <SourceLink source={editing.source} /> : null}
       <Text style={[t.type.label, { color: t.c.ink2 }]}>誰的（不選＝全家）</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
         {members.map((m) => (

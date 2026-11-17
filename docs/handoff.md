@@ -92,7 +92,7 @@ home-inventory/
 - [ ] 移除成員可在 10 分鐘內復原
 
 **模組切換**（Modules）→ modules → HouseholdModule
-- [ ] 居家倉管不可停用；停用模組不刪資料，重新啟用資料仍在
+- [ ] 所有模組（含居家倉管）可停用，但至少保留一個模組；停用模組不刪資料，重新啟用資料仍在（#37）
 
 **第一次使用**（Onboarding、EmptyHome）→ households、invitations、onboarding → Household、Location、Item、OnboardingTask
 - [ ] 建立路徑 5 步、加入路徑 2 步；物品與邀請可略過

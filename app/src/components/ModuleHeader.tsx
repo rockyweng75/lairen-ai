@@ -1,22 +1,103 @@
+import { availableModules, type ModuleKey } from '@home/shared';
 import { useRouter } from 'expo-router';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { enabledModuleKeys, LAST_MODULE_KEY, MODULE_ROUTE, moduleSummaries } from '../data/modules';
+import { persist } from '../data/persist';
+import { useSession } from '../data/session';
+import { MODULE_ICON } from '../features/icons';
 import { useTheme } from '../theme';
-import { Icon } from './Icon';
+import { BottomSheet } from './BottomSheet';
+import { Icon, IconTile, type IconName } from './Icon';
 import { SyncStatus } from './SyncStatus';
 
-/** 模組頁首：名稱＋下拉圖示，點了切換模組 */
-export function ModuleHeader({ title, testID }: { title: string; testID?: string }) {
+type Accent = 'inventory' | 'ledger' | 'plans' | 'vehicle';
+const ACCENT: Partial<Record<ModuleKey, Accent>> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle' };
+
+/** 記住上次使用的模組（只存在這台裝置），開 App 時回到這裡 */
+export function useRememberModule(key: ModuleKey) {
+  useEffect(() => {
+    void persist.write(LAST_MODULE_KEY, key).catch(() => 0);
+  }, [key]);
+}
+
+/**
+ * 模組頁首（所有模組共用，#37）：模組名稱 ▾，右側小字顯示家庭名稱；
+ * 點名稱打開模組選單（BottomSheet）。
+ */
+export function ModuleHeader({ title, testID, right }: { title: string; testID?: string; right?: ReactNode }) {
   const t = useTheme();
-  const router = useRouter();
+  const { household } = useSession();
+  const [open, setOpen] = useState(false);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID={testID} style={{ flex: 1, minHeight: t.size.touch, justifyContent: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${title}，切換模組`} onPress={() => setOpen(true)} testID={testID} style={{ flex: 1, minHeight: t.size.touch, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={[t.type.title, { color: t.c.ink }]}>{title}</Text>
+          <Text style={[t.type.title, { color: t.c.ink, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
           <Icon name="chevronDown" size={20} color={t.accent} />
         </View>
       </Pressable>
+      {household ? <Text style={[t.type.caption, { color: t.c.muted, maxWidth: 120 }]} numberOfLines={1} testID="header-household">{household.name}</Text> : null}
       <SyncStatus />
+      {right}
+      <ModuleSwitcher visible={open} onClose={() => setOpen(false)} />
     </View>
+  );
+}
+
+/** 模組選單：家庭名稱、已啟用模組（附今日摘要）、全家共用入口 */
+export function ModuleSwitcher({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const t = useTheme();
+  const router = useRouter();
+  const { household, sync } = useSession();
+  const on = useMemo(() => new Set(enabledModuleKeys(sync)), [sync]);
+  const summaries = useMemo(() => (visible ? moduleSummaries(sync) : {}), [sync, visible]);
+  const go = (href: string, replace = false) => {
+    onClose();
+    if (replace) {
+      if (router.canDismiss()) router.dismissAll();
+      router.replace(href as never);
+    } else router.push(href as never);
+  };
+  const list = availableModules().filter((m) => on.has(m.key));
+  const shared: Array<{ key: string; label: string; icon: IconName; href: string }> = [
+    { key: 'household', label: '家庭與設定', icon: 'family', href: '/household' },
+    { key: 'notifications', label: '通知', icon: 'bell', href: '/notifications' },
+    { key: 'assistant', label: '助手', icon: 'assistant', href: '/assistant' },
+  ];
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={household?.name ?? '切換模組'} testID="module-sheet">
+      <Text style={[t.type.label, { color: t.c.ink2 }]}>模組</Text>
+      {list.map((m) => {
+        const accent = ACCENT[m.key] ?? 'inventory';
+        const route = MODULE_ROUTE[m.key];
+        return (
+          <Pressable
+            key={m.key}
+            accessibilityRole="button"
+            disabled={!route}
+            onPress={() => route && go(route, true)}
+            testID={`module-open-${m.key}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.xl, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }}
+          >
+            <IconTile name={MODULE_ICON[m.key]} tint={t.c[`${accent}Tint`]} color={t.c[accent]} size={40} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{m.name}</Text>
+              {summaries[m.key] ? <Text style={[t.type.caption, { color: t.c.muted }]} testID={`module-summary-${m.key}`}>{summaries[m.key]}</Text> : null}
+            </View>
+            <Icon name="forward" size={20} color={t.c.muted} />
+          </Pressable>
+        );
+      })}
+      <Text style={[t.type.label, { color: t.c.ink2 }]}>全家共用</Text>
+      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+        {shared.map((x) => (
+          <Pressable key={x.key} accessibilityRole="button" onPress={() => go(x.href)} testID={`${x.key}-open`} style={{ flex: 1, alignItems: 'center', gap: t.space[1], paddingVertical: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }}>
+            <Icon name={x.icon} size={22} color={t.accent} />
+            <Text style={[t.type.control, { color: t.c.ink }]}>{x.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </BottomSheet>
   );
 }

@@ -38,7 +38,8 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await A.getByText('已新增「客廳冷氣」・憑證 1/3').waitFor();
 
   // A 設定家裡的伺服器
-  await A.getByTestId('tab-family').click();
+  await A.getByTestId('module-switch').click();
+  await A.getByTestId('household-open').click();
   await A.getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-save').click();

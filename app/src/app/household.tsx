@@ -1,19 +1,24 @@
 import { MODULE_REGISTRY, checkAdminRetention, type Role } from '@home/shared';
+import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Share, Switch, Text, View } from 'react-native';
-import { Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
-import { mutations } from '../../data/mutations';
-import { useSession } from '../../data/session';
-import { liveRows } from '../../data/sync';
-import { DriveSheet } from '../../features/DriveSheet';
-import { useTheme } from '../../theme';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
+import { mutations } from '../data/mutations';
+import { useSession } from '../data/session';
+import { liveRows } from '../data/sync';
+import { DriveSheet } from '../features/DriveSheet';
+import { useTheme } from '../theme';
 
 interface MemberRow { id: string; displayName: string; role: Role }
 interface ModuleRow { id: string; key: string; isEnabled: boolean }
 
-/** 家庭：成員、模組開關、家庭名稱、離開家庭。邀請家人（QR Code）在設定同步方式後開放。 */
-export default function Family() {
+/**
+ * 家庭與設定（全家共用，#37）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、家庭名稱、離開家庭。
+ * 邀請家人（QR Code）在設定同步方式後開放。從任何模組的模組選單進入。
+ */
+export default function HouseholdSettings() {
+  const router = useRouter();
   const t = useTheme();
   const toast = useToast();
   const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember, deviceInviteCode } = useSession();
@@ -52,18 +57,18 @@ export default function Family() {
     const reason = checkAdminRetention(asMembers, { kind: 'changeRole', userId: m.id, role });
     if (reason) return setError(reason);
     mutate(mutations.updateMember(m.id, { role }));
-    toast.show({ aboveNav: true, message: `已將 ${m.displayName} 設為${role === 'Admin' ? '管理者' : '成員'}` });
+    toast.show({ message: `已將 ${m.displayName} 設為${role === 'Admin' ? '管理者' : '成員'}` });
   };
   const remove = async (m: MemberRow) => {
     setError(null);
     try {
       const r = await removeMember(m.id);
       if (r.rotated) {
-        toast.show({ aboveNav: true, message: `已移除 ${m.displayName}，並更換家庭金鑰` });
+        toast.show({ message: `已移除 ${m.displayName}，並更換家庭金鑰` });
         if (secret?.sync?.kind === 'gdrive') setError(`記得到 Google 雲端硬碟取消分享給 ${m.displayName}：對方讀不到新資料，但仍看得到資料夾裡的加密檔案。`);
         if (r.missingDevices.length) setError(`${r.missingDevices.join('、')} 的裝置尚未登記，請他們重新加入。`);
       } else {
-        toast.show({ aboveNav: true, message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
+        toast.show({ message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : '移除失敗');
@@ -72,8 +77,13 @@ export default function Family() {
   const leaveReason = me ? checkAdminRetention(asMembers, { kind: 'leave', userId: me.id }) : null;
 
   return (
-    <Screen title={household?.name ?? ''} subtitle={`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`} headerRight={<View style={{ paddingTop: t.space[2] }}><SyncStatus /></View>}>
-      {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
+    <Screen>
+      <BackHeader title="家庭與設定" />
+      <View style={{ gap: t.space[1] }} testID="household-title">
+        <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink }]}>{household?.name ?? ''}</Text>
+        <Text style={[t.type.body, { color: t.c.ink2 }]}>{`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`}</Text>
+      </View>
+      {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭與設定」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {error ? <Notice text={error} /> : null}
 
       <Section title={`家庭成員・${members.length} 人`}>
@@ -146,25 +156,33 @@ export default function Family() {
         )}
       </Section>
 
-      <Section title="模組">
+      <Section title="模組" testID="module-section">
+        <Text style={[t.type.caption, { color: t.c.muted }]}>停用只隱藏入口，資料保留；至少保留一個模組。{isAdmin ? '' : '只有管理者可以變更。'}</Text>
         {MODULE_REGISTRY.filter((d) => !d.comingSoon).map((d) => {
-          const on = d.required || !!modules.get(d.key)?.isEnabled;
+          const on = !!modules.get(d.key)?.isEnabled;
           return (
             <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
-              <View style={{ flex: 1 }}>
-                <Text style={[t.type.body, { color: t.c.ink }]}>{d.name}</Text>
-                {d.required ? <Text style={[t.type.caption, { color: t.c.muted }]}>核心模組，不能停用</Text> : null}
-              </View>
+              <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{d.name}</Text>
               <Switch
                 value={on}
-                disabled={d.required || !isAdmin}
-                onValueChange={(v) => { mutate(mutations.toggleModule(d.key, v)); toast.show({ aboveNav: true, message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}` }); }}
+                disabled={!isAdmin}
+                onValueChange={(v) => {
+                  const m = mutations.toggleModule(sync, d.key, v);
+                  if (typeof m === 'string') return toast.show({ message: m });
+                  mutate(m);
+                  toast.show({ message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}`, onUndo: async () => { const r = mutations.toggleModule(sync, d.key, !v); if (typeof r !== 'string') mutate(r); } });
+                }}
                 trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel={d.name}
+                testID={`module-toggle-${d.key}`}
               />
             </View>
           );
         })}
+      </Section>
+
+      <Section title="通知">
+        <Button icon="bell" label="通知設定" variant="outline" size="md" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
       </Section>
 
       <View style={{ gap: t.space[2] }}>
@@ -189,7 +207,7 @@ export default function Family() {
               try {
                 await configureRelay(relayUrl, relaySecret);
                 setRelaySheet(false);
-                toast.show({ aboveNav: true, message: '已連上家裡的伺服器，開始同步' });
+                toast.show({ message: '已連上家裡的伺服器，開始同步' });
               } catch (e) {
                 setRelayError(e instanceof Error ? e.message : '連線失敗');
               } finally {
@@ -205,7 +223,7 @@ export default function Family() {
         {relayError ? <Notice text={relayError} /> : null}
       </BottomSheet>
 
-      <DriveSheet visible={driveOpen} onClose={() => setDriveOpen(false)} onDone={(msg) => toast.show({ aboveNav: true, message: msg })} />
+      <DriveSheet visible={driveOpen} onClose={() => setDriveOpen(false)} onDone={(msg) => toast.show({ message: msg })} />
 
       <BottomSheet visible={inviteOpen} onClose={() => setInviteOpen(false)} title="邀請家人" testID="invite-sheet" footer={<Button label="完成" block onPress={() => setInviteOpen(false)} />}>
         <Text style={[t.type.body, { color: t.c.ink2 }]}>請家人打開 App，選「加入家人的家」掃描這個 QR Code。</Text>
@@ -236,14 +254,14 @@ export default function Family() {
         title="停止同步？"
         message="這台裝置之後不會再和家人同步，資料仍保留在這台裝置。可以隨時重新設定。"
         confirmLabel="停止同步"
-        onConfirm={async () => { setConfirmStop(false); await disableSync(); toast.show({ aboveNav: true, message: '已停止同步' }); }}
+        onConfirm={async () => { setConfirmStop(false); await disableSync(); toast.show({ message: '已停止同步' }); }}
         onCancel={() => setConfirmStop(false)}
       />
 
       <BottomSheet visible={renaming !== null} onClose={() => setRenaming(null)} title="修改家庭名稱" footer={<Button label="儲存" block onPress={() => {
         if (!renaming?.trim() || !household) return;
         mutate(mutations.renameHousehold(household.id, renaming));
-        toast.show({ aboveNav: true, message: `已改名為「${renaming.trim()}」` });
+        toast.show({ message: `已改名為「${renaming.trim()}」` });
         setRenaming(null);
       }} />}>
         <FormField label="家庭名稱" value={renaming ?? ''} onChangeText={setRenaming} maxLength={30} />

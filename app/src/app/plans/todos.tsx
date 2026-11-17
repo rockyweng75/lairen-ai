@@ -1,4 +1,4 @@
-import { REPEAT_LABEL, TODO_GROUP_LABEL, todayTaipei, type PlanEventLike, type TodoGroup } from '@home/shared';
+import { isShoppingTrip, REPEAT_LABEL, TODO_GROUP_LABEL, todayTaipei, type PlanEventLike, type TodoGroup } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +6,8 @@ import { EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow
 import { formatDate } from '../../components/DateField';
 import { MemberFilter } from '../../features/MemberFilter';
 import { PlanSheet } from '../../features/PlanSheet';
-import { todoViews, type TodoView } from '../../data/plans';
+import { TripDetailSheet } from '../../features/TripDetailSheet';
+import { todoViews, type PlanRow, type TodoView } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
@@ -23,6 +24,7 @@ export default function PlanTodos() {
   const [member, setMember] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ editing: PlanEventLike | null } | null>(null);
   const list = useMemo(() => todoViews(sync, member, today), [sync, member, today]);
+  const [trip, setTrip] = useState<{ event: PlanRow; due: string } | null>(null);
 
   const complete = (v: TodoView) => {
     if (!v.due) {
@@ -51,7 +53,7 @@ export default function PlanTodos() {
                     key={v.event.id}
                     id={v.event.id}
                     testID={`todo-${v.event.title}`}
-                    onPress={() => complete(v)}
+                    onPress={() => (isShoppingTrip(v.event) && v.due ? setTrip({ event: v.event, due: v.due }) : complete(v))}
                     actions={[
                       { label: '延到明天', icon: 'postpone', onPress: () => { if (!v.due) return; mutate(mutations.postponeTodo(v.event, v.due, today)); toast.show({ message: `已延到明天「${v.event.title}」` }); } },
                       { label: '刪除', icon: 'delete', onPress: () => { mutate(mutations.deletePlan(v.event.id)); toast.show({ message: `已刪除「${v.event.title}」`, onUndo: async () => mutate(mutations.restorePlan(v.event.id)) }); } },
@@ -64,7 +66,7 @@ export default function PlanTodos() {
                       <View style={{ flex: 1 }}>
                         <Text style={[t.type.bodyStrong, { color: g === 'done' ? t.c.muted : t.c.ink, textDecorationLine: g === 'done' ? 'line-through' : 'none' }]}>{v.event.title}</Text>
                         <Text style={[t.type.caption, { color: g === 'overdue' ? t.c.danger : t.c.muted }]}>
-                          {v.due ? formatDate(v.due) : '已完成'}{v.event.repeat !== 'None' ? `・${REPEAT_LABEL[v.event.repeat]}` : ''}
+                          {v.due ? formatDate(v.due) : '已完成'}{v.event.repeat !== 'None' ? `・${REPEAT_LABEL[v.event.repeat]}` : ''}{v.event.source ? `・來自${v.event.source.label}` : ''}
                         </Text>
                       </View>
                     </View>
@@ -76,6 +78,7 @@ export default function PlanTodos() {
         })}
       </ScrollView>
       <Fab label="新增待辦" onPress={() => setSheet({ editing: null })} testID="todo-add" />
+      <TripDetailSheet trip={trip} onClose={() => setTrip(null)} onComplete={() => trip && complete({ event: trip.event, due: trip.due, group: 'today' })} />
       <PlanSheet visible={!!sheet} editing={sheet?.editing ?? null} kind="Todo" date={today} onClose={() => setSheet(null)} onSaved={(m) => toast.show({ message: m })} />
     </SafeAreaView>
   );
