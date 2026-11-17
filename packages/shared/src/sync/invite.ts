@@ -17,6 +17,9 @@ export interface InvitePayload {
   epoch?: number;
   keys?: Record<number, string>;
   sync: SyncConfig | null;
+  /** 「加入我的另一台裝置」：沿用這位成員，並附一次性配對碼（只在 QR，不寫進紀錄） */
+  member?: string;
+  pair?: string;
 }
 
 const PREFIX = 'homeinv1:';

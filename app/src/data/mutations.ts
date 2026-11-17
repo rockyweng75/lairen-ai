@@ -7,6 +7,7 @@ import type { PurchaseSource } from './purchases';
 import type { InvoiceParsed, PlanEventLike } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import type { VehicleRecordRow, VehicleRow } from './vehicle';
+import type { DeviceClaim, PersonalKeyGrant } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
@@ -747,6 +748,14 @@ export const mutations = {
   /** 發布這台裝置的公鑰（換金鑰時用來包裝新金鑰） */
   publishDevice(memberId: string, devices: Record<string, string>): Mutation {
     return { label: '登記裝置', ops: [patch('member', memberId, { devices })] };
+  },
+  /** 同一成員的新裝置登記（附配對碼證明；以 deviceId 為 id，多台裝置不互相覆蓋） */
+  deviceClaim(claim: DeviceClaim): Mutation {
+    return { label: '登記我的另一台裝置', ops: [create('deviceClaim', claim.deviceId, { ...claim })] };
+  },
+  /** 個人帳金鑰封裝給同一成員的其他裝置：只含收件裝置 id、公鑰與密文 */
+  personalKeyGrants(grants: PersonalKeyGrant[]): Mutation {
+    return { label: '轉交個人帳金鑰', ops: grants.map((g) => create('personalKeyGrant', `${g.member}:${g.recipient}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed })) };
   },
   /** 換金鑰：把新金鑰分別包裝給每台裝置（用舊金鑰加密傳送，被移除的人沒有私鑰解不開） */
   keyGrants(grants: Array<{ epoch: number; recipient: string; from: string; wrapped: string }>): Mutation {

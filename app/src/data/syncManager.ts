@@ -1,4 +1,4 @@
-import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport } from '@home/shared';
+import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport, type PairingToken } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { getDriveToken } from './gdriveAuth';
 import { persist } from './persist';
@@ -11,13 +11,17 @@ export interface HouseholdSecret {
   /** 所有版本的金鑰（解開換金鑰前的舊批次） */
   keys: Record<number, string>;
   sync: SyncConfig | null;
+  /** 轉交來的個人帳金鑰（同一成員的其他裝置封裝給這台；只存在裝置） */
+  personalKey?: string;
+  /** 「加入我的另一台裝置」待用的配對碼（只存在裝置） */
+  pairing?: PairingToken[];
 }
 
 /** 舊格式（沒有版本）補齊 */
 export function normalizeSecret(s: (Partial<HouseholdSecret> & { key: string; sync: SyncConfig | null }) | null): HouseholdSecret | null {
   if (!s) return null;
   const epoch = s.epoch ?? 1;
-  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync };
+  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync, ...(s.personalKey ? { personalKey: s.personalKey } : {}), ...(s.pairing?.length ? { pairing: s.pairing } : {}) };
 }
 
 export interface SnapshotStore {
