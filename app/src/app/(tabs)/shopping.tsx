@@ -1,12 +1,13 @@
-import { formatNtd, toBase } from '@home/shared';
+import { formatNtd, toBase, todayTaipei } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, Button, Chip, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Chip, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
 import { CarrierSheet } from '../../features/CarrierSheet';
 import { PurchaseMetaEditor, usePurchaseMeta } from '../../features/PurchaseMeta';
 import { itemViews } from '../../data/inventory';
+import { boughtViews, groupByDate, UNPLANNED_LABEL } from '../../data/history';
 import { shoppingViews, type ShoppingView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
@@ -32,6 +33,8 @@ export default function Shopping() {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [total, setTotal] = useState('');
   const [carrier, setCarrier] = useState(false);
+  const [view, setView] = useState<'pending' | 'bought'>('pending');
+  const bought = useMemo(() => boughtViews(sync, (id) => (id ? members.get(id) ?? null : null), 90, todayTaipei()), [sync, members]);
   const { meta, setMeta, remember } = usePurchaseMeta();
   const cart = rows.filter((r) => r.checked);
   const term = draft.trim();
@@ -81,6 +84,33 @@ export default function Shopping() {
           <Button label="載具" variant="outline" size="sm" onPress={() => setCarrier(true)} testID="carrier-open" />
         </View>
         <SyncStatus />
+        <SegmentedControl value={view} onChange={setView} options={[{ value: 'pending', label: `待買・${rows.length}` }, { value: 'bought', label: '已買' }]} testID="shop-view" />
+        {view === 'bought' ? (
+          <>
+            {!bought.length ? <EmptyState icon="receipt" text="近 90 天還沒有買過東西。完成採購、補登購買或掃發票後，會列在這裡。" testID="bought-empty" /> : <SwipeHint text="向左滑可再買一次" />}
+            {groupByDate(bought, todayTaipei()).map((g) => (
+              <View key={g.date} style={{ gap: t.space[2] }}>
+                <Text style={[t.type.label, { color: t.c.ink2, paddingTop: t.space[1] }]}>{g.label}</Text>
+                <SwipeGroup>
+                  {g.rows.map((b) => (
+                    <SwipeRow key={b.id} id={b.id} testID={`bought-${b.name}`} onPress={() => b.itemId && router.push(`/item/${b.itemId}`)}
+                      actions={[{ label: '再買一次', icon: 'repeat', onPress: () => add(b.itemId, b.name, b.unit) }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                        <ItemIcon item={items.find((i) => i.id === b.itemId) ?? { name: b.name, trackingType: 'Consumable' }} size={32} />
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{b.name} {b.quantity} {b.unit}</Text>
+                          <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>{[b.byName, b.store].filter(Boolean).join('・') || '已買'}</Text>
+                        </View>
+                        <Badge label={b.planned ? '計畫內' : UNPLANNED_LABEL[b.reason ?? 'Other'] ?? '清單外'} tone={b.planned ? 'ok' : b.reason === 'Impulse' ? 'warning' : 'neutral'} />
+                      </View>
+                    </SwipeRow>
+                  ))}
+                </SwipeGroup>
+              </View>
+            ))}
+          </>
+        ) : (
+        <>
         <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
             <FormField label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={() => term && add(null, term)} testID="shop-input" />
@@ -122,9 +152,11 @@ export default function Shopping() {
         <Pressable accessibilityRole="button" onPress={() => router.push('/purchase-add')} testID="purchase-add" style={{ minHeight: t.size.touch, justifyContent: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="add" size={16} color={t.accent} /><Text style={[t.type.control, { color: t.accent }]}>補登購買（清單外、已買過的）</Text></View>
         </Pressable>
+        </>
+        )}
       </ScrollView>
 
-      {cart.length ? (
+      {cart.length && view === 'pending' ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: t.space[4], backgroundColor: t.c.surface, borderTopWidth: 1, borderTopColor: t.c.border, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>購物車・{cart.length} 項</Text>
           <Button label="完成採購" onPress={openComplete} testID="complete-open" />

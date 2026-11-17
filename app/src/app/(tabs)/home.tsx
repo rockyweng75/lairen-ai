@@ -154,7 +154,7 @@ export default function Home() {
       ) : null}
 
       {summary.expiringSoon.length ? (
-        <Section icon="expiry" title="即將到期（14 天內）" testID="home-expiring">
+        <Section icon="expiry" title="即將到期（14 天內）" testID="home-expiring" right={<Pressable accessibilityRole="button" onPress={() => router.push('/due')} hitSlop={8} testID="home-due-all"><Text style={[t.type.control, { color: t.accent }]}>全部</Text></Pressable>}>
           {summary.expiringSoon.map(({ batch, item, days }) => (
             <Row key={batch.id} item={item} title={item.name} detail={`${formatQuantity(batch.remaining, item.baseUnit, item.conversions)}・${formatDate(batch.expiryDate!)}`} badge={<Badge label={days < 0 ? `過期 ${-days} 天` : days === 0 ? '今天到期' : `${days} 天後`} tone={days <= 0 ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)} />
           ))}
@@ -162,7 +162,7 @@ export default function Home() {
       ) : null}
 
       {summary.maintenanceDue.length ? (
-        <Section icon="service" title="保養提醒">
+        <Section icon="service" title="保養提醒" right={<Pressable accessibilityRole="button" onPress={() => router.push('/due')} hitSlop={8} testID="home-due-mnt"><Text style={[t.type.control, { color: t.accent }]}>全部</Text></Pressable>}>
           {summary.maintenanceDue.map((i) => (
             <Row key={i.id} item={i} title={i.name} detail={`下次保養 ${formatDate(i.nextDueAt!)}`} badge={<Badge label="保養" tone="info" />} onPress={() => router.push(`/asset/${i.id}`)} />
           ))}

@@ -1,10 +1,12 @@
 import { addDays, formatNtd, todayTaipei } from '@home/shared';
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, ModuleHeader, Notice, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { goalViews, type GoalView } from '../../data/plans';
+import { depositsOf } from '../../data/history';
+import { liveRows } from '../../data/sync';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
@@ -23,6 +25,8 @@ export default function PlanGoals() {
   const [depositFor, setDepositFor] = useState<GoalView | null>(null);
   const [depositOpen, setDepositOpen] = useState(false);
   const [amount, setAmount] = useState('');
+  const names = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
+  const deposits = useMemo(() => (depositFor ? depositsOf(sync, depositFor.id, (id) => (id ? names.get(id) ?? null : null)) : []), [sync, depositFor, names]);
 
   const save = () => {
     if (!form) return;
@@ -92,6 +96,22 @@ export default function PlanGoals() {
       <BottomSheet visible={depositOpen} onClose={() => setDepositOpen(false)} title={`存入「${depositFor?.name ?? ''}」`} testID="deposit-sheet" footer={<Button label="存入" block onPress={doDeposit} testID="deposit-save" />}>
         <FormField label="金額" value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="NT$" error={error} testID="deposit-amount" />
         {depositFor && !depositFor.status.done ? <Text style={[t.type.caption, { color: t.c.muted }]}>建議每月 {formatNtd(depositFor.status.monthly)}，還剩 {depositFor.status.monthsLeft} 個月</Text> : null}
+        <View style={{ gap: 0, marginTop: t.space[2] }} testID="deposit-history">
+          <Text style={[t.type.label, { color: t.c.ink2, marginBottom: t.space[1] }]}>存入明細{deposits.length ? `・${deposits.length} 筆` : ''}</Text>
+          {!deposits.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>還沒有存入紀錄。</Text> : null}
+          {deposits.slice(0, 24).map((d) => (
+            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderTopWidth: 1, borderTopColor: t.c.divider }}>
+              <Text style={[t.type.body, { color: t.c.ink2, flex: 1 }]}>{formatDate(d.date)}{d.byName ? `・${d.byName}` : ''}</Text>
+              <Text style={[t.type.bodyStrong, { color: d.amount < 0 ? t.c.danger : t.c.ink }]}>{d.amount < 0 ? '−' : '+'}{formatNtd(Math.abs(d.amount))}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`刪除 ${formatDate(d.date)} 的存入`} hitSlop={8} testID={`deposit-del-${d.date}`} onPress={() => {
+                mutate(mutations.undoDeposit(d.id, d.ledgerEntryId));
+                toast.show({ message: `已刪除 ${formatDate(d.date)} 的存入 ${formatNtd(d.amount)}`, onUndo: async () => mutate(mutations.restoreDeposit(d.id, d.ledgerEntryId)) });
+              }}>
+                <Text style={[t.type.control, { color: t.c.danger }]}>刪除</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       </BottomSheet>
     </SafeAreaView>
   );

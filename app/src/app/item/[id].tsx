@@ -3,7 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Section, Stepper, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptyState, FormField, isIsoDate, Section, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { barcodesOf } from '../../data/history';
 import { formatDate } from '../../components/DateField';
 import { ItemSheet } from '../../features/ItemSheet';
 import { LocationPicker } from '../../features/LocationPicker';
@@ -38,6 +39,7 @@ export default function ItemDetail() {
   const [expiry, setExpiry] = useState('');
   const [loc, setLoc] = useState<string | null>(null);
   const [error, setError] = useState<string>();
+  const codes = useMemo(() => barcodesOf(sync, id), [sync, id]);
   const [batchEdit, setBatchEdit] = useState<{ id: string; expiry: string } | null>(null);
   const [edit, setEdit] = useState(false);
   const [usedUp, setUsedUp] = useState(false);
@@ -136,7 +138,7 @@ export default function ItemDetail() {
           ))}
         </Section>
 
-        <Section title="異動紀錄">
+        <Section title="異動紀錄" right={<Pressable accessibilityRole="button" onPress={() => router.push('/history')} hitSlop={8} testID="item-history-all"><Text style={[t.type.control, { color: t.accent }]}>全家紀錄</Text></Pressable>}>
           {!txs.length ? <EmptyState icon="repeat" text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}
           {txs.slice(0, 30).map((x) => {
             const canUndo = x.createdBy === me?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
@@ -161,6 +163,42 @@ export default function ItemDetail() {
             );
           })}
         </Section>
+
+        {codes.barcodes.length || codes.aliases.length ? (
+          <Section title="條碼與發票品名" testID="item-codes">
+            <SwipeGroup>
+              {codes.barcodes.map((b) => (
+                <SwipeRow key={b.id} id={b.id} testID={`code-${b.barcode}`} actions={[{ label: '解除', icon: 'delete', onPress: () => {
+                  mutate(mutations.unbindBarcode(b.id));
+                  toast.show({ message: `已解除條碼 ${b.barcode}`, onUndo: async () => mutate(mutations.restoreBarcode(b.id)) });
+                } }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                    <Icon name="barcode" size={20} color={t.c.ink2} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{b.barcode}</Text>
+                      <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>掃一次 = 1 {b.unit}{b.unit !== item.baseUnit && toBase(1, item.baseUnit, item.conversions, b.unit) ? `（${toBase(1, item.baseUnit, item.conversions, b.unit)} ${item.baseUnit}）` : ''}{b.productName ? `・${b.productName}` : ''}</Text>
+                    </View>
+                  </View>
+                </SwipeRow>
+              ))}
+              {codes.aliases.map((a) => (
+                <SwipeRow key={a.id} id={a.id} testID={`alias-${a.name}`} actions={[{ label: '移除', icon: 'delete', onPress: () => {
+                  mutate(mutations.removeAlias(a.id));
+                  toast.show({ message: `已移除發票品名「${a.name}」`, onUndo: async () => mutate(mutations.restoreAlias(a.id)) });
+                } }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                    <Icon name="receipt" size={20} color={t.c.ink2} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={2}>{a.name}</Text>
+                      <Text style={[t.type.caption, { color: t.c.muted }]}>發票品名・1 件 = {a.perUnit} {a.unit}・下次自動配對</Text>
+                    </View>
+                  </View>
+                </SwipeRow>
+              ))}
+            </SwipeGroup>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>綁錯了可以左滑解除，下次掃到會重新詢問。</Text>
+          </Section>
+        ) : null}
       </ScrollView>
 
       <BottomSheet visible={!!sheet} onClose={() => setSheet(null)} title={`${sheet ? KIND_LABEL[sheet] : ''}・${item.name}`} footer={<Button label={sheet ? `${KIND_LABEL[sheet]} ${qty} ${qtyUnit}` : ''} block onPress={submit} testID="tx-submit" />} testID="tx-sheet">
