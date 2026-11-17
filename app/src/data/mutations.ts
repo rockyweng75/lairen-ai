@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
 import { aliasId, barcodeId, findInvoice, invoiceId } from './scan';
+import type { PurchaseSource } from './purchases';
 import type { InvoiceParsed, PlanEventLike } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import type { VehicleRecordRow, VehicleRow } from './vehicle';
@@ -28,6 +29,8 @@ const restore = (entity: string, entityId: string): OpDraft => ({ entity, entity
 
 type TxType = 'In' | 'Use' | 'Discard' | 'Adjust';
 const VERB: Record<TxType, string> = { In: '入庫', Use: '用掉', Discard: '丟棄', Adjust: '調整' };
+/** 一次採購會建立的資料（同一個 operationId） */
+const PURCHASE_ENTITIES = ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode'];
 
 export const mutations = {
   // ── 家庭 ──
@@ -318,12 +321,14 @@ export const mutations = {
     s: SyncState,
     input: {
       date: string; store: string; paymentMethod: string; ownerUserId: string | null; total: number | null;
-      lines: Array<{ itemId: string | null; freeText?: string | null; quantity: number; unit: string; amount?: number | null; shoppingListItemId?: string | null; unplannedReason?: string | null; expiryDate?: string | null }>;
+      lines: Array<{ itemId: string | null; freeText?: string | null; quantity: number; unit: string; amount?: number | null; shoppingListItemId?: string | null; unplannedReason?: string | null; expiryDate?: string | null; sourceName?: string | null }>;
+      /** 從哪裡記的：發票、收據照片、補登、採購清單、助手 */
+      source?: PurchaseSource;
       /** 個人帳加密 */
       seal?: (f: EntryFields) => string;
       category?: string;
     },
-  ): (Mutation & { operationId: string }) | string {
+  ): (Mutation & { operationId: string; purchaseId: string }) | string {
     if (!input.lines.length) return '請至少加入一個品項';
     const op = uuid();
     const purchaseId = uuid();
@@ -350,6 +355,7 @@ export const mutations = {
       ops.push(create('purchaseLine', uuid(), {
         purchaseId, itemId: l.itemId, freeText: l.freeText ?? null, quantity: l.quantity, unit: l.unit, amount: input.ownerUserId ? null : l.amount ?? null,
         shoppingListItemId: l.shoppingListItemId ?? null, unplannedReason: l.shoppingListItemId ? null : l.unplannedReason ?? null, expiryDate: l.expiryDate ?? null, operationId: op,
+        ...(l.sourceName?.trim() ? { sourceName: l.sourceName.trim() } : {}),
       }));
       // 劃掉清單：指定的項目，以及同一物品其他待買的自動項目
       const done = shopping.filter((r) => r.status === 'Pending' && (r.id === l.shoppingListItemId || (l.itemId && r.itemId === l.itemId && (r.source === 'Auto' || r.id === l.shoppingListItemId))));
@@ -362,18 +368,99 @@ export const mutations = {
       note: `${input.store ? `${input.store}・` : ''}${names.slice(0, 3).join('、')}${names.length > 3 ? ` 等 ${names.length} 項` : ''}`, source: 'Purchase', sourceRefId: purchaseId,
     };
     // 個人帳：金額只放在加密的帳目裡，採購紀錄不留金額
-    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total: input.ownerUserId ? null : total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op }));
+    ops.push(create('purchase', purchaseId, { date: input.date, store: input.store, paymentMethod: input.paymentMethod, total: input.ownerUserId ? null : total, ownerUserId: input.ownerUserId, ledgerEntryId: entryId, operationId: op, source: input.source ?? 'Manual' }));
     ops.push(entryOp(entryId, fields, input.ownerUserId, input.seal, op));
-    return { label: `採購 ${names.length} 項`, ops, operationId: op };
+    return { label: `採購 ${names.length} 項`, ops, operationId: op, purchaseId, ids: { purchaseId } };
   },
-  /** 整筆復原採購：刪除同一 operationId 建立的資料，清單項目恢復待買 */
+  /**
+   * 整筆撤銷採購：刪除同一 operationId 建立的資料，清單項目恢復待買。
+   * 被撤銷的資料標記 undoneBy，供 restorePurchase 只還原這次撤銷的部分。
+   */
   undoPurchase(s: SyncState, operationId: string): Mutation {
     const ops: OpDraft[] = [];
-    for (const entity of ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode']) {
-      for (const r of liveRows<{ id: string; operationId?: string }>(s, entity)) if (r.operationId === operationId) ops.push(del(entity, r.id));
+    for (const entity of PURCHASE_ENTITIES) {
+      for (const r of liveRows<{ id: string; operationId?: string }>(s, entity)) if (r.operationId === operationId) ops.push(patch(entity, r.id, { undoneBy: operationId }), del(entity, r.id));
     }
-    for (const r of liveRows<ShoppingRow & { boughtBy?: string }>(s, 'shopping')) if (r.boughtBy === operationId) ops.push(patch('shopping', r.id, { status: 'Pending', boughtBy: null, checked: true }));
+    for (const r of liveRows<ShoppingRow & { boughtBy?: string }>(s, 'shopping')) if (r.boughtBy === operationId) ops.push(patch('shopping', r.id, { status: 'Pending', boughtBy: null, checked: true, undoneBy: operationId }));
+    return { label: '撤銷採購', ops };
+  },
+  /** 復原撤銷的採購：還原入庫、設備、帳目，清單項目再劃掉 */
+  restorePurchase(s: SyncState, operationId: string): Mutation | string {
+    const ops: OpDraft[] = [];
+    for (const entity of PURCHASE_ENTITIES) {
+      for (const r of Object.values(s.entities[entity] ?? {}) as Array<{ id: string; isDeleted: boolean; operationId?: string; undoneBy?: string | null }>) {
+        if (r.isDeleted && r.operationId === operationId && r.undoneBy === operationId) ops.push(restore(entity, r.id), patch(entity, r.id, { undoneBy: null }));
+      }
+    }
+    if (!ops.length) return '找不到可以復原的採購';
+    for (const r of liveRows<ShoppingRow & { undoneBy?: string | null }>(s, 'shopping')) if (r.undoneBy === operationId && r.status === 'Pending') ops.push(patch('shopping', r.id, { status: 'Bought', boughtBy: operationId, checked: false, undoneBy: null }));
     return { label: '復原採購', ops };
+  },
+  /**
+   * 補效期：這次採購入庫的批次填上效期；物品沒有追蹤效期時一併開啟。
+   * 回傳 revert 供提示列「復原」。
+   */
+  setPurchaseExpiry(s: SyncState, purchaseOp: string, itemId: string, date: string): (Mutation & { revert: Mutation }) | string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return '請輸入正確的日期';
+    const item = getRow<ItemRow>(s, 'item', itemId);
+    if (!item || item.trackingType !== 'Consumable') return '找不到這個物品，可能已被刪除';
+    const batches = liveRows<TxRow>(s, 'transaction').filter((t) => t.operationId === purchaseOp && t.itemId === itemId && t.type === 'In').map((t) => getRow<{ id: string; expiryDate: string | null; expirySource: string | null }>(s, 'batch', t.batchId)).filter((b): b is { id: string; expiryDate: string | null; expirySource: string | null } => !!b);
+    if (!batches.length) return '這次採購的入庫已被撤銷';
+    const ops: OpDraft[] = batches.map((b) => patch('batch', b.id, { expiryDate: date, expirySource: 'Manual' }));
+    const back: OpDraft[] = batches.map((b) => patch('batch', b.id, { expiryDate: b.expiryDate, expirySource: b.expirySource }));
+    if (!item.trackExpiry) { ops.push(patch('item', item.id, { trackExpiry: true })); back.push(patch('item', item.id, { trackExpiry: false })); }
+    return { label: `補「${item.name}」效期`, ops, revert: { label: '復原效期', ops: back } };
+  },
+  /**
+   * 只記帳的品項：對應到物品並入庫（新建耗材或選現有物品），或標記「維持只記帳，以後不要問」。
+   * 入庫帶這次採購的 operationId，撤銷整筆時一起撤銷。
+   */
+  mapPurchaseLine(
+    s: SyncState,
+    lineId: string,
+    target: { kind: 'new'; name: string; baseUnit?: string } | { kind: 'existing'; itemId: string } | { kind: 'noStock' },
+  ): (Mutation & { revert: Mutation; itemId?: string }) | string {
+    const line = getRow<PurchaseLineRow & { noStock?: boolean }>(s, 'purchaseLine', lineId);
+    if (!line) return '找不到這個品項，可能已被撤銷';
+    if (target.kind === 'noStock') return { label: '維持只記帳', ops: [patch('purchaseLine', line.id, { noStock: true })], revert: { label: '復原', ops: [patch('purchaseLine', line.id, { noStock: false })] } };
+    if (line.itemId) return '這個品項已經對應到物品';
+    const p = liveRows<{ id: string; date: string; store: string; operationId: string }>(s, 'purchase').find((x) => x.id === line.purchaseId);
+    if (!p) return '找不到這次採購，可能已被撤銷';
+    const op = p.operationId;
+    const ops: OpDraft[] = [];
+    const back: OpDraft[] = [];
+    let item: ItemRow | undefined;
+    if (target.kind === 'new') {
+      const name = target.name.trim();
+      if (!name) return '請輸入物品名稱';
+      if (name.length > 40) return '物品名稱最多 40 字';
+      const baseUnit = (target.baseUnit ?? line.unit).trim() || '個';
+      const c = mutations.createConsumable({ name, baseUnit, conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [] });
+      ops.push(...c.ops);
+      back.push(del('item', c.ids!.itemId));
+      item = { id: c.ids!.itemId, name, trackingType: 'Consumable', baseUnit, conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [], note: null, isDeleted: false, updatedAt: '', createdAt: '' };
+    } else {
+      item = getRow<ItemRow>(s, 'item', target.itemId);
+      if (!item) return '找不到這個物品，可能已被刪除';
+    }
+    // 單位不在物品的單位裡就用基本單位
+    const unitOk = item.baseUnit === line.unit || item.conversions.some((c) => c.unitName === line.unit);
+    const unit = unitOk ? line.unit : item.baseUnit;
+    if (item.trackingType === 'Consumable') {
+      const m = mutations.transaction(s, item, { type: 'In', quantity: line.quantity, unit, reason: p.store ? `${p.store} 採購` : '採購', operationId: op });
+      if (typeof m === 'string') return m;
+      ops.push(...m.ops);
+      for (const o of m.ops) if (o.kind === 'create') back.push(del(o.entity, o.entityId));
+    } else {
+      for (let i = 0; i < Math.max(1, Math.round(line.quantity)); i++) {
+        const id = uuid();
+        ops.push(create('asset', id, { itemId: item.id, locationId: item.defaultLocationId, serialNumber: null, purchaseDate: p.date, warrantyUntil: null, status: 'InUse', operationId: op }));
+        back.push(del('asset', id));
+      }
+    }
+    ops.push(patch('purchaseLine', line.id, { itemId: item.id, unit, noStock: false }));
+    back.push(patch('purchaseLine', line.id, { itemId: null, unit: line.unit, noStock: line.noStock ?? false }));
+    return { label: `「${line.freeText ?? item.name}」對應到「${item.name}」`, ops, revert: { label: '復原對應', ops: back }, itemId: item.id };
   },
 
   // ── 快速輸入 ──
@@ -404,7 +491,7 @@ export const mutations = {
       lines: Array<{ name: string; quantity: number; unitPrice: number; itemId: string | null; unit: string; perUnit: number; remember: boolean; shoppingListItemId: string | null }>;
     },
     memberName: (id: string | null) => string,
-  ): (Mutation & { operationId: string }) | string {
+  ): (Mutation & { operationId: string; purchaseId: string }) | string {
     const dup = findInvoice(s, input.invoice.number);
     if (dup) {
       const when = new Date(dup.createdAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -414,8 +501,9 @@ export const mutations = {
       date: input.invoice.date, store: input.store, paymentMethod: input.paymentMethod, ownerUserId: input.ownerUserId, total: input.invoice.totalAmount, seal: input.seal,
       lines: input.lines.map((l) => ({
         itemId: l.itemId, freeText: l.itemId ? null : l.name, quantity: l.itemId ? l.quantity * l.perUnit : l.quantity, unit: l.itemId ? l.unit : '件',
-        amount: Math.round(l.quantity * l.unitPrice), shoppingListItemId: l.shoppingListItemId, unplannedReason: l.shoppingListItemId ? null : 'Other',
+        amount: Math.round(l.quantity * l.unitPrice), shoppingListItemId: l.shoppingListItemId, unplannedReason: l.shoppingListItemId ? null : 'Other', sourceName: l.name,
       })),
+      source: 'Invoice',
     });
     if (typeof m === 'string') return m;
     const ops = [...m.ops];
@@ -423,7 +511,7 @@ export const mutations = {
     for (const l of input.lines) {
       if (l.remember && l.itemId) ops.push(create('productAlias', aliasId(input.invoice.sellerId, l.name), { sellerId: input.invoice.sellerId, name: l.name, itemId: l.itemId, unit: l.unit, perUnit: l.perUnit, operationId: m.operationId }));
     }
-    return { label: `登錄發票 ${input.invoice.number}`, ops, operationId: m.operationId };
+    return { label: `登錄發票 ${input.invoice.number}`, ops, operationId: m.operationId, purchaseId: m.purchaseId, ids: { purchaseId: m.purchaseId } };
   },
 
   // ── 家庭計劃 ──

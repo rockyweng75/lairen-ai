@@ -17,6 +17,8 @@ import { ItemIcon } from '../../components/ItemIcon';
 import { Icon } from '../../components/Icon';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
 import { usageOf } from '../../data/usage';
+import { itemPurchaseHistory, purchaseIdByOperation } from '../../data/purchases';
+import { formatNtd } from '@home/shared';
 
 type TxKind = 'Use' | 'In' | 'Discard' | 'Adjust';
 const KIND_LABEL: Record<TxKind, string> = { Use: '用掉', In: '入庫', Discard: '丟棄', Adjust: '盤點調整' };
@@ -55,6 +57,7 @@ export default function ItemDetail() {
   const batches = batchViews(sync, item.id);
   const usage = usageOf(sync, item, todayTaipei());
   const txs = transactionsOf(sync, item.id);
+  const bought = itemPurchaseHistory(sync, item.id);
   const units = [item.baseUnit, ...item.conversions.map((c) => c.unitName)];
   const shownUnit = unit && units.includes(unit) ? unit : item.baseUnit;
 
@@ -141,9 +144,10 @@ export default function ItemDetail() {
         <Section title="異動紀錄" right={<Pressable accessibilityRole="button" onPress={() => router.push('/history')} hitSlop={8} testID="item-history-all"><Text style={[t.type.control, { color: t.accent }]}>全家紀錄</Text></Pressable>}>
           {!txs.length ? <EmptyState icon="repeat" text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}
           {txs.slice(0, 30).map((x) => {
-            const canUndo = x.createdBy === me?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
+            const purchaseId = x.type === 'In' ? purchaseIdByOperation(sync, x.operationId) : null;
+            const canUndo = !purchaseId && x.createdBy === me?.id && Date.now() - Date.parse(x.createdAt) < UNDO_MS;
             return (
-              <View key={x.id} testID="tx-row" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
+              <Pressable key={x.id} testID="tx-row" disabled={!purchaseId} accessibilityRole={purchaseId ? 'button' : undefined} onPress={() => purchaseId && router.push(`/purchase/${purchaseId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[t.type.body, { color: t.c.ink }]}>
                     {KIND_LABEL[x.type]} {x.inputQuantity > 0 && x.type !== 'In' ? '+' : ''}{x.type === 'In' ? '+' : ''}{x.inputQuantity} {x.inputUnit}
@@ -159,10 +163,67 @@ export default function ItemDetail() {
                     <Text style={[t.type.label, { color: t.accent }]}>復原</Text>
                   </Pressable>
                 ) : null}
-              </View>
+                {purchaseId ? <Icon name="forward" size={16} color={t.c.muted} /> : null}
+              </Pressable>
             );
           })}
         </Section>
+
+        {bought.entries.length ? (
+          <Section title="購買紀錄" testID="item-purchases">
+            {bought.recent.length >= 2 ? (
+              <Card>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 56 }} accessibilityLabel={`每${item.baseUnit}價格，近 ${bought.recent.length} 次`}>
+                  {bought.recent.map((p, i) => (
+                    <View key={i} style={{ flex: 1, height: `${Math.max(12, (p / Math.max(...bought.recent)) * 100)}%`, backgroundColor: i === bought.recent.length - 1 ? t.accent : t.accentTint, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
+                  ))}
+                </View>
+                {bought.latest != null ? (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={[t.type.body, { color: t.c.muted }]}>這次每{item.baseUnit}</Text>
+                    <Text style={[t.type.body, { color: t.c.ink }]} testID="item-unit-price">
+                      <Text style={t.type.bodyStrong}>{formatNtd(bought.latest)}</Text>
+                      {bought.vsAverage != null && bought.vsAverage !== 0 ? `・比平均${bought.vsAverage < 0 ? '便宜' : '貴'} ${Math.abs(Math.round(bought.vsAverage * 100))}%` : ''}
+                    </Text>
+                  </View>
+                ) : null}
+                {bought.interval ? (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={[t.type.body, { color: t.c.muted }]}>多久買一次</Text>
+                    <Text style={[t.type.body, { color: t.c.ink }]} testID="item-interval">約 {bought.interval.days} 天（推估，近 {bought.interval.count} 次）</Text>
+                  </View>
+                ) : null}
+              </Card>
+            ) : bought.interval ? (
+              <Text style={[t.type.caption, { color: t.c.muted }]} testID="item-interval">約 {bought.interval.days} 天買一次（推估，近 {bought.interval.count} 次）</Text>
+            ) : null}
+            {bought.stores.length > 1 ? (
+              <Card testID="item-stores">
+                <View style={{ flexDirection: 'row' }}>
+                  <Text style={[t.type.micro, { color: t.c.muted, flex: 1 }]}>商店</Text>
+                  <Text style={[t.type.micro, { color: t.c.muted, width: 80, textAlign: 'right' }]}>最低每{item.baseUnit}</Text>
+                  <Text style={[t.type.micro, { color: t.c.muted, width: 44, textAlign: 'right' }]}>次數</Text>
+                </View>
+                {bought.stores.map((st, i) => (
+                  <View key={st.store} style={{ flexDirection: 'row' }}>
+                    <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]} numberOfLines={1}>{st.store}</Text>
+                    <Text style={[i === 0 ? t.type.bodyStrong : t.type.body, { color: i === 0 ? t.accent : t.c.ink, width: 80, textAlign: 'right' }]}>{formatNtd(st.min)}</Text>
+                    <Text style={[t.type.body, { color: t.c.ink, width: 44, textAlign: 'right' }]}>{st.count}</Text>
+                  </View>
+                ))}
+              </Card>
+            ) : null}
+            {bought.entries.slice(0, 5).map((e) => (
+              <Pressable key={`${e.purchaseId}-${e.quantity}-${e.unit}`} accessibilityRole="button" onPress={() => router.push(`/purchase/${e.purchaseId}`)} testID={`item-purchase-${e.date}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[t.type.body, { color: t.c.ink }]}>{Number(e.date.slice(5, 7))}/{e.date.slice(8)}・{e.store || '未填商店'}</Text>
+                  <Text style={[t.type.caption, { color: t.c.muted }]}>{e.quantity} {e.unit}{e.baseQty != null && e.unit !== item.baseUnit ? `（${e.baseQty} ${item.baseUnit}）` : ''}{e.amount != null ? `・${formatNtd(e.amount)}` : '・金額待補'}</Text>
+                </View>
+                <Icon name="forward" size={16} color={t.c.muted} />
+              </Pressable>
+            ))}
+          </Section>
+        ) : null}
 
         {codes.barcodes.length || codes.aliases.length ? (
           <Section title="條碼與發票品名" testID="item-codes">

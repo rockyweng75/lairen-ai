@@ -62,17 +62,13 @@ export default function Shopping() {
     const m = mutations.purchase(sync, {
       date: meta.date, store: meta.store.trim(), paymentMethod: meta.paymentMethod, ownerUserId: meta.personal ? me?.id ?? null : null, total: amount, seal: sealPersonal,
       lines: cart.map((r) => ({ itemId: r.itemId, freeText: r.itemId ? null : r.name, quantity: qty[r.id] ?? r.quantity, unit: r.unit, shoppingListItemId: r.id })),
+      source: 'Shopping',
     });
     if (typeof m === 'string') return toast.show({ aboveNav: true, message: m });
     mutate(m);
     remember(meta);
     setSheet(false);
-    const stocked = cart.filter((r) => r.item?.trackingType === 'Consumable').length;
-    toast.show({
-      aboveNav: true,
-      message: `已完成採購・入庫 ${stocked} 項${amount ? `・記帳 ${formatNtd(amount)}` : '・金額待補'}`,
-      onUndo: async () => mutate(mutations.undoPurchase(sync, m.operationId)),
-    });
+    router.push(`/purchase/${m.purchaseId}?done=1`);
   };
 
   return (
@@ -83,7 +79,13 @@ export default function Shopping() {
           <Button label="掃描" variant="outline" size="sm" onPress={() => router.push('/scan')} testID="shop-scan" />
           <Button label="載具" variant="outline" size="sm" onPress={() => setCarrier(true)} testID="carrier-open" />
         </View>
-        <SyncStatus />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <SyncStatus />
+          <Pressable accessibilityRole="button" onPress={() => router.push('/purchase')} hitSlop={8} testID="shop-purchases" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name="receipt" size={16} color={t.accent} />
+            <Text style={[t.type.control, { color: t.accent }]}>採購紀錄</Text>
+          </Pressable>
+        </View>
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'pending', label: `待買・${rows.length}` }, { value: 'bought', label: '已買' }]} testID="shop-view" />
         {view === 'bought' ? (
           <>

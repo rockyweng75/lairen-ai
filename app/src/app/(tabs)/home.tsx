@@ -99,7 +99,7 @@ export default function Home() {
       ) : null}
 
       {pendingEntries.length ? (
-        <Section icon="receipt" title={`金額待補・${pendingEntries.length}`} testID="home-pending-amount">
+        <Section icon="receipt" title={`金額待補・${pendingEntries.length}`} testID="home-pending-amount" right={<Pressable accessibilityRole="button" onPress={() => router.push('/purchase?filter=pending')} hitSlop={8} testID="home-pending-purchases"><Text style={[t.type.control, { color: t.accent }]}>採購紀錄</Text></Pressable>}>
           {pendingEntries.map((e) => (
             <Row key={e.id} title={e.note || '採購'} detail={`${e.date.slice(5).replace('-', '/')}・${e.ownerUserId ? '個人' : '共用'}・不計入家計簿合計`} action="補金額" onPress={() => { setAmount(''); setAmountFor(e); }} />
           ))}

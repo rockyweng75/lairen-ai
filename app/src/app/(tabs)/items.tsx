@@ -14,6 +14,7 @@ import { ItemIcon } from '../../components/ItemIcon';
 import { Icon } from '../../components/Icon';
 import { usageText } from '@home/shared';
 import { usageViews } from '../../data/usage';
+import { dueViews } from '../../data/history';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
 
 type Filter = 'Consumable' | 'Asset';
@@ -43,6 +44,8 @@ export default function Items() {
   const list = all.filter((i) => i.trackingType === filter && (!term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term))));
   const today = todayTaipei();
   const usage = useMemo(() => new Map(usageViews(sync, today).map((u) => [u.item.id, u.usage])), [sync, today]);
+  // 到期總覽：效期、保養、保固（保固快到期時首頁沒有卡片，這裡是入口）
+  const dueCount = useMemo(() => dueViews(sync, today).length, [sync, today]);
 
   const removeConsumable = (i: ItemView) => {
     mutate(mutations.deleteItem(i));
@@ -58,6 +61,12 @@ export default function Items() {
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: t.space[3] }}>
             <Icon name="history" size={20} color={t.c.ink2} />
             <Text style={[t.type.control, { color: t.c.ink2 }]}>紀錄</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={dueCount ? `到期 ${dueCount} 項` : '到期'} onPress={() => router.push('/due')} hitSlop={8} testID="items-due"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: t.space[3] }}>
+            <Icon name="expiry" size={20} color={dueCount ? t.c.warning : t.c.ink2} />
+            <Text style={[t.type.control, { color: dueCount ? t.c.warning : t.c.ink2 }]}>到期</Text>
+            {dueCount ? <Badge label={String(dueCount)} tone="warning" /> : null}
           </Pressable>
           <SyncStatus />
         </View>
