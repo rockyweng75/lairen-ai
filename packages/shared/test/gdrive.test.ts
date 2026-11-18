@@ -7,7 +7,7 @@ import { gdriveTransport, parseFolderId, prepareDriveFolder } from '../src/sync/
 /** 記憶體版的 Google 雲端硬碟（只實作用到的 REST） */
 function fakeDrive(folders: string[] = ['FOLDER_0123456789']) {
   const files = new Map<string, { name: string; parent: string | null; data: Uint8Array; mime: string }>();
-  for (const f of folders) files.set(f, { name: '翁家同步', parent: null, data: new Uint8Array(), mime: 'application/vnd.google-apps.folder' });
+  for (const f of folders) files.set(f, { name: '甜蜜的家同步', parent: null, data: new Uint8Array(), mime: 'application/vnd.google-apps.folder' });
   let n = 0;
   const calls: string[] = [];
   let expired = false;
@@ -93,7 +93,7 @@ describe('同步管道 A：Google 雲端硬碟', () => {
 
   it('準備資料夾：空資料夾寫入家庭標記；別的家庭的資料夾拒絕', async () => {
     const d = fakeDrive();
-    expect(await prepareDriveFolder({ folderId, householdId: 'h1', getToken: token }, d.fetch)).toEqual({ name: '翁家同步', created: true });
+    expect(await prepareDriveFolder({ folderId, householdId: 'h1', getToken: token }, d.fetch)).toEqual({ name: '甜蜜的家同步', created: true });
     expect(await prepareDriveFolder({ folderId, householdId: 'h1', getToken: token }, d.fetch)).toMatchObject({ created: false });
     await expect(prepareDriveFolder({ folderId, householdId: 'h2', getToken: token }, d.fetch)).rejects.toThrow('另一個家庭');
     await expect(prepareDriveFolder({ folderId: 'NOPE_0123456789', householdId: 'h1', getToken: token }, d.fetch)).rejects.toThrow('找不到同步資料夾');

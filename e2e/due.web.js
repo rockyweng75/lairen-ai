@@ -32,10 +32,11 @@ async function swipe(A, testID) {
   const errs = []; A.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   await A.goto('http://localhost:8081/');
   await A.getByTestId('go-create').click();
-  await A.getByTestId('household-name').fill('翁家');
+  await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
   await A.getByTestId('name-next').click();
   await A.getByTestId('create-submit').click();
+  await A.getByTestId('access-next').click();
   await A.getByTestId('spaces-next').click();
   await A.getByTestId('items-next').click();
   await A.getByTestId('home-scan').waitFor();

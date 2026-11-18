@@ -65,10 +65,11 @@ const seed = () => {
 
   await A.goto(`${BASE}/`);
   await A.getByTestId('go-create').click();
-  await A.getByTestId('household-name').fill('翁家');
+  await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
   await A.getByTestId('name-next').click();
   await A.getByTestId('create-submit').click();
+  await A.getByTestId('access-next').click();
   await A.getByTestId('spaces-next').click();
   await A.getByTestId('items-next').click();
   await A.getByTestId('onboarding-card').waitFor();
@@ -81,11 +82,11 @@ const seed = () => {
   console.log('account:', await A.getByTestId('drive-account').textContent());
   await A.screenshot({ path: `${SHOTS}/g1-sheet.png` });
   await A.getByTestId('drive-save').click();
-  await A.getByText(/已建立「居家倉管-翁家」/).waitFor();
+  await A.getByText(/已建立「居家倉管-甜蜜的家」/).waitFor();
   await A.getByTestId('last-sync').getByText(/上次同步/).waitFor({ timeout: 15000 });
   const names = [...files.values()].map((f) => f.name);
   console.log('drive files:', names.filter((x) => x.startsWith('b.')).length, 'batches;', names.includes('household.json') ? 'marker ok' : 'no marker');
-  console.log('plaintext leaked:', [...files.values()].some((f) => f.data.toString('utf8').includes('翁家') && f.name !== '居家倉管-翁家'));
+  console.log('plaintext leaked:', [...files.values()].some((f) => f.data.toString('utf8').includes('甜蜜的家') && f.name !== '居家倉管-甜蜜的家'));
   await A.getByTestId('invite-open').click();
   await A.getByTestId('invite-qr').waitFor();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
@@ -96,7 +97,7 @@ const seed = () => {
   await B.goto(`${BASE}/`);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
-  await B.getByText('加入「翁家」').waitFor();
+  await B.getByText('加入「甜蜜的家」').waitFor();
   console.log('join hint:', await B.getByTestId('join-google-hint').textContent());
   await B.getByTestId('join-name').fill('媽媽');
   await B.getByTestId('join-submit').click();
