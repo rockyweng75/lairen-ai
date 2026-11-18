@@ -1,4 +1,4 @@
-import { applyOp, efficiency, emptyMaterialized, HlcClock, nextService, type Op } from '@home/shared';
+import { applyOp, efficiency, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { entryViews } from '../src/data/ledger';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
@@ -65,15 +65,6 @@ describe('車輛', () => {
     expect(mutations.addRecord(v(), { ...fuel, odometer: null }, 'm')).toBe('加油需填寫里程');
     d.run(mutations.addRecord(v(), { ...fuel, odometer: 49000, date: '2026-10-01' }, 'm'));
     expect(v().odometer).toBe(50000);
-  });
-
-  it('定期保養重設下次保養；非定期不重設', () => {
-    const { d, v } = setup();
-    d.run(mutations.addRecord(v(), { ...fuel, type: 'Repair', odometer: 54000, liters: null }, 'm'));
-    expect(nextService(v(), '2026-11-13')!.dueKm).toBe(55000);
-    d.run(mutations.addRecord(v(), { ...fuel, type: 'Service', odometer: 54500, liters: null, isRegularService: true, date: '2026-11-10' }, 'm'));
-    expect(v()).toMatchObject({ lastServiceKm: 54500, lastServiceDate: '2026-11-10' });
-    expect(nextService(v(), '2026-11-13')!.dueKm).toBe(59500);
   });
 
   it('油耗以紀錄的加滿到加滿計算', () => {

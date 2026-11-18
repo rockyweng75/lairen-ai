@@ -177,8 +177,15 @@ home-inventory/
 
 **總覽**（Vehicle）→ vehicles、records → Vehicle、VehicleRecord、LedgerEntry
 - [x] 里程不可倒退，單次 > 5,000 km 需確認
-- [x] 油耗只用加滿到加滿計算；定期保養重設下次保養
+- [x] 油耗只用加滿到加滿計算；保養項目先到為準、補登保養各自重新起算（#38）
 - [x] 每筆紀錄同步記帳，刪除時一併刪除
+- [x] 接下來：保單、保養項目、驗車、牌照稅、燃料費、保固依日期排序；快速里程可只打後幾碼（#38）
+
+**保險**（VehicleInsurance）→ VehiclePolicy、VehicleClaim
+- [x] 保單到期狀態、續保順延一年；保費記入家計簿「交通・保險」；舊的強制險到期移轉成保單（#38）
+
+**調配**（VehicleBooking）→ VehicleBooking、BookingNote
+- [x] 預約只要時間；重疊即時提示並建議下一個時段；保養停用、同一人同時段一台；家人只看得到誰、哪個時段（#38）
 
 **統計**（VehicleStats）→ reports/vehicle/{id}
 - [x] 每公里成本＝期間總花費 ÷ 里程；月均里程不含未滿月

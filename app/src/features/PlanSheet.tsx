@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, DateField, FormField, SegmentedControl, useToast } from '../components';
 import { isModuleOn } from '../data/modules';
+import { sharedVehicles } from '../data/vehicle';
+import { useRouter } from 'expo-router';
 import { SourceLink } from './TripDetailSheet';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -14,6 +16,7 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
   const t = useTheme();
   const { sync, mutate } = useSession();
   const toast = useToast();
+  const router = useRouter();
   const [prepText, setPrepText] = useState('');
   const members = liveRows<{ id: string; displayName: string }>(sync, 'member');
   const [f, setF] = useState<Omit<PlanEventLike, 'id'>>({ kind: initialKind, title: '', startDate: date, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: 'None', assignees: [] });
@@ -61,6 +64,12 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
           if (typeof m === 'string') return toast.show({ message: m });
           mutate(m);
           toast.show({ message: `已把 ${m.ops.length} 項加進採購清單`, onUndo: async () => mutate(m.undo) });
+        }} />
+      ) : null}
+      {f.kind === 'Event' && isModuleOn(sync, 'vehicle') && sharedVehicles(sync).length ? (
+        <Button icon="car" label="這個行程要用車：預約用車" variant="outline" size="md" testID="plan-book-car" onPress={() => {
+          onClose();
+          router.push(`/vehicle/booking?action=book&date=${f.startDate}&time=${f.allDay ? '09:00' : f.startTime ?? '09:00'}` as never);
         }} />
       ) : null}
       {editing?.source ? <SourceLink source={editing.source} /> : null}

@@ -49,6 +49,8 @@ export interface WidgetData {
   checkedCount: number;
   /** 自己排第一，其次是同意出示的家人 */
   carriers: WidgetCarrier[];
+  /** 車輛模組啟用且有車：今日摘要的快速動作換上「記里程」 */
+  hasVehicle?: boolean;
 }
 
 export const EMPTY_WIDGET_DATA: WidgetData = { ready: false, summary: { expiring: 0, restock: 0, toBuy: 0, maintenance: 0 }, shopping: [], checkedCount: 0, carriers: [] };
@@ -97,6 +99,7 @@ export function widgetData(s: SyncState, opts: { meId: string | null; today: str
     shopping,
     checkedCount: shopping.filter((r) => r.checked).length,
     carriers: widgetCarriers(s, opts.meId),
+    hasVehicle: liveRows<{ key: string; isEnabled: boolean }>(s, 'module').some((m) => m.key === 'vehicle' && m.isEnabled) && liveRows(s, 'vehicle').length > 0,
   };
 }
 
@@ -132,6 +135,7 @@ export const WIDGET_LINKS = {
   checkout: '/shopping?action=checkout',
   carrierSetup: '/shopping?action=carrier',
   onboarding: '/onboarding',
+  odometer: '/vehicle?action=odometer',
 } as const;
 
 /** 條碼頁只帶成員 id，不把載具號碼放進連結 */

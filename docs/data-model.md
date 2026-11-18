@@ -176,17 +176,38 @@
 - 既有：完成採購記帳、加油記帳、儲蓄轉帳不變；車輛驗車／保養轉成待辦在 #38 車輛改版處理
 
 ## 7. 車輛管理
-**Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid）、Odometer、OdometerAt
-- ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate（保養以里程或時間先到者為準）
-- InsuranceExpiry、InspectionDue?（出廠滿 5 年每年驗車）
-**VehicleRecord**：VehicleId、Type（Fuel / Charge / Service / Repair / Tax / Insurance / Parking）、Date、Odometer?、Amount、Liters?、FullTank、Note、IsRegularService、LedgerEntryId
+以「什麼時候到期」為主記錄每台車的保險與保修；家裡共用的車可以預約調配（#38）。底部選單：總覽、保險、調配、統計＋助手。
+
+**Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
+- InspectionDue?（出廠滿 5 年每年驗車）
+- 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
+- 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
+**VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?
+- 到期狀態：進入提醒天數內「快到期」，過了「已過期」（`@home/shared` `policyStatus`）
+- 續保：沿用目前保單建立下一期（起訖日順延一年，其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
+- 保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算）；修改保費同步更新、清空保費時刪除
+**VehicleClaim**（理賠）：PolicyId、Date、Reason、Amount?、Status（Open 處理中 / Closed 已結案）
+**ServiceItem**（保養項目，取代單一 ServiceEveryKm/Months）：VehicleId、Name、EveryKm?、EveryMonths?、LastKm、LastDate
+- 先到為準；進度條＝已用比例（里程、時間取高者）；剩 10% 里程或 14 天標「快到了」，超過標「已過期」（`serviceItemStatus`）
+- 依車種的建議清單（`SERVICE_PRESETS`：汽油／油電、電動、機車；機油、輪胎、煞車油、電瓶、冷氣濾網、雨刷…），新增車輛時勾選
+- 補登保養（`mutations.logService`）：只要日期（今天／昨天／上週／選日期，不可晚於今天）與項目（快到期的預先勾選，可加其他）；勾選的項目各自重新起算；里程、金額選填——沒填里程用目前里程起算，沒填金額只留紀錄不記帳（之後在紀錄補上金額才記入家計簿）
+**VehicleBooking**（共用車調配）：VehicleId、MemberId、Kind（Use 用車 / Block 保養停用）、Start、End（台灣時間 YYYY-MM-DDTHH:mm）、Cancelled、ReturnedAt?
+- 預約只要時間：車輛＋起訖時間（時長快捷 1 小時／3 小時／半天＝4 小時／整天＝到當天 24:00）；預約人自動是自己；不問用途
+- 狀態依時間自動判斷：已預約／使用中／已結束／取消（`bookingState`），不需要取車還車；「已還車」選填，有填還車里程才更新車輛里程（沿用里程驗證）
+- 重疊即時提示並建議下一個可用時段；不能和保養停用時段重疊；同一人同時段只能預約一台（`checkBooking`、`nextAvailable`）
+- 隱私：共用資料只有「誰、哪個時段」；備註存在 **BookingNote**（OwnerUserId、Sealed：個人金鑰加密），只有預約人看得到
+- 週曆（成員代表色 member1–3、格子只顯示名字）；總覽「現在誰在用」只顯示名字；超過結束時間沒按「已還車」且下一筆 3 小時內接續時，只通知下一位預約者（`overdueForNext`）
+**VehicleRecord**：VehicleId、Type（Fuel / Charge / Service / Repair / Tax / Insurance / Parking）、Date、Odometer?、Amount、Liters?、FullTank、Note、LedgerEntryId?、ServiceItemIds?、PolicyId?
 - 加油、充電、保養、維修必填里程；里程大於目前值時自動更新車輛里程
 - 油耗只用「加滿到加滿」區間計算：km ÷ 公升；低於平均 90% 標紅
-- IsRegularService＝true 時重設 LastServiceKm／Date
-- 每筆紀錄同步寫入家計簿「交通」支出；刪除時一併刪除
+- 每筆有金額的紀錄同步寫入家計簿「交通」支出；刪除時一併刪除
 - 里程更新驗證：不可小於目前值；單次增加 > 5,000 km 需確認
 - 統計：每公里成本＝期間總花費 ÷ 行駛里程（含能源、保養維修、稅費保險停車）；月均里程不含未滿月
-- 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（汽油車）、強制險到期、驗車
+- 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（非電動車）、驗車
+- 總覽「接下來」（`upcomingFor`）：保單到期、保養項目、驗車、牌照稅、燃料費、保固，依日期排序（只有里程的項目依月均里程推估日期）；快捷：快速里程、補登保養、加油、預約用車；到期都進通知中心與到期總覽（/due「車輛」）
+- 快速里程（`completeOdometer`）：數字鍵盤、帶入上次里程、+10／+50／+100／+500；可只打後幾碼（上次 48,210，打 500 → 48,500；打 100 → 49,100，比上次小時往上進一位）；入口：總覽快捷、車輛標籤長按、助手「家用車 48500」（開快速里程確認後才寫入）、桌面小工具「記里程」
+- 模組關聯：保單、保養、驗車、稅費可左滑「轉成待辦」（SourceRef＝vehicle），完成待辦時可順便記支出；家庭計劃行程可「預約用車」
+- 舊資料移轉（`legacyVehicleDrafts`、`mutations.migrateVehicles`，開 App 自動執行）：InsuranceExpiry → 一張強制險保單（起日＝到期日往前一年）；ServiceEveryKm/Months＋LastServiceKm/Date →「定期保養」項目；id 固定（多台裝置同時移轉也只有一筆），舊欄位保留
 
 ## 8. AI 助手
 **引擎（決策 2026-11-16：本機優先，可自選線上模型；取代 2026-11-13「不接雲端」）**

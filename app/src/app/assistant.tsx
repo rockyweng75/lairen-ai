@@ -12,6 +12,8 @@ import { onSharedIn, setReceiptDraft, setScanCodes, takeSharedIn } from '../data
 import { analyzePhoto } from '../data/photoPipeline';
 import { makePhotoCache } from '../data/photoCache';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
+import { isModuleOn } from '../data/modules';
+import { parseOdometerCommand, vehicles } from '../data/vehicle';
 import { callOnline, DEFAULT_ONLINE, loadOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
 import { pickPhoto } from '../data/pickPhoto';
 import { OnlineModelSettings } from '../features/OnlineModelSettings';
@@ -79,6 +81,13 @@ export default function Assistant() {
     setBusy(true);
     append({ role: 'user', text: q });
     const today = todayTaipei();
+    // 車輛快速里程（「家用車 48500」）：開快速里程面板讓使用者確認後才寫入
+    const odo = isModuleOn(sync, 'vehicle') ? parseOdometerCommand(q, vehicles(sync)) : null;
+    if (odo) {
+      append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` } });
+      setBusy(false);
+      return;
+    }
     const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel);
     const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined });
     append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply });

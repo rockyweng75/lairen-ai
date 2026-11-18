@@ -1,12 +1,12 @@
 import {
-  addDays, budgetState, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, fixedReminders, formatNtd, formatQuantity, ledgerCategory, nextService, NOTIFY_CATEGORIES,
+  addDays, budgetState, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
   visibleNotifications, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
 import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from './ledger';
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from './inventory';
 import { todoViews } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
-import { vehicles } from './vehicle';
+import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
 
 /** 家庭規則（管理者設定，未設定用預設） */
@@ -38,7 +38,7 @@ const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)
 const when = (d: number) => (d < 0 ? `已過期 ${-d} 天` : d === 0 ? '今天到期' : `${d} 天後到期`);
 
 /** 由目前資料推導所有通知（還沒套用對象與個人狀態） */
-export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string): NotifyCandidate[] {
+export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei()): NotifyCandidate[] {
   const out: NotifyCandidate[] = [];
   const items = itemViews(s);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -106,17 +106,30 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     out.push({ key: `budget:${month}:${cat}:${st}`, category: 'Budget', title: st === 'over' ? `${name}超出預算` : `${name}已用 ${Math.round(((spent[cat] ?? 0) / amount) * 100)}%`, body: `${formatNtd(spent[cat] ?? 0)} / ${formatNtd(amount)}${st === 'over' ? `・超出 ${formatNtd((spent[cat] ?? 0) - amount)}` : ''}`, action: 'openBudget', actionLabel: '查看預算', date: today, owners: [], ref: { category: cat } });
   }
 
-  // 車輛：保養（快到或到期）、稅費、保險、驗車
+  // 車輛（#38）：保單到期、保養項目、驗車、牌照稅、燃料費、保固（同總覽「接下來」）
   const vLead = rules.Vehicle.leadDays ?? 30;
   for (const v of vehicles(s)) {
-    const sv = nextService(v, today);
-    if (sv && sv.status !== 'ok') {
-      out.push({ key: `veh:${v.id}:service:${v.lastServiceKm ?? 0}:${v.lastServiceDate ?? ''}`, category: 'Vehicle', title: `${v.name}${sv.status === 'over' ? '保養已到期' : '快要保養'}`, body: [sv.kmLeft != null ? (sv.kmLeft >= 0 ? `還有 ${sv.kmLeft.toLocaleString('en-US')} km` : `超過 ${(-sv.kmLeft).toLocaleString('en-US')} km`) : null, sv.dueDate ? `或 ${sv.dueDate.replace(/-/g, '/')}` : null].filter(Boolean).join(' '), action: 'openVehicle', actionLabel: '記錄保養', date: today, owners: [], ref: { vehicleId: v.id } });
+    const policies = policiesOf(s, v.id);
+    for (const u of upcomingFor(v, policies, serviceItemsOf(s, v.id), today, kmPerDay(s, v, today))) {
+      const policy = u.kind === 'policy' ? policies.find((p) => p.id === u.refId) : undefined;
+      // 保單用自己的提醒天數；保養與保固依「快到了」規則；其他依家庭設定的提前天數
+      const lead = policy ? Math.max(0, ...policy.remindDays) : u.kind === 'service' || u.kind === 'warranty' ? null : vLead;
+      if (lead == null ? u.status === 'ok' : u.daysLeft == null || u.daysLeft > lead) continue;
+      const when = [u.daysLeft != null ? (u.daysLeft < 0 ? `已過 ${-u.daysLeft} 天` : u.daysLeft === 0 ? '今天' : `${u.daysLeft} 天後`) : null, u.kmLeft != null ? (u.kmLeft >= 0 ? `還有 ${u.kmLeft.toLocaleString('en-US')} km` : `超過 ${(-u.kmLeft).toLocaleString('en-US')} km`) : null].filter(Boolean).join('・');
+      const item = u.kind === 'service' ? serviceItemsOf(s, v.id).find((x) => x.id === u.refId) : undefined;
+      out.push({
+        key: `veh:${v.id}:${u.key}:${item ? `${item.lastKm ?? 0}:${item.lastDate ?? ''}` : u.date ?? ''}`, category: 'Vehicle',
+        title: `${v.name}：${u.label}${u.kind === 'service' ? (u.status === 'over' ? '已過期' : '快到了') : ''}`,
+        body: `${u.window ? `繳納期間 ${u.window}・` : ''}${when}`,
+        action: 'openVehicle', actionLabel: u.kind === 'service' ? '補登保養' : u.kind === 'policy' ? '續保' : '查看', date: lead == null || !u.date ? today : addDays(u.date, -lead), owners: [], ref: { vehicleId: v.id },
+      });
     }
-    for (const r of fixedReminders(v, today)) {
-      if (r.daysLeft > vLead) continue;
-      out.push({ key: `veh:${v.id}:${r.key}:${r.date}`, category: 'Vehicle', title: `${v.name}：${r.label}`, body: `${r.window ? `繳納期間 ${r.window}・` : ''}${r.daysLeft < 0 ? `已過 ${-r.daysLeft} 天` : r.daysLeft === 0 ? '今天' : `${r.daysLeft} 天後`}`, action: 'openVehicle', actionLabel: '記錄繳費', date: addDays(r.date, -vLead), owners: [], ref: { vehicleId: v.id } });
-    }
+  }
+  // 共用車：超過結束時間未還車，提醒下一位預約者
+  const names = new Map(liveRows<{ id: string; displayName: string }>(s, 'member').map((m) => [m.id, m.displayName]));
+  const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
+  for (const { overdue, next } of overdueForNext(allBookings(s), now)) {
+    out.push({ key: `veh:overdue:${overdue.id}`, category: 'Vehicle', title: `${cars.get(overdue.vehicleId) ?? '車'}可能還沒還`, body: `${names.get(overdue.memberId) ?? '家人'}的預約 ${overdue.end.slice(11, 16)} 已結束，還沒按「已還車」；你的預約 ${next.start.slice(11, 16)} 開始`, action: 'openVehicle', actionLabel: '查看調配', date: today, owners: [next.memberId], ref: { vehicleId: overdue.vehicleId } });
   }
   return out;
 }
@@ -126,6 +139,8 @@ export function myNotifications(s: SyncState, me: { id: string; role: Role }, to
   const rules = rulesOf(s);
   const enabled = new Set(liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key));
   // 停用的模組不通知（車輛有資料但模組沒開時也不打擾）
-  return visibleNotifications(candidates(s, rules, today), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module));
+  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso))), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
+    // 未還車只通知下一位預約者（不受「誰收到」設定影響）
+    .filter((n) => !n.key.startsWith('veh:overdue:') || n.owners.includes(me.id));
 }
 

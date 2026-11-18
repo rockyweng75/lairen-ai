@@ -7,7 +7,8 @@ import type { PurchaseSource } from './purchases';
 import type { InvoiceParsed, PlanEventLike, Remind, ShoppingScope, SourceRef, TripRemind } from '@home/shared';
 import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
-import type { VehicleRecordRow, VehicleRow } from './vehicle';
+import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
+import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
 import type { DeviceClaim, PersonalKeyGrant } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
@@ -716,10 +717,22 @@ export const mutations = {
   },
 
   // ── 車輛 ──
-  saveVehicle(existing: VehicleRow | null, fields: { name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; serviceEveryKm: number | null; serviceEveryMonths: number | null; lastServiceKm: number | null; lastServiceDate: string | null; insuranceExpiry: string | null; inspectionDue: string | null }, today: string): Mutation | string {
+  saveVehicle(
+    existing: VehicleRow | null,
+    fields: {
+      name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; shared?: boolean;
+      warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue: string | null;
+      /** 舊欄位（#38 前）；新車不再使用，改用保養項目與保單 */
+      serviceEveryKm?: number | null; serviceEveryMonths?: number | null; lastServiceKm?: number | null; lastServiceDate?: string | null; insuranceExpiry?: string | null;
+    },
+    today: string,
+    /** 新車：依車種建議清單勾選的保養項目 */
+    presets: Array<{ name: string; everyKm: number | null; everyMonths: number | null }> = [],
+  ): Mutation | string {
     if (!fields.name.trim()) return '請輸入車輛名稱';
     if (!(fields.odometer >= 0)) return '請輸入里程';
-    const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase() };
+    for (const k of ['warrantyKm', 'extWarrantyKm'] as const) if (fields[k] != null && !(fields[k]! > 0)) return '保固里程需大於 0';
+    const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
     if (existing) {
       const { odometer, ...rest } = f;
       // 里程只能透過更新里程或紀錄往上調整
@@ -727,13 +740,35 @@ export const mutations = {
       return { label: '更新車輛', ops };
     }
     const id = uuid();
-    return { label: `新增「${f.name}」`, ops: [create('vehicle', id, { ...f, odometerAt: today, lastServiceKm: f.lastServiceKm ?? f.odometer, lastServiceDate: f.lastServiceDate ?? today })], ids: { id } };
+    const ops: OpDraft[] = [create('vehicle', id, { ...f, odometerAt: today, schema: VEHICLE_SCHEMA, serviceEveryKm: null, serviceEveryMonths: null, lastServiceKm: null, lastServiceDate: null, insuranceExpiry: null })];
+    for (const p of presets) ops.push(create('serviceItem', uuid(), { vehicleId: id, name: p.name, everyKm: p.everyKm, everyMonths: p.everyMonths, lastKm: f.odometer, lastDate: today }));
+    return { label: `新增「${f.name}」`, ops, ids: { id } };
   },
   deleteVehicle(id: string): Mutation {
     return { label: '刪除車輛', ops: [del('vehicle', id)] };
   },
   restoreVehicle(id: string): Mutation {
     return { label: '復原車輛', ops: [restore('vehicle', id)] };
+  },
+  /**
+   * 舊資料移轉（#38）：強制險到期 → 強制險保單；保養週期 → 「定期保養」項目。
+   * id 固定（兩台裝置同時移轉也只會有一筆）；舊欄位保留不刪，車輛標記 schema 2。
+   */
+  migrateVehicles(s: SyncState): Mutation | null {
+    const ops: OpDraft[] = [];
+    for (const v of vehiclesToMigrate(s)) {
+      const { policy, item } = legacyVehicleDrafts(v);
+      if (policy && !getRow(s, 'vehiclePolicy', policy.id)) {
+        const { id, ...rest } = policy;
+        ops.push(create('vehiclePolicy', id, { ...rest, recordId: null, migratedFrom: 'insuranceExpiry' }));
+      }
+      if (item && !getRow(s, 'serviceItem', item.id)) {
+        const { id, ...rest } = item;
+        ops.push(create('serviceItem', id, { ...rest, migratedFrom: 'serviceEvery' }));
+      }
+      ops.push(patch('vehicle', v.id, { schema: VEHICLE_SCHEMA }));
+    }
+    return ops.length ? { label: '車輛資料移轉', ops } : null;
   },
   /** 更新里程：不可倒退；超過 5,000 km 需由畫面先確認（confirmed） */
   updateOdometer(v: VehicleRow, km: number, date: string, confirmed = false): Mutation | string {
@@ -746,7 +781,7 @@ export const mutations = {
    * 新增紀錄：同步寫入家計簿「交通」支出；里程大於目前值時更新車輛里程；
    * 定期保養重設下次保養基準。全部同一個 operationId。
    */
-  addRecord(v: VehicleRow, fields: { type: RecordType; date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; paymentMethod?: string }, memberId: string | null): Mutation | string {
+  addRecord(v: VehicleRow, fields: { type: RecordType; date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; paymentMethod?: string; policyId?: string | null }, memberId: string | null): Mutation | string {
     const f = { ...fields, odometer: NEEDS_ODOMETER.includes(fields.type) || fields.odometer ? fields.odometer : null, liters: fields.type === 'Fuel' || fields.type === 'Charge' ? fields.liters : null, isRegularService: fields.type === 'Service' && fields.isRegularService };
     const err = validateRecord(f);
     if (err) return err;
@@ -755,24 +790,26 @@ export const mutations = {
     const note = `${v.name} ${RECORD_LABEL[f.type]}${f.note.trim() ? `・${f.note.trim()}` : ''}`;
     const { paymentMethod, ...rec } = f;
     const ops: OpDraft[] = [
-      create('vehicleRecord', id, { ...rec, note: f.note.trim(), vehicleId: v.id, ledgerEntryId: entryId, operationId: id, userId: memberId }),
+      create('vehicleRecord', id, { ...rec, policyId: f.policyId ?? null, note: f.note.trim(), vehicleId: v.id, ledgerEntryId: entryId, operationId: id, userId: memberId }),
       entryOp(entryId, { type: 'Expense', amount: f.amount, date: f.date, category: 'transport', paymentMethod: paymentMethod ?? 'Cash', note, source: 'Vehicle', sourceRefId: id }, null, undefined, id),
     ];
     const vp: Record<string, unknown> = {};
     if (f.odometer != null && f.odometer > v.odometer) Object.assign(vp, { odometer: f.odometer, odometerAt: f.date });
     if (f.isRegularService && f.odometer != null) Object.assign(vp, { lastServiceKm: f.odometer, lastServiceDate: f.date });
-    if (f.type === 'Insurance' && v.insuranceExpiry && f.date >= addDaysIso(v.insuranceExpiry, -60)) Object.assign(vp, { insuranceExpiry: `${Number(v.insuranceExpiry.slice(0, 4)) + 1}${v.insuranceExpiry.slice(4)}` });
     if (Object.keys(vp).length) ops.push(patch('vehicle', v.id, vp));
     return { label: `記錄${RECORD_LABEL[f.type]}`, ops, ids: { id, entryId } };
   },
-  /** 修改紀錄（金額、日期、備註同步更新家計簿） */
+  /** 修改紀錄（金額、日期、備註同步更新家計簿）；補登保養時沒填金額的，補上金額才記帳 */
   updateRecord(v: VehicleRow, r: VehicleRecordRow, fields: { date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean }): Mutation | string {
     const err = validateRecord({ type: r.type, ...fields });
     if (err) return err;
-    const ops: OpDraft[] = [
-      patch('vehicleRecord', r.id, { ...fields, note: fields.note.trim(), isRegularService: r.type === 'Service' && fields.isRegularService }),
-      patch('ledgerEntry', r.ledgerEntryId, { amount: fields.amount, date: fields.date, note: `${v.name} ${RECORD_LABEL[r.type]}${fields.note.trim() ? `・${fields.note.trim()}` : ''}` }),
-    ];
+    const note = `${v.name} ${RECORD_LABEL[r.type]}${fields.note.trim() ? `・${fields.note.trim()}` : ''}`;
+    const ops: OpDraft[] = [patch('vehicleRecord', r.id, { ...fields, note: fields.note.trim(), isRegularService: r.type === 'Service' && fields.isRegularService })];
+    if (r.ledgerEntryId) ops.push(patch('ledgerEntry', r.ledgerEntryId, { amount: fields.amount, date: fields.date, note }));
+    else {
+      const entryId = uuid();
+      ops.push(entryOp(entryId, { type: 'Expense', amount: fields.amount, date: fields.date, category: 'transport', paymentMethod: 'Cash', note, source: 'Vehicle', sourceRefId: r.id }, null, undefined, r.operationId), patch('vehicleRecord', r.id, { ledgerEntryId: entryId }));
+    }
     const vp: Record<string, unknown> = {};
     if (fields.odometer != null && fields.odometer > v.odometer) Object.assign(vp, { odometer: fields.odometer, odometerAt: fields.date });
     if (r.type === 'Service' && fields.isRegularService && fields.odometer != null && fields.odometer >= (v.lastServiceKm ?? 0)) Object.assign(vp, { lastServiceKm: fields.odometer, lastServiceDate: fields.date });
@@ -781,10 +818,193 @@ export const mutations = {
   },
   /** 刪除紀錄：家計簿那筆一併刪除 */
   deleteRecord(r: VehicleRecordRow): Mutation {
-    return { label: `刪除${RECORD_LABEL[r.type]}紀錄`, ops: [del('vehicleRecord', r.id), del('ledgerEntry', r.ledgerEntryId)] };
+    return { label: `刪除${RECORD_LABEL[r.type]}紀錄`, ops: [del('vehicleRecord', r.id), ...(r.ledgerEntryId ? [del('ledgerEntry', r.ledgerEntryId)] : [])] };
   },
   restoreRecord(r: VehicleRecordRow): Mutation {
-    return { label: '復原紀錄', ops: [restore('vehicleRecord', r.id), restore('ledgerEntry', r.ledgerEntryId)] };
+    return { label: '復原紀錄', ops: [restore('vehicleRecord', r.id), ...(r.ledgerEntryId ? [restore('ledgerEntry', r.ledgerEntryId)] : [])] };
+  },
+
+  // ── 車輛：保險保單（#38）──
+  /**
+   * 新增／編輯保單。保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算），
+   * 修改保費時同步更新；保費留空不記帳。
+   */
+  savePolicy(s: SyncState, existing: PolicyRow | null, v: VehicleRow, fields: Omit<PolicyLike, 'id' | 'vehicleId' | 'renewedBy'> & { photo?: string | null }, memberId: string | null): (Mutation & { policyId: string }) | string {
+    const err = validatePolicy(fields);
+    if (err) return err;
+    const f = { ...fields, insurer: fields.insurer.trim(), policyNo: fields.policyNo.trim(), coverage: fields.coverage.trim(), agentName: fields.agentName.trim(), agentPhone: fields.agentPhone.trim(), remindDays: [...new Set(fields.remindDays)].sort((a, b) => b - a) };
+    const id = existing?.id ?? uuid();
+    const ops: OpDraft[] = [];
+    const label = `${POLICY_KIND_LABEL[f.kind]}保費${f.insurer ? `・${f.insurer}` : ''}`;
+    const rec = existing?.recordId ? getRow<VehicleRecordRow>(s, 'vehicleRecord', existing.recordId) : undefined;
+    let recordId = existing?.recordId ?? null;
+    if (f.premium && f.premium > 0) {
+      if (rec && !rec.isDeleted) {
+        const m = mutations.updateRecord(v, rec, { date: f.startDate, odometer: rec.odometer, amount: f.premium, liters: null, fullTank: false, note: label, isRegularService: false });
+        if (typeof m === 'string') return m;
+        ops.push(...m.ops);
+      } else {
+        const m = mutations.addRecord(v, { type: 'Insurance', date: f.startDate, odometer: null, amount: f.premium, liters: null, fullTank: false, note: label, isRegularService: false, policyId: id }, memberId);
+        if (typeof m === 'string') return m;
+        ops.push(...m.ops);
+        recordId = m.ids!.id;
+      }
+    } else if (rec && !rec.isDeleted) {
+      ops.push(...mutations.deleteRecord(rec).ops);
+      recordId = null;
+    }
+    ops.unshift(existing ? patch('vehiclePolicy', id, { ...f, recordId }) : create('vehiclePolicy', id, { ...f, vehicleId: v.id, recordId, renewedBy: null }));
+    return { label: existing ? '更新保單' : `新增${POLICY_KIND_LABEL[f.kind]}`, ops, policyId: id };
+  },
+  /** 續保：沿用目前保單建立下一期（起訖日順延，其餘帶入可改）；舊保單標記已續保 */
+  renewPolicy(s: SyncState, p: PolicyRow, v: VehicleRow, fields: Omit<PolicyLike, 'id' | 'vehicleId' | 'renewedBy'>, memberId: string | null): (Mutation & { policyId: string }) | string {
+    const m = mutations.savePolicy(s, null, v, fields, memberId);
+    if (typeof m === 'string') return m;
+    return { ...m, label: `續保${POLICY_KIND_LABEL[p.kind]}`, ops: [...m.ops, patch('vehiclePolicy', p.id, { renewedBy: m.policyId })] };
+  },
+  /** 刪除保單：保費紀錄與家計簿一併刪除；續保來的保單刪除時，舊保單恢復為目前有效 */
+  deletePolicy(s: SyncState, p: PolicyRow): Mutation {
+    const ops: OpDraft[] = [del('vehiclePolicy', p.id)];
+    const rec = p.recordId ? getRow<VehicleRecordRow>(s, 'vehicleRecord', p.recordId) : undefined;
+    if (rec && !rec.isDeleted) ops.push(...mutations.deleteRecord(rec).ops);
+    for (const old of liveRows<PolicyRow>(s, 'vehiclePolicy')) if (old.renewedBy === p.id) ops.push(patch('vehiclePolicy', old.id, { renewedBy: null }));
+    return { label: '刪除保單', ops };
+  },
+  restorePolicy(s: SyncState, p: PolicyRow, previous: string[]): Mutation {
+    const ops: OpDraft[] = [restore('vehiclePolicy', p.id)];
+    const rec = p.recordId ? getRow<VehicleRecordRow>(s, 'vehicleRecord', p.recordId) : undefined;
+    if (rec) ops.push(...mutations.restoreRecord(rec).ops);
+    for (const id of previous) ops.push(patch('vehiclePolicy', id, { renewedBy: p.id }));
+    return { label: '復原保單', ops };
+  },
+  saveClaim(existing: ClaimRow | null, policyId: string, fields: { date: string; reason: string; amount: number | null; status: ClaimStatus }): Mutation | string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.date)) return '請輸入日期';
+    if (!fields.reason.trim()) return '請輸入事由';
+    if (fields.amount != null && !(fields.amount >= 0)) return '金額格式不正確';
+    const f = { ...fields, reason: fields.reason.trim() };
+    if (existing) return { label: '更新理賠紀錄', ops: [patch('vehicleClaim', existing.id, f)] };
+    const id = uuid();
+    return { label: '新增理賠紀錄', ops: [create('vehicleClaim', id, { ...f, policyId })], ids: { id } };
+  },
+  deleteClaim(id: string): Mutation {
+    return { label: '刪除理賠紀錄', ops: [del('vehicleClaim', id)] };
+  },
+  restoreClaim(id: string): Mutation {
+    return { label: '復原理賠紀錄', ops: [restore('vehicleClaim', id)] };
+  },
+
+  // ── 車輛：保養項目（#38）──
+  saveServiceItem(existing: ServiceItemRow | null, v: VehicleRow, fields: { name: string; everyKm: number | null; everyMonths: number | null; lastKm: number | null; lastDate: string | null }): Mutation | string {
+    if (!fields.name.trim()) return '請輸入項目名稱';
+    if (!fields.everyKm && !fields.everyMonths) return '請填每幾 km 或每幾個月';
+    if ((fields.everyKm != null && !(fields.everyKm > 0)) || (fields.everyMonths != null && !(fields.everyMonths > 0))) return '週期需大於 0';
+    const f = { ...fields, name: fields.name.trim() };
+    if (existing) return { label: '更新保養項目', ops: [patch('serviceItem', existing.id, f)] };
+    const id = uuid();
+    return { label: `新增保養項目「${f.name}」`, ops: [create('serviceItem', id, { ...f, vehicleId: v.id, lastKm: f.lastKm ?? v.odometer, lastDate: f.lastDate ?? null })], ids: { id } };
+  },
+  deleteServiceItem(id: string): Mutation {
+    return { label: '刪除保養項目', ops: [del('serviceItem', id)] };
+  },
+  restoreServiceItem(id: string): Mutation {
+    return { label: '復原保養項目', ops: [restore('serviceItem', id)] };
+  },
+  /**
+   * 補登保養：只要日期與項目；勾選的項目各自重新起算。
+   * 里程、金額選填：沒填里程用目前里程起算；沒填金額只留紀錄不記帳（之後補上金額才記入家計簿）。
+   */
+  logService(s: SyncState, v: VehicleRow, input: { date: string; itemIds: string[]; odometer: number | null; amount: number | null; note: string }, memberId: string | null, today: string): (Mutation & { recordId: string }) | string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return '請選擇日期';
+    if (input.date > today) return '日期不能晚於今天';
+    const items = input.itemIds.map((id) => getRow<ServiceItemRow>(s, 'serviceItem', id)).filter((x): x is ServiceItemRow => !!x && !x.isDeleted && x.vehicleId === v.id);
+    if (!items.length) return '請勾選做了哪些項目';
+    if (input.amount != null && !(input.amount > 0)) return '金額需大於 0';
+    if (input.odometer != null && !(input.odometer > 0)) return '里程格式不正確';
+    const km = input.odometer ?? v.odometer;
+    const names = items.map((i) => i.name).join('、');
+    const note = input.note.trim() || names;
+    let ops: OpDraft[];
+    let recordId: string;
+    if (input.amount) {
+      const m = mutations.addRecord(v, { type: 'Service', date: input.date, odometer: km, amount: input.amount, liters: null, fullTank: false, note, isRegularService: false }, memberId);
+      if (typeof m === 'string') return m;
+      recordId = m.ids!.id;
+      ops = m.ops;
+      ops[0] = { ...ops[0], fields: { ...ops[0].fields, serviceItemIds: items.map((i) => i.id) } };
+    } else {
+      recordId = uuid();
+      ops = [create('vehicleRecord', recordId, { type: 'Service', date: input.date, odometer: km, amount: 0, liters: null, fullTank: false, note, isRegularService: false, vehicleId: v.id, ledgerEntryId: null, operationId: recordId, userId: memberId, serviceItemIds: items.map((i) => i.id) })];
+      if (input.odometer != null && input.odometer > v.odometer) ops.push(patch('vehicle', v.id, { odometer: input.odometer, odometerAt: input.date }));
+    }
+    for (const it of items) ops.push(patch('serviceItem', it.id, { lastKm: km, lastDate: input.date, lastRecordId: recordId }));
+    return { label: `補登保養：${names}`, ops, recordId };
+  },
+  /** 復原補登保養：刪除這次建立的紀錄（與家計簿），項目回到原本的上次里程與日期 */
+  undoLogService(done: Mutation, before: Array<Pick<ServiceItemRow, 'id' | 'lastKm' | 'lastDate'>>, odometerBefore: { vehicleId: string; odometer: number; odometerAt: string } | null): Mutation {
+    const ops: OpDraft[] = done.ops.filter((o) => o.kind === 'create').map((o) => del(o.entity, o.entityId));
+    for (const b of before) ops.push(patch('serviceItem', b.id, { lastKm: b.lastKm, lastDate: b.lastDate }));
+    if (odometerBefore) ops.push(patch('vehicle', odometerBefore.vehicleId, { odometer: odometerBefore.odometer, odometerAt: odometerBefore.odometerAt }));
+    return { label: '復原補登保養', ops };
+  },
+
+  // ── 車輛：共用車調配（#38）──
+  /**
+   * 預約用車（只要時間）：預約人自動是自己；共用資料只有「誰、哪個時段」。
+   * 備註選填，用個人金鑰加密另存（bookingNote），家人看不到。
+   */
+  saveBooking(s: SyncState, existing: BookingRow | null, input: { vehicleId: string; kind: BookingKind; start: string; end: string; note?: string }, memberId: string, names: { member: (id: string) => string; vehicle: (id: string) => string }, sealNote?: (note: string) => string): Mutation | string {
+    const v = getRow<VehicleRow>(s, 'vehicle', input.vehicleId);
+    if (!v || v.isDeleted) return '找不到這台車';
+    if (input.kind === 'Use' && !v.shared) return '只有共用車可以預約';
+    const draft = { id: existing?.id, vehicleId: input.vehicleId, memberId: existing?.memberId ?? memberId, kind: input.kind, start: input.start, end: input.end };
+    const r = checkBooking(allBookings(s), draft, names.member, names.vehicle);
+    if (r) return r.suggestion ? `${r.error}；下一個可用：${formatSlot(r.suggestion)}` : r.error;
+    const id = existing?.id ?? uuid();
+    const ops: OpDraft[] = [existing ? patch('vehicleBooking', id, { start: input.start, end: input.end }) : create('vehicleBooking', id, { vehicleId: input.vehicleId, memberId, kind: input.kind, start: input.start, end: input.end, cancelled: false, returnedAt: null })];
+    const note = input.note?.trim() ?? '';
+    const noteRow = getRow<BookingNoteRow>(s, 'bookingNote', id);
+    if (note) {
+      if (!sealNote) return '無法加密備註';
+      ops.push(noteRow ? patch('bookingNote', id, { sealed: sealNote(note) }) : create('bookingNote', id, { ownerUserId: memberId, sealed: sealNote(note) }));
+      if (noteRow?.isDeleted) ops.push(restore('bookingNote', id));
+    } else if (noteRow && !noteRow.isDeleted) ops.push(del('bookingNote', id));
+    return { label: input.kind === 'Block' ? '設定保養停用' : existing ? '更新預約' : '預約用車', ops, ids: { id } };
+  },
+  /** 取消預約（狀態變「取消」，可復原） */
+  cancelBooking(id: string, cancelled = true): Mutation {
+    return { label: cancelled ? '取消預約' : '復原預約', ops: [patch('vehicleBooking', id, { cancelled })] };
+  },
+  /** 已還車（選填）：有填還車里程才更新車輛里程，沿用里程驗證規則 */
+  returnVehicle(s: SyncState, b: BookingRow, km: number | null, now: string, confirmed = false): Mutation | string {
+    const ops: OpDraft[] = [patch('vehicleBooking', b.id, { returnedAt: now < b.end ? now : b.end })];
+    if (km != null) {
+      const v = getRow<VehicleRow>(s, 'vehicle', b.vehicleId);
+      if (!v) return '找不到這台車';
+      const m = mutations.updateOdometer(v, km, now.slice(0, 10), confirmed);
+      if (typeof m === 'string') return m;
+      ops.push(...m.ops);
+    }
+    return { label: '已還車', ops };
+  },
+  /**
+   * 車輛到期項目轉成待辦（驗車、保養、續保…）；完成待辦時可順便記支出（completeVehicleTodo）。
+   */
+  vehicleTodo(s: SyncState, v: VehicleRow, u: { key: string; label: string; date: string | null }, today: string): Mutation | string {
+    const date = !u.date || u.date < today ? today : u.date;
+    return mutations.linkTodo(s, { title: `${v.name}${u.label}`, date, source: { module: 'vehicle', kind: 'vehicle', id: `${v.id}:${u.key}`, label: `${v.name}・${u.label}` }, assignee: null, remind: 'Day1' });
+  },
+  /** 完成車輛待辦並記支出（金額選填）：記成對應類型的車輛紀錄，一併記入家計簿 */
+  completeVehicleTodo(s: SyncState, e: PlanEventLike, occurrence: string, input: { amount: number | null; type: RecordType; date: string }, memberId: string | null): Mutation | string {
+    const ops: OpDraft[] = [...mutations.completeTodo(e.id, occurrence, memberId).ops];
+    if (input.amount) {
+      const vid = e.source?.id?.split(':')[0];
+      const v = vid ? getRow<VehicleRow>(s, 'vehicle', vid) : undefined;
+      if (!v || v.isDeleted) return '找不到這台車';
+      const m = mutations.addRecord(v, { type: input.type, date: input.date, odometer: NEEDS_ODOMETER.includes(input.type) ? v.odometer : null, amount: input.amount, liters: null, fullTank: false, note: e.title.replace(v.name, ''), isRegularService: false }, memberId);
+      if (typeof m === 'string') return m;
+      ops.push(...m.ops);
+    }
+    return { label: '完成待辦', ops };
   },
 
   // ── 通知 ──

@@ -48,7 +48,7 @@ export function TodayWidget({ data, p }: { data: WidgetData; p: WidgetPalette })
     { label: '掃描', to: WIDGET_LINKS.scan },
     { label: '拍照問助手', to: WIDGET_LINKS.askPhoto },
     { label: '用完了', to: WIDGET_LINKS.usedUp },
-    { label: '記一筆', to: WIDGET_LINKS.record },
+    data.hasVehicle ? { label: '記里程', to: WIDGET_LINKS.odometer } : { label: '記一筆', to: WIDGET_LINKS.record },
   ];
   return (
     <Root p={p} label="居家倉管今日摘要">

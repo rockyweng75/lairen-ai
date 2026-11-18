@@ -10,12 +10,14 @@ import { itemViews, type ScheduleRow } from '../data/inventory';
 import { getRow } from '../data/sync';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
+import { isModuleOn } from '../data/modules';
+import { vehicleById } from '../data/vehicle';
 import { useTheme } from '../theme';
 
 type Filter = 'all' | DueKind;
-const KIND_ICON: Record<DueKind, IconName> = { expiry: 'expiry', maintenance: 'service', warranty: 'warranty' };
+const KIND_ICON: Record<DueKind, IconName> = { expiry: 'expiry', maintenance: 'service', warranty: 'warranty', vehicle: 'car' };
 
-/** 到期總覽：效期、保養、保固，依已過期／7 天內／30 天內分組 */
+/** 到期總覽：效期、保養、保固、車輛，依已過期／7 天內／30 天內分組 */
 export default function Due() {
   const t = useTheme();
   const router = useRouter();
@@ -23,14 +25,25 @@ export default function Due() {
   const { sync, mutate } = useSession();
   // 桌面小工具帶 ?filter=expiry／maintenance 進來
   const { filter: initial } = useLocalSearchParams<{ filter?: string }>();
-  const [filter, setFilter] = useState<Filter>(initial === 'expiry' || initial === 'maintenance' || initial === 'warranty' ? initial : 'all');
+  const [filter, setFilter] = useState<Filter>(initial === 'expiry' || initial === 'maintenance' || initial === 'warranty' || initial === 'vehicle' ? initial : 'all');
   const today = todayTaipei();
   const all = useMemo(() => dueViews(sync, today), [sync, today]);
   const count = (k: DueKind) => all.filter((d) => d.kind === k).length;
   const shown = all.filter((d) => filter === 'all' || d.kind === filter);
   const buckets = (['overdue', 'week', 'month'] as DueBucket[]).map((b) => ({ b, rows: shown.filter((d) => d.bucket === b) })).filter((g) => g.rows.length);
 
-  const open = (d: DueView) => router.push(d.assetId ? `/asset/${d.itemId}` : `/item/${d.itemId}`);
+  const open = (d: DueView) => router.push(d.vehicle ? (d.vehicle.upcoming.kind === 'policy' ? '/vehicle/insurance' : '/vehicle') : d.assetId ? `/asset/${d.itemId}` : `/item/${d.itemId}`);
+  const plansOn = isModuleOn(sync, 'plans');
+  /** 車輛到期項目轉成家庭計劃待辦（#37 模組關聯） */
+  const vehicleTodo = (d: DueView) => {
+    const v = d.vehicle ? vehicleById(sync, d.vehicle.id) : undefined;
+    if (!v || !d.vehicle) return;
+    const m = mutations.vehicleTodo(sync, v, d.vehicle.upcoming, today);
+    if (typeof m === 'string') return toast.show({ message: m });
+    mutate(m);
+    const id = m.ids!.id;
+    toast.show({ message: `已轉成待辦「${v.name}${d.vehicle.upcoming.label}」`, onUndo: async () => mutate(mutations.deletePlan(id)) });
+  };
   /** 效期批次：整批用完或丟棄（可復原） */
   const batchOut = (d: DueView, type: 'Use' | 'Discard') => {
     const item = itemViews(sync).find((i) => i.id === d.itemId);
@@ -61,7 +74,9 @@ export default function Due() {
       ? [{ label: '已用完', icon: 'done', onPress: () => batchOut(d, 'Use') }, { label: '丟棄', icon: 'delete', onPress: () => batchOut(d, 'Discard') }]
       : d.kind === 'maintenance'
         ? [{ label: '延後 7 天', icon: 'postpone', onPress: () => reschedule(d, 'postpone') }, { label: '略過這次', icon: 'repeat', color: t.c.warning, onPress: () => reschedule(d, 'skip') }]
-        : [{ label: '不再提醒', icon: 'bell', color: t.c.warning, onPress: () => muteWarranty(d) }];
+        : d.kind === 'vehicle'
+          ? plansOn ? [{ label: '轉成待辦', icon: 'todo', onPress: () => vehicleTodo(d) }] : [{ label: '查看', icon: 'open', onPress: () => open(d) }]
+          : [{ label: '不再提醒', icon: 'bell', color: t.c.warning, onPress: () => muteWarranty(d) }];
 
   const tone = (d: DueView) => (d.bucket === 'overdue' ? [t.c.dangerTint, t.c.danger] : d.bucket === 'week' ? [t.c.warningTint, t.c.warning] : d.kind === 'warranty' ? [t.c.infoTint, t.c.info] : [t.c.inventoryTint, t.c.inventory]);
 
@@ -77,6 +92,7 @@ export default function Due() {
             { value: 'expiry', label: `效期・${count('expiry')}` },
             { value: 'maintenance', label: `保養・${count('maintenance')}` },
             { value: 'warranty', label: `保固・${count('warranty')}` },
+            ...(count('vehicle') ? [{ value: 'vehicle' as const, label: `車輛・${count('vehicle')}` }] : []),
           ]}
           testID="due-filter"
         />
