@@ -1,11 +1,11 @@
-import { formatNtd, todayTaipei } from '@home/shared';
+import { filterByPeriod, formatNtd, groupByMonth, todayTaipei, type Period } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, Card, Chip, EmptyState, FormField, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../components';
+import { BackHeader, Badge, Card, Chip, DayHeader, EmptyState, FormField, MonthHeader, PeriodFilter, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../components';
 import { Icon, IconTile, type IconName } from '../components/Icon';
-import { activityViews, disposalStats, disposalViews, groupByDate, type ActivityType, type ActivityView, type DisposalView } from '../data/history';
+import { activityViews, disposalStats, disposalViews, type ActivityType, type ActivityView, type DisposalView } from '../data/history';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
@@ -28,6 +28,8 @@ export default function History() {
   const [type, setType] = useState<TypeFilter>('all');
   const [who, setWho] = useState<string | null>(null);
   const [kind, setKind] = useState<'all' | 'asset' | 'consumable'>('all');
+  const [actPeriod, setActPeriod] = useState<Period>({ kind: 'all' });
+  const [dispPeriod, setDispPeriod] = useState<Period>({ kind: 'all' });
   const today = todayTaipei();
   const members = useMemo(() => liveRows<{ id: string; displayName: string }>(sync, 'member'), [sync]);
   const name = useMemo(() => { const m = new Map(members.map((x) => [x.id, x.displayName])); return (id: string | null) => (id ? m.get(id) ?? null : null); }, [members]);
@@ -36,8 +38,8 @@ export default function History() {
   const stats = disposalStats(disposals, today);
 
   const term = q.trim().toLowerCase();
-  const shown = activity.filter((a) => (type === 'all' || a.type === type) && (!who || a.by === who) && (!term || a.name.toLowerCase().includes(term)));
-  const shownDisposals = disposals.filter((d) => kind === 'all' || d.kind === kind);
+  const shown = filterByPeriod(activity.filter((a) => (type === 'all' || a.type === type) && (!who || a.by === who) && (!term || a.name.toLowerCase().includes(term))), actPeriod, today, (a) => a.date);
+  const shownDisposals = filterByPeriod(disposals.filter((d) => kind === 'all' || d.kind === kind), dispPeriod, today, (d) => d.date);
   const open = (itemId: string, asset: boolean) => router.push(asset ? `/asset/${itemId}` : `/item/${itemId}`);
 
   const undo = (a: ActivityView) => {
@@ -80,7 +82,7 @@ export default function History() {
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{d.name}</Text>
           <Text style={[t.type.caption, { color: t.c.muted }]}>
-            {[`${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8))}`, d.detail, d.value != null ? `約 ${formatNtd(d.value)}` : null, d.byName].filter(Boolean).join('・')}
+            {[d.detail, d.value != null ? `約 ${formatNtd(d.value)}` : null, d.byName].filter(Boolean).join('・')}
           </Text>
           {d.replacedBy ? <Text style={[t.type.caption, { color: t.c.inventory }]}>換成「{d.replacedBy.name}」</Text> : null}
         </View>
@@ -89,7 +91,7 @@ export default function History() {
     </Pressable>
   );
 
-  const months = groupMonths(shownDisposals);
+  const months = groupByMonth(shownDisposals, today, (d) => d.date);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
@@ -105,14 +107,17 @@ export default function History() {
               {(Object.keys(TYPE_LABEL) as ActivityType[]).map((k) => <Chip key={k} role="radio" label={TYPE_LABEL[k]} selected={type === k} onPress={() => setType(type === k ? 'all' : k)} testID={`act-f-${k}`} />)}
               {members.length > 1 ? members.map((m) => <Chip key={m.id} role="radio" icon="user" label={m.displayName} selected={who === m.id} onPress={() => setWho(who === m.id ? null : m.id)} testID={`act-who-${m.displayName}`} />) : null}
             </ScrollView>
-            {!shown.length ? <EmptyState icon="history" text={activity.length ? '沒有符合的異動，換個篩選條件試試。' : '還沒有異動。入庫、用掉、丟棄、盤點都會記在這裡，全家共用。'} testID="history-empty" /> : null}
-            {groupByDate(shown.slice(0, 300), today).map((g) => (
-              <View key={g.date} style={{ gap: t.space[2] }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: t.space[1] }}>
-                  <Text style={[t.type.label, { color: t.c.ink2 }]}>{g.label}</Text>
-                  <Text style={[t.type.caption, { color: t.c.muted }]}>{g.rows.length} 筆</Text>
-                </View>
-                <SwipeGroup>{g.rows.map(activityRow)}</SwipeGroup>
+            <PeriodFilter value={actPeriod} onChange={setActPeriod} testID="act-period" />
+            {!shown.length ? <EmptyState icon="history" text={activity.length ? '這段期間沒有符合的異動，換個篩選條件或期間試試。' : '還沒有異動。入庫、用掉、丟棄、盤點都會記在這裡，全家共用。'} testID="history-empty" /> : null}
+            {groupByMonth(shown.slice(0, 300), today, (a) => a.date).map((m) => (
+              <View key={m.month} style={{ gap: t.space[2] }} testID={`act-month-${m.month}`}>
+                <MonthHeader label={m.label} count={m.count} />
+                {m.days.map((g) => (
+                  <View key={g.date} style={{ gap: t.space[2] }}>
+                    <DayHeader label={g.label} count={g.rows.length} />
+                    <SwipeGroup>{g.rows.map(activityRow)}</SwipeGroup>
+                  </View>
+                ))}
               </View>
             ))}
             {shown.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>點一筆開物品頁；自己 24 小時內的異動可以左滑撤銷（採購入庫請到採購整筆撤銷）。</Text> : null}
@@ -122,6 +127,7 @@ export default function History() {
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               {(['all', 'asset', 'consumable'] as const).map((k) => <Chip key={k} role="radio" label={{ all: '全部', asset: '設備', consumable: '耗材' }[k]} selected={kind === k} onPress={() => setKind(k)} testID={`disp-f-${k}`} />)}
             </View>
+            <PeriodFilter value={dispPeriod} onChange={setDispPeriod} testID="disp-period" />
             {stats.count ? (
               <Card testID="disp-stats">
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -137,14 +143,16 @@ export default function History() {
                 {stats.priced ? <Text style={[t.type.micro, { color: t.c.muted }]}>金額依最近一次買價推估</Text> : null}
               </Card>
             ) : null}
-            {!shownDisposals.length ? <EmptyState icon="delete" text="還沒有丟棄紀錄。設備壞了、送人、換新，或耗材過期丟掉，都會留在這裡。" testID="disp-empty" /> : null}
+            {!shownDisposals.length ? <EmptyState icon="delete" text={disposals.length ? '這段期間沒有丟棄紀錄，換個篩選或期間試試。' : '還沒有丟棄紀錄。設備壞了、送人、換新，或耗材過期丟掉，都會留在這裡。'} testID="disp-empty" /> : null}
             {months.map((g) => (
-              <View key={g.month} style={{ gap: t.space[2] }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: t.space[1] }}>
-                  <Text style={[t.type.label, { color: t.c.ink2 }]}>{Number(g.month.slice(0, 4))} 年 {Number(g.month.slice(5))} 月</Text>
-                  <Text style={[t.type.caption, { color: t.c.muted }]}>{g.rows.length} 筆</Text>
-                </View>
-                {g.rows.map(disposalRow)}
+              <View key={g.month} style={{ gap: t.space[2] }} testID={`disp-month-${g.month}`}>
+                <MonthHeader label={g.label} count={g.count} />
+                {g.days.map((d) => (
+                  <View key={d.date} style={{ gap: t.space[2] }}>
+                    <DayHeader label={d.label} count={d.rows.length} />
+                    {d.rows.map(disposalRow)}
+                  </View>
+                ))}
               </View>
             ))}
             {shownDisposals.some((d) => d.kind === 'asset') ? (
@@ -158,14 +166,4 @@ export default function History() {
       </ScrollView>
     </SafeAreaView>
   );
-}
-
-function groupMonths(list: DisposalView[]) {
-  const out: Array<{ month: string; rows: DisposalView[] }> = [];
-  for (const d of list) {
-    const m = d.date.slice(0, 7);
-    if (out[out.length - 1]?.month !== m) out.push({ month: m, rows: [] });
-    out[out.length - 1].rows.push(d);
-  }
-  return out;
 }
