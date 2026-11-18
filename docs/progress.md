@@ -345,6 +345,15 @@
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
 - 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 發票配對：自動建議、整批快捷、可搜尋配對面板（issue #35，分支 issue-35-invoice-match）
+
+- `@home/shared` invoiceMatch：`suggestMatch`（記住的對應 → 家裡物品名稱／別名 → 範本關鍵字，回傳建議物品與信心分數）、`parsePack`（x12包、10入、24瓶/箱、1.5kg）、`perUnitFor`、`rankItems`、`matchTemplate`、`guessNewItem`
+- 登錄發票：摘要列（已配對／有建議／新品項）、整批快捷（全部套用建議、新品項都新增成物品、其餘只記帳）、每行建議 chip 一鍵套用、「＋ 新增『○○』」依範本推測單位、空間、效期
+- 配對面板：搜尋框預填品名關鍵字；建議 → 最近買過 → 其他；最下方「新增物品」與「只記帳」
+- 建議不自動寫入；按確認後 `mutations.saveInvoice` 一次寫入（新物品與採購同一個 operationId，撤銷整筆一起撤銷），套用過的對應記住（productAlias）
+- Item 新增選填 `templateKey` 型別（首次設定已在寫）
+- 驗證：shared 164、app 129 項測試通過（新增 `invoiceMatch.test.ts`，含 15 個以上真實發票品名）；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/invoice-match.web.js`（假發票 QR：建議、配對面板搜尋、整批快捷、新增物品、第二張自動配對）通過
+- 需要你在 Android 實機測：用真的電子發票掃描，看建議是否合理（品名格式各家不同，可回報配錯的品名加進範本關鍵字）
 ## 首次設定：通用字眼、資料存取設定、72 項常用物品（issue #34，分支 issue-34-onboarding）
 
 - 通用字眼：家庭名稱範例改「甜蜜的家」（畫面、單元測試、e2e、docs/sync-design.md 資料夾範例）；設計規範成員色範例與 Chip 預覽改「爸爸」（第 3 位改「奶奶」避免重複）、design-system.json 作者改「居家倉管」；docs 的實機型號改「Android 實機」

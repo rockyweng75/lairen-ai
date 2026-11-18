@@ -8,6 +8,8 @@ export interface ItemRow {
   safetyStock: number | null; trackExpiry: boolean; defaultLocationId: string | null; tags: string[]; note: string | null;
   /** 自己挑的品項圖示（null＝依名稱自動配對） */
   icon?: string | null;
+  /** 從首次設定範本建立時的範本 key（發票配對用範本關鍵字） */
+  templateKey?: string | null;
   isDeleted: boolean; updatedAt: string; createdAt: string;
 }
 export interface BatchRow { id: string; itemId: string; locationId: string | null; expiryDate: string | null; expirySource: 'Manual' | 'AiOcr' | null; isDeleted: boolean; createdAt: string; updatedAt: string }
