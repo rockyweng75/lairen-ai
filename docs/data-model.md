@@ -36,8 +36,13 @@
 **HouseholdModule**：HouseholdId、ModuleKey、IsEnabled、SortOrder
 - ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）
 - 模組清單定義在程式碼（registry），資料表只存各家庭的啟用狀態；停用只隱藏入口，不刪資料；僅 Admin 可變更
+- 所有模組都可停用（含居家倉管），但家庭**至少保留一個模組**（`@home/shared` `checkModuleToggle`；首次設定至少選一個，都沒選時開居家倉管）
+- 開 App 進入上次使用的模組（`ui.lastModule`，只存在裝置），否則第一個啟用的模組（`startModule`）；停在已停用模組的畫面時導回起始模組
 - 各模組共用：家庭成員、AI 助手；模組產生的費用在資料層寫入 LedgerEntry
 - 每個模組有自己的首頁與底部選單，畫面內容不跨模組（例：倉管首頁不顯示收支）
+- 模組選單（#37）：所有模組頁首都用 ModuleHeader「模組名稱 ▾」＋右側小字家庭名稱；點了開 BottomSheet：家庭名稱、已啟用模組（附今日摘要，例：待買 6・快到期 2／今天 2 件）、全家共用入口「家庭與設定」（`/household`）「通知」「助手」
+- 「家庭與設定」：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、家庭名稱、離開家庭（原居家倉管的「家庭」分頁）
+- 停用居家倉管時：倉管畫面（首頁、物品、採購、位置、掃描、採購紀錄）導回起始模組；預約採購、快用完加到下次採購、行程加進採購清單等關聯入口隱藏
 
 ## 2. 物品
 **Location**（樹狀）：Name、ParentId?、SortOrder
@@ -148,8 +153,9 @@
 ## 6. 家庭計劃
 **PlanEvent**（行程與待辦共用一張表）
 - Kind（Event 行程 / Todo 待辦）、Title、StartDate、EndDate?（多天行程；不可與重複並用）
-- AllDay、StartTime?、Repeat（None / Weekly / Monthly / Yearly）、Remind（None / OnTime / Min30 / Day1）
+- AllDay、StartTime?、Repeat（None / Weekly / Monthly / Yearly）、Remind（None / OnTime / Min30 / Day1 / Evening 前一天晚上）
 - Assignees：多選成員；空值＝全家
+- Source?：SourceRef（從其他模組轉來時記錄，見下方「模組關聯」）；ShoppingScope?（預約採購的範圍 all / low）；Prep?（行程要準備的東西）
 **PlanException**：PlanEventId、Date（單次刪除重複項）
 **PlanCompletion**：PlanEventId、Date、CompletedBy（重複待辦逐次完成）
 - 刪除重複項時可選「只刪這一次」或「刪除所有重複」；編輯重複項套用到全部
@@ -158,6 +164,16 @@
 **SavingsGoal**：Name、TargetAmount、TargetDate、Color、PlanEventId?（月曆目標日）
 **SavingsDeposit**：SavingsGoalId、Amount、Date、UserId → 家計簿記為「儲蓄」轉帳（不計支出）；刪除目標時已存金額轉回未分配
 - 每月需存＝剩餘金額 ÷ 剩餘月數；進度低於時間比例 90% 標示「落後」
+
+### 模組關聯（#37）
+**SourceRef**：Module、Kind（shopping / schedule / warranty / vehicle / planEvent）、Id?、Label —— 記在轉出來的資料上；兩邊可互相點回，來源模組停用時只顯示文字
+- **預約採購**（採購清單 →「預約」）：日期（今天／明天／最近週六／週日／選日期；不可早於今天）、提醒（不提醒／前一天晚上／當天 10:00）、負責人、範圍（全部待買／只選快用完）、每週重複 → 建立家庭計劃 Todo（Source＝shopping）
+  - 待辦內容即時顯示清單（只選快用完＝自動加入、庫存不足、推估快用完的物品）；「買好了：完成採購」開完成採購
+  - 完成採購時，帶進來的那一次與到今天為止該去的預約一起打勾（PlanCompletion 與採購同一個 operationId，撤銷採購時一起取消、復原時再打勾）；每週重複自動排下一次
+- 快用完 → 首頁「該補貨了」可「加到下次採購」（加入採購清單，提示列寫出下一次預約）
+- 保養排程（左滑「轉成待辦」）、保固（快到期時「保固到期轉成待辦」，到期前 14 天）→ 家庭計劃 Todo；同一來源還有未完成的待辦時不重複建立
+- 家庭計劃行程「要準備的東西」→「加進採購清單」（已在清單上的略過；可復原；採購項目記 sourceRef）
+- 既有：完成採購記帳、加油記帳、儲蓄轉帳不變；車輛驗車／保養轉成待辦在 #38 車輛改版處理
 
 ## 7. 車輛管理
 **Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid）、Odometer、OdometerAt
@@ -294,7 +310,7 @@
 **流程**：歡迎 →（建立新的家：家庭名稱與稱呼（範例「甜蜜的家」）→ 選模組 → 資料存取設定 → 選空間 → 選常用物品，共 5 步）或（我有邀請碼：輸入 6 碼 → 確認家庭與稱呼）→ 完成 → 第一次的首頁
 - 居家倉管為必選模組；智能設備、網路管理顯示「即將推出」
 - 資料存取設定（issue #34，`app/src/data/access.ts`）：選擇只存在這台裝置（`device.access`），不寫進變更紀錄、不同步給家人
-  - 資料存在哪裡：先只存在這支手機（預設）／Google 雲端硬碟／家裡自架同步服務；選後兩者，完成設定後開家庭頁對應的同步設定（`/family?setup=drive|relay`，只帶一次）
+  - 資料存在哪裡：先只存在這支手機（預設）／Google 雲端硬碟／家裡自架同步服務；選後兩者，完成設定後開「家庭與設定」對應的同步設定（`/household?setup=drive|relay`，只帶一次）
   - 手機權限：相機、通知、相簿，開＝現在請求系統權限（被拒時關回）；關＝用到時再問；網頁版只顯示說明
   - AI 助手：只在手機上處理（預設開；關閉時助手不用手機上的模型）、允許線上模型（預設關；開啟仍需到助手設定填金鑰並測試）；兩個都關時助手為「只用內建規則」
 - 空間範本：客廳、廚房、浴室、主臥室、次臥室、陽台、儲藏室、玄關、書房，可自訂；至少選一個 → 建立第一層 Location

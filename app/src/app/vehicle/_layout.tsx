@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { ModuleTabBar } from '../../components';
+import { ModuleTabBar, useRememberModule } from '../../components';
 import { VehicleSelection } from '../../features/VehicleContext';
 import { ThemeProvider, useTheme } from '../../theme';
 
@@ -16,6 +16,7 @@ function VehicleTabs() {
 }
 
 export default function VehicleLayout() {
+  useRememberModule('vehicle');
   return (
     <ThemeProvider module="vehicle">
       <VehicleSelection>

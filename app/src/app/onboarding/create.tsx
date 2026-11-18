@@ -28,7 +28,7 @@ export default function CreateHousehold() {
   const [displayName, setDisplayName] = useState('');
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
   const [modules, setModules] = useState<Set<ModuleKey>>(
-    () => new Set(MODULE_REGISTRY.filter((m) => m.defaultEnabled && !m.required).map((m) => m.key)),
+    () => new Set(MODULE_REGISTRY.filter((m) => m.defaultEnabled && !m.comingSoon).map((m) => m.key)),
   );
   const [nameError, setNameError] = useState<string | null>(null);
   const [spaces, setSpaces] = useState<string[]>(DEFAULT_SPACES);
@@ -48,7 +48,9 @@ export default function CreateHousehold() {
       return n;
     });
 
-  const progress = <Text style={[t.type.label, { color: t.c.muted }]}>步驟 {STEP_NO[step]} / 5</Text>;
+  // 沒選居家倉管時不問空間與常用物品（共 3 步）
+  const withInventory = modules.has('inventory');
+  const progress = <Text style={[t.type.label, { color: t.c.muted }]}>步驟 {STEP_NO[step]} / {withInventory ? 5 : 3}</Text>;
 
   const finish = async (items: string[]) => {
     setTplBusy(true);
@@ -58,7 +60,7 @@ export default function CreateHousehold() {
       await persist.write(ACCESS_KEY, access);
       await persist.write('assistant.mode', assistantModeFor(access));
       await persist.write(PENDING_SYNC_KEY, syncSetupTarget(access.storage));
-      await createHousehold({ name: name.trim(), displayName: displayName.trim(), modules: [...modules], spaces, items });
+      await createHousehold({ name: name.trim(), displayName: displayName.trim(), modules: [...modules], spaces: withInventory ? spaces : [], items: withInventory ? items : [] });
     } catch (e) {
       await persist.write(PENDING_SYNC_KEY, null).catch(() => 0);
       setTplError(e instanceof Error ? e.message : '建立失敗');
@@ -160,10 +162,11 @@ export default function CreateHousehold() {
     return (
       <Screen
         title="資料存取設定"
-        subtitle="資料只存在你們家的裝置，不會上傳到我們的伺服器。之後都可以在「家庭」與助手設定修改。"
-        footer={<Button label="下一步" block onPress={() => setStep('spaces')} testID="access-next" />}
+        subtitle="資料只存在你們家的裝置，不會上傳到我們的伺服器。之後都可以在「家庭與設定」與助手設定修改。"
+        footer={<Button label={withInventory ? '下一步' : '完成'} block loading={tplBusy} onPress={() => (withInventory ? setStep('spaces') : finish([]))} testID="access-next" />}
       >
         {progress}
+        {tplError ? <Notice text={tplError} /> : null}
         <Text style={[t.type.label, { color: t.c.ink2 }]}>資料存在哪裡</Text>
         <View accessibilityRole="radiogroup" style={{ gap: t.space[2] }}>
           {STORAGE_OPTIONS.map((o) => {
@@ -238,13 +241,13 @@ export default function CreateHousehold() {
     return (
       <Screen
         title="要用哪些功能？"
-        subtitle="之後可以在「模組」隨時開關，停用不會刪資料。"
-        footer={<Button label="下一步" block onPress={() => setStep('access')} testID="create-submit" />}
+        subtitle="至少選一個，之後可以在「家庭與設定」隨時開關，停用不會刪資料。"
+        footer={<Button label="下一步" block disabled={![...modules].some((k) => !MODULE_REGISTRY.find((m) => m.key === k)?.comingSoon)} onPress={() => setStep('access')} testID="create-submit" />}
       >
         {progress}
         {MODULE_REGISTRY.map((m) => {
-          const on = m.required || modules.has(m.key);
-          const disabled = m.required || m.comingSoon;
+          const on = modules.has(m.key);
+          const disabled = m.comingSoon;
           return (
             <Pressable
               key={m.key}
@@ -261,7 +264,7 @@ export default function CreateHousehold() {
             >
               <View style={{ flex: 1 }}>
                 <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{m.name}</Text>
-                <Text style={[t.type.caption, { color: t.c.muted }]}>{m.required ? '核心功能，一定會開啟' : m.comingSoon ? '即將推出' : on ? '已選擇' : '點一下選擇'}</Text>
+                <Text style={[t.type.caption, { color: t.c.muted }]}>{m.comingSoon ? '即將推出' : on ? '已選擇' : '點一下選擇'}</Text>
               </View>
               <Icon name={on ? 'check' : 'add'} size={20} color={on ? t.accent : t.c.muted} />
             </Pressable>

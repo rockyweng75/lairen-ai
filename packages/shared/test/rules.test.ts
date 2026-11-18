@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkAdminRetention, checkModuleToggle, generateInviteCode, INVITE_ALPHABET, invitationState,
+  checkAdminRetention, checkModuleToggle, startModule, generateInviteCode, INVITE_ALPHABET, invitationState,
   isValidInviteCode, normalizeInviteCode, registerSchema, zodToFieldErrors,
 } from '../src';
 
@@ -49,11 +49,23 @@ describe('管理者保留', () => {
 });
 
 describe('模組開關', () => {
-  it('居家倉管不可停用、未開放模組不可啟用', () => {
-    expect(checkModuleToggle('inventory', false)).toMatch('不能停用');
-    expect(checkModuleToggle('smarthome', true)).toMatch('尚未開放');
-    expect(checkModuleToggle('ledger', false)).toBeNull();
-    expect(checkModuleToggle('nope', true)).toMatch('沒有');
+  it('居家倉管可以停用，但至少保留一個模組；未開放模組不可啟用', () => {
+    expect(checkModuleToggle('inventory', false, ['inventory', 'ledger'])).toBeNull();
+    expect(checkModuleToggle('inventory', false, ['inventory'])).toMatch('至少要保留一個模組');
+    // 尚未開放的模組不算
+    expect(checkModuleToggle('ledger', false, ['ledger', 'smarthome'])).toMatch('至少要保留一個模組');
+    expect(checkModuleToggle('smarthome', true, ['inventory'])).toMatch('尚未開放');
+    expect(checkModuleToggle('ledger', true, [])).toBeNull();
+    expect(checkModuleToggle('nope', true, [])).toMatch('沒有');
+  });
+
+  it('起始模組：上次使用且仍啟用，否則第一個啟用的模組', () => {
+    expect(startModule(['inventory', 'ledger', 'plans'], 'plans')).toBe('plans');
+    expect(startModule(['ledger', 'plans'], 'inventory')).toBe('ledger');
+    expect(startModule(['plans', 'ledger'], null)).toBe('ledger');
+    expect(startModule(['vehicle'], undefined)).toBe('vehicle');
+    expect(startModule(['smarthome'], 'smarthome')).toBeNull();
+    expect(startModule([], 'ledger')).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { ModuleTabBar } from '../../components';
+import { ModuleTabBar, useRememberModule } from '../../components';
 import { ThemeProvider, useTheme } from '../../theme';
 
 const TABS = { index: { label: '總覽', icon: 'overview' }, report: { label: '報表', icon: 'report' }, budget: { label: '預算', icon: 'budget' } } as const;
@@ -16,6 +16,7 @@ function LedgerTabs() {
 }
 
 export default function LedgerLayout() {
+  useRememberModule('ledger');
   return (
     <ThemeProvider module="ledger">
       <LedgerTabs />

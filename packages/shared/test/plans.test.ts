@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentTodoOccurrence, goalStatus, nthOccurrence, occurrencesInRange, todoGroup, validatePlan, visibleTo, type PlanEventLike } from '../src';
+import { currentTodoOccurrence, goalStatus, nthOccurrence, occurrencesInRange, parsePrep, todoGroup, tripDate, tripItems, tripRemindFields, tripTitle, validatePlan, visibleTo, type PlanEventLike } from '../src';
 
 const ev = (p: Partial<PlanEventLike>): PlanEventLike => ({ id: 'e', kind: 'Event', title: 'x', startDate: '2026-01-31', endDate: null, allDay: true, startTime: null, repeat: 'None', remind: 'None', assignees: [], ...p });
 
@@ -51,5 +51,34 @@ describe('儲蓄目標', () => {
     expect(s.behind).toBe(true); // 進度 33% < 時間 50% × 0.9
     expect(goalStatus(g, 30000, '2026-07-01').behind).toBe(false);
     expect(goalStatus(g, 60000, '2026-07-01')).toMatchObject({ done: true, monthly: 0 });
+  });
+});
+
+describe('預約採購', () => {
+  const today = '2026-11-17'; // 週二
+  it('日期：今天／明天／最近週六／週日／選日期', () => {
+    expect(tripDate('today', today)).toBe('2026-11-17');
+    expect(tripDate('tomorrow', today)).toBe('2026-11-18');
+    expect(tripDate('sat', today)).toBe('2026-11-21');
+    expect(tripDate('sun', today)).toBe('2026-11-22');
+    expect(tripDate('sat', '2026-11-21')).toBe('2026-11-21'); // 今天就是週六
+    expect(tripDate('pick', today, '2026-12-01')).toBe('2026-12-01');
+    expect(tripDate('pick', today, '')).toBeNull();
+  });
+  it('提醒：前一天晚上、當天 10:00', () => {
+    expect(tripRemindFields('None')).toEqual({ allDay: true, startTime: null, remind: 'None' });
+    expect(tripRemindFields('Evening')).toMatchObject({ remind: 'Evening', allDay: true });
+    expect(tripRemindFields('Morning10')).toEqual({ allDay: false, startTime: '10:00', remind: 'OnTime' });
+  });
+  it('標題與範圍', () => {
+    expect(tripTitle('2026-11-21', today)).toBe('週六採購');
+    expect(tripTitle('2026-11-18', today)).toBe('明天採購');
+    expect(tripTitle('2026-12-05', today)).toBe('12/5 採購');
+    const rows = [{ itemId: 'a', source: 'Auto' }, { itemId: 'b', source: 'Manual' }, { itemId: null, source: 'Manual' }];
+    expect(tripItems(rows, 'all', new Set())).toHaveLength(3);
+    expect(tripItems(rows, 'low', new Set(['b'])).map((r) => r.itemId)).toEqual(['a', 'b']);
+  });
+  it('行程要準備的東西：去空白與重複', () => {
+    expect(parsePrep('烤肉醬、木炭, 木炭，\n 紙盤 ')).toEqual(['烤肉醬', '木炭', '紙盤']);
   });
 });

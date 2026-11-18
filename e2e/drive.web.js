@@ -75,7 +75,8 @@ const seed = () => {
   await A.getByTestId('onboarding-card').waitFor();
 
   // A 連結雲端硬碟（建立新資料夾）
-  await A.getByTestId('tab-family').click();
+  await A.getByTestId('module-switch').click();
+  await A.getByTestId('household-open').click();
   await A.getByTestId('setup-drive').click();
 
   await A.getByTestId('drive-account').waitFor();

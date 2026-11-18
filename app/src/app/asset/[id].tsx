@@ -1,16 +1,17 @@
 import {
-  ASSET_EVENT_LABEL, ASSET_STATUS_LABEL, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, locationPath, todayTaipei, warrantyState,
-  type AssetEventType, type DocumentType,
+  addDays, ASSET_EVENT_LABEL, ASSET_STATUS_LABEL, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, locationPath, todayTaipei, warrantyState,
+  type AssetEventType, type DocumentType, type SourceRef,
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, DateField, EmptyState, FormField, isIsoDate, Notice, Section, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, DateField, EmptyState, FormField, isIsoDate, Notice, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { PhotoSlot } from '../../features/ItemSheet';
 import { pickPhoto } from '../../data/pickPhoto';
 import { loadPhoto, savePhoto } from '../../data/photos';
+import { isModuleOn } from '../../data/modules';
 import { AssetEventRow, DocumentRow, itemViews, locationNodes, ScheduleRow } from '../../data/inventory';
 import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
@@ -114,6 +115,16 @@ export default function AssetDetail() {
     setEventSheet(null);
   };
 
+  // 模組關聯（#37）：保養、保固轉成家庭計劃的待辦，記下來源可點回來
+  const plansOn = isModuleOn(sync, 'plans');
+  const toTodo = (title: string, date: string, source: SourceRef) => {
+    const m = mutations.linkTodo(sync, { title, date, source, assignee: null, remind: 'Day1' });
+    if (typeof m === 'string') return toast.show({ message: m });
+    mutate(m);
+    const id = m.ids!.id;
+    toast.show({ message: `已轉成待辦「${title}」・${formatDate(date)}`, onUndo: async () => mutate(mutations.deletePlan(id)) });
+  };
+
   const saveSchedule = () => {
     const days = Number(schedDays);
     if (!schedTitle.trim() || !(days >= 1)) return;
@@ -147,6 +158,12 @@ export default function AssetDetail() {
             {locationPath(nodes, asset.locationId) || '未指定位置'}
             {asset.warrantyUntil ? `・保固到 ${formatDate(asset.warrantyUntil)}` : ''}
           </Text>
+          {plansOn && asset.warrantyUntil && (ws === 'expiring' || ws === 'active') ? (
+            <Pressable accessibilityRole="button" hitSlop={8} testID="warranty-todo" style={{ alignSelf: 'flex-start', minHeight: t.size.touch, justifyContent: 'center' }}
+              onPress={() => toTodo(`${item.name}保固到期前確認`, addDays(asset.warrantyUntil!, -14) < today ? today : addDays(asset.warrantyUntil!, -14), { module: 'inventory', kind: 'warranty', id: asset.id, label: `${item.name}・保固` })}>
+              <Text style={[t.type.control, { color: t.accent }]}>保固到期轉成待辦</Text>
+            </Pressable>
+          ) : null}
           {!retired && schedules[0] ? (
             <Button label={`完成${schedules[0].title}並記錄`} onPress={() => openEvent('Maintenance', schedules[0].id)} testID="maintenance-done" />
           ) : null}
@@ -183,15 +200,27 @@ export default function AssetDetail() {
 
         <Section title="保養排程" right={<Pressable accessibilityRole="button" onPress={() => { setSchedTitle(''); setSchedDays('90'); setSchedSheet(true); }} hitSlop={8} testID="schedule-add"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="add" size={16} color={t.accent} /><Text style={[t.type.control, { color: t.accent }]}>新增</Text></View></Pressable>}>
           {!schedules.length ? <EmptyState icon="repeat" text="還沒有保養排程。例如冷氣每 90 天清洗濾網，到期前會提醒你。" /> : null}
-          {schedules.map((s) => (
-            <Card key={s.id} style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[3] }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{s.title}</Text>
-                <Text style={[t.type.caption, { color: t.c.muted }]}>每 {s.intervalDays} 天・下次 {formatDate(s.nextDueAt)}</Text>
-              </View>
-              {s.nextDueAt <= today ? <Badge label="該保養了" tone="info" /> : null}
-            </Card>
-          ))}
+          {schedules.length && plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : null}
+          <SwipeGroup>
+            {schedules.map((s) => {
+              const body = (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{s.title}</Text>
+                    <Text style={[t.type.caption, { color: t.c.muted }]}>每 {s.intervalDays} 天・下次 {formatDate(s.nextDueAt)}</Text>
+                  </View>
+                  {s.nextDueAt <= today ? <Badge label="該保養了" tone="info" /> : null}
+                </View>
+              );
+              return plansOn ? (
+                <SwipeRow key={s.id} id={s.id} testID={`schedule-${s.title}`} actions={[{ label: '轉成待辦', icon: 'todo', onPress: () => toTodo(`${item.name}${s.title}`, s.nextDueAt < today ? today : s.nextDueAt, { module: 'inventory', kind: 'schedule', id: `${asset.id}:${s.id}`, label: `${item.name}・${s.title}` }) }]}>
+                  {body}
+                </SwipeRow>
+              ) : (
+                <Card key={s.id} style={{ padding: t.space[3] }}>{body}</Card>
+              );
+            })}
+          </SwipeGroup>
         </Section>
 
         <Section title="紀錄">

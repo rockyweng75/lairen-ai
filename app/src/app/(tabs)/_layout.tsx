@@ -1,5 +1,6 @@
 import { Tabs, useRouter } from 'expo-router';
 import { AssistantTab } from '../../components/ModuleTabBar';
+import { useRememberModule } from '../../components/ModuleHeader';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
@@ -10,11 +11,11 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   items: { label: '物品', icon: 'items' },
   shopping: { label: '採購', icon: 'shopping' },
   locations: { label: '位置', icon: 'locations' },
-  family: { label: '家庭', icon: 'family' },
 };
 
-/** 居家倉管底部選單；最後一格是共用的「助手」 */
+/** 居家倉管底部選單：首頁、物品、採購、位置＋共用的「助手」（家庭與設定移到模組選單） */
 export default function TabsLayout() {
+  useRememberModule('inventory');
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -50,7 +51,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="items" />
       <Tabs.Screen name="shopping" />
       <Tabs.Screen name="locations" />
-      <Tabs.Screen name="family" />
     </Tabs>
   );
 }

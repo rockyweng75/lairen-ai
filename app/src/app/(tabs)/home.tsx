@@ -1,41 +1,42 @@
 import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, todayTaipei, usageText, type DocumentType } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { NotifyBell } from '../../features/NotifyBell';
-import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, Notice, Screen, Section, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, ModuleHeader, Notice, Screen, Section, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
-import { PENDING_SYNC_KEY } from '../../data/access';
 import { homeSummary } from '../../data/inventory';
-import { persist } from '../../data/persist';
 import { entryViews, pendingAmounts, shoppingViews, type EntryView } from '../../data/ledger';
 import { mutations } from '../../data/mutations';
 import { getRow, liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { isModuleOn } from '../../data/modules';
+import { nextTrip } from '../../data/plans';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
 import { restockViews } from '../../data/usage';
 
-const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/family' };
+const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
 
 /** 居家倉管首頁：只顯示倉管資料（不跨模組）；待補資料可就地補完 */
 export default function Home() {
   const t = useTheme();
   const router = useRouter();
-  // 首次設定選了雲端硬碟或自架服務：完成後帶到同步設定（只帶一次）
-  useEffect(() => {
-    void persist.read<string>(PENDING_SYNC_KEY).then((target) => {
-      if (!target) return;
-      void persist.write(PENDING_SYNC_KEY, null);
-      router.push(target as never);
-    }).catch(() => 0);
-  }, [router]);
   const toast = useToast();
-  const { household, sync, mutate, me, openPersonal, sealPersonal } = useSession();
+  const { sync, mutate, me, openPersonal, sealPersonal } = useSession();
   const pendingEntries = useMemo(() => pendingAmounts(entryViews(sync, me?.id ?? null, openPersonal)), [sync, me, openPersonal]);
-  const shoppingCount = useMemo(() => shoppingViews(sync, () => '').length, [sync]);
+  const shopping = useMemo(() => shoppingViews(sync, () => ''), [sync]);
+  const shoppingCount = shopping.length;
+  // 快用完 → 加到下一次預約採購（家庭計劃停用時只加入採購清單）
+  const trip = useMemo(() => (isModuleOn(sync, 'plans') ? nextTrip(sync) : null), [sync]);
+  const addRestock = (item: { id: string; name: string; baseUnit: string }) => {
+    const lastIn = liveRows<{ itemId: string; type: string; inputQuantity: number; inputUnit: string; createdAt: string }>(sync, 'transaction').filter((x) => x.itemId === item.id && x.type === 'In').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+    const m = mutations.addShopping({ itemId: item.id, name: item.name, quantity: lastIn?.inputQuantity ?? 1, unit: lastIn?.inputUnit ?? item.baseUnit });
+    mutate(m);
+    toast.show({ aboveNav: true, message: trip ? `已把「${item.name}」加到${formatDate(trip.due)}的「${trip.event.title}」` : `已把「${item.name}」加入採購清單`, onUndo: async () => mutate(mutations.deleteShopping(m.ids!.id)) });
+  };
   const [amountFor, setAmountFor] = useState<EntryView | null>(null);
   const [amount, setAmount] = useState('');
   const summary = useMemo(() => homeSummary(sync), [sync]);
@@ -66,10 +67,8 @@ export default function Home() {
   const nothing = !pendingEntries.length && !restock.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
 
   return (
-    <Screen title={household?.name ?? ''} headerRight={<View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}><SyncStatus /><NotifyBell /></View>}>
-      <Pressable accessibilityRole="button" accessibilityLabel="切換模組" onPress={() => router.push('/modules')} testID="module-switch" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: -t.space[3], alignSelf: 'flex-start', minHeight: t.size.touch }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={[t.type.bodyStrong, { color: t.accent }]}>居家倉管</Text><Icon name="chevronDown" size={18} color={t.accent} /></View>
-      </Pressable>
+    <Screen>
+      <ModuleHeader title="居家倉管" testID="module-switch" right={<NotifyBell />} />
       <Button icon="scan" label="掃描條碼／發票" variant="outline" onPress={() => router.push('/scan')} testID="home-scan" />
       {shoppingCount ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/shopping')} testID="home-shopping" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>
@@ -127,7 +126,8 @@ export default function Home() {
       {restock.length ? (
         <Section icon="shopping" title={`該補貨了・${restock.length}`} testID="home-restock">
           {restock.map(({ item, usage }) => (
-            <Row key={item.id} item={item} title={item.name} detail={usageText(usage, item.baseUnit)} badge={<Badge label={usage.state === 'out' ? '用完了' : `推估 ${usage.days} 天`} tone={usage.state === 'out' ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)} />
+            <Row key={item.id} item={item} title={item.name} detail={usageText(usage, item.baseUnit)} badge={<Badge label={usage.state === 'out' ? '用完了' : `推估 ${usage.days} 天`} tone={usage.state === 'out' ? 'danger' : 'warning'} />} onPress={() => router.push(`/item/${item.id}`)}
+              action={shopping.some((r) => r.itemId === item.id) ? undefined : trip ? '加到下次採購' : '加入清單'} onAction={() => addRestock(item)} actionTestID={`restock-add-${item.name}`} />
           ))}
         </Section>
       ) : null}
@@ -202,7 +202,7 @@ export default function Home() {
   );
 }
 
-function Row({ title, detail, badge, action, onPress, item }: { title: string; detail: string; badge?: React.ReactNode; action?: string; onPress?: () => void; item?: Parameters<typeof ItemIcon>[0]['item'] }) {
+function Row({ title, detail, badge, action, onPress, onAction, actionTestID, item }: { title: string; detail: string; badge?: React.ReactNode; action?: string; onPress?: () => void; onAction?: () => void; actionTestID?: string; item?: Parameters<typeof ItemIcon>[0]['item'] }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ backgroundColor: t.c.surface, borderColor: t.c.border, borderWidth: 1, borderRadius: t.radius.lg, minHeight: t.size.row, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
@@ -212,7 +212,11 @@ function Row({ title, detail, badge, action, onPress, item }: { title: string; d
         <Text style={[t.type.caption, { color: t.c.muted }]}>{detail}</Text>
       </View>
       {badge}
-      {action ? <Text style={[t.type.control, { color: t.accent }]}>{action}</Text> : null}
+      {action && onAction ? (
+        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8} testID={actionTestID} style={{ minHeight: t.size.touch, justifyContent: 'center' }}>
+          <Text style={[t.type.control, { color: t.accent }]}>{action}</Text>
+        </Pressable>
+      ) : action ? <Text style={[t.type.control, { color: t.accent }]}>{action}</Text> : null}
     </Pressable>
   );
 }

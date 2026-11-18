@@ -122,7 +122,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.mouse.click(195, 40);
 
   // 同步給 B：個人帳看不到
-  await A.goto('http://localhost:8081/family');
+  await A.goto('http://localhost:8081/household');
   await A.getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill('http://localhost:8787');
   await A.getByTestId('relay-secret').fill('test-secret');
@@ -135,7 +135,7 @@ const SHOTS = process.argv[2] ?? '.';
   await B.getByTestId('join-code').fill(code);
   await B.getByTestId('join-name').fill('媽媽');
   await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-family').waitFor({ timeout: 15000 });
+  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
   await B.goto('http://localhost:8081/ledger');
   await B.getByTestId('ledger-expense').waitFor();
   await B.waitForTimeout(1500);

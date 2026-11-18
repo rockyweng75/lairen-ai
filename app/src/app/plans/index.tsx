@@ -1,4 +1,4 @@
-import { addDays, REPEAT_LABEL, shiftMonth, todayTaipei, type PlanEventLike } from '@home/shared';
+import { addDays, isShoppingTrip, REPEAT_LABEL, shiftMonth, todayTaipei, type PlanEventLike } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +6,8 @@ import { ConfirmDialog, EmptyState, Fab, ModuleHeader, SwipeGroup, SwipeRow, use
 import { formatDate } from '../../components/DateField';
 import { MemberFilter } from '../../features/MemberFilter';
 import { PlanSheet } from '../../features/PlanSheet';
-import { itemsInRange, type DayItem } from '../../data/plans';
+import { TripDetailSheet } from '../../features/TripDetailSheet';
+import { itemsInRange, type DayItem, type PlanRow } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
@@ -25,6 +26,7 @@ export default function PlansCalendar() {
   const [member, setMember] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ editing: PlanEventLike | null } | null>(null);
   const [confirm, setConfirm] = useState<DayItem | null>(null);
+  const [trip, setTrip] = useState<{ event: PlanRow; due: string } | null>(null);
 
   const first = `${month}-01`;
   const startPad = new Date(`${first}T00:00:00Z`).getUTCDay();
@@ -88,7 +90,7 @@ export default function PlansCalendar() {
         {!dayList.length ? <EmptyState icon="calendar" text="這天沒有安排。按右下 ＋ 新增行程或待辦。" /> : null}
         <SwipeGroup>
           {dayList.map((it) => (
-            <SwipeRow key={`${it.event.id}-${it.date}`} id={`${it.event.id}-${it.date}`} testID={`plan-${it.event.title}`} onPress={() => (it.event.kind === 'Todo' ? toggleDone(it) : setSheet({ editing: it.event }))} actions={[{ label: '編輯', icon: 'edit', onPress: () => setSheet({ editing: it.event }) }, { label: '刪除', icon: 'delete', onPress: () => remove(it) }]}>
+            <SwipeRow key={`${it.event.id}-${it.date}`} id={`${it.event.id}-${it.date}`} testID={`plan-${it.event.title}`} onPress={() => (isShoppingTrip(it.event) && !it.done ? setTrip({ event: it.event, due: it.occurrence }) : it.event.kind === 'Todo' ? toggleDone(it) : setSheet({ editing: it.event }))} actions={[{ label: '編輯', icon: 'edit', onPress: () => setSheet({ editing: it.event }) }, { label: '刪除', icon: 'delete', onPress: () => remove(it) }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                 {it.event.kind === 'Todo' ? (
                   <View accessibilityRole="checkbox" accessibilityState={{ checked: it.done }} style={{ width: 22, height: 22, borderRadius: t.radius.sm, borderWidth: 2, borderColor: it.done ? t.accent : t.c.fieldBorder, backgroundColor: it.done ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
@@ -103,6 +105,8 @@ export default function PlansCalendar() {
                     {it.event.allDay ? '整天' : it.event.startTime}
                     {it.multiDay ? `・${it.event.startDate.slice(5).replace('-', '/')}–${it.event.endDate!.slice(5).replace('-', '/')}` : ''}
                     {it.event.repeat !== 'None' ? `・${REPEAT_LABEL[it.event.repeat]}` : ''}
+                    {it.event.source ? `・來自${it.event.source.label}` : ''}
+                    {it.event.prep?.length ? `・要準備 ${it.event.prep.length} 項` : ''}
                   </Text>
                 </View>
               </View>
@@ -111,6 +115,7 @@ export default function PlansCalendar() {
         </SwipeGroup>
       </ScrollView>
       <Fab label="新增" onPress={() => setSheet({ editing: null })} testID="plan-add" />
+      <TripDetailSheet trip={trip} onClose={() => setTrip(null)} onComplete={() => { const x = trip!; mutate(mutations.completeTodo(x.event.id, x.due, me?.id ?? null)); toast.show({ message: `已完成「${x.event.title}」`, onUndo: async () => mutate(mutations.uncompleteTodo(x.event.id, x.due)) }); }} />
       <PlanSheet visible={!!sheet} editing={sheet?.editing ?? null} date={selected} onClose={() => setSheet(null)} onSaved={(m) => toast.show({ message: m })} />
       <ConfirmDialog
         visible={!!confirm}

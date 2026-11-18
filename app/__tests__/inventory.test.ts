@@ -42,7 +42,7 @@ function device(name: string, m: Materialized = emptyMaterialized()) {
 describe('本機寫入', () => {
   it('建立家庭：成員、模組、空間與範本物品', () => {
     const a = device('A');
-    a.run(mutations.createHousehold({ name: '甜蜜的家', memberId: 'member-A', displayName: '爸爸', modules: ['ledger'], spaces: ['廚房', '儲藏室'], items: ['tissue', 'rice'], devices: { 'dev-A': 'pub' } }));
+    a.run(mutations.createHousehold({ name: '甜蜜的家', memberId: 'member-A', displayName: '爸爸', modules: ['inventory', 'ledger'], spaces: ['廚房', '儲藏室'], items: ['tissue', 'rice'], devices: { 'dev-A': 'pub' } }));
     expect(Object.values(a.s.entities.household)[0]).toMatchObject({ name: '甜蜜的家' });
     expect(a.s.entities.member['member-A']).toMatchObject({ role: 'Admin', displayName: '爸爸' });
     expect(Object.values(a.s.entities.module).filter((x) => x.isEnabled).map((x) => x.key).sort()).toEqual(['inventory', 'ledger']);

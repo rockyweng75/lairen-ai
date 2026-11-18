@@ -54,7 +54,7 @@ async function personalExpense(P) {
   await A.getByText(/已記一筆/).waitFor();
 
   // A 設定中繼、取得兩種邀請碼
-  await A.goto('http://localhost:8081/family');
+  await A.goto('http://localhost:8081/household');
   await A.getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
@@ -76,7 +76,7 @@ async function personalExpense(P) {
   await B.getByText('加入成為我的另一台裝置').waitFor();
   console.log('B name field hidden:', (await B.getByTestId('join-name').count()) === 0);
   await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-family').waitFor({ timeout: 15000 });
+  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
 
   // C 媽媽：一般邀請
   await C.goto('http://localhost:8081/');
@@ -84,18 +84,18 @@ async function personalExpense(P) {
   await C.getByTestId('join-code').fill(familyCode);
   await C.getByTestId('join-name').fill('媽媽');
   await C.getByTestId('join-submit').click();
-  await C.getByTestId('tab-family').waitFor({ timeout: 15000 });
+  await C.getByTestId('tab-home').waitFor({ timeout: 15000 });
 
   // 等 A 收到登記、封裝，B 收到封裝（即時通知；最多 60 秒）
   let got = null;
   for (let i = 0; i < 20; i++) {
-    await A.goto('http://localhost:8081/family'); // 觸發 A 同步
+    await A.goto('http://localhost:8081/household'); // 觸發 A 同步
     await A.waitForTimeout(1500);
     got = await personalExpense(B);
     if (got.coffee) break;
   }
   console.log('B (dad tablet) personal:', got);
-  await C.goto('http://localhost:8081/family');
+  await C.goto('http://localhost:8081/household');
   await C.getByTestId('member-媽媽').waitFor();
   const rows = await C.locator('[data-testid^="member-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((x) => !/-(card|action-\d)$/.test(x)));
   console.log('members seen by C (平板沒有變成新成員):', rows);
