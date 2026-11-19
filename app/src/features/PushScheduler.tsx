@@ -1,7 +1,7 @@
-import { planDeliveries, todayTaipei, upcomingPushes } from '@home/shared';
+import { afterQuiet, planDeliveries, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { lifePushes, onLifeChange } from '../data/life';
+import { lifePushes, lifePushes49, onLifeChange } from '../data/life';
 import { isModuleOn } from '../data/modules';
 import { myNotifications, myUpcomingReminders, prefsOf } from '../data/notifications';
 import { onPushOpen, pushSupported, schedulePushes } from '../data/notifyPush';
@@ -36,11 +36,12 @@ export function PushScheduler() {
       const { delivery, settings } = prefsOf(sync, me.id);
       const current = planDeliveries(list, delivery, settings, now, delivered);
       const taken = new Set([...delivered, ...list.map((n) => n.key)]);
-      const life = await lifePushes(sync, isModuleOn(sync, 'life'), settings, now, delivered);
+      const lifeOn = isModuleOn(sync, 'life');
+      const life = [...(await lifePushes(sync, lifeOn, settings, now, delivered)), ...(lifeOn ? (await lifePushes49(sync, me.id, now, delivered)).map((p) => ({ ...p, at: afterQuiet(p.at, settings) })) : [])];
       const plan = [...current, ...upcomingPushes(myUpcomingReminders(sync, me, now), delivery, settings, now, taken), ...life].sort((a, b) => a.at - b.at);
       await schedulePushes(plan);
       // 只記已送出且通知還在的（還沒到的預排推播下次重算，不先記成已送出）
-      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 3 * 86400000))));
+      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000))));
       for (const p of plan) for (const k of p.keys) next[k] = p.at;
       await persist.write(key, next);
     }, 2000);

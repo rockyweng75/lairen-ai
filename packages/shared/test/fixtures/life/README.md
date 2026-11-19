@@ -12,3 +12,8 @@
 | tdx-token.json | TDX openid-connect token |
 | cpc-sixtypeoillistprice.json | 中油 vipmbr.cpc.com.tw/opendata/sixtypeoillistprice |
 | cwa-w-c0033-001.json | 氣象署 W-C0033-001（欄位未確認，寬鬆解析） |
+| invoice.xml | 財政部 invoice.etax.nat.gov.tw/invoice.xml（RSS，description 結構未確認） |
+| dgpa-nds-active.html／dgpa-nds-none.html | 人事總處 typh/daily/nds.html（表格結構未確認） |
+| datagov-14718.json／dgpa-calendar-115.csv | data.gov.tw API v2 資料集 14718 與當年度 CSV（日期為示意） |
+| fda-recall-62.json | 食藥署 data.fda.gov.tw opendata export 62 |
+| open-meteo-air.json | https://open-meteo.com/en/docs/air-quality-api |

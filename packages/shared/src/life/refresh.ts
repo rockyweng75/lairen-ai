@@ -1,4 +1,9 @@
+import { fetchAirQuality } from './airQuality';
+import { refreshCalendar } from './calendar';
 import { findDistrict } from './districts';
+import { refreshDraws } from './lottery';
+import { fetchRecalls } from './recall';
+import { fetchSuspension } from './suspension';
 import { fetchCwaAlerts } from './cwa';
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { refreshOil, type FuelKey } from './oil';
@@ -34,7 +39,7 @@ export function fetchWeather(f: LifeFetcher, loc: LifeLocation, mode: LifeMode =
 
 /**
  * 開 App（或下拉更新）時要做的查詢：各地點天氣（每地點每小時最多 1 次）、常用路線當日時刻（一天一次）、
- * 油價（依週日時程）、有授權碼時的氣象署特報。公車到站不在這裡（只在車班頁開著時輪詢）。
+ * 油價（依週日時程）、有授權碼時的氣象署特報；#49 空品、發票、日曆、回收、停班課。公車到站不在這裡（只在車班頁開著時輪詢）。
  * 同縣市多個地點各自查（Open-Meteo 以座標查詢，沒有縣市合併端點）；同一鄉鎮區只查一次。
  */
 export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto') {
@@ -46,10 +51,15 @@ export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKey
     seen.add(loc.district);
     const p = fetchWeather(f, loc, mode);
     if (p) jobs.push(p);
+    // #49 空品與天氣同一次排程
+    const a = fetchAirQuality(f, loc.district, mode);
+    if (a) jobs.push(a);
   }
   for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode));
   jobs.push(refreshOil(f, nowMs));
   if (keys.cwa) jobs.push(fetchCwaAlerts(f, keys.cwa, mode));
+  // #49 發票中獎號碼（開獎時程）、辦公日曆（一年一次）、食品回收（每天）、停班停課（有公告 30 分鐘／沒公告 6 小時，只在開 App 時）
+  jobs.push(refreshDraws(f, nowMs), refreshCalendar(f, nowMs), fetchRecalls(f, mode), fetchSuspension(f, mode));
   await Promise.all(jobs);
 }
 

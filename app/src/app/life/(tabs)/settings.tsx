@@ -1,5 +1,5 @@
 import {
-  BUS_CITIES, COUNTIES, districtsOf, districtId, fetchCwaAlerts, FUEL_KEYS, FUEL_LABEL, LIFE_CHECKED_AT, LIFE_SOURCES, stationName, stationsOf, testTdxKeys,
+  BUS_CITIES, COUNTIES, LIFE_UNSUPPORTED, districtsOf, districtId, fetchCwaAlerts, FUEL_KEYS, FUEL_LABEL, LIFE_CHECKED_AT, LIFE_SOURCES, stationName, stationsOf, testTdxKeys,
   type FuelKey, type LifeBus, type LifeLocation, type LifeRail, type LifeSettings, type LifeSourceId, type RailKind,
 } from '@home/shared';
 import { useState } from 'react';
@@ -11,7 +11,7 @@ import { lifeFetcher, saveLifeKeys, saveLifeSettings } from '../../../data/life'
 import { useTheme } from '../../../theme';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const USAGE_SOURCES: LifeSourceId[] = ['weather', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert'];
+const USAGE_SOURCES: LifeSourceId[] = ['weather', 'airQuality', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert', 'suspension', 'recall', 'invoice', 'calendar'];
 
 /**
  * 生活資訊・設定：天氣地點（只到鄉鎮區、可多個）、常用站牌與路線、常用油品、選用金鑰（TDX、氣象署）與測試連線、
@@ -138,7 +138,7 @@ export default function LifeSettingsScreen() {
         </Section>
 
         <Section title="資料來源與授權" icon="info">
-          {(['weather', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert'] as LifeSourceId[]).map((k) => {
+          {USAGE_SOURCES.map((k) => {
             const src = LIFE_SOURCES[k];
             return (
               <View key={k} style={{ gap: 2, paddingVertical: 4 }}>
@@ -148,6 +148,7 @@ export default function LifeSettingsScreen() {
               </View>
             );
           })}
+          {LIFE_UNSUPPORTED.map((u) => <Text key={u.name} style={[t.type.caption, { color: t.c.muted }]} testID={`unsupported-${u.name}`}>{u.name}：尚未支援（{u.reason}）</Text>)}
           <Text style={[t.type.caption, { color: t.c.muted }]}>資料直接從手機向各來源取得，不經過我們的伺服器；查詢日期 {LIFE_CHECKED_AT}。</Text>
         </Section>
       </ScrollView>

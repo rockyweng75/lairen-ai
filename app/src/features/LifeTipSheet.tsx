@@ -1,4 +1,4 @@
-import { WEEKDAY_ZH, weekdayOfDate, type Forecast, type LifeTip, type PlanEventLike } from '@home/shared';
+import { shiftDate, WEEKDAY_ZH, weekdayOfDate, type Forecast, type LifeTip, type PlanEventLike } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, Notice, useToast } from '../components';
@@ -24,14 +24,16 @@ export function LifeTipSheet({ tip, forecast, onClose }: { tip: LifeTip | null; 
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setError(null);
-    if (tip?.action.type === 'reschedule') setDate(tip.action.suggest);
+    if (tip?.action.type === 'reschedule') setDate(tip.action.suggest ?? shiftDate(tip.action.event.date, 1));
     if (tip?.action.type === 'addShopping') setPicked(new Set(tip.action.items.map((i) => i.name)));
   }, [tip]);
 
   const options = useMemo(() => {
-    if (tip?.action.type !== 'reschedule' || !forecast) return [];
+    if (tip?.action.type !== 'reschedule') return [];
     const from = tip.action.event.date;
-    return forecast.daily.filter((d) => d.date > from).map((d) => ({ date: d.date, rain: d.rainProb }));
+    // 沒有預報時列出之後 7 天（不標降雨）
+    if (!forecast) return Array.from({ length: 7 }, (_, i) => ({ date: shiftDate(from, i + 1), rain: null as number | null }));
+    return forecast.daily.filter((d) => d.date > from).map((d) => ({ date: d.date, rain: d.rainProb as number | null }));
   }, [tip, forecast]);
 
   if (!tip) return <BottomSheet visible={false} onClose={onClose} title=""><View /></BottomSheet>;
@@ -84,9 +86,9 @@ export function LifeTipSheet({ tip, forecast, onClose }: { tip: LifeTip | null; 
       <Text style={[t.type.body, { color: t.c.ink2 }]}>{tip.body}</Text>
       {a.type === 'reschedule' ? (
         <View style={{ gap: t.space[2] }}>
-          <Text style={[t.type.label, { color: t.c.muted }]}>改到哪一天（括號內為降雨機率）</Text>
+          <Text style={[t.type.label, { color: t.c.muted }]}>{forecast ? '改到哪一天（百分比為降雨機率）' : '改到哪一天'}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            {options.map((o) => <Chip key={o.date} role="radio" label={`${md(o.date)} ${o.rain}%`} selected={date === o.date} onPress={() => setDate(o.date)} testID={`life-day-${o.date}`} />)}
+            {options.map((o) => <Chip key={o.date} role="radio" label={o.rain === null ? md(o.date) : `${md(o.date)} ${o.rain}%`} selected={date === o.date} onPress={() => setDate(o.date)} testID={`life-day-${o.date}`} />)}
           </View>
           {a.event.kind === 'plan' || a.event.kind === 'shopping' ? <Text style={[t.type.caption, { color: t.c.muted }]}>重複的安排只改這一次。</Text> : null}
         </View>

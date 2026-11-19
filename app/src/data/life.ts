@@ -1,5 +1,6 @@
 import {
-  addDays, afterQuiet, createLifeFetcher, planLifePushes, weatherKey, weatherPushes, type Forecast, type NotifySettings, type PlannedPush, DEFAULT_LIFE_SETTINGS, todayTaipei,
+  addDays, afterQuiet, cachedDraws, checkPeriod, claimReminderDue, claimWindow, createLifeFetcher, periodLabel, suspensionHash, suspensionPush,
+  type LocalInvoice, type RecallItem, type Suspension, planLifePushes, weatherKey, weatherPushes, type Forecast, type NotifySettings, type PlannedPush, DEFAULT_LIFE_SETTINGS, todayTaipei,
   type LifeEvent, type LifeFetch, type LifeKeys, type LifeSettings, type LifeStore, type StockLike,
 } from '@home/shared';
 import { Platform } from 'react-native';
@@ -113,4 +114,83 @@ export async function lifePushes(s: SyncState, enabled: boolean, settings: Notif
   const f = (await lifeFetcher.cached<Forecast>(weatherKey(home)))?.data ?? null;
   const today = todayTaipei(new Date(nowMs));
   return planLifePushes(weatherPushes(f, today, lifeEvents(s, today)), today, settings.digestTime, nowMs, delivered, (ms) => afterQuiet(ms, settings));
+}
+
+// ── #49 發票對獎、回收警示（只在手機上比對，不上傳） ──
+
+interface InvoiceRowLite { id: string; number: string; date?: string | null; operationId?: string | null }
+interface PurchaseLite { id: string; operationId: string; date: string; store: string | null; ownerUserId: string | null }
+
+/**
+ * 手機上的發票（掃發票、採購紀錄）：全家共用的都對；個人帳的只有本人裝置對。
+ */
+export function localInvoices(s: SyncState, me: string | null): LocalInvoice[] {
+  const purchases = new Map(liveRows<PurchaseLite>(s, 'purchase').map((p) => [p.operationId, p]));
+  const out: LocalInvoice[] = [];
+  for (const i of liveRows<InvoiceRowLite>(s, 'invoice')) {
+    const p = i.operationId ? purchases.get(i.operationId) : undefined;
+    if (p?.ownerUserId && p.ownerUserId !== me) continue;
+    const date = i.date ?? p?.date;
+    if (!date || !i.number) continue;
+    out.push({ id: i.id, number: i.number, date: date.slice(0, 10), store: p?.store ?? null, purchaseId: p?.id ?? null, personal: !!p?.ownerUserId });
+  }
+  return out;
+}
+
+/** 已領獎（只存在裝置；記收入時一併寫家計簿） */
+export const LIFE_CLAIMED_KEY = 'life.invoiceClaimed';
+export const loadClaimed = async () => (await persist.read<Record<string, string>>(LIFE_CLAIMED_KEY).catch(() => null)) ?? {};
+export async function setClaimed(ids: string[], entryId: string | null) {
+  const cur = await loadClaimed();
+  for (const id of ids) { if (entryId) cur[id] = entryId; else delete cur[id]; }
+  await persist.write(LIFE_CLAIMED_KEY, cur);
+  emitLifeChange();
+}
+
+/** 回收警示「不是這個」（公告 id:物品 id，只存在裝置） */
+export const LIFE_RECALL_IGNORED_KEY = 'life.recallIgnored';
+export const loadRecallIgnored = async () => new Set((await persist.read<string[]>(LIFE_RECALL_IGNORED_KEY).catch(() => null)) ?? []);
+export async function setRecallIgnored(key: string, ignored: boolean) {
+  const cur = await loadRecallIgnored();
+  if (ignored) cur.add(key); else cur.delete(key);
+  await persist.write(LIFE_RECALL_IGNORED_KEY, [...cur]);
+  emitLifeChange();
+}
+
+/** 回收比對用的物品（耗材名稱與綁定條碼） */
+export function recallItems(s: SyncState): RecallItem[] {
+  const codes = new Map<string, string[]>();
+  for (const b of liveRows<{ itemId: string; barcode: string }>(s, 'itemBarcode')) (codes.get(b.itemId) ?? codes.set(b.itemId, []).get(b.itemId)!).push(b.barcode);
+  return itemViews(s).filter((i) => i.trackingType === 'Consumable').map((i) => ({ id: i.id, name: i.name, barcodes: codes.get(i.id) ?? [] }));
+}
+
+const LIFE_PUSH_STATE = 'life.pushState';
+
+/**
+ * #49 推播：中獎（每期一次）、領獎期限前 14 天（每期一次）、停班停課新公告（內容變動才再推）。只讀快取。
+ */
+export async function lifePushes49(s: SyncState, me: string | null, nowMs: number, delivered: Set<string>): Promise<PlannedPush[]> {
+  const today = todayTaipei(new Date(nowMs));
+  const out: PlannedPush[] = [];
+  const draws = await cachedDraws(lifeFetcher);
+  const claimed = await loadClaimed();
+  const invoices = localInvoices(s, me);
+  for (const d of draws) {
+    const r = checkPeriod(d, invoices);
+    const open = r.wins.filter((w) => !claimed[w.id]);
+    if (!open.length) continue;
+    const total = open.reduce((n, w) => n + w.amount, 0);
+    const k1 = `life.invoice.${d.period}`;
+    if (!delivered.has(k1) && today <= claimWindow(d.period).to) out.push({ id: k1, at: nowMs, title: `發票中獎 ${open.length} 張・共 $${total.toLocaleString('en-US')}`, body: `${periodLabel(d.period)}，領獎到 ${claimWindow(d.period).to.replace(/-/g, '/')}`, keys: [k1], url: '/life/invoice' });
+    const k2 = `life.claim.${d.period}`;
+    if (!delivered.has(k2) && claimReminderDue(d.period, today)) out.push({ id: k2, at: nowMs, title: '發票領獎期限快到了', body: `${periodLabel(d.period)} 還有 ${open.length} 張沒領，期限 ${claimWindow(d.period).to.replace(/-/g, '/')}`, keys: [k2], url: '/life/invoice' });
+  }
+  const sus = (await lifeFetcher.cached<Suspension>('suspension'))?.data ?? null;
+  const st = (await persist.read<{ suspension?: string }>(LIFE_PUSH_STATE).catch(() => null)) ?? {};
+  const p = suspensionPush(sus, st.suspension ?? null);
+  if (p && !delivered.has(p.key)) {
+    out.push({ id: p.key, at: nowMs, title: p.title, body: p.body, keys: [p.key], url: '/life/suspension' });
+    await persist.write(LIFE_PUSH_STATE, { ...st, suspension: suspensionHash(sus!) });
+  }
+  return out;
 }

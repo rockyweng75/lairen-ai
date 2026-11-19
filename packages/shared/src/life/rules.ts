@@ -1,3 +1,5 @@
+import { dailyAqi, type AirQuality } from './airQuality';
+import type { Holiday } from './calendar';
 import type { OilView } from './oil';
 import { FUEL_LABEL } from './oil';
 import { WEEKDAY_ZH, shiftDate, weekdayOfDate } from './time';
@@ -21,6 +23,11 @@ export const LIFE_RULES = {
   /** 寒流 ≤ 10°C、高溫 ≥ 35°C */
   cold: 10,
   hot: 35,
+  /** 空品不佳：AQI > 100；連續 3 天 → 口罩存量 */
+  badAqi: 100,
+  badAqiDays: 3,
+  /** 連假提前 14 天提示 */
+  holidayLookahead: 14,
 } as const;
 
 export interface LifeEvent {
@@ -48,11 +55,12 @@ export type LifeTipAction =
   | { type: 'addTodo'; title: string; date: string }
   | { type: 'addShopping'; items: Array<{ name: string; itemId: string | null; unit: string }> }
   | { type: 'openDue' }
+  | { type: 'open'; route: string }
   | { type: 'none' };
 
 export interface LifeTip {
   id: string;
-  kind: 'rain' | 'quilt' | 'humid' | 'storm' | 'cold' | 'hot' | 'oilUp';
+  kind: 'rain' | 'quilt' | 'humid' | 'storm' | 'cold' | 'hot' | 'oilUp' | 'air' | 'mask' | 'holiday';
   title: string;
   body: string;
   actionLabel: string | null;
@@ -97,6 +105,10 @@ export interface TipInput {
   fuel?: keyof typeof FUEL_LABEL | null;
   /** 有氣象署特報（BYOK）時的標題 */
   alert?: string | null;
+  /** #49 空氣品質（家的地點） */
+  air?: AirQuality | null;
+  /** #49 連假（辦公日曆） */
+  holidays?: Holiday[];
 }
 
 /** 「和你家有關」提醒卡 */
@@ -128,7 +140,8 @@ export function lifeTips(input: TipInput): LifeTip[] {
       });
     }
     // 晴天低濕 → 曬棉被（未來 7 天第一個適合的日子）
-    const quilt = week.find((d) => d.rainProb <= LIFE_RULES.quiltRainMax && d.code <= 2 && (daytimeHumidity(f, d.date) ?? 100) <= LIFE_RULES.quiltHumidityMax);
+    const badAir = new Set((input.air ? dailyAqi(input.air) : []).filter((d) => d.max > LIFE_RULES.badAqi).map((d) => d.date));
+    const quilt = week.find((d) => !badAir.has(d.date) && d.rainProb <= LIFE_RULES.quiltRainMax && d.code <= 2 && (daytimeHumidity(f, d.date) ?? 100) <= LIFE_RULES.quiltHumidityMax);
     if (quilt) {
       const hum = Math.round(daytimeHumidity(f, quilt.date)!);
       tips.push({ id: `quilt:${quilt.date}`, kind: 'quilt', title: `${dayLabel(quilt.date, today)}適合曬棉被`, body: `降雨 ${quilt.rainProb}%、濕度 ${hum}%`, actionLabel: '加待辦', action: { type: 'addTodo', title: '曬棉被', date: quilt.date } });
@@ -151,6 +164,30 @@ export function lifeTips(input: TipInput): LifeTip[] {
     const hot = week.find((d) => d.max >= LIFE_RULES.hot);
     if (cold) tips.push({ id: `cold:${cold.date}`, kind: 'cold', title: `${dayLabel(cold.date, today)}低溫 ${Math.round(cold.min)}°`, body: '暖氣使用前檢查保養與濾網', actionLabel: '看保養', action: { type: 'openDue' } });
     if (hot) tips.push({ id: `hot:${hot.date}`, kind: 'hot', title: `${dayLabel(hot.date, today)}高溫 ${Math.round(hot.max)}°`, body: '冷氣使用前檢查保養與濾網', actionLabel: '看保養', action: { type: 'openDue' } });
+  }
+  // 空品差 → 不建議曬衣、清淨機濾網；持續差 → 口罩存量
+  if (input.air) {
+    const days = dailyAqi(input.air).filter((d) => d.date >= today);
+    const td = days.find((d) => d.date === today);
+    if (td && td.max > LIFE_RULES.badAqi) tips.push({ id: `air:${today}`, kind: 'air', title: `今天空品不佳（AQI ${Math.round(td.max)}）`, body: '不建議曬衣；檢查空氣清淨機濾網', actionLabel: '看保養', action: { type: 'openDue' } });
+    let run = 0;
+    for (const d of days) {
+      run = d.max > LIFE_RULES.badAqi ? run + 1 : 0;
+      if (run >= LIFE_RULES.badAqiDays) {
+        const short = shortages(items, [{ name: '口罩', keys: ['口罩'], unit: '盒' }]);
+        if (short.length) tips.push({ id: `mask:${today}`, kind: 'mask', title: `空品連續 ${LIFE_RULES.badAqiDays} 天以上不佳`, body: '口罩存量不足', actionLabel: '加進採購清單', action: { type: 'addShopping', items: short } });
+        break;
+      }
+    }
+  }
+  // 連假：14 天內的連假，列出期間的安排；連假前提醒採購與檢查存量
+  for (const h of (input.holidays ?? []).filter((x) => x.to >= today && x.from <= shiftDate(today, LIFE_RULES.holidayLookahead))) {
+    const inside = events.filter((e) => e.date >= h.from && e.date <= h.to);
+    tips.push({
+      id: `holiday:${h.from}`, kind: 'holiday', title: `${h.from.slice(5).replace('-', '/')}–${h.to.slice(5).replace('-', '/')} 連假（${h.days} 天）`,
+      body: inside.length ? `連假期間有 ${inside.length} 個安排：${inside.slice(0, 2).map((e) => e.title).join('、')}` : '連假前記得採購、檢查存量',
+      actionLabel: '看清單', action: { type: 'open', route: '/shopping' },
+    });
   }
   // 油價：漲價前提醒加油
   const oil = input.oil;

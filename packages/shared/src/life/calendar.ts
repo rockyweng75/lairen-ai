@@ -1,0 +1,99 @@
+import type { LifeFetcher } from './fetcher';
+import { LIFE_SOURCES, LIFE_TTL } from './sources';
+import { shiftDate, taipeiDate, weekdayOfDate } from './time';
+
+/**
+ * 政府行政機關辦公日曆表（人事行政總處，政府資料開放平臺 14718，免申請）。
+ * 先讀資料集詮釋資料（data.gov.tw API v2）找出當年度 CSV，再下載 CSV；一年抓一次，快取到年底。
+ * CSV 欄位依序：西元日期（YYYYMMDD）、星期、是否放假（0 上班、2 放假）、備註。2026-11-19 查詢；
+ * 編碼未能確認，解析只依欄位位置與數字，不依標題文字。
+ */
+export interface CalendarDay { date: string; holiday: boolean; note: string }
+
+export function parseCalendarCsv(text: string): CalendarDay[] {
+  const out: CalendarDay[] = [];
+  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    if (!/^\d{8}$/.test(cols[0] ?? '')) continue;
+    const d = cols[0];
+    out.push({ date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, holiday: cols[2] === '2', note: cols[3] ?? '' });
+  }
+  if (!out.length) throw new Error('沒有日曆資料');
+  return out;
+}
+
+/** data.gov.tw 資料集詮釋資料：找出某年的 CSV 下載網址（排除 Google 行事曆專用版） */
+export function calendarCsvUrl(metaJson: string, year: number): string | null {
+  const j = JSON.parse(metaJson) as { result?: { distribution?: Array<{ resourceDescription?: string; resourceFormat?: string; resourceDownloadUrl?: string }> } };
+  const roc = String(year - 1911);
+  const list = (j.result?.distribution ?? []).filter((d) => (d.resourceFormat ?? '').toUpperCase().includes('CSV') && d.resourceDownloadUrl);
+  const hit = list.find((d) => (d.resourceDescription ?? '').includes(roc) && !/google/i.test(d.resourceDescription ?? ''))
+    ?? list.find((d) => (d.resourceDescription ?? '').includes(roc));
+  return hit?.resourceDownloadUrl ?? null;
+}
+
+export interface Holiday { from: string; to: string; days: number; name: string }
+
+/** 連假：連續 3 天以上放假（含週末） */
+export function longHolidays(days: CalendarDay[], min = 3): Holiday[] {
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  const out: Holiday[] = [];
+  let run: CalendarDay[] = [];
+  const flush = () => {
+    if (run.length >= min) out.push({ from: run[0].date, to: run[run.length - 1].date, days: run.length, name: run.map((d) => d.note).find((n) => n && !/^(星期|週)/.test(n)) ?? '連假' });
+    run = [];
+  };
+  for (const d of sorted) {
+    if (d.holiday && (!run.length || shiftDate(run[run.length - 1].date, 1) === d.date)) run.push(d);
+    else { flush(); if (d.holiday) run.push(d); }
+  }
+  flush();
+  return out;
+}
+
+/** 補班日：週末但要上班 */
+export const makeupWorkdays = (days: CalendarDay[]) => days.filter((d) => !d.holiday && [0, 6].includes(weekdayOfDate(d.date)));
+
+export const isHoliday = (days: CalendarDay[], date: string) => days.find((d) => d.date === date)?.holiday ?? [0, 6].includes(weekdayOfDate(date));
+
+export interface CalendarLog { attempts: Record<string, number[]> }
+
+/** 一年抓一次：沒有今年的資料就抓；11 月起補抓明年（每年度最多 2 次、間隔至少 7 天） */
+export function calendarYearsDue(nowMs: number, have: number[], log: CalendarLog): number[] {
+  const today = taipeiDate(nowMs);
+  const y = Number(today.slice(0, 4));
+  const want = [y, ...(Number(today.slice(5, 7)) >= 11 ? [y + 1] : [])];
+  return want.filter((yr) => {
+    if (have.includes(yr)) return false;
+    const tries = log.attempts[yr] ?? [];
+    return tries.length < 2 && (!tries.length || nowMs - tries[tries.length - 1] >= 7 * 86400_000);
+  });
+}
+
+const CAL_LOG = 'calendar.log';
+const calKey = (y: number) => `calendar.${y}`;
+
+export async function refreshCalendar(f: LifeFetcher, nowMs: number): Promise<void> {
+  const y = Number(taipeiDate(nowMs).slice(0, 4));
+  const have: number[] = [];
+  for (const yr of [y, y + 1]) if (await f.cached(calKey(yr))) have.push(yr);
+  const log = (await f.cached<CalendarLog>(CAL_LOG))?.data ?? { attempts: {} };
+  for (const yr of calendarYearsDue(nowMs, have, log)) {
+    // 詮釋資料快取 1 天：同一次更新要補兩個年度時只查一次
+    const meta = await f.request({ key: 'calendar.meta', source: 'calendar', url: LIFE_SOURCES.calendar.endpoint, ttl: 86400_000, parse: (t) => t });
+    if (meta.status !== 'fresh' && meta.status !== 'cached' && meta.status !== 'error') continue;
+    log.attempts[yr] = [...(log.attempts[yr] ?? []), nowMs];
+    await f.writeCache(CAL_LOG, log);
+    const url = meta.data ? calendarCsvUrl(meta.data, yr) : null;
+    if (!url) continue;
+    await f.request({ key: calKey(yr), source: 'calendar', url, ttl: LIFE_TTL.calendar, force: true, parse: parseCalendarCsv });
+  }
+}
+
+export async function cachedCalendar(f: LifeFetcher, nowMs: number): Promise<CalendarDay[]> {
+  const y = Number(taipeiDate(nowMs).slice(0, 4));
+  const out: CalendarDay[] = [];
+  for (const yr of [y, y + 1]) out.push(...((await f.cached<CalendarDay[]>(calKey(yr)))?.data ?? []));
+  return out;
+}
+
