@@ -45,6 +45,8 @@ export interface SyncContext {
   epoch?: number;
   /** 所有金鑰版本，用來解開舊批次（預設只有目前這把） */
   keys?: Record<number, string>;
+  /** 同時輪換時輸的金鑰：只用來解密（#52） */
+  altKeys?: string[];
   device: string;
   /** 本機全部紀錄 */
   localOps(): Promise<Op[]>;
@@ -99,13 +101,16 @@ export async function syncOnce(ctx: SyncContext): Promise<SyncResult> {
   const keys: Record<number, string> = { ...(ctx.keys ?? {}), [epoch]: ctx.key };
   const result: SyncResult = { pulled: 0, pushed: 0, photosUp: 0, photosDown: 0 };
   const open = <T>(e: { epoch?: number; data: string }): T | null => {
-    const k = keys[e.epoch ?? 1];
-    if (!k) return null;
-    try {
-      return openJson<T>(k, e.data);
-    } catch {
-      return null; // 金鑰不對（被移除的成員、資料損壞）
+    // 先用該版本的金鑰；兩台同時換金鑰時同一版本可能有另一把（altKeys）
+    const tryKeys = [keys[e.epoch ?? 1], ...(ctx.altKeys ?? [])].filter((k): k is string => !!k);
+    for (const k of tryKeys) {
+      try {
+        return openJson<T>(k, e.data);
+      } catch {
+        /* 換下一把；都不對＝被移除的成員或資料損壞 */
+      }
     }
+    return null;
   };
 
   // 0. 新裝置：先載入快照

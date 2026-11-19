@@ -18,6 +18,15 @@ export interface HouseholdSecret {
   personalVersion?: number;
   /** 「加入我的另一台裝置」待用的配對碼（只存在裝置） */
   pairing?: PairingToken[];
+  /** 各版本採用的輪換 id（#52；兩台同時換金鑰時判斷勝者） */
+  rotations?: Record<number, string>;
+  /** 同時換金鑰時輸的那把：只用來解密 */
+  alt?: string[];
+  /**
+   * 這台發起、還沒完成的換金鑰（#52）：紀錄要先用舊金鑰送出、中繼換權杖後才切換。
+   * 離線時保留，下次同步成功自動完成。只存在裝置。
+   */
+  pendingRotation?: { epoch: number; rotation: string; key: string; sync: SyncConfig | null };
 }
 
 /**
@@ -45,7 +54,7 @@ export function personalKeysToTry(sec: HouseholdSecret | null, own: string | nul
 export function normalizeSecret(s: (Partial<HouseholdSecret> & { key: string; sync: SyncConfig | null }) | null): HouseholdSecret | null {
   if (!s) return null;
   const epoch = s.epoch ?? 1;
-  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync, ...(s.personalKey ? { personalKey: s.personalKey } : {}), ...(s.personalKeys ? { personalKeys: s.personalKeys, personalVersion: s.personalVersion ?? Math.max(...Object.keys(s.personalKeys).map(Number)) } : {}), ...(s.pairing?.length ? { pairing: s.pairing } : {}) };
+  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync, ...(s.personalKey ? { personalKey: s.personalKey } : {}), ...(s.personalKeys ? { personalKeys: s.personalKeys, personalVersion: s.personalVersion ?? Math.max(...Object.keys(s.personalKeys).map(Number)) } : {}), ...(s.pairing?.length ? { pairing: s.pairing } : {}), ...(s.rotations ? { rotations: s.rotations } : {}), ...(s.alt?.length ? { alt: s.alt } : {}), ...(s.pendingRotation ? { pendingRotation: s.pendingRotation } : {}) };
 }
 
 export interface SnapshotStore {
@@ -89,7 +98,7 @@ export async function runSync(opts: {
   const transport = opts.secret.sync ? transportFor(opts.hid, opts.secret.sync) : null;
   if (!transport) return { pulled: 0, pushed: 0, photosUp: 0, photosDown: 0 };
   return syncOnce({
-    transport, key: opts.secret.key, epoch: opts.secret.epoch, keys: opts.secret.keys, device: opts.device, random,
+    transport, key: opts.secret.key, epoch: opts.secret.epoch, keys: opts.secret.keys, altKeys: opts.secret.alt, device: opts.device, random,
     localOps: opts.localOps, receive: opts.receive,
     snapshot: {
       base: async () => (await persist.read<SnapshotStore>(snapshotKey(opts.hid)))?.vector ?? null,

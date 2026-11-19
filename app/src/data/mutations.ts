@@ -9,7 +9,7 @@ import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
 import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
-import type { DeviceClaim, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
+import type { DeviceClaim, HouseholdKeyGrant, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
@@ -1148,7 +1148,7 @@ export const mutations = {
    * 移除本人的某台裝置（#45）：寫 deviceRevoke、從成員資料拿掉這台的公鑰，並附上新版個人帳金鑰的封裝。
    * 只能移除自己名下、不是目前這台的裝置；新金鑰本身不在紀錄裡。
    */
-  revokeDevice(s: SyncState, input: { memberId: string; myDeviceId: string; deviceId: string; version: number; grants: PersonalKeyGrant[] }): Mutation | string {
+  revokeDevice(s: SyncState, input: { memberId: string; myDeviceId: string; deviceId: string; version: number; grants: PersonalKeyGrant[]; epoch?: number; upToSeq?: number }): Mutation | string {
     const me = getRow<{ devices?: Record<string, string> }>(s, 'member', input.memberId);
     if (!me) return '找不到你的成員資料';
     if (input.deviceId === input.myDeviceId) return '不能移除目前這台裝置';
@@ -1158,11 +1158,64 @@ export const mutations = {
     return {
       label: '移除裝置並更換個人帳金鑰',
       ops: [
-        create('deviceRevoke', input.deviceId, { member: input.memberId, deviceId: input.deviceId, by: input.myDeviceId, version: input.version }),
+        create('deviceRevoke', input.deviceId, { member: input.memberId, deviceId: input.deviceId, by: input.myDeviceId, version: input.version, publicKey: me.devices[input.deviceId], ...(input.epoch != null ? { epoch: input.epoch } : {}), ...(input.upToSeq != null ? { upToSeq: input.upToSeq } : {}) }),
         patch('member', input.memberId, { devices: rest }),
         ...input.grants.map(grantOp),
       ],
     };
+  },
+  /**
+   * 換家庭金鑰與同步權杖（#52），一個 Mutation、同一個 operationId：
+   * - 移除本人的裝置（revokeDevice）或移除成員（removeMember，他的每台裝置都寫 deviceRevoke）
+   * - 新家庭金鑰封裝給其餘有效裝置（householdKeyGrant）與輪換摘要（householdRotation）
+   * 紀錄裡只有裝置 id、公鑰、密文與版本；金鑰與權杖明文只在這台裝置。
+   */
+  rotateHouseholdKey(
+    s: SyncState,
+    input: {
+      memberId: string;
+      myDeviceId: string;
+      epoch: number;
+      rotation: string;
+      grants: HouseholdKeyGrant[];
+      /** 移除本人的另一台裝置（附新版個人帳金鑰封裝） */
+      revoke?: { deviceId: string; upToSeq: number; personalVersion: number; personalGrants: PersonalKeyGrant[] };
+      /** 移除成員（他的裝置 → 已收到的流水號） */
+      removeMember?: { memberId: string; upToSeq: Record<string, number> };
+    },
+  ): Mutation | string {
+    if (input.revoke && input.removeMember) return '一次只能移除一台裝置或一位成員';
+    if (!input.rotation || input.epoch < 2) return '金鑰版本不正確';
+    const operationId = `rotate:${input.rotation}`;
+    const ops: OpDraft[] = [];
+    const excluded = new Set<string>();
+    let label = '';
+    if (input.revoke) {
+      const m = mutations.revokeDevice(s, { memberId: input.memberId, myDeviceId: input.myDeviceId, deviceId: input.revoke.deviceId, version: input.revoke.personalVersion, grants: input.revoke.personalGrants, epoch: input.epoch, upToSeq: input.revoke.upToSeq });
+      if (typeof m === 'string') return m;
+      excluded.add(input.revoke.deviceId);
+      ops.push(...m.ops);
+      label = '移除裝置並更換家庭金鑰';
+    } else if (!input.removeMember) {
+      // 只換金鑰（同時輪換被別台搶先、對方那次包含了要排除的裝置時再換一次）：已移除的裝置都不封裝
+      for (const r of liveRows<{ deviceId: string }>(s, 'deviceRevoke')) excluded.add(r.deviceId);
+      label = '更換家庭金鑰';
+    } else {
+      const target = getRow<{ devices?: Record<string, string> }>(s, 'member', input.removeMember!.memberId);
+      if (!target) return '找不到這位成員';
+      if (input.removeMember!.memberId === input.memberId) return '不能移除自己';
+      ops.push(del('member', input.removeMember!.memberId));
+      for (const [deviceId, publicKey] of Object.entries(target.devices ?? {})) {
+        excluded.add(deviceId);
+        const upToSeq = input.removeMember!.upToSeq[deviceId] ?? 0;
+        ops.push(create('deviceRevoke', deviceId, { member: input.removeMember!.memberId, deviceId, by: input.myDeviceId, publicKey, epoch: input.epoch, upToSeq }));
+      }
+      label = '移除成員並更換金鑰';
+    }
+    if (input.grants.some((g) => g.epoch !== input.epoch || g.rotation !== input.rotation || g.from !== input.myDeviceId || excluded.has(g.recipient))) return '金鑰封裝不正確';
+    for (const g of input.grants) ops.push(create('householdKeyGrant', `${g.epoch}:${g.recipient}:${g.rotation}`, { ...g }));
+    ops.push(create('householdRotation', input.rotation, { epoch: input.epoch, by: input.myDeviceId, revoked: [...excluded], removedMember: input.removeMember?.memberId ?? null, recipients: input.grants.map((g) => g.recipient) }));
+    return { label, ops: ops.map((o) => (o.kind === 'create' ? { ...o, fields: { ...o.fields, operationId } } : o)), ids: { operationId } };
   },
   /** 換金鑰：把新金鑰分別包裝給每台裝置（用舊金鑰加密傳送，被移除的人沒有私鑰解不開） */
   keyGrants(grants: Array<{ epoch: number; recipient: string; from: string; wrapped: string }>): Mutation {

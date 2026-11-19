@@ -65,19 +65,37 @@ export function relayTransport(cfg: { url: string; token: string; householdId: s
   };
 }
 
-/** 換權杖（移除成員時）：舊權杖之後只能讀取，30 天後失效 */
-export async function rotateRelayToken(cfg: { url: string; token: string; householdId: string }, newToken: string, f: typeof fetch = fetch) {
+/**
+ * 換權杖（移除成員或裝置並換家庭金鑰時）：只有目前的完整權杖能換；
+ * 舊權杖之後不能寫入，30 天內只能讀換權杖當下已有的批次（讓還沒換的家人拿到新金鑰封裝）。
+ * 帶 epoch／rotation 時，中繼記下採用的輪換；同一版本已被別台換過會回 409。
+ */
+export async function rotateRelayToken(cfg: { url: string; token: string; householdId: string }, newToken: string, f: typeof fetch = fetch, meta?: { epoch: number; rotation: string }) {
   let res: Response;
   try {
     res = await f(`${cfg.url.replace(/\/+$/, '')}/h/${encodeURIComponent(cfg.householdId)}/rotate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify({ token: newToken }),
+      body: JSON.stringify({ token: newToken, ...(meta ?? {}) }),
     });
   } catch {
     throw new RelayError('連不上同步伺服器', 0);
   }
+  if (res.status === 409) throw new RelayError('另一台裝置剛好也在換金鑰', 409);
   if (!res.ok) throw new RelayError(res.status === 401 || res.status === 403 ? '沒有權限更換權杖' : '更換權杖失敗', res.status);
+}
+
+/** 中繼採用的輪換紀錄（版本 → rotation）；舊權杖也讀得到 */
+export async function relayRotations(cfg: { url: string; token: string; householdId: string }, f: typeof fetch = fetch): Promise<Record<number, string>> {
+  let res: Response;
+  try {
+    res = await f(`${cfg.url.replace(/\/+$/, '')}/h/${encodeURIComponent(cfg.householdId)}/rotation`, { headers: { Authorization: `Bearer ${cfg.token}` } });
+  } catch {
+    throw new RelayError('連不上同步伺服器', 0);
+  }
+  if (!res.ok) throw new RelayError('同步伺服器錯誤', res.status);
+  const body = (await res.json()) as { rotations?: Array<{ epoch: number; rotation: string }> };
+  return Object.fromEntries((body.rotations ?? []).map((r) => [r.epoch, r.rotation]));
 }
 
 /** 第一次設定：在中繼登記家庭（自架伺服器可設定管理密碼） */

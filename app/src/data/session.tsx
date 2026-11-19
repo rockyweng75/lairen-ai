@@ -1,7 +1,8 @@
 import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
-  openJson, DriveError, gdriveClient, generatePairingToken, pairingProof, planPersonalKeyGrants, prepareDriveFolder, receivePersonalKey, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant,
-  parseHlc, planPersonalKeyRotation, possessionProof, receiveRotatedKeys,
+  openJson, DriveError, gdriveClient, generatePairingToken, pairingProof, planPersonalKeyGrants, prepareDriveFolder, receivePersonalKey, RelayError, rotateRelayToken, sealJson, toBase64Url,
+  parseHlc, planPersonalKeyRotation, possessionProof, receiveRotatedKeys, planHouseholdKeyRotation, receiveHouseholdKeys, relayRotations,
+  type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { todayTaipei } from '@home/shared';
@@ -18,6 +19,7 @@ import { PROFILE_KEY, setLiveSession, type Profile } from './localStore';
 import { widgetData } from './widgets';
 import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
+import { abandonRotation, applyReceived, finishRotation, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
@@ -67,15 +69,27 @@ interface Session {
   /** 只有本人看得到的資料（例：用車預約的備註），同一把個人金鑰 */
   sealPrivate: (value: unknown) => string;
   openPrivate: <T>(sealed: string) => T | null;
-  /** 移除成員；有設定同步時一併更換家庭金鑰與中繼權杖 */
-  removeMember: (memberId: string) => Promise<{ rotated: boolean; missingDevices: string[] }>;
-  /** 移除本人的另一台裝置並輪換個人帳金鑰（#45）；missing＝沒拿到新金鑰、需要重新配對的本人裝置 */
-  removeMyDevice: (deviceId: string) => Promise<{ missing: string[] }>;
+  /** 移除成員；有設定同步時一併更換家庭金鑰與中繼權杖（#52） */
+  removeMember: (memberId: string) => Promise<RotationResult & { rotated: boolean; missingDevices: string[] }>;
+  /**
+   * 移除本人的另一台裝置並輪換個人帳金鑰（#45）；missing＝沒拿到新金鑰、需要重新配對的本人裝置。
+   * rotateHousehold（預設 true，需有同步設定）：一併更換全家的家庭金鑰與同步權杖（#52）
+   */
+  removeMyDevice: (deviceId: string, opts?: { rotateHousehold?: boolean }) => Promise<RotationResult & { missing: string[] }>;
   /** 這台裝置已被本人的其他裝置移除 */
   deviceRevoked: boolean;
   /** 各裝置最後送來變更的時間（裝置 id → ISO） */
   lastSeenByDevice: () => Record<string, string>;
 }
+
+/** 換家庭金鑰的結果：收到新金鑰的裝置（給使用者核對）、沒有公鑰的成員、是否還在等連線完成 */
+export interface RotationResult {
+  householdRotated: boolean;
+  recipients: string[];
+  missingMembers: string[];
+  pending: boolean;
+}
+const NO_ROTATION: RotationResult = { householdRotated: false, recipients: [], missingMembers: [], pending: false };
 
 const PLATFORM_NAME: Record<string, string> = { android: 'Android', ios: 'iPhone', web: '網頁版' };
 
@@ -124,7 +138,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // 先套用快照（若有），再套用本機紀錄
       const snap = await persist.read<SnapshotStore>(snapshotKey(p.householdId));
       const ops = await opStore.load(p.householdId);
-      mat.current = materialize(ops, snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized());
+      const base = snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized();
+      // 被移除裝置在移除之後的紀錄不套用（#52）
+      mat.current = materialize(ops.filter(opFilter({ entities: base.entities }, ops)), base);
       const sec = normalizeSecret(await persist.read<HouseholdSecret>(secretKey(p.householdId)));
       secretRef.current = sec;
       setSecret(sec);
@@ -215,12 +231,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!hid || !ops.length) return 0;
     const known = await opStore.load(hid);
     const ids = new Set(known.map((o) => o.id));
-    const fresh = ops.filter((o) => !ids.has(o.id));
+    // 被移除裝置在移除之後的紀錄一律不收（#52：雲端硬碟無法撤銷它的寫入權限）
+    const accept = opFilter({ entities: mat.current.entities }, ops);
+    const fresh = ops.filter((o) => !ids.has(o.id) && accept(o));
     for (const o of fresh) {
       applyOp(mat.current, o);
       clock.current?.receive(o.hlc);
     }
     await opStore.append(hid, fresh);
+    // 新的移除紀錄：之前已收下的、超過上限的紀錄也要拿掉（每台裝置結果一致）
+    if (fresh.some((o) => o.entity === 'deviceRevoke' && o.kind === 'create' && o.fields?.upToSeq != null)) {
+      const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
+      const base = snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized();
+      const all = await opStore.load(hid);
+      mat.current = materialize(all.filter(opFilter({ entities: base.entities }, all)), base);
+    }
     if (fresh.length) setVersion((v) => v + 1);
     return fresh.length;
   }, []);
@@ -234,24 +259,63 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setVersion((v) => v + 1);
   }, []);
 
-  /** 收到給這台裝置的新金鑰：解開並切換（之後的批次用新金鑰） */
+  /** 同時換金鑰：中繼採用的輪換（只在出現新的封裝時查一次） */
+  const arbitrated = useRef(new Set<string>());
+  /** 這台發起的換金鑰被別台搶先 */
+  const rotationConflict = useRef(false);
+
+  /**
+   * 收到給這台裝置的新家庭金鑰（#52）：只收可信裝置寄的封裝，切換到新金鑰與新同步權杖。
+   * 回傳 true 表示金鑰有變（需要再同步一次）。被移除的裝置不收。
+   */
   const applyGrants = useCallback(async (): Promise<boolean> => {
     const p = profileRef.current;
     const sec = secretRef.current;
     if (!p?.householdId || !p.keys || !sec) return false;
-    const mine = liveRows<{ epoch: number; recipient: string; from: string; wrapped: string }>({ entities: mat.current.entities }, 'keyring')
-      .filter((g) => g.recipient === p.deviceId && g.epoch > sec.epoch)
-      .sort((a, b) => b.epoch - a.epoch);
-    for (const g of mine) {
+    const s: SyncState = { entities: mat.current.entities };
+    if (removedHere(s, p.memberId, p.deviceId)) return false;
+    const grants = householdGrants(s);
+    const ring = { epoch: sec.epoch, keys: sec.keys, rotations: sec.rotations, alt: sec.alt };
+    let winners: Record<number, string> | undefined;
+    const fresh = grants.filter((g) => g.recipient === p.deviceId && g.epoch >= sec.epoch && sec.rotations?.[g.epoch] !== g.rotation && !arbitrated.current.has(`${g.epoch}:${g.rotation}`));
+    if (fresh.length && sec.sync?.kind === 'relay') {
       try {
-        const grant = unwrapGrant(p.keys.privateKey, g.from, g.wrapped);
-        await saveSecret(p.householdId, { ...sec, key: grant.key, epoch: grant.epoch, keys: { ...sec.keys, [grant.epoch]: grant.key }, sync: grant.sync ?? sec.sync });
-        return true;
+        winners = await relayRotations({ url: sec.sync.url, token: sec.sync.token, householdId: p.householdId });
+        for (const g of fresh) arbitrated.current.add(`${g.epoch}:${g.rotation}`);
       } catch {
-        /* 不是給我的或已損壞 */
+        return false; // 問不到中繼：下次再試，避免選錯
       }
     }
-    return false;
+    const got = receiveHouseholdKeys({ householdId: p.householdId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey, grants, legacy: legacyGrants(s), ...trustState(s), ring, winners });
+    if (got.ring === ring) return false;
+    const next = applyReceived(sec, got);
+    if (sec.pendingRotation && !next.pendingRotation) rotationConflict.current = true;
+    await saveSecret(p.householdId, next);
+    return got.adopted.length > 0;
+  }, [saveSecret]);
+
+  /**
+   * 完成這台發起的換金鑰：紀錄已用舊金鑰送出 → 中繼換權杖（compare-and-swap）→ 切換新金鑰。
+   * 被別台搶先（409／舊權杖 403）就放棄，等收到對方的新金鑰。
+   */
+  const finishPending = useCallback(async (hid: string): Promise<boolean> => {
+    const sec = secretRef.current;
+    const pend = sec?.pendingRotation;
+    if (!sec || !pend) return false;
+    if (sec.sync?.kind === 'relay' && pend.sync?.kind === 'relay') {
+      try {
+        await rotateRelayToken({ url: sec.sync.url, token: sec.sync.token, householdId: hid }, pend.sync.token, fetch, { epoch: pend.epoch, rotation: pend.rotation });
+      } catch (e) {
+        if (e instanceof RelayError && (e.status === 409 || e.status === 403)) {
+          rotationConflict.current = true;
+          await saveSecret(hid, abandonRotation(sec));
+          return true;
+        }
+        throw e;
+      }
+    }
+    await saveSecret(hid, finishRotation(sec));
+    return true;
   }, [saveSecret]);
 
   const doSync = useCallback(async () => {
@@ -269,15 +333,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         do {
           again.current = false;
           await writeChain.current;
-          await runSync({
-            hid, secret: secretRef.current ?? sec, device: p.deviceId, localOps: () => opStore.load(hid), receive: receiveOps,
-            photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
-            materialized: () => mat.current, loadSnapshot,
-          });
+          // 被移除的裝置：停止同步（本機資料保留）
+          if (removedHere({ entities: mat.current.entities }, p.memberId, p.deviceId)) break;
+          try {
+            await runSync({
+              hid, secret: secretRef.current ?? sec, device: p.deviceId, localOps: () => opStore.load(hid), receive: receiveOps,
+              photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+              materialized: () => mat.current, loadSnapshot,
+            });
+          } catch (e) {
+            // 權杖已被換掉（舊權杖只能讀）：拉到的紀錄裡可能有給這台的新金鑰與新權杖，收下後重試
+            if (e instanceof RelayError && (e.status === 401 || e.status === 403) && (await applyGrants())) {
+              again.current = true;
+              continue;
+            }
+            throw e;
+          }
+          if (removedHere({ entities: mat.current.entities }, p.memberId, p.deviceId)) break;
+          if (await finishPending(hid)) again.current = true;
           if (await applyGrants()) again.current = true;
         } while (again.current);
-        setSyncStatus((x) => ({ ...x, state: 'idle', lastSyncAt: new Date().toISOString(), message: null }));
+        if (removedHere({ entities: mat.current.entities }, p.memberId, p.deviceId)) setSyncStatus((x) => ({ ...x, state: 'off', live: false, message: '這台裝置已被移除，已停止同步' }));
+        else setSyncStatus((x) => ({ ...x, state: 'idle', lastSyncAt: new Date().toISOString(), message: null }));
       } catch (e) {
+        if (removedHere({ entities: mat.current.entities }, p.memberId, p.deviceId)) {
+          setSyncStatus((x) => ({ ...x, state: 'off', live: false, message: '這台裝置已被移除，已停止同步' }));
+          return;
+        }
         const offline = (e instanceof RelayError || e instanceof DriveError) && e.status === 0;
         setSyncStatus((x) => ({ ...x, state: offline ? 'offline' : 'error', message: e instanceof Error ? e.message : '同步失敗' }));
       } finally {
@@ -285,7 +367,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     })();
     return syncing.current;
-  }, [receiveOps, loadSnapshot, applyGrants, setSyncStatus]);
+  }, [receiveOps, loadSnapshot, applyGrants, finishPending, setSyncStatus]);
 
   doSyncRef.current = doSync;
 
@@ -295,12 +377,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     syncTimer.current = setTimeout(() => doSync().catch(() => {}), ms);
   }, [doSync]);
 
-  // 有同步設定時：啟動同步、即時通知、定期與回到前景時同步
+  const removed = !!profile?.householdId && removedHere({ entities: mat.current.entities }, profile.memberId, profile.deviceId);
+  // 有同步設定時：啟動同步、即時通知、定期與回到前景時同步；被移除的裝置不同步
   useEffect(() => {
     const hid = profile?.householdId;
     const cfg = secret?.sync;
     if (status !== 'ready' || !hid || !cfg) {
-      setSyncStatus((x) => ({ ...x, state: 'off', live: false }));
+      setSyncStatus((x) => ({ ...x, state: 'off', live: false, message: null }));
+      return;
+    }
+    if (removed) {
+      setSyncStatus((x) => ({ ...x, state: 'off', live: false, message: '這台裝置已被移除，已停止同步' }));
       return;
     }
     setSyncStatus((x) => ({ ...x, state: 'idle' }));
@@ -321,7 +408,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       w.removeEventListener?.('online', onOnline);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile?.householdId, secret?.sync, doSync, scheduleSync]);
+  }, [status, profile?.householdId, secret?.sync, doSync, scheduleSync, removed]);
 
   const configureRelay = useCallback(async (url: string, adminSecret?: string) => {
     const p = profileRef.current;
@@ -459,23 +546,80 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (plan.used.length || tokens.length !== (sec.pairing ?? []).length) void saveSecret(p.householdId, { ...sec, pairing: tokens.filter((x) => !plan.used.includes(x.token)) });
   }, [status, version, secret, commit, saveSecret]);
 
-  /** 移除本人的另一台裝置：新版個人帳金鑰先存在這台，再寫移除紀錄與封裝（紀錄裡只有密文） */
-  const removeMyDevice = useCallback(async (deviceId: string) => {
+  /**
+   * 寫入換家庭金鑰的紀錄並完成（#52）：新金鑰、新權杖先存進這台的 household.<id>（pendingRotation），
+   * 再寫紀錄、用舊金鑰送出、中繼換權杖、切換。離線時保留 pending，下次同步成功自動完成。
+   * 同時輪換被搶先、而且對方那次包含要排除的裝置時，再換一次（只一次）。
+   */
+  const runRotation = useCallback(async (plan: RotationPlan, m: Mutation, saveFirst?: (sec: HouseholdSecret) => HouseholdSecret): Promise<RotationResult> => {
+    const p = profileRef.current!;
+    const hid = p.householdId!;
+    const cur = secretRef.current!;
+    await saveSecret(hid, { ...(saveFirst ? saveFirst(cur) : cur), pendingRotation: { epoch: plan.epoch, rotation: plan.rotation, key: plan.key, sync: plan.sync } });
+    commit(m);
+    rotationConflict.current = false;
+    await doSync();
+    const labels = recipientLabels({ entities: mat.current.entities }, plan.recipients);
+    const names = (ids: string[]) => ids.map((id) => getRow<{ displayName: string }>({ entities: mat.current.entities }, 'member', id)?.displayName ?? '成員');
+    if (rotationConflict.current) {
+      // 收下對方那次的金鑰後，若對方的封裝包含已移除的裝置，就再換一次
+      await doSync();
+      const s: SyncState = { entities: mat.current.entities };
+      const sec = secretRef.current!;
+      const latest = liveRows<{ epoch: number; recipients: string[] }>(s, 'householdRotation').filter((r) => r.epoch === sec.epoch);
+      const revoked = new Set(liveRows<{ deviceId: string }>(s, 'deviceRevoke').map((r) => r.deviceId));
+      if (latest.some((r) => r.recipients.some((d) => revoked.has(d))) && p.keys && sec.sync) {
+        const tr = trustState(s);
+        const again = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, sync: sec.sync, random });
+        if (typeof again === 'string') throw new Error(again);
+        const m2 = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: again.epoch, rotation: again.rotation, grants: again.grants });
+        if (typeof m2 === 'string') throw new Error(m2);
+        await saveSecret(hid, { ...sec, pendingRotation: { epoch: again.epoch, rotation: again.rotation, key: again.key, sync: again.sync } });
+        commit(m2);
+        rotationConflict.current = false;
+        await doSync();
+        if (rotationConflict.current) throw new Error('家裡另一台裝置也在換金鑰，請等同步完成後到「家庭與設定」確認，必要時再移除一次');
+        return { householdRotated: true, recipients: recipientLabels({ entities: mat.current.entities }, again.recipients), missingMembers: names(again.missingMembers), pending: !!secretRef.current?.pendingRotation };
+      }
+      return { householdRotated: true, recipients: labels, missingMembers: names(plan.missingMembers), pending: false };
+    }
+    return { householdRotated: true, recipients: labels, missingMembers: names(plan.missingMembers), pending: secretRef.current?.pendingRotation?.rotation === plan.rotation };
+  }, [commit, doSync, saveSecret]);
+
+  /** 移除本人的另一台裝置：新版個人帳金鑰先存在這台，再寫移除紀錄與封裝（紀錄裡只有密文）；可一併換家庭金鑰（#52） */
+  const removeMyDevice = useCallback(async (deviceId: string, opts: { rotateHousehold?: boolean } = {}) => {
     const p = profileRef.current;
-    const sec = secretRef.current;
+    let sec = secretRef.current;
     if (!p?.householdId || !sec) throw new Error('還沒有加入家庭');
+    if (isRevoked({ entities: mat.current.entities }, p.deviceId)) throw new Error('這台裝置已被移除');
+    if (sec.pendingRotation) throw new Error('上一次換金鑰還沒完成，請連上網路同步後再試');
+    // 先同步一次：拿到那台裝置最新送出的紀錄（移除之後的紀錄會被忽略）
+    if (sec.sync) await doSync().catch(() => {});
+    sec = secretRef.current!;
+    const hid = p.householdId;
     const s: SyncState = { entities: mat.current.entities };
-    if (isRevoked(s, p.deviceId)) throw new Error('這台裝置已被移除');
     const me = getRow<{ devices?: Record<string, string> }>(s, 'member', p.memberId);
     const ring = personalRing(sec, p.personalKey);
-    const plan = planPersonalKeyRotation({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, revoke: deviceId, ring, devices: me?.devices ?? {}, proofs: liveRows<PersonalKeyProof & { id: string }>(s, 'personalKeyProof'), random });
+    const plan = planPersonalKeyRotation({ householdId: hid, member: p.memberId, myDeviceId: p.deviceId, revoke: deviceId, ring, devices: me?.devices ?? {}, proofs: liveRows<PersonalKeyProof & { id: string }>(s, 'personalKeyProof'), random });
     if (typeof plan === 'string') throw new Error(plan);
-    const m = mutations.revokeDevice(s, { memberId: p.memberId, myDeviceId: p.deviceId, deviceId, version: plan.version, grants: plan.grants });
+    const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
+    const upToSeq = seenUpTo(await opStore.load(hid), snap?.vector, [deviceId])[deviceId];
+    const newRing = { version: plan.version, keys: { ...ring.keys, [plan.version]: plan.key } };
+    if (opts.rotateHousehold === false || !sec.sync || !p.keys) {
+      const m = mutations.revokeDevice(s, { memberId: p.memberId, myDeviceId: p.deviceId, deviceId, version: plan.version, grants: plan.grants, epoch: sec.epoch + 1, upToSeq });
+      if (typeof m === 'string') throw new Error(m);
+      await saveSecret(hid, withRing(sec, newRing));
+      commit(m);
+      return { missing: plan.missing, ...NO_ROTATION };
+    }
+    const tr = trustState(s);
+    const hp = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, revoke: [deviceId], sync: sec.sync, random });
+    if (typeof hp === 'string') throw new Error(hp);
+    const m = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: hp.epoch, rotation: hp.rotation, grants: hp.grants, revoke: { deviceId, upToSeq, personalVersion: plan.version, personalGrants: plan.grants } });
     if (typeof m === 'string') throw new Error(m);
-    await saveSecret(p.householdId, withRing(sec, { version: plan.version, keys: { ...ring.keys, [plan.version]: plan.key } }));
-    commit(m);
-    return { missing: plan.missing };
-  }, [commit, saveSecret]);
+    const r = await runRotation(hp, m, (cur) => withRing(cur, newRing));
+    return { missing: plan.missing, ...r };
+  }, [commit, doSync, saveSecret, runRotation]);
 
   const lastSeenByDevice = useCallback(() => {
     const out: Record<string, number> = {};
@@ -506,32 +650,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (reason) throw new Error(reason);
     if (!sec?.sync || !p.keys || !p.householdId) {
       commit(mutations.removeMember(memberId));
-      return { rotated: false, missingDevices: [] };
+      return { rotated: false, missingDevices: [], ...NO_ROTATION };
     }
-    // 1. 新金鑰、新權杖，包裝給其餘成員的每台裝置
-    const epoch = sec.epoch + 1;
-    const key = generateKey(random);
-    const sync = sec.sync.kind === 'relay' ? { ...sec.sync, token: toBase64Url(random(24)) } : sec.sync;
-    const grants: Array<{ epoch: number; recipient: string; from: string; wrapped: string }> = [];
-    const missing: string[] = [];
-    for (const m of members.filter((x) => x.id !== memberId)) {
-      const devs = Object.entries(m.devices ?? {});
-      if (!devs.length) missing.push(m.displayName);
-      for (const [deviceId, pub] of devs) {
-        grants.push({ epoch, recipient: deviceId, from: p.keys.publicKey, wrapped: wrapGrant(p.keys.privateKey, pub, { epoch, key, sync }, random) });
-      }
-    }
-    commit({ label: '移除成員並更換金鑰', ops: [...mutations.removeMember(memberId).ops, ...mutations.keyGrants(grants).ops] });
-    // 2. 用舊金鑰把移除與新金鑰包裝送出
-    await doSync();
-    if (syncStatusRef.current.state === 'error' || syncStatusRef.current.state === 'offline') throw new Error('目前無法連上同步伺服器，已在這台裝置移除，連線後請再試一次換金鑰');
-    // 3. 中繼換權杖：舊權杖之後只能讀取
-    if (sec.sync.kind === 'relay' && sync.kind === 'relay') await rotateRelayToken({ url: sec.sync.url, token: sec.sync.token, householdId: p.householdId }, sync.token);
-    // 4. 這台裝置切換到新金鑰
-    await saveSecret(p.householdId, { ...(secretRef.current ?? sec), key, epoch, keys: { ...sec.keys, [epoch]: key }, sync });
-    await doSync();
-    return { rotated: true, missingDevices: missing };
-  }, [commit, doSync, saveSecret]);
+    if (sec.pendingRotation) throw new Error('上一次換金鑰還沒完成，請連上網路同步後再試');
+    const hid = p.householdId;
+    // 新金鑰、新權杖，封裝給其餘成員的每台有效裝置（#52）
+    const tr = trustState(s);
+    const plan = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, removeMember: memberId, sync: sec.sync, random });
+    if (typeof plan === 'string') throw new Error(plan);
+    const target = members.find((m) => m.id === memberId);
+    const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
+    const upToSeq = seenUpTo(await opStore.load(hid), snap?.vector, Object.keys(target?.devices ?? {}));
+    const m = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: plan.epoch, rotation: plan.rotation, grants: plan.grants, removeMember: { memberId, upToSeq } });
+    if (typeof m === 'string') throw new Error(m);
+    const r = await runRotation(plan, m);
+    return { rotated: true, missingDevices: r.missingMembers, ...r };
+  }, [commit, runRotation]);
 
   // 桌面小工具：App 開著時，小工具的寫入交給這個工作階段；資料變動後更新小工具（網頁版不載入小工具模組）
   useEffect(() => {

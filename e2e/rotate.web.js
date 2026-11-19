@@ -17,8 +17,9 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('access-next').click();
   await A.getByTestId('spaces-next').click();
   await A.getByTestId('items-skip').click();
-  await A.getByTestId('module-switch').click();
-  await A.getByTestId('household-open').click();
+  await A.getByTestId('home-scan').waitFor();
+  // 模組選單改版（#37）後「家庭與設定」改從選單底部進入；直接開網址比較穩定
+  await A.goto('http://localhost:8081/household');
   await A.getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill('http://localhost:8787');
   await A.getByTestId('relay-secret').fill('test-secret');
@@ -46,12 +47,15 @@ const SHOTS = process.argv[2] ?? '.';
 
   // A 移除房客（換金鑰）
   const card = A.getByTestId('member-房客-card');
-  const box = await card.boundingBox();
-  await A.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
-  await A.mouse.down();
-  for (let i = 1; i <= 10; i++) await A.mouse.move(box.x + box.width * 0.5 - i * 15, box.y + box.height / 2);
-  await A.mouse.up();
+  await card.scrollIntoViewIfNeeded();
   await A.waitForTimeout(300);
+  const box = await card.boundingBox();
+  await A.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
+  await A.mouse.down();
+  for (let i = 1; i <= 14; i++) await A.mouse.move(box.x + box.width * 0.7 - i * 15, box.y + box.height / 2);
+  await A.mouse.up();
+  await A.waitForTimeout(400);
+  await A.screenshot({ path: `${SHOTS}/k0-swiped.png` });
   await A.getByTestId('member-房客-action-1').click();
   await A.getByText('移除並更換金鑰').waitFor();
   await A.screenshot({ path: `${SHOTS}/k1-confirm.png` });
@@ -60,17 +64,17 @@ const SHOTS = process.argv[2] ?? '.';
   console.log('A removed C with key rotation');
 
   // A 新增物品：B 收得到（自動換新金鑰），C 收不到
-  await A.getByTestId('tab-items').click();
+  await A.goto('http://localhost:8081/items');
   await A.getByTestId('items-add').click();
   await A.getByTestId('item-name').fill('換金鑰後的新物品');
   await A.getByTestId('item-save').click();
-  await B.getByTestId('tab-items').click();
+  await B.goto('http://localhost:8081/items');
   await B.getByTestId('item-換金鑰後的新物品').waitFor({ timeout: 20000 });
   console.log('B received item after rotation');
   await C.getByTestId('tab-home').click();
   await C.getByTestId('removed-notice').waitFor({ timeout: 20000 });
   await C.waitForTimeout(3000);
-  await C.getByTestId('tab-items').click();
+  await C.goto('http://localhost:8081/items');
   const cSees = await C.getByTestId('item-換金鑰後的新物品').count();
   console.log('C sees new item:', cSees);
   // C 嘗試寫入：送不出去，A 看不到
@@ -82,7 +86,10 @@ const SHOTS = process.argv[2] ?? '.';
   console.log('C status:', await C.getByTestId('sync-status').first().getAttribute('aria-label'));
   await A.goto('http://localhost:8081/items');
   await A.waitForTimeout(3000);
-  console.log('A sees C write:', await A.getByTestId('item-被移除者寫的').count());
+  const aSeesC = await A.getByTestId('item-被移除者寫的').count();
+  console.log('A sees C write:', aSeesC);
   console.log('page errors:', errs.length ? errs : 'none');
   await browser.close();
+  if (cSees || aSeesC || errs.length) { console.log('FAIL'); process.exit(1); }
+  console.log('OK');
 })().catch((e) => { console.error('FAILED', e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });

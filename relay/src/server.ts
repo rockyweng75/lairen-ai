@@ -26,6 +26,13 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export function createRelay(opts: RelayOptions): Server {
   const maxBody = opts.maxBodyBytes ?? 20 * 1024 * 1024;
   const rooms = new Map<string, Set<WebSocket>>();
+  /** 同一家庭的換權杖依序處理（compare-and-swap：兩台同時換只有一台成功） */
+  const locks = new Map<string, Promise<unknown>>();
+  const withLock = <T>(hid: string, fn: () => Promise<T>): Promise<T> => {
+    const run = (locks.get(hid) ?? Promise.resolve()).catch(() => {}).then(fn);
+    locks.set(hid, run);
+    return run;
+  };
   const dir = (hid: string, ...p: string[]) => path.join(opts.dataDir, hid, ...p);
 
   const json = (res: ServerResponse, status: number, body?: unknown) => {
@@ -48,7 +55,17 @@ export function createRelay(opts: RelayOptions): Server {
       req.on('error', reject);
     });
 
-  interface Meta { tokenHash: string; readOnly?: Array<{ hash: string; until: string }>; createdAt: string }
+  /**
+   * readOnly：換權杖前的舊權杖。不能寫入；到期前只能讀換權杖當下已有的批次（vector＝當時各裝置的流水號），
+   * 讓離線的家人拿到新金鑰封裝，被移除的裝置看不到之後的任何密文。
+   * rotations：採用過的輪換（版本、輪換 id），兩台同時換時以這裡為準。
+   */
+  interface Meta {
+    tokenHash: string;
+    readOnly?: Array<{ hash: string; until: string; vector?: Record<string, number> }>;
+    rotations?: Array<{ epoch: number; rotation: string; at: string }>;
+    createdAt: string;
+  }
   const metaFile = (hid: string) => dir(hid, 'meta.json');
   async function readMeta(hid: string): Promise<Meta | null> {
     try {
@@ -64,17 +81,20 @@ export function createRelay(opts: RelayOptions): Server {
   };
 
   /** 權杖角色：full 可讀寫；read 為換權杖前的舊權杖，只能讀取（讓其他成員取得新金鑰），到期失效 */
-  async function role(hid: string, token: string | null | undefined): Promise<'full' | 'read' | null> {
+  type Role = { kind: 'full' } | { kind: 'read'; vector: Record<string, number> | null };
+  async function role(hid: string, token: string | null | undefined): Promise<Role | null> {
     if (!token) return null;
     const meta = await readMeta(hid);
     if (!meta) return null;
     const h = sha(token);
-    if (same(meta.tokenHash, h)) return 'full';
+    if (same(meta.tokenHash, h)) return { kind: 'full' };
     const now = Date.now();
-    if ((meta.readOnly ?? []).some((r) => same(r.hash, h) && Date.parse(r.until) > now)) return 'read';
-    return null;
+    const r = (meta.readOnly ?? []).find((x) => same(x.hash, h) && Date.parse(x.until) > now);
+    return r ? { kind: 'read', vector: r.vector ?? null } : null;
   }
-  const authorized = async (hid: string, token: string | null | undefined) => (await role(hid, token)) !== null;
+  const authorized = async (hid: string, token: string | null | undefined) => (await role(hid, token))?.kind === 'full';
+  /** 舊權杖只看得到凍結的部分（沒有凍結紀錄的舊資料＝全部，相容） */
+  const within = (who: Role, device: string, toSeq: number) => who.kind === 'full' || !who.vector || toSeq <= (who.vector[device] ?? 0);
 
   async function listBatches(hid: string): Promise<Array<{ device: string; fromSeq: number; toSeq: number; file: string }>> {
     const root = dir(hid, 'batches');
@@ -120,7 +140,7 @@ export function createRelay(opts: RelayOptions): Server {
       }
       const url = new URL(req.url ?? '/', 'http://relay');
       if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼' });
-      const m = url.pathname.match(/^\/h\/([^/]+)\/(register|rotate|vector|batches|photos|snapshot)(?:\/([^/]+))?$/);
+      const m = url.pathname.match(/^\/h\/([^/]+)\/(register|rotate|rotation|vector|batches|photos|snapshot)(?:\/([^/]+))?$/);
       if (!m) return json(res, 404, { error: 'not found' });
       const [, hid, action, arg] = m;
       if (!ID.test(hid)) return json(res, 400, { error: 'bad household id' });
@@ -144,15 +164,34 @@ export function createRelay(opts: RelayOptions): Server {
       const who = await role(hid, bearer);
       if (!who) return json(res, 401, { error: 'unauthorized' });
       const writes = req.method !== 'GET' && req.method !== 'HEAD';
-      if (writes && who !== 'full') return json(res, 403, { error: 'read-only token' });
+      // 舊權杖不能寫入（換權杖另外處理：只接受重送同一次輪換）
+      if (writes && who.kind !== 'full' && action !== 'rotate') return json(res, 403, { error: 'read-only token' });
+      // 舊權杖只能讀批次、版本向量與輪換紀錄；快照與照片可能是新金鑰加密的，一律拒絕
+      if (who.kind === 'read' && !['vector', 'batches', 'rotation', 'rotate'].includes(action)) return json(res, 403, { error: 'read-only token' });
+
+      if (action === 'rotation' && req.method === 'GET') {
+        const meta = (await readMeta(hid))!;
+        return json(res, 200, { rotations: (meta.rotations ?? []).map(({ epoch, rotation }) => ({ epoch, rotation })) });
+      }
 
       if (action === 'rotate' && req.method === 'POST') {
-        const { token } = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string };
-        if (!token || token.length < 16) return json(res, 400, { error: 'token required' });
-        const meta = (await readMeta(hid))!;
-        const until = new Date(Date.now() + 30 * 86400000).toISOString();
-        const readOnly = [...(meta.readOnly ?? []).filter((r) => Date.parse(r.until) > Date.now()), { hash: meta.tokenHash, until }];
-        await fs.writeFile(metaFile(hid), JSON.stringify({ ...meta, tokenHash: sha(token), readOnly }));
+        const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string; epoch?: number; rotation?: string };
+        if (!body.token || body.token.length < 16) return json(res, 400, { error: 'token required' });
+        if (body.epoch != null && (!Number.isInteger(body.epoch) || typeof body.rotation !== 'string' || !body.rotation)) return json(res, 400, { error: 'bad rotation' });
+        const r = await withLock(hid, async () => {
+          const meta = (await readMeta(hid))!;
+          // 重送同一次輪換（換完權杖但 App 來不及存檔）：視為成功
+          if (body.epoch != null && (meta.rotations ?? []).some((x) => x.epoch === body.epoch && x.rotation === body.rotation) && same(meta.tokenHash, sha(body.token!))) return null;
+          if (!same(meta.tokenHash, sha(bearer))) return { status: 403, error: 'token changed' };
+          const last = Math.max(0, ...(meta.rotations ?? []).map((x) => x.epoch));
+          if (body.epoch != null && body.epoch <= last) return { status: 409, error: 'already rotated' };
+          const until = new Date(Date.now() + 30 * 86400000).toISOString();
+          const readOnly = [...(meta.readOnly ?? []).filter((x) => Date.parse(x.until) > Date.now()), { hash: meta.tokenHash, until, vector: await vector(hid) }];
+          const rotations = body.epoch != null ? [...(meta.rotations ?? []), { epoch: body.epoch, rotation: body.rotation!, at: new Date().toISOString() }] : meta.rotations;
+          await fs.writeFile(metaFile(hid), JSON.stringify({ ...meta, tokenHash: sha(body.token!), readOnly, ...(rotations ? { rotations } : {}) }));
+          return null;
+        });
+        if (r) return json(res, r.status, { error: r.error });
         return json(res, 200, { ok: true });
       }
 
@@ -185,11 +224,15 @@ export function createRelay(opts: RelayOptions): Server {
         }
       }
 
-      if (action === 'vector' && req.method === 'GET') return json(res, 200, await vector(hid));
+      if (action === 'vector' && req.method === 'GET') {
+        const v = await vector(hid);
+        if (who.kind === 'read' && who.vector) for (const d of Object.keys(v)) v[d] = Math.min(v[d], who.vector[d] ?? 0);
+        return json(res, 200, v);
+      }
 
       if (action === 'batches' && req.method === 'GET') {
         const mine = JSON.parse(url.searchParams.get('vector') || '{}') as Record<string, number>;
-        const wanted = (await listBatches(hid)).filter((b) => b.toSeq > (mine[b.device] ?? 0)).sort((a, b) => (a.device === b.device ? a.fromSeq - b.fromSeq : a.device < b.device ? -1 : 1));
+        const wanted = (await listBatches(hid)).filter((b) => b.toSeq > (mine[b.device] ?? 0) && within(who, b.device, b.toSeq)).sort((a, b) => (a.device === b.device ? a.fromSeq - b.fromSeq : a.device < b.device ? -1 : 1));
         const out: Envelope[] = [];
         for (const b of wanted) out.push(JSON.parse(await fs.readFile(b.file, 'utf8')) as Envelope);
         return json(res, 200, out);

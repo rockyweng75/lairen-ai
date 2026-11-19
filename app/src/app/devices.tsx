@@ -12,25 +12,34 @@ const when = (iso: string) => `${formatDate(taipei(iso).slice(0, 10))} ${taipei(
 /**
  * 我的裝置（#45）：本人已配對的裝置，可移除另一台。
  * 移除時產生新版個人帳金鑰、只封裝給其餘的裝置；被移除的裝置之後解不開新的個人帳（既有資料無法收回）。
+ * 有設定同步時可一併更換全家的家庭金鑰與同步權杖（#52，預設勾選）：被移除的裝置之後讀不到也寫不進共用資料。
  */
 export default function MyDevices() {
   const t = useTheme();
   const toast = useToast();
-  const { me, sync, deviceId, removeMyDevice, deviceRevoked, lastSeenByDevice } = useSession();
+  const { me, sync, deviceId, removeMyDevice, deviceRevoked, lastSeenByDevice, secret } = useSession();
   const [confirm, setConfirm] = useState<MyDevice | null>(null);
+  const [rotateAll, setRotateAll] = useState(true);
+  const canRotateAll = !!secret?.sync;
   const [notice, setNotice] = useState<string | null>(null);
   const list = useMemo(() => (me ? myDevices(sync, me.id, deviceId, lastSeenByDevice()) : []), [sync, me, deviceId, lastSeenByDevice]);
   const others = list.filter((d) => !d.current);
 
-  const remove = async (d: MyDevice) => {
+  const remove = async (d: MyDevice, rotateHousehold: boolean) => {
     setNotice(null);
     try {
-      const r = await removeMyDevice(d.deviceId);
-      toast.show({ message: `已移除「${d.name}」，並更換個人帳金鑰` });
+      const r = await removeMyDevice(d.deviceId, { rotateHousehold });
+      toast.show({ message: r.householdRotated ? `已移除「${d.name}」，並更換全家的同步金鑰` : `已移除「${d.name}」，並更換個人帳金鑰` });
+      const lines: string[] = [];
+      if (r.pending) lines.push('目前連不上同步管道：已在這台移除，連線後會自動完成換金鑰。');
       if (r.missing.length) {
         const names = new Map(list.map((x) => [x.deviceId, x.name]));
-        setNotice(`${r.missing.map((id) => names.get(id) ?? id.slice(0, 4)).join('、')} 還沒同步到目前的個人帳金鑰，拿不到新金鑰；請在那台裝置重新配對（「加入我的另一台裝置」）。`);
+        lines.push(`需要重新配對：${r.missing.map((id) => names.get(id) ?? id.slice(0, 4)).join('、')} 還沒同步到目前的個人帳金鑰，拿不到新的個人帳金鑰；請在那台裝置用「加入我的另一台裝置」重新配對。`);
       }
+      if (r.missingMembers.length) lines.push(`需要重新配對：${r.missingMembers.join('、')} 還沒有登記裝置，收不到新的同步金鑰，請重新加入。`);
+      if (r.householdRotated && !r.pending) lines.push(`收到新同步金鑰的裝置：${r.recipients.length ? r.recipients.join('、') : '沒有其他裝置'}。看到不認識的裝置，請到「家庭與設定」移除。`);
+      if (r.householdRotated && secret?.sync?.kind === 'gdrive') lines.push('使用 Google 雲端硬碟同步：若那台裝置登入的是別的 Google 帳號，請到雲端硬碟取消分享給它。');
+      if (lines.length) setNotice(lines.join('\n'));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : '移除失敗');
     }
@@ -40,9 +49,9 @@ export default function MyDevices() {
     <Screen>
       <BackHeader title="我的裝置" />
       {deviceRevoked ? (
-        <Notice testID="device-revoked" text="這台裝置已被移除：之後記的個人帳在這台解不開。共用的家庭資料仍會同步；要完全停用，請到「家庭與設定」選「離開家庭」。" />
+        <Notice testID="device-revoked" text="這台裝置已被移除，已停止同步：之後的資料在這台看不到，這台的新紀錄也不會送出。本機資料保留；要清除，請到「家庭與設定」選「離開家庭」。" />
       ) : (
-        <Text style={[t.type.caption, { color: t.c.muted }]}>用「加入我的另一台裝置」配對的手機、平板。移除後會更換個人帳金鑰：被移除的裝置看不到之後的個人帳，但已經在那台裝置上的資料無法收回。</Text>
+        <Text style={[t.type.caption, { color: t.c.muted }]}>用「加入我的另一台裝置」配對的手機、平板。移除後會更換個人帳金鑰，有設定同步時可一併更換全家的同步金鑰：被移除的裝置看不到之後的資料，但已經在那台裝置上的資料無法收回。</Text>
       )}
       {notice ? <Notice text={notice} testID="devices-notice" /> : null}
       <Section title={`已配對・${list.length} 台`} testID="devices-section">
@@ -76,9 +85,10 @@ export default function MyDevices() {
       <ConfirmDialog
         visible={!!confirm}
         title={`移除「${confirm?.name ?? ''}」？`}
-        message="會更換你的個人帳金鑰，新的金鑰只交給你其餘的裝置：被移除的裝置之後看不到新的個人帳。已經在那台裝置上的資料無法收回，共用的家庭資料也仍看得到。這個動作不能復原，需要的話請重新配對。"
+        message={`會更換你的個人帳金鑰，新的金鑰只交給你其餘的裝置：被移除的裝置之後看不到新的個人帳。${canRotateAll && rotateAll ? '' : '共用的家庭資料它仍讀得到。'}已經在那台裝置上的資料無法收回。這個動作不能復原，需要的話請重新配對。`}
         confirmLabel="移除並更換金鑰"
-        onConfirm={() => { const d = confirm!; setConfirm(null); void remove(d); }}
+        option={canRotateAll ? { label: '同時更換全家的同步金鑰（建議）', description: '全家其他裝置會自動收到新金鑰；被移除的裝置之後讀不到也寫不進共用資料。', value: rotateAll, onChange: setRotateAll, testID: 'rotate-household' } : undefined}
+        onConfirm={() => { const d = confirm!; setConfirm(null); void remove(d, canRotateAll && rotateAll); }}
         onCancel={() => setConfirm(null)}
       />
     </Screen>

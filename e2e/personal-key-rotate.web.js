@@ -110,6 +110,8 @@ const secretOf = (P) => P.evaluate(() => { for (let i = 0; i < localStorage.leng
   await A.screenshot({ path: `${SHOTS}/pkr1-devices.png` });
   await swipe(A, `device-${bId}`);
   await A.getByTestId(`device-${bId}-action-0`).click();
+  // 這支只測個人帳金鑰輪換（#45）：取消「同時更換全家的同步金鑰」；一併換家庭金鑰見 household-key-rotate.web.js
+  await A.getByTestId('rotate-household').click();
   await A.getByText('移除並更換金鑰').click();
   await A.getByText(/已移除「.*」，並更換個人帳金鑰/).waitFor();
   const aSecret = await secretOf(A);

@@ -65,8 +65,12 @@ export default function HouseholdSettings() {
       const r = await removeMember(m.id);
       if (r.rotated) {
         toast.show({ message: `已移除 ${m.displayName}，並更換家庭金鑰` });
-        if (secret?.sync?.kind === 'gdrive') setError(`記得到 Google 雲端硬碟取消分享給 ${m.displayName}：對方讀不到新資料，但仍看得到資料夾裡的加密檔案。`);
-        if (r.missingDevices.length) setError(`${r.missingDevices.join('、')} 的裝置尚未登記，請他們重新加入。`);
+        const lines: string[] = [];
+        if (r.pending) lines.push('目前連不上同步管道：已在這台移除，連線後會自動完成換金鑰。');
+        if (secret?.sync?.kind === 'gdrive') lines.push(`記得到 Google 雲端硬碟取消分享給 ${m.displayName}：對方讀不到新資料，但仍看得到資料夾裡的加密檔案。`);
+        if (r.missingDevices.length) lines.push(`需要重新配對：${r.missingDevices.join('、')} 的裝置尚未登記，請他們重新加入。`);
+        if (!r.pending) lines.push(`收到新金鑰的裝置：${r.recipients.length ? r.recipients.join('、') : '沒有其他裝置'}。看到不認識的裝置請告訴管理者。`);
+        setError(lines.join('\n'));
       } else {
         toast.show({ message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
       }
@@ -84,8 +88,8 @@ export default function HouseholdSettings() {
         <Text style={[t.type.body, { color: t.c.ink2 }]}>{`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`}</Text>
       </View>
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭與設定」選「離開家庭」清除這台裝置上的資料。" /> : null}
-      {deviceRevoked ? <Notice testID="device-revoked" text="這台裝置已被移除：之後記的個人帳在這台解不開。到「我的裝置」查看，或選「離開家庭」清除這台的資料。" /> : null}
-      {error ? <Notice text={error} /> : null}
+      {deviceRevoked ? <Notice testID="device-revoked" text="這台裝置已被移除，已停止同步。本機資料保留；要清除這台的資料，請選「離開家庭」。" /> : null}
+      {error ? <Notice text={error} testID="household-notice" /> : null}
 
       <Section title={`家庭成員・${members.length} 人`}>
         {isAdmin && members.length > 1 ? <SwipeHint text="向左滑可變更角色或移除" /> : null}

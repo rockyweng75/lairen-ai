@@ -27,7 +27,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await A.getByTestId('onboarding-card').waitFor();
 
   // A 新增設備（含照片）
-  await A.getByTestId('tab-items').click();
+  await A.goto('http://localhost:8081/items');
   await A.getByTestId('items-add').click();
   await A.getByTestId('item-kind-Asset').click();
   await A.getByTestId('item-name').fill('客廳冷氣');
@@ -38,8 +38,8 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await A.getByText('已新增「客廳冷氣」・憑證 1/3').waitFor();
 
   // A 設定家裡的伺服器
-  await A.getByTestId('module-switch').click();
-  await A.getByTestId('household-open').click();
+  // 模組選單改版（#37）後「家庭與設定」改從選單底部進入；直接開網址比較穩定
+  await A.goto('http://localhost:8081/household');
   await A.getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-save').click();
@@ -66,8 +66,8 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await B.getByTestId('join-name').fill('媽媽');
   await B.screenshot({ path: `${SHOTS}/r2-join.png` });
   await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-items').waitFor({ timeout: 15000 });
-  await B.getByTestId('tab-items').click();
+  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await B.goto('http://localhost:8081/items');
   await B.getByTestId('items-filter-Asset').click();
   await B.getByTestId('item-客廳冷氣').waitFor();
   console.log('B joined and sees data');
@@ -86,7 +86,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await B.screenshot({ path: `${SHOTS}/r3-member-asset.png` });
 
   // A 新增耗材 → B 數秒內看到
-  await A.getByTestId('tab-items').click();
+  await A.goto('http://localhost:8081/items');
   await A.getByTestId('items-add').click();
   await A.getByTestId('item-name').fill('醬油');
   await A.getByTestId('item-unit').fill('瓶');

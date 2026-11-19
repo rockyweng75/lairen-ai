@@ -173,8 +173,14 @@ export interface DeviceRevoke {
   deviceId: string;
   /** 由哪台裝置移除 */
   by: string;
-  /** 輪換後的個人帳金鑰版本 */
-  version: number;
+  /** 輪換後的個人帳金鑰版本（移除成員時沒有） */
+  version?: number;
+  /** 被移除裝置的公鑰（#52：判斷它在被移除前寄的家庭金鑰封裝） */
+  publicKey?: string;
+  /** 從哪個家庭金鑰版本起排除（#52）；沒有換家庭金鑰時＝目前版本＋1 */
+  epoch?: number;
+  /** 移除時已收到這台到第幾號，之後的紀錄一律忽略（#52） */
+  upToSeq?: number;
 }
 
 const keyBytes = (k: string) => fromBase64Url(k);
