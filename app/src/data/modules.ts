@@ -8,12 +8,12 @@ import { shoppingViews } from './ledger';
 export const LAST_MODULE_KEY = 'ui.lastModule';
 
 /** 各模組的首頁路由 */
-export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/home', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle' };
+export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/home', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle', life: '/life' };
 
 /** 路由第一段屬於哪個模組（不在表內的是全家共用：家庭與設定、通知、助手…） */
 const AREA_MODULE: Record<string, ModuleKey> = {
   '(tabs)': 'inventory', item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory',
-  ledger: 'ledger', plans: 'plans', vehicle: 'vehicle',
+  ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life',
 };
 export const areaModule = (area: string | undefined): ModuleKey | null => (area ? AREA_MODULE[area] ?? null : null);
 
@@ -59,5 +59,6 @@ export function moduleSummaries(s: SyncState, today = todayTaipei()): Partial<Re
     const n = liveRows(s, 'vehicle').length;
     out.vehicle = n ? `${n} 台車` : '還沒有車輛';
   }
+  if (on.includes('life')) out.life = '天氣・車班・油價';
   return out;
 }

@@ -4,7 +4,7 @@ import {
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
   Search, SendHorizontal, Server, Settings, ShieldCheck, ShoppingBasket, ShoppingCart, Smartphone, Sparkles, Square, SquareCheck, SquareParking, Star,
-  Tag, Target, Trash2, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
+  Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useTheme } from '../theme';
@@ -34,6 +34,9 @@ const ICONS = {
   cash: Banknote, card: CreditCard, mobilePay: Smartphone, bank: Landmark, more: Ellipsis,
   // 同步與成員
   cloud: Cloud, server: Server, wifi: Wifi, network: Network, user: User, admin: ShieldCheck,
+  // 生活資訊
+  weather: CloudSun, sun: Sun, rain: CloudRain, umbrella: Umbrella, wind: Wind, humidity: Droplets, temp: Thermometer, train: TrainFront, bus: Bus,
+  quilt: Bed, key: KeyRound, alert: Siren, refresh: RefreshCw, place: MapPin,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

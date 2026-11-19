@@ -14,7 +14,7 @@ import { useTheme } from '../theme';
 import { NOTIFY_ICON } from '../features/icons';
 import { IconTile } from '../components/Icon';
 
-const ACCENT: Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', smarthome: 'inventory', network: 'inventory' } as Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle'>;
+const ACCENT: Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life', smarthome: 'inventory', network: 'inventory' };
 
 /** 通知中心：依模組篩選、全部已讀；每則一個主要動作＋明天再提醒＋略過，皆可復原 */
 export default function Notifications() {

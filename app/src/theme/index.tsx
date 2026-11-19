@@ -2,7 +2,7 @@ import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { colors, ColorScheme, radius, shadows, size, space, type } from './tokens';
 
-export type ModuleAccent = 'inventory' | 'ledger' | 'plans' | 'vehicle';
+export type ModuleAccent = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life';
 
 export interface Theme {
   scheme: ColorScheme;

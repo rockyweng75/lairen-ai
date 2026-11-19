@@ -355,6 +355,17 @@
 - 修正：通知設定關閉勿擾後，讀回時被預設值 22:00–07:00 蓋掉
 - 驗證：shared 208、app 159、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/plan-push.web.js`（預約週六 10:00 採購 → 假時鐘週六 09:59 沒有、10:00 出現「今天 10:00 採購・1 項」→ 完成）；`m6`、`modules`、`vehicle` e2e 通過
 - 需要你在實機測：推播送達時間（前一天晚上、當天 10:00、勿擾延後）、App 關著時預排推播是否準時、點推播開待辦／預約採購清單／調配
+## 生活資訊模組：天氣、車班、油價（issue #46，分支 issue-46-life-info）
+
+- `@home/shared` life：資料來源常數 `LIFE_SOURCES`（正式網址、授權、官方限制、每日預算、查詢日期 2026-11-19）、統一請求排程器 `createLifeFetcher`（快取、預算 80% 停自動、去重、Retry-After／指數退避、連續失敗暫停 15 分鐘、離線與停用不發請求、手動 ≥ 60 秒）
+- 解析：Open-Meteo Forecast、TDX 台鐵 v3／高鐵 v2 當日時刻（免金鑰）、公車到站（BYOK，`$select` 只取需要欄位）、TDX 權杖快取到過期前／401 才換、中油牌價（汽柴油零售 92／95／98／超柴）、氣象署特報（BYOK，寬鬆解析）
+- 油價時程 `oilFetchDue`：週日 12:30 後抓一次、拿到整週不抓、週日沒抓到週一補抓（每週 ≤ 2 次）；近 8 週走勢只用每週結果累積
+- 提醒規則 `lifeTips`／`weatherPushes`：降雨 ≥ 60% 改期、大雨強風防災物品、曬棉被、連續潮濕、寒流高溫、漲價前加油
+- App：新模組 `life`（預設停用，主色 tokens `life*`）、`/life` 今天／車班／設定、`/life/oil`；設定、金鑰、快取只存在裝置（`life.settings`、`life.keys`）
+- 連動：`mutations.reschedulePlan`、`mutations.rescheduleBooking`（按確認才寫、可復原）、防災物品與除濕盒加採購清單、曬棉被加待辦、行程建議出門時間與設提醒、車輛加油「依當週牌價估算」；推播沿用 #44 的 `PushScheduler`（早上預報算出、摘要時間送、同日不重送）
+- 請求次數（假時鐘一週：每天開 App 5 次、車班頁 10 分鐘、小工具每 30 分鐘只讀快取；2 地點、2 路線、1 站牌）：免金鑰每天 天氣 10、TDX 時刻表 2（預算 20）、油價整週 2（週一首次開 App 1、週日 1）；BYOK 另加 公車 21／天、權杖 1／天
+- 驗證：shared 239、app 165、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/life.web.js`（攔截模擬 API、不填金鑰 → 今天頁天氣與油價卡 → 降雨提醒改期 → 車班時刻表；天氣、台鐵、油價各只請求 1 次、沒帶權杖）；`modules` e2e 通過
+- 需要你在實機測：Open-Meteo、TDX 非會員（不帶權杖是否可呼叫、50 次是否以 IP 計）、中油端點的實際連線與格式；網頁版 CORS；更新頻率與耗電；推播送達
 ## 車輛管理改版：保險保單、保修項目、共用車調配（issue #38，分支 issue-38-vehicle）
 
 - `@home/shared` `vehicleCare`：保單狀態與續保（`policyStatus`、`renewalDraft`、`currentPolicies`）、保養項目先到為準與「快到了」規則（`serviceItemStatus`）、保固、總覽「接下來」（`upcomingFor`）、舊資料移轉（`legacyVehicleDrafts`）、快速里程補位（`completeOdometer`）、預約驗證與空檔建議（`checkBooking`、`nextAvailable`、`bookingState`、`overdueForNext`）；車種新增機車
