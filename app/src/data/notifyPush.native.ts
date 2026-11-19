@@ -29,14 +29,17 @@ export async function schedulePushes(list: PlannedPush[]): Promise<void> {
   for (const p of list.slice(0, 30)) {
     await Notifications.scheduleNotificationAsync({
       identifier: p.id,
-      content: { title: p.title, body: p.body, data: { url: '/notifications' } },
+      content: { title: p.title, body: p.body, data: { url: p.url ?? '/notifications' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Math.max(p.at, now + 2000)), channelId: 'reminders' },
     });
   }
 }
 
-/** 點推播打開通知中心 */
-export function onPushOpen(cb: () => void): () => void {
-  const sub = Notifications.addNotificationResponseReceivedListener(() => cb());
+/** 點推播：依推播帶的網址開畫面（待辦、預約），沒有網址開通知中心 */
+export function onPushOpen(cb: (url: string | null) => void): () => void {
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+    const url = r.notification.request.content.data?.url;
+    cb(typeof url === 'string' && url.startsWith('/') ? url : null);
+  });
   return () => sub.remove();
 }

@@ -16,6 +16,9 @@ function sets(s: SyncState) {
   return { exceptions, done };
 }
 
+/** 完成與單次刪除（提醒計算用） */
+export const planSets = (s: SyncState) => sets(s);
+
 export interface DayItem { event: PlanRow; date: string; occurrence: string; done: boolean; multiDay: boolean }
 
 /** 某段期間的行程與待辦（月曆用） */

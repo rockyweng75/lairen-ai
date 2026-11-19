@@ -14,6 +14,7 @@ export * from './ledger';
 export * from './code39';
 export * from './einvoice';
 export * from './plans';
+export * from './planRemind';
 export * from './vehicle';
 export * from './notifications';
 export * from './ai/intent';

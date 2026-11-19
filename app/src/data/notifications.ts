@@ -1,10 +1,10 @@
 import {
-  addDays, budgetState, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
-  visibleNotifications, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
+  addDays, bookingReminders, budgetState, DEFAULT_EVENING, isShoppingTrip, planReminders, remindAt, reminderBody, planUrl, type PlanReminder, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
+  visibleNotifications, audienceIncludes, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
 import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from './ledger';
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from './inventory';
-import { todoViews } from './plans';
+import { planSets, todoViews, tripShoppingList, type PlanRow } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
 import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
@@ -26,7 +26,7 @@ export function prefsOf(s: SyncState, memberId: string): { delivery: Record<Noti
     if (p?.delivery) delivery[c] = p.delivery;
   }
   const st = getRow<Partial<NotifySettings>>(s, 'notificationSettings', memberId);
-  return { delivery, settings: { ...DEFAULT_SETTINGS, ...(st ? { quietFrom: st.quietFrom ?? DEFAULT_SETTINGS.quietFrom, quietTo: st.quietTo ?? DEFAULT_SETTINGS.quietTo, digestTime: st.digestTime ?? DEFAULT_SETTINGS.digestTime } : {}) } };
+  return { delivery, settings: { ...DEFAULT_SETTINGS, ...(st ? { quietFrom: st.quietFrom !== undefined ? st.quietFrom : DEFAULT_SETTINGS.quietFrom, quietTo: st.quietTo !== undefined ? st.quietTo : DEFAULT_SETTINGS.quietTo, digestTime: st.digestTime ?? DEFAULT_SETTINGS.digestTime, eveningTime: st.eveningTime ?? DEFAULT_EVENING } : {}) } };
 }
 export function statesOf(s: SyncState, memberId: string): Map<string, NotifyStateRow> {
   const m = new Map<string, NotifyStateRow>();
@@ -37,8 +37,16 @@ export function statesOf(s: SyncState, memberId: string): Map<string, NotifyStat
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const when = (d: number) => (d < 0 ? `已過期 ${-d} 天` : d === 0 ? '今天到期' : `${d} 天後到期`);
 
-/** 由目前資料推導所有通知（還沒套用對象與個人狀態） */
-export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei()): NotifyCandidate[] {
+const taipeiDate = (ms: number) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+const fromReminder = (r: PlanReminder, action: string, actionLabel: string): NotifyCandidate => ({
+  key: r.key, category: r.category, title: r.title, body: r.body, action, actionLabel, date: taipeiDate(r.at), owners: r.owners, ref: r.ref, at: r.at, url: r.url,
+});
+
+/**
+ * 由目前資料推導所有通知（還沒套用對象與個人狀態）。
+ * settings 是看通知那個人的時間設定（提醒時刻依個人的摘要、晚上提醒時間計算）。
+ */
+export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei(), settings: NotifySettings = DEFAULT_SETTINGS): NotifyCandidate[] {
   const out: NotifyCandidate[] = [];
   const items = itemViews(s);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -87,12 +95,30 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     out.push({ key: `mnt:${sch.id}:${sch.nextDueAt}`, category: 'Maintenance', title: `${item.name}：${sch.title}`, body: d < 0 ? `已超過 ${-d} 天` : d === 0 ? '今天該保養' : `${d} 天後該保養`, action: 'logMaintenance', actionLabel: '完成保養', date: addDays(sch.nextDueAt, -mLead), owners: [], ref: { itemId: item.id, assetId: asset.id, scheduleId: sch.id } });
   }
 
-  // 待辦（到期前 leadDays 天起；指派對象＝負責人）
+  // 待辦（到期前 leadDays 天起，或到了提醒時間；指派對象＝負責人）
+  // 有提醒設定的帶上提醒時刻（準時推播、點擊開待辦）；「不提醒」只在通知中心出現
   const tLead = rules.Todo.leadDays ?? 0;
+  const nowMs = Date.parse(`${now}:00+08:00`);
+  const tripCount = (e: PlanRow) => tripShoppingList(s, e, today).length;
   for (const v of todoViews(s, null, today)) {
-    if (!v.due || v.due > addDays(today, tLead)) continue;
+    if (!v.due) continue;
+    const at = remindAt(v.event, v.due, settings);
+    // 有提醒時刻的：到提醒時間才出現（逾期、或管理者設了提前天數時照舊）
+    const byLead = v.due < today || (v.due <= addDays(today, tLead) && (at == null || tLead > 0));
+    if (!byLead && (at == null || at > nowMs)) continue;
     const d = days(today, v.due);
-    out.push({ key: `todo:${v.event.id}:${v.due}`, category: 'Todo', title: v.event.title, body: d < 0 ? `逾期 ${-d} 天` : d === 0 ? '今天' : `${d} 天後`, action: 'completeTodo', actionLabel: '完成', date: addDays(v.due, -tLead), owners: v.event.assignees, ref: { eventId: v.event.id, date: v.due } });
+    const trip = isShoppingTrip(v.event);
+    out.push({
+      key: `todo:${v.event.id}:${v.due}`, category: 'Todo', title: v.event.title,
+      body: trip || at != null ? reminderBody(v.event, v.due, today, trip ? tripCount(v.event) : undefined) : d < 0 ? `逾期 ${-d} 天` : d === 0 ? '今天' : `${d} 天後`,
+      action: 'completeTodo', actionLabel: '完成', date: [addDays(v.due, -tLead), at != null ? taipeiDate(at) : '9999'].sort()[0], owners: v.event.assignees, ref: { eventId: v.event.id, date: v.due },
+      at, url: planUrl(v.event, v.due),
+    });
+  }
+  // 行程：到了提醒時間出現，行程結束後消失
+  for (const r of planReminders(liveRows<PlanRow>(s, 'planEvent').filter((e) => e.kind === 'Event'), planSets(s), settings, nowMs, { horizonDays: 0 })) {
+    if (r.at > nowMs) continue;
+    out.push(fromReminder(r, 'openPlan', '查看行程'));
   }
 
   // 預算（只看共用帳）
@@ -129,7 +155,12 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   const names = new Map(liveRows<{ id: string; displayName: string }>(s, 'member').map((m) => [m.id, m.displayName]));
   const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
   for (const { overdue, next } of overdueForNext(allBookings(s), now)) {
-    out.push({ key: `veh:overdue:${overdue.id}`, category: 'Vehicle', title: `${cars.get(overdue.vehicleId) ?? '車'}可能還沒還`, body: `${names.get(overdue.memberId) ?? '家人'}的預約 ${overdue.end.slice(11, 16)} 已結束，還沒按「已還車」；你的預約 ${next.start.slice(11, 16)} 開始`, action: 'openVehicle', actionLabel: '查看調配', date: today, owners: [next.memberId], ref: { vehicleId: overdue.vehicleId } });
+    out.push({ key: `veh:overdue:${overdue.id}`, category: 'Vehicle', title: `${cars.get(overdue.vehicleId) ?? '車'}可能還沒還`, body: `${names.get(overdue.memberId) ?? '家人'}的預約 ${overdue.end.slice(11, 16)} 已結束，還沒按「已還車」；你的預約 ${next.start.slice(11, 16)} 開始`, action: 'openVehicle', actionLabel: '查看調配', date: today, owners: [next.memberId], ref: { vehicleId: overdue.vehicleId }, at: Date.parse(`${overdue.end}:00+08:00`), url: '/vehicle/booking' });
+  }
+  // 車輛預約：開始前 30 分鐘提醒預約人，開始後消失
+  for (const r of bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車', 0)) {
+    if (r.at > nowMs) continue;
+    out.push(fromReminder(r, 'openVehicle', '查看預約'));
   }
   return out;
 }
@@ -139,8 +170,34 @@ export function myNotifications(s: SyncState, me: { id: string; role: Role }, to
   const rules = rulesOf(s);
   const enabled = new Set(liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key));
   // 停用的模組不通知（車輛有資料但模組沒開時也不打擾）
-  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso))), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
-    // 未還車只通知下一位預約者（不受「誰收到」設定影響）
-    .filter((n) => !n.key.startsWith('veh:overdue:') || n.owners.includes(me.id));
+  const { settings } = prefsOf(s, me.id);
+  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso)), settings), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
+    // 未還車只通知下一位預約者、預約提醒只給預約人（不受「誰收到」設定影響）
+    .filter((n) => !ownersOnly(n.key) || n.owners.includes(me.id));
+}
+
+const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.startsWith('veh:booking:');
+
+/**
+ * 還沒到時間的家庭計劃提醒與車輛預約（給推播預排）：只留這個人收得到的
+ * （負責人；「全家」依通知規則「誰收到」；預約只給預約人）、模組有開、沒有完成或略過的。
+ */
+export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }, nowMs: number): PlanReminder[] {
+  const rules = rulesOf(s);
+  const { settings } = prefsOf(s, me.id);
+  const enabled = new Set(liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key));
+  const on = (k: string) => enabled.size === 0 || enabled.has(k);
+  const today = taipeiDate(nowMs);
+  const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
+  const list = [
+    ...(on('plans') ? planReminders(liveRows<PlanRow>(s, 'planEvent'), planSets(s), settings, nowMs, { tripCount: (e) => tripShoppingList(s, e, today).length }) : []),
+    ...(on('vehicle') ? bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
+  ];
+  const states = statesOf(s, me.id);
+  return list.filter((r) => {
+    const st = states.get(r.key)?.state;
+    if (st === 'Done' || st === 'Dismissed') return false;
+    return r.ownersOnly ? r.owners.includes(me.id) : audienceIncludes(rules[r.category].audience, me, r.owners);
+  });
 }
 
