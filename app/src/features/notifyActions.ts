@@ -8,7 +8,7 @@ export interface ActionResult { message: string; undo?: Mutation; done: boolean 
 /**
  * 執行通知的主要動作：會寫資料的回傳完成文字與復原用的 Mutation；導頁類只標已讀。
  */
-export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | null, mutate: (m: Mutation) => void, router: { push: (href: '/shopping' | '/ledger/budget' | '/vehicle') => void }): ActionResult | string {
+export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | null, mutate: (m: Mutation) => void, router: { push: (href: never) => void }): ActionResult | string {
   const today = todayTaipei();
   switch (n.action) {
     case 'useUp': {
@@ -47,13 +47,16 @@ export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | 
       return { message: `已把「${item.name}」加入採購清單`, undo: { label: '復原', ops: [{ entity: 'shopping', entityId: m.ids!.id, kind: 'delete' }] }, done: true };
     }
     case 'openShopping':
-      router.push('/shopping');
+      router.push('/shopping' as never);
       return { message: '', done: false };
     case 'openBudget':
-      router.push('/ledger/budget');
+      router.push('/ledger/budget' as never);
       return { message: '', done: false };
     case 'openVehicle':
-      router.push('/vehicle');
+      router.push((n.url ?? '/vehicle') as never);
+      return { message: '', done: false };
+    case 'openPlan':
+      router.push((n.url ?? '/plans') as never);
       return { message: '', done: false };
     default:
       return { message: '', done: false };

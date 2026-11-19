@@ -1,5 +1,6 @@
 import { addDays, isShoppingTrip, REPEAT_LABEL, shiftMonth, todayTaipei, type PlanEventLike } from '@home/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmDialog, EmptyState, Fab, ModuleHeader, SwipeGroup, SwipeRow, useToast } from '../../components';
@@ -23,6 +24,13 @@ export default function PlansCalendar() {
   const today = todayTaipei();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
+  // 點行程提醒開進來：跳到那天
+  const params = useLocalSearchParams<{ date?: string }>();
+  useEffect(() => {
+    if (!params.date || !/^\d{4}-\d{2}-\d{2}$/.test(params.date)) return;
+    setSelected(params.date);
+    setMonth(params.date.slice(0, 7));
+  }, [params.date]);
   const [member, setMember] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ editing: PlanEventLike | null } | null>(null);
   const [confirm, setConfirm] = useState<DayItem | null>(null);

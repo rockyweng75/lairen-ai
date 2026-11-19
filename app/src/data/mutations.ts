@@ -1030,7 +1030,7 @@ export const mutations = {
   },
   saveNotifySettings(memberId: string, st: NotifySettings): Mutation | string {
     const ok = (v: string | null) => v == null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-    if (!ok(st.quietFrom) || !ok(st.quietTo) || !ok(st.digestTime)) return '時間格式應為 HH:MM';
+    if (!ok(st.quietFrom) || !ok(st.quietTo) || !ok(st.digestTime) || !ok(st.eveningTime ?? null)) return '時間格式應為 HH:MM';
     if ((st.quietFrom == null) !== (st.quietTo == null)) return '勿擾時段需同時設定開始與結束';
     return { label: '更新通知設定', ops: [create('notificationSettings', memberId, { memberId, ...st })] };
   },

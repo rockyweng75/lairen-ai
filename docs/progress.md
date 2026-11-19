@@ -345,6 +345,16 @@
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
 - 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 家庭計劃提醒推播：待辦、預約採購、車輛預約（issue #44，分支 issue-44-plan-push）
+
+- `@home/shared` `planRemind`：`remindAt`（不提醒／準時／開始前 N 分鐘／前一天／前一天晚上，跨午夜）、`reminderBody`（「今天 10:00 採購・6 項」）、`planReminders`（待辦目前那一次、行程每次出現，14 天內）、`bookingReminders`（預約開始前 30 分鐘）、`upcomingPushes`（未來的先預排，勿擾延後、已送出／已處理／類別關閉不排）
+- 推播計畫 `planDeliveries`：通知帶指定時刻（`at`）時準時單獨送（類別是每日摘要也一樣，關閉不送），`at: null`＝不提醒不推播；`PlannedPush.url` 點擊開對應畫面
+- App：`PushScheduler` 合併目前通知與預排提醒（只排給這台裝置的成員：負責人、「全家」依「誰收到」、預約只給預約人）；點推播依網址開待辦（`/plans/todos?open=`，預約採購開即時清單）、月曆那天（`/plans?date=`）或調配
+- 通知中心：有提醒的待辦到提醒時刻才出現、行程到提醒時刻出現且結束後消失、預約提醒只給預約人；未還車通知偵測到立即推播
+- 通知設定新增「前一天晚上提醒時間」（預設 20:00）；家庭計劃提醒「開始前」可選 10／30／60 分鐘
+- 修正：通知設定關閉勿擾後，讀回時被預設值 22:00–07:00 蓋掉
+- 驗證：shared 208、app 159、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/plan-push.web.js`（預約週六 10:00 採購 → 假時鐘週六 09:59 沒有、10:00 出現「今天 10:00 採購・1 項」→ 完成）；`m6`、`modules`、`vehicle` e2e 通過
+- 需要你在實機測：推播送達時間（前一天晚上、當天 10:00、勿擾延後）、App 關著時預排推播是否準時、點推播開待辦／預約採購清單／調配
 ## 車輛管理改版：保險保單、保修項目、共用車調配（issue #38，分支 issue-38-vehicle）
 
 - `@home/shared` `vehicleCare`：保單狀態與續保（`policyStatus`、`renewalDraft`、`currentPolicies`）、保養項目先到為準與「快到了」規則（`serviceItemStatus`）、保固、總覽「接下來」（`upcomingFor`）、舊資料移轉（`legacyVehicleDrafts`）、快速里程補位（`completeOdometer`）、預約驗證與空檔建議（`checkBooking`、`nextAvailable`、`bookingState`、`overdueForNext`）；車種新增機車

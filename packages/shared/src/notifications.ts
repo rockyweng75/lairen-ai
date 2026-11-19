@@ -23,8 +23,15 @@ export const DEFAULT_RULES: Record<NotifyCategory, NotifyRule> = {
   Vehicle: { category: 'Vehicle', audience: 'All', leadDays: 30 },
 };
 export const DEFAULT_DELIVERY: Record<NotifyCategory, Delivery> = { Stock: 'Digest', Expiry: 'Push', Maintenance: 'Digest', Todo: 'Push', Budget: 'Digest', Vehicle: 'Digest' };
-export interface NotifySettings { quietFrom: string | null; quietTo: string | null; digestTime: string }
-export const DEFAULT_SETTINGS: NotifySettings = { quietFrom: '22:00', quietTo: '07:00', digestTime: '08:00' };
+export interface NotifySettings {
+  quietFrom: string | null;
+  quietTo: string | null;
+  digestTime: string;
+  /** 「前一天晚上」提醒的時間（個人，未設定 20:00） */
+  eveningTime?: string;
+}
+export const DEFAULT_EVENING = '20:00';
+export const DEFAULT_SETTINGS: NotifySettings = { quietFrom: '22:00', quietTo: '07:00', digestTime: '08:00', eveningTime: DEFAULT_EVENING };
 
 /** 由資料推導出的通知（key 決定同一則；條件改變會產生新的 key） */
 export interface NotifyCandidate {
@@ -37,6 +44,13 @@ export interface NotifyCandidate {
   actionLabel: string | null;
   /** 何時開始通知（YYYY-MM-DD），用於排序與推播時間 */
   date: string;
+  /**
+   * 指定的提醒時刻（毫秒，家庭計劃提醒、車輛預約）：有值時推播在這個時間（勿擾延後）送出，
+   * 不併入每日摘要；null＝使用者選「不提醒」，只出現在通知中心、不推播；未設定＝依類別的推播／摘要
+   */
+  at?: number | null;
+  /** 點推播要開的畫面（未設定＝通知中心） */
+  url?: string;
   /** Owner 對象：負責的成員（空＝全家） */
   owners: string[];
   ref: Record<string, string>;
@@ -91,22 +105,29 @@ export function nextDigest(ms: number, s: NotifySettings): number {
   if (at <= ms) at += 86400000;
   return at;
 }
-/** 某日（台北）早上的某時刻 */
-const dateAt = (iso: string, hhmm: string) => Date.parse(`${iso}T00:00:00Z`) - TZ * 60000 + toMin(hhmm) * 60000;
+/** 某日（台北）的某時刻（毫秒） */
+export const dateAt = (iso: string, hhmm: string) => Date.parse(`${iso}T00:00:00Z`) - TZ * 60000 + toMin(hhmm) * 60000;
 
-export interface PlannedPush { id: string; at: number; title: string; body: string; keys: string[] }
+export interface PlannedPush { id: string; at: number; title: string; body: string; keys: string[]; url?: string }
 
 /**
  * 推播計畫：Push 類別每則一個推播（不早於通知日的摘要時間，避開勿擾）；
  * Digest 類別合併成下一次摘要時間的一則；Off 不送。已送過的 key 不重送。
+ * 有指定提醒時刻（at）的不論推播或摘要都準時送（Off 仍不送）；at 為 null（不提醒）不推播。
  */
 export function planDeliveries(list: NotifyView[], prefs: Record<NotifyCategory, Delivery>, s: NotifySettings, nowMs: number, delivered: Set<string>): PlannedPush[] {
   const out: PlannedPush[] = [];
   const digest: NotifyView[] = [];
   for (const n of list) {
     if (n.read || delivered.has(n.key)) continue;
+    if (n.at === null) continue;
     const d = prefs[n.category];
     if (d === 'Off') continue;
+    // 指定時刻的提醒（家庭計劃、車輛預約）準時送出，不等摘要
+    if (n.at !== undefined) {
+      out.push({ id: n.key, at: afterQuiet(Math.max(nowMs, n.at), s), title: n.title, body: n.body, keys: [n.key], ...(n.url ? { url: n.url } : {}) });
+      continue;
+    }
     if (d === 'Digest') { digest.push(n); continue; }
     const at = afterQuiet(Math.max(nowMs, dateAt(n.date, s.digestTime)), s);
     out.push({ id: n.key, at, title: n.title, body: n.body, keys: [n.key] });

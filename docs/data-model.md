@@ -153,7 +153,7 @@
 ## 6. 家庭計劃
 **PlanEvent**（行程與待辦共用一張表）
 - Kind（Event 行程 / Todo 待辦）、Title、StartDate、EndDate?（多天行程；不可與重複並用）
-- AllDay、StartTime?、Repeat（None / Weekly / Monthly / Yearly）、Remind（None / OnTime / Min30 / Day1 / Evening 前一天晚上）
+- AllDay、StartTime?、Repeat（None / Weekly / Monthly / Yearly）、Remind（None / OnTime / Min30 / Day1 / Evening 前一天晚上）、RemindMinutes?（Min30＝開始前 N 分鐘，10／30／60，未設定 30；1–1440）
 - Assignees：多選成員；空值＝全家
 - Source?：SourceRef（從其他模組轉來時記錄，見下方「模組關聯」）；ShoppingScope?（預約採購的範圍 all / low）；Prep?（行程要準備的東西）
 **PlanException**：PlanEventId、Date（單次刪除重複項）
@@ -161,6 +161,14 @@
 - 刪除重複項時可選「只刪這一次」或「刪除所有重複」；編輯重複項套用到全部
 - 成員篩選：選某人時顯示他的與全家的項目
 - 待辦：完成重複待辦時自動排下一次；可「延到明天」；倉管的低庫存、保養提醒可轉成待辦（SourceRef）
+### 家庭計劃提醒（#44，`@home/shared` planRemind）
+- 提醒時刻（台北時間）：不提醒＝不推播（仍依到期日出現在通知中心）；準時＝當天 StartTime（整天＝個人摘要時間）；開始前 N 分鐘（可跨到前一天；整天＝摘要時間）；前一天＝前一天同一時間；前一天晚上＝前一天的個人「晚上提醒時間」（NotificationSettings.EveningTime，未設定 20:00）
+- 預約採購：「當天 10:00」＝OnTime＋10:00；推播內容「今天 10:00 採購・6 項」（前一晚「明天採購・6 項」，項數依預約範圍即時計算），點擊開待辦（即時清單＋完成採購）
+- 對象：待辦負責人；負責人是「全家」時依通知規則「誰收到」；只排給這台裝置的成員
+- 待辦只看目前要做的那一次：完成、略過（單次刪除）後換下一次；刪除、完成、延後、通知「略過」後不再排（每次資料變動全部取消重排）
+- 有提醒的待辦到提醒時刻才出現在通知中心（逾期或管理者設了提前天數照舊）；行程到提醒時刻出現、結束後消失（動作「查看行程」開月曆那天）
+- 推播：未來 14 天內的提醒先排成本機推播（App 關著也準時送）；指定時刻的提醒不論類別設「推播」或「每日摘要」都準時送（「關閉」不送），勿擾時段延到結束；已送出的不重送；網頁版只在通知中心顯示
+- 車輛預約：開始前 30 分鐘提醒預約人（只給預約人，開始後消失，點擊開調配）；超過結束時間未還車只通知下一位預約者，偵測到時立即推播（不預排，避免已還車卻誤報）
 **SavingsGoal**：Name、TargetAmount、TargetDate、Color、PlanEventId?（月曆目標日）
 **SavingsDeposit**：SavingsGoalId、Amount、Date、UserId → 家計簿記為「儲蓄」轉帳（不計支出）；刪除目標時已存金額轉回未分配
 - 每月需存＝剩餘金額 ÷ 剩餘月數；進度低於時間比例 90% 標示「落後」
@@ -282,11 +290,11 @@
 
 ## 通知中心（全家共用）
 **NotificationRule**（家庭層級，管理者設定）：Category（Stock / Expiry / Maintenance / Todo / Budget / Vehicle）、Audience（All / Owner 負責人 / Admin）、LeadDays?
-**NotificationPreference**（個人）：Category、Delivery（Push / Digest / Off）、QuietFrom、QuietTo、DigestTime
+**NotificationPreference**（個人）：Category、Delivery（Push / Digest / Off）、QuietFrom、QuietTo、DigestTime、EveningTime?（前一天晚上提醒，預設 20:00）
 **Notification**：UserId、Category、ModuleKey、Title、Body、SourceRef（物品／待辦／車輛…）、Action（主要動作代碼）、State（Open / Done / Snoozed / Dismissed）、ReadAt?、SnoozeUntil?
 - 完成或略過時記下 Title、Body、Category、HandledAt（通知條件消失後仍可在「已處理」看到，保留 30 天）；略過的可「移回待處理」
 - 每則通知最多一個主要動作（標記已用完、完成、記錄保養、查看清單），另有「明天再提醒」（延到下次摘要時間）與「略過」，皆可復原
-- 勿擾時段內只累積不推播；Digest 類別合併為每日一則摘要
+- 勿擾時段內只累積不推播；Digest 類別合併為每日一則摘要；有指定提醒時刻的（家庭計劃提醒、車輛預約、未還車）準時單獨推播，見「家庭計劃提醒」
 - 依模組篩選、全部已讀；入口為各模組首頁的鈴鐺（有未讀時顯示紅點）
 
 ## 快速輸入

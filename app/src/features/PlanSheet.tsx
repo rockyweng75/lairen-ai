@@ -1,4 +1,4 @@
-import { parsePrep, REMIND_LABEL, REPEAT_LABEL, type PlanEventLike, type PlanKind, type Remind, type Repeat } from '@home/shared';
+import { parsePrep, REMIND_LABEL, REMIND_MINUTES, REPEAT_LABEL, type PlanEventLike, type PlanKind, type Remind, type Repeat } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, DateField, FormField, SegmentedControl, useToast } from '../components';
@@ -55,8 +55,14 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
       </View>
       <Text style={[t.type.label, { color: t.c.ink2 }]}>提醒</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-        {(Object.keys(REMIND_LABEL) as Remind[]).map((r) => <Chip key={r} role="radio" label={REMIND_LABEL[r]} selected={f.remind === r} onPress={() => set({ remind: r })} />)}
+        {(Object.keys(REMIND_LABEL) as Remind[]).map((r) => <Chip key={r} role="radio" label={REMIND_LABEL[r]} selected={f.remind === r} onPress={() => set({ remind: r })} testID={`plan-remind-${r}`} />)}
       </View>
+      {f.remind === 'Min30' ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {REMIND_MINUTES.map((m) => <Chip key={m} role="radio" label={`${m} 分鐘`} selected={(f.remindMinutes ?? 30) === m} onPress={() => set({ remindMinutes: m })} testID={`plan-remind-min-${m}`} />)}
+        </View>
+      ) : null}
+      {f.remind !== 'None' && f.allDay && (f.remind === 'OnTime' || f.remind === 'Min30' || f.remind === 'Day1') ? <Text style={[t.type.caption, { color: t.c.muted }]}>整天的項目會在你的每日摘要時間提醒</Text> : null}
       {f.kind === 'Event' ? <FormField label="要準備的東西（選填，用頓號分隔）" value={prepText} onChangeText={setPrepText} placeholder="例：木炭、烤肉醬、紙盤" testID="plan-prep" /> : null}
       {editing && f.kind === 'Event' && isModuleOn(sync, 'inventory') && parsePrep(prepText).length ? (
         <Button icon="shopping" label="把要準備的東西加進採購清單" variant="outline" size="md" testID="plan-prep-shopping" onPress={() => {
