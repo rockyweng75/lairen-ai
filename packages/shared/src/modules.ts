@@ -1,5 +1,5 @@
 /** 模組清單定義在程式碼；資料表只存各家庭的啟用狀態（data-model §1 HouseholdModule） */
-export const MODULE_KEYS = ['inventory', 'ledger', 'plans', 'vehicle', 'smarthome', 'network'] as const;
+export const MODULE_KEYS = ['inventory', 'ledger', 'plans', 'vehicle', 'life', 'smarthome', 'network'] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
 export interface ModuleDefinition {
@@ -18,8 +18,9 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
   { key: 'ledger', name: '家計簿', required: false, comingSoon: false, defaultEnabled: true, sortOrder: 1 },
   { key: 'plans', name: '家庭計劃', required: false, comingSoon: false, defaultEnabled: true, sortOrder: 2 },
   { key: 'vehicle', name: '車輛管理', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 3 },
-  { key: 'smarthome', name: '智能設備', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 4 },
-  { key: 'network', name: '網路管理', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 5 },
+  { key: 'life', name: '生活資訊', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 4 },
+  { key: 'smarthome', name: '智能設備', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 5 },
+  { key: 'network', name: '網路管理', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 6 },
 ];
 
 export function getModule(key: string): ModuleDefinition | undefined {

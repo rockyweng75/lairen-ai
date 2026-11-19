@@ -1,7 +1,10 @@
+import { estimateFuelCost, FUEL_LABEL, oilHistory, oilView, type FuelKey, type OilPrice } from '@home/shared';
 import { energyType, energyUnit, NEEDS_ODOMETER, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl } from '../components';
+import { lifeFetcher, loadLifeSettings } from '../data/life';
+import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import type { VehicleRecordRow, VehicleRow } from '../data/vehicle';
@@ -84,8 +87,15 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
 /** 新增／編輯紀錄：同步記入家計簿「交通」 */
 export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved }: { visible: boolean; vehicle: VehicleRow | null; type: RecordType; editing: VehicleRecordRow | null; onClose: () => void; onSaved: (msg: string, undo?: () => void) => void }) {
   const t = useTheme();
-  const { mutate, me } = useSession();
+  const { mutate, me, sync } = useSession();
   const [f, setF] = useState({ type, date: todayTaipei(), odometer: '', amount: '', liters: '', fullTank: true, note: '', isRegularService: false });
+  // 生活資訊（#46）油價：加油可帶入當週牌價估算金額（按了才帶入，儲存前可改）
+  const lifeOn = isModuleOn(sync, 'life');
+  const [oil, setOil] = useState<{ hist: OilPrice[]; fuel: FuelKey } | null>(null);
+  useEffect(() => {
+    if (!visible || !lifeOn) return;
+    void Promise.all([oilHistory(lifeFetcher), loadLifeSettings()]).then(([hist, st]) => setOil({ hist, fuel: vehicle?.kind === 'Motorcycle' ? '92' : st.fuel ?? '95' })).catch(() => setOil(null));
+  }, [visible, lifeOn, vehicle?.kind]);
   const [error, setError] = useState<string>();
   useEffect(() => {
     if (!visible) return;
@@ -140,6 +150,10 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
           </View>
         </View>
       ) : null}
+      {f.type === 'Fuel' && oil && Number(f.liters) > 0 ? (() => {
+        const est = estimateFuelCost(oilView(oil.hist, f.date), oil.fuel, Number(f.liters), f.date);
+        return est ? <Chip icon="fuel" label={`依當週牌價估算 $${est}（${FUEL_LABEL[oil.fuel]}）`} onPress={() => set({ amount: String(est) })} testID="record-oil-estimate" /> : null;
+      })() : null}
       <FormField label="備註" value={f.note} onChangeText={(v) => set({ note: v })} placeholder={energy ? '例：95 無鉛' : '例：換機油、輪胎'} />
       {energy ? <Text style={[t.type.caption, { color: t.c.muted }]}>油耗只用「加滿到加滿」計算，沒加滿的量會併入下一次。</Text> : null}
     </BottomSheet>

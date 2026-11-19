@@ -648,6 +648,38 @@ export const mutations = {
     if (!ops.length) return '要準備的東西都已在採購清單上';
     return { label: `加入採購清單 ${ops.length} 項`, ops, undo: { label: '復原加入採購清單', ops: ops.map((o) => del('shopping', o.entityId)) } };
   },
+  /**
+   * 生活資訊（#46）雨天改期：不重複的行程／待辦整筆改到 to（多天行程一起平移）；
+   * 重複項只改這一次（略過這次＋在 to 建一筆不重複的），可復原。
+   */
+  reschedulePlan(e: PlanEventLike, occurrence: string, to: string): (Mutation & { undo: Mutation }) | string {
+    if (to === occurrence) return '日期沒有變';
+    const { id: _id, ...fields } = e;
+    const shift = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${occurrence}T00:00:00Z`)) / 86400000);
+    if (e.repeat === 'None') {
+      const m = mutations.savePlan(e, { ...fields, startDate: addDaysIso(e.startDate, shift), endDate: e.endDate ? addDaysIso(e.endDate, shift) : null });
+      if (typeof m === 'string') return m;
+      return { ...m, label: `「${e.title}」改到 ${to.slice(5).replace('-', '/')}`, undo: { label: '復原改期', ops: [patch('planEvent', e.id, { startDate: e.startDate, endDate: e.endDate })] } };
+    }
+    const copy = mutations.savePlan(null, { ...fields, startDate: to, endDate: null, repeat: 'None' });
+    if (typeof copy === 'string') return copy;
+    const skip = mutations.skipOccurrence(e.id, occurrence);
+    return {
+      label: `「${e.title}」這次改到 ${to.slice(5).replace('-', '/')}`, ops: [...skip.ops, ...copy.ops], ids: copy.ids,
+      undo: { label: '復原改期', ops: [...mutations.unskipOccurrence(e.id, occurrence).ops, del('planEvent', copy.ids!.id)] },
+    };
+  },
+  /** 生活資訊（#46）雨天把車輛預約整段平移到另一天（沿用重疊檢查） */
+  rescheduleBooking(s: SyncState, b: BookingRow, to: string, names: { member: (id: string) => string; vehicle: (id: string) => string }): (Mutation & { undo: Mutation }) | string {
+    const from = b.start.slice(0, 10);
+    const shift = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+    const end = `${addDaysIso(b.end.slice(0, 10), shift)}${b.end.slice(10)}`;
+    const start = `${to}${b.start.slice(10)}`;
+    // 不經 saveBooking：只改時段，備註保持不動
+    const r = checkBooking(allBookings(s), { id: b.id, vehicleId: b.vehicleId, memberId: b.memberId, kind: b.kind, start, end }, names.member, names.vehicle);
+    if (r) return r.suggestion ? `${r.error}；下一個可用：${formatSlot(r.suggestion)}` : r.error;
+    return { ops: [patch('vehicleBooking', b.id, { start, end })], label: `預約改到 ${to.slice(5).replace('-', '/')}`, undo: { label: '復原改期', ops: [patch('vehicleBooking', b.id, { start: b.start, end: b.end })] } };
+  },
   /** 刪除整個項目（含所有重複） */
   deletePlan(id: string): Mutation {
     return { label: '刪除計劃', ops: [del('planEvent', id)] };

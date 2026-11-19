@@ -26,3 +26,4 @@ export * from './ai/ocr';
 export * from './invoiceMatch';
 export * from './period';
 export * from './vehicleCare';
+export * from './life';

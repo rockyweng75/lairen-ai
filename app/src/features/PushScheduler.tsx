@@ -1,6 +1,8 @@
 import { planDeliveries, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { lifePushes, onLifeChange } from '../data/life';
+import { isModuleOn } from '../data/modules';
 import { myNotifications, myUpcomingReminders, prefsOf } from '../data/notifications';
 import { onPushOpen, pushSupported, schedulePushes } from '../data/notifyPush';
 import { persist } from '../data/persist';
@@ -12,12 +14,16 @@ type Sent = Record<string, number>;
  * 依通知與個人偏好排定本機推播。已排定且時間已過的視為已送出，之後不重送；
  * 資料或規則改變時 2 秒後重排（全部取消後重排：完成、刪除、延後的待辦不會再推）。
  * 家庭計劃提醒與車輛預約另外預排未來 14 天內的（App 關著也會準時送），只排給這台裝置的成員。
+ * 生活資訊（#46）的降雨、大雨強風提醒由快取的早上預報計算，排在摘要時間，同一天同一種只送一次。
  * 點推播依每則的網址開畫面（待辦開待辦、預約開調配），沒有網址開通知中心。
  */
 export function PushScheduler() {
   const { sync, me, household } = useSession();
   const router = useRouter();
   useEffect(() => onPushOpen((url) => router.push((url ?? '/notifications') as never)), [router]);
+  // 生活資訊快取更新（天氣）後重排
+  const [lifeTick, setLifeTick] = useState(0);
+  useEffect(() => onLifeChange(() => setLifeTick((n) => n + 1)), []);
   useEffect(() => {
     if (!pushSupported || !me || !household) return;
     const id = setTimeout(async () => {
@@ -30,14 +36,15 @@ export function PushScheduler() {
       const { delivery, settings } = prefsOf(sync, me.id);
       const current = planDeliveries(list, delivery, settings, now, delivered);
       const taken = new Set([...delivered, ...list.map((n) => n.key)]);
-      const plan = [...current, ...upcomingPushes(myUpcomingReminders(sync, me, now), delivery, settings, now, taken)].sort((a, b) => a.at - b.at);
+      const life = await lifePushes(sync, isModuleOn(sync, 'life'), settings, now, delivered);
+      const plan = [...current, ...upcomingPushes(myUpcomingReminders(sync, me, now), delivery, settings, now, taken), ...life].sort((a, b) => a.at - b.at);
       await schedulePushes(plan);
       // 只記已送出且通知還在的（還沒到的預排推播下次重算，不先記成已送出）
-      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && list.some((n) => n.key === k)));
+      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 3 * 86400000))));
       for (const p of plan) for (const k of p.keys) next[k] = p.at;
       await persist.write(key, next);
     }, 2000);
     return () => clearTimeout(id);
-  }, [sync, me, household]);
+  }, [sync, me, household, lifeTick]);
   return null;
 }
