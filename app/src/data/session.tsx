@@ -1,10 +1,11 @@
 import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
   openJson, DriveError, gdriveClient, generatePairingToken, pairingProof, planPersonalKeyGrants, prepareDriveFolder, receivePersonalKey, RelayError, rotateRelayToken, sealJson, toBase64Url, unwrapGrant, wrapGrant,
-  type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type Materialized, type ModuleKey, type Op, type Role,
+  parseHlc, planPersonalKeyRotation, possessionProof, receiveRotatedKeys,
+  type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { todayTaipei } from '@home/shared';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mutations, type Mutation } from './mutations';
@@ -16,7 +17,8 @@ import { getDriveToken } from './gdriveAuth';
 import { PROFILE_KEY, setLiveSession, type Profile } from './localStore';
 import { widgetData } from './widgets';
 import { refreshWidgets } from '../widgets/bridge';
-import { normalizeSecret, random, runSync, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
+import { isRevoked } from './devices';
+import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
 
@@ -67,7 +69,15 @@ interface Session {
   openPrivate: <T>(sealed: string) => T | null;
   /** 移除成員；有設定同步時一併更換家庭金鑰與中繼權杖 */
   removeMember: (memberId: string) => Promise<{ rotated: boolean; missingDevices: string[] }>;
+  /** 移除本人的另一台裝置並輪換個人帳金鑰（#45）；missing＝沒拿到新金鑰、需要重新配對的本人裝置 */
+  removeMyDevice: (deviceId: string) => Promise<{ missing: string[] }>;
+  /** 這台裝置已被本人的其他裝置移除 */
+  deviceRevoked: boolean;
+  /** 各裝置最後送來變更的時間（裝置 id → ISO） */
+  lastSeenByDevice: () => Record<string, string>;
 }
+
+const PLATFORM_NAME: Record<string, string> = { android: 'Android', ios: 'iPhone', web: '網頁版' };
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -401,23 +411,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const p = profileRef.current;
     if (status !== 'ready' || !p?.keys) return;
+    // 被移除的裝置不再把自己登記回去
+    if (isRevoked({ entities: mat.current.entities }, p.deviceId)) return;
     const me = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', p.memberId);
     if (me && me.devices?.[p.deviceId] !== p.keys.publicKey) commit(mutations.publishDevice(p.memberId, { ...(me.devices ?? {}), [p.deviceId]: p.keys.publicKey }));
   }, [status, version, commit]);
 
-  /** 這台裝置目前用的個人帳金鑰：轉交來的優先（與本人其他裝置共用），否則用這台自己的 */
-  const personalKeyNow = () => secretRef.current?.personalKey ?? profileRef.current?.personalKey ?? null;
+  /** 這台裝置目前用的個人帳金鑰：最新版本（轉交或輪換來的，與本人其他裝置共用），否則用這台自己的 */
+  const personalKeyNow = () => {
+    const ring = personalRing(secretRef.current, profileRef.current?.personalKey);
+    return ring.keys[ring.version] ?? null;
+  };
 
-  // 個人帳金鑰轉交：收下給這台的封裝；有待用配對碼時，為通過驗證的本人新裝置封裝
+  // 個人帳金鑰轉交：收下給這台的封裝（配對轉交與輪換的新版）；有待用配對碼時，為通過驗證的本人新裝置封裝；
+  // 發布「持有目前版本」的證明（輪換時只封裝給有證明的本人裝置）。被移除的裝置都不做。
   useEffect(() => {
     const p = profileRef.current;
     const sec = secretRef.current;
     if (status !== 'ready' || !p?.householdId || !p.keys || !sec) return;
     const s: SyncState = { entities: mat.current.entities };
+    if (isRevoked(s, p.deviceId)) return;
     const grants = liveRows<PersonalKeyGrant & { id: string }>(s, 'personalKeyGrant');
     if (!sec.personalKey) {
       const got = receivePersonalKey({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants });
       if (got) { void saveSecret(p.householdId, { ...sec, personalKey: got }); return; }
+    }
+    const ring = personalRing(sec, p.personalKey);
+    const next = receiveRotatedKeys({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants, ring });
+    if (next !== ring) { void saveSecret(p.householdId, withRing(sec, next)); return; }
+    const cur = ring.keys[ring.version];
+    if (cur) {
+      const proof = getRow<PersonalKeyProof>(s, 'personalKeyProof', `${p.memberId}:${p.deviceId}`);
+      if (!proof || proof.version !== ring.version || proof.publicKey !== p.keys.publicKey) {
+        commit(mutations.personalKeyProof({ member: p.memberId, deviceId: p.deviceId, publicKey: p.keys.publicKey, version: ring.version, proof: possessionProof(cur, { householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, publicKey: p.keys.publicKey, version: ring.version }), name: PLATFORM_NAME[Platform.OS] ?? '裝置' }));
+      }
     }
     const now = Date.now();
     const tokens = (sec.pairing ?? []).filter((x) => Date.parse(x.expiresAt) > now);
@@ -430,7 +457,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const plan = planPersonalKeyGrants({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, personalKey: key, claims, grants, tokens, now, random });
     if (plan.grants.length) commit(mutations.personalKeyGrants(plan.grants));
     if (plan.used.length || tokens.length !== (sec.pairing ?? []).length) void saveSecret(p.householdId, { ...sec, pairing: tokens.filter((x) => !plan.used.includes(x.token)) });
-  }, [status, version, commit, saveSecret]);
+  }, [status, version, secret, commit, saveSecret]);
+
+  /** 移除本人的另一台裝置：新版個人帳金鑰先存在這台，再寫移除紀錄與封裝（紀錄裡只有密文） */
+  const removeMyDevice = useCallback(async (deviceId: string) => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    if (!p?.householdId || !sec) throw new Error('還沒有加入家庭');
+    const s: SyncState = { entities: mat.current.entities };
+    if (isRevoked(s, p.deviceId)) throw new Error('這台裝置已被移除');
+    const me = getRow<{ devices?: Record<string, string> }>(s, 'member', p.memberId);
+    const ring = personalRing(sec, p.personalKey);
+    const plan = planPersonalKeyRotation({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, revoke: deviceId, ring, devices: me?.devices ?? {}, proofs: liveRows<PersonalKeyProof & { id: string }>(s, 'personalKeyProof'), random });
+    if (typeof plan === 'string') throw new Error(plan);
+    const m = mutations.revokeDevice(s, { memberId: p.memberId, myDeviceId: p.deviceId, deviceId, version: plan.version, grants: plan.grants });
+    if (typeof m === 'string') throw new Error(m);
+    await saveSecret(p.householdId, withRing(sec, { version: plan.version, keys: { ...ring.keys, [plan.version]: plan.key } }));
+    commit(m);
+    return { missing: plan.missing };
+  }, [commit, saveSecret]);
+
+  const lastSeenByDevice = useCallback(() => {
+    const out: Record<string, number> = {};
+    for (const ent of Object.values(mat.current.clocks)) for (const row of Object.values(ent)) for (const h of Object.values(row)) {
+      const { ms, device } = parseHlc(h);
+      if (!out[device] || out[device] < ms) out[device] = ms;
+    }
+    return Object.fromEntries(Object.entries(out).map(([d, ms]) => [d, new Date(ms).toISOString()]));
+  }, []);
 
   const deviceInviteCode = useCallback(async () => {
     const p = profileRef.current;
@@ -506,8 +560,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       secret, syncStatus, syncNow: doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember,
       sealPersonal: (v) => sealJson(personalKeyNow()!, v, random),
       openPersonal: (sealed) => {
-        // 轉交來的金鑰優先；這台自己的金鑰作為備援（收到轉交前在這台記的個人帳）
-        for (const k of [secretRef.current?.personalKey, profileRef.current?.personalKey]) {
+        // 新版到舊版（移除裝置後的新帳目用新版，舊帳目用舊版）；這台自己的金鑰作為備援（收到轉交前在這台記的個人帳）
+        for (const k of personalKeysToTry(secretRef.current, profileRef.current?.personalKey)) {
           if (!k) continue;
           try {
             return openJson<EntryFields>(k, sealed);
@@ -519,7 +573,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       sealPrivate: (v) => sealJson(personalKeyNow()!, v, random),
       openPrivate: <T,>(sealed: string): T | null => {
-        for (const k of [secretRef.current?.personalKey, profileRef.current?.personalKey]) {
+        for (const k of personalKeysToTry(secretRef.current, profileRef.current?.personalKey)) {
           if (!k) continue;
           try {
             return openJson<T>(k, sealed);
@@ -529,12 +583,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         return null;
       },
-      deviceInviteCode,
+      deviceInviteCode, removeMyDevice, lastSeenByDevice,
+      deviceRevoked: !!profile?.householdId && isRevoked(sync, profile.deviceId),
       inviteCode: hh && secret?.sync ? encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: secret.key, epoch: secret.epoch, keys: secret.keys, sync: secret.sync }) : null,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember, deviceInviteCode]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember, deviceInviteCode, removeMyDevice, lastSeenByDevice]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

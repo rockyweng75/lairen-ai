@@ -345,6 +345,14 @@
 - `@home/shared` code39：Code 39 編碼與 SVG（App 的 Barcode39 改用它），`isValidCarrier` 移到這裡
 - 驗證：shared 109、app 100 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web`（網頁版不含小工具與亮度模組）通過；`npx expo export --platform android` JS 打包通過；`expo prebuild -p android` 產生 5 個 widget provider 與 shortcuts.xml
 - 需要你在 Android 實機測：`npx expo prebuild -p android --clean` ＋ `./gradlew assembleRelease` 後加入五個小工具；勾選、切換成員、各按鈕開對應畫面、App 捷徑、條碼頁亮度與掃描
+## 移除裝置時輪換個人帳金鑰（issue #45，分支 issue-45-personal-key-rotate，需統籌確認）
+
+- `@home/shared` `personalKey`：`PersonalKeyRing`（依版本保存）、持有證明 `possessionProof`／`verifyPossession`、`planPersonalKeyRotation`（只封裝給本人其餘且有目前版本證明的裝置；不能移除目前這台或別人的裝置）、`receiveRotatedKeys`（依版本用前一版驗證 auth 才收下）
+- App：家庭與設定 →「我的裝置」（`/devices`，已加進 READY_AREAS）：名稱、加入時間、最後同步；左滑「移除這台裝置」→ ConfirmDialog → 寫 `deviceRevoke`、從 `member.devices` 拿掉、`personalKeyGrant`（`member:recipient:vN`），新金鑰先存在這台的 `household.<id>`
+- 工作階段：自動發布 `personalKeyProof`、收下新版金鑰；解密由新到舊逐把嘗試（舊帳目不重新加密）；被移除的裝置顯示「這台裝置已被移除」、不再登記公鑰／寫證明／轉交，也不顯示「加入我的另一台裝置」
+- 金鑰明文不進變更紀錄、不經中繼；限制（被移除的裝置仍有家庭金鑰、惡意改造 App 的搶先偽造）見 docs/sync-design.md §4.2，待統籌確認是否另外換家庭金鑰
+- 驗證：shared 200、app 156、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/personal-key-rotate.web.js`（中繼＋三個瀏覽器：爸爸手機移除平板 → 新個人帳平板解不開、舊帳仍可讀、手機都看得到、媽媽看不到；平板顯示已被移除；中繼上沒有 v1／v2 金鑰與備註明文）通過；`e2e/personal-key.web.js` 通過
+- 需要你在實機測：兩台手機配對後在「我的裝置」移除其中一台，確認被移除的手機看不到之後的個人帳、其餘裝置看得到
 ## 車輛管理改版：保險保單、保修項目、共用車調配（issue #38，分支 issue-38-vehicle）
 
 - `@home/shared` `vehicleCare`：保單狀態與續保（`policyStatus`、`renewalDraft`、`currentPolicies`）、保養項目先到為準與「快到了」規則（`serviceItemStatus`）、保固、總覽「接下來」（`upcomingFor`）、舊資料移轉（`legacyVehicleDrafts`）、快速里程補位（`completeOdometer`）、預約驗證與空檔建議（`checkBooking`、`nextAvailable`、`bookingState`、`overdueForNext`）；車種新增機車
@@ -401,7 +409,7 @@
 - 家人頁「加入我的另一台裝置」QR（10 分鐘、一次）→ 新裝置沿用成員加入、寫 `deviceClaim` → 原本的裝置驗證後寫 `personalKeyGrant` → 新裝置解封存在 `household.<id>`
 - 沒有配對碼證明的公鑰（例如家人登記到我名下）不封裝；金鑰明文與配對碼不進紀錄、不經中繼
 - 驗證：shared 108、app 87、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；`e2e/personal-key.web.js`（爸爸手機＋平板＋媽媽三個瀏覽器經中繼：平板看得到爸爸個人帳、媽媽看不到、中繼資料夾沒有金鑰、配對碼與備註明文）通過
-- 待做：移除裝置時輪換個人帳金鑰
+- 移除裝置時輪換個人帳金鑰：見 #45
 - 需要你在實機測：兩台手機掃 QR 配對，確認個人帳出現
 ## 到期總覽左滑（分支 issue-25-due-swipe，#25）
 

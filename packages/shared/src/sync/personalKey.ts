@@ -25,12 +25,13 @@ export interface DeviceClaim {
   proof: string;
 }
 
-/** 封裝給某台裝置的個人帳金鑰 */
+/** 封裝給某台裝置的個人帳金鑰（version 未設定＝#26 的配對轉交，版本 1） */
 export interface PersonalKeyGrant {
   member: string;
   recipient: string;
   publicKey: string;
   sealed: string;
+  version?: number;
 }
 
 /** 舊裝置上待用的配對碼（只存在裝置） */
@@ -133,7 +134,7 @@ export function planPersonalKeyGrants(input: {
 /** 新裝置：找給自己的封裝並解開；沒有或解不開回傳 null */
 export function receivePersonalKey(input: { householdId: string; member: string; deviceId: string; privateKey: string; grants: PersonalKeyGrant[] }): string | null {
   for (const g of input.grants) {
-    if (g.recipient !== input.deviceId || g.member !== input.member) continue;
+    if (g.recipient !== input.deviceId || g.member !== input.member || (g.version ?? 1) > 1) continue;
     try {
       return openForDevice(input.privateKey, g.sealed, { householdId: input.householdId, member: g.member, recipient: g.recipient });
     } catch {
@@ -141,4 +142,107 @@ export function receivePersonalKey(input: { householdId: string; member: string;
     }
   }
   return null;
+}
+
+// ── 移除裝置時輪換個人帳金鑰（#45）──────────────────────────
+/**
+ * 個人帳金鑰依版本保存（只在裝置的 household.<id>）：新帳目用最新版，舊帳目逐把嘗試解開。
+ * 輪換只封裝給「證明持有目前版本」的本人裝置（家人寫不出證明）；
+ * 封裝明文附上前一版金鑰的 HMAC，收件裝置驗證過才接受（家人塞不了假金鑰）。
+ */
+export interface PersonalKeyRing {
+  version: number;
+  keys: Record<number, string>;
+}
+
+/** 裝置持有目前個人帳金鑰的證明（id＝成員:裝置） */
+export interface PersonalKeyProof {
+  member: string;
+  deviceId: string;
+  publicKey: string;
+  version: number;
+  /** HMAC-SHA256(個人帳金鑰 vN, householdId|member|deviceId|publicKey|vN) */
+  proof: string;
+  /** 顯示用的裝置名稱（例：Android、網頁版） */
+  name?: string;
+}
+
+/** 移除裝置紀錄（id＝裝置 id） */
+export interface DeviceRevoke {
+  member: string;
+  deviceId: string;
+  /** 由哪台裝置移除 */
+  by: string;
+  /** 輪換後的個人帳金鑰版本 */
+  version: number;
+}
+
+const keyBytes = (k: string) => fromBase64Url(k);
+const hmacB64 = (key: string, msg: string) => toBase64Url(hmac(sha256, keyBytes(key), utf8ToBytes(msg)));
+
+export function possessionProof(key: string, c: { householdId: string; member: string; deviceId: string; publicKey: string; version: number }): string {
+  return hmacB64(key, `proof|${c.householdId}|${c.member}|${c.deviceId}|${c.publicKey}|v${c.version}`);
+}
+
+export function verifyPossession(householdId: string, ring: PersonalKeyRing, p: PersonalKeyProof): boolean {
+  const key = ring.keys[p.version];
+  return !!key && sameBytes(possessionProof(key, { householdId, member: p.member, deviceId: p.deviceId, publicKey: p.publicKey, version: p.version }), p.proof);
+}
+
+const rotateAuth = (prevKey: string, c: { householdId: string; member: string; recipient: string; version: number; key: string }) =>
+  hmacB64(prevKey, `rotate|${c.householdId}|${c.member}|${c.recipient}|v${c.version}|${toBase64Url(sha256(utf8ToBytes(c.key)))}`);
+/** 版本化封裝的收件人（放進 AAD，不同版本的封裝不能互換） */
+const versioned = (recipient: string, version: number) => `${recipient}#v${version}`;
+
+/**
+ * 移除本人的某台裝置並產生新版個人帳金鑰：封裝給本人其餘、且證明持有目前版本的裝置。
+ * devices＝成員資料上登記的裝置（裝置 id → 公鑰）；回傳字串表示不能移除。
+ */
+export function planPersonalKeyRotation(input: {
+  householdId: string;
+  member: string;
+  myDeviceId: string;
+  revoke: string;
+  ring: PersonalKeyRing;
+  devices: Record<string, string>;
+  proofs: PersonalKeyProof[];
+  random?: RandomBytes;
+}): { version: number; key: string; grants: PersonalKeyGrant[]; missing: string[] } | string {
+  if (input.revoke === input.myDeviceId) return '不能移除目前這台裝置';
+  if (!input.devices[input.revoke]) return '只能移除自己的裝置';
+  const prev = input.ring.keys[input.ring.version];
+  if (!prev) return '這台裝置沒有個人帳金鑰';
+  const version = input.ring.version + 1;
+  const key = toBase64Url((input.random ?? defaultRandom)(32));
+  const grants: PersonalKeyGrant[] = [];
+  const missing: string[] = [];
+  for (const [deviceId, publicKey] of Object.entries(input.devices)) {
+    if (deviceId === input.myDeviceId || deviceId === input.revoke) continue;
+    const ok = input.proofs.some((p) => p.member === input.member && p.deviceId === deviceId && p.publicKey === publicKey && p.version === input.ring.version && verifyPossession(input.householdId, input.ring, p));
+    if (!ok) { missing.push(deviceId); continue; }
+    const auth = rotateAuth(prev, { householdId: input.householdId, member: input.member, recipient: deviceId, version, key });
+    grants.push({ member: input.member, recipient: deviceId, publicKey, version, sealed: sealForDevice(publicKey, JSON.stringify({ key, version, auth }), { householdId: input.householdId, member: input.member, recipient: versioned(deviceId, version) }, input.random) });
+  }
+  return { version, key, grants, missing };
+}
+
+/**
+ * 收下給這台的新版金鑰：依版本由小到大，用前一版驗證 auth 才加入。
+ * 沒有新版本時回傳原本的 ring（同一個物件）。
+ */
+export function receiveRotatedKeys(input: { householdId: string; member: string; deviceId: string; privateKey: string; grants: PersonalKeyGrant[]; ring: PersonalKeyRing }): PersonalKeyRing {
+  const mine = input.grants.filter((g) => g.version != null && g.version > 1 && g.recipient === input.deviceId && g.member === input.member && !input.ring.keys[g.version]).sort((a, b) => a.version! - b.version!);
+  let ring = input.ring;
+  for (const g of mine) {
+    const prev = ring.keys[g.version! - 1];
+    if (!prev || ring.keys[g.version!]) continue;
+    try {
+      const body = JSON.parse(openForDevice(input.privateKey, g.sealed, { householdId: input.householdId, member: g.member, recipient: versioned(g.recipient, g.version!) })) as { key: string; version: number; auth: string };
+      if (body.version !== g.version || !sameBytes(rotateAuth(prev, { householdId: input.householdId, member: g.member, recipient: g.recipient, version: g.version!, key: body.key }), body.auth)) continue;
+      ring = { version: Math.max(ring.version, g.version!), keys: { ...ring.keys, [g.version!]: body.key } };
+    } catch {
+      /* 不是給我的或被竄改 */
+    }
+  }
+  return ring;
 }

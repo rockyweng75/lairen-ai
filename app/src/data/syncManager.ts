@@ -1,4 +1,4 @@
-import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport, type PairingToken } from '@home/shared';
+import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport, type PairingToken, type PersonalKeyRing } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { getDriveToken } from './gdriveAuth';
 import { persist } from './persist';
@@ -11,17 +11,41 @@ export interface HouseholdSecret {
   /** 所有版本的金鑰（解開換金鑰前的舊批次） */
   keys: Record<number, string>;
   sync: SyncConfig | null;
-  /** 轉交來的個人帳金鑰（同一成員的其他裝置封裝給這台；只存在裝置） */
+  /** 轉交來的個人帳金鑰（同一成員的其他裝置封裝給這台；只存在裝置）；有版本時＝目前版本 */
   personalKey?: string;
+  /** 各版本的個人帳金鑰（移除裝置時輪換，#45；舊帳目用舊版解開） */
+  personalKeys?: Record<number, string>;
+  personalVersion?: number;
   /** 「加入我的另一台裝置」待用的配對碼（只存在裝置） */
   pairing?: PairingToken[];
+}
+
+/**
+ * 這台裝置的個人帳金鑰環：有版本用版本；否則版本 1＝轉交來的金鑰，或這台自己的金鑰
+ */
+export function personalRing(sec: HouseholdSecret | null, own: string | null | undefined): PersonalKeyRing {
+  if (sec?.personalKeys && sec.personalVersion) return { version: sec.personalVersion, keys: sec.personalKeys };
+  const k = sec?.personalKey ?? own;
+  return k ? { version: 1, keys: { 1: k } } : { version: 0, keys: {} };
+}
+
+/** 存回金鑰環：personalKey 保持＝目前版本（舊程式相容） */
+export const withRing = (sec: HouseholdSecret, ring: PersonalKeyRing): HouseholdSecret => ({ ...sec, personalKey: ring.keys[ring.version], personalKeys: ring.keys, personalVersion: ring.version });
+
+/** 解密時嘗試的金鑰：新版到舊版，最後是這台自己的金鑰（收到轉交前記的個人帳） */
+export function personalKeysToTry(sec: HouseholdSecret | null, own: string | null | undefined): string[] {
+  const ring = personalRing(sec, own);
+  const out = Object.keys(ring.keys).map(Number).sort((a, b) => b - a).map((v) => ring.keys[v]);
+  if (sec?.personalKey && !out.includes(sec.personalKey)) out.push(sec.personalKey);
+  if (own && !out.includes(own)) out.push(own);
+  return out;
 }
 
 /** 舊格式（沒有版本）補齊 */
 export function normalizeSecret(s: (Partial<HouseholdSecret> & { key: string; sync: SyncConfig | null }) | null): HouseholdSecret | null {
   if (!s) return null;
   const epoch = s.epoch ?? 1;
-  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync, ...(s.personalKey ? { personalKey: s.personalKey } : {}), ...(s.pairing?.length ? { pairing: s.pairing } : {}) };
+  return { key: s.key, epoch, keys: { ...(s.keys ?? {}), [epoch]: s.key }, sync: s.sync, ...(s.personalKey ? { personalKey: s.personalKey } : {}), ...(s.personalKeys ? { personalKeys: s.personalKeys, personalVersion: s.personalVersion ?? Math.max(...Object.keys(s.personalKeys).map(Number)) } : {}), ...(s.pairing?.length ? { pairing: s.pairing } : {}) };
 }
 
 export interface SnapshotStore {
