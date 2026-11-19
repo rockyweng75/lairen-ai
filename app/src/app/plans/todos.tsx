@@ -1,5 +1,6 @@
 import { isShoppingTrip, REPEAT_LABEL, TODO_GROUP_LABEL, todayTaipei, type PlanEventLike, type TodoGroup } from '@home/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
@@ -27,6 +28,16 @@ export default function PlanTodos() {
   const list = useMemo(() => todoViews(sync, member, today), [sync, member, today]);
   const [trip, setTrip] = useState<{ event: PlanRow; due: string } | null>(null);
   const [vtodo, setVtodo] = useState<{ event: PlanRow; due: string } | null>(null);
+  // 點待辦提醒開進來：預約採購開即時清單（可完成採購）、車輛待辦開補登，其他開編輯
+  const params = useLocalSearchParams<{ open?: string }>();
+  useEffect(() => {
+    if (!params.open) return;
+    const v = todoViews(sync, null, today).find((x) => x.event.id === params.open);
+    if (!v) return;
+    if (isShoppingTrip(v.event) && v.due) setTrip({ event: v.event, due: v.due });
+    else if (v.event.source?.kind === 'vehicle' && v.due) setVtodo({ event: v.event, due: v.due });
+    else setSheet({ editing: v.event });
+  }, [params.open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const complete = (v: TodoView) => {
     if (!v.due) {

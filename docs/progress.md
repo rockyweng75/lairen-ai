@@ -353,6 +353,35 @@
 - 金鑰明文不進變更紀錄、不經中繼；限制（被移除的裝置仍有家庭金鑰、惡意改造 App 的搶先偽造）見 docs/sync-design.md §4.2，待統籌確認是否另外換家庭金鑰
 - 驗證：shared 200、app 156、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/personal-key-rotate.web.js`（中繼＋三個瀏覽器：爸爸手機移除平板 → 新個人帳平板解不開、舊帳仍可讀、手機都看得到、媽媽看不到；平板顯示已被移除；中繼上沒有 v1／v2 金鑰與備註明文）通過；`e2e/personal-key.web.js` 通過
 - 需要你在實機測：兩台手機配對後在「我的裝置」移除其中一台，確認被移除的手機看不到之後的個人帳、其餘裝置看得到
+## 家庭計劃提醒推播：待辦、預約採購、車輛預約（issue #44，分支 issue-44-plan-push）
+
+- `@home/shared` `planRemind`：`remindAt`（不提醒／準時／開始前 N 分鐘／前一天／前一天晚上，跨午夜）、`reminderBody`（「今天 10:00 採購・6 項」）、`planReminders`（待辦目前那一次、行程每次出現，14 天內）、`bookingReminders`（預約開始前 30 分鐘）、`upcomingPushes`（未來的先預排，勿擾延後、已送出／已處理／類別關閉不排）
+- 推播計畫 `planDeliveries`：通知帶指定時刻（`at`）時準時單獨送（類別是每日摘要也一樣，關閉不送），`at: null`＝不提醒不推播；`PlannedPush.url` 點擊開對應畫面
+- App：`PushScheduler` 合併目前通知與預排提醒（只排給這台裝置的成員：負責人、「全家」依「誰收到」、預約只給預約人）；點推播依網址開待辦（`/plans/todos?open=`，預約採購開即時清單）、月曆那天（`/plans?date=`）或調配
+- 通知中心：有提醒的待辦到提醒時刻才出現、行程到提醒時刻出現且結束後消失、預約提醒只給預約人；未還車通知偵測到立即推播
+- 通知設定新增「前一天晚上提醒時間」（預設 20:00）；家庭計劃提醒「開始前」可選 10／30／60 分鐘
+- 修正：通知設定關閉勿擾後，讀回時被預設值 22:00–07:00 蓋掉
+- 驗證：shared 208、app 159、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/plan-push.web.js`（預約週六 10:00 採購 → 假時鐘週六 09:59 沒有、10:00 出現「今天 10:00 採購・1 項」→ 完成）；`m6`、`modules`、`vehicle` e2e 通過
+- 需要你在實機測：推播送達時間（前一天晚上、當天 10:00、勿擾延後）、App 關著時預排推播是否準時、點推播開待辦／預約採購清單／調配
+## 生活資訊模組：天氣、車班、油價（issue #46，分支 issue-46-life-info）
+
+- `@home/shared` life：資料來源常數 `LIFE_SOURCES`（正式網址、授權、官方限制、每日預算、查詢日期 2026-11-19）、統一請求排程器 `createLifeFetcher`（快取、預算 80% 停自動、去重、Retry-After／指數退避、連續失敗暫停 15 分鐘、離線與停用不發請求、手動 ≥ 60 秒）
+- 解析：Open-Meteo Forecast、TDX 台鐵 v3／高鐵 v2 當日時刻（免金鑰）、公車到站（BYOK，`$select` 只取需要欄位）、TDX 權杖快取到過期前／401 才換、中油牌價（汽柴油零售 92／95／98／超柴）、氣象署特報（BYOK，寬鬆解析）
+- 油價時程 `oilFetchDue`：週日 12:30 後抓一次、拿到整週不抓、週日沒抓到週一補抓（每週 ≤ 2 次）；近 8 週走勢只用每週結果累積
+- 提醒規則 `lifeTips`／`weatherPushes`：降雨 ≥ 60% 改期、大雨強風防災物品、曬棉被、連續潮濕、寒流高溫、漲價前加油
+- App：新模組 `life`（預設停用，主色 tokens `life*`）、`/life` 今天／車班／設定、`/life/oil`；設定、金鑰、快取只存在裝置（`life.settings`、`life.keys`）
+- 連動：`mutations.reschedulePlan`、`mutations.rescheduleBooking`（按確認才寫、可復原）、防災物品與除濕盒加採購清單、曬棉被加待辦、行程建議出門時間與設提醒、車輛加油「依當週牌價估算」；推播沿用 #44 的 `PushScheduler`（早上預報算出、摘要時間送、同日不重送）
+- 請求次數（假時鐘一週：每天開 App 5 次、車班頁 10 分鐘、小工具每 30 分鐘只讀快取；2 地點、2 路線、1 站牌）：免金鑰每天 天氣 10、TDX 時刻表 2（預算 20）、油價整週 2（週一首次開 App 1、週日 1）；BYOK 另加 公車 21／天、權杖 1／天
+- 驗證：shared 239、app 165、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/life.web.js`（攔截模擬 API、不填金鑰 → 今天頁天氣與油價卡 → 降雨提醒改期 → 車班時刻表；天氣、台鐵、油價各只請求 1 次、沒帶權杖）；`modules` e2e 通過
+- 需要你在實機測：Open-Meteo、TDX 非會員（不帶權杖是否可呼叫、50 次是否以 IP 計）、中油端點的實際連線與格式；網頁版 CORS；更新頻率與耗電；推播送達
+## 生活資訊擴充：發票對獎、停班課、行事曆、回收警示、空品（issue #49，分支 issue-49-life-more）
+
+- `@home/shared` life：`lottery`（中獎比對各獎項與增開六獎、期別／開獎日／領獎期間、開獎時程 `drawFetchDue`、RSS 解析）、`suspension`（全部縣市解析、狀態、排序、有／無公告 30 分鐘／6 小時、內容雜湊推播）、`calendar`（data.gov.tw 詮釋資料找 CSV、連假、補班、一年一次）、`recall`（寬鬆解析、正規化比對、不是這個）、`airQuality`（Open-Meteo AQI、等級、每日白天最高）；提醒規則新增空品、口罩、連假
+- App：今天頁停班課橫幅、空品、中獎卡、回收警示卡；`/life/invoice`、`/life/suspension`；採購紀錄標示中獎；已領獎記家計簿收入（共用發票，確認後）；回收「丟棄全部」與「不是這個」；推播：中獎、領獎期限前 14 天、停班課新公告
+- 停水停電：查不到可確認免申請的端點，設定頁標示尚未支援
+- 請求次數（假時鐘兩個月，含三天颱風、颱風期間每 15 分鐘開 App）：天氣 335、空品 335、停班課 261（平常每天 3、颱風每天 29，預算 48）、回收 61（每天 1）、發票 1、行事曆 2（詮釋資料＋CSV）、油價 9
+- 驗證：shared 260、app 169、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/life-more.web.js`（中獎卡 → 中獎發票 → 採購紀錄標示中獎 → 已領獎記收入；回收警示丟棄；停班課橫幅 → 縣市列表 → 防災物品加採購清單、當天預約改期）；`e2e/life.web.js` 通過
+- 需要你在實機測：財政部 invoice.xml、人事總處停班課頁、data.gov.tw 詮釋資料與 CSV 編碼、食藥署資料集的實際連線與格式（樣本都是依文件整理）；網頁版 CORS
 ## 車輛管理改版：保險保單、保修項目、共用車調配（issue #38，分支 issue-38-vehicle）
 
 - `@home/shared` `vehicleCare`：保單狀態與續保（`policyStatus`、`renewalDraft`、`currentPolicies`）、保養項目先到為準與「快到了」規則（`serviceItemStatus`）、保固、總覽「接下來」（`upcomingFor`）、舊資料移轉（`legacyVehicleDrafts`）、快速里程補位（`completeOdometer`）、預約驗證與空檔建議（`checkBooking`、`nextAvailable`、`bookingState`、`overdueForNext`）；車種新增機車

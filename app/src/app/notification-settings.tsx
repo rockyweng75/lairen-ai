@@ -1,4 +1,4 @@
-import { AUDIENCE_LABEL, CATEGORY_LABEL, DELIVERY_LABEL, NOTIFY_CATEGORIES, type Audience, type Delivery, type NotifyCategory } from '@home/shared';
+import { AUDIENCE_LABEL, CATEGORY_LABEL, DELIVERY_LABEL, NOTIFY_CATEGORIES, type Audience, type Delivery, type NotifyCategory, DEFAULT_EVENING } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ export default function NotificationSettings() {
   const [from, setFrom] = useState('22:00');
   const [to, setTo] = useState('07:00');
   const [digest, setDigest] = useState('08:00');
+  const [evening, setEvening] = useState(DEFAULT_EVENING);
   const [error, setError] = useState<string>();
   const [lead, setLead] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function NotificationSettings() {
     setFrom(prefs.settings.quietFrom ?? '22:00');
     setTo(prefs.settings.quietTo ?? '07:00');
     setDigest(prefs.settings.digestTime);
+    setEvening(prefs.settings.eveningTime ?? DEFAULT_EVENING);
   }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me || !prefs) return null;
 
@@ -43,7 +45,7 @@ export default function NotificationSettings() {
     toast.show({ message: `已更新「${CATEGORY_LABEL[c]}」規則，下一次提醒即生效` });
   };
   const saveTimes = () => {
-    const m = mutations.saveNotifySettings(me.id, { quietFrom: quiet ? from : null, quietTo: quiet ? to : null, digestTime: digest });
+    const m = mutations.saveNotifySettings(me.id, { quietFrom: quiet ? from : null, quietTo: quiet ? to : null, digestTime: digest, eveningTime: evening });
     if (typeof m === 'string') return setError(m);
     setError(undefined);
     mutate(m);
@@ -67,6 +69,7 @@ export default function NotificationSettings() {
             </View>
           ) : null}
           <FormField label="每日摘要時間" value={digest} onChangeText={setDigest} placeholder="08:00" maxLength={5} error={error} hint="「每日摘要」的通知合併成一則；「明天再提醒」也延到這個時間" testID="ns-digest" />
+          <FormField label="前一天晚上提醒時間" value={evening} onChangeText={setEvening} placeholder={DEFAULT_EVENING} maxLength={5} hint="待辦、行程選「前一天晚上」提醒時，在這個時間推播" testID="ns-evening" />
           <Button label="儲存時間" variant="outline" onPress={saveTimes} testID="ns-save" />
         </Card>
 

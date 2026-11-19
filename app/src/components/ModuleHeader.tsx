@@ -11,8 +11,8 @@ import { BottomSheet } from './BottomSheet';
 import { Icon, IconTile, type IconName } from './Icon';
 import { SyncStatus } from './SyncStatus';
 
-type Accent = 'inventory' | 'ledger' | 'plans' | 'vehicle';
-const ACCENT: Partial<Record<ModuleKey, Accent>> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle' };
+type Accent = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life';
+const ACCENT: Partial<Record<ModuleKey, Accent>> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life' };
 
 /** 記住上次使用的模組（只存在這台裝置），開 App 時回到這裡 */
 export function useRememberModule(key: ModuleKey) {

@@ -8,7 +8,9 @@ export type Repeat = 'None' | 'Weekly' | 'Monthly' | 'Yearly';
 export type Remind = 'None' | 'OnTime' | 'Min30' | 'Day1' | 'Evening';
 
 export const REPEAT_LABEL: Record<Repeat, string> = { None: '不重複', Weekly: '每週', Monthly: '每月', Yearly: '每年' };
-export const REMIND_LABEL: Record<Remind, string> = { None: '不提醒', OnTime: '準時', Min30: '30 分鐘前', Day1: '前一天', Evening: '前一天晚上' };
+export const REMIND_LABEL: Record<Remind, string> = { None: '不提醒', OnTime: '準時', Min30: '開始前', Day1: '前一天', Evening: '前一天晚上' };
+/** 「開始前 N 分鐘」可選的分鐘數（未設定 30） */
+export const REMIND_MINUTES = [10, 30, 60] as const;
 
 export interface PlanEventLike {
   id: string;
@@ -20,6 +22,8 @@ export interface PlanEventLike {
   startTime: string | null;
   repeat: Repeat;
   remind: Remind;
+  /** remind＝Min30 時提前幾分鐘（未設定 30） */
+  remindMinutes?: number | null;
   assignees: string[];
   /** 從其他模組轉來的（預約採購、保養、驗車…）；兩邊可互相點回 */
   source?: SourceRef | null;
@@ -43,11 +47,12 @@ export interface SourceRef {
 
 export type ShoppingScope = 'all' | 'low';
 
-export function validatePlan(p: Pick<PlanEventLike, 'title' | 'startDate' | 'endDate' | 'repeat' | 'allDay' | 'startTime'>): string | null {
+export function validatePlan(p: Pick<PlanEventLike, 'title' | 'startDate' | 'endDate' | 'repeat' | 'allDay' | 'startTime'> & Partial<Pick<PlanEventLike, 'remindMinutes'>>): string | null {
   if (!p.title.trim()) return '請輸入標題';
   if (p.endDate && p.endDate < p.startDate) return '結束日不能早於開始日';
   if (p.endDate && p.endDate !== p.startDate && p.repeat !== 'None') return '多天行程不能設定重複';
   if (!p.allDay && p.startTime && !/^\d{2}:\d{2}$/.test(p.startTime)) return '時間格式應為 HH:MM';
+  if (p.remindMinutes != null && !(Number.isInteger(p.remindMinutes) && p.remindMinutes > 0 && p.remindMinutes <= 1440)) return '提前分鐘需在 1–1440 分鐘';
   return null;
 }
 
