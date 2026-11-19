@@ -61,7 +61,23 @@ FEFO 在建立「用掉」時就決定扣哪些批次，並寫進紀錄，其他
 4. 新裝置找到給自己的封裝、解開後存進 `household.<id>.personalKey`（只在裝置）；之後封裝與解密個人帳都用這把，這台自己的舊金鑰保留作為解密備援
 - 沒通過驗證的登記一律不封裝；配對碼用過或過期即刪除
 - 金鑰明文、配對碼不寫進變更紀錄、不傳給中繼；中繼只看到家庭金鑰加密的批次
-- 待做：移除裝置時輪換個人帳金鑰（要重新加密所有個人帳）；目前移除成員的家庭金鑰換新流程照舊（會包裝給 `member.devices` 的每台裝置，含新裝置）
+- 移除裝置時輪換個人帳金鑰見 §4.2；移除成員的家庭金鑰換新流程照舊（會包裝給 `member.devices` 的每台裝置；被移除的裝置已不在清單裡）
+
+### 4.2 移除裝置時輪換個人帳金鑰（#45，需統籌確認）
+
+家庭與設定 →「我的裝置」：列出本人已配對的裝置（名稱、加入時間、最後同步＝這台送來的最後一筆變更），左滑「移除這台裝置」→ ConfirmDialog。
+
+1. **金鑰版本**：`household.<id>` 存 `personalKeys {版本: 金鑰}`、`personalVersion`（`personalKey`＝目前版本，舊程式相容）；既有資料視為版本 1。新帳目用最新版封裝；解密由新到舊逐把嘗試（最後是這台自己的舊金鑰），所以舊帳目不重新加密、密文格式不變
+2. **持有證明** `personalKeyProof`（id＝`member:deviceId`）：持有目前金鑰的裝置自動寫 `{ member, deviceId, publicKey, version, proof, name }`，`proof = HMAC-SHA256(個人帳金鑰 vN, proof|householdId|member|deviceId|publicKey|vN)`。家人沒有金鑰寫不出來
+3. **移除**（只能移除自己名下、不是目前這台的裝置，在 mutations 與 `planPersonalKeyRotation` 檢查）：產生 vN+1，只封裝給「本人其餘、且有 vN 有效證明、公鑰與成員資料一致」的裝置；沒有證明的列為「需要重新配對」。同一個 Mutation 寫：
+   - `deviceRevoke`（id＝deviceId）：`{ member, deviceId, by, version }`
+   - `member.devices` 拿掉被移除的裝置（之後換家庭金鑰不再包裝給它）
+   - `personalKeyGrant`（id＝`member:recipient:vN+1`，v1 的 id 不變）：`{ member, recipient, publicKey, version, sealed }`；sealed box 的 AAD 收件人是 `recipient#vN+1`；明文 `{ key, version, auth }`，`auth = HMAC(前一版金鑰, rotate|householdId|member|recipient|vN+1|sha256(新金鑰))`
+   - 新金鑰先存進這台的 `household.<id>`，再寫紀錄
+4. **收件**：本人其他裝置依版本由小到大解開給自己的封裝，用自己持有的前一版驗證 `auth` 才收下（家人塞不了假金鑰）；收下後重寫新版的持有證明。離線很久的裝置可以依序收下 v2、v3
+5. **被移除的裝置**：看到給自己的 `deviceRevoke` 後顯示「這台裝置已被移除」，不再登記公鑰、不寫證明、不轉交金鑰；之後的個人帳解不開
+- 金鑰明文不寫進變更紀錄、不經中繼；紀錄裡只有收件裝置、公鑰、版本、HMAC 與密文
+- **限制**：已經在被移除裝置上的資料無法收回；被移除的裝置仍有**家庭金鑰與同步權杖**，讀得到共用資料、也能寫紀錄（要切斷需另外換家庭金鑰，待統籌決定）；若它被改成惡意 App，知道前一版金鑰，理論上可搶先偽造下一版封裝，沒有中央伺服器無法完全防止；本人兩台裝置同時各自移除裝置（兩個同版本）未處理
 
 ## 5. 三種管道
 
@@ -130,6 +146,7 @@ AI 助手：本機 Gemini 優先；雲端備援改為使用者自行填寫 Claud
 
 - 完成：M1.5a 本機優先、M1.5b 家庭金鑰與 QR 加入、M1.5c 家裡自架中繼（`relay/`）、M1.5f 移除成員換金鑰（X25519 包裝、權杖輪換、舊權杖唯讀 30 天）與快照、M1.5d Google 雲端硬碟（程式完成，待填 OAuth 用戶端 ID 後實測）
 - 2026-11-17：個人帳金鑰轉交（§4.1，分支 issue-26-personal-key-grant，待統籌確認）
+- 2026-11-19：移除裝置時輪換個人帳金鑰（§4.2，分支 issue-45-personal-key-rotate，待統籌確認）
 - 待做：M1.5e 同網路直連
 
 ## 9. 待確認

@@ -21,7 +21,7 @@ export default function HouseholdSettings() {
   const router = useRouter();
   const t = useTheme();
   const toast = useToast();
-  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember, deviceInviteCode } = useSession();
+  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember, deviceInviteCode, deviceRevoked } = useSession();
   const [deviceCode, setDeviceCode] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<MemberRow | null>(null);
   const [relaySheet, setRelaySheet] = useState(false);
@@ -84,6 +84,7 @@ export default function HouseholdSettings() {
         <Text style={[t.type.body, { color: t.c.ink2 }]}>{`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`}</Text>
       </View>
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭與設定」選「離開家庭」清除這台裝置上的資料。" /> : null}
+      {deviceRevoked ? <Notice testID="device-revoked" text="這台裝置已被移除：之後記的個人帳在這台解不開。到「我的裝置」查看，或選「離開家庭」清除這台的資料。" /> : null}
       {error ? <Notice text={error} /> : null}
 
       <Section title={`家庭成員・${members.length} 人`}>
@@ -116,10 +117,11 @@ export default function HouseholdSettings() {
             );
           })}
         </SwipeGroup>
+        {me ? <Button label="我的裝置" variant="outline" size="md" icon="settings" onPress={() => router.push('/devices' as never)} testID="my-devices-open" /> : null}
         {inviteCode ? (
           <>
             <Button label="邀請家人" variant="outline" onPress={() => setInviteOpen(true)} testID="invite-open" />
-            <Button label="加入我的另一台裝置" variant="secondary" size="md" onPress={async () => setDeviceCode(await deviceInviteCode())} testID="device-invite-open" />
+            {!deviceRevoked ? <Button label="加入我的另一台裝置" variant="secondary" size="md" onPress={async () => setDeviceCode(await deviceInviteCode())} testID="device-invite-open" /> : null}
           </>
         ) : (
           <Notice tone="info" text="先設定下方的同步方式，就能出示 QR Code 讓家人掃描加入。" />

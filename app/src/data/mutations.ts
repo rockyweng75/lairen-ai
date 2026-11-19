@@ -9,7 +9,7 @@ import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
 import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
-import type { DeviceClaim, PersonalKeyGrant } from '@home/shared';
+import type { DeviceClaim, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
@@ -34,6 +34,9 @@ type TxType = 'In' | 'Use' | 'Discard' | 'Adjust';
 const VERB: Record<TxType, string> = { In: '入庫', Use: '用掉', Discard: '丟棄', Adjust: '調整' };
 /** 一次採購會建立的資料（同一個 operationId） */
 const PURCHASE_ENTITIES = ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode', 'planCompletion'];
+
+/** 個人帳金鑰封裝：配對轉交（版本 1）id＝成員:裝置；輪換的另加版本，舊版不會被蓋掉 */
+const grantOp = (g: PersonalKeyGrant): OpDraft => create('personalKeyGrant', g.version && g.version > 1 ? `${g.member}:${g.recipient}:v${g.version}` : `${g.member}:${g.recipient}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed, ...(g.version && g.version > 1 ? { version: g.version } : {}) });
 
 export const mutations = {
   // ── 家庭 ──
@@ -1135,7 +1138,31 @@ export const mutations = {
   },
   /** 個人帳金鑰封裝給同一成員的其他裝置：只含收件裝置 id、公鑰與密文 */
   personalKeyGrants(grants: PersonalKeyGrant[]): Mutation {
-    return { label: '轉交個人帳金鑰', ops: grants.map((g) => create('personalKeyGrant', `${g.member}:${g.recipient}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed })) };
+    return { label: '轉交個人帳金鑰', ops: grants.map(grantOp) };
+  },
+  /** 這台裝置持有目前個人帳金鑰的證明（只有 HMAC，不含金鑰） */
+  personalKeyProof(p: PersonalKeyProof): Mutation {
+    return { label: '登記裝置金鑰證明', ops: [create('personalKeyProof', `${p.member}:${p.deviceId}`, { member: p.member, deviceId: p.deviceId, publicKey: p.publicKey, version: p.version, proof: p.proof, ...(p.name ? { name: p.name } : {}) })] };
+  },
+  /**
+   * 移除本人的某台裝置（#45）：寫 deviceRevoke、從成員資料拿掉這台的公鑰，並附上新版個人帳金鑰的封裝。
+   * 只能移除自己名下、不是目前這台的裝置；新金鑰本身不在紀錄裡。
+   */
+  revokeDevice(s: SyncState, input: { memberId: string; myDeviceId: string; deviceId: string; version: number; grants: PersonalKeyGrant[] }): Mutation | string {
+    const me = getRow<{ devices?: Record<string, string> }>(s, 'member', input.memberId);
+    if (!me) return '找不到你的成員資料';
+    if (input.deviceId === input.myDeviceId) return '不能移除目前這台裝置';
+    if (!me.devices?.[input.deviceId]) return '只能移除自己的裝置';
+    if (input.grants.some((g) => g.member !== input.memberId || g.recipient === input.deviceId || g.version !== input.version)) return '金鑰封裝不正確';
+    const { [input.deviceId]: _removed, ...rest } = me.devices;
+    return {
+      label: '移除裝置並更換個人帳金鑰',
+      ops: [
+        create('deviceRevoke', input.deviceId, { member: input.memberId, deviceId: input.deviceId, by: input.myDeviceId, version: input.version }),
+        patch('member', input.memberId, { devices: rest }),
+        ...input.grants.map(grantOp),
+      ],
+    };
   },
   /** 換金鑰：把新金鑰分別包裝給每台裝置（用舊金鑰加密傳送，被移除的人沒有私鑰解不開） */
   keyGrants(grants: Array<{ epoch: number; recipient: string; from: string; wrapped: string }>): Mutation {

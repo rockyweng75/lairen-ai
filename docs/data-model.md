@@ -31,7 +31,9 @@
 - 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描（`@home/shared` code39）；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
 **Membership**：HouseholdId、UserId、Role（Admin / Member）
 **DeviceClaim**（本機優先）：Member、DeviceId（＝id）、PublicKey、Proof（配對碼 HMAC）——同一成員的另一台裝置登記
-**PersonalKeyGrant**：Member、Recipient（裝置 id）、PublicKey、Sealed（只含密文）——個人帳金鑰封裝給本人其他裝置；只有通過配對碼驗證的裝置會收到（docs/sync-design.md §4.1）
+**PersonalKeyGrant**：Member、Recipient（裝置 id）、PublicKey、Sealed（只含密文）、Version?（移除裝置輪換後的版本；未設定＝1）——個人帳金鑰封裝給本人其他裝置；配對時只有通過配對碼驗證的裝置會收到（docs/sync-design.md §4.1），輪換時只有證明持有目前版本的本人裝置會收到（§4.2）
+**PersonalKeyProof**（id＝Member:DeviceId）：Member、DeviceId、PublicKey、Version、Proof（HMAC，不含金鑰）、Name?——裝置持有目前個人帳金鑰的證明
+**DeviceRevoke**（id＝DeviceId）：Member、DeviceId、By（移除的裝置）、Version——本人移除自己的裝置（家庭與設定 →「我的裝置」，ConfirmDialog，不能復原）：同時從 Member.Devices 拿掉並輪換個人帳金鑰；只能移除自己名下、不是目前這台的裝置；被移除的裝置顯示「這台裝置已被移除」，之後的個人帳解不開，既有資料無法收回
 - 家庭至少保留一位 Admin（降級、移除、離開時檢查）；移除成員時其個人帳目隨之移出，共用資料保留
 **HouseholdModule**：HouseholdId、ModuleKey、IsEnabled、SortOrder
 - ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）/ life（生活資訊，#46）
