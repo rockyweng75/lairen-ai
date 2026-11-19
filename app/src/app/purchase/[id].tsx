@@ -1,4 +1,4 @@
-import { addDays, formatNtd, ledgerCategory, paymentName, todayTaipei } from '@home/shared';
+import { addDays, cachedDraws, formatNtd, ledgerCategory, matchInvoice, paymentName, periodOf, PRIZES, todayTaipei } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -7,6 +7,8 @@ import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, Date
 import { formatDate } from '../../components/DateField';
 import { Icon, IconTile, type IconName } from '../../components/Icon';
 import { itemViews } from '../../data/inventory';
+import { lifeFetcher } from '../../data/life';
+import { isModuleOn } from '../../data/modules';
 import { mutations } from '../../data/mutations';
 import { purchaseDetail, SOURCE_LABEL, type PurchaseLineResult } from '../../data/purchases';
 import { useSession } from '../../data/session';
@@ -27,6 +29,18 @@ export default function PurchaseDetailScreen() {
   const { sync, mutate } = useSession();
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
   const d = useMemo(() => purchaseDetail(sync, params.id, (id) => (id ? members.get(id) ?? null : null)), [sync, params.id, members]);
+  // #49 發票對獎：生活資訊有中獎號碼時，在這次採購標示中獎（只在手機上比對）
+  const [prize, setPrize] = useState<string | null>(null);
+  const lifeOn = isModuleOn(sync, 'life');
+  useEffect(() => {
+    const no = d?.invoiceNumber;
+    if (!no || !lifeOn) { setPrize(null); return; }
+    void cachedDraws(lifeFetcher).then((draws) => {
+      const draw = draws.find((x) => x.period === periodOf(d.date.slice(0, 10)));
+      const m = draw ? matchInvoice(no, draw) : null;
+      setPrize(m ? `中獎・${PRIZES[m.prize].label} ${formatNtd(m.amount)}` : draw ? '沒中' : null);
+    }).catch(() => setPrize(null));
+  }, [d?.invoiceNumber, d?.date, lifeOn]);
   const [expiryFor, setExpiryFor] = useState<PurchaseLineResult | null>(null);
   const [days, setDays] = useState<number | 'custom'>(7);
   const [custom, setCustom] = useState('');
@@ -150,6 +164,7 @@ export default function PurchaseDetailScreen() {
           </View>
           <Kv label="日期" value={`${formatDate(d.date)}${sameDay ? ` ${time}` : ''}`} />
           {d.invoiceNumber ? <Kv label="發票號碼" value={`${d.invoiceNumber.slice(0, 2)}-${d.invoiceNumber.slice(2)}`} /> : null}
+          {prize ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Badge label={prize} tone={prize === '沒中' ? 'neutral' : 'ok'} /></View> : null}
           <Kv label="付款" value={[paymentName(d.paymentMethod), d.createdByName].filter(Boolean).join('・')} />
           {d.ledgerEntryId ? (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.space[3] }}>

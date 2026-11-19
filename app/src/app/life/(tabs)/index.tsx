@@ -1,4 +1,5 @@
 import {
+  affected, aqiLevel, checkPeriod, claimWindow, currentAir, longHolidays, matchRecalls, periodLabel, SUSPENSION_LABEL,
   currentHour, dayOf, every3h, FUEL_KEYS, FUEL_LABEL, findDistrict, lifeTips, oilView, taipeiTime, todayTaipei, weatherKey, weatherText, WEEKDAY_ZH, weekdayOfDate, alertFor,
   type LifeTip,
 } from '@home/shared';
@@ -10,19 +11,22 @@ import { Card, EmptyState, ModuleHeader, Notice, Section } from '../../../compon
 import { Icon, type IconName } from '../../../components/Icon';
 import { LifeTipSheet } from '../../../features/LifeTipSheet';
 import { useLife } from '../../../features/useLife';
-import { lifeErrorText, lifeEvents, stockList } from '../../../data/life';
+import { lifeErrorText, lifeEvents, localInvoices, recallItems, stockList } from '../../../data/life';
+import { RecallSheet } from '../../../features/RecallSheet';
+import type { RecallHit } from '@home/shared';
 import { isModuleOn } from '../../../data/modules';
 import { useSession } from '../../../data/session';
 import { useTheme } from '../../../theme';
 
-const TIP_ICON: Record<LifeTip['kind'], IconName> = { rain: 'umbrella', quilt: 'quilt', humid: 'humidity', storm: 'alert', cold: 'temp', hot: 'temp', oilUp: 'fuel' };
+const TIP_ICON: Record<LifeTip['kind'], IconName> = { rain: 'umbrella', quilt: 'quilt', humid: 'humidity', storm: 'alert', cold: 'temp', hot: 'temp', oilUp: 'fuel', air: 'wind', mask: 'alert', holiday: 'calendar' };
 
 /** 生活資訊・今天：目前天氣、逐 3 小時、和你家有關、油價卡、未來一週降雨 */
 export default function LifeToday() {
   const t = useTheme();
   const router = useRouter();
-  const { sync } = useSession();
+  const { sync, me } = useSession();
   const life = useLife();
+  const [recall, setRecall] = useState<RecallHit | null>(null);
   const [tip, setTip] = useState<LifeTip | null>(null);
   const now = Date.now();
   const today = todayTaipei();
@@ -34,7 +38,16 @@ export default function LifeToday() {
   const county = home ? findDistrict(home.district)?.county ?? null : null;
   const alert = alertFor(life.alerts?.data ?? null, county);
   const oil = useMemo(() => oilView(life.oil, today), [life.oil, today]);
-  const tips = useMemo(() => lifeTips({ forecast: f, today, events: lifeEvents(sync, today), items: isModuleOn(sync, 'inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert }), [f, today, sync, oil, life.settings, alert]);
+  const airData = home ? life.air[home.district]?.data ?? null : null;
+  const aqNow = airData ? currentAir(airData, now) : null;
+  const holidays = useMemo(() => longHolidays(life.calendar), [life.calendar]);
+  const tips = useMemo(() => lifeTips({ forecast: f, today, events: lifeEvents(sync, today), items: isModuleOn(sync, 'inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), [f, today, sync, oil, life.settings, alert, airData, holidays]);
+  // #49 停班停課、發票對獎、回收警示
+  const sus = life.suspension?.data ?? null;
+  const susHit = sus?.active ? affected(sus) : [];
+  const draw = life.draws[0] ?? null;
+  const lottery = useMemo(() => (draw ? checkPeriod(draw, localInvoices(sync, me?.id ?? null)) : null), [draw, sync, me]);
+  const recalls = useMemo(() => (life.recalls?.data && isModuleOn(sync, 'inventory') ? matchRecalls(life.recalls.data, recallItems(sync), life.recallIgnored) : []), [life.recalls, sync, life.recallIgnored]);
   const err = w?.status === 'error' ? lifeErrorText(w.error) : w?.status === 'offline' ? '離線中，顯示上次結果' : null;
 
   if (!life.on) {
@@ -58,6 +71,17 @@ export default function LifeToday() {
         <ModuleHeader title="生活資訊" />
         <Text style={[t.type.caption, { color: t.c.muted, marginTop: -t.space[2] }]} testID="life-updated">{home ? `${home.label}・${home.district}` : ''}{w?.at ? `・${taipeiTime(w.at)} 更新` : ''}</Text>
         {err ? <Notice text={err} tone="info" testID="life-error" /> : null}
+        {sus?.active ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/life/suspension' as never)} testID="life-suspension-banner"
+            style={{ backgroundColor: t.c.warningTint, borderRadius: t.radius.xl, padding: t.space[3], gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.warning, flex: 1 }]}>停班停課公告・{susHit.length} 縣市</Text>
+              <Text style={[t.type.caption, { color: t.c.warning }]}>人事總處{sus.updatedAt ? ` ${sus.updatedAt.slice(-8, -3)}` : ''}</Text>
+            </View>
+            <Text style={[t.type.caption, { color: t.c.warning }]} numberOfLines={2}>{susHit.length ? susHit.slice(0, 4).map((e) => `${e.county}${SUSPENSION_LABEL[e.status]}`).join('、') : '各縣市照常上班上課'}</Text>
+            <Text style={[t.type.label, { color: t.c.warning }]}>看全部縣市 ›</Text>
+          </Pressable>
+        ) : null}
 
         {f && cur ? (
           <View style={{ backgroundColor: t.c.lifeHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }} testID="life-weather">
@@ -67,6 +91,7 @@ export default function LifeToday() {
                 <Text style={[t.type.bodyStrong, { color: t.c.onAccent }]}>{weatherText(cur.code)}</Text>
                 {td ? <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°・降雨 {td.rainProb}%</Text> : null}
                 <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
+                {aqNow?.aqi != null ? <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.85 }]} testID="life-aqi">空氣品質 AQI {Math.round(aqNow.aqi)} {aqiLevel(aqNow.aqi).label}（推估）</Text> : null}
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -86,7 +111,7 @@ export default function LifeToday() {
         {tips.length ? (
           <Section title="和你家有關" icon="tip" testID="life-tips">
             {tips.map((x) => (
-              <Pressable key={x.id} accessibilityRole="button" onPress={() => (x.action.type === 'openDue' ? router.push('/due?filter=maintenance' as never) : x.action.type !== 'none' ? setTip(x) : undefined)} testID={`life-tip-${x.kind}`}
+              <Pressable key={x.id} accessibilityRole="button" onPress={() => (x.action.type === 'openDue' ? router.push('/due?filter=maintenance' as never) : x.action.type === 'open' ? router.push(x.action.route as never) : x.action.type !== 'none' ? setTip(x) : undefined)} testID={`life-tip-${x.kind}`}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: x.kind === 'rain' || x.kind === 'storm' ? t.c.infoTint : x.kind === 'oilUp' ? t.c.warningTint : t.c.lifeTint }}>
                 <Icon name={TIP_ICON[x.kind]} size={20} color={x.kind === 'rain' || x.kind === 'storm' ? t.c.info : x.kind === 'oilUp' ? t.c.warning : t.accent} />
                 <View style={{ flex: 1 }}>
@@ -98,6 +123,30 @@ export default function LifeToday() {
             ))}
           </Section>
         ) : null}
+
+        {draw && lottery ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/life/invoice' as never)} testID="life-invoice-card"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: lottery.wins.length ? t.c.inventoryTint : t.c.surface, borderWidth: 1, borderColor: t.c.lifeBorder }}>
+            <Icon name="receipt" size={20} color={lottery.wins.length ? t.c.inventory : t.c.muted} />
+            <View style={{ flex: 1 }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{lottery.wins.length ? `${periodLabel(draw.period)}發票中了 ${lottery.wins.length} 張・共 $${lottery.total.toLocaleString('en-US')}` : lottery.checked ? `${periodLabel(draw.period)} ${lottery.checked} 張都沒中` : `${periodLabel(draw.period)}已開獎`}</Text>
+              <Text style={[t.type.caption, { color: t.c.ink2 }]}>{lottery.wins.length ? `領獎到 ${claimWindow(draw.period).to.replace(/-/g, '/')}` : lottery.checked ? '下期再加油' : '掃發票或登錄採購後會自動對獎'}</Text>
+            </View>
+            <Text style={[t.type.label, { color: t.accent }]}>{lottery.wins.length ? '看中獎 ›' : '對獎 ›'}</Text>
+          </Pressable>
+        ) : null}
+
+        {recalls.map((h) => (
+          <Pressable key={`${h.notice.id}:${h.itemId}`} accessibilityRole="button" onPress={() => setRecall(h)} testID={`life-recall-${h.itemName}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint }}>
+            <Icon name="warning" size={20} color={t.c.warning} />
+            <View style={{ flex: 1 }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>你家的「{h.itemName}」可能在回收名單</Text>
+              <Text style={[t.type.caption, { color: t.c.ink2 }]} numberOfLines={1}>食藥署{h.notice.date ? ` ${h.notice.date.slice(5).replace('-', '/')}` : ''}・{h.notice.title}</Text>
+            </View>
+            <Text style={[t.type.label, { color: t.c.warning }]}>查看</Text>
+          </Pressable>
+        ))}
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
           <Card style={{ gap: t.space[2] }}>
@@ -137,9 +186,10 @@ export default function LifeToday() {
           </Section>
         ) : null}
 
-        <Text style={[t.type.micro, { color: t.c.muted }]}>天氣資料：Weather data by Open-Meteo.com（CC BY 4.0）。油價：台灣中油公開牌價。</Text>
+        <Text style={[t.type.micro, { color: t.c.muted }]}>天氣與空品：Weather data by Open-Meteo.com（CC BY 4.0，空品為 CAMS 模型推估）。油價：台灣中油公開牌價。</Text>
       </ScrollView>
       <LifeTipSheet tip={tip} forecast={f} onClose={() => setTip(null)} />
+      <RecallSheet hit={recall} onClose={() => setRecall(null)} />
     </SafeAreaView>
   );
 }

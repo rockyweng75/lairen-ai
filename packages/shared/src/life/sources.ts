@@ -1,5 +1,5 @@
 /**
- * 生活資訊（#46）資料來源設定：正式網址、限制、快取 TTL、每台裝置每日預算。
+ * 生活資訊（#46、#49）資料來源設定：正式網址、限制、快取 TTL、每台裝置每日預算。
  * 原則：免費、免申請、手機直連（不經開發者伺服器）；需要金鑰的列為選用 BYOK（只存在裝置 life.keys）。
  *
  * 查詢日期：2026-11-19。雲端開發環境的出站代理擋掉這些網域，網址與限制來自官方文件頁，
@@ -11,7 +11,8 @@ export const LIFE_CHECKED_AT = '2026-11-19';
 export type LifeSourceId =
   | 'weather' | 'airQuality' | 'cwaAlert'
   | 'tdxTimetable' | 'tdxBus' | 'tdxToken'
-  | 'oil';
+  | 'oil'
+  | 'invoice' | 'calendar' | 'recall' | 'suspension';
 
 export interface LifeSource {
   id: LifeSourceId;
@@ -49,6 +50,12 @@ export const LIFE_TTL = {
   busEta: 30_000,
   /** 油價：有自己的時程（oilFetchDue），這裡只是保底 */
   oil: 7 * DAY,
+  invoice: 62 * DAY,
+  calendar: 366 * DAY,
+  recall: DAY,
+  /** 停班課：有公告 30 分鐘、沒公告 6 小時（suspensionInterval） */
+  suspensionActive: 30 * MIN,
+  suspensionIdle: 6 * HOUR,
 } as const;
 
 /** 手動下拉更新的最短間隔 */
@@ -125,4 +132,42 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     limits: '資料集更新頻率每 7 天；週日中午公布下週調幅、週一 0 時生效。每週最多 2 次（週日 12:30 後一次，沒抓到週一補抓）',
     dailyBudget: 2, byok: false,
   },
+  invoice: {
+    id: 'invoice', name: '發票中獎號碼', provider: '財政部稅務入口網',
+    endpoint: 'https://invoice.etax.nat.gov.tw/invoice.xml',
+    license: '政府網站公開資訊；免申請（電子發票平台 API 需 AppID，不使用）',
+    docs: ['https://www.etax.nat.gov.tw/etwmain/site/rss', 'https://www.etax.nat.gov.tw/etwmain/etw183w'],
+    limits: '單數月 25 日開獎；每兩個月最多 2 次（開獎日 13:30 後一次，沒抓到隔天補抓）',
+    dailyBudget: 2, byok: false,
+  },
+  calendar: {
+    id: 'calendar', name: '辦公日曆（國定假日、補班）', provider: '行政院人事行政總處（政府資料開放平臺 14718）',
+    endpoint: 'https://data.gov.tw/api/v2/rest/dataset/14718',
+    license: '政府資料開放授權條款第 1 版；免申請',
+    docs: ['https://data.gov.tw/dataset/14718'],
+    limits: '一年抓一次（資料集詮釋資料 1 次＋當年度 CSV 1 次），新年度公布後補抓',
+    dailyBudget: 4, byok: false,
+  },
+  recall: {
+    id: 'recall', name: '食品回收警訊', provider: '衛生福利部食品藥物管理署開放資料',
+    endpoint: 'https://data.fda.gov.tw/data/opendata/export/62/json',
+    license: '政府資料開放授權條款第 1 版；免申請',
+    docs: ['https://data.fda.gov.tw/', 'https://www.fda.gov.tw/TC/csmLight.aspx?pn=13'],
+    limits: '每日巡查更新；每天最多抓 1 次',
+    dailyBudget: 1, byok: false,
+  },
+  suspension: {
+    id: 'suspension', name: '停班停課', provider: '行政院人事行政總處',
+    endpoint: 'https://www.dgpa.gov.tw/typh/daily/nds.html',
+    license: '政府網站公開資訊；免申請',
+    docs: ['https://www.dgpa.gov.tw/typh/daily/nds.html', 'https://data.gov.tw/dataset/20457'],
+    limits: '只有網頁公告（資料集 20457 只有年度彙整）；有公告每 30 分鐘、沒公告每 6 小時最多 1 次，只在開 App 時',
+    dailyBudget: 48, byok: false,
+  },
 };
+
+/** 停水停電：台水、北水處、台電目前查不到可確認的免申請結構化資料（2026-11-19），本版不實作 */
+export const LIFE_UNSUPPORTED = [
+  { name: '停水公告', reason: '台水、北水處查不到可確認免申請的開放資料端點' },
+  { name: '計畫停電', reason: '台電查不到可確認免申請的計畫停電開放資料端點' },
+] as const;
