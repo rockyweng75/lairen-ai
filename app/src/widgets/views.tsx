@@ -35,6 +35,16 @@ export function NoHousehold({ p }: { p: WidgetPalette }) {
   );
 }
 
+/** 繪製失敗：顯示原因（方便回報），點一下開 App */
+export function WidgetError({ p, message }: { p: WidgetPalette; message: string }) {
+  return (
+    <FlexWidget {...open('/')} style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.bg, borderRadius: R['2xl'], padding: S[3], alignItems: 'center', justifyContent: 'center', flexDirection: 'column', flexGap: S[1] }}>
+      <Txt text="小工具暫時無法顯示" size={T.label} color={p.warning} bold align="center" />
+      <Txt text={message} size={T.micro} color={p.muted} align="center" lines={3} />
+    </FlexWidget>
+  );
+}
+
 // ── 1. 今日摘要＋快速動作（4×2） ──
 export function TodayWidget({ data, p }: { data: WidgetData; p: WidgetPalette }) {
   const s = data.summary;
