@@ -501,3 +501,9 @@
 - 新增 `app/src/data/secure.ts`（網頁）／`secure.native.ts`（expo-secure-store）與 `secureCore.ts`（舊明文自動搬移、讀不出來視為沒有資料）
 - 改用加密保存：家庭金鑰 `household.<id>`、線上模型 `ai.online`、`life.keys`、`life.entitlement`、Google Drive 權杖
 - 驗證：app 201 項測試通過（含搬移、讀寫失敗情境）；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 生活資訊設定頁重構（開放資料來源）
+
+- 頁面改為三區：我的地點與常用（天氣地點、常用車班、常用油品）→ 通知 → 資料來源
+- 「資料來源」合併原本的「選用金鑰」「今天已用請求」「資料來源與授權」：每個來源一列（狀態標籤＋今天用量），點進去看授權、限制、官方說明連結；氣象署授權碼與 TDX 車班（自己的金鑰／供應商服務）在明細裡設定
+- 狀態判斷 `app/src/data/lifeSources.ts`（純函式，有單元測試）；畫面拆成 `features/lifeSettings/`（LocationSheet、BusSheet、SourcesSection、SourceSheet、CwaKeyForm、TdxPlanForm），設定頁由 217 行減為 107 行
+- 驗證：app 204、shared 291 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

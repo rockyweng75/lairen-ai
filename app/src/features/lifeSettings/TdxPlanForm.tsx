@@ -1,11 +1,11 @@
 import { entitlementActive, providerPoints, TDX_FEATURE_LABEL, testTdxKeys, todayTaipei, type LifeKeys, type LifeSettings, type TdxMode } from '@home/shared';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { Button, FormField, Notice, Section, SegmentedControl, useToast } from '../components';
-import { clearEntitlement, redeemUnlockCode, restoreEntitlement, tdxProviderUrl } from '../data/entitlement';
-import { emitLifeChange, lifeFetcher, saveLifeKeys } from '../data/life';
-import { useTheme } from '../theme';
-import type { LifeData } from './useLife';
+import { Button, FormField, Notice, SegmentedControl, useToast } from '../../components';
+import { clearEntitlement, redeemUnlockCode, restoreEntitlement, tdxProviderUrl } from '../../data/entitlement';
+import { emitLifeChange, lifeFetcher, saveLifeKeys } from '../../data/life';
+import { useTheme } from '../../theme';
+import type { LifeData } from '../useLife';
 
 const TDX_SITE = 'https://tdx.transportdata.tw/';
 const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 2 : 1);
@@ -14,7 +14,7 @@ const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 
  * TDX 車班（台鐵／高鐵時刻表、公車即時到站）：
  * 自己的金鑰免費；供應商服務需要解鎖（目前用解鎖碼，之後接 Google Play 付款）。
  */
-export function TdxPlanSection({ life, settings, onSaveSettings }: { life: LifeData; settings: LifeSettings; onSaveSettings: (s: LifeSettings) => Promise<void> }) {
+export function TdxPlanForm({ life, settings, onSaveSettings }: { life: LifeData; settings: LifeSettings; onSaveSettings: (s: LifeSettings) => Promise<void> }) {
   const t = useTheme();
   const toast = useToast();
   const mode: TdxMode = settings.tdxMode ?? 'byok';
@@ -64,7 +64,7 @@ export function TdxPlanSection({ life, settings, onSaveSettings }: { life: LifeD
   };
 
   return (
-    <Section title="TDX 車班" icon="train" testID="tdx-plan">
+    <View style={{ gap: t.space[3] }} testID="tdx-plan">
       <Text style={[t.type.caption, { color: t.c.muted }]}>台鐵／高鐵時刻表與公車即時到站使用交通部 TDX。用自己的金鑰免費；也可以解鎖供應商服務，不用自己申請。</Text>
       <SegmentedControl value={mode} options={[{ value: 'byok', label: '自己的金鑰（免費）' }, { value: 'provider', label: '供應商服務（付費）' }]}
         onChange={(m) => { setMsg(null); void onSaveSettings({ ...settings, tdxMode: m }); }} testID="tdx-mode" />
@@ -105,6 +105,6 @@ export function TdxPlanSection({ life, settings, onSaveSettings }: { life: LifeD
         </>
       )}
       {msg ? <Notice text={msg.text} tone={msg.ok ? 'info' : 'danger'} testID="tdx-msg" /> : null}
-    </Section>
+    </View>
   );
 }
