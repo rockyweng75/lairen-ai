@@ -25,7 +25,7 @@ export default function Home() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
-  const { sync, mutate, me, openPersonal, sealPersonal } = useSession();
+  const { sync, mutate, me, openPersonal, sealPersonal, deviceRevoked } = useSession();
   const pendingEntries = useMemo(() => pendingAmounts(entryViews(sync, me?.id ?? null, openPersonal)), [sync, me, openPersonal]);
   const shopping = useMemo(() => shoppingViews(sync, () => ''), [sync]);
   const shoppingCount = shopping.length;
@@ -77,6 +77,7 @@ export default function Home() {
           <Text style={[t.type.control, { color: t.accent }]}>查看</Text>
         </Pressable>
       ) : null}
+      {me && deviceRevoked ? <Notice testID="device-revoked-home" text="這台裝置已被移除，已停止同步。本機資料保留；要清除，請到「家庭」選「離開家庭」。" /> : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {showTasks ? (
         <Card testID="onboarding-card">

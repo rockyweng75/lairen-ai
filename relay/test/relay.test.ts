@@ -1,4 +1,4 @@
-import { applyOp, emptyMaterialized, formatHlc, generateKey, materialize, registerHousehold, relayTransport, rotateRelayToken, syncOnce, type Materialized, type Op } from '@home/shared';
+import { applyOp, emptyMaterialized, formatHlc, generateKey, materialize, registerHousehold, relayRotations, relayTransport, rotateRelayToken, RelayError, syncOnce, type Materialized, type Op } from '@home/shared';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
@@ -180,5 +180,56 @@ describe('同步中繼', () => {
     expect(Object.keys(d.m.entities.item)).toHaveLength(7);
     expect(canonical(d.m.entities)).toBe(canonical(materialize(a.ops).entities));
   });
-});
 
+  describe('換家庭金鑰時換權杖（#52）', () => {
+    const hid3 = 'household-0052';
+    const t0 = 'token-52-original-xxxxxx';
+    const seal = (d: string, from: number, to: number) => ({ device: d, fromSeq: from, toSeq: to, epoch: 1, data: `cipher-${d}-${from}` });
+
+    it('舊權杖寫入一律被拒；只讀得到換權杖當下已有的批次；快照、照片、即時通知都拒絕', async () => {
+      await registerHousehold(url, hid3, t0, 'secret');
+      const old = relayTransport({ url, token: t0, householdId: hid3 });
+      await old.push([seal('dev-dad00001', 1, 2), seal('dev-tablet01', 1, 1)]);
+      await old.putSnapshot!({ vector: { 'dev-dad00001': 2 }, epoch: 1, data: 'snap' });
+      await rotateRelayToken({ url, token: t0, householdId: hid3 }, 'token-52-rotated-1xxxxxx', fetch, { epoch: 2, rotation: 'r-aaaa' });
+      const fresh = relayTransport({ url, token: 'token-52-rotated-1xxxxxx', householdId: hid3 });
+      await fresh.push([seal('dev-dad00001', 3, 3)]);
+
+      // 被移除的平板（舊權杖）：寫不進去
+      await expect(old.push([seal('dev-tablet01', 2, 2)])).rejects.toMatchObject({ status: 403 });
+      await expect(old.putPhoto('a'.repeat(64), new Uint8Array([1]))).rejects.toBeInstanceOf(RelayError);
+      await expect(old.putSnapshot!({ vector: { x: 9 }, epoch: 1, data: 'evil' })).rejects.toBeInstanceOf(RelayError);
+      // 只看得到換權杖前的批次（新金鑰封裝在換權杖前就送上去了）
+      expect((await old.pull({})).map((e) => [e.device, e.toSeq])).toEqual([['dev-dad00001', 2], ['dev-tablet01', 1]]);
+      expect(await old.vector()).toEqual({ 'dev-dad00001': 2, 'dev-tablet01': 1 });
+      await expect(old.getSnapshot!()).rejects.toMatchObject({ status: 403 });
+      await expect(old.hasPhoto('a'.repeat(64))).rejects.toMatchObject({ status: 403 });
+      const ws = new WebSocket(`${url.replace('http', 'ws')}/h/${hid3}/ws?token=${t0}`);
+      await new Promise<void>((r) => ws.on('error', () => r()));
+      // 新權杖看得到全部
+      expect((await fresh.pull({})).map((e) => e.toSeq)).toEqual([2, 3, 1]);
+      expect(await relayRotations({ url, token: t0, householdId: hid3 })).toEqual({ 2: 'r-aaaa' });
+    });
+
+    it('兩台同時換：只有一台成功（舊權杖 403、同版本 409），中繼記下採用的那次', async () => {
+      const cur = { url, token: 'token-52-rotated-1xxxxxx', householdId: hid3 };
+      const results = await Promise.allSettled([
+        rotateRelayToken(cur, 'token-52-by-phone-xxxxxx', fetch, { epoch: 3, rotation: 'r-phone' }),
+        rotateRelayToken(cur, 'token-52-by-laptop-xxxxx', fetch, { epoch: 3, rotation: 'r-laptop' }),
+      ]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const loser = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect([403, 409]).toContain((loser.reason as RelayError).status);
+      const rot = await relayRotations(cur);
+      expect(Object.keys(rot)).toEqual(['2', '3']);
+      const winnerToken = rot[3] === 'r-phone' ? 'token-52-by-phone-xxxxxx' : 'token-52-by-laptop-xxxxx';
+      // 版本不能倒退
+      await expect(rotateRelayToken({ ...cur, token: winnerToken }, 'token-52-replay-xxxxxxx', fetch, { epoch: 3, rotation: 'r-x' })).rejects.toMatchObject({ status: 409 });
+      await relayTransport({ ...cur, token: winnerToken }).push([seal('dev-dad00001', 4, 4)]);
+      // 換完權杖但 App 來不及存檔：用舊權杖重送同一次輪換視為成功，其他的仍拒絕
+      const winnerRotation = rot[3];
+      await expect(rotateRelayToken(cur, winnerToken, fetch, { epoch: 3, rotation: winnerRotation })).resolves.toBeUndefined();
+      await expect(rotateRelayToken(cur, 'token-52-someone-xxxxxxx', fetch, { epoch: 4, rotation: 'r-y' })).rejects.toMatchObject({ status: 403 });
+    });
+  });
+});

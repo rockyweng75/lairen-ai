@@ -33,7 +33,11 @@
 **DeviceClaim**（本機優先）：Member、DeviceId（＝id）、PublicKey、Proof（配對碼 HMAC）——同一成員的另一台裝置登記
 **PersonalKeyGrant**：Member、Recipient（裝置 id）、PublicKey、Sealed（只含密文）、Version?（移除裝置輪換後的版本；未設定＝1）——個人帳金鑰封裝給本人其他裝置；配對時只有通過配對碼驗證的裝置會收到（docs/sync-design.md §4.1），輪換時只有證明持有目前版本的本人裝置會收到（§4.2）
 **PersonalKeyProof**（id＝Member:DeviceId）：Member、DeviceId、PublicKey、Version、Proof（HMAC，不含金鑰）、Name?——裝置持有目前個人帳金鑰的證明
-**DeviceRevoke**（id＝DeviceId）：Member、DeviceId、By（移除的裝置）、Version——本人移除自己的裝置（家庭與設定 →「我的裝置」，ConfirmDialog，不能復原）：同時從 Member.Devices 拿掉並輪換個人帳金鑰；只能移除自己名下、不是目前這台的裝置；被移除的裝置顯示「這台裝置已被移除」，之後的個人帳解不開，既有資料無法收回
+**DeviceRevoke**（id＝DeviceId）：Member、DeviceId、By（移除的裝置）、Version?（個人帳金鑰版本）、PublicKey?、Epoch?（從哪個家庭金鑰版本起排除）、UpToSeq?（移除時已收到這台到第幾號）——本人移除自己的裝置（家庭與設定 →「我的裝置」，ConfirmDialog，不能復原）：同時從 Member.Devices 拿掉並輪換個人帳金鑰；只能移除自己名下、不是目前這台的裝置；移除成員時他的每台裝置也各寫一筆（#52）。被移除的裝置顯示「這台裝置已被移除」並停止同步，本機資料保留；它流水號超過 UpToSeq 的紀錄一律不收；既有資料無法收回
+**HouseholdKeyGrant**（id＝Epoch:Recipient:Rotation，#52）：Epoch、Rotation、Recipient、RecipientPub、From、FromPub、Sealed——新家庭金鑰與同步設定封裝給一台有效裝置（只含密文）；收件端只收寄件裝置在該版本有效的封裝（docs/sync-design.md §4.3）。取代舊的 `keyring`（仍可讀）
+**HouseholdRotation**（id＝Rotation，#52）：Epoch、By、Revoked（排除的裝置）、RemovedMember?、Recipients——換家庭金鑰的摘要，不含金鑰
+- 移除裝置時預設勾選「同時更換全家的同步金鑰（建議）」；移除成員有設定同步時一律換。換金鑰的紀錄（移除、封裝、摘要）在同一個 Mutation，共用 operationId（`rotate:<rotation>`），不可復原
+- 家庭金鑰各版本、同步權杖、待完成的換金鑰只存在裝置 `household.<id>`，不寫進紀錄、不傳給中繼明文
 - 家庭至少保留一位 Admin（降級、移除、離開時檢查）；移除成員時其個人帳目隨之移出，共用資料保留
 **HouseholdModule**：HouseholdId、ModuleKey、IsEnabled、SortOrder
 - ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）/ life（生活資訊，#46）

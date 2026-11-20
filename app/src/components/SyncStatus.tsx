@@ -9,7 +9,8 @@ export function SyncStatus() {
   const { label, color } = (() => {
     switch (syncStatus.state) {
       case 'off':
-        return { label: '只存在這台裝置', color: t.c.muted };
+        // 被移除的裝置（#52）：停止同步
+        return { label: syncStatus.message ? '已停止同步' : '只存在這台裝置', color: t.c.muted };
       case 'syncing':
         return { label: '同步中', color: t.c.info };
       case 'offline':

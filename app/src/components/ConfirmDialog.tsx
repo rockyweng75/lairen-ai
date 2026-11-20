@@ -1,6 +1,7 @@
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Button } from './Button';
+import { Icon } from './Icon';
 
 export interface ConfirmDialogProps {
   visible: boolean;
@@ -15,9 +16,11 @@ export interface ConfirmDialogProps {
   alternative?: { label: string; onPress: () => void };
   /** 做不到時只留「知道了」 */
   blocked?: boolean;
+  /** 一併執行的選項（勾選框），例：「同時更換全家的同步金鑰（建議）」 */
+  option?: { label: string; description?: string; value: boolean; onChange: (v: boolean) => void; testID?: string };
 }
 
-export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, alternative, blocked }: ConfirmDialogProps) {
+export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, alternative, blocked, option }: ConfirmDialogProps) {
   const t = useTheme();
   if (!visible) return null;
   return (
@@ -27,6 +30,17 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
         <View accessibilityRole="alert" accessibilityViewIsModal style={{ backgroundColor: t.c.surface, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }}>
           <Text style={[t.type.sheetTitle, { color: t.c.ink }]}>{title}</Text>
           <Text style={[t.type.body, { color: t.c.ink2 }]}>{message}</Text>
+          {option && !blocked ? (
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: option.value }} aria-checked={option.value} accessibilityLabel={option.label} testID={option.testID} onPress={() => option.onChange(!option.value)} style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start', paddingVertical: t.space[2] }}>
+              <View style={{ width: 22, height: 22, marginTop: 1, borderRadius: t.radius.sm, borderWidth: 2, borderColor: option.value ? t.accent : t.c.fieldBorder, backgroundColor: option.value ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
+                {option.value ? <Icon name="check" size={14} color={t.c.onAccent} /> : null}
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{option.label}</Text>
+                {option.description ? <Text style={[t.type.caption, { color: t.c.muted }]}>{option.description}</Text> : null}
+              </View>
+            </Pressable>
+          ) : null}
           <View style={{ gap: t.space[2], marginTop: t.space[2] }}>
             {blocked ? (
               <Button label="知道了" variant="secondary" size="md" block onPress={onCancel} />

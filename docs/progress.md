@@ -353,6 +353,15 @@
 - 金鑰明文不進變更紀錄、不經中繼；限制（被移除的裝置仍有家庭金鑰、惡意改造 App 的搶先偽造）見 docs/sync-design.md §4.2，待統籌確認是否另外換家庭金鑰
 - 驗證：shared 200、app 156、relay 6 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；新增 `e2e/personal-key-rotate.web.js`（中繼＋三個瀏覽器：爸爸手機移除平板 → 新個人帳平板解不開、舊帳仍可讀、手機都看得到、媽媽看不到；平板顯示已被移除；中繼上沒有 v1／v2 金鑰與備註明文）通過；`e2e/personal-key.web.js` 通過
 - 需要你在實機測：兩台手機配對後在「我的裝置」移除其中一台，確認被移除的手機看不到之後的個人帳、其餘裝置看得到
+## 移除裝置或成員時換家庭金鑰與同步權杖（issue #52，分支 issue-52-household-key-rotate，需統籌確認）
+
+- `@home/shared` `householdKey`：`sealHouseholdKey`／`openHouseholdKey`（sealed box＋寄件裝置 static X25519，AAD 綁家庭 id、版本、輪換 id、收寄件裝置與公鑰）、`trustedSender`、`planHouseholdKeyRotation`、`receiveHouseholdKeys`（同版本多次輪換：中繼採用的優先，否則 rotation 較小的；輸的金鑰放 `alt` 只解密）、`revokedOpFilter`；同步引擎解密時也試 `altKeys`
+- 中繼：`POST /rotate` 帶版本與輪換 id（compare-and-swap、409、重送同一次視為成功）、新增 `GET /rotation`；舊權杖寫入 403，只讀得到換權杖當下已有的批次，快照／照片／即時通知拒絕
+- App：`mutations.rotateHouseholdKey`（移除裝置／移除成員／只換金鑰，同一個 operationId）；工作階段的 `pendingRotation`（先送出、再換權杖、才切換；離線下次自動完成）、收下新金鑰（舊權杖被拒時先收再重試）、被移除的裝置停止同步、忽略被移除裝置之後的紀錄並重算；「我的裝置」ConfirmDialog 選項「同時更換全家的同步金鑰（建議）」（預設勾選），換完列出收到新金鑰的裝置與需要重新配對的；首頁顯示「這台裝置已被移除」；同步狀態「已停止同步」
+- 修好 `e2e/rotate.web.js`、`e2e/relay.web.js`（模組選單改版後改用網址開「家庭與設定」與物品頁、左滑距離），`personal-key-rotate.web.js` 取消勾選換全家金鑰只測個人帳
+- 驗證：shared 276、app 182、relay 8 項測試通過；`npx tsc --noEmit`、`EXPO_OFFLINE=1 npx expo export --platform web` 通過；新增 `e2e/household-key-rotate.web.js`（中繼 8787＋三個瀏覽器、對 dist 跑：爸爸手機移除平板並換金鑰 → 平板顯示已被移除、停止同步、新物品送不出去、舊權杖直接寫中繼 403、看不到之後的共用物品；手機與媽媽雙向正常同步並換到 v2；中繼資料夾沒有金鑰、權杖、物品明文）通過；`rotate`、`relay`、`personal-key-rotate`、`personal-key` e2e 通過
+- 安全設計與限制見 docs/sync-design.md §4.3（待統籌確認）
+- 需要你在實機測：兩台手機＋一台平板經自架中繼，移除平板並換金鑰後平板停止同步、其餘裝置自動換金鑰；一台離線時移除，連線後自動完成；雲端硬碟管道換金鑰（需 OAuth 用戶端）
 ## 家庭計劃提醒推播：待辦、預約採購、車輛預約（issue #44，分支 issue-44-plan-push）
 
 - `@home/shared` `planRemind`：`remindAt`（不提醒／準時／開始前 N 分鐘／前一天／前一天晚上，跨午夜）、`reminderBody`（「今天 10:00 採購・6 項」）、`planReminders`（待辦目前那一次、行程每次出現，14 天內）、`bookingReminders`（預約開始前 30 分鐘）、`upcomingPushes`（未來的先預排，勿擾延後、已送出／已處理／類別關閉不排）
