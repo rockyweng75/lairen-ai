@@ -9,6 +9,7 @@ import { refreshOil, type FuelKey } from './oil';
 import { LIFE_TTL } from './sources';
 import { fetchBusEta, fetchRail, type BusEta, type RailKind, type TdxAccessArg, type TdxKeys } from './tdx';
 import type { AccessMode, PaidPlatform } from './entitlement';
+import { meteoGet, type MeteoAccessArg } from './openMeteo';
 import { taipeiDate } from './time';
 import { forecastUrl, parseForecast, type Forecast } from './weather';
 
@@ -28,17 +29,17 @@ export interface LifeSettings {
   /** @deprecated 舊版 TDX 模式（'provider'＝訂閱）；改用 accessModes，讀取用 accessModeOf */
   tdxMode?: string;
 }
-/** 選用金鑰（只存在裝置 life.keys，不寫進變更紀錄、不同步） */
-export interface LifeKeys { tdx?: TdxKeys | null; cwa?: string | null }
+/** 選用金鑰（加密存在裝置 life.keys，不寫進變更紀錄、不同步） */
+export interface LifeKeys { tdx?: TdxKeys | null; cwa?: string | null; /** Open-Meteo 商用金鑰 */ openMeteo?: string | null }
 
 export const DEFAULT_LIFE_SETTINGS: LifeSettings = { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95', push: true };
 
 export const weatherKey = (loc: LifeLocation) => `weather.${loc.district}`;
 
-export function fetchWeather(f: LifeFetcher, loc: LifeLocation, mode: LifeMode = 'auto'): Promise<LifeResult<Forecast>> | null {
+export function fetchWeather(f: LifeFetcher, loc: LifeLocation, mode: LifeMode = 'auto', access?: MeteoAccessArg): Promise<LifeResult<Forecast>> | null {
   const d = findDistrict(loc.district);
   if (!d) return null;
-  return f.request({ key: weatherKey(loc), source: 'weather', url: forecastUrl(d.lat, d.lon), ttl: LIFE_TTL.weather, mode, parse: parseForecast });
+  return meteoGet(f, access, { key: weatherKey(loc), source: 'weather', url: forecastUrl(d.lat, d.lon), ttl: LIFE_TTL.weather, mode, parse: parseForecast });
 }
 
 /**
@@ -46,18 +47,27 @@ export function fetchWeather(f: LifeFetcher, loc: LifeLocation, mode: LifeMode =
  * 油價（依週日時程）、有授權碼時的氣象署特報；#49 空品、發票、日曆、回收、停班課。公車到站不在這裡（只在車班頁開著時輪詢）。
  * 同縣市多個地點各自查（Open-Meteo 以座標查詢，沒有縣市合併端點）；同一鄉鎮區只查一次。
  */
-export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', railAccess?: TdxAccessArg) {
-  const rail = railAccess !== undefined ? railAccess : keys.tdx;
+export interface RefreshAccess {
+  /** 台鐵／高鐵時刻表（沒指定時用 keys.tdx） */
+  rail?: TdxAccessArg;
+  /** 天氣預報（沒指定時用免費方案） */
+  weather?: MeteoAccessArg;
+  /** 空氣品質（沒指定時用免費方案） */
+  air?: MeteoAccessArg;
+}
+
+export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', access: RefreshAccess = {}) {
+  const rail = 'rail' in access ? access.rail : keys.tdx;
   const today = taipeiDate(nowMs);
   const seen = new Set<string>();
   const jobs: Array<Promise<unknown>> = [];
   for (const loc of s.locations) {
     if (seen.has(loc.district)) continue;
     seen.add(loc.district);
-    const p = fetchWeather(f, loc, mode);
+    const p = fetchWeather(f, loc, mode, access.weather);
     if (p) jobs.push(p);
     // #49 空品與天氣同一次排程
-    const a = fetchAirQuality(f, loc.district, mode);
+    const a = fetchAirQuality(f, loc.district, mode, access.air);
     if (a) jobs.push(a);
   }
   for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode, rail, nowMs));

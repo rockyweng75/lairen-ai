@@ -14,3 +14,4 @@ export * from './airQuality';
 export * from './recall';
 export * from './suspension';
 export * from './entitlement';
+export * from './openMeteo';

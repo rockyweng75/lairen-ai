@@ -29,8 +29,7 @@ export interface SourceRow {
 }
 
 const GROUPS: Array<{ id: string; kind: SourceKind; sources: LifeSourceId[]; platform?: PaidPlatform }> = [
-  { id: 'weather', kind: 'free', sources: ['weather'] },
-  { id: 'airQuality', kind: 'free', sources: ['airQuality'] },
+  { id: 'openMeteo', kind: 'paid', platform: 'openMeteo', sources: ['weather', 'airQuality'] },
   { id: 'cwaAlert', kind: 'cwa', sources: ['cwaAlert'] },
   { id: 'tdx', kind: 'paid', platform: 'tdx', sources: ['tdxTimetable', 'tdxBus'] },
   { id: 'oil', kind: 'free', sources: ['oil'] },
@@ -52,11 +51,13 @@ export interface SourceInput {
 }
 
 /** 這支手機有沒有填該平台的金鑰 */
-export const hasPlatformKey = (keys: LifeKeys, p: PaidPlatform): boolean => (p === 'tdx' ? !!keys.tdx : false);
+export const hasPlatformKey = (keys: LifeKeys, p: PaidPlatform): boolean => (p === 'tdx' ? !!keys.tdx : p === 'openMeteo' ? !!keys.openMeteo : false);
 
 /** 付費平台共同的狀態：自己的金鑰（有沒有填）或訂閱（解鎖、到期、平台是否開通） */
 function paidStatus(i: SourceInput, p: PaidPlatform): SourceRow['status'] {
-  if ((i.modes[p] ?? 'byok') === 'byok') return hasPlatformKey(i.keys, p) ? { label: '自己的金鑰', tone: 'ok' } : { label: '需要金鑰', tone: 'warning' };
+  const mode = i.modes[p] ?? (PAID_PLATFORMS[p].freeTier ? 'free' : 'byok');
+  if (mode === 'free') return { label: '免費方案', tone: 'ok' };
+  if (mode === 'byok') return hasPlatformKey(i.keys, p) ? { label: '自己的金鑰', tone: 'ok' } : { label: '需要金鑰', tone: 'warning' };
   if (!entitlementCovers(i.entitlement, i.today, p)) {
     const expired = !!i.entitlement?.exp && i.entitlement.exp < i.today && (i.entitlement.platforms[p]?.length ?? 0) > 0;
     return { label: expired ? '訂閱已過期' : '尚未訂閱', tone: 'warning' };

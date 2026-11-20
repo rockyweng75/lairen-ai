@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accessModeOf, addUsage, createLifeFetcher, entitlementCovers, fetchBusEta, fetchRail, memoryLifeStore, PAID_PLATFORMS, platformOfUrl, pollBuses, refreshLife,
+  accessModeOf, accessModesFor, addUsage, fetchAirQuality, fetchWeather, meteoRequest, resolveMeteoAccess, createLifeFetcher, entitlementCovers, fetchBusEta, fetchRail, memoryLifeStore, PAID_PLATFORMS, platformOfUrl, pollBuses, refreshLife,
   resolveAccess, resolveTdxAccess, signUnlockCode, unlockKeyPair, usageCost, utf8Length, verifyUnlockCode, type Entitlement, type LifeFetch, type UnlockPayload,
 } from '../src';
 
@@ -64,7 +64,7 @@ describe('付費平台共同規則：自己的金鑰（免費）或訂閱線上�
   it('每個付費平台都登記了功能與計費規則', () => {
     for (const p of Object.values(PAID_PLATFORMS)) {
       expect(Object.keys(p.features).length).toBeGreaterThan(0);
-      expect(p.cost.callsPerUnit).toBeGreaterThan(0);
+      expect(p.cost ? p.cost.callsPerUnit > 0 : !!p.costNote).toBe(true);
       expect(p.signupUrl).toMatch(/^https:\/\//);
     }
   });
@@ -101,7 +101,7 @@ describe('訂閱的請求', () => {
     const f = createLifeFetcher({ fetch: fn, store: memoryLifeStore(), now: () => 0 });
     expect(await fetchRail(f, 'THSR', '1000', '1040', today, 'auto', { blocked: 'locked' })).toMatchObject({ status: 'error', error: 'locked' });
     const settings = { locations: [], rails: [{ id: 'r', kind: 'TRA' as const, from: '1000', to: '1210' }], buses: [{ id: 'b', city: 'Taipei', stationId: '1', name: 'x' }], fuel: null };
-    await refreshLife(f, settings, { tdx: { clientId: 'id', clientSecret: 's' } }, 0, 'auto', { blocked: 'subscriptionUnavailable' });
+    await refreshLife(f, settings, { tdx: { clientId: 'id', clientSecret: 's' } }, 0, 'auto', { rail: { blocked: 'subscriptionUnavailable' } });
     expect(await pollBuses(f, settings, { tdx: { clientId: 'id', clientSecret: 's' } }, 0, 'auto', { blocked: 'locked' })).toEqual({});
     expect(calls.filter((c) => c.url.includes('tdx'))).toHaveLength(0);
   });
@@ -126,10 +126,53 @@ describe('訂閱用量估算（依平台計費規則；TDX：1,500 次或 100 MB
     expect(usageCost('tdx', { month: 'm', calls: 1500, bytes: 0 })).toBe(1);
     expect(usageCost('tdx', { month: 'm', calls: 300, bytes: 200 * 1024 * 1024 })).toBe(2);
     expect(usageCost('tdx', null)).toBe(0);
+    // 按方案月費計的平台不估點數
+    expect(usageCost('openMeteo', { month: 'm', calls: 10, bytes: 0 })).toBeNull();
   });
   it('UTF-8 位元組數', () => {
     expect(utf8Length('abc')).toBe(3);
     expect(utf8Length('臺北')).toBe(6);
     expect(utf8Length('😀')).toBe(4);
+  });
+});
+
+describe('天氣與空品（Open-Meteo）：免費方案、自己的金鑰、訂閱，由使用者選擇', () => {
+  const FREE = 'https://api.open-meteo.com/v1/forecast?latitude=25.03&longitude=121.54';
+  it('三種方式都可以選，預設免費（非商業）', () => {
+    expect(accessModesFor('openMeteo')).toEqual(['free', 'byok', 'subscription']);
+    expect(accessModesFor('tdx')).toEqual(['byok', 'subscription']);
+    expect(accessModeOf({}, 'openMeteo')).toBe('free');
+    // TDX 沒有免費方案：設定成 free 也視為自己的金鑰
+    expect(accessModeOf({ accessModes: { tdx: 'free' } }, 'tdx')).toBe('byok');
+  });
+  it('網址改寫：免費原樣、自己的金鑰改商用主機加 apikey、訂閱走代理帶解鎖碼', () => {
+    expect(meteoRequest(FREE, { kind: 'free' })).toEqual({ url: FREE });
+    expect(meteoRequest(FREE, { kind: 'byok', apiKey: 'k&1' })).toEqual({ url: 'https://customer-api.open-meteo.com/v1/forecast?latitude=25.03&longitude=121.54&apikey=k%261' });
+    expect(meteoRequest('https://air-quality-api.open-meteo.com/v1/air-quality?x=1', { kind: 'byok', apiKey: 'k' }).url).toBe('https://customer-air-quality-api.open-meteo.com/v1/air-quality?x=1&apikey=k');
+    expect(meteoRequest(FREE, { kind: 'subscription', baseUrl: 'https://sub.example.com/openMeteo', code: 'TDX1-c' }))
+      .toEqual({ url: 'https://sub.example.com/openMeteo/api/v1/forecast?latitude=25.03&longitude=121.54', headers: { 'x-unlock-code': 'TDX1-c' } });
+    expect(platformOfUrl('https://sub.example.com/openMeteo/api/v1/forecast', 'https://sub.example.com')).toBe('openMeteo');
+  });
+  it('判斷：自己的金鑰沒填就不查；訂閱要解鎖含天氣或空品', () => {
+    const base = { apiKey: null, entitlement: null, subscriptionUrl: 'https://sub.example.com', today, feature: 'weather' as const };
+    expect(resolveMeteoAccess({ ...base, mode: 'free' })).toEqual({ access: { kind: 'free' } });
+    expect(resolveMeteoAccess({ ...base, mode: 'byok' })).toEqual({ blocked: 'needKey' });
+    expect(resolveMeteoAccess({ ...base, mode: 'byok', apiKey: 'k' })).toEqual({ access: { kind: 'byok', apiKey: 'k' } });
+    const ent: Entitlement = { ...payload({ platforms: { openMeteo: ['weather'] } }), code: 'c', at: 0 };
+    expect(resolveMeteoAccess({ ...base, mode: 'subscription', entitlement: ent })).toEqual({ access: { kind: 'subscription', baseUrl: 'https://sub.example.com/openMeteo', code: 'c' } });
+    expect(resolveMeteoAccess({ ...base, mode: 'subscription', entitlement: ent, feature: 'air' })).toEqual({ blocked: 'locked' });
+  });
+  it('實際送出的請求；不能查時不發請求', async () => {
+    const calls: string[] = [];
+    const fn: LifeFetch = async (url) => { calls.push(url); return { status: 200, headers: { get: () => null }, text: async () => '{}' }; };
+    const f = createLifeFetcher({ fetch: fn, store: memoryLifeStore(), now: () => 0 });
+    const loc = { id: 'h', label: '家', district: '臺北市大安區' };
+    await fetchWeather(f, loc, 'auto', { kind: 'byok', apiKey: 'k' });
+    await fetchAirQuality(f, '臺北市大安區', 'auto', { kind: 'free' });
+    expect(calls[0]).toMatch(/^https:\/\/customer-api\.open-meteo\.com\/v1\/forecast\?.*&apikey=k$/);
+    expect(calls[1]).toMatch(/^https:\/\/air-quality-api\.open-meteo\.com\//);
+    const blocked = await fetchWeather(f, { ...loc, district: '新竹市東區' }, 'auto', { blocked: 'locked' });
+    expect(blocked).toMatchObject({ status: 'error', error: 'locked' });
+    expect(calls).toHaveLength(2);
   });
 });

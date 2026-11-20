@@ -1,4 +1,4 @@
-import { ACCESS_MODE_LABEL, accessModeOf, entitlementCovers, PAID_PLATFORMS, todayTaipei, usageCost, type AccessMode, type LifeSettings, type PaidPlatform } from '@home/shared';
+import { ACCESS_MODE_LABEL, accessModeOf, accessModesFor, entitlementCovers, PAID_PLATFORMS, todayTaipei, usageCost, type AccessMode, type LifeSettings, type PaidPlatform } from '@home/shared';
 import { useState, type ReactNode } from 'react';
 import { Text } from 'react-native';
 import { Button, FormField, Notice, SegmentedControl, useToast } from '../../components';
@@ -10,8 +10,9 @@ import type { LifeData } from '../useLife';
 const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 2 : 1);
 
 /**
- * 付費開放資料平台的共同設定（每個付費平台都一樣）：
- * 1. 自己的金鑰（免費）：顯示該平台的金鑰表單（children）
+ * 付費開放資料平台的共同設定（每個付費平台都一樣），由使用者選擇：
+ * 0. 免費方案（平台有免費方案時，例：Open-Meteo 非商業）
+ * 1. 自己的金鑰：顯示該平台的金鑰表單（children）
  * 2. 訂閱線上平台：解鎖狀態與到期日、輸入解鎖碼、購買（即將推出）、本月用量估算、移除解鎖
  */
 export function PlatformPlanForm({ platform, life, settings, onSaveSettings, children }: {
@@ -56,10 +57,14 @@ export function PlatformPlanForm({ platform, life, settings, onSaveSettings, chi
 
   return (
     <>
-      <Text style={[t.type.caption, { color: t.c.muted }]}>{info.provider}會依用量收費。可以用自己的金鑰（免費），或訂閱線上平台、不用自己申請。</Text>
-      <SegmentedControl value={mode} options={[{ value: 'byok', label: ACCESS_MODE_LABEL.byok }, { value: 'subscription', label: ACCESS_MODE_LABEL.subscription }]} onChange={setMode} testID={`plan-mode-${platform}`} />
+      <Text style={[t.type.caption, { color: t.c.muted }]}>
+        {info.freeTier ? `${info.provider}有免費方案，也有付費方案。` : `${info.provider}會依用量收費。`}可以{info.freeTier ? '用免費方案、' : ''}用自己的金鑰，或訂閱線上平台、不用自己申請。
+      </Text>
+      <SegmentedControl value={mode} options={accessModesFor(platform).map((m) => ({ value: m, label: ACCESS_MODE_LABEL[m] }))} onChange={setMode} testID={`plan-mode-${platform}`} />
 
-      {mode === 'byok' ? children : (
+      {mode === 'free' ? (
+        <Text style={[t.type.body, { color: t.c.ink2 }]} testID={`plan-free-${platform}`}>{info.freeTier?.note}</Text>
+      ) : mode === 'byok' ? children : (
         <>
           {active && ent ? (
             <Notice tone="info" testID={`plan-active-${platform}`}
@@ -76,8 +81,10 @@ export function PlatformPlanForm({ platform, life, settings, onSaveSettings, chi
             </>
           ) : null}
           <Text style={[t.type.caption, { color: t.c.muted }]} testID={`plan-usage-${platform}`}>
-            本月訂閱用量：{month?.calls ?? 0} 次・{mb(month?.bytes ?? 0)} MB・約 {usageCost(platform, month).toFixed(2)} {info.cost.unit}
-            （{info.cost.callsPerUnit.toLocaleString('en-US')} 次或 {Math.round(info.cost.bytesPerUnit / 1024 / 1024)} MB 為 1 {info.cost.unit}，取大者；實際以平台計費為準）
+            本月訂閱用量：{month?.calls ?? 0} 次・{mb(month?.bytes ?? 0)} MB
+            {info.cost
+              ? `・約 ${(usageCost(platform, month) ?? 0).toFixed(2)} ${info.cost.unit}（${info.cost.callsPerUnit.toLocaleString('en-US')} 次或 ${Math.round(info.cost.bytesPerUnit / 1024 / 1024)} MB 為 1 ${info.cost.unit}，取大者；實際以平台計費為準）`
+              : `（${info.costNote ?? '依平台方案計費'}）`}
           </Text>
           {ent ? <Button label="移除解鎖" size="sm" variant="danger-outline" onPress={() => void removeUnlock()} testID="plan-remove" /> : null}
         </>

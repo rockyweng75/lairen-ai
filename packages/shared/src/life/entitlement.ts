@@ -1,10 +1,12 @@
 import { ed25519 } from '@noble/curves/ed25519';
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
 import { fromBase64Url, toBase64Url } from '../sync/crypto';
+import type { MeteoAccess } from './openMeteo';
 import type { TdxKeys } from './tdx';
 
 /**
  * 付費開放資料平台的共同規則（所有平台方會收費的資料來源都一樣）：
+ * 0. 平台有免費方案時（例：Open-Meteo 非商業）另外提供「免費」（free），由使用者自行選擇
  * 1. 使用者提供金鑰（byok）：免費，金鑰加密存在這支手機，請求直接從手機送到平台。
  * 2. 訂閱線上平台（subscription）：付費解鎖；請求送到我們的訂閱代理（`<訂閱網址>/<平台>/<原路徑>`），
  *    由代理帶平台金鑰轉送。App 裡沒有平台金鑰。
@@ -14,10 +16,10 @@ import type { TdxKeys } from './tdx';
  *
  * 新增付費平台：在 PAID_PLATFORMS 登記（名稱、功能、計費規則），資料抓取改用 resolveAccess 判斷，設定頁會自動出現兩種方式。
  */
-export type PaidPlatform = 'tdx';
-export type AccessMode = 'byok' | 'subscription';
+export type PaidPlatform = 'tdx' | 'openMeteo';
+export type AccessMode = 'free' | 'byok' | 'subscription';
 
-export const ACCESS_MODE_LABEL: Record<AccessMode, string> = { byok: '自己的金鑰（免費）', subscription: '訂閱線上平台' };
+export const ACCESS_MODE_LABEL: Record<AccessMode, string> = { free: '免費方案', byok: '自己的金鑰', subscription: '訂閱線上平台' };
 
 export interface CostRule {
   /** 計費單位（例：點） */
@@ -34,8 +36,12 @@ export interface PaidPlatformInfo {
   provider: string;
   /** 這個平台可以解鎖的功能（id → 名稱） */
   features: Record<string, string>;
-  /** 平台的計費規則（估算訂閱用量；實際以平台帳單為準） */
-  cost: CostRule;
+  /** 平台的計費規則（估算訂閱用量；實際以平台帳單為準）；按方案月費計時為 null */
+  cost: CostRule | null;
+  /** 計費說明（cost 為 null 時顯示） */
+  costNote?: string;
+  /** 平台的免費方案（有的話使用者可選「免費」） */
+  freeTier?: { note: string };
   /** 使用者自行申請金鑰的網址 */
   signupUrl: string;
 }
@@ -47,6 +53,14 @@ export const PAID_PLATFORMS: Record<PaidPlatform, PaidPlatformInfo> = {
     // 使用者提供（2026-11）：1,500 次呼叫＝1 點，或 100 MB 傳輸＝1 點；兩者取大者估算
     cost: { unit: '點', callsPerUnit: 1500, bytesPerUnit: 100 * 1024 * 1024 },
     signupUrl: 'https://tdx.transportdata.tw/',
+  },
+  openMeteo: {
+    id: 'openMeteo', name: '天氣與空品', provider: 'Open-Meteo',
+    features: { weather: '天氣預報', air: '空氣品質' },
+    cost: null,
+    costNote: '商用方案依每月呼叫額度計費（見 Open-Meteo 方案頁）',
+    freeTier: { note: '免費方案限非商業使用，每日少於 10,000 次（以 IP 計）' },
+    signupUrl: 'https://open-meteo.com/en/pricing',
   },
 };
 
@@ -150,7 +164,7 @@ export function entitlementCovers(e: Entitlement | null | undefined, today: stri
 
 /** 不能查的原因：沒填金鑰、還沒解鎖（或已過期、不含這個功能）、解鎖了但訂閱平台還沒開通 */
 export type AccessBlocked = 'needKey' | 'locked' | 'subscriptionUnavailable';
-export type PlatformAccess = { kind: 'byok' } | { kind: 'subscription'; baseUrl: string; code: string };
+export type PlatformAccess = { kind: 'free' } | { kind: 'byok' } | { kind: 'subscription'; baseUrl: string; code: string };
 
 /**
  * 依模式決定這個平台功能怎麼查：自己的金鑰免費；訂閱要有效的解鎖，且 App 設定了訂閱網址。
@@ -160,6 +174,7 @@ export function resolveAccess(opts: {
   platform: PaidPlatform; feature: string; mode: AccessMode; hasKey: boolean;
   entitlement: Entitlement | null | undefined; subscriptionUrl: string | null | undefined; today: string;
 }): { access: PlatformAccess } | { blocked: AccessBlocked } {
+  if (opts.mode === 'free') return PAID_PLATFORMS[opts.platform].freeTier ? { access: { kind: 'free' } } : { blocked: 'needKey' };
   if (opts.mode === 'byok') return opts.hasKey ? { access: { kind: 'byok' } } : { blocked: 'needKey' };
   if (!entitlementCovers(opts.entitlement, opts.today, opts.platform, opts.feature)) return { blocked: 'locked' };
   if (!opts.subscriptionUrl) return { blocked: 'subscriptionUnavailable' };
@@ -175,7 +190,18 @@ export function resolveTdxAccess(opts: {
 }): { access: TdxAccess } | { blocked: AccessBlocked } {
   const r = resolveAccess({ platform: 'tdx', feature: opts.feature, mode: opts.mode, hasKey: !!opts.keys, entitlement: opts.entitlement, subscriptionUrl: opts.subscriptionUrl, today: opts.today });
   if ('blocked' in r) return r;
+  if (r.access.kind === 'free') return { blocked: 'needKey' };
   return { access: r.access.kind === 'byok' ? { kind: 'byok', keys: opts.keys! } : r.access };
+}
+
+// ── Open-Meteo（天氣、空品） ──
+
+export function resolveMeteoAccess(opts: {
+  mode: AccessMode; apiKey: string | null | undefined; entitlement: Entitlement | null | undefined; subscriptionUrl: string | null | undefined; today: string; feature: 'weather' | 'air';
+}): { access: MeteoAccess } | { blocked: AccessBlocked } {
+  const r = resolveAccess({ platform: 'openMeteo', feature: opts.feature, mode: opts.mode, hasKey: !!opts.apiKey, entitlement: opts.entitlement, subscriptionUrl: opts.subscriptionUrl, today: opts.today });
+  if ('blocked' in r) return r;
+  return { access: r.access.kind === 'byok' ? { kind: 'byok', apiKey: opts.apiKey! } : r.access };
 }
 
 // ── 訂閱用量（依各平台計費規則估算） ──
@@ -190,9 +216,10 @@ export function addUsage(u: SubscriptionUsage | null, platform: PaidPlatform, mo
 }
 
 /** 本月估算的計費單位（次數與流量取大者） */
-export function usageCost(platform: PaidPlatform, m: UsageMonth | null | undefined): number {
-  if (!m) return 0;
+export function usageCost(platform: PaidPlatform, m: UsageMonth | null | undefined): number | null {
   const c = PAID_PLATFORMS[platform].cost;
+  if (!c) return null;
+  if (!m) return 0;
   return Math.max(m.calls / c.callsPerUnit, m.bytes / c.bytesPerUnit);
 }
 
@@ -204,10 +231,13 @@ export function platformOfUrl(url: string, subscriptionUrl: string | null | unde
   return null;
 }
 
-/** 設定裡的模式（相容舊版 tdxMode: 'provider'） */
+/** 這個平台可以選的方式（有免費方案才有「免費」） */
+export const accessModesFor = (platform: PaidPlatform): AccessMode[] => (PAID_PLATFORMS[platform].freeTier ? ['free', 'byok', 'subscription'] : ['byok', 'subscription']);
+
+/** 設定裡的模式（預設：有免費方案用免費，否則自己的金鑰；相容舊版 tdxMode: 'provider'） */
 export function accessModeOf(settings: { accessModes?: Partial<Record<PaidPlatform, AccessMode>>; tdxMode?: string }, platform: PaidPlatform): AccessMode {
   const m = settings.accessModes?.[platform];
-  if (m) return m;
+  if (m && accessModesFor(platform).includes(m)) return m;
   if (platform === 'tdx' && (settings.tdxMode === 'provider' || settings.tdxMode === 'subscription')) return 'subscription';
-  return 'byok';
+  return PAID_PLATFORMS[platform].freeTier ? 'free' : 'byok';
 }

@@ -514,3 +514,10 @@
 - 訂閱代理路徑改為 `<subscriptionUrl>/<平台>/...`；app.json `tdxProviderUrl` 改為 `subscriptionUrl`
 - 設定頁：資料來源明細的付費平台共用 `PlatformPlanForm`（模式切換、解鎖、用量），各平台只提供自己的金鑰表單（TDX：`TdxKeyForm`）
 - 驗證：shared 296、app 204 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 天氣與空品也由使用者選擇（Open-Meteo）
+
+- Open-Meteo 登記為付費平台並有免費方案：免費（非商業，預設）／自己的商用金鑰（`MeteoKeyForm`，測試連線成功才儲存）／訂閱線上平台
+- `@home/shared` openMeteo.ts：依使用方式改寫網址（商用主機加 apikey、訂閱走代理）；`fetchWeather`／`fetchAirQuality` 接受使用方式；`refreshLife` 的第 6 個參數改為 `{ rail, weather, air }`
+- 設定頁「資料來源」天氣與空品合併為一列「天氣與空品」
+- 商用端點依官方說明撰寫，尚未以實際金鑰驗證
+- 驗證：shared 300、app 206 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

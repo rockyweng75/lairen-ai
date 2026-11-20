@@ -458,13 +458,13 @@
 
 ### 付費開放資料平台：自己的金鑰或訂閱線上平台
 
-所有開放資料來源採一樣的限制（lifeFetcher：快取、每日預算、去重、退避、手動間隔）。平台方會收費的來源一律提供兩種方式：
+所有開放資料來源採一樣的限制（lifeFetcher：快取、每日預算、去重、退避、手動間隔）。平台方會收費的來源一律提供兩種方式（平台另有免費方案時，再加「免費方案」由使用者選擇）：
 
 1. **使用者提供金鑰**（`byok`，免費）：金鑰加密存在裝置，請求從手機直接送到平台
 2. **訂閱線上平台**（`subscription`，付費解鎖）：請求送到訂閱代理 `<extra.subscriptionUrl>/<平台>/<平台原路徑>`，帶 `x-unlock-code` 標頭，由代理帶平台金鑰轉送；App 內沒有平台金鑰。app.json 沒設定 `extra.subscriptionUrl`（或不是 https 網址）時顯示「訂閱平台尚未開通」
 
-- 平台登記（`@home/shared` life/entitlement.ts `PAID_PLATFORMS`）：名稱、可解鎖功能、計費規則（例：TDX 1,500 次或 100 MB 為 1 點，取大者）、申請金鑰網址。目前付費平台：TDX（台鐵／高鐵時刻表、公車即時到站）。新增付費平台只要登記，設定頁「資料來源」自動出現兩種方式
-- 使用方式存在 `life.settings.accessModes[平台]`（預設 byok；舊版 `tdxMode: 'provider'` 視為訂閱）
+- 平台登記（`@home/shared` life/entitlement.ts `PAID_PLATFORMS`）：名稱、可解鎖功能、計費規則（例：TDX 1,500 次或 100 MB 為 1 點，取大者）、申請金鑰網址。目前付費平台：TDX（台鐵／高鐵時刻表、公車即時到站）；Open-Meteo（天氣預報、空氣品質：免費方案限非商業使用／自己的商用金鑰 customer-api.open-meteo.com＋apikey／訂閱，預設免費方案；訂閱路徑 `<訂閱網址>/openMeteo/api|air-quality-api/...`）。新增付費平台只要登記，設定頁「資料來源」自動出現兩種方式
+- 使用方式存在 `life.settings.accessModes[平台]`（預設：有免費方案用免費，否則 byok；舊版 `tdxMode: 'provider'` 視為訂閱）
 - 解鎖碼：`TDX1-<base64url(JSON)>.<base64url(Ed25519 簽章)>`，內容 `{ v:2, id, plan:'opendata', platforms: { 平台: [功能] }, exp }`（第一版 `{ v:1, plan:'tdx', features }` 仍接受）；App 用內建公鑰（`extra.unlockPublicKey`）離線驗證，加密存在裝置 `life.entitlement`。一組碼可解鎖多個平台；沒有綁定裝置，代理可依 `id` 統計與停用
 - 簽發：`node app/scripts/unlock-code.js keygen`／`sign <編號> [到期日] [平台:功能,功能]`；私鑰只留在供應商電腦。之後接 Google Play 付款時，付款成功一樣換成解鎖碼
 - 判斷（`resolveAccess`）：byok 有金鑰才查（否則 needKey）；subscription 要有效解鎖且含該功能（否則 locked）、且有訂閱網址（否則 subscriptionUnavailable）；不能查時不發請求

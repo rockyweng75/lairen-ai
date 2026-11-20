@@ -4,7 +4,7 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));
 
 import { loadEntitlement, loadSubscriptionUsage, recordSubscriptionUsage, redeemUnlockCode } from '../src/data/entitlement';
-import { tdxAccessFor } from '../src/features/useLife';
+import { meteoAccessFor, tdxAccessFor } from '../src/features/useLife';
 
 const kp = unlockKeyPair(new Uint8Array(32).fill(3));
 const today = '2026-11-20';
@@ -30,6 +30,18 @@ describe('付費平台：自己的金鑰（免費）或訂閱線上平台', () =
     expect(tdxAccessFor(sub, {}, ent, '2027-02-01').rail).toEqual({ blocked: 'locked' });
     // 舊版設定 tdxMode: 'provider' 視為訂閱
     expect(tdxAccessFor({ ...DEFAULT_LIFE_SETTINGS, tdxMode: 'provider' }, keys, null, today).rail).toEqual({ blocked: 'locked' });
+  });
+
+  it('天氣與空品：預設免費方案；自己的金鑰沒填不查；訂閱依解鎖的功能', async () => {
+    expect(meteoAccessFor({ ...DEFAULT_LIFE_SETTINGS }, {}, null, today)).toEqual({ weather: { kind: 'free' }, air: { kind: 'free' } });
+    const byok = { ...DEFAULT_LIFE_SETTINGS, accessModes: { openMeteo: 'byok' as const } };
+    expect(meteoAccessFor(byok, {}, null, today).weather).toEqual({ blocked: 'needKey' });
+    expect(meteoAccessFor(byok, { openMeteo: 'k' }, null, today).air).toEqual({ kind: 'byok', apiKey: 'k' });
+    const r = await redeemUnlockCode(signUnlockCode({ v: 2, id: 'm', plan: 'opendata', platforms: { openMeteo: ['weather'] }, exp: null }, kp.privateKey), today, kp.publicKey);
+    const ent = r.ok ? r.entitlement : null;
+    const sub = meteoAccessFor({ ...DEFAULT_LIFE_SETTINGS, accessModes: { openMeteo: 'subscription' } }, {}, ent, today);
+    expect(sub.weather).toMatchObject({ kind: 'subscription', baseUrl: 'https://sub.example.com/openMeteo' });
+    expect(sub.air).toEqual({ blocked: 'locked' });
   });
 
   it('訂閱用量依平台按月累計（同時寫入不互相覆蓋）', async () => {

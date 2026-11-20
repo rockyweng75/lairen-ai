@@ -9,10 +9,11 @@ const base: SourceInput = { keys: {}, modes: {}, entitlement: null, subscription
 const row = (rows: ReturnType<typeof sourceRows>, id: string) => rows.find((r) => r.id === id)!;
 
 describe('生活資訊設定・資料來源清單', () => {
-  it('每個來源一列；TDX 時刻表與公車合併為一列，用量與上限相加', () => {
-    const rows = sourceRows({ ...base, usage: { weather: 3, tdxTimetable: 2, tdxBus: 5 } });
-    expect(rows.map((r) => r.id)).toEqual(['weather', 'airQuality', 'cwaAlert', 'tdx', 'oil', 'invoice', 'calendar', 'suspension', 'recall']);
-    expect(row(rows, 'weather')).toMatchObject({ used: 3, budget: 80, status: { label: '免費', tone: 'ok' } });
+  it('每個來源一列；同平台合併（天氣＋空品、TDX 時刻表＋公車），用量與上限相加', () => {
+    const rows = sourceRows({ ...base, usage: { weather: 3, airQuality: 1, tdxTimetable: 2, tdxBus: 5 } });
+    expect(rows.map((r) => r.id)).toEqual(['openMeteo', 'cwaAlert', 'tdx', 'oil', 'invoice', 'calendar', 'suspension', 'recall']);
+    expect(row(rows, 'openMeteo')).toMatchObject({ name: '天氣與空品', kind: 'paid', used: 4, budget: 160, status: { label: '免費方案', tone: 'ok' } });
+    expect(row(rows, 'oil').status).toEqual({ label: '免費', tone: 'ok' });
     expect(row(rows, 'tdx')).toMatchObject({ name: 'TDX 車班', used: 7, budget: 320, sources: ['tdxTimetable', 'tdxBus'] });
   });
 
@@ -26,6 +27,10 @@ describe('生活資訊設定・資料來源清單', () => {
     expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' }, entitlement: ent }), 'tdx').status).toEqual({ label: '平台尚未開通', tone: 'pending' });
     expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' }, entitlement: { ...ent, exp: '2026-11-01' } }), 'tdx').status.label).toBe('訂閱已過期');
     expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' }, entitlement: ent, subscriptionReady: true }), 'tdx').status.label).toBe('已訂閱');
+    // 天氣與空品：使用者自己選
+    expect(row(sourceRows({ ...base, modes: { openMeteo: 'byok' } }), 'openMeteo').status.label).toBe('需要金鑰');
+    expect(row(sourceRows({ ...base, modes: { openMeteo: 'byok' }, keys: { openMeteo: 'k' } }), 'openMeteo').status.label).toBe('自己的金鑰');
+    expect(row(sourceRows({ ...base, modes: { openMeteo: 'subscription' } }), 'openMeteo').status.label).toBe('尚未訂閱');
     expect(row(sourceRows({ ...base, paused: { oil: 1 } }), 'oil')).toMatchObject({ status: { label: '暫停中' }, note: expect.stringContaining('暫停 15 分鐘') });
     expect(row(sourceRows(base), 'recall')).toMatchObject({ kind: 'unsupported', status: { label: '暫停' }, note: expect.stringContaining('壓縮檔') });
   });

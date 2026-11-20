@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import type { SourceRow } from '../../data/lifeSources';
 import { useTheme } from '../../theme';
 import { PlatformPlanForm } from './PlatformPlanForm';
+import { MeteoKeyForm } from './MeteoKeyForm';
 import { TdxKeyForm } from './TdxKeyForm';
 import type { LifeData } from '../useLife';
 import { CwaKeyForm } from './CwaKeyForm';
@@ -26,7 +27,7 @@ export function SourceSheet({ row, life, settings, onClose, onSaveSettings }: {
       {row.kind === 'cwa' ? <CwaKeyForm keys={life.keys} /> : null}
       {row.kind === 'paid' && row.platform ? (
         <PlatformPlanForm platform={row.platform} life={life} settings={settings} onSaveSettings={onSaveSettings}>
-          {row.platform === 'tdx' ? <TdxKeyForm keys={life.keys} /> : null}
+          {row.platform === 'tdx' ? <TdxKeyForm keys={life.keys} /> : <MeteoKeyForm keys={life.keys} />}
         </PlatformPlanForm>
       ) : null}
 
