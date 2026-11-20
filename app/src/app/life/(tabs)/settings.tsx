@@ -12,7 +12,7 @@ import { lifeFetcher, saveLifeKeys, saveLifeSettings } from '../../../data/life'
 import { useTheme } from '../../../theme';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const USAGE_SOURCES: LifeSourceId[] = ['weather', 'airQuality', 'traOds', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert', 'suspension', 'recall', 'invoice', 'calendar'];
+const USAGE_SOURCES: LifeSourceId[] = ['weather', 'airQuality', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert', 'suspension', 'recall', 'invoice', 'calendar'];
 
 /**
  * 生活資訊・設定：天氣地點（只到鄉鎮區、可多個）、常用站牌與路線、常用油品、選用金鑰（TDX、氣象署）與測試連線、

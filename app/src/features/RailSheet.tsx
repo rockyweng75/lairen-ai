@@ -76,9 +76,7 @@ export function RailSheet({ visible, hasTdxKey, onClose, onSave }: { visible: bo
         {!list.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>找不到「{query.trim()}」，換個字試試。</Text> : null}
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>
-        {kind === 'THSR'
-          ? hasTdxKey ? '高鐵時刻表使用 TDX，一天抓一次。' : '高鐵時刻表需要 TDX 金鑰（下方「選用金鑰」）。'
-          : hasTdxKey ? '台鐵時刻表使用 TDX，一天抓一次。' : '台鐵時刻表使用台鐵官方每日時刻表，不需要金鑰；一天下載一次（約 2 MB）。'}
+        {hasTdxKey ? '時刻表使用 TDX，一天抓一次。' : '時刻表需要 TDX 金鑰（下方「選用金鑰」）；車站清單已內建，不需要連線。'}
       </Text>
       {error ? <Notice text={error} /> : null}
     </BottomSheet>

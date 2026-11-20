@@ -13,4 +13,3 @@ export * from './calendar';
 export * from './airQuality';
 export * from './recall';
 export * from './suspension';
-export * from './traOds';

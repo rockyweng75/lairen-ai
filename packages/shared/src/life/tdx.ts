@@ -1,11 +1,10 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
-import { fetchTraOds, routeKey } from './traOds';
 import { TRA_STATIONS } from './traStations';
 
 /**
  * 交通部 TDX：需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys）——台鐵／高鐵當日時刻（一天抓一次）、公車即時到站。
- * 沒有金鑰時台鐵改用台鐵官方每日時刻表（traOds.ts）；高鐵沒有免金鑰來源。
+ * 車站清單內建在程式裡（traStations.ts），不在執行時抓取。
  * 端點與欄位依 TDX Swagger 與官方範例（https://github.com/tdxmotc/SampleCode），2026-11-19 查詢。
  */
 export const TDX_API = 'https://tdx.transportdata.tw/api/basic';
@@ -97,7 +96,7 @@ export function suggestLeave(list: Departure[], arriveBy: string, toStationMin =
 /** 免金鑰時刻表（一天一次），經過 lifeFetcher */
 /**
  * 當日時刻表。TDX 現在不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
- * 有金鑰時帶權杖（401 換一次權杖再試）；沒有金鑰時台鐵改用官方每日時刻表，高鐵回傳 needKey。
+ * 有金鑰時帶權杖（401 換一次權杖再試）；沒有金鑰時不發請求、回傳 needKey。
  */
 export async function fetchRail(
   f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
@@ -107,13 +106,6 @@ export async function fetchRail(
     key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode: m,
     init: { headers }, parse: (t: string) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
   });
-  if (!keys && kind === 'TRA') {
-    const r = await fetchTraOds(f, [{ from, to }], date, mode);
-    const list = r.data?.[routeKey(from, to)] ?? null;
-    // 有當日檔但沒有這條路線（只讀快取時）→ stale；其他照抓取結果
-    const status = !list && (r.status === 'fresh' || r.status === 'cached') ? 'stale' : r.status;
-    return { data: list, at: list ? r.at : null, status, ...(r.error ? { error: r.error } : {}) };
-  }
   if (mode === 'cacheOnly') return req({}, 'cacheOnly');
   if (!keys) {
     const cached = await req({}, 'cacheOnly');

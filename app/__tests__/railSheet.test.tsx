@@ -27,12 +27,12 @@ describe('新增常用路線（台鐵全部車站）', () => {
     await fireEvent.press(screen.getByTestId('rail-swap'));
     await fireEvent.press(screen.getByTestId('rail-save'));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ from: '0980', to: '1000' }));
-    expect(screen.getByText(/不需要金鑰/)).toBeTruthy();
+    expect(screen.getByText(/時刻表需要 TDX 金鑰/)).toBeTruthy();
   });
 
-  it('高鐵沒有金鑰時提示需要 TDX 金鑰', async () => {
+  it('高鐵 12 站可選', async () => {
     await render(<ThemeProvider scheme="light"><RailSheet visible hasTdxKey={false} onClose={() => {}} onSave={() => {}} /></ThemeProvider>);
     await fireEvent(screen.getByTestId('rail-kind'), 'onChange', 'THSR');
-    expect(screen.getByText(/高鐵時刻表需要 TDX 金鑰/)).toBeTruthy();
+    expect(screen.getByTestId('station-左營')).toBeTruthy();
   });
 });

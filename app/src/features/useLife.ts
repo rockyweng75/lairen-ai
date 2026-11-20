@@ -46,8 +46,8 @@ async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): P
   const rails: Record<string, LifeResult<Departure[]>> = {};
   for (const r of settings.rails) {
     const res = await fetchRail(lifeFetcher, r.kind, r.from, r.to, today, 'cacheOnly');
-    // 高鐵只有 TDX（不帶權杖會拒絕）：沒有金鑰也沒有快取時直接提示要金鑰；台鐵沒金鑰時用官方每日時刻表
-    rails[r.id] = r.kind === 'THSR' && !keys.tdx && !res.data ? { ...res, status: 'error', error: 'needKey' } : res;
+    // TDX 不帶權杖會拒絕：沒有金鑰也沒有快取時直接提示要金鑰
+    rails[r.id] = !keys.tdx && !res.data ? { ...res, status: 'error', error: 'needKey' } : res;
   }
   const alerts = keys.cwa ? await fetchCwaAlerts(lifeFetcher, keys.cwa, 'cacheOnly') : null;
   const usage = await lifeFetcher.usage();

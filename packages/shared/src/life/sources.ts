@@ -10,7 +10,7 @@ export const LIFE_CHECKED_AT = '2026-11-19';
 
 export type LifeSourceId =
   | 'weather' | 'airQuality' | 'cwaAlert'
-  | 'tdxTimetable' | 'tdxBus' | 'tdxToken' | 'traOds'
+  | 'tdxTimetable' | 'tdxBus' | 'tdxToken'
   | 'oil'
   | 'invoice' | 'calendar' | 'recall' | 'suspension';
 
@@ -107,15 +107,6 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     // 2026-11-20 實測：不帶權杖回 401「Valid API Key Required」，改為需要會員金鑰（與公車共用 Client ID／Secret）
     limits: '需會員 Client ID／Secret（不帶權杖會回 401）；每個來源 IP 每秒 50 次',
     dailyBudget: 20, byok: true,
-  },
-  traOds: {
-    id: 'traOds', name: '台鐵每日時刻表（免金鑰）', provider: '國營臺灣鐵路公司 臺鐵資料開放平台',
-    endpoint: 'https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list',
-    license: '政府資料開放授權條款第 1 版；免申請',
-    docs: ['https://data.gov.tw/dataset/6138', 'https://data.gov.tw/dataset/33425'],
-    // 2026-11-20 實測：清單頁約 15 KB、每日檔約 2 MB（沒有壓縮）
-    limits: '沒有 TDX 金鑰時使用；清單約 15 KB、當日檔約 2 MB，一天一次，新增路線時才再抓',
-    dailyBudget: 6, byok: false,
   },
   tdxBus: {
     id: 'tdxBus', name: '公車即時到站（選用）', provider: '交通部 TDX 運輸資料流通服務',

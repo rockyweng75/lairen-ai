@@ -17,5 +17,3 @@
 | datagov-14718.json／dgpa-calendar-115.csv | data.gov.tw API v2 資料集 14718 與當年度 CSV（日期為示意） |
 | fda-recall-62.json | 食藥署 data.fda.gov.tw opendata export 62 |
 | open-meteo-air.json | https://open-meteo.com/en/docs/air-quality-api |
-| tra-ods-list.html | 臺鐵資料開放平台 railway_schedule/JSON/list（2026-11-20 實際回應，只留兩列） |
-| tra-ods-day.json | 臺鐵每日時刻表 20261120.json（實際回應，只留臺北→新竹各車種各一班、反向一班，停靠站只留 0980／1000／1020／1210；9999 為測試用的貨車） |

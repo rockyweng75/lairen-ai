@@ -4,7 +4,7 @@ import type { RailStation } from './tdx';
  * 台鐵全部營業車站（244 站），依縣市分組（北到南、再東部）。
  * 來源：臺鐵車站基本資料集（data.gov.tw 33425，ods.railway.gov.tw），2026-11-20 下載；
  * 代碼即 TDX v3 StationID 與台鐵每日時刻表的 Station。縣市取自車站地址；不含調車場與「臺北-環島」虛擬站。
- * 重新產生：見 docs/progress.md「車班重新設計」。
+ * 內建在程式裡，App 執行時不抓車站資料；台鐵增設車站時重新產生（見 docs/progress.md「車班重新設計」）。
  */
 const RAW: ReadonlyArray<readonly [string, string]> = [
   ['基隆市', '0900 基隆,0910 三坑,0920 八堵,0930 七堵,0940 百福,7361 海科館,7390 暖暖'],

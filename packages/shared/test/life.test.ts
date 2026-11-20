@@ -250,11 +250,11 @@ describe('TDX 權杖快取與過期', () => {
     const seen: Array<{ url: string; headers?: Record<string, string> }> = [];
     const { fn } = fakeFetch();
     const f = createLifeFetcher({ fetch: (u, i) => { seen.push({ url: u, headers: i?.headers }); return fn(u, i); }, store: memoryLifeStore(), now: () => 0 });
-    const none = await fetchRail(f, 'THSR', '1000', '1040', '2026-11-19');
-    expect(none).toMatchObject({ status: 'error', error: 'needKey', data: null });
-    // 台鐵沒有金鑰改用台鐵官方時刻表（見 tra.test.ts），不會打 TDX
-    await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19');
-    expect(seen.filter((x) => x.url.includes('tdx'))).toHaveLength(0);
+    for (const kind of ['TRA', 'THSR'] as const) {
+      const none = await fetchRail(f, kind, '1000', kind === 'TRA' ? '1210' : '1040', '2026-11-19');
+      expect(none).toMatchObject({ status: 'error', error: 'needKey', data: null });
+    }
+    expect(seen).toHaveLength(0);
     const ok = await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19', 'auto', { clientId: 'id', clientSecret: 's' }, 0);
     expect(ok.status).toBe('fresh');
     const rail = seen.find((x) => x.url.includes('/TRA/'));
