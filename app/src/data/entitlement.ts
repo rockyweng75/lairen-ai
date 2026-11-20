@@ -12,9 +12,15 @@ import { secure } from './secure';
 export const ENTITLEMENT_KEY = 'life.entitlement';
 export const SUBSCRIPTION_USAGE_KEY = 'life.subscriptionUsage';
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { unlockPublicKey?: string; subscriptionUrl?: string | null };
-export const unlockPublicKey = (): string | null => extra.unlockPublicKey || null;
-export const subscriptionUrl = (): string | null => extra.subscriptionUrl || null;
+const extra = (Constants.expoConfig?.extra ?? {}) as { unlockPublicKey?: unknown; subscriptionUrl?: unknown };
+/** 只接受非空字串（打包時 app.json 的 null 會變成 {}，不能當成已設定） */
+const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+export const unlockPublicKey = (): string | null => str(extra.unlockPublicKey);
+/** 訂閱代理網址：在 app.json extra.subscriptionUrl 設定（例 https://sub.example.com）；沒設定＝訂閱平台尚未開通 */
+export const subscriptionUrl = (): string | null => {
+  const u = str(extra.subscriptionUrl);
+  return u && /^https:\/\//.test(u) ? u : null;
+};
 
 export async function loadEntitlement(): Promise<Entitlement | null> {
   const e = (await secure.read<Entitlement>(ENTITLEMENT_KEY).catch(() => null)) ?? null;

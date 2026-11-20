@@ -37,3 +37,15 @@ describe('付費平台：自己的金鑰（免費）或訂閱線上平台', () =
     expect(await loadSubscriptionUsage()).toEqual({ tdx: { month: '2026-11', calls: 3, bytes: 1750 } });
   });
 });
+
+describe('訂閱網址設定', () => {
+  it('打包後的 null（變成 {}）、空字串、非 https 都視為未設定', () => {
+    for (const v of [{}, '', '  ', 'http://sub.example.com', null, 123]) {
+      jest.resetModules();
+      jest.doMock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { subscriptionUrl: v } } } }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { subscriptionUrl } = require('../src/data/entitlement') as typeof import('../src/data/entitlement');
+      expect(subscriptionUrl()).toBeNull();
+    }
+  });
+});
