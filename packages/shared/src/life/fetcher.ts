@@ -64,6 +64,8 @@ export interface LifeFetcherOptions {
   isOnline?: () => boolean;
   /** 模組停用時回傳 false：不發出任何查詢 */
   enabled?: () => boolean;
+  /** 每次成功取得回應後通知（供應商服務用量統計：位元組數以 UTF-8 計） */
+  onResponse?: (info: { source: LifeSourceId; url: string; bytes: number }) => void;
   /** 覆寫每日預算（測試用） */
   budgets?: Partial<Record<LifeSourceId, number>>;
 }
@@ -178,7 +180,9 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
     if (res.status < 200 || res.status >= 300) return failed(`http-${res.status}`, null);
     let data: T;
     try {
-      data = req.parse(await res.text());
+      const text = await res.text();
+      opts.onResponse?.({ source: req.source, url: req.url, bytes: utf8Length(text) });
+      data = req.parse(text);
     } catch {
       return failed('parse', null);
     }
@@ -220,6 +224,19 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
 }
 
 export type LifeFetcher = ReturnType<typeof createLifeFetcher>;
+
+/** 字串的 UTF-8 位元組數（不依賴 TextEncoder） */
+export function utf8Length(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) { n += 4; i++; }
+    else n += 3;
+  }
+  return n;
+}
 
 /** 記憶體儲存（測試、網頁版沒有 localStorage 時） */
 export function memoryLifeStore(): LifeStore & { data: Map<string, string> } {

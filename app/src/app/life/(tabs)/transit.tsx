@@ -29,7 +29,9 @@ export default function LifeTransit() {
   const [bus, setBus] = useState<Record<string, LifeResult<BusEta[]>>>({});
   const [route, setRoute] = useState<Record<string, string>>({});
   const s = life.settings;
-  const hasKeys = !!life.keys.tdx;
+  const busAccess = life.tdx.bus;
+  const busBlocked = busAccess && 'blocked' in busAccess ? busAccess.blocked : null;
+  const hasKeys = !busBlocked;
   const now = Date.now();
   const hhmm = taipeiTime(now);
   const today = todayTaipei();
@@ -40,14 +42,14 @@ export default function LifeTransit() {
     let active = AppState.currentState === 'active';
     const tick = async () => {
       if (!active) return;
-      const r = await pollBuses(lifeFetcher, s, life.keys, Date.now());
+      const r = await pollBuses(lifeFetcher, s, life.keys, Date.now(), 'auto', busAccess);
       setBus(r);
     };
     void tick();
     const timer = setInterval(() => void tick(), BUS_POLL_MS);
     const sub = AppState.addEventListener('change', (st) => { active = st === 'active'; if (active) void tick(); });
     return () => { clearInterval(timer); sub.remove(); };
-  }, [s, hasKeys, life.on, life.keys]));
+  }, [s, hasKeys, life.on, life.keys, busAccess]));
 
   // 今天、明天有時間的行程（建議出門時間）
   const trips = useMemo(() => itemsInRange(sync, today, addDays(today, 1), null).filter((x) => x.event.kind === 'Event' && !x.event.allDay && x.event.startTime && (x.date > today || x.event.startTime > hhmm)), [sync, today, hhmm]);
@@ -94,7 +96,7 @@ export default function LifeTransit() {
           const res = bus[b.id];
           return (
             <Section key={b.id} title={b.name} icon="bus" right={res?.at ? <Text style={[t.type.caption, { color: t.c.muted }]}>{taipeiTime(res.at)} 更新</Text> : null} testID={`bus-${b.id}`}>
-              {!hasKeys ? <Text style={[t.type.caption, { color: t.c.muted }]}>即時到站需要在「設定」填 TDX Client ID／Secret（免費註冊）。</Text>
+              {busBlocked ? <Text style={[t.type.caption, { color: t.c.muted }]}>{lifeErrorText(busBlocked)}</Text>
                 : res?.error ? <Notice text={lifeErrorText(res.error)} tone="info" />
                 : res?.data?.length ? res.data.slice(0, 6).map((e, i) => (
                   <View key={`${e.route}-${e.direction}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 4 }}>

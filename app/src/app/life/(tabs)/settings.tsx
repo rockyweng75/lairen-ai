@@ -1,5 +1,5 @@
 import {
-  BUS_CITIES, COUNTIES, LIFE_UNSUPPORTED, districtsOf, districtId, fetchCwaAlerts, FUEL_KEYS, FUEL_LABEL, LIFE_CHECKED_AT, LIFE_SOURCES, stationName, testTdxKeys,
+  BUS_CITIES, COUNTIES, LIFE_UNSUPPORTED, districtsOf, districtId, fetchCwaAlerts, FUEL_KEYS, FUEL_LABEL, LIFE_CHECKED_AT, LIFE_SOURCES, stationName,
   type FuelKey, type LifeBus, type LifeLocation, type LifeSettings, type LifeSourceId,
 } from '@home/shared';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet, Button, Chip, FormField, ModuleHeader, Notice, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { RailSheet } from '../../../features/RailSheet';
+import { TdxPlanSection } from '../../../features/TdxPlanSection';
 import { useLife } from '../../../features/useLife';
 import { lifeFetcher, saveLifeKeys, saveLifeSettings } from '../../../data/life';
 import { useTheme } from '../../../theme';
@@ -26,8 +27,6 @@ export default function LifeSettingsScreen() {
   const [locSheet, setLocSheet] = useState<LifeLocation | 'new' | null>(null);
   const [railSheet, setRailSheet] = useState(false);
   const [busSheet, setBusSheet] = useState(false);
-  const [tdxId, setTdxId] = useState<string | null>(null);
-  const [tdxSecret, setTdxSecret] = useState('');
   const [cwa, setCwa] = useState<string | null>(null);
   const [keyMsg, setKeyMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [testing, setTesting] = useState(false);
@@ -38,18 +37,6 @@ export default function LifeSettingsScreen() {
     if (message) toast.show({ message, onUndo: undo ? async () => { await saveLifeSettings(undo); } : undefined });
   };
 
-  const testTdx = async () => {
-    const id = (tdxId ?? life.keys.tdx?.clientId ?? '').trim();
-    const secret = tdxSecret.trim() || life.keys.tdx?.clientSecret || '';
-    if (!id || !secret) { setKeyMsg({ text: '請填 Client ID 與 Client Secret', ok: false }); return; }
-    setTesting(true);
-    const ok = await testTdxKeys(lifeFetcher, { clientId: id, clientSecret: secret }, Date.now()).catch(() => false);
-    setTesting(false);
-    if (!ok) { setKeyMsg({ text: '連線失敗：金鑰無效、網路不通，或今天的測試次數已用完', ok: false }); return; }
-    await saveLifeKeys({ ...life.keys, tdx: { clientId: id, clientSecret: secret } });
-    setTdxSecret('');
-    setKeyMsg({ text: '已連線，公車即時到站已開啟', ok: true });
-  };
   const testCwa = async () => {
     const key = (cwa ?? '').trim();
     if (!key) { setKeyMsg({ text: '請填氣象署授權碼', ok: false }); return; }
@@ -115,17 +102,15 @@ export default function LifeSettingsScreen() {
           <Text style={[t.type.caption, { color: t.c.muted }]}>依早上的預報，在每日摘要時間提醒；不為推播另外查詢。</Text>
         </Section>
 
+        <TdxPlanSection life={life} settings={s} onSaveSettings={(next) => save(next)} />
+
         <Section title="選用金鑰" icon="key">
-          <Text style={[t.type.caption, { color: t.c.muted }]}>不填也能用天氣、台鐵高鐵時刻表與油價。金鑰只存在這支手機，不同步給家人、不放進邀請碼。</Text>
-          <Text style={[t.type.label, { color: t.c.ink }]}>交通部 TDX（台鐵／高鐵時刻表、公車即時到站）{life.keys.tdx ? '・已設定' : ''}</Text>
-          <FormField label="Client ID" value={tdxId ?? life.keys.tdx?.clientId ?? ''} onChangeText={setTdxId} autoCapitalize="none" testID="tdx-id" />
-          <FormField label="Client Secret" value={tdxSecret} onChangeText={setTdxSecret} placeholder={life.keys.tdx ? '••••••••（已儲存）' : ''} secureTextEntry autoCapitalize="none" testID="tdx-secret" />
-          <Button label="測試連線並儲存" size="md" variant="outline" loading={testing} onPress={() => void testTdx()} testID="tdx-test" />
+          <Text style={[t.type.caption, { color: t.c.muted }]}>不填也能用天氣、油價、發票與停班停課。金鑰只存在這支手機，不同步給家人、不放進邀請碼。</Text>
           <Text style={[t.type.label, { color: t.c.ink }]}>中央氣象署（天氣特報）{life.keys.cwa ? '・已設定' : ''}</Text>
           <FormField label="授權碼" value={cwa ?? ''} onChangeText={setCwa} placeholder={life.keys.cwa ? 'CWA-••••••••（已儲存）' : 'CWA-'} autoCapitalize="none" testID="cwa-key" />
           <Button label="測試連線並儲存" size="md" variant="outline" loading={testing} onPress={() => void testCwa()} testID="cwa-test" />
           {keyMsg ? <Notice text={keyMsg.text} tone={keyMsg.ok ? 'info' : 'danger'} testID="key-msg" /> : null}
-          {life.keys.tdx || life.keys.cwa ? <Button label="清除金鑰" size="sm" variant="danger-outline" onPress={() => { const prev = life.keys; void saveLifeKeys({}); toast.show({ message: '已清除金鑰', onUndo: async () => { await saveLifeKeys(prev); } }); }} testID="keys-clear" /> : null}
+          {life.keys.cwa ? <Button label="清除金鑰" size="sm" variant="danger-outline" onPress={() => { const prev = life.keys; void saveLifeKeys({ ...prev, cwa: null }); toast.show({ message: '已清除授權碼', onUndo: async () => { await saveLifeKeys(prev); } }); }} testID="keys-clear" /> : null}
         </Section>
 
         <Section title="今天已用請求" icon="refresh" testID="life-usage">

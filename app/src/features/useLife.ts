@@ -2,10 +2,12 @@ import {
   cachedCalendar, cachedDraws, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, refreshLife, taipeiDate, weatherKey,
   type AirQuality, type CalendarDay, type InvoiceDraw, type RecallNotice, type Suspension,
   type CwaAlert, type Departure, type Forecast, type LifeKeys, type LifeResult, type LifeSettings, type LifeSourceId, type OilPrice,
+  resolveTdxAccess, type Entitlement, type ProviderUsage, type TdxAccessArg, type TdxFeature,
 } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { emitLifeChange, lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
+import { loadEntitlement, loadProviderUsage, tdxProviderUrl } from '../data/entitlement';
 import { isModuleOn } from '../data/modules';
 import { useSession } from '../data/session';
 
@@ -26,13 +28,28 @@ export interface LifeData {
   suspension: LifeResult<Suspension> | null;
   claimed: Record<string, string>;
   recallIgnored: Set<string>;
+  /** TDX 車班：解鎖狀態、本月供應商服務用量、各功能怎麼查（或不能查的原因） */
+  entitlement: Entitlement | null;
+  providerUsage: ProviderUsage | null;
+  tdx: Record<TdxFeature, TdxAccessArg>;
 }
 
-const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set() };
+const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, providerUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } } };
+
+/** 依模式（自己的金鑰／供應商服務）決定台鐵高鐵與公車怎麼查 */
+export function tdxAccessFor(settings: LifeSettings, keys: LifeKeys, entitlement: Entitlement | null, today: string): Record<TdxFeature, TdxAccessArg> {
+  const one = (feature: TdxFeature): TdxAccessArg => {
+    const r = resolveTdxAccess({ mode: settings.tdxMode ?? 'byok', keys: keys.tdx, entitlement, providerUrl: tdxProviderUrl(), today, feature });
+    return 'access' in r ? r.access : r;
+  };
+  return { rail: one('rail'), bus: one('bus') };
+}
 
 /** 只讀快取組成畫面資料（不發請求） */
 async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): Promise<Omit<LifeData, 'settings' | 'keys'>> {
   const today = taipeiDate(nowMs);
+  const entitlement = await loadEntitlement();
+  const tdx = tdxAccessFor(settings, keys, entitlement, today);
   const weather: Record<string, LifeResult<Forecast>> = {};
   for (const loc of settings.locations) {
     const r = await fetchWeather(lifeFetcher, loc, 'cacheOnly');
@@ -46,8 +63,9 @@ async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): P
   const rails: Record<string, LifeResult<Departure[]>> = {};
   for (const r of settings.rails) {
     const res = await fetchRail(lifeFetcher, r.kind, r.from, r.to, today, 'cacheOnly');
-    // TDX 不帶權杖會拒絕：沒有金鑰也沒有快取時直接提示要金鑰
-    rails[r.id] = !keys.tdx && !res.data ? { ...res, status: 'error', error: 'needKey' } : res;
+    // 不能查（沒金鑰、未解鎖、服務未開通）且沒有快取時直接提示原因
+    const rail = tdx.rail;
+    rails[r.id] = rail && 'blocked' in rail && !res.data ? { ...res, status: 'error', error: rail.blocked } : res;
   }
   const alerts = keys.cwa ? await fetchCwaAlerts(lifeFetcher, keys.cwa, 'cacheOnly') : null;
   const usage = await lifeFetcher.usage();
@@ -61,6 +79,7 @@ async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): P
     draws: await cachedDraws(lifeFetcher), calendar: await cachedCalendar(lifeFetcher, nowMs),
     recalls: await fetchRecalls(lifeFetcher, 'cacheOnly'), suspension: await fetchSuspension(lifeFetcher, 'cacheOnly'),
     claimed: await loadClaimed(), recallIgnored: await loadRecallIgnored(),
+    entitlement, providerUsage: await loadProviderUsage(), tdx,
   };
 }
 
@@ -87,8 +106,9 @@ export function useLife() {
     if (!on) { await reload(); return; }
     setBusy(true);
     try {
-      const [settings, keys] = await Promise.all([loadLifeSettings(), loadLifeKeys()]);
-      await refreshLife(lifeFetcher, settings, keys, Date.now(), mode);
+      const [settings, keys, entitlement] = await Promise.all([loadLifeSettings(), loadLifeKeys(), loadEntitlement()]);
+      const now = Date.now();
+      await refreshLife(lifeFetcher, settings, keys, now, mode, tdxAccessFor(settings, keys, entitlement, taipeiDate(now)).rail);
       emitLifeChange();
     } finally {
       if (alive.current) setBusy(false);

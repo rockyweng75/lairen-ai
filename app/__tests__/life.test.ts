@@ -88,6 +88,7 @@ describe('生活資訊 × 家庭計劃、車輛：雨天改期（需確認後寫
   it('錯誤訊息：網頁版 CORS 提示用手機 App', () => {
     expect(lifeErrorText('network', 'web')).toBe('網頁版無法連線，請用手機 App');
     expect(lifeErrorText('network', 'android')).toBe('連不上資料來源，稍後再試');
-    expect(lifeErrorText('unauthorized')).toBe('金鑰無效或已過期');
+    expect(lifeErrorText('unauthorized')).toBe('金鑰無效、已過期，或解鎖已失效');
+    expect(lifeErrorText('locked')).toBe('供應商服務尚未解鎖（設定 → TDX 車班）');
   });
 });

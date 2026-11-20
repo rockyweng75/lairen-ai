@@ -489,3 +489,10 @@
 - 時刻來源：台鐵、高鐵都用 TDX 金鑰（曾試過免金鑰的臺鐵每日時刻表，依需求移除）；車站清單內建在程式，執行時不抓
 - 重新產生車站清單：下載資料集 33425 的 JSON，依地址取縣市，產生 traStations.ts
 - 驗證：shared 281、app 192 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## TDX 車班付費解鎖（解鎖機制，付款之後再接）
+
+- 設定頁「TDX 車班」：自己的金鑰（免費）／供應商服務（付費）切換；自己的金鑰可測試連線、前往 TDX 註冊；供應商服務可輸入解鎖碼、顯示到期日與本月用量（約幾點）、移除解鎖（可復原）；「購買」按鈕先標示即將推出
+- `@home/shared` life/entitlement.ts：解鎖碼簽發與驗證（Ed25519）、`resolveTdxAccess`、用量與點數估算；tdx.ts 的時刻表與公車改用同一套存取方式（自己的金鑰／供應商代理／不能查的原因）
+- 目前 app.json 的公鑰是測試用；正式上架前用 `node app/scripts/unlock-code.js keygen` 產生正式金鑰並替換公鑰
+- 尚未完成：供應商代理伺服器（驗證解鎖碼、帶供應商金鑰轉送 TDX、依 id 停用）、Google Play 付款
+- 驗證：shared 291、app 195 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

@@ -7,7 +7,8 @@ import { fetchCwaAlerts } from './cwa';
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { refreshOil, type FuelKey } from './oil';
 import { LIFE_TTL } from './sources';
-import { fetchBusEta, fetchRail, type BusEta, type RailKind, type TdxKeys } from './tdx';
+import { fetchBusEta, fetchRail, type BusEta, type RailKind, type TdxAccessArg, type TdxKeys } from './tdx';
+import type { TdxMode } from './entitlement';
 import { taipeiDate } from './time';
 import { forecastUrl, parseForecast, type Forecast } from './weather';
 
@@ -22,6 +23,8 @@ export interface LifeSettings {
   locations: LifeLocation[]; rails: LifeRail[]; buses: LifeBus[]; fuel: FuelKey | null;
   /** 降雨、大雨強風推播（只在這台裝置；預設開） */
   push?: boolean;
+  /** TDX 車班：自己的金鑰（免費，預設）或供應商服務（付費解鎖） */
+  tdxMode?: TdxMode;
 }
 /** 選用金鑰（只存在裝置 life.keys，不寫進變更紀錄、不同步） */
 export interface LifeKeys { tdx?: TdxKeys | null; cwa?: string | null }
@@ -41,7 +44,8 @@ export function fetchWeather(f: LifeFetcher, loc: LifeLocation, mode: LifeMode =
  * 油價（依週日時程）、有授權碼時的氣象署特報；#49 空品、發票、日曆、回收、停班課。公車到站不在這裡（只在車班頁開著時輪詢）。
  * 同縣市多個地點各自查（Open-Meteo 以座標查詢，沒有縣市合併端點）；同一鄉鎮區只查一次。
  */
-export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto') {
+export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', railAccess?: TdxAccessArg) {
+  const rail = railAccess !== undefined ? railAccess : keys.tdx;
   const today = taipeiDate(nowMs);
   const seen = new Set<string>();
   const jobs: Array<Promise<unknown>> = [];
@@ -54,7 +58,7 @@ export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKey
     const a = fetchAirQuality(f, loc.district, mode);
     if (a) jobs.push(a);
   }
-  for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode, keys.tdx, nowMs));
+  for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode, rail, nowMs));
   jobs.push(refreshOil(f, nowMs));
   if (keys.cwa) jobs.push(fetchCwaAlerts(f, keys.cwa, mode));
   // #49 發票中獎號碼（開獎時程）、辦公日曆（一年一次）、停班停課（有公告 30 分鐘／沒公告 6 小時，只在開 App 時）
@@ -63,10 +67,11 @@ export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKey
   await Promise.all(jobs);
 }
 
-/** 車班頁開著且前景時，每 30 秒呼叫一次；沒有 BYOK 時不查 */
-export async function pollBuses(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto'): Promise<Record<string, LifeResult<BusEta[]>>> {
+/** 車班頁開著且前景時，每 30 秒呼叫一次；沒有金鑰也沒有解鎖供應商服務時不查 */
+export async function pollBuses(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', busAccess?: TdxAccessArg): Promise<Record<string, LifeResult<BusEta[]>>> {
   const out: Record<string, LifeResult<BusEta[]>> = {};
-  if (!keys.tdx) return out;
-  for (const b of s.buses) out[b.id] = await fetchBusEta(f, keys.tdx, b.city, b.stationId, nowMs, mode);
+  const access = busAccess !== undefined ? busAccess : keys.tdx;
+  if (!access || 'blocked' in access) return out;
+  for (const b of s.buses) out[b.id] = await fetchBusEta(f, access, b.city, b.stationId, nowMs, mode);
   return out;
 }

@@ -1,6 +1,7 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { TRA_STATIONS } from './traStations';
+import type { TdxAccess, TdxBlocked } from './entitlement';
 
 /**
  * 交通部 TDX：需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys）——台鐵／高鐵當日時刻（一天抓一次）、公車即時到站。
@@ -98,29 +99,57 @@ export function suggestLeave(list: Departure[], arriveBy: string, toStationMin =
  * 當日時刻表。TDX 現在不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
  * 有金鑰時帶權杖（401 換一次權杖再試）；沒有金鑰時不發請求、回傳 needKey。
  */
-export async function fetchRail(
-  f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
-  keys?: TdxKeys | null, nowMs: number = Date.now(),
-): Promise<LifeResult<Departure[]>> {
-  const req = (headers: Record<string, string>, m: LifeMode) => f.request({
-    key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode: m,
-    init: { headers }, parse: (t: string) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
-  });
-  if (mode === 'cacheOnly') return req({}, 'cacheOnly');
-  if (!keys) {
-    const cached = await req({}, 'cacheOnly');
-    return cached.data ? cached : { ...cached, status: 'error', error: 'needKey' };
+/**
+ * 呼叫 TDX 的方式：自己的金鑰（換權杖、帶 Bearer）、供應商代理伺服器（路徑相同，改送到代理網址並帶解鎖碼），
+ * 或不能查的原因（{ blocked }）。也接受直接傳 TdxKeys（等同自己的金鑰）。
+ */
+export type TdxAccessArg = TdxAccess | TdxKeys | { blocked: TdxBlocked } | null | undefined;
+
+function normAccess(a: TdxAccessArg): { access: TdxAccess } | { blocked: TdxBlocked } {
+  if (!a) return { blocked: 'needKey' };
+  if ('blocked' in a) return a;
+  if ('kind' in a) return { access: a };
+  return { access: { kind: 'byok', keys: a } };
+}
+
+interface TdxGet<T> { key: string; source: 'tdxTimetable' | 'tdxBus'; url: string; ttl: number; mode: LifeMode; parse: (t: string) => T }
+
+async function tdxGet<T>(f: LifeFetcher, arg: TdxAccessArg, nowMs: number, base: TdxGet<T>): Promise<LifeResult<T>> {
+  const cacheOnly = () => f.request({ ...base, mode: 'cacheOnly' });
+  if (base.mode === 'cacheOnly') return cacheOnly();
+  const n = normAccess(arg);
+  if ('blocked' in n) {
+    const cached = await cacheOnly();
+    return cached.data ? cached : { ...cached, status: 'error', error: n.blocked };
   }
-  const go = (token: string) => req({ accept: 'application/json', authorization: `Bearer ${token}` }, mode);
-  const token = await tdxToken(f, keys, nowMs);
-  if (!token) return { ...(await req({}, 'cacheOnly')), status: 'error', error: 'unauthorized' };
+  const a = n.access;
+  if (a.kind === 'provider') {
+    return f.request({ ...base, url: base.url.replace(TDX_API, `${a.baseUrl}/api/basic`), init: { headers: { accept: 'application/json', 'x-unlock-code': a.code } } });
+  }
+  const go = (token: string) => f.request({ ...base, init: { headers: { accept: 'application/json', authorization: `Bearer ${token}` } } });
+  const token = await tdxToken(f, a.keys, nowMs);
+  if (!token) return { ...(await cacheOnly()), status: 'error', error: 'unauthorized' };
   const r = await go(token);
   if (r.error !== 'unauthorized') return r;
-  const fresh = await tdxToken(f, keys, nowMs, true);
+  const fresh = await tdxToken(f, a.keys, nowMs, true);
   return fresh ? go(fresh) : r;
 }
 
-// ── 公車即時到站（BYOK） ─────────────────────────────
+/**
+ * 當日時刻表。TDX 不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
+ * 自己的金鑰帶權杖（401 換一次權杖再試）；供應商服務走代理；不能查時不發請求、回傳原因（needKey／locked／providerUnavailable）。
+ */
+export function fetchRail(
+  f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
+  access?: TdxAccessArg, nowMs: number = Date.now(),
+): Promise<LifeResult<Departure[]>> {
+  return tdxGet(f, access, nowMs, {
+    key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode,
+    parse: (t: string) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
+  });
+}
+
+// ── 公車即時到站（自己的金鑰或供應商服務） ─────────────────────────────
 
 /** TDX 縣市代碼（公車 City） */
 export const BUS_CITIES = [
@@ -176,17 +205,8 @@ export async function tdxToken(f: LifeFetcher, keys: TdxKeys, nowMs: number, for
 }
 
 /** 公車到站：權杖過期（401）時換一次權杖再試 */
-export async function fetchBusEta(f: LifeFetcher, keys: TdxKeys, city: string, stationId: string, nowMs: number, mode: LifeMode = 'auto'): Promise<LifeResult<BusEta[]>> {
-  const go = async (token: string) => f.request({
-    key: `bus.${city}.${stationId}`, source: 'tdxBus', url: busEtaUrl(city, stationId), ttl: LIFE_TTL.busEta, mode,
-    init: { headers: { accept: 'application/json', authorization: `Bearer ${token}` } }, parse: parseBusEta,
-  });
-  const token = await tdxToken(f, keys, nowMs);
-  if (!token) return { ...(await f.request({ key: `bus.${city}.${stationId}`, source: 'tdxBus', url: '', ttl: LIFE_TTL.busEta, mode: 'cacheOnly', parse: parseBusEta })), status: 'error', error: 'unauthorized' };
-  const r = await go(token);
-  if (r.error !== 'unauthorized') return r;
-  const fresh = await tdxToken(f, keys, nowMs, true);
-  return fresh ? go(fresh) : r;
+export function fetchBusEta(f: LifeFetcher, access: TdxAccessArg, city: string, stationId: string, nowMs: number, mode: LifeMode = 'auto'): Promise<LifeResult<BusEta[]>> {
+  return tdxGet(f, access, nowMs, { key: `bus.${city}.${stationId}`, source: 'tdxBus', url: busEtaUrl(city, stationId), ttl: LIFE_TTL.busEta, mode, parse: parseBusEta });
 }
 
 /** 測試連線用：換權杖成功即可 */

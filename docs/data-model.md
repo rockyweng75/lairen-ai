@@ -455,3 +455,12 @@
 7. 家計簿列表 ＋ 記帳表單 ＋ 月報/預算
 8. AI 對話頁（含預填表單確認卡片；查庫存、採購、使用／丟棄、設備保養維修）
 9. 家庭成員與邀請（模組頁右上進入；家庭層級，跨模組共用）
+
+### TDX 車班付費解鎖
+
+- 兩種模式（`life.settings.tdxMode`，只存在裝置）：`byok` 自己的 TDX 金鑰（免費，預設）；`provider` 供應商服務（付費解鎖）
+- 供應商服務：請求送到供應商代理伺服器（`app.json extra.tdxProviderUrl`，路徑與 TDX `/api/basic/...` 相同，帶 `x-unlock-code` 標頭），由伺服器帶供應商的 TDX 金鑰；App 內沒有供應商金鑰。網址為 null 時顯示「供應商服務尚未開通」
+- 解鎖碼：`TDX1-<base64url(JSON)>.<base64url(Ed25519 簽章)>`，內容 `{ v:1, id, plan:'tdx', features:['rail','bus'], exp }`；App 用內建公鑰（`extra.unlockPublicKey`）離線驗證，存在裝置 `life.entitlement`（不同步、不放進邀請碼）。沒有綁定裝置，代理伺服器可依 `id` 統計與停用
+- 簽發：`node app/scripts/unlock-code.js keygen`／`sign <編號> [到期日] [rail,bus]`；私鑰只留在供應商電腦。之後接 Google Play 付款時，付款成功一樣換成解鎖碼
+- 判斷（`resolveTdxAccess`）：byok 有金鑰才查（否則 needKey）；provider 要有效解鎖且含該功能（否則 locked）、且有代理網址（否則 providerUnavailable）；不能查時不發請求
+- 用量估算：供應商服務每次回應記在裝置 `life.providerUsage`（按月：次數、位元組），點數＝max(次數／1,500, 位元組／100 MB)，實際以 TDX 計費為準

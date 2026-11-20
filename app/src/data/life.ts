@@ -4,6 +4,7 @@ import {
   type LifeEvent, type LifeFetch, type LifeKeys, type LifeSettings, type LifeStore, type StockLike,
 } from '@home/shared';
 import { Platform } from 'react-native';
+import { recordProviderUsage, tdxProviderUrl } from './entitlement';
 import { itemViews } from './inventory';
 import { persist } from './persist';
 import { itemsInRange } from './plans';
@@ -41,7 +42,13 @@ const realFetch: LifeFetch = async (url, init) => {
   return { status: r.status, headers: { get: (k) => r.headers.get(k) }, text: () => r.text() };
 };
 
-export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn });
+/** 送到供應商代理伺服器的請求記用量（估算 TDX 點數） */
+const onResponse = ({ url, bytes }: { url: string; bytes: number }) => {
+  const base = tdxProviderUrl();
+  if (base && url.startsWith(base.replace(/\/+$/, ''))) void recordProviderUsage(todayTaipei().slice(0, 7), bytes);
+};
+
+export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, onResponse });
 
 // ── 變動通知（畫面與推播排程只讀快取，資料更新後重算） ──
 const listeners = new Set<() => void>();
@@ -69,8 +76,10 @@ export async function saveLifeKeys(k: LifeKeys) {
 export function lifeErrorText(error: string | undefined, platform: string = Platform.OS): string {
   if (!error) return '';
   if (error === 'network') return platform === 'web' ? '網頁版無法連線，請用手機 App' : '連不上資料來源，稍後再試';
-  if (error === 'unauthorized') return '金鑰無效或已過期';
-  if (error === 'needKey') return '時刻表需要 TDX 金鑰（設定 → 選用金鑰）';
+  if (error === 'unauthorized') return '金鑰無效、已過期，或解鎖已失效';
+  if (error === 'needKey') return '需要 TDX 金鑰，或改用供應商服務（設定 → TDX 車班）';
+  if (error === 'locked') return '供應商服務尚未解鎖（設定 → TDX 車班）';
+  if (error === 'providerUnavailable') return '供應商服務尚未開通，暫時請用自己的 TDX 金鑰';
   if (error === 'parse') return '資料格式改變，暫時無法顯示';
   if (error === 'http-429') return '請求太頻繁，稍後自動再試';
   return '資料來源暫時無法使用';
