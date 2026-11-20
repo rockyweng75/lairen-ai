@@ -34,3 +34,22 @@ describe('桌面小工具繪製', () => {
     expect(texts(tree)).toEqual(['小工具暫時無法顯示', '資料庫無法開啟']);
   });
 });
+
+/** 小工具選單預覽圖的範例資料；設定 WIDGET_TREES 時輸出畫面樹給 scripts/widget-previews.js 截圖 */
+const PREVIEW = {
+  ready: true, summary: { expiring: 2, restock: 3, toBuy: 5, maintenance: 1 }, hasVehicle: true,
+  shopping: [
+    { id: 'a', name: '鮮奶', quantityText: '2 瓶', checked: false, runningOut: true },
+    { id: 'b', name: '衛生紙', quantityText: '1 串', checked: true, runningOut: false },
+    { id: 'c', name: '雞蛋', quantityText: '1 盒', checked: false, runningOut: false },
+    { id: 'd', name: '洗碗精', quantityText: '1 瓶', checked: false, runningOut: false },
+  ],
+  checkedCount: 1, carriers: [{ memberId: 'm', name: '媽媽', code: '/ABC1234' }],
+} as unknown as WidgetData;
+
+it('預覽圖畫面樹', async () => {
+  const out: Record<string, unknown> = {};
+  for (const n of WIDGET_NAMES) out[n] = buildWidgetTree(((await renderWidget(n, PREVIEW, 1)) as { light: React.JSX.Element }).light);
+  if (process.env.WIDGET_TREES) require('fs').writeFileSync(process.env.WIDGET_TREES, JSON.stringify(out));
+  expect(Object.keys(out)).toEqual([...WIDGET_NAMES]);
+});
