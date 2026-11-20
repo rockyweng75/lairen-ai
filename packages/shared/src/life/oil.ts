@@ -20,9 +20,9 @@ function fuelOf(name: string): FuelKey | null {
   return m ? (m[1] as FuelKey) : null;
 }
 
-/** 「2026/11/16」「2026-11-16T00:00:00」「115/11/16」→ YYYY-MM-DD */
+/** 「2026/11/16」「2026-11-16T00:00:00」「115/11/16」「1151116」（中油實際回傳）「20261116」→ YYYY-MM-DD */
 export function normalizeDate(s: string): string | null {
-  const m = s.trim().match(/^(\d{2,4})[/-](\d{1,2})[/-](\d{1,2})/);
+  const m = s.trim().match(/^(\d{2,4})[/-](\d{1,2})[/-](\d{1,2})/) ?? s.trim().match(/^(\d{3,4})(\d{2})(\d{2})$/);
   if (!m) return null;
   let y = Number(m[1]);
   if (y < 1911) y += 1911;

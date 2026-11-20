@@ -70,6 +70,7 @@ export function lifeErrorText(error: string | undefined, platform: string = Plat
   if (!error) return '';
   if (error === 'network') return platform === 'web' ? '網頁版無法連線，請用手機 App' : '連不上資料來源，稍後再試';
   if (error === 'unauthorized') return '金鑰無效或已過期';
+  if (error === 'needKey') return '需要 TDX 金鑰才能查時刻表（設定 → 選用金鑰）';
   if (error === 'parse') return '資料格式改變，暫時無法顯示';
   if (error === 'http-429') return '請求太頻繁，稍後自動再試';
   return '資料來源暫時無法使用';

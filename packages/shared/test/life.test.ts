@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   alertFor, autoLimit, createLifeFetcher, currentHour, DISASTER_SUPPLIES, estimateFuelCost, every3h, fetchBusEta, fetchRail, forecastUrl, lifeTips, LIFE_SOURCES,
-  memoryLifeStore, mergeOilHistory, nextDepartures, oilFetchDue, oilView, oilWindowStart, parseBusEta, parseCpcPrices, parseCwaAlerts, parseForecast,
+  memoryLifeStore, mergeOilHistory, normalizeDate, nextDepartures, oilFetchDue, oilView, oilWindowStart, parseBusEta, parseCpcPrices, parseCwaAlerts, parseForecast,
   parseThsrTimetable, parseTraTimetable, pollBuses, refreshLife, refreshOil, retryAfterMs, shortages, suggestLeave, taipeiDate, tdxToken, weatherPushes, weatherText,
   type LifeEvent, type LifeFetch, type LifeSettings, type StockLike,
 } from '../src';
@@ -65,6 +65,15 @@ describe('回應解析（錄好的樣本）', () => {
   it('中油牌價：只取汽柴油零售 92／95／98／超柴，生效日', () => {
     expect(parseCpcPrices(fx('cpc-sixtypeoillistprice.json'))).toEqual({ effective: '2026-11-23', prices: { '98': 31.3, '95': 29.3, '92': 27.8, diesel: 26.6 } });
     expect(() => parseCpcPrices('[]')).toThrow();
+    // 中油實際回傳（2026-11-20）：牌價生效日期是沒有分隔的民國日期
+    const real = JSON.stringify([
+      { 型別名稱: '汽柴油零售', 產品名稱: '98無鉛汽油', 參考牌價_金額: 34.7, 牌價生效日期: '1151116' },
+      { 型別名稱: '汽柴油零售', 產品名稱: '95無鉛汽油', 參考牌價_金額: 32.7, 牌價生效日期: '1151116' },
+      { 型別名稱: '汽柴油零售', 產品名稱: '超級柴油', 參考牌價_金額: 28.9, 牌價生效日期: '1151116' },
+    ]);
+    expect(parseCpcPrices(real)).toEqual({ effective: '2026-11-16', prices: { '98': 34.7, '95': 32.7, diesel: 28.9 } });
+    expect(normalizeDate('20261116')).toBe('2026-11-16');
+    expect(normalizeDate('115/11/16')).toBe('2026-11-16');
   });
   it('氣象署特報（選用）：寬鬆找出縣市與現象', () => {
     const a = parseCwaAlerts(fx('cwa-w-c0033-001.json'));
@@ -77,6 +86,25 @@ describe('回應解析（錄好的樣本）', () => {
 describe('lifeFetcher：快取、去重、預算、退避', () => {
   const weather = (f: ReturnType<typeof createLifeFetcher>, mode: 'auto' | 'manual' | 'cacheOnly' = 'auto') =>
     f.request({ key: 'weather.x', source: 'weather', url: 'https://api.open-meteo.com/x', ttl: 3600_000, parse: parseForecast, mode });
+
+  it('畫面讀快取時剛好開始更新：更新仍會真的發出請求（不併進只讀快取）', async () => {
+    const c = clock('2026-11-19T08:00');
+    const { fn, calls } = fakeFetch();
+    const f = createLifeFetcher({ fetch: fn, store: memoryLifeStore(), now: c.now });
+    const [read, fresh] = await Promise.all([weather(f, 'cacheOnly'), weather(f, 'auto')]);
+    expect(read.status).toBe('stale');
+    expect(fresh.status).toBe('fresh');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('第一次同時發出的多個請求，用量都有記到（不互相覆蓋狀態）', async () => {
+    const c = clock('2026-11-19T08:00');
+    const f = createLifeFetcher({ fetch: async () => { throw new Error('offline'); }, store: memoryLifeStore(), now: c.now });
+    await refreshLife(f, { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95' }, {}, c.now(), 'manual');
+    const used = await f.usage();
+    expect(used.weather).toBe(1);
+    expect(used.airQuality).toBe(1);
+  });
 
   it('TTL 內一律用快取；過期才重送', async () => {
     const c = clock('2026-11-19T08:00');
@@ -218,12 +246,17 @@ describe('TDX 權杖快取與過期', () => {
     expect(await pollBuses(f, { locations: [], rails: [], buses: [{ id: 'b', city: 'Taipei', stationId: '1', name: '和平復興路口' }], fuel: null }, {}, 0)).toEqual({});
     expect(calls).toHaveLength(0);
   });
-  it('時刻表不帶權杖（免金鑰）', async () => {
-    const seen: Array<Record<string, string> | undefined> = [];
+  it('時刻表：沒有 TDX 金鑰不發請求（TDX 不帶權杖回 401），有金鑰時帶權杖', async () => {
+    const seen: Array<{ url: string; headers?: Record<string, string> }> = [];
     const { fn } = fakeFetch();
-    const f = createLifeFetcher({ fetch: (u, i) => { seen.push(i?.headers); return fn(u, i); }, store: memoryLifeStore(), now: () => 0 });
-    await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19');
-    expect(seen[0]?.authorization).toBeUndefined();
+    const f = createLifeFetcher({ fetch: (u, i) => { seen.push({ url: u, headers: i?.headers }); return fn(u, i); }, store: memoryLifeStore(), now: () => 0 });
+    const none = await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19');
+    expect(none).toMatchObject({ status: 'error', error: 'needKey', data: null });
+    expect(seen).toHaveLength(0);
+    const ok = await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19', 'auto', { clientId: 'id', clientSecret: 's' }, 0);
+    expect(ok.status).toBe('fresh');
+    const rail = seen.find((x) => x.url.includes('/TRA/'));
+    expect(rail?.headers?.authorization).toMatch(/^Bearer /);
   });
 });
 
@@ -382,8 +415,8 @@ describe('請求次數（假時鐘模擬一週典型使用）', () => {
     // 列出數字（週一到週日）
     console.log('免金鑰每日請求數', JSON.stringify(days));
     for (const d of days) {
-      expect(d.tdxTimetable ?? 0).toBeLessThanOrEqual(20);
-      expect(d.tdxTimetable).toBe(2);
+      // TDX 時刻表沒有金鑰不查
+      expect(d.tdxTimetable ?? 0).toBe(0);
       expect(d.weather).toBe(10); // 2 地點 × 5 次開 App（間隔都超過 1 小時）
       expect(d.tdxBus ?? 0).toBe(0);
     }

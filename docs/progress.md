@@ -473,3 +473,11 @@
 - 比對規則 `app/src/data/shoppingMatch.ts`（`normalizeItemName`、`exactItemMatch`、`resolveShoppingInput`），單元測試 `app/__tests__/shoppingMatch.test.ts`
 - 驗證：shared 103、app 92 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 
+## 生活資訊實際連線修正
+
+- 實際連線驗證（2026-11-20）：天氣、空品、發票、辦公日曆、停班課可抓可解析
+- 油價：中油 `牌價生效日期` 實際是 `1151116`（沒有分隔的民國日期），`normalizeDate` 補上；之前每次都解析失敗
+- TDX 台鐵／高鐵時刻：不帶權杖回 401「Valid API Key Required」，改為需要 TDX 金鑰（與公車共用），沒有金鑰不發請求並提示
+- 食品回收：資料集 62 的 json 匯出實際是 12 MB 以上的 ZIP，暫停抓取並列入「尚未支援」
+- lifeFetcher：只讀快取不再參與去重（畫面讀快取與更新同時發生時，更新會被吞掉）；第一次同時讀取狀態共用同一次讀取（用量與失敗紀錄不再互相覆蓋）
+- 驗證：shared 278、app 182 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

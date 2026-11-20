@@ -2,7 +2,6 @@ import { fetchAirQuality } from './airQuality';
 import { refreshCalendar } from './calendar';
 import { findDistrict } from './districts';
 import { refreshDraws } from './lottery';
-import { fetchRecalls } from './recall';
 import { fetchSuspension } from './suspension';
 import { fetchCwaAlerts } from './cwa';
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
@@ -55,11 +54,12 @@ export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKey
     const a = fetchAirQuality(f, loc.district, mode);
     if (a) jobs.push(a);
   }
-  for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode));
+  for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode, keys.tdx, nowMs));
   jobs.push(refreshOil(f, nowMs));
   if (keys.cwa) jobs.push(fetchCwaAlerts(f, keys.cwa, mode));
-  // #49 發票中獎號碼（開獎時程）、辦公日曆（一年一次）、食品回收（每天）、停班停課（有公告 30 分鐘／沒公告 6 小時，只在開 App 時）
-  jobs.push(refreshDraws(f, nowMs), refreshCalendar(f, nowMs), fetchRecalls(f, mode), fetchSuspension(f, mode));
+  // #49 發票中獎號碼（開獎時程）、辦公日曆（一年一次）、停班停課（有公告 30 分鐘／沒公告 6 小時，只在開 App 時）
+  // 食品回收暫停：食藥署資料集 62 的 json 匯出實際是 12 MB 以上的 ZIP（2026-11-20 實測），無法解析且太耗流量
+  jobs.push(refreshDraws(f, nowMs), refreshCalendar(f, nowMs), fetchSuspension(f, mode));
   await Promise.all(jobs);
 }
 

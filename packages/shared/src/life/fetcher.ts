@@ -94,6 +94,8 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
   const enabled = opts.enabled ?? (() => true);
   const inflight = new Map<string, Promise<LifeResult<unknown>>>();
   let state: LifeFetcherState | null = null;
+  /** 第一次讀狀態時同時進來的請求共用同一次讀取（否則各自建立狀態物件，用量與失敗紀錄會互相覆蓋） */
+  let loading: Promise<LifeFetcherState> | null = null;
   /** 這個工作階段實際送出的請求（測試與除錯用） */
   const log: Array<{ at: number; source: LifeSourceId; key: string; mode: LifeMode }> = [];
 
@@ -102,12 +104,16 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
   async function load(): Promise<LifeFetcherState> {
     const day = taipeiDate(now());
     if (!state) {
-      try {
-        const raw = await opts.store.get(STATE_KEY);
-        state = raw ? (JSON.parse(raw) as LifeFetcherState) : emptyState(day);
-      } catch {
-        state = emptyState(day);
-      }
+      loading ??= (async () => {
+        try {
+          const raw = await opts.store.get(STATE_KEY);
+          return raw ? (JSON.parse(raw) as LifeFetcherState) : emptyState(day);
+        } catch {
+          return emptyState(day);
+        }
+      })();
+      const loaded = await loading;
+      state ??= loaded;
     }
     // 換日：預算歸零（暫停與退避保留到期限）
     if (state.day !== day) state = { ...emptyState(day), fails: state.fails };
@@ -185,6 +191,8 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
   return {
     /** 取資料：TTL 內用快取；同一個鍵同時只發一個請求 */
     request<T>(req: LifeRequest<T>): Promise<LifeResult<T>> {
+      // 只讀快取不參與去重：否則畫面讀快取時剛好開始更新，更新會併進「只讀快取」而沒有真的發出請求
+      if (req.mode === 'cacheOnly') return run(req);
       const running = inflight.get(req.key);
       if (running) return running as Promise<LifeResult<T>>;
       const p = run(req).finally(() => inflight.delete(req.key));

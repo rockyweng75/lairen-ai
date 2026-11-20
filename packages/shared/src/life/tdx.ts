@@ -88,12 +88,30 @@ export function suggestLeave(list: Departure[], arriveBy: string, toStationMin =
 }
 
 /** 免金鑰時刻表（一天一次），經過 lifeFetcher */
-export function fetchRail(f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto'): Promise<LifeResult<Departure[]>> {
-  return f.request({
-    key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode,
-    init: { headers: { accept: 'application/json' } },
-    parse: (t) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
+/**
+ * 當日時刻表。TDX 現在不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測），
+ * 所以沒有 TDX 金鑰時不發請求、回傳 needKey；有金鑰時帶權杖，401 換一次權杖再試。
+ */
+export async function fetchRail(
+  f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
+  keys?: TdxKeys | null, nowMs: number = Date.now(),
+): Promise<LifeResult<Departure[]>> {
+  const req = (headers: Record<string, string>, m: LifeMode) => f.request({
+    key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode: m,
+    init: { headers }, parse: (t: string) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
   });
+  if (mode === 'cacheOnly') return req({}, 'cacheOnly');
+  if (!keys) {
+    const cached = await req({}, 'cacheOnly');
+    return cached.data ? cached : { ...cached, status: 'error', error: 'needKey' };
+  }
+  const go = (token: string) => req({ accept: 'application/json', authorization: `Bearer ${token}` }, mode);
+  const token = await tdxToken(f, keys, nowMs);
+  if (!token) return { ...(await req({}, 'cacheOnly')), status: 'error', error: 'unauthorized' };
+  const r = await go(token);
+  if (r.error !== 'unauthorized') return r;
+  const fresh = await tdxToken(f, keys, nowMs, true);
+  return fresh ? go(fresh) : r;
 }
 
 // ── 公車即時到站（BYOK） ─────────────────────────────

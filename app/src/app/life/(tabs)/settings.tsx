@@ -116,7 +116,7 @@ export default function LifeSettingsScreen() {
 
         <Section title="選用金鑰" icon="key">
           <Text style={[t.type.caption, { color: t.c.muted }]}>不填也能用天氣、台鐵高鐵時刻表與油價。金鑰只存在這支手機，不同步給家人、不放進邀請碼。</Text>
-          <Text style={[t.type.label, { color: t.c.ink }]}>交通部 TDX（公車即時到站）{life.keys.tdx ? '・已設定' : ''}</Text>
+          <Text style={[t.type.label, { color: t.c.ink }]}>交通部 TDX（台鐵／高鐵時刻表、公車即時到站）{life.keys.tdx ? '・已設定' : ''}</Text>
           <FormField label="Client ID" value={tdxId ?? life.keys.tdx?.clientId ?? ''} onChangeText={setTdxId} autoCapitalize="none" testID="tdx-id" />
           <FormField label="Client Secret" value={tdxSecret} onChangeText={setTdxSecret} placeholder={life.keys.tdx ? '••••••••（已儲存）' : ''} secureTextEntry autoCapitalize="none" testID="tdx-secret" />
           <Button label="測試連線並儲存" size="md" variant="outline" loading={testing} onPress={() => void testTdx()} testID="tdx-test" />
