@@ -246,13 +246,15 @@ describe('TDX 權杖快取與過期', () => {
     expect(await pollBuses(f, { locations: [], rails: [], buses: [{ id: 'b', city: 'Taipei', stationId: '1', name: '和平復興路口' }], fuel: null }, {}, 0)).toEqual({});
     expect(calls).toHaveLength(0);
   });
-  it('時刻表：沒有 TDX 金鑰不發請求（TDX 不帶權杖回 401），有金鑰時帶權杖', async () => {
+  it('時刻表：沒有 TDX 金鑰不打 TDX（TDX 不帶權杖回 401），有金鑰時帶權杖', async () => {
     const seen: Array<{ url: string; headers?: Record<string, string> }> = [];
     const { fn } = fakeFetch();
     const f = createLifeFetcher({ fetch: (u, i) => { seen.push({ url: u, headers: i?.headers }); return fn(u, i); }, store: memoryLifeStore(), now: () => 0 });
-    const none = await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19');
+    const none = await fetchRail(f, 'THSR', '1000', '1040', '2026-11-19');
     expect(none).toMatchObject({ status: 'error', error: 'needKey', data: null });
-    expect(seen).toHaveLength(0);
+    // 台鐵沒有金鑰改用台鐵官方時刻表（見 tra.test.ts），不會打 TDX
+    await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19');
+    expect(seen.filter((x) => x.url.includes('tdx'))).toHaveLength(0);
     const ok = await fetchRail(f, 'TRA', '1000', '1210', '2026-11-19', 'auto', { clientId: 'id', clientSecret: 's' }, 0);
     expect(ok.status).toBe('fresh');
     const rail = seen.find((x) => x.url.includes('/TRA/'));

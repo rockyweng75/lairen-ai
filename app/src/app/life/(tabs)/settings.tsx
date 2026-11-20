@@ -1,17 +1,18 @@
 import {
-  BUS_CITIES, COUNTIES, LIFE_UNSUPPORTED, districtsOf, districtId, fetchCwaAlerts, FUEL_KEYS, FUEL_LABEL, LIFE_CHECKED_AT, LIFE_SOURCES, stationName, stationsOf, testTdxKeys,
-  type FuelKey, type LifeBus, type LifeLocation, type LifeRail, type LifeSettings, type LifeSourceId, type RailKind,
+  BUS_CITIES, COUNTIES, LIFE_UNSUPPORTED, districtsOf, districtId, fetchCwaAlerts, FUEL_KEYS, FUEL_LABEL, LIFE_CHECKED_AT, LIFE_SOURCES, stationName, testTdxKeys,
+  type FuelKey, type LifeBus, type LifeLocation, type LifeSettings, type LifeSourceId,
 } from '@home/shared';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, Button, Chip, FormField, ModuleHeader, Notice, Section, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { BottomSheet, Button, Chip, FormField, ModuleHeader, Notice, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { RailSheet } from '../../../features/RailSheet';
 import { useLife } from '../../../features/useLife';
 import { lifeFetcher, saveLifeKeys, saveLifeSettings } from '../../../data/life';
 import { useTheme } from '../../../theme';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const USAGE_SOURCES: LifeSourceId[] = ['weather', 'airQuality', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert', 'suspension', 'recall', 'invoice', 'calendar'];
+const USAGE_SOURCES: LifeSourceId[] = ['weather', 'airQuality', 'traOds', 'tdxTimetable', 'tdxBus', 'oil', 'cwaAlert', 'suspension', 'recall', 'invoice', 'calendar'];
 
 /**
  * 生活資訊・設定：天氣地點（只到鄉鎮區、可多個）、常用站牌與路線、常用油品、選用金鑰（TDX、氣象署）與測試連線、
@@ -158,7 +159,7 @@ export default function LifeSettingsScreen() {
         void save({ ...s, locations: exists ? s.locations.map((x) => (x.id === l.id ? l : x)) : [...s.locations, l] }, exists ? '已更新地點' : `已新增地點「${l.label}」`, s);
         setLocSheet(null);
       }} />
-      <RailSheet visible={railSheet} onClose={() => setRailSheet(false)} onSave={(r) => { void save({ ...s, rails: [...s.rails, r] }, '已新增路線', s); setRailSheet(false); }} />
+      <RailSheet visible={railSheet} hasTdxKey={!!life.keys.tdx} onClose={() => setRailSheet(false)} onSave={(r) => { void save({ ...s, rails: [...s.rails, r] }, '已新增路線', s); setRailSheet(false); }} />
       <BusSheet visible={busSheet} onClose={() => setBusSheet(false)} onSave={(b) => { void save({ ...s, buses: [...s.buses, b] }, `已新增站牌「${b.name}」`, s); setBusSheet(false); }} />
     </SafeAreaView>
   );
@@ -205,34 +206,6 @@ function LocationSheet({ value, onClose, onSave }: { value: LifeLocation | 'new'
   );
 }
 
-function RailSheet({ visible, onClose, onSave }: { visible: boolean; onClose: () => void; onSave: (r: LifeRail) => void }) {
-  const t = useTheme();
-  const [kind, setKind] = useState<RailKind>('TRA');
-  const [from, setFrom] = useState<string | null>(null);
-  const [to, setTo] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <BottomSheet visible={visible} onClose={onClose} title="新增常用路線" testID="rail-sheet"
-      footer={<Button label="儲存" block onPress={() => {
-        if (!from || !to) { setError('請選擇起站與迄站'); return; }
-        if (from === to) { setError('起站和迄站不能相同'); return; }
-        onSave({ id: uid(), kind, from, to });
-        setFrom(null); setTo(null); setError(null);
-      }} testID="rail-save" />}>
-      <SegmentedControl value={kind} options={[{ value: 'TRA', label: '台鐵' }, { value: 'THSR', label: '高鐵' }]} onChange={(k) => { setKind(k); setFrom(null); setTo(null); }} testID="rail-kind" />
-      <Text style={[t.type.label, { color: t.c.muted }]}>起站</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-        {stationsOf(kind).map((st) => <Chip key={st.id} role="radio" label={st.name} selected={from === st.id} onPress={() => setFrom(st.id)} testID={`from-${st.name}`} />)}
-      </View>
-      <Text style={[t.type.label, { color: t.c.muted }]}>迄站</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-        {stationsOf(kind).map((st) => <Chip key={st.id} role="radio" label={st.name} selected={to === st.id} onPress={() => setTo(st.id)} testID={`to-${st.name}`} />)}
-      </View>
-      <Text style={[t.type.caption, { color: t.c.muted }]}>時刻表一天抓一次，不需要金鑰。</Text>
-      {error ? <Notice text={error} /> : null}
-    </BottomSheet>
-  );
-}
 
 function BusSheet({ visible, onClose, onSave }: { visible: boolean; onClose: () => void; onSave: (b: LifeBus) => void }) {
   const t = useTheme();

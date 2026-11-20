@@ -1,23 +1,20 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
+import { fetchTraOds, routeKey } from './traOds';
+import { TRA_STATIONS } from './traStations';
 
 /**
- * 交通部 TDX：免金鑰（非會員，不帶權杖）只做時刻表類——台鐵／高鐵當日時刻（一天抓一次）。
- * 公車即時到站需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys），沒填就不顯示即時到站。
+ * 交通部 TDX：需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys）——台鐵／高鐵當日時刻（一天抓一次）、公車即時到站。
+ * 沒有金鑰時台鐵改用台鐵官方每日時刻表（traOds.ts）；高鐵沒有免金鑰來源。
  * 端點與欄位依 TDX Swagger 與官方範例（https://github.com/tdxmotc/SampleCode），2026-11-19 查詢。
  */
 export const TDX_API = 'https://tdx.transportdata.tw/api/basic';
 
 export type RailKind = 'TRA' | 'THSR';
-export interface RailStation { id: string; name: string }
+export interface RailStation { id: string; name: string; county?: string }
 
-/** 台鐵常用車站（TDX v3 StationID） */
-export const TRA_STATIONS: readonly RailStation[] = [
-  { id: '0900', name: '基隆' }, { id: '0990', name: '南港' }, { id: '1000', name: '臺北' }, { id: '1020', name: '板橋' }, { id: '1080', name: '桃園' },
-  { id: '1100', name: '中壢' }, { id: '1210', name: '新竹' }, { id: '3160', name: '苗栗' }, { id: '3300', name: '臺中' }, { id: '3360', name: '彰化' },
-  { id: '4080', name: '嘉義' }, { id: '4220', name: '臺南' }, { id: '4400', name: '高雄' }, { id: '5000', name: '屏東' }, { id: '7000', name: '花蓮' },
-  { id: '7190', name: '宜蘭' }, { id: '6000', name: '臺東' },
-];
+/** 台鐵全部車站見 traStations.ts（官方車站基本資料集） */
+export { TRA_COUNTIES, TRA_STATIONS } from './traStations';
 /** 高鐵車站（TDX StationID） */
 export const THSR_STATIONS: readonly RailStation[] = [
   { id: '0990', name: '南港' }, { id: '1000', name: '台北' }, { id: '1010', name: '板橋' }, { id: '1020', name: '桃園' }, { id: '1030', name: '新竹' },
@@ -26,6 +23,16 @@ export const THSR_STATIONS: readonly RailStation[] = [
 ];
 export const stationsOf = (k: RailKind) => (k === 'TRA' ? TRA_STATIONS : THSR_STATIONS);
 export const stationName = (k: RailKind, id: string) => stationsOf(k).find((s) => s.id === id)?.name ?? id;
+
+/** 「台」「臺」視為同字 */
+const normStation = (s: string) => s.trim().replace(/台/g, '臺');
+/** 依站名搜尋（台／臺不分）；完全相同的排最前面 */
+export function searchStations(k: RailKind, q: string): RailStation[] {
+  const n = normStation(q);
+  if (!n) return [];
+  const hits = stationsOf(k).filter((s) => normStation(s.name).includes(n));
+  return hits.sort((a, b) => Number(normStation(b.name) === n) - Number(normStation(a.name) === n));
+}
 
 /** 只取需要的欄位（$select） */
 export function railUrl(kind: RailKind, from: string, to: string, date: string): string {
@@ -89,8 +96,8 @@ export function suggestLeave(list: Departure[], arriveBy: string, toStationMin =
 
 /** 免金鑰時刻表（一天一次），經過 lifeFetcher */
 /**
- * 當日時刻表。TDX 現在不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測），
- * 所以沒有 TDX 金鑰時不發請求、回傳 needKey；有金鑰時帶權杖，401 換一次權杖再試。
+ * 當日時刻表。TDX 現在不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
+ * 有金鑰時帶權杖（401 換一次權杖再試）；沒有金鑰時台鐵改用官方每日時刻表，高鐵回傳 needKey。
  */
 export async function fetchRail(
   f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
@@ -100,6 +107,13 @@ export async function fetchRail(
     key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode: m,
     init: { headers }, parse: (t: string) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
   });
+  if (!keys && kind === 'TRA') {
+    const r = await fetchTraOds(f, [{ from, to }], date, mode);
+    const list = r.data?.[routeKey(from, to)] ?? null;
+    // 有當日檔但沒有這條路線（只讀快取時）→ stale；其他照抓取結果
+    const status = !list && (r.status === 'fresh' || r.status === 'cached') ? 'stale' : r.status;
+    return { data: list, at: list ? r.at : null, status, ...(r.error ? { error: r.error } : {}) };
+  }
   if (mode === 'cacheOnly') return req({}, 'cacheOnly');
   if (!keys) {
     const cached = await req({}, 'cacheOnly');

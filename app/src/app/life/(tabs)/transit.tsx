@@ -131,7 +131,7 @@ export default function LifeTransit() {
             })}
           </Section>
         ) : null}
-        <Text style={[t.type.micro, { color: t.c.muted }]}>站牌、路線只存在這支手機；查詢時只送站牌與路線代碼，不送你的位置。資料：交通部 TDX。</Text>
+        <Text style={[t.type.micro, { color: t.c.muted }]}>站牌、路線只存在這支手機；查詢時只送站牌與路線代碼，不送你的位置。資料：台鐵官方每日時刻表（沒有 TDX 金鑰時）、交通部 TDX。</Text>
       </ScrollView>
     </SafeAreaView>
   );

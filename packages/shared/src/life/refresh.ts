@@ -7,6 +7,7 @@ import { fetchCwaAlerts } from './cwa';
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { refreshOil, type FuelKey } from './oil';
 import { LIFE_TTL } from './sources';
+import { fetchTraOds } from './traOds';
 import { fetchBusEta, fetchRail, type BusEta, type RailKind, type TdxKeys } from './tdx';
 import { taipeiDate } from './time';
 import { forecastUrl, parseForecast, type Forecast } from './weather';
@@ -54,6 +55,9 @@ export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKey
     const a = fetchAirQuality(f, loc.district, mode);
     if (a) jobs.push(a);
   }
+  // 沒有 TDX 金鑰：台鐵各路線共用同一份官方每日時刻表，先一次抓好，下面各路線只讀快取
+  const traRoutes = s.rails.filter((r) => r.kind === 'TRA');
+  if (!keys.tdx && traRoutes.length) await fetchTraOds(f, traRoutes, today, mode);
   for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode, keys.tdx, nowMs));
   jobs.push(refreshOil(f, nowMs));
   if (keys.cwa) jobs.push(fetchCwaAlerts(f, keys.cwa, mode));
