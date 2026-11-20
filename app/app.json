@@ -164,7 +164,7 @@
     "scheme": "homeinventory",
     "extra": {
       "unlockPublicKey": "zeaQmuXdvPYZOYTLSJu2STFmU61WXtX-SxPEt-f4WaE",
-      "tdxProviderUrl": null,
+      "subscriptionUrl": null,
       "google": {
         "webClientId": "",
         "androidClientId": "",

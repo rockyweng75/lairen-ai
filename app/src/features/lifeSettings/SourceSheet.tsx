@@ -4,7 +4,8 @@ import { Badge, BottomSheet } from '../../components';
 import { Icon } from '../../components/Icon';
 import type { SourceRow } from '../../data/lifeSources';
 import { useTheme } from '../../theme';
-import { TdxPlanForm } from './TdxPlanForm';
+import { PlatformPlanForm } from './PlatformPlanForm';
+import { TdxKeyForm } from './TdxKeyForm';
 import type { LifeData } from '../useLife';
 import { CwaKeyForm } from './CwaKeyForm';
 
@@ -23,7 +24,11 @@ export function SourceSheet({ row, life, settings, onClose, onSaveSettings }: {
       {row.note ? <Text style={[t.type.body, { color: t.c.ink2 }]}>{row.note}</Text> : null}
 
       {row.kind === 'cwa' ? <CwaKeyForm keys={life.keys} /> : null}
-      {row.kind === 'tdx' ? <TdxPlanForm life={life} settings={settings} onSaveSettings={onSaveSettings} /> : null}
+      {row.kind === 'paid' && row.platform ? (
+        <PlatformPlanForm platform={row.platform} life={life} settings={settings} onSaveSettings={onSaveSettings}>
+          {row.platform === 'tdx' ? <TdxKeyForm keys={life.keys} /> : null}
+        </PlatformPlanForm>
+      ) : null}
 
       {row.sources.map((id) => {
         const src = LIFE_SOURCES[id];

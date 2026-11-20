@@ -1,4 +1,4 @@
-import { entitlementActive, LIFE_SOURCES, LIFE_UNSUPPORTED, type Entitlement, type LifeKeys, type LifeSourceId, type TdxMode } from '@home/shared';
+import { entitlementCovers, LIFE_SOURCES, LIFE_UNSUPPORTED, PAID_PLATFORMS, type AccessMode, type Entitlement, type LifeKeys, type LifeSourceId, type PaidPlatform } from '@home/shared';
 
 /** 狀態標籤的色調（對應 Badge tone） */
 export type SourceTone = 'ok' | 'warning' | 'neutral' | 'pending';
@@ -7,7 +7,8 @@ export type SourceTone = 'ok' | 'warning' | 'neutral' | 'pending';
  * 生活資訊設定頁的「資料來源」清單：每個開放資料來源一列，合併狀態、今天用量、授權與金鑰設定。
  * 純函式（方便測試）：輸入裝置上的金鑰、解鎖、用量與暫停狀態，輸出畫面要顯示的列。
  */
-export type SourceKind = 'free' | 'cwa' | 'tdx' | 'unsupported';
+/** free：免費；cwa：免費但要授權碼（選用）；paid：平台會收費（自己的金鑰或訂閱）；unsupported：暫停 */
+export type SourceKind = 'free' | 'cwa' | 'paid' | 'unsupported';
 
 export interface SourceRow {
   /** 列的 id（TDX 合併時刻表與公車為一列） */
@@ -17,6 +18,8 @@ export interface SourceRow {
   kind: SourceKind;
   /** 這列包含的來源（用量與授權明細） */
   sources: LifeSourceId[];
+  /** 付費平台（kind 為 paid 時） */
+  platform?: PaidPlatform;
   status: { label: string; tone: SourceTone };
   used: number;
   budget: number;
@@ -25,11 +28,11 @@ export interface SourceRow {
   note?: string;
 }
 
-const GROUPS: Array<{ id: string; kind: SourceKind; sources: LifeSourceId[]; name?: string; provider?: string }> = [
+const GROUPS: Array<{ id: string; kind: SourceKind; sources: LifeSourceId[]; platform?: PaidPlatform }> = [
   { id: 'weather', kind: 'free', sources: ['weather'] },
   { id: 'airQuality', kind: 'free', sources: ['airQuality'] },
-  { id: 'cwaAlert', kind: 'cwa', sources: ['cwaAlert'], name: '天氣特報' },
-  { id: 'tdx', kind: 'tdx', sources: ['tdxTimetable', 'tdxBus'], name: 'TDX 車班', provider: '交通部 TDX 運輸資料流通服務' },
+  { id: 'cwaAlert', kind: 'cwa', sources: ['cwaAlert'] },
+  { id: 'tdx', kind: 'paid', platform: 'tdx', sources: ['tdxTimetable', 'tdxBus'] },
   { id: 'oil', kind: 'free', sources: ['oil'] },
   { id: 'invoice', kind: 'free', sources: ['invoice'] },
   { id: 'calendar', kind: 'free', sources: ['calendar'] },
@@ -39,18 +42,26 @@ const GROUPS: Array<{ id: string; kind: SourceKind; sources: LifeSourceId[]; nam
 
 export interface SourceInput {
   keys: LifeKeys;
-  tdxMode: TdxMode;
+  /** 各付費平台的使用方式 */
+  modes: Partial<Record<PaidPlatform, AccessMode>>;
   entitlement: Entitlement | null;
-  providerReady: boolean;
+  subscriptionReady: boolean;
   usage: Partial<Record<LifeSourceId, number>>;
   paused: Partial<Record<LifeSourceId, number>>;
   today: string;
 }
 
-function tdxStatus(i: SourceInput): SourceRow['status'] {
-  if (i.tdxMode === 'byok') return i.keys.tdx ? { label: '自己的金鑰', tone: 'ok' } : { label: '需要金鑰', tone: 'warning' };
-  if (!entitlementActive(i.entitlement, i.today)) return { label: i.entitlement ? '解鎖已過期' : '尚未解鎖', tone: 'warning' };
-  return i.providerReady ? { label: '供應商服務', tone: 'ok' } : { label: '服務尚未開通', tone: 'pending' };
+/** 這支手機有沒有填該平台的金鑰 */
+export const hasPlatformKey = (keys: LifeKeys, p: PaidPlatform): boolean => (p === 'tdx' ? !!keys.tdx : false);
+
+/** 付費平台共同的狀態：自己的金鑰（有沒有填）或訂閱（解鎖、到期、平台是否開通） */
+function paidStatus(i: SourceInput, p: PaidPlatform): SourceRow['status'] {
+  if ((i.modes[p] ?? 'byok') === 'byok') return hasPlatformKey(i.keys, p) ? { label: '自己的金鑰', tone: 'ok' } : { label: '需要金鑰', tone: 'warning' };
+  if (!entitlementCovers(i.entitlement, i.today, p)) {
+    const expired = !!i.entitlement?.exp && i.entitlement.exp < i.today && (i.entitlement.platforms[p]?.length ?? 0) > 0;
+    return { label: expired ? '訂閱已過期' : '尚未訂閱', tone: 'warning' };
+  }
+  return i.subscriptionReady ? { label: '已訂閱', tone: 'ok' } : { label: '平台尚未開通', tone: 'pending' };
 }
 
 export function sourceRows(i: SourceInput): SourceRow[] {
@@ -64,10 +75,12 @@ export function sourceRows(i: SourceInput): SourceRow[] {
     if (g.kind === 'unsupported') status = { label: '暫停', tone: 'neutral' };
     else if (paused) status = { label: '暫停中', tone: 'warning' };
     else if (g.kind === 'cwa') status = i.keys.cwa ? { label: '已設定授權碼', tone: 'ok' } : { label: '選用', tone: 'neutral' };
-    else if (g.kind === 'tdx') status = tdxStatus(i);
+    else if (g.kind === 'paid') status = paidStatus(i, g.platform!);
     else status = { label: '免費', tone: 'ok' };
+    const paid = g.platform ? PAID_PLATFORMS[g.platform] : null;
     return {
-      id: g.id, name: g.name ?? first.name, provider: g.provider ?? first.provider, kind: g.kind, sources: g.sources, status, used, budget, paused,
+      id: g.id, name: paid?.name ?? (g.kind === 'cwa' ? '天氣特報' : first.name), provider: paid?.provider ?? first.provider, kind: g.kind, sources: g.sources,
+      ...(g.platform ? { platform: g.platform } : {}), status, used, budget, paused,
       ...(unsupported ? { note: unsupported.reason } : paused ? { note: '連續失敗，暫停 15 分鐘後自動再試' } : {}),
     };
   });

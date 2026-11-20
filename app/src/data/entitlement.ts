@@ -1,23 +1,30 @@
-import { addProviderUsage, verifyUnlockCode, type Entitlement, type ProviderUsage, UNLOCK_REASON_TEXT } from '@home/shared';
+import { addUsage, verifyUnlockCode, type Entitlement, type PaidPlatform, type SubscriptionUsage, UNLOCK_REASON_TEXT } from '@home/shared';
 import Constants from 'expo-constants';
 import { persist } from './persist';
 import { secure } from './secure';
 
 /**
- * TDX 車班付費解鎖（只存在這台裝置的加密儲存區，不同步、不放進邀請碼）：
- * - 解鎖碼由供應商簽發，App 用內建公鑰（app.json extra.unlockPublicKey）離線驗證
- * - 供應商代理伺服器網址（extra.tdxProviderUrl）還沒架設時為 null：解鎖後顯示「供應商服務尚未開通」
- * - 用量（次數、位元組）按月記在裝置，用來估算 TDX 點數
+ * 付費開放資料平台的訂閱解鎖（加密存在這台裝置，不同步、不放進邀請碼）：
+ * - 解鎖碼由供應商簽發，App 用內建公鑰（app.json extra.unlockPublicKey）離線驗證；一組碼可解鎖多個平台
+ * - 訂閱代理網址（extra.subscriptionUrl）還沒架設時為 null：解鎖後顯示「訂閱平台尚未開通」
+ * - 各平台用量（次數、位元組）按月記在裝置，依平台計費規則估算
  */
 export const ENTITLEMENT_KEY = 'life.entitlement';
-export const PROVIDER_USAGE_KEY = 'life.providerUsage';
+export const SUBSCRIPTION_USAGE_KEY = 'life.subscriptionUsage';
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { unlockPublicKey?: string; tdxProviderUrl?: string | null };
+const extra = (Constants.expoConfig?.extra ?? {}) as { unlockPublicKey?: string; subscriptionUrl?: string | null };
 export const unlockPublicKey = (): string | null => extra.unlockPublicKey || null;
-export const tdxProviderUrl = (): string | null => extra.tdxProviderUrl || null;
+export const subscriptionUrl = (): string | null => extra.subscriptionUrl || null;
 
 export async function loadEntitlement(): Promise<Entitlement | null> {
-  return (await secure.read<Entitlement>(ENTITLEMENT_KEY).catch(() => null)) ?? null;
+  const e = (await secure.read<Entitlement>(ENTITLEMENT_KEY).catch(() => null)) ?? null;
+  if (!e) return null;
+  // 舊版存的是第一版（只有 TDX）的內容：重新驗證一次換成新格式
+  if (!('platforms' in e)) {
+    const r = verifyUnlockCode((e as { code: string }).code, unlockPublicKey(), '0000-00-00');
+    return r.ok ? { ...r.payload, code: (e as { code: string }).code, at: (e as { at: number }).at } : null;
+  }
+  return e;
 }
 
 /** 驗證並保存解鎖碼；失敗回傳原因文字 */
@@ -36,15 +43,15 @@ export async function restoreEntitlement(e: Entitlement): Promise<void> {
   await secure.write(ENTITLEMENT_KEY, e);
 }
 
-export async function loadProviderUsage(): Promise<ProviderUsage | null> {
-  return (await persist.read<ProviderUsage>(PROVIDER_USAGE_KEY).catch(() => null)) ?? null;
+export async function loadSubscriptionUsage(): Promise<SubscriptionUsage | null> {
+  return (await persist.read<SubscriptionUsage>(SUBSCRIPTION_USAGE_KEY).catch(() => null)) ?? null;
 }
 
-/** 記一次供應商服務請求（依序寫入，避免同時寫入互相覆蓋） */
+/** 記一次訂閱請求（依序寫入，避免同時寫入互相覆蓋） */
 let chain: Promise<void> = Promise.resolve();
-export function recordProviderUsage(month: string, bytes: number): Promise<void> {
+export function recordSubscriptionUsage(platform: PaidPlatform, month: string, bytes: number): Promise<void> {
   chain = chain.then(async () => {
-    await persist.write(PROVIDER_USAGE_KEY, addProviderUsage(await loadProviderUsage(), month, bytes));
+    await persist.write(SUBSCRIPTION_USAGE_KEY, addUsage(await loadSubscriptionUsage(), platform, month, bytes));
   }).catch(() => {});
   return chain;
 }

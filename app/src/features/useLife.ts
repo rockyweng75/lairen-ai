@@ -2,12 +2,12 @@ import {
   cachedCalendar, cachedDraws, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, refreshLife, taipeiDate, weatherKey,
   type AirQuality, type CalendarDay, type InvoiceDraw, type RecallNotice, type Suspension,
   type CwaAlert, type Departure, type Forecast, type LifeKeys, type LifeResult, type LifeSettings, type LifeSourceId, type OilPrice,
-  resolveTdxAccess, type Entitlement, type ProviderUsage, type TdxAccessArg, type TdxFeature,
+  accessModeOf, resolveTdxAccess, type Entitlement, type SubscriptionUsage, type TdxAccessArg,
 } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { emitLifeChange, lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
-import { loadEntitlement, loadProviderUsage, tdxProviderUrl } from '../data/entitlement';
+import { loadEntitlement, loadSubscriptionUsage, subscriptionUrl } from '../data/entitlement';
 import { isModuleOn } from '../data/modules';
 import { useSession } from '../data/session';
 
@@ -28,18 +28,18 @@ export interface LifeData {
   suspension: LifeResult<Suspension> | null;
   claimed: Record<string, string>;
   recallIgnored: Set<string>;
-  /** TDX 車班：解鎖狀態、本月供應商服務用量、各功能怎麼查（或不能查的原因） */
+  /** 付費平台：解鎖狀態、本月訂閱用量；TDX 各功能怎麼查（或不能查的原因） */
   entitlement: Entitlement | null;
-  providerUsage: ProviderUsage | null;
-  tdx: Record<TdxFeature, TdxAccessArg>;
+  subscriptionUsage: SubscriptionUsage | null;
+  tdx: Record<'rail' | 'bus', TdxAccessArg>;
 }
 
-const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, providerUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } } };
+const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, subscriptionUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } } };
 
-/** 依模式（自己的金鑰／供應商服務）決定台鐵高鐵與公車怎麼查 */
-export function tdxAccessFor(settings: LifeSettings, keys: LifeKeys, entitlement: Entitlement | null, today: string): Record<TdxFeature, TdxAccessArg> {
-  const one = (feature: TdxFeature): TdxAccessArg => {
-    const r = resolveTdxAccess({ mode: settings.tdxMode ?? 'byok', keys: keys.tdx, entitlement, providerUrl: tdxProviderUrl(), today, feature });
+/** 依模式（自己的金鑰／訂閱線上平台）決定台鐵高鐵與公車怎麼查 */
+export function tdxAccessFor(settings: LifeSettings, keys: LifeKeys, entitlement: Entitlement | null, today: string): Record<'rail' | 'bus', TdxAccessArg> {
+  const one = (feature: 'rail' | 'bus'): TdxAccessArg => {
+    const r = resolveTdxAccess({ mode: accessModeOf(settings, 'tdx'), keys: keys.tdx, entitlement, subscriptionUrl: subscriptionUrl(), today, feature });
     return 'access' in r ? r.access : r;
   };
   return { rail: one('rail'), bus: one('bus') };
@@ -79,7 +79,7 @@ async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): P
     draws: await cachedDraws(lifeFetcher), calendar: await cachedCalendar(lifeFetcher, nowMs),
     recalls: await fetchRecalls(lifeFetcher, 'cacheOnly'), suspension: await fetchSuspension(lifeFetcher, 'cacheOnly'),
     claimed: await loadClaimed(), recallIgnored: await loadRecallIgnored(),
-    entitlement, providerUsage: await loadProviderUsage(), tdx,
+    entitlement, subscriptionUsage: await loadSubscriptionUsage(), tdx,
   };
 }
 

@@ -1,9 +1,9 @@
-import { FUEL_KEYS, FUEL_LABEL, stationName, todayTaipei, type FuelKey, type LifeLocation, type LifeSettings } from '@home/shared';
+import { accessModeOf, FUEL_KEYS, FUEL_LABEL, PAID_PLATFORM_IDS, stationName, todayTaipei, type FuelKey, type LifeLocation, type LifeSettings } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Chip, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
-import { tdxProviderUrl } from '../../../data/entitlement';
+import { subscriptionUrl } from '../../../data/entitlement';
 import { saveLifeSettings } from '../../../data/life';
 import { sourceRows, type SourceRow } from '../../../data/lifeSources';
 import { RailSheet } from '../../../features/RailSheet';
@@ -29,7 +29,7 @@ export default function LifeSettingsScreen() {
   const [railSheet, setRailSheet] = useState(false);
   const [busSheet, setBusSheet] = useState(false);
   const [source, setSource] = useState<string | null>(null);
-  const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, tdxMode: s.tdxMode ?? 'byok', entitlement: life.entitlement, providerReady: !!tdxProviderUrl(), usage: life.usage, paused: life.paused, today: todayTaipei() }) : []), [s, life.keys, life.entitlement, life.usage, life.paused]);
+  const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei() }) : []), [s, life.keys, life.entitlement, life.usage, life.paused]);
   const openRow: SourceRow | null = rows.find((r) => r.id === source) ?? null;
 
   if (!s) return <SafeAreaView style={{ flex: 1, backgroundColor: t.c.lifeBg }} />;

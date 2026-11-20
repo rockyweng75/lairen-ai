@@ -507,3 +507,10 @@
 - 「資料來源」合併原本的「選用金鑰」「今天已用請求」「資料來源與授權」：每個來源一列（狀態標籤＋今天用量），點進去看授權、限制、官方說明連結；氣象署授權碼與 TDX 車班（自己的金鑰／供應商服務）在明細裡設定
 - 狀態判斷 `app/src/data/lifeSources.ts`（純函式，有單元測試）；畫面拆成 `features/lifeSettings/`（LocationSheet、BusSheet、SourcesSection、SourceSheet、CwaKeyForm、TdxPlanForm），設定頁由 217 行減為 107 行
 - 驗證：app 204、shared 291 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 付費開放資料平台共同規則
+
+- 所有平台方會收費的開放資料來源都採兩種方式：使用者提供金鑰（免費）或訂閱線上平台；目前付費平台為 TDX
+- `@home/shared` entitlement.ts 改為通用：`PAID_PLATFORMS` 登記、`resolveAccess`、多平台解鎖碼（v2，相容 v1）、各平台用量與計費估算、`accessModeOf`（相容舊 tdxMode）
+- 訂閱代理路徑改為 `<subscriptionUrl>/<平台>/...`；app.json `tdxProviderUrl` 改為 `subscriptionUrl`
+- 設定頁：資料來源明細的付費平台共用 `PlatformPlanForm`（模式切換、解鎖、用量），各平台只提供自己的金鑰表單（TDX：`TdxKeyForm`）
+- 驗證：shared 296、app 204 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

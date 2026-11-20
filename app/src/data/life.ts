@@ -1,10 +1,10 @@
 import {
   addDays, afterQuiet, cachedDraws, checkPeriod, claimReminderDue, claimWindow, createLifeFetcher, periodLabel, suspensionHash, suspensionPush,
-  type LocalInvoice, type RecallItem, type Suspension, planLifePushes, weatherKey, weatherPushes, type Forecast, type NotifySettings, type PlannedPush, DEFAULT_LIFE_SETTINGS, todayTaipei,
+  type LocalInvoice, type RecallItem, type Suspension, planLifePushes, weatherKey, weatherPushes, type Forecast, type NotifySettings, type PlannedPush, DEFAULT_LIFE_SETTINGS, todayTaipei, platformOfUrl,
   type LifeEvent, type LifeFetch, type LifeKeys, type LifeSettings, type LifeStore, type StockLike,
 } from '@home/shared';
 import { Platform } from 'react-native';
-import { recordProviderUsage, tdxProviderUrl } from './entitlement';
+import { recordSubscriptionUsage, subscriptionUrl } from './entitlement';
 import { itemViews } from './inventory';
 import { persist } from './persist';
 import { secure } from './secure';
@@ -43,10 +43,10 @@ const realFetch: LifeFetch = async (url, init) => {
   return { status: r.status, headers: { get: (k) => r.headers.get(k) }, text: () => r.text() };
 };
 
-/** 送到供應商代理伺服器的請求記用量（估算 TDX 點數） */
+/** 送到訂閱代理的請求依平台記用量（依各平台計費規則估算） */
 const onResponse = ({ url, bytes }: { url: string; bytes: number }) => {
-  const base = tdxProviderUrl();
-  if (base && url.startsWith(base.replace(/\/+$/, ''))) void recordProviderUsage(todayTaipei().slice(0, 7), bytes);
+  const platform = platformOfUrl(url, subscriptionUrl());
+  if (platform) void recordSubscriptionUsage(platform, todayTaipei().slice(0, 7), bytes);
 };
 
 export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, onResponse });
@@ -78,9 +78,9 @@ export function lifeErrorText(error: string | undefined, platform: string = Plat
   if (!error) return '';
   if (error === 'network') return platform === 'web' ? '網頁版無法連線，請用手機 App' : '連不上資料來源，稍後再試';
   if (error === 'unauthorized') return '金鑰無效、已過期，或解鎖已失效';
-  if (error === 'needKey') return '需要 TDX 金鑰，或改用供應商服務（設定 → TDX 車班）';
-  if (error === 'locked') return '供應商服務尚未解鎖（設定 → TDX 車班）';
-  if (error === 'providerUnavailable') return '供應商服務尚未開通，暫時請用自己的 TDX 金鑰';
+  if (error === 'needKey') return '需要金鑰，或改用訂閱線上平台（設定 → 資料來源）';
+  if (error === 'locked') return '尚未訂閱（設定 → 資料來源）';
+  if (error === 'subscriptionUnavailable') return '訂閱平台尚未開通，暫時請用自己的金鑰';
   if (error === 'parse') return '資料格式改變，暫時無法顯示';
   if (error === 'http-429') return '請求太頻繁，稍後自動再試';
   return '資料來源暫時無法使用';

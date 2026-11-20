@@ -1,7 +1,7 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { TRA_STATIONS } from './traStations';
-import type { TdxAccess, TdxBlocked } from './entitlement';
+import type { AccessBlocked, TdxAccess } from './entitlement';
 
 /**
  * 交通部 TDX：需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys）——台鐵／高鐵當日時刻（一天抓一次）、公車即時到站。
@@ -100,12 +100,12 @@ export function suggestLeave(list: Departure[], arriveBy: string, toStationMin =
  * 有金鑰時帶權杖（401 換一次權杖再試）；沒有金鑰時不發請求、回傳 needKey。
  */
 /**
- * 呼叫 TDX 的方式：自己的金鑰（換權杖、帶 Bearer）、供應商代理伺服器（路徑相同，改送到代理網址並帶解鎖碼），
+ * 呼叫 TDX 的方式：自己的金鑰（換權杖、帶 Bearer）、訂閱線上平台（路徑相同，改送到訂閱代理 `<訂閱網址>/tdx/api/basic/...` 並帶解鎖碼），
  * 或不能查的原因（{ blocked }）。也接受直接傳 TdxKeys（等同自己的金鑰）。
  */
-export type TdxAccessArg = TdxAccess | TdxKeys | { blocked: TdxBlocked } | null | undefined;
+export type TdxAccessArg = TdxAccess | TdxKeys | { blocked: AccessBlocked } | null | undefined;
 
-function normAccess(a: TdxAccessArg): { access: TdxAccess } | { blocked: TdxBlocked } {
+function normAccess(a: TdxAccessArg): { access: TdxAccess } | { blocked: AccessBlocked } {
   if (!a) return { blocked: 'needKey' };
   if ('blocked' in a) return a;
   if ('kind' in a) return { access: a };
@@ -123,7 +123,7 @@ async function tdxGet<T>(f: LifeFetcher, arg: TdxAccessArg, nowMs: number, base:
     return cached.data ? cached : { ...cached, status: 'error', error: n.blocked };
   }
   const a = n.access;
-  if (a.kind === 'provider') {
+  if (a.kind === 'subscription') {
     return f.request({ ...base, url: base.url.replace(TDX_API, `${a.baseUrl}/api/basic`), init: { headers: { accept: 'application/json', 'x-unlock-code': a.code } } });
   }
   const go = (token: string) => f.request({ ...base, init: { headers: { accept: 'application/json', authorization: `Bearer ${token}` } } });
@@ -137,7 +137,7 @@ async function tdxGet<T>(f: LifeFetcher, arg: TdxAccessArg, nowMs: number, base:
 
 /**
  * 當日時刻表。TDX 不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
- * 自己的金鑰帶權杖（401 換一次權杖再試）；供應商服務走代理；不能查時不發請求、回傳原因（needKey／locked／providerUnavailable）。
+ * 自己的金鑰帶權杖（401 換一次權杖再試）；訂閱走訂閱代理；不能查時不發請求、回傳原因（needKey／locked／subscriptionUnavailable）。
  */
 export function fetchRail(
   f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
@@ -149,7 +149,7 @@ export function fetchRail(
   });
 }
 
-// ── 公車即時到站（自己的金鑰或供應商服務） ─────────────────────────────
+// ── 公車即時到站（自己的金鑰或訂閱線上平台） ─────────────────────────────
 
 /** TDX 縣市代碼（公車 City） */
 export const BUS_CITIES = [

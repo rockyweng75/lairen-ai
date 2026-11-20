@@ -456,14 +456,19 @@
 8. AI 對話頁（含預填表單確認卡片；查庫存、採購、使用／丟棄、設備保養維修）
 9. 家庭成員與邀請（模組頁右上進入；家庭層級，跨模組共用）
 
-### TDX 車班付費解鎖
+### 付費開放資料平台：自己的金鑰或訂閱線上平台
 
-- 兩種模式（`life.settings.tdxMode`，只存在裝置）：`byok` 自己的 TDX 金鑰（免費，預設）；`provider` 供應商服務（付費解鎖）
-- 供應商服務：請求送到供應商代理伺服器（`app.json extra.tdxProviderUrl`，路徑與 TDX `/api/basic/...` 相同，帶 `x-unlock-code` 標頭），由伺服器帶供應商的 TDX 金鑰；App 內沒有供應商金鑰。網址為 null 時顯示「供應商服務尚未開通」
-- 解鎖碼：`TDX1-<base64url(JSON)>.<base64url(Ed25519 簽章)>`，內容 `{ v:1, id, plan:'tdx', features:['rail','bus'], exp }`；App 用內建公鑰（`extra.unlockPublicKey`）離線驗證，存在裝置 `life.entitlement`（不同步、不放進邀請碼）。沒有綁定裝置，代理伺服器可依 `id` 統計與停用
-- 簽發：`node app/scripts/unlock-code.js keygen`／`sign <編號> [到期日] [rail,bus]`；私鑰只留在供應商電腦。之後接 Google Play 付款時，付款成功一樣換成解鎖碼
-- 判斷（`resolveTdxAccess`）：byok 有金鑰才查（否則 needKey）；provider 要有效解鎖且含該功能（否則 locked）、且有代理網址（否則 providerUnavailable）；不能查時不發請求
-- 用量估算：供應商服務每次回應記在裝置 `life.providerUsage`（按月：次數、位元組），點數＝max(次數／1,500, 位元組／100 MB)，實際以 TDX 計費為準
+所有開放資料來源採一樣的限制（lifeFetcher：快取、每日預算、去重、退避、手動間隔）。平台方會收費的來源一律提供兩種方式：
+
+1. **使用者提供金鑰**（`byok`，免費）：金鑰加密存在裝置，請求從手機直接送到平台
+2. **訂閱線上平台**（`subscription`，付費解鎖）：請求送到訂閱代理 `<extra.subscriptionUrl>/<平台>/<平台原路徑>`，帶 `x-unlock-code` 標頭，由代理帶平台金鑰轉送；App 內沒有平台金鑰。網址為 null 時顯示「訂閱平台尚未開通」
+
+- 平台登記（`@home/shared` life/entitlement.ts `PAID_PLATFORMS`）：名稱、可解鎖功能、計費規則（例：TDX 1,500 次或 100 MB 為 1 點，取大者）、申請金鑰網址。目前付費平台：TDX（台鐵／高鐵時刻表、公車即時到站）。新增付費平台只要登記，設定頁「資料來源」自動出現兩種方式
+- 使用方式存在 `life.settings.accessModes[平台]`（預設 byok；舊版 `tdxMode: 'provider'` 視為訂閱）
+- 解鎖碼：`TDX1-<base64url(JSON)>.<base64url(Ed25519 簽章)>`，內容 `{ v:2, id, plan:'opendata', platforms: { 平台: [功能] }, exp }`（第一版 `{ v:1, plan:'tdx', features }` 仍接受）；App 用內建公鑰（`extra.unlockPublicKey`）離線驗證，加密存在裝置 `life.entitlement`。一組碼可解鎖多個平台；沒有綁定裝置，代理可依 `id` 統計與停用
+- 簽發：`node app/scripts/unlock-code.js keygen`／`sign <編號> [到期日] [平台:功能,功能]`；私鑰只留在供應商電腦。之後接 Google Play 付款時，付款成功一樣換成解鎖碼
+- 判斷（`resolveAccess`）：byok 有金鑰才查（否則 needKey）；subscription 要有效解鎖且含該功能（否則 locked）、且有訂閱網址（否則 subscriptionUnavailable）；不能查時不發請求
+- 用量：訂閱請求依平台按月記在裝置 `life.subscriptionUsage`（次數、位元組），依平台計費規則估算，實際以平台帳單為準
 
 ### 裝置上的機密資料（加密保存）
 

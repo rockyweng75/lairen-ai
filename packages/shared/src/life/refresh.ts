@@ -8,7 +8,7 @@ import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { refreshOil, type FuelKey } from './oil';
 import { LIFE_TTL } from './sources';
 import { fetchBusEta, fetchRail, type BusEta, type RailKind, type TdxAccessArg, type TdxKeys } from './tdx';
-import type { TdxMode } from './entitlement';
+import type { AccessMode, PaidPlatform } from './entitlement';
 import { taipeiDate } from './time';
 import { forecastUrl, parseForecast, type Forecast } from './weather';
 
@@ -23,8 +23,10 @@ export interface LifeSettings {
   locations: LifeLocation[]; rails: LifeRail[]; buses: LifeBus[]; fuel: FuelKey | null;
   /** 降雨、大雨強風推播（只在這台裝置；預設開） */
   push?: boolean;
-  /** TDX 車班：自己的金鑰（免費，預設）或供應商服務（付費解鎖） */
-  tdxMode?: TdxMode;
+  /** 付費平台的使用方式：自己的金鑰（免費，預設）或訂閱線上平台（見 entitlement.ts） */
+  accessModes?: Partial<Record<PaidPlatform, AccessMode>>;
+  /** @deprecated 舊版 TDX 模式（'provider'＝訂閱）；改用 accessModes，讀取用 accessModeOf */
+  tdxMode?: string;
 }
 /** 選用金鑰（只存在裝置 life.keys，不寫進變更紀錄、不同步） */
 export interface LifeKeys { tdx?: TdxKeys | null; cwa?: string | null }
@@ -67,7 +69,7 @@ export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKey
   await Promise.all(jobs);
 }
 
-/** 車班頁開著且前景時，每 30 秒呼叫一次；沒有金鑰也沒有解鎖供應商服務時不查 */
+/** 車班頁開著且前景時，每 30 秒呼叫一次；沒有金鑰也沒有訂閱時不查 */
 export async function pollBuses(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', busAccess?: TdxAccessArg): Promise<Record<string, LifeResult<BusEta[]>>> {
   const out: Record<string, LifeResult<BusEta[]>> = {};
   const access = busAccess !== undefined ? busAccess : keys.tdx;

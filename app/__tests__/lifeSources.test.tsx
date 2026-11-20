@@ -5,7 +5,7 @@ import { ThemeProvider } from '../src/theme';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));
 
-const base: SourceInput = { keys: {}, tdxMode: 'byok', entitlement: null, providerReady: false, usage: {}, paused: {}, today: '2026-11-20' };
+const base: SourceInput = { keys: {}, modes: {}, entitlement: null, subscriptionReady: false, usage: {}, paused: {}, today: '2026-11-20' };
 const row = (rows: ReturnType<typeof sourceRows>, id: string) => rows.find((r) => r.id === id)!;
 
 describe('生活資訊設定・資料來源清單', () => {
@@ -19,12 +19,13 @@ describe('生活資訊設定・資料來源清單', () => {
   it('狀態：氣象署選用／已設定、TDX 依模式、暫停中、尚未支援', () => {
     expect(row(sourceRows(base), 'cwaAlert').status).toEqual({ label: '選用', tone: 'neutral' });
     expect(row(sourceRows({ ...base, keys: { cwa: 'CWA-1' } }), 'cwaAlert').status.label).toBe('已設定授權碼');
-    expect(row(sourceRows(base), 'tdx').status).toEqual({ label: '需要金鑰', tone: 'warning' });
+    expect(row(sourceRows(base), 'tdx')).toMatchObject({ kind: 'paid', platform: 'tdx', status: { label: '需要金鑰', tone: 'warning' } });
     expect(row(sourceRows({ ...base, keys: { tdx: { clientId: 'a', clientSecret: 'b' } } }), 'tdx').status.label).toBe('自己的金鑰');
-    expect(row(sourceRows({ ...base, tdxMode: 'provider' }), 'tdx').status.label).toBe('尚未解鎖');
-    const ent = { v: 1 as const, id: 'u', plan: 'tdx' as const, features: ['rail' as const, 'bus' as const], exp: null, code: 'c', at: 0 };
-    expect(row(sourceRows({ ...base, tdxMode: 'provider', entitlement: ent }), 'tdx').status).toEqual({ label: '服務尚未開通', tone: 'pending' });
-    expect(row(sourceRows({ ...base, tdxMode: 'provider', entitlement: ent, providerReady: true }), 'tdx').status.label).toBe('供應商服務');
+    expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' } }), 'tdx').status.label).toBe('尚未訂閱');
+    const ent = { v: 2 as const, id: 'u', plan: 'opendata' as const, platforms: { tdx: ['rail', 'bus'] }, exp: null, code: 'c', at: 0 };
+    expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' }, entitlement: ent }), 'tdx').status).toEqual({ label: '平台尚未開通', tone: 'pending' });
+    expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' }, entitlement: { ...ent, exp: '2026-11-01' } }), 'tdx').status.label).toBe('訂閱已過期');
+    expect(row(sourceRows({ ...base, modes: { tdx: 'subscription' }, entitlement: ent, subscriptionReady: true }), 'tdx').status.label).toBe('已訂閱');
     expect(row(sourceRows({ ...base, paused: { oil: 1 } }), 'oil')).toMatchObject({ status: { label: '暫停中' }, note: expect.stringContaining('暫停 15 分鐘') });
     expect(row(sourceRows(base), 'recall')).toMatchObject({ kind: 'unsupported', status: { label: '暫停' }, note: expect.stringContaining('壓縮檔') });
   });
