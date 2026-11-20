@@ -86,20 +86,20 @@ export default function LifeToday() {
         {f && cur ? (
           <View style={{ backgroundColor: t.c.lifeHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }} testID="life-weather">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[4] }}>
-              <Text style={[t.type.display, { color: t.c.onAccent }]} testID="life-temp">{Math.round(cur.temp)}°</Text>
+              <Text style={[t.type.display, { color: t.c.onLifeHero }]} testID="life-temp">{Math.round(cur.temp)}°</Text>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.onAccent }]}>{weatherText(cur.code)}</Text>
-                {td ? <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°・降雨 {td.rainProb}%</Text> : null}
-                <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
-                {aqNow?.aqi != null ? <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.85 }]} testID="life-aqi">空氣品質 AQI {Math.round(aqNow.aqi)} {aqiLevel(aqNow.aqi).label}（推估）</Text> : null}
+                <Text style={[t.type.bodyStrong, { color: t.c.onLifeHero }]}>{weatherText(cur.code)}</Text>
+                {td ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°・降雨 {td.rainProb}%</Text> : null}
+                <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
+                {aqNow?.aqi != null ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]} testID="life-aqi">空氣品質 AQI {Math.round(aqNow.aqi)} {aqiLevel(aqNow.aqi).label}（推估）</Text> : null}
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: 4 }}>
               {every3h(f, now).map((h) => (
-                <View key={h.time} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.info : 'transparent' }}>
-                  <Text style={[t.type.micro, { color: t.c.onAccent, opacity: 0.85 }]}>{h.time.slice(11, 13)}</Text>
-                  <Text style={[t.type.label, { color: t.c.onAccent }]}>{Math.round(h.temp)}°</Text>
-                  <Text style={[t.type.micro, { color: t.c.onAccent }]}>{h.rainProb}%</Text>
+                <View key={h.time} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.lifeHeroRain : 'transparent' }}>
+                  <Text style={[t.type.micro, { color: t.c.onLifeHero, opacity: 0.85 }]}>{h.time.slice(11, 13)}</Text>
+                  <Text style={[t.type.label, { color: t.c.onLifeHero }]}>{Math.round(h.temp)}°</Text>
+                  <Text style={[t.type.micro, { color: t.c.onLifeHero }]}>{h.rainProb}%</Text>
                 </View>
               ))}
             </View>
