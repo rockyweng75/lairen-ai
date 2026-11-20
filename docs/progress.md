@@ -496,3 +496,8 @@
 - 目前 app.json 的公鑰是測試用；正式上架前用 `node app/scripts/unlock-code.js keygen` 產生正式金鑰並替換公鑰
 - 尚未完成：供應商代理伺服器（驗證解鎖碼、帶供應商金鑰轉送 TDX、依 id 停用）、Google Play 付款
 - 驗證：shared 291、app 195 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 機密資料加密保存
+
+- 新增 `app/src/data/secure.ts`（網頁）／`secure.native.ts`（expo-secure-store）與 `secureCore.ts`（舊明文自動搬移、讀不出來視為沒有資料）
+- 改用加密保存：家庭金鑰 `household.<id>`、線上模型 `ai.online`、`life.keys`、`life.entitlement`、Google Drive 權杖
+- 驗證：app 201 項測試通過（含搬移、讀寫失敗情境）；`npx tsc --noEmit`、`npx expo export --platform web` 通過

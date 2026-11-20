@@ -464,3 +464,11 @@
 - 簽發：`node app/scripts/unlock-code.js keygen`／`sign <編號> [到期日] [rail,bus]`；私鑰只留在供應商電腦。之後接 Google Play 付款時，付款成功一樣換成解鎖碼
 - 判斷（`resolveTdxAccess`）：byok 有金鑰才查（否則 needKey）；provider 要有效解鎖且含該功能（否則 locked）、且有代理網址（否則 providerUnavailable）；不能查時不發請求
 - 用量估算：供應商服務每次回應記在裝置 `life.providerUsage`（按月：次數、位元組），點數＝max(次數／1,500, 位元組／100 MB)，實際以 TDX 計費為準
+
+### 裝置上的機密資料（加密保存）
+
+- 手機版用 expo-secure-store（Android Keystore 加密）保存：家庭金鑰與同步設定 `household.<id>`、線上模型金鑰 `ai.online`、生活資訊金鑰 `life.keys`（TDX、氣象署）、TDX 解鎖碼 `life.entitlement`、Google Drive 權杖
+- 舊版存在一般快取（SQLite 明文）的資料：第一次讀取時搬進加密區並刪除明文；加密區讀不出來（例：備份還原到新手機）時視為沒有資料
+- Android 備份排除加密區（expo-secure-store 設定 `configureAndroidBackup`）
+- 網頁版沒有加密儲存區，仍存在瀏覽器 localStorage
+- 未加密：TDX 存取權杖快取（有效一天，可重新換）、一般快取資料

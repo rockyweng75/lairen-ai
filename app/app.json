@@ -56,6 +56,12 @@
       ],
       "expo-web-browser",
       [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      [
         "expo-share-intent",
         {
           "androidIntentFilters": [

@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback } from 'react';
 import { Platform } from 'react-native';
-import { persist } from './persist';
+import { secure } from './secure';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -28,23 +28,23 @@ const clientId = Platform.select({ android: ids.androidClientId, ios: ids.iosCli
 export const googleConfigured = !!clientId;
 
 export async function driveAccount(): Promise<{ email: string | null } | null> {
-  const s = await persist.read<Stored>(KEY);
+  const s = await secure.read<Stored>(KEY);
   return s ? { email: s.email } : null;
 }
 export async function signOutDrive() {
-  await persist.write(KEY, null);
+  await secure.write(KEY, null);
 }
 
 /** 同步時取得存取權杖：有效就用；過期用更新權杖換新；網頁版沒有更新權杖，需重新登入 */
 export async function getDriveToken(force = false): Promise<string> {
-  const s = await persist.read<Stored>(KEY);
+  const s = await secure.read<Stored>(KEY);
   if (!s) throw new DriveError('尚未登入 Google，請到「家庭」頁重新連結雲端硬碟', 401);
   if (!force && s.expiresAt - 60_000 > Date.now()) return s.accessToken;
   if (!s.refreshToken) throw new DriveError('Google 登入已過期，請重新登入', 401);
   try {
     const r = await AuthSession.refreshAsync({ clientId: s.clientId, refreshToken: s.refreshToken }, discovery);
     const next: Stored = { ...s, accessToken: r.accessToken, refreshToken: r.refreshToken ?? s.refreshToken, expiresAt: Date.now() + (r.expiresIn ?? 3600) * 1000 };
-    await persist.write(KEY, next);
+    await secure.write(KEY, next);
     return next.accessToken;
   } catch {
     throw new DriveError('Google 登入已過期，請重新登入', 401);
@@ -76,7 +76,7 @@ export function useGoogleSignIn() {
     const auth = res.authentication;
     if (!auth?.accessToken) throw new Error('Google 沒有回傳存取權杖');
     const email = await fetchEmail(auth.accessToken);
-    await persist.write(KEY, { accessToken: auth.accessToken, expiresAt: Date.now() + (auth.expiresIn ?? 3600) * 1000, refreshToken: auth.refreshToken ?? null, clientId, email } satisfies Stored);
+    await secure.write(KEY, { accessToken: auth.accessToken, expiresAt: Date.now() + (auth.expiresIn ?? 3600) * 1000, refreshToken: auth.refreshToken ?? null, clientId, email } satisfies Stored);
     return email ?? '';
   }, [prompt]);
   return { ready: !!request && googleConfigured, configured: googleConfigured, signIn };

@@ -4,4 +4,5 @@
  */
 import { makePersist, webKv } from './kv';
 
-export const persist = makePersist(async () => webKv);
+export const plainKv = async () => webKv;
+export const persist = makePersist(plainKv);
