@@ -1,4 +1,4 @@
-import { addDays, DISASTER_SUPPLIES, shortages, SUSPENSION_LABEL, TW_COUNTIES, todayTaipei, type LifeTip } from '@home/shared';
+import { addDays, DISASTER_SUPPLIES, shortages, SUSPENSION_LABEL, TW_COUNTIES, type LifeTip } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { lifeEvents, stockList } from '../../data/life';
 import { isModuleOn } from '../../data/modules';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 const TONE = { stop: 'warning', partial: 'info', school: 'warning', work: 'warning', other: 'neutral', normal: 'neutral' } as const;
 const TYPHOON_TODO = '防颱檢查：陽台盆栽、排水孔、車輛移到高處';
@@ -22,7 +23,7 @@ export default function LifeSuspension() {
   const { sync } = useSession();
   const life = useLife();
   const [tip, setTip] = useState<LifeTip | null>(null);
-  const today = todayTaipei();
+  const today = useToday();
   const s = life.suspension?.data ?? null;
   const listed = new Set(s?.entries.map((e) => e.county) ?? []);
   const others = TW_COUNTIES.filter((c) => !listed.has(c));

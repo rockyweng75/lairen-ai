@@ -1,8 +1,9 @@
-import { addDays, todayTaipei } from '@home/shared';
+import { addDays } from '@home/shared';
 import { Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Chip } from './Chip';
 import { FormField } from './FormField';
+import { useToday } from '../data/today';
 
 const QUICK: Array<{ label: string; days: number }> = [
   { label: '1 週後', days: 7 },
@@ -17,7 +18,7 @@ export const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number
 /** 日期欄位：直接輸入 YYYY-MM-DD，或點常用區間；可留空 */
 export function DateField({ label, value, onChange, error, hint, quick = true, testID }: { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string; quick?: boolean; testID?: string }) {
   const t = useTheme();
-  const today = todayTaipei();
+  const today = useToday();
   return (
     <View style={{ gap: t.space[2] }}>
       <FormField label={label} value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" maxLength={10} error={error} hint={hint} testID={testID} />

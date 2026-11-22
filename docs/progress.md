@@ -534,3 +534,9 @@
 - Logo「家的對話」：門是對話框（先確認的助手）、右上圓點是生活資訊；`AppLogo` 元件（歡迎頁）、`app/assets/brand/logo.svg`
 - `npm run gen:brand -w app`：從 tokens 產生 icon、自適應圖示前景／背景／單色、啟動畫面、favicon；app.json 加上 splash 設定
 - 上架前建議到智慧財產局查詢「家說」商標
+## 換日沒更新（週日還顯示週五）
+
+- 原因：各畫面的「今天」在建立時算一次；分頁畫面常駐，App 在背景跨日後回來沒有重新計算；家庭計劃月曆的選取日也停在開啟當天
+- `app/src/data/today.ts`：`useToday()`（回到前景、跨過台北午夜時更新）、`useFollowToday()`（選取日／月份停在舊的今天時跟著移動）
+- 套用到家庭計劃（月曆、待辦、目標）、首頁、物品、採購、到期、歷史、採購紀錄、車輛、家計簿月份、油價、停班課與日期元件
+- 驗證：app 211 項測試通過（含週五開啟、週日回到前景的情境）；`npx tsc --noEmit`、`npx expo export --platform web` 通過

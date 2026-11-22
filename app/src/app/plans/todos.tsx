@@ -1,4 +1,4 @@
-import { isShoppingTrip, REPEAT_LABEL, TODO_GROUP_LABEL, todayTaipei, type PlanEventLike, type TodoGroup } from '@home/shared';
+import { isShoppingTrip, REPEAT_LABEL, TODO_GROUP_LABEL, type PlanEventLike, type TodoGroup } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
@@ -14,6 +14,7 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { useToday } from '../../data/today';
 
 const ORDER: TodoGroup[] = ['overdue', 'today', 'week', 'later', 'done'];
 
@@ -22,7 +23,7 @@ export default function PlanTodos() {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate, me } = useSession();
-  const today = todayTaipei();
+  const today = useToday();
   const [member, setMember] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ editing: PlanEventLike | null } | null>(null);
   const list = useMemo(() => todoViews(sync, member, today), [sync, member, today]);

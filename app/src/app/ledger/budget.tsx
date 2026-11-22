@@ -1,4 +1,4 @@
-import { formatNtd, LEDGER_CATEGORIES, shiftMonth, suggestBudget, todayTaipei } from '@home/shared';
+import { formatNtd, LEDGER_CATEGORIES, shiftMonth, suggestBudget } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { useFollowToday, useToday } from '../../data/today';
 
 const EXPENSE = LEDGER_CATEGORIES.filter((c) => c.type === 'Expense');
 
@@ -16,7 +17,10 @@ export default function LedgerBudget() {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate, me, openPersonal } = useSession();
-  const [month, setMonth] = useState(todayTaipei().slice(0, 7));
+  const today = useToday();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  // 換日到下個月時，原本看本月的跟著換到新的本月
+  useFollowToday(today, month, setMonth);
   const saved = useMemo(() => budgetsFor(sync, month), [sync, month]);
   const entries = useMemo(() => entryViews(sync, me?.id ?? null, openPersonal).filter((e) => !e.ownerUserId), [sync, me, openPersonal]);
   const [draft, setDraft] = useState<Record<string, string>>({});

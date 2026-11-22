@@ -1,4 +1,4 @@
-import { addDays, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, monthlyCosts, shiftMonth, todayTaipei, vehicleStats, type CostGroup } from '@home/shared';
+import { addDays, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, monthlyCosts, shiftMonth, vehicleStats, type CostGroup } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useSession } from '../../data/session';
 import { recordsOf } from '../../data/vehicle';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { useToday } from '../../data/today';
 
 const GROUPS: CostGroup[] = ['energy', 'maintenance', 'fees', 'parking'];
 
@@ -16,7 +17,7 @@ export default function VehicleStats() {
   const t = useTheme();
   const { sync } = useSession();
   const { list, current: v, select } = useSelectedVehicle();
-  const today = todayTaipei();
+  const today = useToday();
   const months = Array.from({ length: 6 }, (_, i) => shiftMonth(today.slice(0, 7), i - 5));
   const from = `${months[0]}-01`;
   const [picked, setPicked] = useState<string | null>(null);

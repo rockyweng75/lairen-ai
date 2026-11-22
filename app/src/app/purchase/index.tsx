@@ -1,4 +1,4 @@
-import { filterByPeriod, formatNtd, groupByMonth, todayTaipei, type Period } from '@home/shared';
+import { filterByPeriod, formatNtd, groupByMonth, type Period } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,6 +9,7 @@ import { filterPurchases, purchaseViews, SOURCE_SHORT, type PurchaseFilter, type
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 const FILTERS: Array<{ key: PurchaseFilter; label: string }> = [
   { key: 'all', label: '全部' },
@@ -28,7 +29,7 @@ export default function PurchaseList() {
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
   const all = useMemo(() => purchaseViews(sync, (id) => (id ? members.get(id) ?? null : null)), [sync, members]);
   const [period, setPeriod] = useState<Period>({ kind: 'all' });
-  const today = todayTaipei();
+  const today = useToday();
   const shown = filterByPeriod(filterPurchases(all, q, filter), period, today, (p) => p.date);
   const count = (f: PurchaseFilter) => filterPurchases(all, '', f).length;
 

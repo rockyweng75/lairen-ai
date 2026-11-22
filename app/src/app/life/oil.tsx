@@ -1,4 +1,4 @@
-import { FUEL_KEYS, FUEL_LABEL, oilView, todayTaipei, type FuelKey } from '@home/shared';
+import { FUEL_KEYS, FUEL_LABEL, oilView, type FuelKey } from '@home/shared';
 import { OilTrend } from '../../features/OilTrend';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -9,13 +9,14 @@ import { vehicleFuels } from '../../data/life';
 import { isModuleOn } from '../../data/modules';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 /** 油價：本週牌價、下週調幅、近 8 週走勢（只用每週抓到的結果累積，不另外抓歷史）；依家裡車輛顯示油品 */
 export default function LifeOil() {
   const t = useTheme();
   const { sync } = useSession();
   const life = useLife();
-  const today = todayTaipei();
+  const today = useToday();
   const [fuel, setFuel] = useState<FuelKey>('95');
   useEffect(() => { if (life.settings?.fuel) setFuel(life.settings.fuel); }, [life.settings?.fuel]);
   const view = useMemo(() => oilView(life.oil, today), [life.oil, today]);
