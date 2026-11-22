@@ -32,7 +32,7 @@ const GROUPS: Array<{ id: string; kind: SourceKind; sources: LifeSourceId[]; pla
   { id: 'openMeteo', kind: 'paid', platform: 'openMeteo', sources: ['weather', 'airQuality'] },
   { id: 'cwaAlert', kind: 'cwa', sources: ['cwaAlert'] },
   { id: 'tdx', kind: 'paid', platform: 'tdx', sources: ['tdxTimetable', 'tdxBus'] },
-  { id: 'oil', kind: 'free', sources: ['oil'] },
+  { id: 'oil', kind: 'free', sources: ['oil', 'oilHistory'] },
   { id: 'invoice', kind: 'free', sources: ['invoice'] },
   { id: 'calendar', kind: 'free', sources: ['calendar'] },
   { id: 'suspension', kind: 'free', sources: ['suspension'] },

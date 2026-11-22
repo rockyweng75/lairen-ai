@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DataSet xmlns="http://tmtd.cpc.com.tw/">
+  <diffgr:diffgram xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" xmlns:diffgr="urn:schemas-microsoft-com:xml-diffgram-v1">
+    <NewDataSet xmlns="">
+      <tbTable diffgr:id="tbTable938" msdata:rowOrder="937">
+        <牌價生效時間>2026-09-07T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable939" msdata:rowOrder="938">
+        <牌價生效時間>2026-09-14T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable940" msdata:rowOrder="939">
+        <牌價生效時間>2026-09-21T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable941" msdata:rowOrder="940">
+        <牌價生效時間>2026-09-28T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable942" msdata:rowOrder="941">
+        <牌價生效時間>2026-10-05T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable943" msdata:rowOrder="942">
+        <牌價生效時間>2026-10-12T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable944" msdata:rowOrder="943">
+        <牌價生效時間>2026-10-19T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable945" msdata:rowOrder="944">
+        <牌價生效時間>2026-10-26T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable946" msdata:rowOrder="945">
+        <牌價生效時間>2026-11-02T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable947" msdata:rowOrder="946">
+        <牌價生效時間>2026-11-09T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable948" msdata:rowOrder="947">
+        <牌價生效時間>2026-11-16T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable949" msdata:rowOrder="948">
+        <牌價生效時間>2026-11-23T00:00:00+08:00</牌價生效時間>
+        <產品名>無鉛汽油95</產品名>
+        <參考牌價>32.7</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+    </NewDataSet>
+  </diffgr:diffgram>
+</DataSet>

@@ -521,3 +521,10 @@
 - 設定頁「資料來源」天氣與空品合併為一列「天氣與空品」
 - 商用端點依官方說明撰寫，尚未以實際金鑰驗證
 - 驗證：shared 300、app 206 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 油價漲跌
+
+- 問題：漲跌只用手機自己每週抓到的牌價比較，新安裝要等第二週才看得到
+- 中油 ListPriceWebService `getCPCMainProdListPrice_Historical`（prodid 1＝92、2＝95、3＝98、4＝柴油；1999 年至今，每種約 280 KB）：手機上的歷史不足兩週時補抓一次（失敗 7 天後再試），之後每週照常累積；週歷史保留 26 週
+- `oilChanges`／`oilChangeText`／`lastOilChange`：今天頁油價卡與油價頁直接寫「下週汽油漲 0.2 元、柴油跌 0.1 元」或「下週不調整」，漲用警示色、跌用綠色；不調整時附「上次調整」日期與幅度
+- 2026-11-22 實測：11/23 起汽柴油不調整；上次調整 09/14（95 漲 0.7、柴油漲 0.6）
+- 驗證：shared 304、app 208 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

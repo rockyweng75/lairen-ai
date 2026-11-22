@@ -38,7 +38,7 @@ describe('生活資訊設定・資料來源清單', () => {
   it('清單點一下打開明細', async () => {
     const onOpen = jest.fn();
     await render(<ThemeProvider scheme="light"><SourcesSection rows={sourceRows({ ...base, usage: { oil: 1 } })} onOpen={onOpen} /></ThemeProvider>);
-    expect(screen.getByText(/今天 1／2/)).toBeTruthy();
+    expect(screen.getByText(/今天 1／7/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('source-tdx'));
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'tdx' }));
   });

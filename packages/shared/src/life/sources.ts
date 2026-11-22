@@ -11,7 +11,7 @@ export const LIFE_CHECKED_AT = '2026-11-19';
 export type LifeSourceId =
   | 'weather' | 'airQuality' | 'cwaAlert'
   | 'tdxTimetable' | 'tdxBus' | 'tdxToken'
-  | 'oil'
+  | 'oil' | 'oilHistory'
   | 'invoice' | 'calendar' | 'recall' | 'suspension';
 
 export interface LifeSource {
@@ -132,6 +132,15 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     docs: ['https://data.gov.tw/dataset/6339', 'https://vipmbr.cpc.com.tw/openData/swagger/index.html'],
     limits: '資料集更新頻率每 7 天；週日中午公布下週調幅、週一 0 時生效。每週最多 2 次（週日 12:30 後一次，沒抓到週一補抓）',
     dailyBudget: 2, byok: false,
+  },
+  oilHistory: {
+    id: 'oilHistory', name: '油價歷史（補齊漲跌）', provider: '台灣中油 ListPriceWebService',
+    endpoint: 'https://vipmbr.cpc.com.tw/CPCSTN/ListPriceWebService.asmx/getCPCMainProdListPrice_Historical',
+    license: '政府資料開放授權條款第 1 版；免申請',
+    docs: ['https://vipmbr.cpc.com.tw/CPCSTN/ListPriceWebService.asmx', 'https://data.gov.tw/dataset/6339'],
+    limits: '每種油品約 280 KB；只在手機上的歷史不足兩週時補抓一次（四種油品各 1 次）',
+    // 自動更新只能用到預算的 80%：設 5 才夠四種油品各 1 次
+    dailyBudget: 5, byok: false,
   },
   invoice: {
     id: 'invoice', name: '發票中獎號碼', provider: '財政部稅務入口網',

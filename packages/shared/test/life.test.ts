@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   alertFor, autoLimit, createLifeFetcher, currentHour, DISASTER_SUPPLIES, estimateFuelCost, every3h, fetchBusEta, fetchRail, forecastUrl, lifeTips, LIFE_SOURCES,
-  memoryLifeStore, mergeOilHistory, normalizeDate, nextDepartures, oilFetchDue, oilView, oilWindowStart, parseBusEta, parseCpcPrices, parseCwaAlerts, parseForecast,
+  memoryLifeStore, mergeOilHistory, normalizeDate, parseCpcHistory, historyToPrices, oilChanges, oilChangeText, lastOilChange, oilHistory, nextDepartures, oilFetchDue, oilView, oilWindowStart, parseBusEta, parseCpcPrices, parseCwaAlerts, parseForecast,
   parseThsrTimetable, parseTraTimetable, pollBuses, refreshLife, refreshOil, retryAfterMs, shortages, suggestLeave, taipeiDate, tdxToken, weatherPushes, weatherText,
   type LifeEvent, type LifeFetch, type LifeSettings, type StockLike,
 } from '../src';
@@ -23,6 +23,7 @@ function fakeFetch(over: (url: string) => { status: number; body?: string; heade
       : url.includes('/TRA/') ? fx('tdx-tra-od.json')
       : url.includes('/THSR/') ? fx('tdx-thsr-od.json')
       : url.includes('/Bus/') ? fx('tdx-bus-eta.json')
+      : url.includes('Historical') ? fx(url.endsWith('prodid=4') ? 'cpc-history-diesel.xml' : 'cpc-history-95.xml')
       : url.includes('cpc.com.tw') ? fx('cpc-sixtypeoillistprice.json')
       : url.includes('cwa.gov.tw') ? fx('cwa-w-c0033-001.json')
       : '{}');
@@ -308,13 +309,15 @@ describe('油價抓取時程', () => {
     // 週一生效後不再提醒
     expect(oilView(hist as never, '2026-11-23')!.fillUpBefore).toBe(false);
   });
-  it('週歷史最多 8 週、同一生效日覆蓋', () => {
-    let h: Array<{ effective: string; prices: { '95': number } }> = [];
-    for (let i = 0; i < 10; i++) h = mergeOilHistory(h, { effective: `2026-0${Math.floor(i / 9) + 1}-${String(10 + i).padStart(2, '0')}`, prices: { '95': 29 + i / 10 } }) as never;
-    expect(h).toHaveLength(8);
-    h = mergeOilHistory(h, { effective: h[7].effective, prices: { '95': 1 } }) as never;
-    expect(h).toHaveLength(8);
-    expect(h[7].prices['95']).toBe(1);
+  it('週歷史最多 26 週、同一生效日合併（新抓到的蓋過）', () => {
+    let h: Array<{ effective: string; prices: Record<string, number> }> = [];
+    for (let i = 0; i < 30; i++) h = mergeOilHistory(h, { effective: `2026-${String(Math.floor(i / 28) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`, prices: { '95': 29 + i / 10 } }) as never;
+    expect(h).toHaveLength(26);
+    h = mergeOilHistory(h, { effective: h[25].effective, prices: { '95': 1 } } as never) as never;
+    expect(h).toHaveLength(26);
+    expect(h[25].prices['95']).toBe(1);
+    h = mergeOilHistory(h, { effective: h[25].effective, prices: { diesel: 2 } } as never) as never;
+    expect(h[25].prices).toEqual({ '95': 1, diesel: 2 });
   });
 });
 
@@ -434,5 +437,60 @@ describe('請求次數（假時鐘模擬一週典型使用）', () => {
       expect(d.tdxToken ?? 0).toBeLessThanOrEqual(1);
       expect(d.tdxBus).toBeLessThanOrEqual(LIFE_SOURCES.tdxBus.dailyBudget);
     }
+  });
+});
+
+describe('油價漲跌（中油歷史牌價補齊）', () => {
+  it('解析中油歷史牌價（實際回應樣本）並合併成每週牌價', () => {
+    const p95 = parseCpcHistory(fx('cpc-history-95.xml'));
+    expect(p95.at(-1)).toEqual({ effective: '2026-11-23', price: 32.7 });
+    expect(p95.find((x) => x.effective === '2026-09-14')).toEqual({ effective: '2026-09-14', price: 32.7 });
+    const hist = historyToPrices({ '95': p95, diesel: parseCpcHistory(fx('cpc-history-diesel.xml')) });
+    expect(hist.at(-1)).toEqual({ effective: '2026-11-23', prices: { '95': 32.7, diesel: 29.9 } });
+    expect(() => parseCpcHistory('<DataSet/>')).toThrow();
+  });
+
+  it('一句話說明漲跌：漲、跌、不調整；不調整時看得到上次調整', () => {
+    const hist = [
+      { effective: '2026-11-09', prices: { '95': 32.5, diesel: 30.0 } },
+      { effective: '2026-11-16', prices: { '95': 32.7, diesel: 29.9 } },
+    ];
+    const v = oilView(hist, '2026-11-17');
+    expect(oilChanges(v, '95')).toEqual({ gasoline: { fuel: '95', diff: 0.2, direction: 'up' }, diesel: { fuel: 'diesel', diff: -0.1, direction: 'down' } });
+    expect(oilChangeText(oilChanges(v, '95'))).toBe('汽油漲 0.2 元、柴油跌 0.1 元');
+    // 常用柴油時汽油以 95 代表
+    expect(oilChanges(v, 'diesel').gasoline?.fuel).toBe('95');
+    const flat = [...hist, { effective: '2026-11-23', prices: { '95': 32.7, diesel: 29.9 } }];
+    expect(oilChangeText(oilChanges(oilView(flat, '2026-11-22'), '95'))).toBe('不調整');
+    expect(lastOilChange(flat, '95')).toEqual({ effective: '2026-11-16', diff: 0.2 });
+    // 只有一週：還不知道漲跌
+    expect(oilChangeText(oilChanges(oilView(hist.slice(0, 1), '2026-11-10'), '95'))).toBeNull();
+  });
+
+  it('新安裝：抓到本週牌價後補抓四種油品歷史一次，馬上看得出漲跌；之後不再補抓', async () => {
+    const c = clock('2026-11-22T13:00'); // 週日 12:30 後
+    const { fn, calls } = fakeFetch();
+    const f = createLifeFetcher({ fetch: fn, store: memoryLifeStore(), now: c.now });
+    await refreshOil(f, c.now());
+    expect(calls.filter((u) => u.includes('Historical'))).toHaveLength(4);
+    const v = oilView(await oilHistory(f), '2026-11-22');
+    expect(v?.diff['95']).toBeDefined();
+    c.add(86400_000);
+    await refreshOil(f, c.now());
+    expect(calls.filter((u) => u.includes('Historical'))).toHaveLength(4);
+  });
+
+  it('歷史端點失敗：7 天後才再試', async () => {
+    const c = clock('2026-11-22T13:00');
+    const { fn, calls } = fakeFetch((u) => (u.includes('Historical') ? { status: 500 } : null));
+    const f = createLifeFetcher({ fetch: fn, store: memoryLifeStore(), now: c.now });
+    await refreshOil(f, c.now());
+    const n = calls.filter((u) => u.includes('Historical')).length;
+    expect(n).toBeGreaterThan(0);
+    for (let d = 1; d < 7; d++) { c.add(86400_000); await refreshOil(f, c.now()); }
+    expect(calls.filter((u) => u.includes('Historical')).length).toBe(n);
+    c.add(86400_000 + 16 * 60_000); // 超過 7 天且過了失敗暫停
+    await refreshOil(f, c.now());
+    expect(calls.filter((u) => u.includes('Historical')).length).toBeGreaterThan(n);
   });
 });

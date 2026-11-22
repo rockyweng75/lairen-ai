@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, EmptyState, ModuleHeader, Notice, Section } from '../../../components';
 import { Icon, type IconName } from '../../../components/Icon';
 import { LifeTipSheet } from '../../../features/LifeTipSheet';
+import { OilTrend } from '../../../features/OilTrend';
 import { useLife } from '../../../features/useLife';
 import { lifeErrorText, lifeEvents, localInvoices, recallItems, stockList } from '../../../data/life';
 import { RecallSheet } from '../../../features/RecallSheet';
@@ -154,6 +155,7 @@ export default function LifeToday() {
               <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{oil?.upcoming ? '下週油價' : '本週油價'}</Text>
               <Text style={[t.type.caption, { color: t.c.muted }]}>{oil ? `中油・${oil.current.effective.slice(5).replace('-', '/')} 起` : '中油'}</Text>
             </View>
+            <OilTrend view={oil} hist={life.oil} fuel={life.settings?.fuel ?? null} />
             {oil ? (
               <View style={{ flexDirection: 'row', gap: 4 }}>
                 {FUEL_KEYS.map((k) => {
@@ -163,7 +165,7 @@ export default function LifeToday() {
                     <View key={k} style={{ flex: 1, alignItems: 'center', gap: 1, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: mine ? t.c.lifeTint : t.c.surfaceSubtle }} testID={`oil-${k}`}>
                       <Text style={[t.type.micro, { color: t.c.muted }]}>{FUEL_LABEL[k]}{mine ? '・常用' : ''}</Text>
                       <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{oil.current.prices[k] ?? '—'}</Text>
-                      <Text style={[t.type.micro, { color: d && d > 0 ? t.c.warning : t.c.muted }]}>{d === undefined ? '' : d === 0 ? '持平' : `${d > 0 ? '+' : ''}${d}`}</Text>
+                      <Text style={[t.type.micro, { color: d && d > 0 ? t.c.warning : d && d < 0 ? t.c.inventory : t.c.muted }]}>{d === undefined ? '' : d === 0 ? '不調整' : `${d > 0 ? '漲' : '跌'} ${Math.abs(d)}`}</Text>
                     </View>
                   );
                 })}
