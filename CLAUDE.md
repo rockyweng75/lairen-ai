@@ -1,4 +1,4 @@
-# 居家倉管
+# 家說（原「居家倉管」）
 
 一家人共用的居家管理 App（React Native Expo，全 TypeScript，npm workspaces）。**本機優先**：不經開發者伺服器、不需要帳號，同步設計見 docs/sync-design.md。
 

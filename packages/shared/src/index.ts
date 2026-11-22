@@ -27,3 +27,4 @@ export * from './invoiceMatch';
 export * from './period';
 export * from './vehicleCare';
 export * from './life';
+export * from './brand';

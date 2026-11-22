@@ -1,4 +1,4 @@
-import { parseFolderId } from '@home/shared';
+import { APP_NAME, parseFolderId } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BottomSheet, Button, FormField, Notice, SegmentedControl } from '../components';
@@ -64,7 +64,7 @@ export function DriveSheet({ visible, onClose, onDone }: { visible: boolean; onC
           </View>
           <SegmentedControl value={mode} onChange={setMode} options={[{ value: 'create', label: '建立新資料夾' }, { value: 'existing', label: '使用已分享的資料夾' }]} testID="drive-mode" />
           {mode === 'existing' ? <FormField label="資料夾連結" value={link} onChangeText={setLink} autoCapitalize="none" placeholder="https://drive.google.com/drive/folders/…" testID="drive-link" /> : (
-            <Text style={[t.type.caption, { color: t.c.muted }]}>會在你的雲端硬碟建立「居家倉管-家庭名稱」資料夾。建立後到雲端硬碟把它分享給家人（編輯者），家人用邀請 QR Code 加入時登入被分享的帳號即可。</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>會在你的雲端硬碟建立「{APP_NAME}-家庭名稱」資料夾。建立後到雲端硬碟把它分享給家人（編輯者），家人用邀請 QR Code 加入時登入被分享的帳號即可。</Text>
           )}
         </>
       )}

@@ -528,3 +528,9 @@
 - `oilChanges`／`oilChangeText`／`lastOilChange`：今天頁油價卡與油價頁直接寫「下週汽油漲 0.2 元、柴油跌 0.1 元」或「下週不調整」，漲用警示色、跌用綠色；不調整時附「上次調整」日期與幅度
 - 2026-11-22 實測：11/23 起汽柴油不調整；上次調整 09/14（95 漲 0.7、柴油漲 0.6）
 - 驗證：shared 304、app 208 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 產品名稱與 Logo
+
+- 名稱改為「家說」（標語：一家人的生活助手）；`@home/shared` brand.ts 的 `APP_NAME`／`APP_TAGLINE` 為唯一來源，app.json `expo.name` 同步；「居家倉管」保留為庫存模組名稱
+- Logo「家的對話」：門是對話框（先確認的助手）、右上圓點是生活資訊；`AppLogo` 元件（歡迎頁）、`app/assets/brand/logo.svg`
+- `npm run gen:brand -w app`：從 tokens 產生 icon、自適應圖示前景／背景／單色、啟動畫面、favicon；app.json 加上 splash 設定
+- 上架前建議到智慧財產局查詢「家說」商標

@@ -1,4 +1,4 @@
-import { code39Svg, isCode39Encodable } from '@home/shared';
+import { APP_NAME, code39Svg, isCode39Encodable } from '@home/shared';
 import { FlexWidget, ListWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { carrierLink, deepLink, WIDGET_LINKS, type WidgetCarrier, type WidgetData, type WidgetShoppingRow } from '../data/widgets';
 import { BARCODE_COLORS, widgetRadius as R, widgetSpace as S, widgetType as T, type WidgetPalette } from './theme';
@@ -61,7 +61,7 @@ export function TodayWidget({ data, p }: { data: WidgetData; p: WidgetPalette })
     data.hasVehicle ? { label: '記里程', to: WIDGET_LINKS.odometer } : { label: '記一筆', to: WIDGET_LINKS.record },
   ];
   return (
-    <Root p={p} label="居家倉管今日摘要">
+    <Root p={p} label={`${APP_NAME}今日摘要`}>
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', flex: 1, flexGap: S[2] }}>
         {tiles.map((x) => (
           <FlexWidget key={x.label} {...open(x.to)} accessibilityLabel={`${x.label} ${x.n} 項`}

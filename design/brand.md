@@ -1,4 +1,8 @@
-# 居家倉管
+# 家說
+
+**產品名稱「家說」**（標語：一家人的生活助手；程式內常數 `APP_NAME`／`APP_TAGLINE` 在 `@home/shared` brand.ts）。「居家倉管」是庫存模組的名稱。
+
+**Logo「家的對話」**：倉管綠圓角方塊裡一棟白色房子，門是對話框（寫入前會先確認的助手），右上小圓點是生活資訊。原始檔 `app/assets/brand/logo.svg`，App 內元件 `AppLogo`，圖示與啟動畫面由 `npm run gen:brand -w app` 從 tokens 產生（品牌色在深淺色模式相同）。
 
 一家人共用的居家管理 App：物品與庫存、採購、家計簿、家庭計劃、車輛管理，加上一個寫入前一定先確認的 AI 助手。這份設計系統從 Claude Design 的 17 個原型畫面整理而來，是之後用 Claude Code 以 React Native 實作的唯一依據。
 
