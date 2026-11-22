@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F5F6F4"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "tw.home.inventory"
@@ -60,6 +55,19 @@
         }
       ],
       "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F6F4",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#121514"
+          }
+        }
+      ],
       [
         "expo-secure-store",
         {
