@@ -546,3 +546,11 @@
 - Logo 改為「單片眼鏡管家」：圓臉、八字翹鬍、燕尾服、金領結與單片眼鏡；不再使用房子／對話框
 - `AppLogo` 匯出 `LOGO_PATHS`；`scripts/brand-assets.js` 重新產生 icon、自適應圖示、單色主題圖示、啟動畫面、favicon
 - 上架前建議到智慧財產局查詢「來人 AI」商標
+## 語音喚醒「來人啊」（模組 A 第一步）
+
+- `@home/shared` ai/wake：`matchWakeWord`（句首喚醒詞、同音字、簡體、拼音，回傳後面的指令）、`isFillerOnly`、`WAKE_FOLLOW_UP_MS`
+- 原生模組 `app/modules/expo-voice`：Android SpeechRecognizer（優先裝置端離線辨識），事件 start／partial／final／error／end；RECORD_AUDIO 權限
+- `app/src/data/voice.ts`：喚醒聆聽迴圈、語音輸入、接續聆聽 5 秒、退避重試、前景／背景暫停（可注入原生層，單元測試）
+- `app/src/features/voice.tsx`：`WakeListener` 掛在根版面，喚醒後開助手（`?q=` 直接送出、`?voice=1` 接續聆聽）；助手設定開關、輸入列麥克風鍵
+- 尚未做：背景常駐喚醒（前景服務）、自訂喚醒詞引擎（Porcupine／openWakeWord）、台語辨識；需實機驗證辨識率與提示音
+- 驗證：shared 309、app 218 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；Kotlin 待 APK 建置驗證
