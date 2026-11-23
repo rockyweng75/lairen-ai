@@ -540,3 +540,9 @@
 - `app/src/data/today.ts`：`useToday()`（回到前景、跨過台北午夜時更新）、`useFollowToday()`（選取日／月份停在舊的今天時跟著移動）
 - 套用到家庭計劃（月曆、待辦、目標）、首頁、物品、採購、到期、歷史、採購紀錄、車輛、家計簿月份、油價、停班課與日期元件
 - 驗證：app 211 項測試通過（含週五開啟、週日回到前景的情境）；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 改名「來人 AI」與管家 logo
+
+- 名稱改為「來人 AI」（標語：喊一聲，家裡大小事就辦好）；只改 brand.ts 的 `APP_NAME`／`APP_TAGLINE` 與 app.json `expo.name`，AI 提示詞、Drive 資料夾名、小工具標籤自動跟著變（既有 Drive 資料夾不改名，用 folderId 連線不受影響）
+- Logo 改為「單片眼鏡管家」：圓臉、八字翹鬍、燕尾服、金領結與單片眼鏡；不再使用房子／對話框
+- `AppLogo` 匯出 `LOGO_PATHS`；`scripts/brand-assets.js` 重新產生 icon、自適應圖示、單色主題圖示、啟動畫面、favicon
+- 上架前建議到智慧財產局查詢「來人 AI」商標
