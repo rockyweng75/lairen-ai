@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "居家倉管",
+    "name": "來人 AI",
     "slug": "home-inventory",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F6B5C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -50,11 +50,25 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "extraProguardRules": "-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.caverock.androidsvg.** { *; }"
           }
         }
       ],
       "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F6F4",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#121514"
+          }
+        }
+      ],
       [
         "expo-secure-store",
         {
@@ -78,6 +92,7 @@
           "widgets": [
             {
               "name": "TodaySummary",
+              "previewImage": "./assets/widget-previews/TodaySummary.png",
               "label": "今日摘要",
               "description": "快到期、該補貨、待買、該保養與快速動作",
               "minWidth": "250dp",
@@ -89,6 +104,7 @@
             },
             {
               "name": "ShoppingList",
+              "previewImage": "./assets/widget-previews/ShoppingList.png",
               "label": "採購清單",
               "description": "待買清單，可直接勾選",
               "minWidth": "250dp",
@@ -100,6 +116,7 @@
             },
             {
               "name": "MarketMode",
+              "previewImage": "./assets/widget-previews/MarketMode.png",
               "label": "賣場模式",
               "description": "採購清單加手機條碼載具",
               "minWidth": "250dp",
@@ -111,6 +128,7 @@
             },
             {
               "name": "CarrierBarcode",
+              "previewImage": "./assets/widget-previews/CarrierBarcode.png",
               "label": "載具條碼",
               "description": "手機條碼載具，結帳時出示",
               "minWidth": "250dp",
@@ -122,6 +140,7 @@
             },
             {
               "name": "ScanShortcut",
+              "previewImage": "./assets/widget-previews/ScanShortcut.png",
               "label": "掃描",
               "description": "一點開始掃條碼或發票",
               "minWidth": "40dp",
@@ -159,6 +178,7 @@
     ],
     "scheme": "homeinventory",
     "extra": {
+      "unlockPublicKey": "zeaQmuXdvPYZOYTLSJu2STFmU61WXtX-SxPEt-f4WaE",
       "google": {
         "webClientId": "",
         "androidClientId": "",

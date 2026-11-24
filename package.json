@@ -8,7 +8,10 @@
   ],
   "scripts": {
     "test": "npm test -w @home/shared && npm test -w relay && npm test -w app",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check:secrets": "node scripts/check-secrets.js --all",
+    "test:scripts": "node --test scripts/check-secrets.test.js",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "engines": {
     "node": ">=20"

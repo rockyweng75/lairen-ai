@@ -1,23 +1,20 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
+import { TRA_STATIONS } from './traStations';
+import type { AccessBlocked, TdxAccess } from './entitlement';
 
 /**
- * 交通部 TDX：免金鑰（非會員，不帶權杖）只做時刻表類——台鐵／高鐵當日時刻（一天抓一次）。
- * 公車即時到站需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys），沒填就不顯示即時到站。
+ * 交通部 TDX：需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys）——台鐵／高鐵當日時刻（一天抓一次）、公車即時到站。
+ * 車站清單內建在程式裡（traStations.ts），不在執行時抓取。
  * 端點與欄位依 TDX Swagger 與官方範例（https://github.com/tdxmotc/SampleCode），2026-11-19 查詢。
  */
 export const TDX_API = 'https://tdx.transportdata.tw/api/basic';
 
 export type RailKind = 'TRA' | 'THSR';
-export interface RailStation { id: string; name: string }
+export interface RailStation { id: string; name: string; county?: string }
 
-/** 台鐵常用車站（TDX v3 StationID） */
-export const TRA_STATIONS: readonly RailStation[] = [
-  { id: '0900', name: '基隆' }, { id: '0990', name: '南港' }, { id: '1000', name: '臺北' }, { id: '1020', name: '板橋' }, { id: '1080', name: '桃園' },
-  { id: '1100', name: '中壢' }, { id: '1210', name: '新竹' }, { id: '3160', name: '苗栗' }, { id: '3300', name: '臺中' }, { id: '3360', name: '彰化' },
-  { id: '4080', name: '嘉義' }, { id: '4220', name: '臺南' }, { id: '4400', name: '高雄' }, { id: '5000', name: '屏東' }, { id: '7000', name: '花蓮' },
-  { id: '7190', name: '宜蘭' }, { id: '6000', name: '臺東' },
-];
+/** 台鐵全部車站見 traStations.ts（官方車站基本資料集） */
+export { TRA_COUNTIES, TRA_STATIONS } from './traStations';
 /** 高鐵車站（TDX StationID） */
 export const THSR_STATIONS: readonly RailStation[] = [
   { id: '0990', name: '南港' }, { id: '1000', name: '台北' }, { id: '1010', name: '板橋' }, { id: '1020', name: '桃園' }, { id: '1030', name: '新竹' },
@@ -26,6 +23,16 @@ export const THSR_STATIONS: readonly RailStation[] = [
 ];
 export const stationsOf = (k: RailKind) => (k === 'TRA' ? TRA_STATIONS : THSR_STATIONS);
 export const stationName = (k: RailKind, id: string) => stationsOf(k).find((s) => s.id === id)?.name ?? id;
+
+/** 「台」「臺」視為同字 */
+const normStation = (s: string) => s.trim().replace(/台/g, '臺');
+/** 依站名搜尋（台／臺不分）；完全相同的排最前面 */
+export function searchStations(k: RailKind, q: string): RailStation[] {
+  const n = normStation(q);
+  if (!n) return [];
+  const hits = stationsOf(k).filter((s) => normStation(s.name).includes(n));
+  return hits.sort((a, b) => Number(normStation(b.name) === n) - Number(normStation(a.name) === n));
+}
 
 /** 只取需要的欄位（$select） */
 export function railUrl(kind: RailKind, from: string, to: string, date: string): string {
@@ -88,15 +95,61 @@ export function suggestLeave(list: Departure[], arriveBy: string, toStationMin =
 }
 
 /** 免金鑰時刻表（一天一次），經過 lifeFetcher */
-export function fetchRail(f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto'): Promise<LifeResult<Departure[]>> {
-  return f.request({
+/**
+ * 當日時刻表。TDX 現在不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
+ * 有金鑰時帶權杖（401 換一次權杖再試）；沒有金鑰時不發請求、回傳 needKey。
+ */
+/**
+ * 呼叫 TDX 的方式：自己的金鑰（換權杖、帶 Bearer）、訂閱線上平台（路徑相同，改送到訂閱代理 `<訂閱網址>/tdx/api/basic/...` 並帶解鎖碼），
+ * 或不能查的原因（{ blocked }）。也接受直接傳 TdxKeys（等同自己的金鑰）。
+ */
+export type TdxAccessArg = TdxAccess | TdxKeys | { blocked: AccessBlocked } | null | undefined;
+
+function normAccess(a: TdxAccessArg): { access: TdxAccess } | { blocked: AccessBlocked } {
+  if (!a) return { blocked: 'needKey' };
+  if ('blocked' in a) return a;
+  if ('kind' in a) return { access: a };
+  return { access: { kind: 'byok', keys: a } };
+}
+
+interface TdxGet<T> { key: string; source: 'tdxTimetable' | 'tdxBus'; url: string; ttl: number; mode: LifeMode; parse: (t: string) => T }
+
+async function tdxGet<T>(f: LifeFetcher, arg: TdxAccessArg, nowMs: number, base: TdxGet<T>): Promise<LifeResult<T>> {
+  const cacheOnly = () => f.request({ ...base, mode: 'cacheOnly' });
+  if (base.mode === 'cacheOnly') return cacheOnly();
+  const n = normAccess(arg);
+  if ('blocked' in n) {
+    const cached = await cacheOnly();
+    return cached.data ? cached : { ...cached, status: 'error', error: n.blocked };
+  }
+  const a = n.access;
+  if (a.kind === 'subscription') {
+    return f.request({ ...base, url: base.url.replace(TDX_API, `${a.baseUrl}/api/basic`), init: { headers: { accept: 'application/json', 'x-unlock-code': a.code } } });
+  }
+  const go = (token: string) => f.request({ ...base, init: { headers: { accept: 'application/json', authorization: `Bearer ${token}` } } });
+  const token = await tdxToken(f, a.keys, nowMs);
+  if (!token) return { ...(await cacheOnly()), status: 'error', error: 'unauthorized' };
+  const r = await go(token);
+  if (r.error !== 'unauthorized') return r;
+  const fresh = await tdxToken(f, a.keys, nowMs, true);
+  return fresh ? go(fresh) : r;
+}
+
+/**
+ * 當日時刻表。TDX 不帶權杖會回 401「Valid API Key Required」（2026-11-20 實測）：
+ * 自己的金鑰帶權杖（401 換一次權杖再試）；訂閱走訂閱代理；不能查時不發請求、回傳原因（needKey／locked／subscriptionUnavailable）。
+ */
+export function fetchRail(
+  f: LifeFetcher, kind: RailKind, from: string, to: string, date: string, mode: LifeMode = 'auto',
+  access?: TdxAccessArg, nowMs: number = Date.now(),
+): Promise<LifeResult<Departure[]>> {
+  return tdxGet(f, access, nowMs, {
     key: `rail.${kind}.${from}.${to}.${date}`, source: 'tdxTimetable', url: railUrl(kind, from, to, date), ttl: LIFE_TTL.timetable, mode,
-    init: { headers: { accept: 'application/json' } },
-    parse: (t) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
+    parse: (t: string) => (kind === 'TRA' ? parseTraTimetable(t, from, to) : parseThsrTimetable(t)),
   });
 }
 
-// ── 公車即時到站（BYOK） ─────────────────────────────
+// ── 公車即時到站（自己的金鑰或訂閱線上平台） ─────────────────────────────
 
 /** TDX 縣市代碼（公車 City） */
 export const BUS_CITIES = [
@@ -152,17 +205,8 @@ export async function tdxToken(f: LifeFetcher, keys: TdxKeys, nowMs: number, for
 }
 
 /** 公車到站：權杖過期（401）時換一次權杖再試 */
-export async function fetchBusEta(f: LifeFetcher, keys: TdxKeys, city: string, stationId: string, nowMs: number, mode: LifeMode = 'auto'): Promise<LifeResult<BusEta[]>> {
-  const go = async (token: string) => f.request({
-    key: `bus.${city}.${stationId}`, source: 'tdxBus', url: busEtaUrl(city, stationId), ttl: LIFE_TTL.busEta, mode,
-    init: { headers: { accept: 'application/json', authorization: `Bearer ${token}` } }, parse: parseBusEta,
-  });
-  const token = await tdxToken(f, keys, nowMs);
-  if (!token) return { ...(await f.request({ key: `bus.${city}.${stationId}`, source: 'tdxBus', url: '', ttl: LIFE_TTL.busEta, mode: 'cacheOnly', parse: parseBusEta })), status: 'error', error: 'unauthorized' };
-  const r = await go(token);
-  if (r.error !== 'unauthorized') return r;
-  const fresh = await tdxToken(f, keys, nowMs, true);
-  return fresh ? go(fresh) : r;
+export function fetchBusEta(f: LifeFetcher, access: TdxAccessArg, city: string, stationId: string, nowMs: number, mode: LifeMode = 'auto'): Promise<LifeResult<BusEta[]>> {
+  return tdxGet(f, access, nowMs, { key: `bus.${city}.${stationId}`, source: 'tdxBus', url: busEtaUrl(city, stationId), ttl: LIFE_TTL.busEta, mode, parse: parseBusEta });
 }
 
 /** 測試連線用：換權杖成功即可 */

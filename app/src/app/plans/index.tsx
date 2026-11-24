@@ -1,4 +1,4 @@
-import { addDays, isShoppingTrip, REPEAT_LABEL, shiftMonth, todayTaipei, type PlanEventLike } from '@home/shared';
+import { addDays, isShoppingTrip, REPEAT_LABEL, shiftMonth, type PlanEventLike } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
+import { useFollowToday, useToday } from '../../data/today';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -21,9 +22,12 @@ export default function PlansCalendar() {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate, me } = useSession();
-  const today = todayTaipei();
+  const today = useToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
+  // 換日：停在舊的今天／本月時跟著移到新的今天
+  useFollowToday(today, selected, setSelected);
+  useFollowToday(today, month, setMonth);
   // 點行程提醒開進來：跳到那天
   const params = useLocalSearchParams<{ date?: string }>();
   useEffect(() => {

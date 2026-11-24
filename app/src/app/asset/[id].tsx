@@ -19,6 +19,7 @@ import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
+import { useToday } from '../../data/today';
 
 const EVENT_CHOICES: AssetEventType[] = ['Maintenance', 'Repair', 'ConsumableReplace', 'Dispose', 'Sell'];
 
@@ -72,7 +73,7 @@ export default function AssetDetail() {
     );
   }
 
-  const today = todayTaipei();
+  const today = useToday();
   const ws = warrantyState(asset.warrantyUntil, today);
   const daysLeft = asset.warrantyUntil ? Math.round((Date.parse(asset.warrantyUntil) - Date.parse(today)) / 86400000) : 0;
   const retired = asset.status === 'Disposed' || asset.status === 'Sold';

@@ -1,4 +1,4 @@
-import { decodeInvite, isBackupCode } from '@home/shared';
+import { APP_NAME, decodeInvite, isBackupCode } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
@@ -37,7 +37,7 @@ export default function JoinHousehold() {
         onScanned={(v) => {
           setScanning(false);
           setCode(v);
-          setError(decodeInvite(v) || isBackupCode(v) ? null : '這不是居家倉管的邀請 QR Code');
+          setError(decodeInvite(v) || isBackupCode(v) ? null : `這不是${APP_NAME}的邀請 QR Code`);
         }}
         onCancel={() => setScanning(false)}
       />

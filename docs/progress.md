@@ -485,3 +485,99 @@
 - 離開家庭：刪除該家庭的機密、快照、變更紀錄
 - e2e：新增 `e2e/storage-secrets.web.js`（localStorage／IndexedDB 不含機密明文、舊明文搬移、自備金鑰工作階段、加密匯出與還原、離開家庭清除）；既有 e2e 改用 `e2e/lib/local.js` 讀加密後的本機資料
 - 需實機：Keystore、備份排除（`adb backup`／自動備份／裝置對裝置轉移）、換手機匯入加密備份、scrypt 與快照加密的速度、背景小工具讀取加密資料
+## 安全：威脅模型、CI 與相依套件稽核、不外洩測試（分支 issue-58-security-ci，#58）
+
+- `docs/security.md`：資產、威脅（遺失、備份、竊聽、惡意成員、中繼被入侵、惡意網址、套件植入、帳號外洩、機密寫進紀錄）與對應防護、營運（兩步驟驗證、權杖最小權限與更換步驟、repo 設定）；`SECURITY.md` 私下回報管道
+- CI（`.github/workflows/ci.yml`）：`npm ci`、機密檢查、shared／relay／app 測試、tsc、網頁版建置、`npm audit --audit-level=high`；CodeQL、Dependabot 設定檔
+- 相依套件：`zod` 3 → 4（high）、`vitest` 2 → 5（critical，開發用）；稽核 high 以上歸零
+- 提交前檢查 `scripts/check-secrets.js`（`.githooks/pre-commit`，`npm run hooks:install`）；`.gitignore` 加金鑰檔、e2e 截圖；移除已提交的 `shots-due/` 截圖，e2e 截圖預設寫到系統暫存資料夾
+- 中繼：每 IP 每分鐘請求上限（預設 1200）與權杖／管理密碼錯誤上限（預設 30），超過 429＋Retry-After；管理密碼改常數時間比較；App 端顯示「同步太頻繁，請稍後再試」
+- 不外洩 e2e `e2e/no-leak.web.js`：完整走過建立家庭、個人帳、自備金鑰、中繼、第二台加入後，掃描變更紀錄、中繼資料夾、主控台
+- 需要擁有者開啟：Dependabot alerts／security updates、secret scanning＋push protection、CodeQL（私人 repo 需 Advanced Security）、private vulnerability reporting、main 分支保護
+## 生活資訊實際連線修正
+
+- 實際連線驗證（2026-11-20）：天氣、空品、發票、辦公日曆、停班課可抓可解析
+- 油價：中油 `牌價生效日期` 實際是 `1151116`（沒有分隔的民國日期），`normalizeDate` 補上；之前每次都解析失敗
+- TDX 台鐵／高鐵時刻：不帶權杖回 401「Valid API Key Required」，改為需要 TDX 金鑰（與公車共用），沒有金鑰不發請求並提示
+- 食品回收：資料集 62 的 json 匯出實際是 12 MB 以上的 ZIP，暫停抓取並列入「尚未支援」
+- lifeFetcher：只讀快取不再參與去重（畫面讀快取與更新同時發生時，更新會被吞掉）；第一次同時讀取狀態共用同一次讀取（用量與失敗紀錄不再互相覆蓋）
+- 驗證：shared 278、app 182 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 車班重新設計（台鐵站點）
+
+- 問題：台鐵只有 17 個常用站，且南港站碼錯（0990 實為松山，南港是 0980），沒有金鑰也查不到時刻
+- 車站：改用臺鐵車站基本資料集（data.gov.tw 33425）的全部 244 個營業站（`@home/shared` life/traStations.ts，依縣市分組；不含調車場與「臺北-環島」虛擬站）；`searchStations` 台／臺不分
+- 新增路線畫面（`features/RailSheet.tsx`）：起站／迄站兩格、對調、搜尋站名、依縣市挑站；選好起站自動跳到迄站
+- 時刻來源：台鐵、高鐵都用 TDX 金鑰（曾試過免金鑰的臺鐵每日時刻表，依需求移除）；車站清單內建在程式，執行時不抓
+- 重新產生車站清單：下載資料集 33425 的 JSON，依地址取縣市，產生 traStations.ts
+- 驗證：shared 281、app 192 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## TDX 車班付費解鎖（解鎖機制，付款之後再接）
+
+- 設定頁「TDX 車班」：自己的金鑰（免費）／供應商服務（付費）切換；自己的金鑰可測試連線、前往 TDX 註冊；供應商服務可輸入解鎖碼、顯示到期日與本月用量（約幾點）、移除解鎖（可復原）；「購買」按鈕先標示即將推出
+- `@home/shared` life/entitlement.ts：解鎖碼簽發與驗證（Ed25519）、`resolveTdxAccess`、用量與點數估算；tdx.ts 的時刻表與公車改用同一套存取方式（自己的金鑰／供應商代理／不能查的原因）
+- 目前 app.json 的公鑰是測試用；正式上架前用 `node app/scripts/unlock-code.js keygen` 產生正式金鑰並替換公鑰
+- 尚未完成：供應商代理伺服器（驗證解鎖碼、帶供應商金鑰轉送 TDX、依 id 停用）、Google Play 付款
+- 驗證：shared 291、app 195 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 機密資料加密保存
+
+- 新增 `app/src/data/secure.ts`（網頁）／`secure.native.ts`（expo-secure-store）與 `secureCore.ts`（舊明文自動搬移、讀不出來視為沒有資料）
+- 改用加密保存：家庭金鑰 `household.<id>`、線上模型 `ai.online`、`life.keys`、`life.entitlement`、Google Drive 權杖
+- 驗證：app 201 項測試通過（含搬移、讀寫失敗情境）；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 生活資訊設定頁重構（開放資料來源）
+
+- 頁面改為三區：我的地點與常用（天氣地點、常用車班、常用油品）→ 通知 → 資料來源
+- 「資料來源」合併原本的「選用金鑰」「今天已用請求」「資料來源與授權」：每個來源一列（狀態標籤＋今天用量），點進去看授權、限制、官方說明連結；氣象署授權碼與 TDX 車班（自己的金鑰／供應商服務）在明細裡設定
+- 狀態判斷 `app/src/data/lifeSources.ts`（純函式，有單元測試）；畫面拆成 `features/lifeSettings/`（LocationSheet、BusSheet、SourcesSection、SourceSheet、CwaKeyForm、TdxPlanForm），設定頁由 217 行減為 107 行
+- 驗證：app 204、shared 291 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 付費開放資料平台共同規則
+
+- 所有平台方會收費的開放資料來源都採兩種方式：使用者提供金鑰（免費）或訂閱線上平台；目前付費平台為 TDX
+- `@home/shared` entitlement.ts 改為通用：`PAID_PLATFORMS` 登記、`resolveAccess`、多平台解鎖碼（v2，相容 v1）、各平台用量與計費估算、`accessModeOf`（相容舊 tdxMode）
+- 訂閱代理路徑改為 `<subscriptionUrl>/<平台>/...`；app.json `tdxProviderUrl` 改為 `subscriptionUrl`
+- 設定頁：資料來源明細的付費平台共用 `PlatformPlanForm`（模式切換、解鎖、用量），各平台只提供自己的金鑰表單（TDX：`TdxKeyForm`）
+- 驗證：shared 296、app 204 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 天氣與空品也由使用者選擇（Open-Meteo）
+
+- Open-Meteo 登記為付費平台並有免費方案：免費（非商業，預設）／自己的商用金鑰（`MeteoKeyForm`，測試連線成功才儲存）／訂閱線上平台
+- `@home/shared` openMeteo.ts：依使用方式改寫網址（商用主機加 apikey、訂閱走代理）；`fetchWeather`／`fetchAirQuality` 接受使用方式；`refreshLife` 的第 6 個參數改為 `{ rail, weather, air }`
+- 設定頁「資料來源」天氣與空品合併為一列「天氣與空品」
+- 商用端點依官方說明撰寫，尚未以實際金鑰驗證
+- 驗證：shared 300、app 206 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 油價漲跌
+
+- 問題：漲跌只用手機自己每週抓到的牌價比較，新安裝要等第二週才看得到
+- 中油 ListPriceWebService `getCPCMainProdListPrice_Historical`（prodid 1＝92、2＝95、3＝98、4＝柴油；1999 年至今，每種約 280 KB）：手機上的歷史不足兩週時補抓一次（失敗 7 天後再試），之後每週照常累積；週歷史保留 26 週
+- `oilChanges`／`oilChangeText`／`lastOilChange`：今天頁油價卡與油價頁直接寫「下週汽油漲 0.2 元、柴油跌 0.1 元」或「下週不調整」，漲用警示色、跌用綠色；不調整時附「上次調整」日期與幅度
+- 2026-11-22 實測：11/23 起汽柴油不調整；上次調整 09/14（95 漲 0.7、柴油漲 0.6）
+- 驗證：shared 304、app 208 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 產品名稱與 Logo
+
+- 名稱改為「家說」（標語：一家人的生活助手）；`@home/shared` brand.ts 的 `APP_NAME`／`APP_TAGLINE` 為唯一來源，app.json `expo.name` 同步；「居家倉管」保留為庫存模組名稱
+- Logo「家的對話」：門是對話框（先確認的助手）、右上圓點是生活資訊；`AppLogo` 元件（歡迎頁）、`app/assets/brand/logo.svg`
+- `npm run gen:brand -w app`：從 tokens 產生 icon、自適應圖示前景／背景／單色、啟動畫面、favicon；app.json 加上 splash 設定
+- 上架前建議到智慧財產局查詢「家說」商標
+## 換日沒更新（週日還顯示週五）
+
+- 原因：各畫面的「今天」在建立時算一次；分頁畫面常駐，App 在背景跨日後回來沒有重新計算；家庭計劃月曆的選取日也停在開啟當天
+- `app/src/data/today.ts`：`useToday()`（回到前景、跨過台北午夜時更新）、`useFollowToday()`（選取日／月份停在舊的今天時跟著移動）
+- 套用到家庭計劃（月曆、待辦、目標）、首頁、物品、採購、到期、歷史、採購紀錄、車輛、家計簿月份、油價、停班課與日期元件
+- 驗證：app 211 項測試通過（含週五開啟、週日回到前景的情境）；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 改名「來人 AI」與管家 logo
+
+- 名稱改為「來人 AI」（標語：喊一聲，家裡大小事就辦好）；只改 brand.ts 的 `APP_NAME`／`APP_TAGLINE` 與 app.json `expo.name`，AI 提示詞、Drive 資料夾名、小工具標籤自動跟著變（既有 Drive 資料夾不改名，用 folderId 連線不受影響）
+- Logo 改為「單片眼鏡管家」：圓臉、八字翹鬍、燕尾服、金領結與單片眼鏡；不再使用房子／對話框
+- `AppLogo` 匯出 `LOGO_PATHS`；`scripts/brand-assets.js` 重新產生 icon、自適應圖示、單色主題圖示、啟動畫面、favicon
+- 上架前建議到智慧財產局查詢「來人 AI」商標
+## 語音喚醒「來人啊」（模組 A 第一步）
+
+- `@home/shared` ai/wake：`matchWakeWord`（句首喚醒詞、同音字、簡體、拼音，回傳後面的指令）、`isFillerOnly`、`WAKE_FOLLOW_UP_MS`
+- 原生模組 `app/modules/expo-voice`：Android SpeechRecognizer（優先裝置端離線辨識），事件 start／partial／final／error／end；RECORD_AUDIO 權限
+- `app/src/data/voice.ts`：喚醒聆聽迴圈、語音輸入、接續聆聽 5 秒、退避重試、前景／背景暫停（可注入原生層，單元測試）
+- `app/src/features/voice.tsx`：`WakeListener` 掛在根版面，喚醒後開助手（`?q=` 直接送出、`?voice=1` 接續聆聽）；助手設定開關、輸入列麥克風鍵
+- 尚未做：背景常駐喚醒（前景服務）、自訂喚醒詞引擎（Porcupine／openWakeWord）、台語辨識；需實機驗證辨識率與提示音
+- 驗證：shared 309、app 218 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；Kotlin 待 APK 建置驗證
+## 生活資訊：自訂今天頁
+
+- `@home/shared` life/layout：`LIFE_CARDS`、`lifeCards`（正規化順序、補新卡片）、`toggleLifeCard`、`moveLifeCard`、`lifeCardOn`、`mainLifeCards`、`LIFE_TIP_GROUPS`、`filterTips`；`LifeSettings.cards`／`hiddenTips`
+- 今天頁依設定的順序與開關顯示卡片；新增「常用車班」卡（預設關）；右上「自訂」
+- `CardsSheet`：開關、上移下移、提醒分組、恢復預設；設定頁「今天頁顯示」
+- 驗證：shared 314、app 222 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

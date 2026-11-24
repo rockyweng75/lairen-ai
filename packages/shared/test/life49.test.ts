@@ -198,12 +198,12 @@ describe('請求次數（假時鐘模擬兩個月，含一次三天颱風）', (
     let typhoon = false;
     const counts: Record<string, number> = {};
     const fetch: LifeFetch = async (url) => {
-      const k = url.includes('air-quality') ? 'air' : url.includes('open-meteo') ? 'weather' : url.includes('invoice') ? 'invoice' : url.includes('data.gov.tw') ? 'calendarMeta' : url.includes('FileConversion') ? 'calendarCsv' : url.includes('fda') ? 'recall' : url.includes('dgpa') ? 'suspension' : url.includes('cpc') ? 'oil' : url.includes('TRA') ? 'tra' : 'other';
+      const k = url.includes('air-quality') ? 'air' : url.includes('open-meteo') ? 'weather' : url.includes('invoice') ? 'invoice' : url.includes('data.gov.tw') ? 'calendarMeta' : url.includes('FileConversion') ? 'calendarCsv' : url.includes('fda') ? 'recall' : url.includes('dgpa') ? 'suspension' : url.includes('Historical') ? 'oilHistory' : url.includes('cpc') ? 'oil' : url.includes('TRA') ? 'tra' : 'other';
       const day = taipeiDate(t);
       counts[`${k}`] = (counts[k] ?? 0) + 1;
       counts[`${k}@${day}`] = (counts[`${k}@${day}`] ?? 0) + 1;
       const body = k === 'air' ? fx('open-meteo-air.json') : k === 'weather' ? fx('open-meteo-forecast.json') : k === 'invoice' ? fx('invoice.xml') : k === 'calendarMeta' ? fx('datagov-14718.json')
-        : k === 'calendarCsv' ? fx('dgpa-calendar-115.csv') : k === 'recall' ? fx('fda-recall-62.json') : k === 'suspension' ? fx(typhoon ? 'dgpa-nds-active.html' : 'dgpa-nds-none.html') : k === 'oil' ? fx('cpc-sixtypeoillistprice.json') : '{}';
+        : k === 'calendarCsv' ? fx('dgpa-calendar-115.csv') : k === 'recall' ? fx('fda-recall-62.json') : k === 'suspension' ? fx(typhoon ? 'dgpa-nds-active.html' : 'dgpa-nds-none.html') : k === 'oil' ? fx('cpc-sixtypeoillistprice.json') : k === 'oilHistory' ? fx(url.endsWith('prodid=4') ? 'cpc-history-diesel.xml' : 'cpc-history-95.xml') : '{}';
       return { status: 200, headers: { get: () => null }, text: async () => body };
     };
     const f = createLifeFetcher({ fetch, store: memoryLifeStore(), now: () => t });
@@ -236,5 +236,7 @@ describe('請求次數（假時鐘模擬兩個月，含一次三天颱風）', (
     expect(total('invoice')).toBeLessThanOrEqual(4);
     expect(total('calendarMeta') + total('calendarCsv')).toBeLessThanOrEqual(4);
     expect(total('oil')).toBeLessThanOrEqual(2 * 9);
+    // 歷史牌價只在新安裝時補抓一次（四種油品）
+    expect(total('oilHistory')).toBe(4);
   });
 });

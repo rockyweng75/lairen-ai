@@ -7,6 +7,7 @@ import { ToastProvider } from '../components';
 import { PushScheduler } from '../features/PushScheduler';
 import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
+import { WakeListener } from '../features/voice';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
@@ -78,6 +79,7 @@ export default function RootLayout() {
               <PushScheduler />
               <VehicleMigrator />
               <ShareInHandler />
+              <WakeListener />
             </ShareInProvider>
           </SessionProvider>
         </ToastProvider>

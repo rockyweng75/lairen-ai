@@ -1,4 +1,5 @@
-import { FUEL_KEYS, FUEL_LABEL, oilView, todayTaipei, type FuelKey } from '@home/shared';
+import { FUEL_KEYS, FUEL_LABEL, oilView, type FuelKey } from '@home/shared';
+import { OilTrend } from '../../features/OilTrend';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,13 +9,14 @@ import { vehicleFuels } from '../../data/life';
 import { isModuleOn } from '../../data/modules';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 /** 油價：本週牌價、下週調幅、近 8 週走勢（只用每週抓到的結果累積，不另外抓歷史）；依家裡車輛顯示油品 */
 export default function LifeOil() {
   const t = useTheme();
   const { sync } = useSession();
   const life = useLife();
-  const today = todayTaipei();
+  const today = useToday();
   const [fuel, setFuel] = useState<FuelKey>('95');
   useEffect(() => { if (life.settings?.fuel) setFuel(life.settings.fuel); }, [life.settings?.fuel]);
   const view = useMemo(() => oilView(life.oil, today), [life.oil, today]);
@@ -33,7 +35,8 @@ export default function LifeOil() {
           <Card style={{ gap: t.space[2] }}>
             <Text style={[t.type.caption, { color: t.c.muted }]}>{view.upcoming ? `下週（${view.current.effective.slice(5).replace('-', '/')} 起）` : `本週（${view.current.effective.slice(5).replace('-', '/')} 起）`}</Text>
             <Text style={[t.type.display, { color: t.c.ink }]} testID="oil-price">{view.current.prices[fuel] ?? '—'}<Text style={[t.type.body, { color: t.c.muted }]}> 元／公升</Text></Text>
-            {view.diff[fuel] !== undefined ? <Text style={[t.type.bodyStrong, { color: (view.diff[fuel] ?? 0) > 0 ? t.c.warning : t.c.ink2 }]}>{view.diff[fuel] === 0 ? '和前一週持平' : `比前一週${view.diff[fuel]! > 0 ? '漲' : '降'} ${Math.abs(view.diff[fuel]!)} 元`}</Text> : null}
+            {view.diff[fuel] !== undefined ? <Text style={[t.type.bodyStrong, { color: (view.diff[fuel] ?? 0) > 0 ? t.c.warning : (view.diff[fuel] ?? 0) < 0 ? t.c.inventory : t.c.ink2 }]}>{view.diff[fuel] === 0 ? '和前一週一樣（不調整）' : `比前一週${view.diff[fuel]! > 0 ? '漲' : '跌'} ${Math.abs(view.diff[fuel]!)} 元`}</Text> : null}
+            <OilTrend view={view} hist={life.oil} fuel={fuel} />
             {view.fillUpBefore ? <Text style={[t.type.caption, { color: t.c.warning }]}>下週漲價，週日晚上前加油</Text> : null}
             {cars.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>家裡的車：{cars.map((c) => `${c.name}（${c.fuel}）`).join('、')}</Text> : null}
           </Card>
@@ -53,7 +56,7 @@ export default function LifeOil() {
                 </View>
               );
             })}
-            <Text style={[t.type.caption, { color: t.c.muted }]}>只用每週抓到的牌價累積，沒有另外查歷史資料。</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>新安裝時從中油歷史牌價補齊最近幾週（只抓一次），之後每週抓一次累積。</Text>
           </Section>
         ) : null}
         <Text style={[t.type.micro, { color: t.c.muted }]}>資料：台灣中油公開牌價（政府資料開放授權條款）。中油每週日中午公布、週一 0 時生效。</Text>

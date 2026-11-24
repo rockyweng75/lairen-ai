@@ -5,13 +5,13 @@ import { fromBase64Url, toBase64Url } from '../src/sync/crypto';
 
 if (!globalThis.crypto) (globalThis as unknown as { crypto: unknown }).crypto = webcrypto;
 
-/** 測試用較小的參數（正式參數另測一次） */
+/** 測試用較小的參數（正式參數另測一次）；金鑰用長字串，避免短字串碰巧出現在隨機密文造成誤判 */
 const FAST = { name: 'scrypt' as const, N: 2 ** 10, r: 8, p: 1 };
 const PASS = '我家的貓叫小黑 2026';
 const sample: HouseholdBackup = {
-  v: 1, householdId: 'h-1234', name: '甜蜜的家', memberId: 'm-1', key: 'K2', epoch: 2, keys: { 1: 'K1', 2: 'K2' },
+  v: 1, householdId: 'h-1234', name: '甜蜜的家', memberId: 'm-1', key: 'KEY2-SENTINEL-BBBB', epoch: 2, keys: { 1: 'KEY1-SENTINEL-AAAA', 2: 'KEY2-SENTINEL-BBBB' },
   sync: { kind: 'relay', url: 'http://nas:8787', token: 'token-abcdefghijklmnop' },
-  personal: { version: 3, keys: { 1: 'P1', 2: 'P2', 3: 'P3' } }, ownPersonalKey: 'OWN', createdAt: '2026-11-24T00:00:00Z',
+  personal: { version: 3, keys: { 1: 'PERSONAL1-SENTINEL', 2: 'PERSONAL2-SENTINEL', 3: 'PERSONAL3-SENTINEL' } }, ownPersonalKey: 'OWNKEY-SENTINEL-CCCC', createdAt: '2026-11-24T00:00:00Z',
 };
 
 describe('加密匯出家庭金鑰（#56）', () => {
@@ -19,7 +19,7 @@ describe('加密匯出家庭金鑰（#56）', () => {
     const code = await encryptBackup(sample, PASS, { kdf: FAST });
     expect(isBackupCode(code)).toBe(true);
     const inner = Buffer.from(fromBase64Url(code.slice(BACKUP_PREFIX.length))).toString();
-    for (const s of ['K1', 'K2', 'P3', 'OWN', 'token-abcdefghijklmnop', '甜蜜的家', 'h-1234']) expect(inner).not.toContain(s);
+    for (const s of ['KEY1-SENTINEL-AAAA', 'KEY2-SENTINEL-BBBB', 'PERSONAL3-SENTINEL', 'OWNKEY-SENTINEL-CCCC', 'token-abcdefghijklmnop', '甜蜜的家', 'h-1234']) expect(inner).not.toContain(s);
     expect(JSON.parse(inner).kdf).toMatchObject({ name: 'scrypt', N: 1024, r: 8, p: 1 });
     expect(await decryptBackup(code, PASS)).toEqual(sample);
   });

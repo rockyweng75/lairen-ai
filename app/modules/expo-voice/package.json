@@ -1,0 +1,7 @@
+{
+  "name": "expo-voice",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "description": "Android 內建語音辨識（SpeechRecognizer）給 React Native 使用：喚醒詞聆聽與語音輸入"
+}

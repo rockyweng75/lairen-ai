@@ -1,4 +1,4 @@
-import { addDays, BOOKING_STATE_LABEL, bookingState, formatSlot, inUseNow, nowTaipei, overdueForNext, todayTaipei, weekdayOf } from '@home/shared';
+import { addDays, BOOKING_STATE_LABEL, bookingState, formatSlot, inUseNow, nowTaipei, overdueForNext, weekdayOf } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -12,6 +12,7 @@ import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
 import { allBookings, sharedVehicles, type BookingRow } from '../../data/vehicle';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 const HOUR_PX = 10;
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
@@ -25,7 +26,7 @@ export default function VehicleBooking() {
   const toast = useToast();
   const router = useRouter();
   const { sync, mutate, me, openPrivate } = useSession();
-  const today = todayTaipei();
+  const today = useToday();
   const now = nowTaipei();
   const cars = useMemo(() => sharedVehicles(sync), [sync]);
   const members = useMemo(() => liveRows<{ id: string; displayName: string; createdAt: string }>(sync, 'member').sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [sync]);

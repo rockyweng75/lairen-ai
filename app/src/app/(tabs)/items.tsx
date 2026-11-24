@@ -1,4 +1,4 @@
-import { formatQuantity, locationPath, todayTaipei, ASSET_STATUS_LABEL } from '@home/shared';
+import { formatQuantity, locationPath, ASSET_STATUS_LABEL } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -16,6 +16,7 @@ import { usageText } from '@home/shared';
 import { usageViews } from '../../data/usage';
 import { dueViews } from '../../data/history';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
+import { useToday } from '../../data/today';
 
 type Filter = 'Consumable' | 'Asset';
 
@@ -42,7 +43,7 @@ export default function Items() {
   const all = useMemo(() => everything.filter((i) => !(i.asset && (i.asset.status === 'Disposed' || i.asset.status === 'Sold'))), [everything]);
   const term = q.trim().toLowerCase().replace(/^#/, '');
   const list = all.filter((i) => i.trackingType === filter && (!term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term))));
-  const today = todayTaipei();
+  const today = useToday();
   const usage = useMemo(() => new Map(usageViews(sync, today).map((u) => [u.item.id, u.usage])), [sync, today]);
   // 到期總覽：效期、保養、保固（保固快到期時首頁沒有卡片，這裡是入口）
   const dueCount = useMemo(() => dueViews(sync, today).length, [sync, today]);

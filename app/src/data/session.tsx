@@ -5,7 +5,7 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
-import { decryptBackup, encryptBackup, todayTaipei, type HouseholdBackup, type InvitePayload } from '@home/shared';
+import { APP_NAME, decryptBackup, encryptBackup, todayTaipei, type HouseholdBackup, type InvitePayload } from '@home/shared';
 import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -434,7 +434,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const sec = secretRef.current;
     if (!p?.householdId || !sec) throw new Error('尚未建立家庭');
     const hname = liveRows<{ name: string }>({ entities: mat.current.entities }, 'household')[0]?.name ?? '家';
-    const id = folderId ?? (await gdriveClient({ getToken: getDriveToken }).createFolder(`居家倉管-${hname}`));
+    const id = folderId ?? (await gdriveClient({ getToken: getDriveToken }).createFolder(`${APP_NAME}-${hname}`));
     const r = await prepareDriveFolder({ folderId: id, householdId: p.householdId, getToken: getDriveToken });
     await saveSecret(p.householdId, { ...sec, sync: { kind: 'gdrive', folderId: id } });
     return { name: r.name };

@@ -10,6 +10,7 @@ import { liveRows } from '../../data/sync';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 const COLORS = ['plans', 'member1', 'member3', 'ledger', 'vehicle'] as const;
 
@@ -18,7 +19,7 @@ export default function PlanGoals() {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate, me } = useSession();
-  const today = todayTaipei();
+  const today = useToday();
   const { goals, unassigned } = useMemo(() => goalViews(sync, today), [sync, today]);
   const [form, setForm] = useState<{ editing: GoalView | null; name: string; amount: string; date: string; color: string } | null>(null);
   const [error, setError] = useState<string>();

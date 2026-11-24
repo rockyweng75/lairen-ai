@@ -11,3 +11,24 @@ build/
 local.properties
 .env
 .env.*
+
+# 機密（#58）：金鑰與簽署檔、服務帳號、Firebase 設定只放本機或 CI secrets
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+credentials*.json
+!.env.example
+
+# e2e 截圖與中繼測試資料：放 repo 外（E2E_SHOTS／SHOTS 預設系統暫存資料夾）
+shots*/
+screenshots/
+e2e/*.png
+!e2e/card.png
+relay/data/

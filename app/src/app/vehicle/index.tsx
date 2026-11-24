@@ -1,4 +1,4 @@
-import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nowTaipei, RECORD_LABEL, serviceItemStatus, todayTaipei, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
+import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -17,6 +17,7 @@ import type { Mutation } from '../../data/mutations';
 import { useTheme } from '../../theme';
 import { RECORD_ICON } from '../../features/icons';
 import { Icon, IconTile } from '../../components/Icon';
+import { useToday } from '../../data/today';
 
 const km = (n: number) => `${Math.round(n).toLocaleString('en-US')} km`;
 
@@ -25,7 +26,7 @@ export default function VehicleOverview() {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate } = useSession();
-  const today = todayTaipei();
+  const today = useToday();
   const { list, current: v, select } = useSelectedVehicle();
   const [vehicleSheet, setVehicleSheet] = useState<{ editing: boolean } | null>(null);
   const [recordSheet, setRecordSheet] = useState<{ type: RecordType; editing: VehicleRecordRow | null } | null>(null);

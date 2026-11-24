@@ -20,6 +20,7 @@ import { normalizeItemName, resolveShoppingInput } from '../../data/shoppingMatc
 import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
+import { useToday } from '../../data/today';
 
 /** 採購清單：勾選放進購物車 → 完成採購（只需確認數量，總額可留空）→ 一次入庫、劃清單、記帳，可整筆復原 */
 export default function Shopping() {
@@ -27,6 +28,7 @@ export default function Shopping() {
   const router = useRouter();
   const toast = useToast();
   const { sync, mutate, me, sealPersonal } = useSession();
+  const today = useToday();
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
   const rows = useMemo(() => shoppingViews(sync, (id) => (id ? members.get(id) ?? '家人' : '家人')), [sync, members]);
   const items = useMemo(() => itemViews(sync), [sync]);
@@ -41,9 +43,9 @@ export default function Shopping() {
   const [view, setView] = useState<'pending' | 'bought'>('pending');
   const [boughtPeriod, setBoughtPeriod] = useState<Period>({ kind: 'all' });
   // 預設近 90 天；期間早於 90 天時往前多抓
-  const boughtDays = useMemo(() => { const from = periodRange(boughtPeriod, todayTaipei()).from; return from ? Math.max(90, daysBetween(from, todayTaipei()) + 1) : 90; }, [boughtPeriod]);
-  const boughtAll = useMemo(() => boughtViews(sync, (id) => (id ? members.get(id) ?? null : null), boughtDays, todayTaipei()), [sync, members, boughtDays]);
-  const bought = filterByPeriod(boughtAll, boughtPeriod, todayTaipei(), (b) => b.date);
+  const boughtDays = useMemo(() => { const from = periodRange(boughtPeriod, today).from; return from ? Math.max(90, daysBetween(from, today) + 1) : 90; }, [boughtPeriod, today]);
+  const boughtAll = useMemo(() => boughtViews(sync, (id) => (id ? members.get(id) ?? null : null), boughtDays, today), [sync, members, boughtDays, today]);
+  const bought = filterByPeriod(boughtAll, boughtPeriod, today, (b) => b.date);
   const { meta, setMeta, remember } = usePurchaseMeta();
   const cart = rows.filter((r) => r.checked);
   // 預約採購（#37）：家庭計劃啟用時才能預約；完成採購時到期的預約一起打勾
@@ -156,7 +158,7 @@ export default function Shopping() {
           <>
             <PeriodFilter value={boughtPeriod} onChange={setBoughtPeriod} testID="bought-period" />
             {!bought.length ? <EmptyState icon="receipt" text={boughtPeriod.kind !== 'all' ? '這段期間沒有買過東西，換個期間試試。' : '近 90 天還沒有買過東西。完成採購、補登購買或掃發票後，會列在這裡。'} testID="bought-empty" /> : <SwipeHint text="向左滑可再買一次" />}
-            {groupByMonth(bought, todayTaipei(), (b) => b.date).map((m) => (
+            {groupByMonth(bought, today, (b) => b.date).map((m) => (
               <View key={m.month} style={{ gap: t.space[2] }} testID={`bought-month-${m.month}`}>
                 <MonthHeader label={m.label} count={m.count} />
                 {m.days.map((g) => (

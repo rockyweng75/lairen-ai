@@ -21,6 +21,7 @@ export function relayTransport(cfg: { url: string; token: string; householdId: s
       throw new RelayError('連不上同步伺服器', 0);
     }
     if (res.status === 401 || res.status === 403) throw new RelayError('同步伺服器拒絕存取，請確認邀請碼', res.status);
+    if (res.status === 429) throw new RelayError('同步太頻繁，請稍後再試', 429);
     return res;
   };
   return {
@@ -111,6 +112,7 @@ export async function registerHousehold(url: string, householdId: string, token:
     throw new RelayError('連不上同步伺服器，請確認網址與網路', 0);
   }
   if (res.status === 403) throw new RelayError('伺服器管理密碼不正確', 403);
+  if (res.status === 429) throw new RelayError('嘗試太多次，請稍後再試', 429);
   if (res.status === 409) throw new RelayError('這個家庭已在伺服器登記過', 409);
   if (!res.ok) throw new RelayError('登記失敗', res.status);
 }

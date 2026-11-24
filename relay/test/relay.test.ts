@@ -233,3 +233,61 @@ describe('同步中繼', () => {
     });
   });
 });
+
+describe('權杖檢查與限流（#58）', () => {
+  let srv: Server;
+  let base: string;
+  let clock = 1_800_000_000_000;
+  const hid = 'household-limit-01';
+  const token = 'token-limit-abcdefghij';
+  beforeAll(async () => {
+    srv = createRelay({ dataDir: mkdtempSync(path.join(tmpdir(), 'relay-limit-')), adminSecret: 'secret', rateLimit: { requests: 20, authFailures: 3 }, now: () => clock });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    await registerHousehold(base, hid, token, 'secret');
+  });
+  afterAll(() => new Promise<void>((r) => srv.close(() => r())));
+
+  const get = (t: string | null) => fetch(`${base}/h/${hid}/vector`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+
+  it('沒有權杖、權杖錯誤、權杖少一個字都拒絕；回應不透露權杖內容', async () => {
+    for (const t of [null, 'wrong-token-xxxxxxxxxx', token.slice(0, -1)]) {
+      const r = await get(t);
+      expect(r.status).toBe(401);
+      expect(await r.text()).not.toContain(token);
+    }
+  });
+
+  it('權杖錯誤超過上限：同一個 IP 連正確權杖也暫時擋下（429＋Retry-After），一分鐘後恢復', async () => {
+    // 上一個測試已錯 3 次
+    const r = await get(token);
+    expect(r.status).toBe(429);
+    expect(Number(r.headers.get('retry-after'))).toBeGreaterThan(0);
+    await expect(relayTransport({ url: base, token, householdId: hid }).vector()).rejects.toThrow('稍後再試');
+    clock += 61_000;
+    expect((await get(token)).status).toBe(200);
+  });
+
+  it('管理密碼猜錯也計入錯誤次數', async () => {
+    clock += 61_000;
+    for (let i = 0; i < 3; i++) await expect(registerHousehold(base, 'household-limit-02', 'token-other-xxxxxxxxx', `guess-${i}`)).rejects.toThrow('管理密碼');
+    await expect(registerHousehold(base, 'household-limit-02', 'token-other-xxxxxxxxx', 'secret')).rejects.toThrow('稍後再試');
+  });
+
+  it('超量請求：每分鐘超過上限回 429，下一分鐘恢復', async () => {
+    clock += 61_000;
+    const codes: number[] = [];
+    for (let i = 0; i < 22; i++) codes.push((await get(token)).status);
+    expect(codes.slice(0, 20).every((c) => c === 200)).toBe(true);
+    expect(codes.slice(20)).toEqual([429, 429]);
+    clock += 61_000;
+    expect((await get(token)).status).toBe(200);
+  });
+
+  it('舊權杖（換權杖後）寫入被拒', async () => {
+    clock += 61_000;
+    await rotateRelayToken({ url: base, token, householdId: hid }, 'token-limit-rotated-0001');
+    const r = await fetch(`${base}/h/${hid}/batches`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '[]' });
+    expect(r.status).toBe(403);
+  });
+});

@@ -1,4 +1,4 @@
-import { CLAIM_STATUS_LABEL, formatNtd, POLICY_KIND_LABEL, policyStatus, todayTaipei } from '@home/shared';
+import { CLAIM_STATUS_LABEL, formatNtd, POLICY_KIND_LABEL, policyStatus } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,13 +11,14 @@ import { mutations, type Mutation } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { claimsOf, currentPoliciesOf, policiesOf, type ClaimRow, type PolicyRow } from '../../data/vehicle';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 /** 保險：目前有效的保單（到期狀態、續保）、理賠紀錄、歷年保單 */
 export default function VehicleInsurance() {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate } = useSession();
-  const today = todayTaipei();
+  const today = useToday();
   const { list, current: v, select } = useSelectedVehicle();
   const [sheet, setSheet] = useState<{ editing: PolicyRow | null; renewFrom: PolicyRow | null } | null>(null);
   const [claim, setClaim] = useState<{ policyId: string; editing: ClaimRow | null } | null>(null);
