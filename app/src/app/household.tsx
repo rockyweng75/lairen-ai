@@ -252,7 +252,7 @@ export default function HouseholdSettings() {
         <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
         {relayPolicy && relayPolicy.ok && relayPolicy.plaintext ? <Notice text={relayPolicy.warning} testID="relay-plaintext" /> : null}
         {relayPolicy && !relayPolicy.ok ? <Text style={[t.type.caption, { color: t.c.muted }]}>{relayPolicy.reason}</Text> : null}
-        <Text style={[t.type.caption, { color: t.c.muted }]}>建議用 HTTPS（自架 TLS 或 Tailscale）；http:// 只能用在家裡的網路。</Text>
+        <Text style={[t.type.caption, { color: t.c.muted }]}>建議用 HTTPS（自架 TLS 或 Tailscale）。http:// 只能用在家裡的網路（192.168.x.x、10.x.x.x 等），連線前會提示；外部網址一律需要 https://。</Text>
         {relayError ? <Notice text={relayError} /> : null}
       </BottomSheet>
 

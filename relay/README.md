@@ -8,7 +8,7 @@ docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET
 ```
 
 - App：家庭 → 同步方式 → 家裡的伺服器，輸入網址與管理密碼。**建議用 HTTPS**（見下方「自架 TLS」）
-- `http://` 只接受家裡的網路（`192.168.x.x`、`10.x.x.x`、`172.16–31.x.x`、`127.0.0.1`），App 會提示「同一個 Wi-Fi 上的人可能看到同步權杖」；正式版 Android 預設禁止明文，要用 `http://` 必須在 app.json 設 `extra.allowLanCleartext: true` 重新打包（#57）
+- `http://` 只接受家裡的網路（`192.168.x.x`、`10.x.x.x`、`172.16–31.x.x`、`127.0.0.1`），App 會提示「同一個 Wi-Fi 上的人可能看到同步權杖」；外部網址（公網）一律要 HTTPS。正式版 Android 預設放行區網明文（app.json `extra.allowLanCleartext: true`），由 App 內檢查只允許私有網段；想在系統層完全禁止明文可改成 `false` 重新打包（#57、PR #78）
 - 在外面使用：透過 Tailscale 等方式連回家
 - 備份：備份 `/data` 這個 volume 即可（內容是密文）
 

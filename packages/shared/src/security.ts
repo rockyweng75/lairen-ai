@@ -147,7 +147,10 @@ export const INVITE_QR_TTL_MS = 15 * 60 * 1000;
 
 export type InviteFreshness = 'ok' | 'expired' | 'legacy';
 
-/** exp 沒有＝舊版 App 產生（legacy，先接受）；過了 exp 或 exp 比現在晚太多（被竄改）都算過期 */
+/**
+ * exp 沒有＝舊版 App 產生（legacy）：1.0 前先接受（擁有者決定，PR #78），避免家人還沒更新就加不進來。
+ * TODO(1.0)：1.0 起 legacy 一律拒收（改回傳 'expired' 並調整測試與 docs/security.md §8.7）。
+ * 過了 exp 或 exp 比現在晚太多（被竄改）都算過期 */
 export function inviteFreshness(exp: string | undefined, now: number, ttl = INVITE_QR_TTL_MS): InviteFreshness {
   if (!exp) return 'legacy';
   const t = Date.parse(exp);

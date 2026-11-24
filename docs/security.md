@@ -25,7 +25,7 @@
 |---|---|---|---|
 | T1 | **手機遺失或被借用** | #56：機密進 Keystore、資料以 DEK 加密；#57：選用 App 鎖（生物辨識／PIN、背景逾時上鎖）、「加強」等級 DEK 綁生物辨識、敏感畫面 FLAG_SECURE | 解鎖狀態被拿走仍可操作；root 手機可讀記憶體 |
 | T2 | **備份外流**（Google 雲端備份、`adb backup`、電腦備份） | 無（`app.json` 未關閉備份） | #56：關閉 Android 備份／排除資料庫與 SecureStore，改用「加密匯出家庭金鑰」 |
-| T3 | **同 Wi-Fi 竊聽** | 同步內容全部以家庭金鑰 AES-256-GCM 加密；中繼只看到密文；#57：`http://` 只接受私有網段並提示、Android 預設禁止明文（§8.6） | 用 `http://` 區網中繼時同步權杖仍是明文 → 建議 Tailscale 或自架 TLS（relay/README.md）；邀請 QR 含金鑰，只在面對面時出示 |
+| T3 | **同 Wi-Fi 竊聽** | 同步內容全部以家庭金鑰 AES-256-GCM 加密；中繼只看到密文；#57：`http://` 只接受私有網段並在連線前提示、公網一律 HTTPS（App 內 `checkUrlPolicy`；Android 系統層預設放行區網明文，§8.6） | 用 `http://` 區網中繼時同步權杖仍是明文 → 建議 Tailscale 或自架 TLS（relay/README.md）；邀請 QR 含金鑰，只在面對面時出示 |
 | T4 | **惡意家庭成員或被移除的裝置** | 移除成員或裝置時換家庭金鑰、同步權杖、個人帳金鑰（#45、#52）；被移除裝置之後的紀錄不收 | 已在對方裝置上的資料收不回；紀錄沒有簽章，輪換前可預先登記假裝置（docs/sync-design.md §4.3）→ #59 硬體證明與裝置簽章 |
 | T5 | **中繼主機被入侵** | 中繼只存密文與權杖雜湊（SHA-256），不理解內容；換權杖 compare-and-swap；**基本限流**（每 IP 每分鐘請求上限、權杖錯誤上限，#58） | 入侵者可刪除或拒絕服務（家人裝置仍有完整資料，可換新中繼）；可看到流量與檔案大小等中繼資料 |
 | T6 | **惡意 App 網址**（邀請連結、分享進來的網址、線上模型網址） | 邀請碼有固定前綴與格式檢查、15 分鐘期限與一次性（#57）；自備金鑰綁定服務主機，網址一改就要重新輸入（#57） | 舊版 App 產生的邀請沒有期限（先接受） |
@@ -206,15 +206,17 @@
 - `checkUrlPolicy(url, 'key' | 'sync')`：HTTPS 一律可以；`http://` 只限私有網段並回傳警告（金鑰會明文傳送／同一個 Wi-Fi 上的人可能看到同步權杖）；其他協定、網址含帳密都拒絕。用在線上模型設定與送出、同步中繼設定
 
 ### 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
-- `base-config cleartextTrafficPermitted="false"`、只信任系統 CA；例外只有 `localhost`、`127.0.0.1`、`10.0.2.2`
-- Android 的設定只能列網域或單一 IP，不能寫網段，也不能在執行時開關。要用 `http://` 區網中繼或 LM Studio：app.json `extra.allowLanCleartext: true` 重新打包，OS 層放行明文、App 內仍只接受私有網段並提示。**預設不放行**（需統籌決定）
+- 只信任系統 CA（不信任使用者自行安裝的憑證）
+- Android 的設定只能列網域或單一 IP，不能寫網段，也不能在執行時開關。為了自架 NAS／家中中繼（`http://192.168.x.x`）與 LM Studio，**`extra.allowLanCleartext` 預設 `true`**（擁有者決定，PR #78）：OS 層 `base-config cleartextTrafficPermitted="true"`
+- 真正的把關在 App 內：所有使用者輸入的網址（同步中繼、相容服務）都經過 `checkUrlPolicy`——**公網一律 HTTPS**；`http://` 只限私有網段（§8.5），設定畫面在按「連線」／「測試」之前就顯示警告（同步權杖或金鑰會明文傳送）；內建服務的主機都是 HTTPS 寫死在程式裡
+- 要在 OS 層完全禁止明文（例：只用 HTTPS 的發行版）：設 `extra.allowLanCleartext: false` 重新打包，例外只剩 `localhost`、`127.0.0.1`、`10.0.2.2`
 - 自架 TLS 做法：relay/README.md「自架 TLS」（Tailscale serve、Caddy、NAS 反向代理）
 
 ### 8.7 邀請碼與配對碼
 - 家人邀請 QR（`InvitePayload`）加 `exp`（產生後 15 分鐘，`INVITE_QR_TTL_MS`）與 `nonce`；打開「邀請家人」時產生，畫面倒數，逾時或被用過自動換新
 - 加入時：過期（含 exp 比現在晚超過 16 分鐘的竄改）拒絕；拉到家庭資料後若已有成員帶同一個 `inviteNonce` 拒絕（一次性）；新成員資料寫 `inviteNonce`（只有 nonce，不含金鑰）
 - 配對碼（加入我的另一台裝置）維持 10 分鐘、用過即刪；QR 也帶 `exp`，畫面倒數，過期後不再顯示
-- 舊版 App 產生的邀請沒有 `exp`：先接受（避免家人沒更新就加不進來），需統籌決定是否改成拒收
+- 舊版 App 產生的邀請沒有 `exp`：**1.0 前接受**（過渡，避免家人沒更新就加不進來），**1.0 起拒收**（擁有者決定，PR #78；程式 `inviteFreshness` 留 `TODO(1.0)`）
 - 限制：邀請 QR 本身含家庭金鑰，期限只擋住「事後才拿到截圖或文字的人」；兩人同時用同一組加入（還沒同步到對方）都會成功；真正的防線仍是面對面出示＋移除成員時換金鑰（#52）
 
 ### 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
@@ -232,4 +234,9 @@
 | 套件 | 來源 | Android 權限 | 連網 | 機密 |
 |---|---|---|---|---|
 | `expo-local-authentication` ~58.0.3 | Expo 官方（npm `expo-local-authentication`） | `USE_BIOMETRIC`、`USE_FINGERPRINT` | 否 | 不讀寫機密，只回傳驗證成功與否 |
-| `expo-screen-capture` ~58.0.6 | Expo 官方（npm `expo-screen-capture`） | `DETECT_SCREEN_CAPTURE`（34+）；套件另外宣告 `READ_EXTERNAL_STORAGE`（≤32）、`READ_MEDIA_IMAGES`（33）給截圖偵測用，App 沒有使用，可之後用 `blockedPermissions` 移除 | 否 | 否 |
+| `expo-screen-capture` ~58.0.6 | Expo 官方（npm `expo-screen-capture`） | `DETECT_SCREEN_CAPTURE`（34+）；套件另外宣告 `READ_EXTERNAL_STORAGE`（≤32）、`READ_MEDIA_IMAGES`（33）給截圖偵測用：`READ_MEDIA_IMAGES` 已用 app.json `android.blockedPermissions` 移除（連同 `READ_MEDIA_VIDEO`）；`READ_EXTERNAL_STORAGE`（maxSdkVersion 32）保留，Android 12 以下從相簿選照片要用（#79） | 否 | 否 |
+
+### 8.11 Android 權限最小化（PR #78、#79）
+- app.json `android.blockedPermissions`：`android.permission.READ_MEDIA_IMAGES`、`android.permission.READ_MEDIA_VIDEO`（套件帶進來但 App 用不到；Android 13 以上選照片走系統相片挑選器，不需要權限）
+- 保留 `READ_EXTERNAL_STORAGE`（maxSdkVersion 32）：Android 12 以下選照片要用
+- 單元測試 `app/__tests__/permissions.test.ts` 確認 blockedPermissions 設定

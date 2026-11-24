@@ -455,6 +455,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!inv.sync) throw new Error(restore ? '這個備份沒有同步設定，無法從家人那邊取回資料' : '這個家庭還沒有設定同步方式，請家人先設定');
     if (!displayName.trim() && !(inv.member && inv.pair) && !restore) throw new Error('請輸入你的稱呼');
     // #57：邀請碼 15 分鐘有效（舊版 App 產生的沒有期限，先接受）
+    // 沒有 exp 的舊版邀請（legacy）1.0 前先接受；TODO(1.0)：1.0 起拒收（見 @home/shared inviteFreshness）
     if (!restore && inviteFreshness(inv.exp, Date.now()) === 'expired') throw new Error('這組邀請碼已過期，請家人重新產生');
     const p0 = profileRef.current!;
     // 從備份還原：沿用原本裝置自己的個人帳金鑰作為解密備援（這台是新安裝，自己的金鑰還沒用過）
