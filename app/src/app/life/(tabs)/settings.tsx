@@ -8,6 +8,7 @@ import { saveLifeSettings } from '../../../data/life';
 import { sourceRows, type SourceRow } from '../../../data/lifeSources';
 import { RailSheet } from '../../../features/RailSheet';
 import { BusSheet } from '../../../features/lifeSettings/BusSheet';
+import { CardsSheet } from '../../../features/lifeSettings/CardsSheet';
 import { LocationSheet } from '../../../features/lifeSettings/LocationSheet';
 import { SourceSheet } from '../../../features/lifeSettings/SourceSheet';
 import { SourcesSection } from '../../../features/lifeSettings/SourcesSection';
@@ -16,6 +17,7 @@ import { useTheme } from '../../../theme';
 
 /**
  * 生活資訊・設定（全部只存在這台裝置）：
+ * 0. 今天頁顯示：卡片開關、順序與提醒種類
  * 1. 我的地點與常用：天氣地點（只到鄉鎮區）、常用車班、常用油品
  * 2. 通知：降雨與大雨強風提醒
  * 3. 資料來源：每個開放資料來源一列（狀態、今天用量），點進去看授權與限制、設定金鑰（氣象署、TDX）
@@ -29,6 +31,7 @@ export default function LifeSettingsScreen() {
   const [railSheet, setRailSheet] = useState(false);
   const [busSheet, setBusSheet] = useState(false);
   const [source, setSource] = useState<string | null>(null);
+  const [cardsSheet, setCardsSheet] = useState(false);
   const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei() }) : []), [s, life.keys, life.entitlement, life.usage, life.paused]);
   const openRow: SourceRow | null = rows.find((r) => r.id === source) ?? null;
 
@@ -42,6 +45,10 @@ export default function LifeSettingsScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }} testID="life-settings">
         <ModuleHeader title="生活資訊設定" />
+
+        <Section title="今天頁顯示" icon="customize" right={<Button label="自訂" size="sm" variant="outline" onPress={() => setCardsSheet(true)} testID="cards-open" />}>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>選擇今天頁要看哪些卡片、排列順序，以及「和你家有關」要哪些提醒。</Text>
+        </Section>
 
         <Section title="天氣地點" icon="place" right={<Button label="新增" icon="add" size="sm" variant="outline" onPress={() => setLocSheet('new')} testID="loc-add" />}>
           <SwipeGroup>
@@ -101,6 +108,7 @@ export default function LifeSettingsScreen() {
       }} />
       <RailSheet visible={railSheet} hasTdxKey={!!life.tdx.rail && !('blocked' in life.tdx.rail)} onClose={() => setRailSheet(false)} onSave={(r) => { void save({ ...s, rails: [...s.rails, r] }, '已新增路線', s); setRailSheet(false); }} />
       <SourceSheet row={openRow} life={life} settings={s} onClose={() => setSource(null)} onSaveSettings={(next) => save(next)} />
+      <CardsSheet visible={cardsSheet} settings={s} onClose={() => setCardsSheet(false)} onSave={(next) => void save(next)} />
       <BusSheet visible={busSheet} onClose={() => setBusSheet(false)} onSave={(b) => { void save({ ...s, buses: [...s.buses, b] }, `已新增站牌「${b.name}」`, s); setBusSheet(false); }} />
     </SafeAreaView>
   );

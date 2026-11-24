@@ -1,3 +1,4 @@
+import type { LifeCardPref } from './layout';
 import { fetchAirQuality } from './airQuality';
 import { refreshCalendar } from './calendar';
 import { findDistrict } from './districts';
@@ -26,6 +27,10 @@ export interface LifeSettings {
   push?: boolean;
   /** 付費平台的使用方式：自己的金鑰（免費，預設）或訂閱線上平台（見 entitlement.ts） */
   accessModes?: Partial<Record<PaidPlatform, AccessMode>>;
+  /** 今天頁的卡片順序與開關（見 layout.ts lifeCards；沒設定用預設） */
+  cards?: LifeCardPref[];
+  /** 「和你家有關」關掉的提醒分組（LIFE_TIP_GROUPS 的 id） */
+  hiddenTips?: string[];
   /** @deprecated 舊版 TDX 模式（'provider'＝訂閱）；改用 accessModes，讀取用 accessModeOf */
   tdxMode?: string;
 }

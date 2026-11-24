@@ -554,3 +554,9 @@
 - `app/src/features/voice.tsx`：`WakeListener` 掛在根版面，喚醒後開助手（`?q=` 直接送出、`?voice=1` 接續聆聽）；助手設定開關、輸入列麥克風鍵
 - 尚未做：背景常駐喚醒（前景服務）、自訂喚醒詞引擎（Porcupine／openWakeWord）、台語辨識；需實機驗證辨識率與提示音
 - 驗證：shared 309、app 218 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過；Kotlin 待 APK 建置驗證
+## 生活資訊：自訂今天頁
+
+- `@home/shared` life/layout：`LIFE_CARDS`、`lifeCards`（正規化順序、補新卡片）、`toggleLifeCard`、`moveLifeCard`、`lifeCardOn`、`mainLifeCards`、`LIFE_TIP_GROUPS`、`filterTips`；`LifeSettings.cards`／`hiddenTips`
+- 今天頁依設定的順序與開關顯示卡片；新增「常用車班」卡（預設關）；右上「自訂」
+- `CardsSheet`：開關、上移下移、提醒分組、恢復預設；設定頁「今天頁顯示」
+- 驗證：shared 314、app 222 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過

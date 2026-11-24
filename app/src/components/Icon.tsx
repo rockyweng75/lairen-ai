@@ -2,7 +2,7 @@ import {
   History, ArrowLeftRight, Barcode, SlidersHorizontal,
   ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronLeft, ChevronRight,
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
-  Lightbulb, ListChecks, Mic, MicOff, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
+  Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
   Search, SendHorizontal, Server, Settings, ShieldCheck, ShoppingBasket, ShoppingCart, Smartphone, Sparkles, Square, SquareCheck, SquareParking, Star,
   Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
 } from 'lucide-react-native';
@@ -20,7 +20,7 @@ const ICONS = {
   // 動作
   add: Plus, minus: Minus, swipe: ArrowLeft, open: ExternalLink, edit: Pencil, pencil: Pencil, delete: Trash2, postpone: ArrowRight, settings: Settings, back: ChevronLeft, forward: ChevronRight,
   chevronDown: ChevronDown, close: X, check: Check, bell: Bell, scan: ScanBarcode, camera: Camera, search: Search, undo: Undo2, sync: RefreshCw,
-  qr: QrCode, send: SendHorizontal, repeat: Repeat, mic: Mic, micOff: MicOff, stop: Square,
+  qr: QrCode, send: SendHorizontal, repeat: Repeat, mic: Mic, micOff: MicOff, stop: Square, moveUp: ArrowUp, moveDown: ArrowDown, customize: LayoutList,
   // 狀態
   info: Info, warning: TriangleAlert, done: CircleCheck, pending: Circle, checked: SquareCheck, unchecked: Square, star: Star, tip: Lightbulb,
   up: TrendingUp, down: TrendingDown,

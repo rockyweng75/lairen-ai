@@ -1,13 +1,15 @@
 import {
   affected, aqiLevel, checkPeriod, claimWindow, currentAir, longHolidays, matchRecalls, periodLabel, SUSPENSION_LABEL,
   currentHour, dayOf, every3h, FUEL_KEYS, FUEL_LABEL, findDistrict, lifeTips, oilView, taipeiTime, todayTaipei, weatherKey, weatherText, WEEKDAY_ZH, weekdayOfDate, alertFor,
-  type LifeTip,
+  filterTips, lifeCardOn, lifeCards, mainLifeCards, nextDepartures, stationName, type LifeCardId, type LifeTip,
 } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, EmptyState, ModuleHeader, Notice, Section } from '../../../components';
+import { Button, Card, EmptyState, ModuleHeader, Notice, Section } from '../../../components';
+import { CardsSheet } from '../../../features/lifeSettings/CardsSheet';
+import { saveLifeSettings } from '../../../data/life';
 import { Icon, type IconName } from '../../../components/Icon';
 import { LifeTipSheet } from '../../../features/LifeTipSheet';
 import { OilTrend } from '../../../features/OilTrend';
@@ -21,7 +23,7 @@ import { useTheme } from '../../../theme';
 
 const TIP_ICON: Record<LifeTip['kind'], IconName> = { rain: 'umbrella', quilt: 'quilt', humid: 'humidity', storm: 'alert', cold: 'temp', hot: 'temp', oilUp: 'fuel', air: 'wind', mask: 'alert', holiday: 'calendar' };
 
-/** 生活資訊・今天：目前天氣、逐 3 小時、和你家有關、油價卡、未來一週降雨 */
+/** 生活資訊・今天：卡片（天氣、和你家有關、車班、發票、油價、未來一週…）依使用者自訂的開關與順序顯示 */
 export default function LifeToday() {
   const t = useTheme();
   const router = useRouter();
@@ -29,6 +31,9 @@ export default function LifeToday() {
   const life = useLife();
   const [recall, setRecall] = useState<RecallHit | null>(null);
   const [tip, setTip] = useState<LifeTip | null>(null);
+  const [customize, setCustomize] = useState(false);
+  const cards = useMemo(() => lifeCards(life.settings?.cards), [life.settings?.cards]);
+  const show = (id: LifeCardId) => lifeCardOn(cards, id);
   const now = Date.now();
   const today = todayTaipei();
   const home = life.settings?.locations[0] ?? null;
@@ -42,7 +47,7 @@ export default function LifeToday() {
   const airData = home ? life.air[home.district]?.data ?? null : null;
   const aqNow = airData ? currentAir(airData, now) : null;
   const holidays = useMemo(() => longHolidays(life.calendar), [life.calendar]);
-  const tips = useMemo(() => lifeTips({ forecast: f, today, events: lifeEvents(sync, today), items: isModuleOn(sync, 'inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), [f, today, sync, oil, life.settings, alert, airData, holidays]);
+  const tips = useMemo(() => filterTips(lifeTips({ forecast: f, today, events: lifeEvents(sync, today), items: isModuleOn(sync, 'inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), life.settings?.hiddenTips), [f, today, sync, oil, life.settings, alert, airData, holidays]);
   // #49 停班停課、發票對獎、回收警示
   const sus = life.suspension?.data ?? null;
   const susHit = sus?.active ? affected(sus) : [];
@@ -51,28 +56,9 @@ export default function LifeToday() {
   const recalls = useMemo(() => (life.recalls?.data && isModuleOn(sync, 'inventory') ? matchRecalls(life.recalls.data, recallItems(sync), life.recallIgnored) : []), [life.recalls, sync, life.recallIgnored]);
   const err = w?.status === 'error' ? lifeErrorText(w.error) : w?.status === 'offline' ? '離線中，顯示上次結果' : null;
 
-  if (!life.on) {
-    return (
-      <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
-        <View style={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4] }}>
-          <ModuleHeader title="生活資訊" />
-          <EmptyState icon="weather" text="生活資訊模組已停用，停用時不會發出任何查詢。" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
-      <ScrollView
-        contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}
-        refreshControl={<RefreshControl refreshing={life.busy} onRefresh={() => void life.refresh('manual')} tintColor={t.accent} />}
-        testID="life-today"
-      >
-        <ModuleHeader title="生活資訊" />
-        <Text style={[t.type.caption, { color: t.c.muted, marginTop: -t.space[2] }]} testID="life-updated">{home ? `${home.label}・${home.district}` : ''}{w?.at ? `・${taipeiTime(w.at)} 更新` : ''}</Text>
-        {err ? <Notice text={err} tone="info" testID="life-error" /> : null}
-        {sus?.active ? (
+  const s = life.settings;
+  const render: Record<LifeCardId, () => ReactNode> = {
+    suspension: () => (sus?.active ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/life/suspension' as never)} testID="life-suspension-banner"
             style={{ backgroundColor: t.c.warningTint, borderRadius: t.radius.xl, padding: t.space[3], gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
@@ -82,9 +68,8 @@ export default function LifeToday() {
             <Text style={[t.type.caption, { color: t.c.warning }]} numberOfLines={2}>{susHit.length ? susHit.slice(0, 4).map((e) => `${e.county}${SUSPENSION_LABEL[e.status]}`).join('、') : '各縣市照常上班上課'}</Text>
             <Text style={[t.type.label, { color: t.c.warning }]}>看全部縣市 ›</Text>
           </Pressable>
-        ) : null}
-
-        {f && cur ? (
+        ) : null),
+    weather: () => (f && cur ? (
           <View style={{ backgroundColor: t.c.lifeHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }} testID="life-weather">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[4] }}>
               <Text style={[t.type.display, { color: t.c.onLifeHero }]} testID="life-temp">{Math.round(cur.temp)}°</Text>
@@ -92,10 +77,10 @@ export default function LifeToday() {
                 <Text style={[t.type.bodyStrong, { color: t.c.onLifeHero }]}>{weatherText(cur.code)}</Text>
                 {td ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°・降雨 {td.rainProb}%</Text> : null}
                 <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
-                {aqNow?.aqi != null ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]} testID="life-aqi">空氣品質 AQI {Math.round(aqNow.aqi)} {aqiLevel(aqNow.aqi).label}（推估）</Text> : null}
+                {show('air') && aqNow?.aqi != null ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]} testID="life-aqi">空氣品質 AQI {Math.round(aqNow.aqi)} {aqiLevel(aqNow.aqi).label}（推估）</Text> : null}
               </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: 4 }}>
+            {show('hourly') ? <View style={{ flexDirection: 'row', gap: 4 }}>
               {every3h(f, now).map((h) => (
                 <View key={h.time} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.lifeHeroRain : 'transparent' }}>
                   <Text style={[t.type.micro, { color: t.c.onLifeHero, opacity: 0.85 }]}>{h.time.slice(11, 13)}</Text>
@@ -103,13 +88,14 @@ export default function LifeToday() {
                   <Text style={[t.type.micro, { color: t.c.onLifeHero }]}>{h.rainProb}%</Text>
                 </View>
               ))}
-            </View>
+            </View> : null}
           </View>
         ) : (
           <Card testID="life-weather-empty"><Text style={[t.type.body, { color: t.c.muted }]}>{life.busy ? '正在取得天氣…' : '還沒有天氣資料。下拉可更新；到「設定」選天氣地點。'}</Text></Card>
-        )}
-
-        {tips.length ? (
+        )),
+    hourly: () => null,
+    air: () => null,
+    tips: () => (tips.length ? (
           <Section title="和你家有關" icon="tip" testID="life-tips">
             {tips.map((x) => (
               <Pressable key={x.id} accessibilityRole="button" onPress={() => (x.action.type === 'openDue' ? router.push('/due?filter=maintenance' as never) : x.action.type === 'open' ? router.push(x.action.route as never) : x.action.type !== 'none' ? setTip(x) : undefined)} testID={`life-tip-${x.kind}`}
@@ -123,9 +109,22 @@ export default function LifeToday() {
               </Pressable>
             ))}
           </Section>
-        ) : null}
-
-        {draw && lottery ? (
+        ) : null),
+    rail: () => (s && s.rails.length ? (
+          <Section title="常用車班" icon="train" right={<Pressable accessibilityRole="link" onPress={() => router.push('/life/transit' as never)}><Text style={[t.type.label, { color: t.accent }]}>全部 ›</Text></Pressable>} testID="life-rail-card">
+            {s.rails.map((r) => {
+              const res = life.rails[r.id];
+              const next = res?.data ? nextDepartures(res.data, taipeiTime(now), 1)[0] : undefined;
+              return (
+                <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 6 }}>
+                  <Text style={[t.type.body, { color: t.c.ink2, flex: 1 }]} numberOfLines={1}>{r.kind === 'TRA' ? '台鐵' : '高鐵'} {stationName(r.kind, r.from)} → {stationName(r.kind, r.to)}</Text>
+                  <Text style={[next ? t.type.bodyStrong : t.type.caption, { color: next ? t.c.ink : t.c.muted }]}>{next ? `${next.dep} ${next.type}` : res?.error ? lifeErrorText(res.error) : res?.data ? '今天沒車了' : '還沒有時刻表'}</Text>
+                </View>
+              );
+            })}
+          </Section>
+        ) : null),
+    invoice: () => (draw && lottery ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/life/invoice' as never)} testID="life-invoice-card"
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: lottery.wins.length ? t.c.inventoryTint : t.c.surface, borderWidth: 1, borderColor: t.c.lifeBorder }}>
             <Icon name="receipt" size={20} color={lottery.wins.length ? t.c.inventory : t.c.muted} />
@@ -135,9 +134,8 @@ export default function LifeToday() {
             </View>
             <Text style={[t.type.label, { color: t.accent }]}>{lottery.wins.length ? '看中獎 ›' : '對獎 ›'}</Text>
           </Pressable>
-        ) : null}
-
-        {recalls.map((h) => (
+        ) : null),
+    recall: () => (recalls.map((h) => (
           <Pressable key={`${h.notice.id}:${h.itemId}`} accessibilityRole="button" onPress={() => setRecall(h)} testID={`life-recall-${h.itemName}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint }}>
             <Icon name="warning" size={20} color={t.c.warning} />
@@ -147,9 +145,8 @@ export default function LifeToday() {
             </View>
             <Text style={[t.type.label, { color: t.c.warning }]}>查看</Text>
           </Pressable>
-        ))}
-
-        <Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
+        ))),
+    oil: () => (<Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
           <Card style={{ gap: t.space[2] }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{oil?.upcoming ? '下週油價' : '本週油價'}</Text>
@@ -173,9 +170,8 @@ export default function LifeToday() {
             ) : <Text style={[t.type.caption, { color: t.c.muted }]}>每週日 12:30 後更新下週油價。</Text>}
             {oil?.fillUpBefore ? <Text style={[t.type.caption, { color: t.c.warning }]}>下週漲價，週日晚上前加油</Text> : null}
           </Card>
-        </Pressable>
-
-        {f ? (
+        </Pressable>),
+    week: () => (f ? (
           <Section title="未來一週" icon="rain">
             {f.daily.filter((d) => d.date >= today).map((d) => (
               <View key={d.date} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: 6 }}>
@@ -186,12 +182,42 @@ export default function LifeToday() {
               </View>
             ))}
           </Section>
-        ) : null}
+        ) : null),
+  };
 
+  if (!life.on) {
+    return (
+      <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
+        <View style={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4] }}>
+          <ModuleHeader title="生活資訊" />
+          <EmptyState icon="weather" text="生活資訊模組已停用，停用時不會發出任何查詢。" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
+      <ScrollView
+        contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}
+        refreshControl={<RefreshControl refreshing={life.busy} onRefresh={() => void life.refresh('manual')} tintColor={t.accent} />}
+        testID="life-today"
+      >
+        <ModuleHeader title="生活資訊" right={<Button icon="customize" label="自訂" size="sm" variant="outline" onPress={() => setCustomize(true)} testID="life-customize" />} />
+        <Text style={[t.type.caption, { color: t.c.muted, marginTop: -t.space[2] }]} testID="life-updated">{home ? `${home.label}・${home.district}` : ''}{w?.at ? `・${taipeiTime(w.at)} 更新` : ''}</Text>
+        {err ? <Notice text={err} tone="info" testID="life-error" /> : null}
+        {mainLifeCards(cards).filter(show).map((id) => {
+          // 沒內容的卡片（沒有公告、沒開獎、沒有回收）不佔位置
+          const node = render[id]();
+          if (node == null || node === false || (Array.isArray(node) && !node.length)) return null;
+          return <View key={id} style={{ gap: t.space[3] }} testID={`life-card-${id}`}>{node}</View>;
+        })}
+        {!mainLifeCards(cards).some(show) ? <EmptyState icon="weather" text="今天頁沒有要顯示的卡片。" actionLabel="自訂今天頁" onAction={() => setCustomize(true)} testID="life-cards-empty" /> : null}
         <Text style={[t.type.micro, { color: t.c.muted }]}>天氣與空品：Weather data by Open-Meteo.com（CC BY 4.0，空品為 CAMS 模型推估）。油價：台灣中油公開牌價。</Text>
       </ScrollView>
       <LifeTipSheet tip={tip} forecast={f} onClose={() => setTip(null)} />
       <RecallSheet hit={recall} onClose={() => setRecall(null)} />
+      {s ? <CardsSheet visible={customize} settings={s} onClose={() => setCustomize(false)} onSave={(next) => void saveLifeSettings(next)} /> : null}
     </SafeAreaView>
   );
 }
