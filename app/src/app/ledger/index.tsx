@@ -10,6 +10,7 @@ import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { LEDGER_ICON, PAY_ICON } from '../../features/icons';
 import { Icon, IconTile } from '../../components/Icon';
+import { useFollowToday, useToday } from '../../data/today';
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split('-').map(Number);
@@ -25,7 +26,10 @@ export default function LedgerOverview() {
   const router = useRouter();
   const params = useLocalSearchParams<{ edit?: string }>();
   const { sync, mutate, me, openPersonal, sealPersonal } = useSession();
-  const [month, setMonth] = useState(todayTaipei().slice(0, 7));
+  const today = useToday();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  // 換日到下個月時，原本看本月的跟著換到新的本月
+  useFollowToday(today, month, setMonth);
   const [scope, setScope] = useState<'shared' | 'personal'>('shared');
   const all = useMemo(() => entryViews(sync, me?.id ?? null, openPersonal), [sync, me, openPersonal]);
   const entries = all.filter((e) => (scope === 'personal' ? !!e.ownerUserId : !e.ownerUserId));

@@ -75,8 +75,11 @@ function cpc() {
   await A.goto('http://localhost:8081/life/settings');
   await A.getByTestId('life-settings').waitFor();
   await A.getByTestId('rail-add').click();
-  await A.getByTestId('from-臺北').click();
-  await A.getByTestId('to-新竹').click();
+  // 車班改版：先搜尋站名再點選（起站 → 自動切到迄站）
+  await A.getByTestId('rail-search').fill('臺北');
+  await A.getByTestId('station-臺北').first().click();
+  await A.getByTestId('rail-search').fill('新竹');
+  await A.getByTestId('station-新竹').first().click();
   await A.getByTestId('rail-save').click();
   await A.getByText('已新增路線').waitFor();
 
@@ -117,16 +120,21 @@ function cpc() {
 
   // 設定頁：今天已用請求次數；油價走勢頁
   await A.getByTestId('tab-settings').click();
-  const usage = await A.getByTestId('usage-weather').textContent();
-  console.log('usage weather:', usage, '| tdx:', await A.getByTestId('usage-tdxTimetable').textContent());
+  // 設定頁重構後：用量改在「資料來源」清單（每列含狀態與今天用量）
+  await A.getByTestId('life-sources').waitFor();
+  const sources = await A.locator('[data-testid^="source-"]').allTextContents();
+  console.log('sources:', sources.map((x) => x.slice(0, 40)).join(' | '));
+  if (!sources.length) fail('資料來源清單是空的');
   await A.goto('http://localhost:8081/life/oil');
   await A.getByTestId('oil-price').waitFor();
   console.log('oil page:', await A.getByTestId('oil-price').textContent());
 
   console.log('requests:', JSON.stringify(calls));
   if (calls.meteo !== 1) fail(`天氣請求應為 1 次（TTL 內用快取），實際 ${calls.meteo}`);
-  if (calls.tra !== 1) fail(`台鐵請求應為 1 次，實際 ${calls.tra}`);
-  if (calls.cpc !== 1) fail(`油價請求應為 1 次，實際 ${calls.cpc}`);
+  // 車班改版：沒填 TDX 金鑰時不呼叫 TDX
+  if (calls.tra !== 0) fail(`沒有 TDX 金鑰時台鐵請求應為 0 次，實際 ${calls.tra}`);
+  // 油價：今天頁牌價 1 次＋走勢頁歷史 1 次
+  if (calls.cpc > 2) fail(`油價請求應不超過 2 次，實際 ${calls.cpc}`);
   if (calls.auth) fail('免金鑰模式不應帶權杖');
   console.log('page errors:', errs.length);
   if (errs.length) process.exitCode = 1;

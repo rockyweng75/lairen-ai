@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DataSet xmlns="http://tmtd.cpc.com.tw/">
+  <diffgr:diffgram xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" xmlns:diffgr="urn:schemas-microsoft-com:xml-diffgram-v1">
+    <NewDataSet xmlns="">
+      <tbTable diffgr:id="tbTable951" msdata:rowOrder="950">
+        <牌價生效時間>2026-09-07T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.3</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable952" msdata:rowOrder="951">
+        <牌價生效時間>2026-09-14T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable953" msdata:rowOrder="952">
+        <牌價生效時間>2026-09-21T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable954" msdata:rowOrder="953">
+        <牌價生效時間>2026-09-28T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable955" msdata:rowOrder="954">
+        <牌價生效時間>2026-10-05T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable956" msdata:rowOrder="955">
+        <牌價生效時間>2026-10-12T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable957" msdata:rowOrder="956">
+        <牌價生效時間>2026-10-19T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable958" msdata:rowOrder="957">
+        <牌價生效時間>2026-10-26T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable959" msdata:rowOrder="958">
+        <牌價生效時間>2026-11-02T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable960" msdata:rowOrder="959">
+        <牌價生效時間>2026-11-09T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable961" msdata:rowOrder="960">
+        <牌價生效時間>2026-11-16T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+      <tbTable diffgr:id="tbTable962" msdata:rowOrder="961">
+        <牌價生效時間>2026-11-23T00:00:00+08:00</牌價生效時間>
+        <產品名>超級/高級柴油</產品名>
+        <參考牌價>29.9</參考牌價>
+        <計價單位>元/公升</計價單位>
+      </tbTable>
+    </NewDataSet>
+  </diffgr:diffgram>
+</DataSet>

@@ -17,7 +17,9 @@
     "expo-linking": "~58.0.17",
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.31",
+    "expo-secure-store": "~58.0.3",
     "expo-share-intent": "9.0.0",
+    "expo-splash-screen": "~58.0.14",
     "expo-sqlite": "~58.0.17",
     "expo-status-bar": "~58.0.5",
     "expo-web-browser": "~58.0.8",
@@ -48,7 +50,9 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "gen:tokens": "node scripts/gen-tokens.js",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "gen:widget-previews": "WIDGET_TREES=/tmp/widget-trees.json jest __tests__/widgetRender.test.tsx -t 預覽圖 && WIDGET_TREES=/tmp/widget-trees.json node scripts/widget-previews.js",
+    "gen:brand": "node scripts/brand-assets.js"
   },
   "private": true,
   "jest": {

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../brand';
 /**
  * 照片辨識（線上模型）：收據、效期標籤、商品。輸出同一種 JSON，App 驗證後產生確認卡片，不直接寫入。
  */
@@ -15,7 +16,7 @@ export interface PhotoResult {
 }
 
 export function photoSystemPrompt(today: string): string {
-  return `你是居家倉管 App 的照片辨識器。看照片後只輸出 JSON，不要說明或 Markdown。今天是 ${today}。
+  return `你是${APP_NAME} App（一家人的居家管理）的照片辨識器。看照片後只輸出 JSON，不要說明或 Markdown。今天是 ${today}。
 判斷照片類型：
 - receipt：收據、發票、購物明細。列出品項（名稱用台灣繁體中文常見叫法，去掉品牌與規格可省略）、數量、單位、金額、商店、日期、總額。
 - expiry：商品上的有效期限或製造日期標籤。expiryDate 填有效期限（YYYY-MM-DD；只有年月時填該月最後一天），product 填看得出的商品名。

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../brand';
 /**
  * 免費辨識：手機上文字辨識（ML Kit）的結果在這裡解析，不呼叫線上模型。
  * - expiryFromText：從效期標籤文字抓日期
@@ -122,7 +123,7 @@ export function looksLikeReceipt(text: string): boolean {
 
 /** 收據文字（不是圖片）送線上模型整理成品項；輸出與照片辨識同一種 JSON */
 export function receiptTextSystemPrompt(today: string): string {
-  return `你是居家倉管 App 的收據整理器。使用者給你手機文字辨識出來的收據文字（可能有錯字與斷行），只輸出 JSON，不要說明或 Markdown。今天是 ${today}。
+  return `你是${APP_NAME} App（一家人的居家管理）的收據整理器。使用者給你手機文字辨識出來的收據文字（可能有錯字與斷行），只輸出 JSON，不要說明或 Markdown。今天是 ${today}。
 列出品項（名稱用台灣繁體中文常見叫法，可去掉品牌與規格）、數量、單位、金額、商店、日期、總額。
 JSON 欄位：{"kind":"receipt","store":字串或null,"date":"YYYY-MM-DD"或null,"total":數字或null,
 "items":[{"name":字串,"quantity":數字或null,"unit":字串或null,"amount":數字或null}],"expiryDate":null,"product":null}

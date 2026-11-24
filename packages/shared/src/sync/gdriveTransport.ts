@@ -1,3 +1,4 @@
+import { APP_NAME } from '../brand';
 import type { Envelope, SnapshotEnvelope, Transport } from './engine';
 
 /**
@@ -125,7 +126,7 @@ export async function prepareDriveFolder(cfg: DriveConfig, f: typeof fetch = fet
     return { name: meta.name, created: false };
   }
   if (files.some((x) => BATCH.test(x.name) || PHOTO.test(x.name))) throw new DriveError('資料夾內已有其他資料，請使用空資料夾', 409);
-  await c.upload(cfg.folderId, 'household.json', enc.encode(JSON.stringify({ householdId: cfg.householdId, format: 1, app: '居家倉管' })), 'application/json');
+  await c.upload(cfg.folderId, 'household.json', enc.encode(JSON.stringify({ householdId: cfg.householdId, format: 1, app: APP_NAME })), 'application/json');
   return { name: meta.name, created: true };
 }
 

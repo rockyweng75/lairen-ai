@@ -1,4 +1,3 @@
-import { todayTaipei } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -13,6 +12,7 @@ import { useSession } from '../data/session';
 import { isModuleOn } from '../data/modules';
 import { vehicleById } from '../data/vehicle';
 import { useTheme } from '../theme';
+import { useToday } from '../data/today';
 
 type Filter = 'all' | DueKind;
 const KIND_ICON: Record<DueKind, IconName> = { expiry: 'expiry', maintenance: 'service', warranty: 'warranty', vehicle: 'car' };
@@ -26,7 +26,7 @@ export default function Due() {
   // 桌面小工具帶 ?filter=expiry／maintenance 進來
   const { filter: initial } = useLocalSearchParams<{ filter?: string }>();
   const [filter, setFilter] = useState<Filter>(initial === 'expiry' || initial === 'maintenance' || initial === 'warranty' || initial === 'vehicle' ? initial : 'all');
-  const today = todayTaipei();
+  const today = useToday();
   const all = useMemo(() => dueViews(sync, today), [sync, today]);
   const count = (k: DueKind) => all.filter((d) => d.kind === k).length;
   const shown = all.filter((d) => filter === 'all' || d.kind === filter);

@@ -86,7 +86,8 @@ const recall = JSON.stringify([{ 標題名稱: '回收部分「潔淨牌」洗�
   if (!card.includes('中了 1 張') || !card.includes('$200')) fail('中獎卡不對');
   console.log('banner:', (await A.getByTestId('life-suspension-banner').textContent()).slice(0, 60));
   console.log('aqi:', await A.getByTestId('life-aqi').textContent());
-  await A.getByTestId('life-recall-洗碗精').waitFor();
+  // 食品回收已暫停（資料集為 12 MB 以上壓縮檔），今天頁不應出現回收警示
+  if (await A.locator('[data-testid^="life-recall-"]').count()) fail('回收暫停後不應顯示回收警示');
   await shot('lm1-today');
 
   // 中獎卡 → 發票對獎 → 點中獎發票到採購紀錄（標示中獎）→ 回來標記已領獎
@@ -105,15 +106,7 @@ const recall = JSON.stringify([{ 標題名稱: '回收部分「潔淨牌」洗�
   await A.getByText(/統一發票中獎/).first().waitFor({ timeout: 10000 });
   console.log('ledger income ok');
 
-  // 回收警示 → 丟棄
   await A.goto('http://localhost:8081/life');
-  await A.getByTestId('life-recall-洗碗精').click();
-  await A.getByTestId('recall-sheet').waitFor();
-  await A.waitForTimeout(400);
-  await shot('lm3-recall');
-  await A.getByTestId('recall-discard').click();
-  await A.getByText(/已丟棄「洗碗精」/).waitFor();
-  console.log('recall discard ok');
 
   // 停班課：橫幅 → 縣市列表 → 防災物品加採購清單 → 當天預約改期
   await A.getByTestId('life-suspension-banner').click();

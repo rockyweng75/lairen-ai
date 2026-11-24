@@ -1,3 +1,4 @@
+import { APP_NAME } from '../brand';
 /**
  * AI 助手意圖 schema（與 poc/gemini-nano IntentSchema.kt 相同）：
  * 本機 Gemini 與內建規則輸出同一種 JSON，App 只認 schema，不管哪個引擎。
@@ -73,7 +74,7 @@ const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週�
 /** 系統指令（刻意寫短：Gemini Nano 輸入上限約 4000 tokens） */
 export function intentSystemPrompt(today: string): string {
   const wd = WEEK[new Date(`${today}T00:00:00Z`).getUTCDay()];
-  return `你是居家倉管 App 的指令解析器。把使用者的一句話轉成 JSON，只輸出 JSON，不要任何說明或 Markdown。
+  return `你是${APP_NAME} App（一家人的居家管理）的指令解析器。把使用者的一句話轉成 JSON，只輸出 JSON，不要任何說明或 Markdown。
 今天是 ${today}（${wd}）。相對日期（昨天、上週六）請換算成 YYYY-MM-DD。
 
 JSON 欄位：

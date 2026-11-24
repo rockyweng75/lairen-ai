@@ -22,4 +22,6 @@ function open(): Promise<Kv> {
   })();
 }
 
-export const persist = makePersist(() => (db ??= open()));
+/** 一般快取（SQLite kv）原始讀寫；機密資料改用 secure.ts */
+export const plainKv = () => (db ??= open());
+export const persist = makePersist(plainKv);
