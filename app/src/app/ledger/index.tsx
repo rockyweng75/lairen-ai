@@ -92,11 +92,11 @@ export default function LedgerOverview() {
         </View>
 
         <View style={{ backgroundColor: t.c.ledgerHero, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }} testID="ledger-hero">
-          <Text style={[t.type.label, { color: t.c.ledgerTint }]}>支出</Text>
-          <Text style={[t.type.display, { color: t.c.onAccent }]} testID="ledger-expense">{formatNtd(summary.expense)}</Text>
+          <Text style={[t.type.label, { color: t.c.ledgerHeroMuted }]}>支出</Text>
+          <Text style={[t.type.display, { color: t.c.ledgerOnHero }]} testID="ledger-expense">{formatNtd(summary.expense)}</Text>
           <View style={{ flexDirection: 'row', gap: t.space[5] }}>
-            <View><Text style={[t.type.caption, { color: t.c.ledgerTint }]}>收入</Text><Text style={[t.type.bodyStrong, { color: t.c.onAccent }]}>{formatNtd(summary.income)}</Text></View>
-            <View><Text style={[t.type.caption, { color: t.c.ledgerTint }]}>結餘</Text><Text style={[t.type.bodyStrong, { color: t.c.onAccent }]}>{formatNtd(summary.balance)}</Text></View>
+            <View><Text style={[t.type.caption, { color: t.c.ledgerHeroMuted }]}>收入</Text><Text style={[t.type.bodyStrong, { color: t.c.ledgerOnHero }]}>{formatNtd(summary.income)}</Text></View>
+            <View><Text style={[t.type.caption, { color: t.c.ledgerHeroMuted }]}>結餘</Text><Text style={[t.type.bodyStrong, { color: t.c.ledgerOnHero }]}>{formatNtd(summary.balance)}</Text></View>
           </View>
         </View>
 
