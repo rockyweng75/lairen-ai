@@ -5,7 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const DIST = path.join(__dirname, '../app/dist');
-const SHOTS = process.env.SHOTS || path.join(__dirname, '../shots-due');
+const SHOTS = process.env.SHOTS || require('os').tmpdir();
 fs.mkdirSync(SHOTS, { recursive: true });
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
 const server = http.createServer((req, res) => {

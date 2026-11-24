@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 安裝（依 package-lock，不更新版本）
+        run: npm ci
+      - name: 建置 @home/shared
+        run: npx tsc -p packages/shared
+      - name: 機密與截圖檢查
+        run: npm run check:secrets && npm run test:scripts
+      - name: shared 測試
+        run: npm test -w @home/shared
+      - name: relay 測試
+        run: npm test -w relay
+      - name: app 測試
+        run: npm test -w app
+      - name: app 型別檢查
+        run: npx tsc --noEmit
+        working-directory: app
+      - name: relay 型別檢查
+        run: npm run typecheck -w relay
+      - name: 網頁版建置
+        run: npx expo export --platform web
+        working-directory: app
+        env:
+          EXPO_OFFLINE: '1'
+      - name: 相依套件稽核（high 以上失敗）
+        run: npm audit --audit-level=high

@@ -15,6 +15,45 @@ export interface RelayOptions {
   /** 設定後，登記新家庭需要這組管理密碼 */
   adminSecret?: string;
   maxBodyBytes?: number;
+  /**
+   * 基本限流（每個來源 IP、每分鐘）：requests＝所有請求、authFailures＝權杖或管理密碼錯誤。
+   * 超過回 429 並帶 Retry-After。設 0 關閉。
+   */
+  rateLimit?: { requests?: number; authFailures?: number };
+  /** 放在反向代理後面時才設 true：改用 X-Forwarded-For 的第一個位址當來源 IP */
+  trustProxy?: boolean;
+  /** 測試用：目前時間 */
+  now?: () => number;
+}
+
+/** 固定時間窗計數（每分鐘）；只放記憶體，重啟歸零 */
+export function makeRateLimiter(limit: number, now: () => number = Date.now, windowMs = 60_000) {
+  const hits = new Map<string, { start: number; n: number }>();
+  return {
+    /** 回傳還要等幾秒；0＝可以通過（並計一次） */
+    hit(key: string): number {
+      if (!limit) return 0;
+      const t = now();
+      let h = hits.get(key);
+      if (!h || t - h.start >= windowMs) {
+        h = { start: t, n: 0 };
+        hits.set(key, h);
+        // 順便清掉過期的來源，避免記憶體無限成長
+        if (hits.size > 10_000) for (const [k, v] of hits) if (t - v.start >= windowMs) hits.delete(k);
+      }
+      if (h.n >= limit) return Math.max(1, Math.ceil((h.start + windowMs - t) / 1000));
+      h.n++;
+      return 0;
+    },
+    /** 只查不計 */
+    blocked(key: string): number {
+      if (!limit) return 0;
+      const t = now();
+      const h = hits.get(key);
+      if (!h || t - h.start >= windowMs || h.n < limit) return 0;
+      return Math.max(1, Math.ceil((h.start + windowMs - t) / 1000));
+    },
+  };
 }
 
 interface Envelope { device: string; fromSeq: number; toSeq: number; data: string }
@@ -25,6 +64,27 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function createRelay(opts: RelayOptions): Server {
   const maxBody = opts.maxBodyBytes ?? 20 * 1024 * 1024;
+  const now = opts.now ?? Date.now;
+  const requestLimit = makeRateLimiter(opts.rateLimit?.requests ?? 1200, now);
+  const authLimit = makeRateLimiter(opts.rateLimit?.authFailures ?? 30, now);
+  const clientIp = (req: IncomingMessage) => {
+    if (opts.trustProxy) {
+      const f = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+      if (f) return f;
+    }
+    return req.socket.remoteAddress ?? 'unknown';
+  };
+  const tooMany = (res: ServerResponse, wait: number) => {
+    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Retry-After': String(wait) });
+    res.end(JSON.stringify({ error: 'too many requests' }));
+  };
+  const secretOk = (given: unknown) => {
+    if (!opts.adminSecret) return true;
+    if (typeof given !== 'string') return false;
+    const a = Buffer.from(sha(given), 'hex');
+    const b = Buffer.from(sha(opts.adminSecret), 'hex');
+    return timingSafeEqual(a, b);
+  };
   const rooms = new Map<string, Set<WebSocket>>();
   /** 同一家庭的換權杖依序處理（compare-and-swap：兩台同時換只有一台成功） */
   const locks = new Map<string, Promise<unknown>>();
@@ -138,6 +198,9 @@ export function createRelay(opts: RelayOptions): Server {
         res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret', 'Access-Control-Allow-Methods': 'GET, POST, PUT, HEAD, OPTIONS' });
         return res.end();
       }
+      const ip = clientIp(req);
+      const wait = requestLimit.hit(ip) || authLimit.blocked(ip);
+      if (wait) return tooMany(res, wait);
       const url = new URL(req.url ?? '/', 'http://relay');
       if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼' });
       const m = url.pathname.match(/^\/h\/([^/]+)\/(register|rotate|rotation|vector|batches|photos|snapshot)(?:\/([^/]+))?$/);
@@ -146,7 +209,10 @@ export function createRelay(opts: RelayOptions): Server {
       if (!ID.test(hid)) return json(res, 400, { error: 'bad household id' });
 
       if (action === 'register' && req.method === 'POST') {
-        if (opts.adminSecret && req.headers['x-relay-secret'] !== opts.adminSecret) return json(res, 403, { error: 'admin secret required' });
+        if (!secretOk(req.headers['x-relay-secret'])) {
+          authLimit.hit(ip);
+          return json(res, 403, { error: 'admin secret required' });
+        }
         const { token } = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string };
         if (!token || token.length < 16) return json(res, 400, { error: 'token required' });
         await fs.mkdir(opts.dataDir, { recursive: true });
@@ -162,7 +228,10 @@ export function createRelay(opts: RelayOptions): Server {
 
       const bearer = (req.headers.authorization ?? '').replace(/^Bearer /, '');
       const who = await role(hid, bearer);
-      if (!who) return json(res, 401, { error: 'unauthorized' });
+      if (!who) {
+        authLimit.hit(ip);
+        return json(res, 401, { error: 'unauthorized' });
+      }
       const writes = req.method !== 'GET' && req.method !== 'HEAD';
       // 舊權杖不能寫入（換權杖另外處理：只接受重送同一次輪換）
       if (writes && who.kind !== 'full' && action !== 'rotate') return json(res, 403, { error: 'read-only token' });
@@ -292,8 +361,15 @@ export function createRelay(opts: RelayOptions): Server {
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', async (req, socket, head) => {
     const url = new URL(req.url ?? '/', 'http://relay');
+    const ip = clientIp(req);
+    const wait = requestLimit.hit(ip) || authLimit.blocked(ip);
+    if (wait) {
+      socket.write(`HTTP/1.1 429 Too Many Requests\r\nRetry-After: ${wait}\r\n\r\n`);
+      return socket.destroy();
+    }
     const m = url.pathname.match(/^\/h\/([^/]+)\/ws$/);
     if (!m || !(await authorized(m[1], url.searchParams.get('token')))) {
+      authLimit.hit(ip);
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();
     }
