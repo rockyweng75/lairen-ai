@@ -53,3 +53,27 @@ export function makeSecure(secure: () => Promise<SecureKv>, plain: () => Promise
 }
 
 export type Secure = ReturnType<typeof makeSecure>;
+
+/**
+ * 舊資料來源串接：依序找舊明文（一般快取）與 PR #54 版本直存在 expo-secure-store 的值。
+ * 讀到就交給 makeSecure 搬進加密區；刪除時每個來源都刪，不留殘留。
+ * 舊 expo-secure-store 的鍵名用 secureKeyName 轉換過；保留字（vault.*）一律略過，避免誤刪加密區自己的金鑰。
+ */
+export function legacyChain(plain: () => Promise<Kv>, oldStore?: () => Promise<SecureKv | null>): () => Promise<Kv> {
+  const reserved = (k: string) => secureKeyName(k).startsWith('vault.');
+  return async () => {
+    const kv = await plain();
+    const old = oldStore ? await oldStore().catch(() => null) : null;
+    return {
+      async get(key: string) {
+        const v = await kv.get(key);
+        if (v !== null || !old || reserved(key)) return v;
+        try { return await old.get(secureKeyName(key)); } catch { return null; }
+      },
+      async set(key: string, value: string | null) {
+        await kv.set(key, value);
+        if (value === null && old && !reserved(key)) { try { await old.set(secureKeyName(key), null); } catch { /* 舊區刪不掉不影響 */ } }
+      },
+    };
+  };
+}
