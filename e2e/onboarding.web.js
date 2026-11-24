@@ -46,8 +46,9 @@ const SHOTS = process.argv[2] ?? '.';
   // 選了雲端硬碟 → 完成後帶到同步設定
   await A.getByTestId('drive-sheet').waitFor({ timeout: 10000 });
   console.log('url:', new URL(A.url()).pathname + new URL(A.url()).search);
-  const access = await A.evaluate(() => localStorage.getItem('device.access'));
-  console.log('access:', access, 'mode:', await A.evaluate(() => localStorage.getItem('assistant.mode')));
+  const local = await require('./lib/local').readLocal(A); // #56：本機資料加密，用 App 的金鑰解密
+  const access = local.data['device.access'];
+  console.log('access:', access, 'mode:', local.data['assistant.mode']);
   await shot('o3-sync');
   console.log('errors:', errs.length ? errs : 'none');
   await browser.close();

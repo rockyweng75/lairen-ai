@@ -39,8 +39,8 @@ async function sees(P, name, tries = 12) {
   }
   return false;
 }
-const secretOf = (P) => P.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('household.')) return JSON.parse(localStorage.getItem(k)); } return null; });
-const profileOf = (P) => P.evaluate(() => JSON.parse(localStorage.getItem('profile')));
+// #56 之後本機資料加密：用 App 的金鑰在頁面裡解密
+const { secretOf, profileOf } = require('./lib/local');
 
 (async () => {
   const browser = await chromium.launch();

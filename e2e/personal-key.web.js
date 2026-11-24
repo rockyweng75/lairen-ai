@@ -103,7 +103,7 @@ async function personalExpense(P) {
   console.log('C (mom) personal:', mom);
 
   // 中繼上沒有明文：A 的個人帳金鑰與配對碼都不在中繼資料夾
-  const profile = JSON.parse(await A.evaluate(() => localStorage.getItem('profile')));
+  const profile = await require('./lib/local').profileOf(A); // #56：本機資料加密，用 App 的金鑰解密
   if (RELAY_DATA) {
     const blob = walk(RELAY_DATA).map((f) => fs.readFileSync(f).toString('latin1')).join('\n');
     const token = JSON.parse(Buffer.from(deviceCode.slice(deviceCode.indexOf('homeinv1:') + 9).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()).pair;

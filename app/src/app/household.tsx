@@ -14,7 +14,7 @@ interface MemberRow { id: string; displayName: string; role: Role }
 interface ModuleRow { id: string; key: string; isEnabled: boolean }
 
 /**
- * 家庭與設定（全家共用，#37）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、家庭名稱、離開家庭。
+ * 家庭與設定（全家共用，#37）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、安全性（#56）、家庭名稱、離開家庭。
  * 邀請家人（QR Code）在設定同步方式後開放。從任何模組的模組選單進入。
  */
 export default function HouseholdSettings() {
@@ -187,8 +187,9 @@ export default function HouseholdSettings() {
         })}
       </Section>
 
-      <Section title="通知">
+      <Section title="通知與安全性">
         <Button icon="bell" label="通知設定" variant="outline" size="md" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
+        <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
       </Section>
 
       <View style={{ gap: t.space[2] }}>

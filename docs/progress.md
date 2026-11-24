@@ -473,3 +473,15 @@
 - 比對規則 `app/src/data/shoppingMatch.ts`（`normalizeItemName`、`exactItemMatch`、`resolveShoppingInput`），單元測試 `app/__tests__/shoppingMatch.test.ts`
 - 驗證：shared 103、app 92 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 
+## 安全：機密加密保存、本機資料加密、備份排除、加密匯出（分支 issue-56-secrets-keystore，#56，需統籌確認）
+
+- 金鑰階層：DEK（256-bit）存 expo-secure-store（Android Keystore 包裝）；機密以 DEK 加密存 SQLite vault 表，一般資料存 kv 表、變更紀錄存 ops.body（「標準」加密、「基本」明文）；格式 `enc1:<kid>:…`、AES-256-GCM、AAD 綁鍵名
+- 機密區 `app/src/data/secrets.ts`（底層沿用 PR #54 介面 `secureCore.ts`／`secure.ts` 的 `makeSecure`）：裝置私鑰、`household.<id>`、`ai.online`、`life.keys`、`gdrive.auth`、購買憑證；`persist` 遇到機密鍵名丟錯；profile 拆成非機密部分＋`device.keys`／`device.personalKey`（`profileStore.ts`）
+- 遷移：啟動時舊版明文機密「複製 → 讀回比對 → 刪明文」，資料背景就地轉換（compare-and-swap、每 200 筆一個交易），可中斷重試
+- 安全等級欄位（#59 預留）：「基本／標準」可切換並就地轉換，「加強／最高」顯示之後開放
+- 備份：`allowBackup=false`＋`plugins/withBackupRules.js`（雲端備份與裝置對裝置轉移都排除）
+- 新畫面「家庭與設定 → 安全性」（`/security`）：安全等級、本機資料加密狀態、網頁版提醒與「記住自備金鑰」、加密匯出家庭金鑰（scrypt＋AES-GCM 備份碼，QR／分享）；「加入家庭」可貼上備份碼還原（同一位成員）
+- 網頁版：不可匯出的 WebCrypto CryptoKey 存 IndexedDB、機密密文在 IndexedDB、localStorage 只剩密文、自備金鑰預設只存本次工作階段
+- 離開家庭：刪除該家庭的機密、快照、變更紀錄
+- e2e：新增 `e2e/storage-secrets.web.js`（localStorage／IndexedDB 不含機密明文、舊明文搬移、自備金鑰工作階段、加密匯出與還原、離開家庭清除）；既有 e2e 改用 `e2e/lib/local.js` 讀加密後的本機資料
+- 需實機：Keystore、備份排除（`adb backup`／自動備份／裝置對裝置轉移）、換手機匯入加密備份、scrypt 與快照加密的速度、背景小工具讀取加密資料

@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import type { Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
+import { loadProfile, saveProfile } from './profileStore';
 import type { SyncState } from './sync';
 import { snapshotKey, type SnapshotStore } from './syncManager';
 import { widgetData, type WidgetData } from './widgets';
@@ -20,7 +21,7 @@ export interface Profile {
   householdId: string | null;
   /** 這台裝置的流水號 */
   seq: number;
-  /** 裝置金鑰（私鑰只在這台裝置） */
+  /** 裝置金鑰（私鑰只在這台裝置的加密區，#56；存檔時與 profile 分開） */
   keys?: DeviceKeyPair;
   /** 個人帳金鑰：個人帳目以此加密，其他家人解不開（同一成員其他裝置轉交來的存在 household secret） */
   personalKey?: string;
@@ -47,7 +48,7 @@ export function getLiveSession(): LiveSession | null {
 
 /** 由快照＋本機紀錄算出目前資料 */
 export async function loadLocal(): Promise<{ profile: Profile | null; mat: Materialized }> {
-  const profile = await persist.read<Profile>(PROFILE_KEY);
+  const profile = await loadProfile();
   if (!profile?.householdId) return { profile, mat: emptyMaterialized() };
   const snap = await persist.read<SnapshotStore>(snapshotKey(profile.householdId));
   const ops = await opStore.load(profile.householdId);
@@ -74,7 +75,7 @@ export async function commitLocal(build: (s: SyncState, memberId: string | null)
   let seq = profile.seq;
   const ops: Op[] = m.ops.map((d) => ({ ...d, id: Crypto.randomUUID(), device: profile.deviceId, seq: ++seq, hlc: clock.tick(), author: profile.memberId }));
   await opStore.append(profile.householdId, ops);
-  await persist.write(PROFILE_KEY, { ...profile, seq });
+  await saveProfile({ ...profile, seq });
   return m;
 }
 

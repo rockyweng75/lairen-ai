@@ -6,3 +6,4 @@ export * from './keys';
 export * from './gdriveTransport';
 export * from './personalKey';
 export * from './householdKey';
+export * from './backup';

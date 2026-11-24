@@ -1,0 +1,14 @@
+/**
+ * 機密鍵名（#56）：這些只能透過 secrets.ts／secure 讀寫，存在加密區；一般快取（persist）遇到會丟錯。
+ * - device.keys：裝置私鑰與公鑰；device.personalKey：這台自己的個人帳金鑰（原本放在 profile 裡）
+ * - household.<id>：家庭金鑰環、同步權杖、個人帳金鑰環、配對碼、待完成的換金鑰
+ * - ai.online、life.keys：使用者自備金鑰；gdrive.auth：雲端硬碟授權；life.entitlement：購買憑證（PR #54）
+ */
+export const SECRET_EXACT = ['device.keys', 'device.personalKey', 'ai.online', 'life.keys', 'gdrive.auth', 'life.entitlement'] as const;
+export const SECRET_PREFIXES = ['household.'] as const;
+
+export const isSecretKey = (key: string) => (SECRET_EXACT as readonly string[]).includes(key) || SECRET_PREFIXES.some((p) => key.startsWith(p));
+
+/** 使用者自備金鑰：網頁版預設只存本次工作階段 */
+export const BYOK_KEYS = ['ai.online', 'life.keys'] as const;
+export const isByokKey = (key: string) => (BYOK_KEYS as readonly string[]).includes(key);

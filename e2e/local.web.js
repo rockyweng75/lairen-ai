@@ -100,7 +100,8 @@ const SHOTS = process.argv[2] ?? '.';
   await A.goto('http://localhost:8081/household');
   await A.getByTestId('member-爸爸').waitFor();
   await shot('l05-family');
-  const opsCount = await A.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ops.')).map((k) => JSON.parse(localStorage.getItem(k)).length));
+  const local = await require('./lib/local').readLocal(A); // #56：本機資料加密，用 App 的金鑰解密
+  const opsCount = Object.keys(local.data).filter((k) => k.startsWith('ops.')).map((k) => JSON.parse(local.data[k]).length);
   console.log('ops stored:', opsCount);
   console.log('requests to other hosts:', external.length ? external : 'none');
   console.log('page errors:', errs.length ? errs : 'none');

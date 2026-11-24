@@ -1,16 +1,16 @@
 import { buildOnlineRequest, ONLINE_PROVIDERS, onlineErrorMessage, readOnlineResponse, validateOnlineConfig, type OnlineConfig, type OnlineImage, type OnlineRequest } from '@home/shared';
-import { persist } from './persist';
+import { readSecret, writeSecret } from './secrets';
 
-/** 線上模型設定：只存在這台裝置（金鑰不寫進變更紀錄、不同步給家人） */
+/** 線上模型設定：只存在這台裝置的加密區（金鑰不寫進變更紀錄、不同步給家人；網頁版預設只存本次工作階段） */
 export interface OnlineSettings extends OnlineConfig { enabled: boolean }
 const KEY = 'ai.online';
 export const DEFAULT_ONLINE: OnlineSettings = { enabled: false, provider: 'gemini', apiKey: '', model: ONLINE_PROVIDERS.gemini.defaultModel, baseUrl: '' };
 
 export async function loadOnline(): Promise<OnlineSettings> {
-  return { ...DEFAULT_ONLINE, ...((await persist.read<OnlineSettings>(KEY).catch(() => null)) ?? {}) };
+  return { ...DEFAULT_ONLINE, ...((await readSecret<OnlineSettings>(KEY).catch(() => null)) ?? {}) };
 }
 export async function saveOnline(s: OnlineSettings): Promise<void> {
-  await persist.write(KEY, s);
+  await writeSecret(KEY, s);
 }
 /** 可以呼叫線上模型（已開啟且設定完整） */
 export const onlineReady = (s: OnlineSettings | null): s is OnlineSettings => !!s && s.enabled && !validateOnlineConfig(s);
