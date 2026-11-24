@@ -473,3 +473,12 @@
 - 比對規則 `app/src/data/shoppingMatch.ts`（`normalizeItemName`、`exactItemMatch`、`resolveShoppingInput`），單元測試 `app/__tests__/shoppingMatch.test.ts`
 - 驗證：shared 103、app 92 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 
+## 安全：威脅模型、CI 與相依套件稽核、不外洩測試（分支 issue-58-security-ci，#58）
+
+- `docs/security.md`：資產、威脅（遺失、備份、竊聽、惡意成員、中繼被入侵、惡意網址、套件植入、帳號外洩、機密寫進紀錄）與對應防護、營運（兩步驟驗證、權杖最小權限與更換步驟、repo 設定）；`SECURITY.md` 私下回報管道
+- CI（`.github/workflows/ci.yml`）：`npm ci`、機密檢查、shared／relay／app 測試、tsc、網頁版建置、`npm audit --audit-level=high`；CodeQL、Dependabot 設定檔
+- 相依套件：`zod` 3 → 4（high）、`vitest` 2 → 5（critical，開發用）；稽核 high 以上歸零
+- 提交前檢查 `scripts/check-secrets.js`（`.githooks/pre-commit`，`npm run hooks:install`）；`.gitignore` 加金鑰檔、e2e 截圖；移除已提交的 `shots-due/` 截圖，e2e 截圖預設寫到系統暫存資料夾
+- 中繼：每 IP 每分鐘請求上限（預設 1200）與權杖／管理密碼錯誤上限（預設 30），超過 429＋Retry-After；管理密碼改常數時間比較；App 端顯示「同步太頻繁，請稍後再試」
+- 不外洩 e2e `e2e/no-leak.web.js`：完整走過建立家庭、個人帳、自備金鑰、中繼、第二台加入後，掃描變更紀錄、中繼資料夾、主控台
+- 需要擁有者開啟：Dependabot alerts／security updates、secret scanning＋push protection、CodeQL（私人 repo 需 Advanced Security）、private vulnerability reporting、main 分支保護

@@ -4,7 +4,7 @@ import { ASSET_EVENT_TYPES, DOCUMENT_TYPES } from './assets';
 const uuid = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式應為 YYYY-MM-DD');
 const name = (label: string, max = 40) => z.string().trim().min(1, `請輸入${label}`).max(max, `${label}最多 ${max} 字`);
-const qty = z.number({ invalid_type_error: '請輸入數量' }).positive('數量需大於 0').max(1_000_000);
+const qty = z.number({ error: '請輸入數量' }).positive('數量需大於 0').max(1_000_000);
 
 export const onboardingTemplatesSchema = z.object({
   spaces: z.array(name('空間名稱', 20)).min(1, '至少選一個空間').max(30),
@@ -77,7 +77,7 @@ export const updateItemSchema = z.object({
 export const createTransactionSchema = z.object({
   id: uuid.optional(),
   type: z.enum(['In', 'Use', 'Discard', 'Adjust']),
-  quantity: z.number({ invalid_type_error: '請輸入數量' }).refine((n) => n !== 0, '數量不可為 0'),
+  quantity: z.number({ error: '請輸入數量' }).refine((n) => n !== 0, '數量不可為 0'),
   unit: z.string().min(1),
   batchId: uuid.optional(),
   locationId: uuid.nullable().optional(),
