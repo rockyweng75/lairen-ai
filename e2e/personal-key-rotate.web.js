@@ -3,6 +3,7 @@
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行
 //   RELAY_DATA=<中繼資料夾> node e2e/personal-key-rotate.web.js <截圖資料夾>
 const { chromium } = require('playwright');
+const { addEntry } = require('./lib/entry');
 const fs = require('fs');
 const path = require('path');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
@@ -19,11 +20,7 @@ async function personal(P) {
 }
 async function addPersonal(P, amount, note) {
   await P.goto('http://localhost:8081/ledger');
-  await P.getByTestId('entry-add').click();
-  await P.getByTestId('entry-amount').fill(amount);
-  await P.getByTestId('entry-note').fill(note);
-  await P.getByTestId('entry-personal').click();
-  await P.getByTestId('entry-save').click();
+  await addEntry(P, { amount, note, personal: true });
   await P.getByText(/已記一筆/).waitFor();
 }
 async function swipe(P, testID) {

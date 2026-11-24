@@ -21,6 +21,7 @@ import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
 import { useToday } from '../../data/today';
+import { shoppingSuggestions } from '../../data/quick';
 
 /** 採購清單：勾選放進購物車 → 完成採購（只需確認數量，總額可留空）→ 一次入庫、劃清單、記帳，可整筆復原 */
 export default function Shopping() {
@@ -56,6 +57,8 @@ export default function Shopping() {
   // 完成採購面板的品項：購物車，或從預約採購「買好了」帶進來的清單
   const [checkout, setCheckout] = useState<ShoppingView[]>([]);
   const term = draft.trim();
+  // 建議（#62，只在本機計算）：快用完（低於安全存量）＋常買（近 60 天 ≥ 2 次），點了就加入
+  const quickPicks = useMemo(() => shoppingSuggestions(sync, today), [sync, today]);
   const suggestions = term ? items.filter((i) => normalizeItemName(i.name).includes(normalizeItemName(term)) && !rows.some((r) => r.itemId === i.id)).slice(0, 4) : [];
 
   const add = (itemId: string | null, name: string, unit = '個') => {
@@ -63,8 +66,9 @@ export default function Shopping() {
       toast.show({ aboveNav: true, message: `「${name}」已在清單上` });
       return setDraft('');
     }
-    mutate(mutations.addShopping({ itemId, name, quantity: 1, unit }));
-    toast.show({ aboveNav: true, message: `已加入「${name}」` });
+    const m = mutations.addShopping({ itemId, name, quantity: 1, unit });
+    mutate(m);
+    toast.show({ aboveNav: true, message: `已加入「${name}」`, onUndo: async () => mutate(mutations.deleteShopping(m.ids!.id)) });
     setDraft('');
   };
 
@@ -186,6 +190,13 @@ export default function Shopping() {
           </>
         ) : (
         <>
+        {quickPicks.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }} testID="shop-picks">
+            {quickPicks.map((p) => (
+              <Chip key={p.item.id} icon={p.kind === 'low' ? 'lowStock' : 'repeat'} label={p.label} onPress={() => add(p.item.id, p.item.name, p.item.baseUnit)} testID={`shop-pick-${p.item.name}`} />
+            ))}
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
             <FormField key={`shop-input-${focusTick}`} autoFocus={focusTick > 0} label="" value={draft} onChangeText={setDraft} placeholder="新增採購項目，例：雞蛋" onSubmitEditing={addTyped} testID="shop-input" />

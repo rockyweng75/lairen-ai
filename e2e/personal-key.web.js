@@ -3,6 +3,7 @@
 //   PORT=8787 DATA_DIR=/tmp/relay-data RELAY_SECRET=test-secret npm run dev -w relay
 // 再 `RELAY_DATA=/tmp/relay-data node e2e/personal-key.web.js`（會自己在 8081 提供 app/dist）
 const { chromium } = require('playwright');
+const { addEntry } = require('./lib/entry');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -46,11 +47,7 @@ async function personalExpense(P) {
   await A.getByTestId('items-next').click();
   await A.getByTestId('home-scan').waitFor();
   await A.goto('http://localhost:8081/ledger');
-  await A.getByTestId('entry-add').click();
-  await A.getByTestId('entry-amount').fill('150');
-  await A.getByTestId('entry-note').fill('咖啡');
-  await A.getByTestId('entry-personal').click();
-  await A.getByTestId('entry-save').click();
+  await addEntry(A, { amount: 150, note: '咖啡', personal: true });
   await A.getByText(/已記一筆/).waitFor();
 
   // A 設定中繼、取得兩種邀請碼
