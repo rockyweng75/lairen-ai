@@ -598,3 +598,12 @@
 - 需實機：生物辨識（加強等級開 App、切換、更換指紋後的失效畫面）、FLAG_SECURE、背景自動上鎖、離線語音喚醒、`network_security_config`
 - 審查修正（擁有者決定，PR #78）：`extra.allowLanCleartext` 預設 **true**（自架 NAS／家中中繼可用 `http://192.168.x.x`；App 內 `checkUrlPolicy` 強制 http 只限私有網段並在連線前提示，公網一律 HTTPS）；沒有 `exp` 的舊邀請碼 1.0 前接受（`TODO(1.0)` 起拒收）；`android.blockedPermissions` 移除 `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`，保留 `READ_EXTERNAL_STORAGE`（maxSdkVersion 32）；新增 `permissions.test.ts`
 - 驗證：shared 370、app 278、relay 13；tsc、web 建置；e2e security57、storage-secrets 通過
+## 相片：保固書、發票、收據可從相簿選取，移除不必要的相片權限（#79）
+
+- 「從相簿選擇」（共用 `pickPhoto('library')`）：設備頁保固憑證、ItemSheet 新增設備的保固憑證（`PhotoLibraryLink`）、車輛保單照片；新增 `features/ReceiptPhoto.tsx`（縮圖＋拍照＋從相簿選擇）用在補登保養與一般車輛紀錄（加油／充電除外），收據照片雜湊寫進 `vehicleRecord.photo`（mutations `addRecord`／`updateRecord`／`logService`）
+- 採購補登：「有收據嗎？」拍收據／從相簿選擇 → 交給助手的分層辨識（手機文字辨識 → 線上模型）→「開啟採購單確認」帶回補登頁逐項確認
+- 掃發票：「從相簿選擇」→ `readInvoiceFromImage`（`scanFromURLAsync` 讀左右 QR）→ 既有 `parseInvoiceLeft` 發票確認；只有商品條碼照掃描處理；讀不到（或只有右側）提示並提供「改用收據辨識」
+- 權限：`photoPermission.ts` `photoPermissionNeeded`——Android 13（API 33）以上不請求任何相片權限，首次設定「相片」開關只記錄偏好；12 以下請求 `READ_EXTERNAL_STORAGE`；`android.blockedPermissions` 移除 `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`（PR #78）
+- 測試：`photoLibrary.test.ts`（權限依 Android 版本分流、模擬 `scanFromURLAsync` 從圖片讀發票 QR、車輛收據照片）、`permissions.test.ts`；e2e `e2e/photo-library.web.js`（setInputFiles；假 BarcodeDetector）
+- 需實機：Android 13+ 與 12 以下各一台從相簿選照片、確認沒有跳出相片權限視窗；相簿裡的電子發票照片讀 QR（ML Kit）
+- 驗證：shared 370、app 292、relay 13；tsc、web 建置；e2e photo-library、security57、storage-secrets、invoice-match、local、vehicle 通過

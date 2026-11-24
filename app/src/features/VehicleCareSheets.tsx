@@ -14,7 +14,8 @@ import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { allBookings, serviceItemsOf, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRow } from '../data/vehicle';
 import { useTheme } from '../theme';
-import { PhotoSlot } from './ItemSheet';
+import { PhotoLibraryLink, PhotoSlot } from './ItemSheet';
+import { ReceiptPhotoField } from './ReceiptPhoto';
 
 type Done = (msg: string, undo?: Mutation) => void;
 
@@ -82,8 +83,10 @@ export function LogServiceSheet({ visible, vehicle, onClose, onDone }: { visible
   const [odo, setOdo] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string>();
+  const [receipt, setReceipt] = useState<{ hash: string; uri: string } | null>(null);
   useEffect(() => {
     if (!visible || !vehicle) return;
+    setReceipt(null);
     setDay('today');
     setPicked('');
     setOdo('');
@@ -97,7 +100,7 @@ export function LogServiceSheet({ visible, vehicle, onClose, onDone }: { visible
   const save = () => {
     if (!isIsoDate(date)) return setError('請選擇日期');
     const before = items.filter((i) => sel.has(i.id)).map((i) => ({ id: i.id, lastKm: i.lastKm, lastDate: i.lastDate }));
-    const m = mutations.logService(sync, vehicle, { date, itemIds: [...sel], odometer: num(odo), amount: num(amount), note: '' }, me?.id ?? null, today);
+    const m = mutations.logService(sync, vehicle, { date, itemIds: [...sel], odometer: num(odo), amount: num(amount), note: '', photo: receipt?.hash ?? null }, me?.id ?? null, today);
     if (typeof m === 'string') return setError(m);
     mutate(m);
     const odoBefore = num(odo) != null && num(odo)! > vehicle.odometer ? { vehicleId: vehicle.id, odometer: vehicle.odometer, odometerAt: vehicle.odometerAt } : null;
@@ -124,6 +127,14 @@ export function LogServiceSheet({ visible, vehicle, onClose, onDone }: { visible
         <View style={{ flex: 1 }}><FormField label="金額（選填）" value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="NT$，可之後補" testID="logsvc-amount" /></View>
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>沒填里程用目前里程起算；沒填金額不記帳，之後在紀錄補上。</Text>
+      <ReceiptPhotoField label="保養收據" uri={receipt?.uri} testID="logsvc-receipt" onPicked={async (uri) => {
+        try {
+          const ph = await savePhoto(uri);
+          setReceipt({ hash: ph.hash, uri });
+        } catch {
+          setError('照片儲存失敗，請再試一次');
+        }
+      }} />
       {error ? <Notice text={error} /> : null}
     </BottomSheet>
   );
@@ -149,6 +160,14 @@ export function PolicySheet({ visible, vehicle, editing, renewFrom, onClose, onD
   }, [visible, editing, renewFrom]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!vehicle) return null;
   const set = (p: Partial<typeof f>) => { setF((x) => ({ ...x, ...p })); setError(undefined); };
+  // 拍照或從相簿選擇（#79）
+  const addPhoto = async (source: 'camera' | 'library') => {
+    const p = await pickPhoto(source);
+    if (!p) return;
+    const ph = await savePhoto(p.uri);
+    setPhotoUri(p.uri);
+    set({ photo: ph.hash });
+  };
   const save = () => {
     const fields = { kind: f.kind, insurer: f.insurer, policyNo: f.policyNo, coverage: f.coverage, startDate: f.startDate, endDate: f.endDate, premium: num(f.premium), agentName: f.agentName, agentPhone: f.agentPhone, remindDays: f.remindDays, photo: f.photo };
     const m = renewFrom ? mutations.renewPolicy(sync, renewFrom, vehicle, fields, me?.id ?? null) : mutations.savePolicy(sync, editing, vehicle, fields, me?.id ?? null);
@@ -179,13 +198,8 @@ export function PolicySheet({ visible, vehicle, editing, renewFrom, onClose, onD
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
         {[60, 30, 14, 7, 1].map((d) => <Chip key={d} label={`${d} 天前`} selected={f.remindDays.includes(d)} onPress={() => toggleDay(d)} testID={`policy-remind-${d}`} />)}
       </View>
-      <PhotoSlot label="保單照片" uri={photoUri} onPick={async () => {
-        const p = await pickPhoto('camera');
-        if (!p) return;
-        const ph = await savePhoto(p.uri);
-        setPhotoUri(p.uri);
-        set({ photo: ph.hash });
-      }} testID="policy-photo" />
+      <PhotoSlot label="保單照片" uri={photoUri} onPick={() => void addPhoto('camera')} testID="policy-photo" />
+      <PhotoLibraryLink label="保單照片" onPress={() => void addPhoto('library')} testID="policy-photo-library" />
     </BottomSheet>
   );
 }

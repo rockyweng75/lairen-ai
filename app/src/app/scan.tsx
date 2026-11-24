@@ -13,7 +13,9 @@ import { itemViews, type ItemView } from '../data/inventory';
 import { shoppingViews } from '../data/ledger';
 import { mutations } from '../data/mutations';
 import { persist } from '../data/persist';
-import { takeScanCodes } from '../data/handoff';
+import { setSharedIn, takeScanCodes } from '../data/handoff';
+import { readInvoiceFromImage } from '../data/invoiceFromImage';
+import { pickPhoto } from '../data/pickPhoto';
 import {
   addAllNew, applyAllSuggestions, applySuggestion, asLedgerOnly, asNewItem, draftLine, lineStatus, matchableItems, matchSummary, recentItemIds, restLedgerOnly, spaceLocationId, type InvoiceLineDraft,
 } from '../data/invoiceMatch';
@@ -49,6 +51,9 @@ export default function Scan() {
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
   const memberName = (id: string | null) => (id ? members.get(id) ?? '家人' : '家人');
   const [notice, setNotice] = useState<{ text: string; tone: 'danger' | 'info' } | null>(null);
+  // 從相簿選的圖讀不到發票 QR：保留照片，讓使用者改用收據辨識（#79）
+  const [noQrPhoto, setNoQrPhoto] = useState<{ uri: string; mimeType: string } | null>(null);
+  const [reading, setReading] = useState(false);
   const [continuous, setContinuous] = useState(false);
   // 條碼
   const [bound, setBound] = useState<{ code: string; item: ItemView; unit: string } | null>(null);
@@ -119,6 +124,31 @@ export default function Scan() {
       return;
     }
     setNotice({ text: '無法辨識這個代碼', tone: 'danger' });
+  };
+
+  /** 從相簿選圖讀電子發票 QR（#79）：讀到就走同一個發票確認；讀不到提示改用收據辨識 */
+  const fromLibrary = async () => {
+    setNotice(null);
+    setNoQrPhoto(null);
+    const p = await pickPhoto('library');
+    if (!p) return;
+    setReading(true);
+    try {
+      const r = await readInvoiceFromImage(p.uri);
+      if (r.kind === 'invoice') return void (await openInvoice(r.left, r.rights));
+      if (r.kind === 'barcode') return void (await onScan(r.code));
+      setNoQrPhoto({ uri: p.uri, mimeType: p.mimeType ?? 'image/jpeg' });
+      setNotice({ text: r.rightOnly ? '只讀到發票右側的 QR Code，請選有左側 QR Code 的照片，或改用收據辨識。' : '這張照片讀不到電子發票的 QR Code。可以改用收據辨識，讀出的品項會讓你確認後才記錄。', tone: 'info' });
+    } finally {
+      setReading(false);
+    }
+  };
+  const toReceipt = () => {
+    if (!noQrPhoto) return;
+    setSharedIn({ image: noQrPhoto });
+    setNoQrPhoto(null);
+    setNotice(null);
+    router.push('/assistant');
   };
 
   const doBound = () => {
@@ -236,9 +266,12 @@ export default function Scan() {
               <Switch value={continuous} onValueChange={setContinuous} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="連續掃描" testID="scan-continuous" />
             </View>
             <Text style={[t.type.caption, { color: t.c.muted }]}>可以掃商品條碼，或電子發票左側的 QR Code。</Text>
+            <Button label="從相簿選擇" icon="photo" variant="outline" size="md" block loading={reading} onPress={() => void fromLibrary()} testID="scan-library" />
+            <Text style={[t.type.caption, { color: t.c.muted }]}>已經拍好的電子發票照片，可以直接從相簿讀 QR Code。</Text>
           </>
         ) : null}
         {notice ? <Notice tone={notice.tone} text={notice.text} testID="scan-notice" /> : null}
+        {noQrPhoto && !invoice ? <Button label="改用收據辨識" icon="receipt" variant="outline" size="md" block onPress={toReceipt} testID="scan-library-receipt" /> : null}
 
         {invoice ? (
           <>
