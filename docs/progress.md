@@ -596,3 +596,5 @@
 - 新增原生套件：`expo-local-authentication`、`expo-screen-capture`（來源與權限見 docs/security.md §8.10）
 - 測試：shared `security.test.ts`（redact、私有網段、網址政策、主機白名單、邀請期限、生活資訊端點白名單）；app `dekStore.test.ts`（切換、中斷續做、金鑰失效）、`security57.test.ts`（App 鎖判斷、錯誤紀錄與 console 遮罩、主機白名單）、`networkSecurity.test.ts`、`secrets.test.ts`（加強往返）、`voice.test.ts`（離線喚醒）；e2e `e2e/security57.web.js`（BYOK 改網址需重新輸入、只顯示末 4 碼、錯誤紀錄預覽不含金鑰）
 - 需實機：生物辨識（加強等級開 App、切換、更換指紋後的失效畫面）、FLAG_SECURE、背景自動上鎖、離線語音喚醒、`network_security_config`
+- 審查修正（擁有者決定，PR #78）：`extra.allowLanCleartext` 預設 **true**（自架 NAS／家中中繼可用 `http://192.168.x.x`；App 內 `checkUrlPolicy` 強制 http 只限私有網段並在連線前提示，公網一律 HTTPS）；沒有 `exp` 的舊邀請碼 1.0 前接受（`TODO(1.0)` 起拒收）；`android.blockedPermissions` 移除 `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`，保留 `READ_EXTERNAL_STORAGE`（maxSdkVersion 32）；新增 `permissions.test.ts`
+- 驗證：shared 370、app 278、relay 13；tsc、web 建置；e2e security57、storage-secrets 通過
