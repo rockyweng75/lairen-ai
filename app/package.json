@@ -49,7 +49,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo run:android",
+    "android": "expo start --android",
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
