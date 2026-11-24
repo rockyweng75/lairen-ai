@@ -29,3 +29,4 @@ export * from './period';
 export * from './vehicleCare';
 export * from './life';
 export * from './brand';
+export * from './security';

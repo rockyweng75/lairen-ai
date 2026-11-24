@@ -581,3 +581,18 @@
 - 今天頁依設定的順序與開關顯示卡片；新增「常用車班」卡（預設關）；右上「自訂」
 - `CardsSheet`：開關、上移下移、提醒分組、恢復預設；設定頁「今天頁顯示」
 - 驗證：shared 314、app 222 項測試通過；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+## 安全：App 鎖、畫面保護、自備金鑰防護、記錄遮罩、網路與邀請碼（#57，需統籌確認）
+
+- 方案先在 issue #57 留言，詳細設計見 docs/security.md §8
+- `@home/shared` security：`redact`、`maskSecret`、`isPrivateHost`、`checkUrlPolicy`、`hostOf`／`canSendKey`／`KEY_HOSTS`、`inviteFreshness`／`INVITE_QR_TTL_MS`／`countdownText`；`InvitePayload` 加 `exp`、`nonce`
+- 「加強」等級：`app/src/data/dekStore.ts`（DEK 標準 `vault.dek` ↔ 加強 `vault.dek.auth`，寫入後讀回、`pendingLevel` 中斷可續、金鑰失效丟 `DekLostError` 不重建）；`secrets.setSecurityLevel` 支援往返、`setAppLock`、`resetAfterDekLost`
+- App 鎖：`appLock.ts`（判斷純函式＋LocalAuthentication）、`features/AppLock.tsx`（`AppLockProvider` 包在 SessionProvider 外：先取 DEK、開 App 鎖定畫面、金鑰失效畫面；`useSensitiveScreen`、`useSecureScreen`、`SensitiveGate`）；設定在「安全性」
+- FLAG_SECURE：邀請碼／配對碼、備份碼、線上模型設定、生活資訊金鑰、個人帳
+- 自備金鑰：`boundHost` 主機白名單、換網址要重新輸入、只顯示末 4 碼、「顯示」先驗證、「刪除金鑰」、失敗訊息遮蔽；`http://` 只限私有網段並提示
+- 網路：同步中繼網址同一套政策；`plugins/withNetworkSecurity.js`（預設禁止明文、只信任系統 CA、`extra.allowLanCleartext` 才放行）；relay/README.md 補「自架 TLS」
+- 記錄：`errorLog.ts`（`installLogGuards`：正式版移除 log／info／debug、warn／error 遮蔽後輸出；全域錯誤擷取；記憶體 50 筆；「安全性 → 錯誤紀錄」預覽）；推播內容遮蔽
+- 邀請：15 分鐘、一次性、倒數、自動換新；配對碼倒數
+- 語音喚醒只用離線辨識（`requireOffline`、`isOnDeviceAvailable`），沒有就停用並說明；開啟前 ConfirmDialog；麥克風鍵沒有離線辨識時提示會送到語音服務
+- 新增原生套件：`expo-local-authentication`、`expo-screen-capture`（來源與權限見 docs/security.md §8.10）
+- 測試：shared `security.test.ts`（redact、私有網段、網址政策、主機白名單、邀請期限、生活資訊端點白名單）；app `dekStore.test.ts`（切換、中斷續做、金鑰失效）、`security57.test.ts`（App 鎖判斷、錯誤紀錄與 console 遮罩、主機白名單）、`networkSecurity.test.ts`、`secrets.test.ts`（加強往返）、`voice.test.ts`（離線喚醒）；e2e `e2e/security57.web.js`（BYOK 改網址需重新輸入、只顯示末 4 碼、錯誤紀錄預覽不含金鑰）
+- 需實機：生物辨識（加強等級開 App、切換、更換指紋後的失效畫面）、FLAG_SECURE、背景自動上鎖、離線語音喚醒、`network_security_config`

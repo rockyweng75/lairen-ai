@@ -23,15 +23,15 @@
 
 | # | 威脅 | 目前防護 | 已知限制／後續 |
 |---|---|---|---|
-| T1 | **手機遺失或被借用** | 本機資料目前未加密；Android 螢幕鎖 | #56：機密進 Keystore、資料以 DEK 加密；#57：App 鎖（生物辨識）、畫面保護 |
+| T1 | **手機遺失或被借用** | #56：機密進 Keystore、資料以 DEK 加密；#57：選用 App 鎖（生物辨識／PIN、背景逾時上鎖）、「加強」等級 DEK 綁生物辨識、敏感畫面 FLAG_SECURE | 解鎖狀態被拿走仍可操作；root 手機可讀記憶體 |
 | T2 | **備份外流**（Google 雲端備份、`adb backup`、電腦備份） | 無（`app.json` 未關閉備份） | #56：關閉 Android 備份／排除資料庫與 SecureStore，改用「加密匯出家庭金鑰」 |
-| T3 | **同 Wi-Fi 竊聽** | 同步內容全部以家庭金鑰 AES-256-GCM 加密；中繼只看到密文 | 中繼若用 `http://`，同步權杖會以明文傳輸 → 建議走 Tailscale 或 HTTPS（#57 會在 App 提示）；邀請 QR 含金鑰，只在面對面時出示 |
+| T3 | **同 Wi-Fi 竊聽** | 同步內容全部以家庭金鑰 AES-256-GCM 加密；中繼只看到密文；#57：`http://` 只接受私有網段並提示、Android 預設禁止明文（§8.6） | 用 `http://` 區網中繼時同步權杖仍是明文 → 建議 Tailscale 或自架 TLS（relay/README.md）；邀請 QR 含金鑰，只在面對面時出示 |
 | T4 | **惡意家庭成員或被移除的裝置** | 移除成員或裝置時換家庭金鑰、同步權杖、個人帳金鑰（#45、#52）；被移除裝置之後的紀錄不收 | 已在對方裝置上的資料收不回；紀錄沒有簽章，輪換前可預先登記假裝置（docs/sync-design.md §4.3）→ #59 硬體證明與裝置簽章 |
 | T5 | **中繼主機被入侵** | 中繼只存密文與權杖雜湊（SHA-256），不理解內容；換權杖 compare-and-swap；**基本限流**（每 IP 每分鐘請求上限、權杖錯誤上限，#58） | 入侵者可刪除或拒絕服務（家人裝置仍有完整資料，可換新中繼）；可看到流量與檔案大小等中繼資料 |
-| T6 | **惡意 App 網址**（邀請連結、分享進來的網址、線上模型網址） | 邀請碼有固定前綴與格式檢查；線上模型送出前範圍見 data-model §8；自備金鑰只送到使用者填的網址 | #57：網址白名單／警示、邀請碼過期 |
+| T6 | **惡意 App 網址**（邀請連結、分享進來的網址、線上模型網址） | 邀請碼有固定前綴與格式檢查、15 分鐘期限與一次性（#57）；自備金鑰綁定服務主機，網址一改就要重新輸入（#57） | 舊版 App 產生的邀請沒有期限（先接受） |
 | T7 | **相依套件被植入** | `package-lock.json` 必提交、CI 用 `npm ci`；`npm audit --audit-level=high` 失敗就擋；Dependabot 每週更新；CodeQL 掃描（#58） | 稽核只抓已知漏洞；新增原生套件需在 PR 說明來源與權限（見 §3） |
 | T8 | **開發者帳號外洩**（GitHub、Google Play、Google Cloud） | 兩步驟驗證、最小權限權杖、到期與定期更換（§4）；secret scanning＋push protection；提交前檢查（`scripts/check-secrets.js`） | 需擁有者在帳號與 repo 設定開啟（見 §4） |
-| T9 | **機密寫進紀錄或錯誤訊息** | 規則：家庭金鑰、同步權杖、個人帳金鑰、自備金鑰只存在裝置，不寫進變更紀錄、不傳給中繼明文（CLAUDE.md）；**不外洩測試**（§5） | 錯誤回報功能（#55）上線時要加進不外洩測試 |
+| T9 | **機密寫進紀錄或錯誤訊息** | 規則：家庭金鑰、同步權杖、個人帳金鑰、自備金鑰只存在裝置，不寫進變更紀錄、不傳給中繼明文（CLAUDE.md）；**不外洩測試**（§5）；#57：統一 `redact()` 套用 console、錯誤紀錄、推播 | 錯誤回報（#55）沿用 `errorReportPreview()` |
 
 ## 3. Repo 與相依套件
 
@@ -80,8 +80,8 @@
 
 ## 6. 已知限制（彙整）
 
-- 本機資料與機密目前是明文（手機 SQLite、網頁 localStorage）→ #56
-- 沒有 App 鎖與畫面保護 → #57
+- App 鎖只擋畫面；解鎖後被拿走仍可操作。「加強」等級在生物辨識變更後金鑰失效，只能重設再用備份碼或邀請重新加入（§8.1）
+- 舊版 App 產生的邀請碼沒有期限（§8.7）；Android 無法在 OS 層只放行私有網段（§8.6）
 - 紀錄沒有簽章；被移除者在輪換前可預先登記假裝置 → #59
 - 中繼限流只在記憶體、以 IP 計算（同一個 Wi-Fi 的家人共用額度；放在反向代理後要設 `TRUST_PROXY=1`）
 - 網頁版的安全性受瀏覽器與擴充功能影響，建議只在自己的電腦使用
@@ -141,7 +141,7 @@
 ### 7.4 安全等級（#59 預留）
 - `basic` 基本：資料不加密、機密仍加密；只限手機，且同步方式是自架中繼或未設定（Google 雲端硬碟不能選）
 - `standard` 標準（預設）
-- `enhanced` 加強、`highest` 最高：介面列出但「之後開放」（#57 生物辨識、#59 硬體身分金鑰）；`requireAuthentication` 目前關閉
+- `enhanced` 加強（#57，§8.1）：DEK 綁生物辨識；`highest` 最高：介面列出但「之後開放」（#59 硬體身分金鑰）
 - 切換：先改寫入模式，再就地轉換既有資料，可中斷；畫面用 ConfirmDialog 列出代價
 
 ### 7.5 備份排除
@@ -169,3 +169,67 @@
 - 遷移前已被 Android 備份帶走的舊明文無法收回（需使用者到 Google 帳戶刪除舊備份）
 - 快照每次寫入都整份加密：資料量大時（數 MB）約零點幾秒，需實機確認效能；網頁 localStorage 加密後體積約增加三分之一，照片多時可能接近瀏覽器容量上限
 - 備份碼加通關密語＝家庭金鑰與同步權杖；通關密語太弱仍可被離線猜測
+
+
+## 8. App 鎖、畫面保護、自備金鑰防護、記錄遮罩、網路與邀請碼（#57，需統籌確認）
+
+設計方案與討論：issue #57 留言。設定都在「家庭與設定 → 安全性」（與 #59 共用）。
+
+### 8.1 「加強」等級：DEK 綁生物辨識
+- 只限手機（網頁版只能「標準」）、手機要有設定生物辨識
+- DEK 位元組不變，只換保存方式（`app/src/data/dekStore.ts`）：標準 `vault.dek`（SecureStore，不需驗證）；加強 `vault.dek.auth`（SecureStore `requireAuthentication: true`，Keystore 金鑰要通過生物辨識才能用，新增或刪除指紋／臉部時失效）
+- 切換（兩個方向一樣，可中斷重試）：`meta.pendingLevel`＝目標 → 讀出 DEK → 寫到目標位置 → 讀回比對（加強會跳一次生物辨識）→ `meta.level`＝目標、清掉 `pendingLevel` → 最後才刪舊位置。開 App 時若有 `pendingLevel` 先完成；加強等級若還留著不需驗證的副本會補刪
+- 往加強：先把資料轉成加密（基本 → 加強），再綁生物辨識；離開加強：先把 DEK 搬回標準，再改資料模式
+- 金鑰失效：`meta.hasDek` 且加強位置讀到 null → `DekLostError`，**不默默重建**；畫面說明並提供「重設加密金鑰」（回到標準、新 DEK，舊資料當作沒有，之後用備份碼或邀請重新加入）
+- 加強等級強制 App 鎖「開 App 時」。DEK 取出後留在記憶體直到 App 結束；逾時重新上鎖用 LocalAuthentication，不重讀 DEK（避免背景同步時跳出生物辨識）
+
+### 8.2 App 鎖（`app/src/data/appLock.ts`、`app/src/features/AppLock.tsx`）
+- `expo-local-authentication`（指紋／臉部／裝置 PIN）；設定存在 `vault.meta.appLock`（SecureStore，不同步、不寫變更紀錄）
+- 模式：開 App 時（整個 App 顯示鎖定畫面）／只在敏感畫面（個人帳、備份碼、邀請碼與配對碼、自備金鑰的「顯示」）
+- 背景超過 1／5／15 分鐘（預設 5）回前景重新上鎖；開啟或修改設定前先驗證一次
+- 沒有生物辨識硬體或螢幕鎖的手機、網頁版不能開；不開時維持現狀
+
+### 8.3 畫面保護（FLAG_SECURE）
+- `expo-screen-capture` 的 `preventScreenCaptureAsync`，**只在敏感畫面開啟、離開就關**（巢狀計數）：邀請碼／配對碼面板、加密匯出家庭金鑰面板、線上模型設定、生活資訊金鑰表單、家計簿「我的個人帳」
+- 同時讓最近使用的 App 畫面不顯示內容（Android）
+
+### 8.4 自備金鑰主機白名單
+- 每把金鑰存 `boundHost`（協定＋主機＋埠，小寫）。內建服務是固定主機（`KEY_HOSTS`：Gemini、Claude、OpenAI、TDX、氣象署、Open-Meteo 商用）；相容服務是使用者填的網址
+- 送出前 `canSendKey(boundHost, url)`：協定、主機、埠完全相同才送（不接受子網域、不同埠、http/https 互換）；不符就不發請求
+- 設定畫面換服務或網址 → 金鑰清空、要重新輸入；已存的金鑰只顯示末 4 碼（`maskSecret`），「顯示」要先驗證（App 鎖或裝置驗證；網頁版直接顯示），可「刪除金鑰」
+- 生活資訊金鑰的端點寫死在程式裡，單元測試確認都在白名單
+- 測試連線的失敗訊息經過 `redact()`；金鑰不進變更紀錄、不同步、不放邀請碼（沿用 #56）
+
+### 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）
+- IPv4 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`127.0.0.0/8`；IPv6 `::1`；`localhost`
+- 不算私有：主機名稱（`nas.local` 等，DNS 可被改到公網）、`169.254.0.0/16`、`100.64.0.0/10`（CGNAT／Tailscale）、`fe80::`
+- `checkUrlPolicy(url, 'key' | 'sync')`：HTTPS 一律可以；`http://` 只限私有網段並回傳警告（金鑰會明文傳送／同一個 Wi-Fi 上的人可能看到同步權杖）；其他協定、網址含帳密都拒絕。用在線上模型設定與送出、同步中繼設定
+
+### 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
+- `base-config cleartextTrafficPermitted="false"`、只信任系統 CA；例外只有 `localhost`、`127.0.0.1`、`10.0.2.2`
+- Android 的設定只能列網域或單一 IP，不能寫網段，也不能在執行時開關。要用 `http://` 區網中繼或 LM Studio：app.json `extra.allowLanCleartext: true` 重新打包，OS 層放行明文、App 內仍只接受私有網段並提示。**預設不放行**（需統籌決定）
+- 自架 TLS 做法：relay/README.md「自架 TLS」（Tailscale serve、Caddy、NAS 反向代理）
+
+### 8.7 邀請碼與配對碼
+- 家人邀請 QR（`InvitePayload`）加 `exp`（產生後 15 分鐘，`INVITE_QR_TTL_MS`）與 `nonce`；打開「邀請家人」時產生，畫面倒數，逾時或被用過自動換新
+- 加入時：過期（含 exp 比現在晚超過 16 分鐘的竄改）拒絕；拉到家庭資料後若已有成員帶同一個 `inviteNonce` 拒絕（一次性）；新成員資料寫 `inviteNonce`（只有 nonce，不含金鑰）
+- 配對碼（加入我的另一台裝置）維持 10 分鐘、用過即刪；QR 也帶 `exp`，畫面倒數，過期後不再顯示
+- 舊版 App 產生的邀請沒有 `exp`：先接受（避免家人沒更新就加不進來），需統籌決定是否改成拒收
+- 限制：邀請 QR 本身含家庭金鑰，期限只擋住「事後才拿到截圖或文字的人」；兩人同時用同一組加入（還沒同步到對方）都會成功；真正的防線仍是面對面出示＋移除成員時換金鑰（#52）
+
+### 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
+- `redact()` 遮成 `[已遮蔽:種類]`：`sk-…`、`Bearer`、`AIza…`、JWT、GitHub／Slack 權杖、PEM 私鑰、`homeinv1:`／`homeinvbak1:`、網址或 JSON 的 `token=`／`key=`／`apikey=`／`secret=`／`password=`、40 字以上的 base64url／hex 長字串、電子發票號碼、Email、台灣手機與市話、金額（`NT$`、`$`、`元`）；可用 `keep` 保留特定種類
+- `installLogGuards()`（開 App 時）：正式版 `console.log`／`info`／`debug` 不輸出；`warn`／`error` 遮蔽後才輸出並記錄；全域錯誤（手機 `ErrorUtils`、網頁 `error`／`unhandledrejection`）也記錄
+- 錯誤紀錄只在記憶體、最多 50 筆，「安全性 → 錯誤紀錄」可預覽與清除；#55 回報問題沿用 `errorReportPreview()`
+- 推播（本機通知）標題與內容先 `redact()`（會出現在鎖定畫面）
+
+### 8.9 語音喚醒（依 #57 補充）
+- 原生模組 `isOnDeviceAvailable()`、`requireOffline`：喚醒聆聽一律 `createOnDeviceSpeechRecognizer`，沒有離線辨識就回報 `offline` 錯誤，不退回一般辨識；設定頁停用開關並說明
+- 麥克風鍵（單句）沒有離線辨識時用一般辨識，輸入列提示「這句話會送到手機的語音服務辨識」
+- 開啟喚醒前 ConfirmDialog 說明：App 開著時麥克風持續聆聽、聲音只在手機上辨識、不送出也不存檔
+
+### 8.10 新增的原生套件
+| 套件 | 來源 | Android 權限 | 連網 | 機密 |
+|---|---|---|---|---|
+| `expo-local-authentication` ~58.0.3 | Expo 官方（npm `expo-local-authentication`） | `USE_BIOMETRIC`、`USE_FINGERPRINT` | 否 | 不讀寫機密，只回傳驗證成功與否 |
+| `expo-screen-capture` ~58.0.6 | Expo 官方（npm `expo-screen-capture`） | `DETECT_SCREEN_CAPTURE`（34+）；套件另外宣告 `READ_EXTERNAL_STORAGE`（≤32）、`READ_MEDIA_IMAGES`（33）給截圖偵測用，App 沒有使用，可之後用 `blockedPermissions` 移除 | 否 | 否 |

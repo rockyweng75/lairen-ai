@@ -51,8 +51,14 @@ async function noPlaintext(page, name, secrets) {
 async function onlineKey(page) {
   await page.goto('http://localhost:8081/assistant');
   await page.getByTestId('ai-engine').click();
-  await page.getByTestId('online-key').waitFor();
-  const v = await page.getByTestId('online-key').inputValue();
+  await page.getByTestId('online-settings').waitFor();
+  await page.waitForTimeout(300);
+  // #57：已存的金鑰只顯示末 4 碼，按「顯示」才看得到（網頁版不需驗證）
+  let v;
+  if (await page.getByTestId('online-key-saved').count()) {
+    await page.getByTestId('online-key-reveal').click();
+    v = (await page.getByTestId('online-key-masked').textContent()).trim();
+  } else v = await page.getByTestId('online-key').inputValue();
   await page.mouse.click(195, 40);
   return v;
 }

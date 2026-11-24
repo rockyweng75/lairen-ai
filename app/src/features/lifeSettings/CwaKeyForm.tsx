@@ -1,4 +1,5 @@
 import { fetchCwaAlerts, type LifeKeys } from '@home/shared';
+import { useSecureScreen } from '../AppLock';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Button, FormField, Notice, useToast } from '../../components';
@@ -7,6 +8,8 @@ import { useTheme } from '../../theme';
 
 /** 中央氣象署授權碼（天氣特報，選用）：測試連線成功才儲存；可清除（可復原） */
 export function CwaKeyForm({ keys }: { keys: LifeKeys }) {
+  // #57：自備金鑰畫面禁止截圖
+  useSecureScreen();
   const t = useTheme();
   const toast = useToast();
   const [value, setValue] = useState('');

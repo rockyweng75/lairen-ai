@@ -30,6 +30,7 @@
 **User**：Email、DisplayName、EInvoiceCarrier?（手機條碼，格式 `/` ＋ 7 碼 [0-9A-Z.+-]）、ShareCarrier（是否讓家庭成員出示；預設不分享，本人開啟才出示）
 - 手機條碼以 Code 39 在 App 端產生條碼供結帳掃描（`@home/shared` code39）；暫不串接財政部 API（個人無法申請），後續可走 QR／CSV 匯入
 **Membership**：HouseholdId、UserId、Role（Admin / Member）
+- 本機優先版的邀請（#57）：邀請 QR 15 分鐘有效（`exp`）、一次性（`nonce`；加入時寫在 Member.InviteNonce，同一個 nonce 已有成員就拒絕）；舊版沒有 exp 的先接受。配對碼 10 分鐘、用過即刪
 **DeviceClaim**（本機優先）：Member、DeviceId（＝id）、PublicKey、Proof（配對碼 HMAC）——同一成員的另一台裝置登記
 **PersonalKeyGrant**：Member、Recipient（裝置 id）、PublicKey、Sealed（只含密文）、Version?（移除裝置輪換後的版本；未設定＝1）——個人帳金鑰封裝給本人其他裝置；配對時只有通過配對碼驗證的裝置會收到（docs/sync-design.md §4.1），輪換時只有證明持有目前版本的本人裝置會收到（§4.2）
 **PersonalKeyProof**（id＝Member:DeviceId）：Member、DeviceId、PublicKey、Version、Proof（HMAC，不含金鑰）、Name?——裝置持有目前個人帳金鑰的證明

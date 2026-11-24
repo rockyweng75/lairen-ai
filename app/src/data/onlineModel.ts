@@ -1,16 +1,34 @@
-import { buildOnlineRequest, ONLINE_PROVIDERS, onlineErrorMessage, readOnlineResponse, validateOnlineConfig, type OnlineConfig, type OnlineImage, type OnlineRequest } from '@home/shared';
+import { buildOnlineRequest, canSendKey, checkUrlPolicy, hostOf, KEY_HOSTS, ONLINE_PROVIDERS, onlineErrorMessage, readOnlineResponse, redact, validateOnlineConfig, type OnlineConfig, type OnlineImage, type OnlineProvider, type OnlineRequest } from '@home/shared';
 import { readSecret, writeSecret } from './secrets';
 
 /** 線上模型設定：只存在這台裝置的加密區（金鑰不寫進變更紀錄、不同步給家人；網頁版預設只存本次工作階段） */
-export interface OnlineSettings extends OnlineConfig { enabled: boolean }
+export interface OnlineSettings extends OnlineConfig {
+  enabled: boolean;
+  /** #57 主機白名單：金鑰只送到這個主機（協定＋主機＋埠）；改服務網址就要重新輸入金鑰 */
+  boundHost?: string | null;
+}
 const KEY = 'ai.online';
 export const DEFAULT_ONLINE: OnlineSettings = { enabled: false, provider: 'gemini', apiKey: '', model: ONLINE_PROVIDERS.gemini.defaultModel, baseUrl: '' };
 
+/** 這組設定的金鑰應該送去的主機：內建服務是固定主機，相容服務是使用者填的網址 */
+export function keyHostFor(cfg: Pick<OnlineConfig, 'provider' | 'baseUrl'>): string | null {
+  const fixed: Partial<Record<OnlineProvider, string>> = { gemini: KEY_HOSTS.gemini, claude: KEY_HOSTS.claude, openai: KEY_HOSTS.openai };
+  return fixed[cfg.provider] ?? (cfg.baseUrl ? hostOf(cfg.baseUrl) : null);
+}
+
+/** 換了服務或網址：金鑰要重新輸入（不能帶著舊金鑰送到新的地方） */
+export function keyStillBound(prev: Pick<OnlineSettings, 'provider' | 'baseUrl'>, next: Pick<OnlineSettings, 'provider' | 'baseUrl'>): boolean {
+  return keyHostFor(prev) !== null && keyHostFor(prev) === keyHostFor(next);
+}
+
 export async function loadOnline(): Promise<OnlineSettings> {
-  return { ...DEFAULT_ONLINE, ...((await readSecret<OnlineSettings>(KEY).catch(() => null)) ?? {}) };
+  const s = { ...DEFAULT_ONLINE, ...((await readSecret<OnlineSettings>(KEY).catch(() => null)) ?? {}) };
+  // 舊資料還沒綁定主機：以目前的設定綁定（這是使用者當初自己填的）
+  if (s.boundHost === undefined) s.boundHost = s.apiKey ? keyHostFor(s) : null;
+  return s;
 }
 export async function saveOnline(s: OnlineSettings): Promise<void> {
-  await writeSecret(KEY, s);
+  await writeSecret(KEY, { ...s, boundHost: s.apiKey ? keyHostFor(s) : null });
 }
 /** 可以呼叫線上模型（已開啟且設定完整） */
 export const onlineReady = (s: OnlineSettings | null): s is OnlineSettings => !!s && s.enabled && !validateOnlineConfig(s);
@@ -18,21 +36,25 @@ export const onlineReady = (s: OnlineSettings | null): s is OnlineSettings => !!
 export class OnlineError extends Error {}
 
 /** 呼叫線上模型，回傳文字；逾時、錯誤都丟出 OnlineError（訊息可直接顯示） */
-export async function callOnline(cfg: OnlineConfig, req: OnlineRequest, timeoutMs = 25000, f: typeof fetch = fetch): Promise<string> {
+export async function callOnline(cfg: OnlineConfig & { boundHost?: string | null }, req: OnlineRequest, timeoutMs = 25000, f: typeof fetch = fetch): Promise<string> {
   const err = validateOnlineConfig(cfg);
   if (err) throw new OnlineError(err);
   const b = buildOnlineRequest(cfg, req);
+  // #57：只允許 HTTPS（http 只限家裡網路）；金鑰只送到綁定的主機
+  const policy = checkUrlPolicy(b.url, 'key');
+  if (!policy.ok) throw new OnlineError(policy.reason);
+  if (cfg.apiKey && !canSendKey(cfg.boundHost === undefined ? keyHostFor(cfg) : cfg.boundHost, b.url)) throw new OnlineError('金鑰只會送到當初設定的服務網址；改了網址請重新輸入金鑰');
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res: Response;
   try {
     res = await f(b.url, { method: 'POST', headers: b.headers, body: b.body, signal: ctl.signal });
   } catch (e) {
-    throw new OnlineError((e as Error).name === 'AbortError' ? `${ONLINE_PROVIDERS[cfg.provider].name} 回應逾時` : onlineErrorMessage(0, cfg.provider));
+    throw new OnlineError((e as Error).name === 'AbortError' ? `${ONLINE_PROVIDERS[cfg.provider].name} 回應逾時` : redact(onlineErrorMessage(0, cfg.provider)));
   } finally {
     clearTimeout(timer);
   }
-  if (!res.ok) throw new OnlineError(onlineErrorMessage(res.status, cfg.provider));
+  if (!res.ok) throw new OnlineError(redact(onlineErrorMessage(res.status, cfg.provider), { keep: ['amount'] }));
   const text = readOnlineResponse(cfg.provider, await res.json().catch(() => null));
   if (!text.trim()) throw new OnlineError(`${ONLINE_PROVIDERS[cfg.provider].name} 沒有回傳內容`);
   return text;

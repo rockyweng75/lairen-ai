@@ -5,7 +5,7 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
-import { APP_NAME, decryptBackup, encryptBackup, todayTaipei, type HouseholdBackup, type InvitePayload } from '@home/shared';
+import { APP_NAME, decryptBackup, encryptBackup, checkUrlPolicy, INVITE_QR_TTL_MS, inviteFreshness, todayTaipei, type HouseholdBackup, type InvitePayload } from '@home/shared';
 import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -60,8 +60,10 @@ interface Session {
   /** 連結 Google 雲端硬碟資料夾（先登入 Google）；folder 為 null 時建立新資料夾 */
   configureDrive: (folderId: string | null) => Promise<{ name: string }>;
   disableSync: () => Promise<void>;
-  /** 邀請碼（QR Code 內容）；尚未設定同步時為 null */
-  inviteCode: string | null;
+  /** 能不能出示邀請（已設定同步） */
+  canInvite: boolean;
+  /** 產生新的邀請碼（QR Code 內容，#57：15 分鐘有效、一次性）；尚未設定同步時為 null */
+  newInviteCode: () => { code: string; exp: string; nonce: string } | null;
   /** 「加入我的另一台裝置」的 QR Code 內容（附 10 分鐘有效的一次性配對碼）；尚未設定同步時為 null */
   deviceInviteCode: () => Promise<string | null>;
   /** 用邀請碼加入家庭 */
@@ -423,7 +425,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const sec = secretRef.current;
     if (!p?.householdId || !sec) throw new Error('尚未建立家庭');
     const clean = url.trim().replace(/\/+$/, '');
-    if (!/^https?:\/\/.+/.test(clean)) throw new Error('網址需以 http:// 或 https:// 開頭');
+    // #57：只允許 HTTPS；http:// 只限私有網段（畫面另外提示同步權杖會明文傳送）
+    const policy = checkUrlPolicy(clean, 'sync');
+    if (!policy.ok) throw new Error(policy.reason);
     const token = toBase64Url(random(24));
     await registerHousehold(clean, p.householdId, token, adminSecret?.trim() || undefined);
     await saveSecret(p.householdId, { ...sec, sync: { kind: 'relay', url: clean, token } });
@@ -450,6 +454,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const joinCore = useCallback(async (inv: InvitePayload, displayName: string, restore?: HouseholdBackup) => {
     if (!inv.sync) throw new Error(restore ? '這個備份沒有同步設定，無法從家人那邊取回資料' : '這個家庭還沒有設定同步方式，請家人先設定');
     if (!displayName.trim() && !(inv.member && inv.pair) && !restore) throw new Error('請輸入你的稱呼');
+    // #57：邀請碼 15 分鐘有效（舊版 App 產生的沒有期限，先接受）
+    if (!restore && inviteFreshness(inv.exp, Date.now()) === 'expired') throw new Error('這組邀請碼已過期，請家人重新產生');
     const p0 = profileRef.current!;
     // 從備份還原：沿用原本裝置自己的個人帳金鑰作為解密備援（這台是新安裝，自己的金鑰還沒用過）
     const p: Profile = restore?.ownPersonalKey ? { ...p0, personalKey: restore.ownPersonalKey } : p0;
@@ -484,6 +490,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     });
     if (!result.pulled && !result.snapshotLoaded) throw new Error(inv.sync.kind === 'gdrive' ? '資料夾裡沒有家庭資料，請確認家人已把資料夾分享給這個 Google 帳號' : '沒有收到家庭資料，請確認同步伺服器是否開著');
+    // #57：一次性——同一組邀請已經有人用來加入
+    if (!restore && !asDevice && inv.nonce && liveRows<{ inviteNonce?: string }>({ entities: mat.current.entities }, 'member').some((m) => m.inviteNonce === inv.nonce)) {
+      mat.current = emptyMaterialized();
+      throw new Error('這組邀請碼已經使用過了，請家人重新產生');
+    }
     if (restore) {
       const meRow = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', next.memberId);
       if (!meRow) throw new Error('家裡找不到備份裡的成員，可能已被移除；請請家人重新邀請');
@@ -509,7 +520,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     await saveProfile(next);
     await saveSecret(inv.householdId, sec);
-    commit(mutations.joinMember(next.memberId, displayName, { [p.deviceId]: p.keys!.publicKey }), inv.householdId);
+    commit(mutations.joinMember(next.memberId, displayName, { [p.deviceId]: p.keys!.publicKey }, inv.nonce), inv.householdId);
     await writeChain.current;
     setStatus('ready');
   }, [commit, saveProfile, saveSecret]);
@@ -677,8 +688,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const now = Date.now();
     const token = generatePairingToken(now, random);
     await saveSecret(p.householdId, { ...sec, pairing: [...(sec.pairing ?? []).filter((x) => Date.parse(x.expiresAt) > now), token] });
-    return encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: sec.key, epoch: sec.epoch, keys: sec.keys, sync: sec.sync, member: p.memberId, pair: token.token });
+    return encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: sec.key, epoch: sec.epoch, keys: sec.keys, sync: sec.sync, member: p.memberId, pair: token.token, exp: token.expiresAt });
   }, [saveSecret]);
+
+  /** 家人邀請（#57）：每次產生新的 nonce 與 15 分鐘期限；不寫進紀錄 */
+  const newInviteCode = useCallback(() => {
+    const sec = secretRef.current;
+    const hh = liveRows<{ id: string; name: string }>({ entities: mat.current.entities }, 'household')[0];
+    if (!sec?.sync || !hh) return null;
+    const exp = new Date(Date.now() + INVITE_QR_TTL_MS).toISOString();
+    const nonce = toBase64Url(random(12));
+    return { code: encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: sec.key, epoch: sec.epoch, keys: sec.keys, sync: sec.sync, exp, nonce }), exp, nonce };
+  }, []);
 
   const removeMember = useCallback(async (memberId: string) => {
     const p = profileRef.current!;
@@ -758,11 +779,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       deviceInviteCode, removeMyDevice, lastSeenByDevice,
       deviceRevoked: !!profile?.householdId && isRevoked(sync, profile.deviceId),
-      inviteCode: hh && secret?.sync ? encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: secret.key, epoch: secret.epoch, keys: secret.keys, sync: secret.sync }) : null,
+      canInvite: !!(hh && secret?.sync), newInviteCode,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, removeMyDevice, lastSeenByDevice]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

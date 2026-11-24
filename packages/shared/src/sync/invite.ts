@@ -20,6 +20,10 @@ export interface InvitePayload {
   /** 「加入我的另一台裝置」：沿用這位成員，並附一次性配對碼（只在 QR，不寫進紀錄） */
   member?: string;
   pair?: string;
+  /** #57：有效期限（ISO，產生後 15 分鐘）；舊版 App 產生的沒有 */
+  exp?: string;
+  /** #57：一次性識別（加入時寫在新成員資料；同一個 nonce 已有人用過就拒絕） */
+  nonce?: string;
 }
 
 const PREFIX = 'homeinv1:';

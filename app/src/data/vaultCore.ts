@@ -9,7 +9,8 @@ import { isByokKey } from './secretKeys';
  * 安全等級（#59 預留）：
  * - basic 基本：資料快取不加密（只限手機、自架中繼或未設定同步），金鑰類機密仍加密
  * - standard 標準（預設）：資料加密金鑰由 Keystore 包裝，資料與機密都加密
- * - enhanced 加強、highest 最高：之後開放（#57、#59）
+ * - enhanced 加強（#57）：標準＋資料加密金鑰綁生物辨識（SecureStore requireAuthentication），只限手機
+ * - highest 最高：之後開放（#59）
  */
 export type SecurityLevel = 'basic' | 'standard' | 'enhanced' | 'highest';
 
@@ -22,6 +23,26 @@ export interface VaultMeta {
   done: boolean;
   /** 網頁版：自備金鑰記住在這台電腦（預設只存本次工作階段） */
   rememberByok?: boolean;
+  /** 切換資料加密金鑰保存方式（標準 ↔ 加強）進行中的目標；中斷後下次開啟完成 */
+  pendingLevel?: SecurityLevel;
+  /** 已經建立過資料加密金鑰（加強等級讀不到時代表失效，不默默重建） */
+  hasDek?: boolean;
+  /** App 鎖（#57）；沒有＝不鎖 */
+  appLock?: AppLockSettings;
+}
+
+export interface AppLockSettings {
+  /** app＝開 App 時；sensitive＝只在看個人帳、金鑰、邀請碼時 */
+  mode: 'app' | 'sensitive';
+  /** 背景超過幾分鐘要重新解鎖 */
+  timeoutMin: 1 | 5 | 15;
+}
+
+const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
+export function normalizeAppLock(raw: unknown): AppLockSettings | undefined {
+  const a = raw as Partial<AppLockSettings> | null | undefined;
+  if (!a || typeof a !== 'object') return undefined;
+  return { mode: a.mode === 'sensitive' ? 'sensitive' : 'app', timeoutMin: a.timeoutMin === 1 || a.timeoutMin === 15 ? a.timeoutMin : 5 };
 }
 
 export const DEFAULT_META: VaultMeta = { v: 1, level: 'standard', dataMode: 'encrypted', done: false };
@@ -29,7 +50,14 @@ export const DEFAULT_META: VaultMeta = { v: 1, level: 'standard', dataMode: 'enc
 export function normalizeMeta(raw: unknown): VaultMeta {
   const m = (raw ?? {}) as Partial<VaultMeta>;
   const level: SecurityLevel = m.level === 'basic' || m.level === 'enhanced' || m.level === 'highest' ? m.level : 'standard';
-  return { v: 1, level, dataMode: m.dataMode === 'plain' ? 'plain' : 'encrypted', done: m.done === true, ...(m.rememberByok ? { rememberByok: true } : {}) };
+  const appLock = normalizeAppLock(m.appLock);
+  return {
+    v: 1, level, dataMode: m.dataMode === 'plain' ? 'plain' : 'encrypted', done: m.done === true,
+    ...(m.rememberByok ? { rememberByok: true } : {}),
+    ...(m.pendingLevel && LEVELS.includes(m.pendingLevel) ? { pendingLevel: m.pendingLevel } : {}),
+    ...(m.hasDek ? { hasDek: true } : {}),
+    ...(appLock ? { appLock } : {}),
+  };
 }
 
 /** meta 快取：讀一次，寫入時更新 */
@@ -44,7 +72,8 @@ export function metaCache(read: () => Promise<unknown>, write: (m: VaultMeta) =>
       cur = Promise.resolve(m);
     },
     async update(patch: Partial<VaultMeta>): Promise<VaultMeta> {
-      const next = { ...(await this.read()), ...patch };
+      // undefined＝刪除這個欄位
+      const next = normalizeMeta({ ...(await this.read()), ...patch });
       await this.write(next);
       return next;
     },

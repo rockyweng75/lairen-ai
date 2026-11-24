@@ -1,7 +1,7 @@
 import { defaultRandom } from '@home/shared';
 import { nobleCipher, type Cipher } from './dataCrypto';
 import type { Kv } from './kv';
-import { DEFAULT_META, makeSecretKv, metaCache, randomKid, type VaultMeta } from './vaultCore';
+import { DEFAULT_META, makeSecretKv, metaCache, randomKid, type SecurityLevel, type VaultMeta } from './vaultCore';
 
 /**
  * 網頁版加密區（#56）：資料加密金鑰用 WebCrypto 產生 **不可匯出（non-extractable）** 的 CryptoKey，存在 IndexedDB；
@@ -159,3 +159,15 @@ export const secretKv = makeSecretKv({
   cipher: getCipher,
   rememberByok: async () => (await meta.read()).rememberByok === true,
 });
+
+/** 「加強」等級（#57）只限手機版：網頁沒有綁生物辨識的金鑰保存區 */
+export async function canUseAuthLevel(): Promise<boolean> {
+  return false;
+}
+export async function setDekProtection(_level: SecurityLevel): Promise<void> { // eslint-disable-line @typescript-eslint/no-unused-vars
+  throw new Error('網頁版只能使用「標準」');
+}
+export async function resetDek(): Promise<void> {
+  throw new Error('網頁版不需要重設');
+}
+export const authItemName = 'vault.dek.auth';

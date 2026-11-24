@@ -8,11 +8,16 @@ import { PushScheduler } from '../features/PushScheduler';
 import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
+import { AppLockProvider } from '../features/AppLock';
+import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
 import { SessionProvider, useSession } from '../data/session';
 import { ThemeProvider, useTheme } from '../theme';
+
+// #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
+installLogGuards();
 
 const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security'];
 
@@ -72,6 +77,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <ToastProvider>
+          <AppLockProvider>
           <SessionProvider>
             <ShareInProvider>
               <StatusBar style="auto" />
@@ -82,6 +88,7 @@ export default function RootLayout() {
               <WakeListener />
             </ShareInProvider>
           </SessionProvider>
+          </AppLockProvider>
         </ToastProvider>
       </ThemeProvider>
     </SafeAreaProvider>

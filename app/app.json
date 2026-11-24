@@ -76,6 +76,13 @@
         }
       ],
       "./plugins/withBackupRules",
+      "./plugins/withNetworkSecurity",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "用來解鎖 App 與查看金鑰"
+        }
+      ],
       [
         "expo-share-intent",
         {
@@ -183,7 +190,8 @@
         "webClientId": "",
         "androidClientId": "",
         "iosClientId": ""
-      }
+      },
+      "allowLanCleartext": false
     }
   }
 }

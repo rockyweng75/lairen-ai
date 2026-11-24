@@ -11,6 +11,7 @@ import { useTheme } from '../../theme';
 import { LEDGER_ICON, PAY_ICON } from '../../features/icons';
 import { Icon, IconTile } from '../../components/Icon';
 import { useFollowToday, useToday } from '../../data/today';
+import { SensitiveGate, useSensitiveScreen } from '../../features/AppLock';
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split('-').map(Number);
@@ -31,6 +32,8 @@ export default function LedgerOverview() {
   // 換日到下個月時，原本看本月的跟著換到新的本月
   useFollowToday(today, month, setMonth);
   const [scope, setScope] = useState<'shared' | 'personal'>('shared');
+  // #57：個人帳是敏感畫面（禁止截圖；App 鎖「只在敏感畫面」時先解鎖）
+  const sensitive = useSensitiveScreen(scope === 'personal');
   const all = useMemo(() => entryViews(sync, me?.id ?? null, openPersonal), [sync, me, openPersonal]);
   const entries = all.filter((e) => (scope === 'personal' ? !!e.ownerUserId : !e.ownerUserId));
   const summary = monthSummary(entries, month);
@@ -85,6 +88,7 @@ export default function LedgerOverview() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[4] }}>
         <ModuleHeader title="家計簿" testID="ledger-switch" />
         <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'shared', label: '家庭共用' }, { value: 'personal', label: '我的個人帳' }]} testID="ledger-scope" />
+        {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以查看個人帳" /> : (<>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="ledger-month">{monthLabel(month)}</Text>
@@ -155,6 +159,7 @@ export default function LedgerOverview() {
             })}
           </SwipeGroup>
         </View>
+        </>)}
       </ScrollView>
       <Fab label="記一筆" onPress={openNew} testID="entry-add" />
 

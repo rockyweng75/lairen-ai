@@ -117,7 +117,8 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 - **格式**：`enc1:<kid>:<base64url(nonce12 ‖ 密文＋tag)>`，AAD＝`d:<鍵名>`／`s:<鍵名>`／`o:<家庭>:<紀錄 id>`。讀取看前綴（明文照讀），所以加密與不加密可以並存，切換可中斷
 - **程式**：所有機密讀寫集中在 `app/src/data/secrets.ts`（`readSecret`／`writeSecret`，底層 `secure`＝PR #54 的 `makeSecure` 介面）；`persist` 遇到機密鍵名直接丟錯；profile 拆成非機密部分＋`device.keys`／`device.personalKey`（`profileStore.ts`）
 - **遷移**（啟動時）：建立 DEK（寫入後讀回）→ 舊版明文機密「複製 → 讀回比對 → 刪明文」→ 背景就地轉換資料（kv 逐筆 compare-and-swap、ops 每 200 筆一個交易），完成才標記 `done`。中斷後重跑即可
-- **安全等級**（#59 預留）：`vault.meta.level`＝`basic | standard | enhanced | highest`，目前只開放「基本」（手機、自架中繼或未設定同步）與「標準」（預設）；切換時先改寫入模式再轉換既有資料
+- **安全等級**：`vault.meta.level`＝`basic | standard | enhanced | highest`；開放「基本」（手機、自架中繼或未設定同步）、「標準」（預設）與「加強」（#57：DEK 改存 `vault.dek.auth`，SecureStore requireAuthentication，只限手機）；切換時先改寫入模式再轉換既有資料，DEK 保存方式切換寫入後讀回、可中斷（docs/security.md §8.1）
+- **邀請（#57）**：邀請 QR 帶 `exp`（15 分鐘）與一次性 `nonce`，新成員資料寫 `inviteNonce`；配對碼 QR 也帶 `exp`（docs/security.md §8.7）
 - **備份**：`allowBackup=false`＋`dataExtractionRules`／`fullBackupContent` 排除全部網域（含 Android 12+ 裝置對裝置轉移）
 - **換手機**：「安全性 → 加密匯出家庭金鑰」產生備份碼（`homeinvbak1:`，scrypt N=2^15 r=8 p=3 → AES-256-GCM），內容是家庭金鑰環、同步設定、成員 id、個人帳金鑰環；**不含裝置私鑰**。新手機在「加入家庭」貼上備份碼與通關密語，以同一位成員加入並登記新的裝置公鑰
 - **離開家庭**：刪除該家庭的機密、快照、變更紀錄（密文一起刪）

@@ -6,7 +6,7 @@ import type { Kv } from '../src/data/kv';
 import { opRows, opStore } from '../src/data/opstore.native';
 import { persist, plainKv } from '../src/data/persist';
 import { loadProfile, resetProfileCache, saveProfile } from '../src/data/profileStore';
-import { clearHouseholdLocal, convertData, getSecurityState, levelProblem, prepareSecurity, readSecret, setSecurityLevel, writeSecret } from '../src/data/secrets';
+import { clearHouseholdLocal, convertData, getSecurityState, levelProblem, prepareSecurity, readSecret, setAppLock, setSecurityLevel, writeSecret } from '../src/data/secrets';
 import { isSecretKey } from '../src/data/secretKeys';
 import { vaultTable } from '../src/data/db.native';
 import { makeSecretKv } from '../src/data/vaultCore';
@@ -196,6 +196,21 @@ describe('一般快取與機密區', () => {
     expect(await getSecurityState()).toMatchObject({ level: 'standard', dataMode: 'encrypted', done: true });
   });
 
+  it('切換到「加強」（#57）：資料加密金鑰改存需要生物辨識的位置、App 鎖改成開 App 時；切回「標準」資料都還在', async () => {
+    await persist.write('snapshot.h-enh', { v: '洗髮精' });
+    await writeSecret('household.h-enh', { key: 'KEY-enh' });
+    await setSecurityLevel('enhanced', { sync: 'relay' });
+    expect(await getSecurityState()).toMatchObject({ level: 'enhanced', dataMode: 'encrypted', done: true, pendingLevel: null, appLock: { mode: 'app', timeoutMin: 5 } });
+    expect(await readSecret('household.h-enh')).toEqual({ key: 'KEY-enh' });
+    await expect(setAppLock(null)).rejects.toThrow('加強');
+    await setSecurityLevel('standard', { sync: 'relay' });
+    expect(await getSecurityState()).toMatchObject({ level: 'standard', pendingLevel: null });
+    expect(await persist.read('snapshot.h-enh')).toEqual({ v: '洗髮精' });
+    expect(await readSecret('household.h-enh')).toEqual({ key: 'KEY-enh' });
+    await setAppLock(null);
+    expect((await getSecurityState()).appLock).toBeNull();
+  });
+
   it('切換中斷：寫入模式已改，重跑轉換即完成', async () => {
     await persist.write('snapshot.h-int', { v: 1 });
     const kv = await plainKv();
@@ -223,13 +238,13 @@ describe('一般快取與機密區', () => {
 });
 
 describe('安全等級規則（#59 預留）', () => {
-  it('只開放基本與標準；網頁只能標準；雲端硬碟同步不能選基本', () => {
+  it('開放基本、標準、加強（#57）；網頁只能標準；雲端硬碟同步不能選基本', () => {
     expect(levelProblem('standard', { platform: 'native', sync: 'gdrive' })).toBeNull();
     expect(levelProblem('basic', { platform: 'native', sync: 'relay' })).toBeNull();
     expect(levelProblem('basic', { platform: 'native', sync: null })).toBeNull();
     expect(levelProblem('basic', { platform: 'native', sync: 'gdrive' })).toMatch('雲端硬碟');
     expect(levelProblem('basic', { platform: 'web', sync: null })).toMatch('網頁版');
-    expect(levelProblem('enhanced', { platform: 'native', sync: null })).toBe('之後開放');
+    expect(levelProblem('enhanced', { platform: 'native', sync: null })).toBeNull();
     expect(levelProblem('highest', { platform: 'native', sync: null })).toBe('之後開放');
   });
 });
