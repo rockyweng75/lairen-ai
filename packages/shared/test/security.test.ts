@@ -37,7 +37,7 @@ describe('redact', () => {
   });
 
   it('PEM 私鑰整段遮掉', () => {
-    const pem = '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----';
+    const pem = '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----'; // check-secrets: allow
     expect(redact(`k=${pem}`)).not.toContain('MIIE');
   });
 

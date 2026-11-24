@@ -4,7 +4,7 @@ import { callOnline, keyHostFor, keyStillBound } from '../src/data/onlineModel';
 import { normalizeMeta } from '../src/data/vaultCore';
 import { levelProblem } from '../src/data/secrets';
 
-const BYOK = 'sk-ant-api03-SUPERSECRET0123456789';
+const BYOK = 'sk-ant-api03-SUPERSECRET0123456789'; // check-secrets: allow
 
 describe('App 鎖判斷', () => {
   const app = { mode: 'app' as const, timeoutMin: 5 as const };
