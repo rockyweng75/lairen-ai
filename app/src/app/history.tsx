@@ -1,4 +1,4 @@
-import { filterByPeriod, formatNtd, groupByMonth, todayTaipei, type Period } from '@home/shared';
+import { filterByPeriod, formatNtd, groupByMonth, type Period } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -10,6 +10,7 @@ import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { useTheme } from '../theme';
+import { useToday } from '../data/today';
 
 type Tab = 'activity' | 'disposal';
 type TypeFilter = 'all' | ActivityType;
@@ -30,7 +31,7 @@ export default function History() {
   const [kind, setKind] = useState<'all' | 'asset' | 'consumable'>('all');
   const [actPeriod, setActPeriod] = useState<Period>({ kind: 'all' });
   const [dispPeriod, setDispPeriod] = useState<Period>({ kind: 'all' });
-  const today = todayTaipei();
+  const today = useToday();
   const members = useMemo(() => liveRows<{ id: string; displayName: string }>(sync, 'member'), [sync]);
   const name = useMemo(() => { const m = new Map(members.map((x) => [x.id, x.displayName])); return (id: string | null) => (id ? m.get(id) ?? null : null); }, [members]);
   const activity = useMemo(() => activityViews(sync, { me: me?.id ?? null, nowIso: new Date().toISOString(), name }), [sync, me, name]);

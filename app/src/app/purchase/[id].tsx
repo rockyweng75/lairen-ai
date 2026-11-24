@@ -1,4 +1,4 @@
-import { addDays, cachedDraws, formatNtd, ledgerCategory, matchInvoice, paymentName, periodOf, PRIZES, todayTaipei } from '@home/shared';
+import { addDays, cachedDraws, formatNtd, ledgerCategory, matchInvoice, paymentName, periodOf, PRIZES } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -14,6 +14,7 @@ import { purchaseDetail, SOURCE_LABEL, type PurchaseLineResult } from '../../dat
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
 import { useTheme } from '../../theme';
+import { useToday } from '../../data/today';
 
 const KIND_ICON: Record<PurchaseLineResult['kind'], IconName> = { consumable: 'box', asset: 'asset', ledger: 'sell' };
 const QUICK_DAYS = [3, 7, 14];
@@ -49,7 +50,7 @@ export default function PurchaseDetailScreen() {
   const [pq, setPq] = useState('');
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [error, setError] = useState<string>();
-  const today = todayTaipei();
+  const today = useToday();
   const items = useMemo(() => itemViews(sync).filter((i) => !(i.asset && (i.asset.status === 'Disposed' || i.asset.status === 'Sold'))), [sync]);
   // 撤銷後仍留在這頁，提供復原
   const deleted = !d ? (sync.entities.purchase?.[params.id] as { isDeleted?: boolean; operationId?: string } | undefined) : undefined;

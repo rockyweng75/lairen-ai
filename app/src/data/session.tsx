@@ -5,13 +5,14 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
-import { todayTaipei } from '@home/shared';
+import { APP_NAME, todayTaipei } from '@home/shared';
 import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
+import { secure } from './secure';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
 import { getDriveToken } from './gdriveAuth';
@@ -121,7 +122,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const saveSecret = useCallback(async (hid: string, s: HouseholdSecret | null) => {
     secretRef.current = s;
     setSecret(s);
-    await persist.write(secretKey(hid), s);
+    await secure.write(secretKey(hid), s);
   }, []);
 
   const saveProfile = useCallback(async (p: Profile) => {
@@ -141,7 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const base = snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized();
       // 被移除裝置在移除之後的紀錄不套用（#52）
       mat.current = materialize(ops.filter(opFilter({ entities: base.entities }, ops)), base);
-      const sec = normalizeSecret(await persist.read<HouseholdSecret>(secretKey(p.householdId)));
+      const sec = normalizeSecret(await secure.read<HouseholdSecret>(secretKey(p.householdId)));
       secretRef.current = sec;
       setSecret(sec);
     }
@@ -213,7 +214,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const p = profileRef.current!;
     if (p.householdId) {
       await opStore.clear(p.householdId);
-      await persist.write(secretKey(p.householdId), null);
+      await secure.write(secretKey(p.householdId), null);
     }
     const next = { ...p, householdId: null, memberId: Crypto.randomUUID() };
     await saveProfile(next);
@@ -426,7 +427,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const sec = secretRef.current;
     if (!p?.householdId || !sec) throw new Error('尚未建立家庭');
     const hname = liveRows<{ name: string }>({ entities: mat.current.entities }, 'household')[0]?.name ?? '家';
-    const id = folderId ?? (await gdriveClient({ getToken: getDriveToken }).createFolder(`居家倉管-${hname}`));
+    const id = folderId ?? (await gdriveClient({ getToken: getDriveToken }).createFolder(`${APP_NAME}-${hname}`));
     const r = await prepareDriveFolder({ folderId: id, householdId: p.householdId, getToken: getDriveToken });
     await saveSecret(p.householdId, { ...sec, sync: { kind: 'gdrive', folderId: id } });
     return { name: r.name };

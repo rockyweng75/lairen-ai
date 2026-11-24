@@ -1,4 +1,4 @@
-import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, todayTaipei, usageText, type DocumentType } from '@home/shared';
+import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, usageText, type DocumentType } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -16,6 +16,7 @@ import { nextTrip } from '../../data/plans';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
 import { restockViews } from '../../data/usage';
+import { useToday } from '../../data/today';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -26,6 +27,7 @@ export default function Home() {
   const router = useRouter();
   const toast = useToast();
   const { sync, mutate, me, openPersonal, sealPersonal, deviceRevoked } = useSession();
+  const today = useToday();
   const pendingEntries = useMemo(() => pendingAmounts(entryViews(sync, me?.id ?? null, openPersonal)), [sync, me, openPersonal]);
   const shopping = useMemo(() => shoppingViews(sync, () => ''), [sync]);
   const shoppingCount = shopping.length;
@@ -41,7 +43,7 @@ export default function Home() {
   const [amount, setAmount] = useState('');
   const summary = useMemo(() => homeSummary(sync), [sync]);
   // 用完再補登的推估：已用完或推估 7 天內用完（低於安全存量的另外列在「庫存不足」）
-  const restock = useMemo(() => restockViews(sync, todayTaipei(), new Set(summary.low.map((i) => i.id))), [sync, summary]);
+  const restock = useMemo(() => restockViews(sync, today, new Set(summary.low.map((i) => i.id))), [sync, summary, today]);
   const [expiryFor, setExpiryFor] = useState<{ batchId: string; name: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const [expiryError, setExpiryError] = useState<string>();

@@ -22,6 +22,7 @@ import { useSession } from '../data/session';
 import { STATUS_LABEL, useLocalAi } from '../features/useLocalAi';
 import { useTheme } from '../theme';
 import { Icon } from '../components/Icon';
+import { useVoiceStatus, useWakeSetting, voice } from '../features/voice';
 
 const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '冷氣清洗好了，花了 1800'];
 const MAX = 200;
@@ -51,7 +52,11 @@ export default function Assistant() {
   const scroll = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   // 桌面小工具與 App 捷徑：?action=photo 直接開相機、?action=type 聚焦輸入
-  const { action } = useLocalSearchParams<{ action?: string }>();
+  // 喚醒詞：?q=指令 直接送出；?voice=1 接續聆聽（at 讓同一句話再喊一次也會觸發）
+  const { action, q: voiceQ, voice: voiceFollow, at: voiceAt } = useLocalSearchParams<{ action?: string; q?: string; voice?: string; at?: string }>();
+  const voiceStatus = useVoiceStatus();
+  const [wakeOn, setWakeOn] = useWakeSetting();
+  const dictating = voiceStatus.kind === 'dictate';
   const key = household && me ? `assistant.${household.id}.${me.id}` : null;
 
   // 對話只存在這台裝置（不同步給家人）
@@ -137,6 +142,23 @@ export default function Assistant() {
     const ph = await pickPhoto(source);
     if (ph) void sendPhoto(ph.uri);
   };
+
+  /** 語音輸入：說的話先填進輸入框，說完自動送出 */
+  const listen = (followUp = false) => {
+    if (busy) return;
+    voice.dictate({
+      onPartial: setText,
+      onFinal: (said) => { setText(''); void send(said); },
+      onNothing: () => setText(''),
+    }, { followUp });
+  };
+  useEffect(() => {
+    if (!voiceAt || !key) return;
+    if (voiceQ) void send(voiceQ);
+    else if (voiceFollow) listen(true);
+  }, [voiceAt, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 離開助手時停止語音輸入
+  useEffect(() => () => voice.cancelDictation(), []);
 
   useEffect(() => {
     if (action === 'type') {
@@ -288,6 +310,8 @@ export default function Assistant() {
             </View>
           ))}
           {busy ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="ai-busy">思考中…</Text> : null}
+          {dictating ? <Text style={[t.type.caption, { color: t.c.inventory }]} testID="ai-listening">在聽，請說…（說完會自動送出）</Text> : null}
+          {voiceStatus.kind === 'error' ? <Text style={[t.type.caption, { color: t.c.danger }]} testID="ai-voice-error">{voiceStatus.message}</Text> : null}
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.c.border, backgroundColor: t.c.surface }}>
           <Pressable accessibilityRole="button" accessibilityLabel="拍照或選照片" onPress={() => setPhotoSheet(true)} disabled={busy} testID="ai-photo"
@@ -295,6 +319,12 @@ export default function Assistant() {
             <Icon name="camera" size={22} color={t.c.ink2} />
           </Pressable>
           <TextInput ref={input} value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
+          {voice.present ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={dictating ? '說完了' : '用說的'} accessibilityState={{ selected: dictating }} onPress={() => (dictating ? voice.stopDictation() : listen())} disabled={busy} testID="ai-mic"
+              style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: dictating ? t.c.inventory : t.c.surfaceSubtle }}>
+              <Icon name={dictating ? 'stop' : 'mic'} size={22} color={dictating ? t.c.onAccent : t.c.ink2} />
+            </Pressable>
+          ) : null}
           <Button icon="send" label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
         </View>
       </KeyboardAvoidingView>
@@ -314,6 +344,19 @@ export default function Assistant() {
           </View>
           <Switch value={deviceModel} onValueChange={(v) => { const next = { ...(access ?? {}), aiLocal: v }; setAccess(next); void persist.write(ACCESS_KEY, next); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用手機上的模型" testID="ai-device-model" />
         </View>
+        {voice.present ? (
+          <>
+            <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.type.body, { color: t.c.ink }]}>喊「來人啊」叫助手</Text>
+                <Text style={[t.type.caption, { color: t.c.muted }]}>App 開著時聽喚醒詞，可以直接接指令：「來人啊，衛生紙剩兩包」。辨識在手機上進行；App 到背景就停止收音。</Text>
+              </View>
+              <Switch value={wakeOn} onValueChange={(v) => { void setWakeOn(v).then((ok) => { if (!ok) toast.show({ message: '沒有麥克風權限，無法開啟' }); }); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="喊來人啊叫助手" testID="ai-wake" />
+            </View>
+            {wakeOn && !voice.available() ? <Text style={[t.type.caption, { color: t.c.warning }]}>這支手機沒有可用的語音辨識服務。</Text> : null}
+          </>
+        ) : null}
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />

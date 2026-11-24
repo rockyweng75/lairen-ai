@@ -3,7 +3,7 @@
  * 原則：免費、免申請、手機直連（不經開發者伺服器）；需要金鑰的列為選用 BYOK（只存在裝置 life.keys）。
  *
  * 查詢日期：2026-11-19。雲端開發環境的出站代理擋掉這些網域，網址與限制來自官方文件頁，
- * 尚未實際連線（PR 列為「需實機驗證連線」）；格式解析以文件與公開樣本撰寫單元測試。
+ * 2026-11-20 實際連線驗證：天氣、空品、發票、日曆、停班課可用；油價日期格式為 1151116；TDX 需金鑰；食品回收匯出為 ZIP。
  */
 
 export const LIFE_CHECKED_AT = '2026-11-19';
@@ -11,7 +11,7 @@ export const LIFE_CHECKED_AT = '2026-11-19';
 export type LifeSourceId =
   | 'weather' | 'airQuality' | 'cwaAlert'
   | 'tdxTimetable' | 'tdxBus' | 'tdxToken'
-  | 'oil'
+  | 'oil' | 'oilHistory'
   | 'invoice' | 'calendar' | 'recall' | 'suspension';
 
 export interface LifeSource {
@@ -104,8 +104,9 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     docs: ['https://motc-ptx.gitbook.io/tdx-xin-shou-zhi-yin/api-shi-yong-shuo-ming/zi-liao-shi-yong-chang-jian-wen-ti'],
     // 官方原文：「若尚未加入會員，將有50次/日的取用限制」「每個呼叫來源IP每秒最多50次 (不分API金鑰)」；
     // 每日 50 次原文未寫明以 IP 計（第三方說明為以 IP 計），同一個家用網路的家人可能共用，保守設 20
-    limits: '非會員（不帶權杖）每日 50 次；每個來源 IP 每秒 50 次',
-    dailyBudget: 20, byok: false,
+    // 2026-11-20 實測：不帶權杖回 401「Valid API Key Required」，改為需要會員金鑰（與公車共用 Client ID／Secret）
+    limits: '需會員 Client ID／Secret（不帶權杖會回 401）；每個來源 IP 每秒 50 次',
+    dailyBudget: 20, byok: true,
   },
   tdxBus: {
     id: 'tdxBus', name: '公車即時到站（選用）', provider: '交通部 TDX 運輸資料流通服務',
@@ -131,6 +132,15 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     docs: ['https://data.gov.tw/dataset/6339', 'https://vipmbr.cpc.com.tw/openData/swagger/index.html'],
     limits: '資料集更新頻率每 7 天；週日中午公布下週調幅、週一 0 時生效。每週最多 2 次（週日 12:30 後一次，沒抓到週一補抓）',
     dailyBudget: 2, byok: false,
+  },
+  oilHistory: {
+    id: 'oilHistory', name: '油價歷史（補齊漲跌）', provider: '台灣中油 ListPriceWebService',
+    endpoint: 'https://vipmbr.cpc.com.tw/CPCSTN/ListPriceWebService.asmx/getCPCMainProdListPrice_Historical',
+    license: '政府資料開放授權條款第 1 版；免申請',
+    docs: ['https://vipmbr.cpc.com.tw/CPCSTN/ListPriceWebService.asmx', 'https://data.gov.tw/dataset/6339'],
+    limits: '每種油品約 280 KB；只在手機上的歷史不足兩週時補抓一次（四種油品各 1 次）',
+    // 自動更新只能用到預算的 80%：設 5 才夠四種油品各 1 次
+    dailyBudget: 5, byok: false,
   },
   invoice: {
     id: 'invoice', name: '發票中獎號碼', provider: '財政部稅務入口網',
@@ -168,6 +178,7 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
 
 /** 停水停電：台水、北水處、台電目前查不到可確認的免申請結構化資料（2026-11-19），本版不實作 */
 export const LIFE_UNSUPPORTED = [
+  { name: '食品回收警訊', reason: '食藥署資料集的 JSON 匯出實際是 12 MB 以上的壓縮檔，暫停抓取（2026-11-20）' },
   { name: '停水公告', reason: '台水、北水處查不到可確認免申請的開放資料端點' },
   { name: '計畫停電', reason: '台電查不到可確認免申請的計畫停電開放資料端點' },
 ] as const;

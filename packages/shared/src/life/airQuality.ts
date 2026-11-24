@@ -1,3 +1,4 @@
+import { meteoGet, type MeteoAccessArg } from './openMeteo';
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { findDistrict } from './districts';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
@@ -47,8 +48,8 @@ export function dailyAqi(a: AirQuality): Array<{ date: string; max: number }> {
   return [...m].map(([date, max]) => ({ date, max })).sort((x, y) => x.date.localeCompare(y.date));
 }
 
-export function fetchAirQuality(f: LifeFetcher, district: string, mode: LifeMode = 'auto'): Promise<LifeResult<AirQuality>> | null {
+export function fetchAirQuality(f: LifeFetcher, district: string, mode: LifeMode = 'auto', access?: MeteoAccessArg): Promise<LifeResult<AirQuality>> | null {
   const d = findDistrict(district);
   if (!d) return null;
-  return f.request({ key: `air.${district}`, source: 'airQuality', url: airQualityUrl(d.lat, d.lon), ttl: LIFE_TTL.airQuality, mode, parse: parseAirQuality });
+  return meteoGet(f, access, { key: `air.${district}`, source: 'airQuality', url: airQualityUrl(d.lat, d.lon), ttl: LIFE_TTL.airQuality, mode, parse: parseAirQuality });
 }

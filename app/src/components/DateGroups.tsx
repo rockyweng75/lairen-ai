@@ -1,4 +1,4 @@
-import { formatNtd, PERIOD_LABEL, periodText, todayTaipei, type Period, type PeriodKind } from '@home/shared';
+import { formatNtd, PERIOD_LABEL, periodText, type Period, type PeriodKind } from '@home/shared';
 import { useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '../theme';
@@ -6,6 +6,7 @@ import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { DateField, isIsoDate } from './DateField';
+import { useToday } from '../data/today';
 
 /** 網頁版可以吸頂；手機版捲動時跟著走 */
 const sticky = Platform.OS === 'web' ? ({ position: 'sticky', top: 0, zIndex: 1 } as unknown as object) : null;
@@ -37,7 +38,7 @@ const KINDS: PeriodKind[] = ['all', 'week', 'month', 'lastMonth', 'custom'];
 /** 期間篩選：全部、本週、本月、上個月、自訂期間（BottomSheet 選起訖日） */
 export function PeriodFilter({ value, onChange, testID = 'period' }: { value: Period; onChange: (p: Period) => void; testID?: string }) {
   const t = useTheme();
-  const today = todayTaipei();
+  const today = useToday();
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(value.from ?? `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(value.to ?? today);
