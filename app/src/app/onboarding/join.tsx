@@ -1,4 +1,4 @@
-import { APP_NAME, decodeInvite } from '@home/shared';
+import { APP_NAME, decodeInvite, isBackupCode } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
@@ -8,17 +8,22 @@ import { driveAccount, useGoogleSignIn } from '../../data/gdriveAuth';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 
-/** 加入家庭：掃描家人手機上的 QR Code（或貼上文字邀請碼）→ 輸入稱呼 → 從同步管道取得家裡的資料 */
+/**
+ * 加入家庭：掃描家人手機上的 QR Code（或貼上文字邀請碼）→ 輸入稱呼 → 從同步管道取得家裡的資料。
+ * 也接受「家庭金鑰備份碼」（#56 換手機）：輸入通關密語後以同一位成員加入。
+ */
 export default function JoinHousehold() {
   const t = useTheme();
   const router = useRouter();
-  const { joinWithInvite } = useSession();
+  const { joinWithInvite, restoreFromBackup } = useSession();
+  const [passphrase, setPassphrase] = useState('');
   const [code, setCode] = useState('');
   const [scanning, setScanning] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const invite = decodeInvite(code);
+  const backup = !invite && isBackupCode(code);
   const needsGoogle = invite?.sync?.kind === 'gdrive';
   /** 「加入我的另一台裝置」：沿用原本的成員，不用填稱呼 */
   const asDevice = !!(invite?.member && invite.pair);
@@ -32,7 +37,7 @@ export default function JoinHousehold() {
         onScanned={(v) => {
           setScanning(false);
           setCode(v);
-          setError(decodeInvite(v) ? null : `這不是${APP_NAME}的邀請 QR Code`);
+          setError(decodeInvite(v) || isBackupCode(v) ? null : `這不是${APP_NAME}的邀請 QR Code`);
         }}
         onCancel={() => setScanning(false)}
       />
@@ -41,10 +46,36 @@ export default function JoinHousehold() {
 
   return (
     <Screen
-      title={invite ? `加入「${invite.name}」` : '加入家人的家'}
-      subtitle={invite ? (asDevice ? '這台會成為你的另一台裝置，個人帳也會轉過來' : '輸入你在這個家的稱呼') : '請家人在「家庭 → 邀請家人」出示 QR Code'}
+      title={invite ? `加入「${invite.name}」` : backup ? '從備份還原' : '加入家人的家'}
+      subtitle={invite ? (asDevice ? '這台會成為你的另一台裝置，個人帳也會轉過來' : '輸入你在這個家的稱呼') : backup ? '輸入匯出備份時設定的通關密語' : '請家人在「家庭 → 邀請家人」出示 QR Code'}
       footer={
-        invite ? (
+        backup ? (
+          <>
+            {/Google/.test(error ?? '') ? (
+              <Button label="登入 Google" block disabled={!google.ready} testID="join-google" onPress={async () => { setError(null); try { await google.signIn(); } catch (err) { setError(err instanceof Error ? err.message : '登入失敗'); } }} />
+            ) : null}
+            <Button
+              label="還原並加入"
+              block
+              loading={busy}
+              disabled={!passphrase}
+              testID="join-restore"
+              onPress={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await restoreFromBackup(code, passphrase);
+                  setPassphrase('');
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : '還原失敗');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+            <Button label="重新輸入" variant="secondary" size="md" block onPress={() => { setCode(''); setPassphrase(''); setError(null); }} />
+          </>
+        ) : invite ? (
           <>
             {needsGoogle && googleEmail == null ? (
               <Button
@@ -86,8 +117,13 @@ export default function JoinHousehold() {
         )
       }
     >
-      {error ? <Notice text={error} /> : null}
-      {invite ? (
+      {error ? <Notice text={error} testID="join-error" /> : null}
+      {backup ? (
+        <>
+          <Notice tone="info" text="還原後這台會以原本的成員加入，個人帳也看得到。舊手機如果還在，之後可以在「我的裝置」移除它。" />
+          <FormField label="通關密語" value={passphrase} onChangeText={setPassphrase} secureTextEntry autoCapitalize="none" autoCorrect={false} testID="join-backup-pass" />
+        </>
+      ) : invite ? (
         <>
           <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], gap: t.space[1] }}>
             <Text style={[t.type.bodyStrong, { color: t.c.inventoryStrong }]}>{invite.name}</Text>
@@ -98,11 +134,11 @@ export default function JoinHousehold() {
         </>
       ) : (
         <FormField
-          label="或貼上文字邀請碼"
+          label="或貼上文字邀請碼（換手機也可以貼上備份碼）"
           value={code}
           onChangeText={(v) => {
             setCode(v);
-            setError(v && !decodeInvite(v) ? '邀請碼格式不正確' : null);
+            setError(v && !decodeInvite(v) && !isBackupCode(v) ? '邀請碼格式不正確' : null);
           }}
           autoCapitalize="none"
           autoCorrect={false}

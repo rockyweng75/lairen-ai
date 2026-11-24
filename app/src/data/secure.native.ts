@@ -1,16 +1,10 @@
-import * as SecureStore from 'expo-secure-store';
 import { plainKv } from './persist';
-import { makeSecure, type SecureKv } from './secureCore';
+import { makeSecure } from './secureCore';
+import { secretKv } from './vault';
 
-/** 手機版：機密資料存在 expo-secure-store（Android Keystore 加密）；測試環境用記憶體 */
-const mem = new Map<string, string>();
-const memoryKv: SecureKv = {
-  async get(k) { return mem.get(k) ?? null; },
-  async set(k, v) { if (v === null) mem.delete(k); else mem.set(k, v); },
-};
-const storeKv: SecureKv = {
-  get: (k) => SecureStore.getItemAsync(k),
-  set: (k, v) => (v === null ? SecureStore.deleteItemAsync(k) : SecureStore.setItemAsync(k, v)),
-};
-
-export const secure = makeSecure(async () => (process.env.NODE_ENV === 'test' ? memoryKv : storeKv), plainKv);
+/**
+ * 機密資料（金鑰、權杖、自備金鑰）的讀寫（#56）：以資料加密金鑰加密存在加密區
+ * （手機：DEK 由 Android Keystore 包裝、密文在 SQLite vault 表；網頁：不可匯出的 CryptoKey、密文在 IndexedDB）。
+ * 舊版明文在第一次讀取時搬進加密區並刪除明文。請透過 secrets.ts 使用。
+ */
+export const secure = makeSecure(async () => secretKv, plainKv);

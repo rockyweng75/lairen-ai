@@ -34,7 +34,8 @@ async function swipe(P, testID) {
   await P.mouse.up();
   await P.waitForTimeout(400);
 }
-const secretOf = (P) => P.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('household.')) return JSON.parse(localStorage.getItem(k)); } return null; });
+// #56 之後本機資料加密：用 App 的金鑰在頁面裡解密
+const { secretOf, profileOf } = require('./lib/local');
 
 (async () => {
   const browser = await chromium.launch();
@@ -93,7 +94,7 @@ const secretOf = (P) => P.evaluate(() => { for (let i = 0; i < localStorage.leng
     if (got.coffee) break;
   }
   check(got?.coffee, 'B 沒拿到個人帳金鑰');
-  const bId = JSON.parse(await B.evaluate(() => localStorage.getItem('profile'))).deviceId.slice(0, 4).toUpperCase();
+  const bId = (await profileOf(B)).deviceId.slice(0, 4).toUpperCase();
 
   // A：我的裝置 → 等平板出現 → 左滑「移除這台裝置」→ ConfirmDialog
   let listed = 0;

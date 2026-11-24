@@ -5,18 +5,20 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
-import { APP_NAME, todayTaipei } from '@home/shared';
+import { APP_NAME, decryptBackup, encryptBackup, todayTaipei, type HouseholdBackup, type InvitePayload } from '@home/shared';
 import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
-import { secure } from './secure';
+import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
+import { clearHouseholdLocal, prepareSecurity, readSecret, writeSecret } from './secrets';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
 import { getDriveToken } from './gdriveAuth';
-import { PROFILE_KEY, setLiveSession, type Profile } from './localStore';
+import { setLiveSession, type Profile } from './localStore';
+import { buildBackup, restorePlan } from './householdBackup';
 import { widgetData } from './widgets';
 import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
@@ -64,6 +66,10 @@ interface Session {
   deviceInviteCode: () => Promise<string | null>;
   /** 用邀請碼加入家庭 */
   joinWithInvite: (code: string, displayName: string) => Promise<void>;
+  /** 加密匯出家庭金鑰（#56）：通關密語加密的備份碼（換手機用；不含裝置私鑰） */
+  exportBackup: (passphrase: string) => Promise<string>;
+  /** 用備份碼還原：以同一位成員加入，收下個人帳金鑰 */
+  restoreFromBackup: (code: string, passphrase: string) => Promise<void>;
   /** 個人帳加密與解密（金鑰只在這台裝置） */
   sealPersonal: (value: EntryFields) => string;
   openPersonal: (sealed: string) => EntryFields | null;
@@ -122,13 +128,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const saveSecret = useCallback(async (hid: string, s: HouseholdSecret | null) => {
     secretRef.current = s;
     setSecret(s);
-    await secure.write(secretKey(hid), s);
+    await writeSecret(secretKey(hid), s);
   }, []);
 
   const saveProfile = useCallback(async (p: Profile) => {
     profileRef.current = p;
     setProfile(p);
-    await persist.write(PROFILE_KEY, p);
+    await saveProfileRecord(p);
   }, []);
 
   const loadHousehold = useCallback(async (p: Profile) => {
@@ -142,7 +148,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const base = snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized();
       // 被移除裝置在移除之後的紀錄不套用（#52）
       mat.current = materialize(ops.filter(opFilter({ entities: base.entities }, ops)), base);
-      const sec = normalizeSecret(await secure.read<HouseholdSecret>(secretKey(p.householdId)));
+      const sec = normalizeSecret(await readSecret<HouseholdSecret>(secretKey(p.householdId)));
       secretRef.current = sec;
       setSecret(sec);
     }
@@ -154,15 +160,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      let p = await persist.read<Profile>(PROFILE_KEY);
+      // 舊版明文機密搬進加密區、資料轉成加密（#56，可中斷重試）；失敗不擋住開啟，下次再試
+      await prepareSecurity({ background: true }).catch(() => null);
+      let p = await loadProfile();
       if (!p) {
         p = { deviceId: Crypto.randomUUID(), memberId: Crypto.randomUUID(), householdId: null, seq: 0 };
-        await persist.write(PROFILE_KEY, p);
       }
       if (!p.keys || !p.personalKey) {
         p = { ...p, keys: p.keys ?? generateDeviceKeyPair(random), personalKey: p.personalKey ?? generateKey(random) };
-        await persist.write(PROFILE_KEY, p);
       }
+      await saveProfileRecord(p);
       profileRef.current = p;
       setProfile(p);
       await loadHousehold(p);
@@ -184,7 +191,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // 依序寫入，避免並行寫入打亂順序
       writeChain.current = writeChain.current.then(async () => {
         await opStore.append(hid, ops);
-        await persist.write(PROFILE_KEY, profileRef.current);
+        await saveProfileRecord(profileRef.current!);
       }).catch(() => {});
       if (secretRef.current?.sync) {
         if (syncTimer.current) clearTimeout(syncTimer.current);
@@ -213,8 +220,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const leaveHousehold = useCallback(async () => {
     const p = profileRef.current!;
     if (p.householdId) {
-      await opStore.clear(p.householdId);
-      await secure.write(secretKey(p.householdId), null);
+      // 刪掉這個家庭的機密、快照與變更紀錄（#56：不留明文殘留）
+      await clearHouseholdLocal(p.householdId);
     }
     const next = { ...p, householdId: null, memberId: Crypto.randomUUID() };
     await saveProfile(next);
@@ -440,18 +447,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await saveSecret(p.householdId, { ...sec, sync: null });
   }, [saveSecret]);
 
-  const joinWithInvite = useCallback(async (code: string, displayName: string) => {
-    const inv = decodeInvite(code);
-    if (!inv) throw new Error('邀請碼格式不正確，請重新掃描或貼上');
-    if (!inv.sync) throw new Error('這個家庭還沒有設定同步方式，請家人先設定');
-    if (!displayName.trim() && !(inv.member && inv.pair)) throw new Error('請輸入你的稱呼');
-    const p = profileRef.current!;
+  const joinCore = useCallback(async (inv: InvitePayload, displayName: string, restore?: HouseholdBackup) => {
+    if (!inv.sync) throw new Error(restore ? '這個備份沒有同步設定，無法從家人那邊取回資料' : '這個家庭還沒有設定同步方式，請家人先設定');
+    if (!displayName.trim() && !(inv.member && inv.pair) && !restore) throw new Error('請輸入你的稱呼');
+    const p0 = profileRef.current!;
+    // 從備份還原：沿用原本裝置自己的個人帳金鑰作為解密備援（這台是新安裝，自己的金鑰還沒用過）
+    const p: Profile = restore?.ownPersonalKey ? { ...p0, personalKey: restore.ownPersonalKey } : p0;
     // 「加入我的另一台裝置」：沿用 QR 上的成員（稱呼不用重填）
     const asDevice = !!(inv.member && inv.pair);
-    const next: Profile = { ...p, householdId: inv.householdId, memberId: asDevice ? inv.member! : Crypto.randomUUID() };
+    const next: Profile = { ...p, householdId: inv.householdId, memberId: asDevice || restore ? inv.member! : Crypto.randomUUID() };
     // 先拉取家裡現有資料，確認邀請碼可用
     const epoch = inv.epoch ?? 1;
-    const sec: HouseholdSecret = { key: inv.key, epoch, keys: { ...(inv.keys ?? {}), [epoch]: inv.key }, sync: inv.sync };
+    const base: HouseholdSecret = { key: inv.key, epoch, keys: { ...(inv.keys ?? {}), [epoch]: inv.key }, sync: inv.sync };
+    const sec: HouseholdSecret = restore ? restorePlan(restore).secret : base;
     await persist.write(snapshotKey(inv.householdId), null);
     mat.current = emptyMaterialized();
     clock.current = new HlcClock(p.deviceId);
@@ -476,6 +484,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     });
     if (!result.pulled && !result.snapshotLoaded) throw new Error(inv.sync.kind === 'gdrive' ? '資料夾裡沒有家庭資料，請確認家人已把資料夾分享給這個 Google 帳號' : '沒有收到家庭資料，請確認同步伺服器是否開著');
+    if (restore) {
+      const meRow = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', next.memberId);
+      if (!meRow) throw new Error('家裡找不到備份裡的成員，可能已被移除；請請家人重新邀請');
+      await saveProfile(next);
+      await saveSecret(inv.householdId, sec);
+      // 登記這台裝置的公鑰；個人帳金鑰已從備份取得，之後自動寫持有證明
+      commit(mutations.publishDevice(next.memberId, { ...(meRow.devices ?? {}), [p.deviceId]: p.keys!.publicKey }), inv.householdId);
+      await writeChain.current;
+      setStatus('ready');
+      return;
+    }
     if (asDevice) {
       const meRow = getRow<{ devices?: Record<string, string> }>({ entities: mat.current.entities }, 'member', next.memberId);
       if (!meRow) throw new Error('家裡找不到這位成員，請在原本的裝置重新產生 QR Code');
@@ -494,6 +513,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await writeChain.current;
     setStatus('ready');
   }, [commit, saveProfile, saveSecret]);
+
+  const joinWithInvite = useCallback(async (code: string, displayName: string) => {
+    const inv = decodeInvite(code);
+    if (!inv) throw new Error('邀請碼格式不正確，請重新掃描或貼上');
+    await joinCore(inv, displayName);
+  }, [joinCore]);
+
+  const restoreFromBackup = useCallback(async (code: string, passphrase: string) => {
+    const b = await decryptBackup(code, passphrase);
+    await joinCore(restorePlan(b).invite, '', b);
+  }, [joinCore]);
+
+  const exportBackup = useCallback(async (passphrase: string) => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    if (!p?.householdId || !sec) throw new Error('還沒有加入家庭');
+    const hh = getRow<{ name: string }>({ entities: mat.current.entities }, 'household', p.householdId);
+    return encryptBackup(buildBackup(p, sec, hh?.name ?? ''), passphrase, { random });
+  }, []);
 
   // 發布這台裝置的公鑰到成員資料（舊資料或新裝置）
   useEffect(() => {
@@ -692,7 +730,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       household: hh ? { id: hh.id, name: hh.name, role: me?.role ?? 'Member' } : null,
       mutate: (m) => commit(m),
       createHousehold, leaveHousehold, allOps, receiveOps,
-      secret, syncStatus, syncNow: doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember,
+      secret, syncStatus, syncNow: doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember,
       sealPersonal: (v) => sealJson(personalKeyNow()!, v, random),
       openPersonal: (sealed) => {
         // 新版到舊版（移除裝置後的新帳目用新版，舊帳目用舊版）；這台自己的金鑰作為備援（收到轉交前在這台記的個人帳）
@@ -724,7 +762,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, removeMember, deviceInviteCode, removeMyDevice, lastSeenByDevice]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, removeMyDevice, lastSeenByDevice]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

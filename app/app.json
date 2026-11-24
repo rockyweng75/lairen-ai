@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "tw.home.inventory"
+      "package": "tw.home.inventory",
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -71,9 +72,10 @@
       [
         "expo-secure-store",
         {
-          "configureAndroidBackup": true
+          "configureAndroidBackup": false
         }
       ],
+      "./plugins/withBackupRules",
       [
         "expo-share-intent",
         {

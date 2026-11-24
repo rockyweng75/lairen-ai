@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import { recordSubscriptionUsage, subscriptionUrl } from './entitlement';
 import { itemViews } from './inventory';
 import { persist } from './persist';
-import { secure } from './secure';
+import { readSecret, writeSecret } from './secrets';
 import { itemsInRange } from './plans';
 import { liveRows, type SyncState } from './sync';
 import { allBookings, vehicles } from './vehicle';
@@ -64,12 +64,12 @@ export async function saveLifeSettings(s: LifeSettings) {
   await persist.write(LIFE_SETTINGS_KEY, s);
   emitLifeChange();
 }
-/** 選用金鑰：只存在裝置的加密儲存區（life.keys） */
+/** 選用金鑰：只存在裝置的加密區 life.keys（網頁版預設只存本次工作階段） */
 export async function loadLifeKeys(): Promise<LifeKeys> {
-  return (await secure.read<LifeKeys>(LIFE_KEYS_KEY).catch(() => null)) ?? {};
+  return (await readSecret<LifeKeys>(LIFE_KEYS_KEY).catch(() => null)) ?? {};
 }
 export async function saveLifeKeys(k: LifeKeys) {
-  await secure.write(LIFE_KEYS_KEY, k);
+  await writeSecret(LIFE_KEYS_KEY, k);
   emitLifeChange();
 }
 

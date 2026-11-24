@@ -27,14 +27,14 @@ const { chromium } = require('playwright');
     await A.waitForTimeout(1200);
   }
   console.log('usage line:', await A.getByTestId('usage-衛生紙').textContent().catch(() => '(none)'));
-  await A.screenshot({ path: 'shots11/ua-list.png' });
+  await A.screenshot({ path: require('path').join(process.env.E2E_SHOTS ?? require('os').tmpdir(), 'ua-list.png') });
   // 物品頁
   await A.getByTestId('item-衛生紙').click();
   await A.getByTestId('usage-text').waitFor();
   console.log('item page:', await A.getByTestId('usage-text').textContent());
   await A.getByTestId('usedup-open').click();
   await A.getByTestId('usedup-all').click();
-  await A.screenshot({ path: 'shots11/ua-sheet.png' });
+  await A.screenshot({ path: require('path').join(process.env.E2E_SHOTS ?? require('os').tmpdir(), 'ua-sheet.png') });
   await A.getByTestId('usedup-save').click();
   await A.getByText(/全部用完，已加入採購清單/).waitFor();
   console.log('stock:', await A.getByTestId('stock-display').textContent());
@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
   await A.getByTestId('home-low').waitFor();
   console.log('home low (衛生紙 有安全存量):', (await A.getByTestId('home-low').innerText()).replace(/\n+/g, ' | '));
   console.log('restock section:', await A.getByTestId('home-restock').count());
-  await A.screenshot({ path: 'shots11/ua-home.png' });
+  await A.screenshot({ path: require('path').join(process.env.E2E_SHOTS ?? require('os').tmpdir(), 'ua-home.png') });
   await A.getByTestId('tab-shopping').click();
   await A.getByTestId('shop-衛生紙').waitFor();
   console.log('shopping has 衛生紙');
