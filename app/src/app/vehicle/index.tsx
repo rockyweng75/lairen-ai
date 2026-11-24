@@ -106,13 +106,13 @@ export default function VehicleOverview() {
 
         <View style={{ backgroundColor: t.c.vehicleHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`編輯 ${v.name}`} onPress={() => setVehicleSheet({ editing: true })} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Text style={[t.type.bodyStrong, { color: t.c.onAccent, flex: 1 }]}>{v.name}{v.plate ? `・${v.plate}` : ''}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="edit" size={14} color={t.c.onAccent} /><Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>編輯</Text></View>
+            <Text style={[t.type.bodyStrong, { color: t.c.vehicleOnHero, flex: 1 }]}>{v.name}{v.plate ? `・${v.plate}` : ''}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="edit" size={14} color={t.c.vehicleOnHero} /><Text style={[t.type.caption, { color: t.c.vehicleOnHero, opacity: 0.8 }]}>編輯</Text></View>
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] }}>
             <View style={{ flex: 1 }}>
-              <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>里程</Text>
-              <Text style={[t.type.sheetTitle, { color: t.c.onAccent }]} testID="vehicle-odo">{km(v.odometer)}</Text>
+              <Text style={[t.type.caption, { color: t.c.vehicleOnHero, opacity: 0.8 }]}>里程</Text>
+              <Text style={[t.type.sheetTitle, { color: t.c.vehicleOnHero }]} testID="vehicle-odo">{km(v.odometer)}</Text>
             </View>
             <Button label="快速里程" variant="secondary" size="sm" onPress={() => setOdoOpen({ km: null })} testID="odo-update" />
           </View>
