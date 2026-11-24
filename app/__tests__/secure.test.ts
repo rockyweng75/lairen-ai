@@ -1,4 +1,4 @@
-import { makeSecure, secureKeyName, type SecureKv } from '../src/data/secureCore';
+import { legacyChain, makeSecure, secureKeyName, type SecureKv } from '../src/data/secureCore';
 import type { Kv } from '../src/data/kv';
 
 function stores() {
@@ -60,5 +60,42 @@ describe('機密資料加密保存', () => {
   it('鍵名只留加密區允許的字元', () => {
     expect(secureKeyName('household.0a1b-2c')).toBe('household.0a1b-2c');
     expect(secureKeyName('a/b:c d')).toBe('a_b_c_d');
+  });
+});
+
+describe('從 PR #54 版本升級（機密直存在 expo-secure-store）', () => {
+  function setup() {
+    const vault = new Map<string, string>();
+    const plain = new Map<string, string>();
+    const old = new Map<string, string>();
+    const vaultKv: SecureKv = { async get(k) { return vault.get(k) ?? null; }, async set(k, v) { if (v === null) vault.delete(k); else vault.set(k, v); } };
+    const plainKv: Kv = { async get(k) { return plain.get(k) ?? null; }, async set(k, v) { if (v === null) plain.delete(k); else plain.set(k, v); } };
+    const oldKv: SecureKv = { async get(k) { return old.get(k) ?? null; }, async set(k, v) { if (v === null) old.delete(k); else old.set(k, v); } };
+    const s = makeSecure(async () => vaultKv, legacyChain(async () => plainKv, async () => oldKv));
+    return { vault, plain, old, s };
+  }
+
+  it('舊 expo-secure-store 的家庭金鑰搬進加密區並刪掉舊值', async () => {
+    const { vault, old, s } = setup();
+    old.set(secureKeyName('household.h1'), '{"key":"k","epoch":1}');
+    expect(await s.read('household.h1')).toEqual({ key: 'k', epoch: 1 });
+    expect(JSON.parse(vault.get(secureKeyName('household.h1'))!)).toEqual({ key: 'k', epoch: 1 });
+    expect(old.has(secureKeyName('household.h1'))).toBe(false);
+  });
+
+  it('明文優先於舊加密區；兩邊都沒有回傳 null', async () => {
+    const { plain, old, s } = setup();
+    plain.set('ai.online', '{"provider":"a"}');
+    old.set('ai.online', '{"provider":"b"}');
+    expect(await s.read('ai.online')).toEqual({ provider: 'a' });
+    expect(await s.read('life.keys')).toBeNull();
+  });
+
+  it('不會讀取或刪除加密區自己的 vault.* 項目', async () => {
+    const { old, s } = setup();
+    old.set('vault.dek', 'DEK');
+    expect(await s.read('vault.dek')).toBeNull();
+    await s.write('vault.dek', null);
+    expect(old.get('vault.dek')).toBe('DEK');
   });
 });
