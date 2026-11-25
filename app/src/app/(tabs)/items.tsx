@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
-import { Badge, ConfirmDialog, EmptyState, Fab, FormField, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, ConfirmDialog, EmptyState, Fab, FormField, QuickStepper, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { useQuickRecord } from '../../features/useQuickRecord';
 import { ItemSheet } from '../../features/ItemSheet';
 import { ItemView, itemViews, locationNodes } from '../../data/inventory';
 import { mutations } from '../../data/mutations';
@@ -31,6 +32,8 @@ export default function Items() {
   const [sheet, setSheet] = useState<{ open: boolean; editing: ItemView | null }>({ open: false, editing: null });
   const [confirm, setConfirm] = useState<ItemView | null>(null);
   const [usedUp, setUsedUp] = useState<ItemView | null>(null);
+  // 一步用掉／入庫（3 秒內連按合併）、左滑加採購（#62）
+  const quick = useQuickRecord({ aboveNav: true });
 
   useEffect(() => {
     if (params.add) setSheet({ open: true, editing: null });
@@ -73,7 +76,7 @@ export default function Items() {
         </View>
         <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋名稱或 #標籤" testID="items-search" />
         <SegmentedControl value={filter} onChange={setFilter} options={[{ value: 'Consumable', label: `耗材・${all.filter((i) => i.trackingType === 'Consumable').length}` }, { value: 'Asset', label: `設備・${all.filter((i) => i.trackingType === 'Asset').length}` }]} testID="items-filter" />
-        {list.length ? <SwipeHint /> : null}
+        {list.length ? <SwipeHint text={filter === 'Consumable' ? '「−」用掉 1 個、「＋」入庫 1 個；向左滑可加採購、編輯或刪除' : '向左滑可編輯或刪除'} /> : null}
         {!list.length ? (
           term ? (
             <EmptyState icon="search" text="沒有符合的物品，試試其他關鍵字或切換耗材／設備。" />
@@ -93,9 +96,13 @@ export default function Items() {
               id={i.id}
               testID={`item-${i.name}`}
               onPress={() => router.push(i.trackingType === 'Asset' ? `/asset/${i.id}` : `/item/${i.id}`)}
-              actions={[
+              actions={i.trackingType === 'Consumable' ? [
+                { label: '加採購', icon: 'shopping', color: t.accent, onPress: () => quick.addShopping(i) },
                 { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
-                { label: '刪除', icon: 'delete', onPress: () => (i.trackingType === 'Asset' ? setConfirm(i) : removeConsumable(i)) },
+                { label: '刪除', icon: 'delete', onPress: () => removeConsumable(i) },
+              ] : [
+                { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
+                { label: '刪除', icon: 'delete', onPress: () => setConfirm(i) },
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
@@ -112,8 +119,8 @@ export default function Items() {
                   ) : null}
                 </View>
                 {i.trackingType === 'Consumable' ? (
-                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                    <Text style={[t.type.bodyStrong, { color: i.low ? t.c.warning : t.c.ink }]}>{formatQuantity(i.stock, i.baseUnit, i.conversions)}</Text>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <QuickStepper label={formatQuantity(i.stock, i.baseUnit, i.conversions)} name={i.name} minusDisabled={i.stock <= 0} onMinus={() => quick.step(i, 'use')} onPlus={() => quick.step(i, 'in')} testID={`quick-${i.name}`} />
                     {i.low ? <Badge label="低庫存" tone="warning" /> : usage.get(i.id)?.state === 'soon' ? <Badge label="快用完" tone="warning" /> : null}
                     {i.stock > 0 ? (
                       <Pressable accessibilityRole="button" accessibilityLabel={`${i.name}用完了`} onPress={() => setUsedUp(i)} hitSlop={6} testID={`usedup-open-${i.name}`}

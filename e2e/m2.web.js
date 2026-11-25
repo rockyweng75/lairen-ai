@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { addEntry } = require('./lib/entry');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/m2.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -96,16 +97,9 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('module-open-ledger').click();
   await A.getByTestId('ledger-expense').waitFor();
   console.log('shared expense:', await A.getByTestId('ledger-expense').textContent());
-  await A.getByTestId('entry-add').click();
-  await A.getByTestId('entry-amount').fill('150');
-  await A.getByTestId('entry-note').fill('咖啡');
-  await A.getByTestId('entry-personal').click();
-  await A.getByTestId('entry-save').click();
+  await addEntry(A, { amount: 150, note: '咖啡', personal: true });
   await A.getByText('已記一筆 餐飲 NT$ 150').waitFor();
-  await A.getByTestId('entry-add').click();
-  await A.getByTestId('entry-amount').fill('860');
-  await A.getByTestId('entry-note').fill('家庭晚餐');
-  await A.getByTestId('entry-save').click();
+  await addEntry(A, { amount: 860, note: '家庭晚餐' });
   await A.getByText('已記一筆 餐飲 NT$ 860').waitFor();
   console.log('shared expense after dinner:', await A.getByTestId('ledger-expense').textContent());
   await shot(A, 'p5-ledger');

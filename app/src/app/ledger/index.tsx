@@ -1,4 +1,4 @@
-import { budgetState, formatNtd, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, todayTaipei, type EntryType } from '@home/shared';
+import { budgetState, formatNtd, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, type EntryType } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -12,6 +12,7 @@ import { LEDGER_ICON, PAY_ICON } from '../../features/icons';
 import { Icon, IconTile } from '../../components/Icon';
 import { useFollowToday, useToday } from '../../data/today';
 import { SensitiveGate, useSensitiveScreen } from '../../features/AppLock';
+import { QuickEntrySheet } from '../../features/QuickEntrySheet';
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split('-').map(Number);
@@ -41,10 +42,9 @@ export default function LedgerOverview() {
   const [form, setForm] = useState<{ editing: EntryView | null; type: EntryType; amount: string; category: string; date: string; pay: string; note: string; personal: boolean } | null>(null);
   const [formError, setFormError] = useState<string>();
 
-  const openNew = () => {
-    setFormError(undefined);
-    setForm({ editing: null, type: 'Expense', amount: '', category: 'dining', date: todayTaipei(), pay: 'MobilePay', note: '', personal: scope === 'personal' });
-  };
+  // 新增走快速記帳（#62，與今天頁「記帳」共用）；編輯仍用完整表單
+  const [quick, setQuick] = useState(false);
+  const openNew = () => setQuick(true);
   const openEdit = (e: EntryView) => {
     setFormError(undefined);
     setForm({ editing: e, type: e.type, amount: e.amount != null ? String(e.amount) : '', category: e.category, date: e.date, pay: e.paymentMethod, note: e.note, personal: !!e.ownerUserId });
@@ -163,6 +163,7 @@ export default function LedgerOverview() {
       </ScrollView>
       <Fab label="記一筆" onPress={openNew} testID="entry-add" />
 
+      <QuickEntrySheet visible={quick} onClose={() => setQuick(false)} defaultPersonal={scope === 'personal' ? true : undefined} />
       <BottomSheet visible={!!form} onClose={() => setForm(null)} title={form?.editing ? '編輯帳目' : '記一筆'} testID="entry-sheet" footer={<Button label="儲存" block onPress={save} testID="entry-save" />}>
         {form ? (
           <>

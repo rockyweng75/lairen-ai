@@ -8,6 +8,7 @@
 //   PORT=8787 DATA_DIR=/tmp/relay-56 RELAY_SECRET=test-secret npm run dev -w relay
 // 再 `node e2e/storage-secrets.web.js`（會自己在 8081 提供 app/dist）；失敗截圖寫到 E2E_SHOTS（預設系統暫存資料夾），不要提交
 const { chromium } = require('playwright');
+const { addEntry } = require('./lib/entry');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -87,11 +88,7 @@ async function onlineKey(page) {
   await A.getByTestId('items-next').click();
   await A.getByTestId('home-scan').waitFor();
   await A.goto('http://localhost:8081/ledger');
-  await A.getByTestId('entry-add').click();
-  await A.getByTestId('entry-amount').fill('150');
-  await A.getByTestId('entry-note').fill('咖啡');
-  await A.getByTestId('entry-personal').click();
-  await A.getByTestId('entry-save').click();
+  await addEntry(A, { amount: 150, note: '咖啡', personal: true });
   await A.getByText(/已記一筆/).waitFor();
 
   // A：自備金鑰

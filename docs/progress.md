@@ -598,3 +598,24 @@
 - 需實機：生物辨識（加強等級開 App、切換、更換指紋後的失效畫面）、FLAG_SECURE、背景自動上鎖、離線語音喚醒、`network_security_config`
 - 審查修正（擁有者決定，PR #78）：`extra.allowLanCleartext` 預設 **true**（自架 NAS／家中中繼可用 `http://192.168.x.x`；App 內 `checkUrlPolicy` 強制 http 只限私有網段並在連線前提示，公網一律 HTTPS）；沒有 `exp` 的舊邀請碼 1.0 前接受（`TODO(1.0)` 起拒收）；`android.blockedPermissions` 移除 `READ_MEDIA_IMAGES`、`READ_MEDIA_VIDEO`，保留 `READ_EXTERNAL_STORAGE`（maxSdkVersion 32）；新增 `permissions.test.ts`
 - 驗證：shared 370、app 278、relay 13；tsc、web 建置；e2e security57、storage-secrets 通過
+## 記錄速度（#62）
+
+- `app/src/data/quick.ts`（純函式，寫入一律回傳 Mutation）
+  - `quickStep`：物品清單「−」用掉 1 個基本單位（FEFO）、「＋」入庫 1 個（不填效期，列入效期待補）；3 秒內同一物品同一方向連按合併成同一個 operationId——上一筆軟刪除後改寫成累計數量的一筆（異動只增不改），紀錄上只有一筆「用掉 N 瓶」，復原一次撤銷全部；上一筆被復原或刪掉就不合併
+  - `shouldOfferShopping`：用到 0、清單上沒有、這次也沒自動加入（低於安全存量）時，Toast 才出現「加進採購清單」（不自動加）
+  - `addItemToShopping`：物品左滑「加採購」、首頁「庫存不足」列「加採購」、用到 0 的 Toast 共用；數量單位沿用上次買進；已在清單上提示「已在採購清單」
+  - `shoppingSuggestions`：採購清單輸入框上方 chips——快用完（低於安全存量且不在清單）＋常買（近 60 天 ≥ 2 次採購，同一次採購算一次）；快用完排前面、最多 8 個；只在本機計算
+  - `fillExpiries`：一次補效期，同一個 Mutation、同一個 operationId（記在批次的 `expiryOperationId`，不動批次原本的 operationId，採購整筆撤銷不受影響）；`revert` 一次還原（含順便開啟的效期追蹤）
+  - `frequentUsed`：近 30 天用掉次數最多的 8 個耗材（只列有庫存的）
+  - 快速記帳：`recentEntries`（最近 5 筆，相同內容只列一次、待補金額不列）、`applyAmountKey`（自訂數字鍵）、`loadLastEntry`／`saveLastEntry`（分類、付款方式、共用／個人存在裝置 `ui.lastEntry`，不同步、不寫變更紀錄；不合法的值退回預設）
+- 元件：`SwipeRow` 支援三個動作（216px，最右預設 danger）；`Toast` 可加一個後續動作（`action`）；`QuickStepper`（清單列 −／＋，32px 按鈕、44px 點擊範圍）；`Icon` 加 `chevronUp`、`backspace`。design/components 的 SwipeRow、Toast 說明與預覽已更新
+- 畫面
+  - 物品清單：耗材每列 −／＋；左滑「加採購／編輯／刪除」（設備維持「編輯／刪除」、不顯示 −／＋）
+  - 首頁（#63 改成「今天」之前就是今天頁）：快速動作「用掉／記帳／加採購／掃描」（家計簿停用時不顯示記帳）；「庫存不足」列加「加採購」；「效期待補」2 件以上顯示「一次補」
+  - `QuickUseSheet`：常用品項＋搜尋，點了用掉 1 個、可連點；BottomSheet 會蓋住 Toast，所以面板內顯示結果與「復原」，關閉時把最後一則交給 Toast
+  - `QuickEntrySheet`：家計簿「＋」與首頁「記帳」共用；開啟即在金額（自訂數字鍵，不叫出系統鍵盤）、最近 5 筆 chips、分類精簡 4 個＋「更多…」、說明點「備註」才展開、日期點「今天」才展開；設定列（支出・家庭共用・行動支付）點開可改；儲存後 Toast 可復原。編輯既有帳目仍用原本的完整表單
+  - `BatchExpirySheet`：所有效期待補批次，每列 +3／+7／+14 天／自訂，上方「全部」一次套用，「儲存 N 筆」
+  - 採購清單：建議 chips；加入後 Toast 可復原
+- e2e：`e2e/quick-record.web.js` 依 issue 表格走過並斷言點擊次數 ≤ 目標（用掉 1、記帳 3、加採購 1、補 3 件效期 4；數字鍵輸入一個金額算一步）；另驗證連按合併、用到 0 的 Toast 按鈕、左滑三個動作、記住上次只在裝置（`ui.lastEntry` 存在、變更紀錄沒有）。`e2e/lib/entry.js` 共用記一筆流程，m2／no-leak／personal-key／personal-key-rotate／storage-secrets 改用
+- 驗證：app 單元測試新增 `quick.test.ts`（16 項）與元件測試 2 項；`npx tsc --noEmit`、`npx expo export --platform web` 通過
+- 需實機：數字鍵手感、連按合併（3 秒窗）、左滑三個動作的手勢與寬度
