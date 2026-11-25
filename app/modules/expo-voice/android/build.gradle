@@ -3,7 +3,7 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
-group = 'tw.home.inventory'
+group = 'tw.lairen.app'
 version = '0.1.0'
 
 expoModule {

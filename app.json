@@ -1,14 +1,14 @@
 {
   "expo": {
     "name": "居家倉管",
-    "slug": "home-inventory",
+    "slug": "lairen-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "tw.home.inventory"
+      "bundleIdentifier": "tw.lairen.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "tw.home.inventory"
+      "package": "tw.lairen.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -55,7 +55,7 @@
       ],
       "expo-web-browser"
     ],
-    "scheme": "homeinventory",
+    "scheme": "lairen",
     "extra": {
       "google": {
         "webClientId": "",

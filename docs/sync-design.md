@@ -149,7 +149,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 2. OAuth 同意畫面：外部、填 App 名稱；範圍加入 `.../auth/drive`；把家人的 Google 帳號加入測試使用者
    - 「測試中」狀態的更新權杖 7 天後失效，需要重新登入；要避免可改成「正式版」（未驗證的 App 會顯示警告畫面，家人按繼續即可，限 100 人）
 3. 憑證 → 建立 OAuth 用戶端 ID：
-   - Android：套件名稱 `tw.home.inventory`、填入簽署憑證的 SHA-1
+   - Android：套件名稱 `tw.lairen.app`、填入簽署憑證的 SHA-1
    - 網頁（選用）：已授權的 JavaScript 來源與重新導向 URI 填網頁版網址
 4. 把用戶端 ID 填到 `app/app.json` → `expo.extra.google`（`androidClientId`、`webClientId`），重新建置；開發時改完要用 `npx expo start -c` 清快取
 

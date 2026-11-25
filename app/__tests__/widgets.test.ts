@@ -166,8 +166,8 @@ describe('桌面小工具：載具', () => {
   });
 
   it('連結只帶成員 id，不帶載具號碼', () => {
-    expect(deepLink(carrierLink('mom'))).toBe('homeinventory://carrier?member=mom');
-    expect(deepLink(WIDGET_LINKS.maintenance)).toBe('homeinventory://due?filter=maintenance');
+    expect(deepLink(carrierLink('mom'))).toBe('lairen://carrier?member=mom');
+    expect(deepLink(WIDGET_LINKS.maintenance)).toBe('lairen://due?filter=maintenance');
   });
 });
 
@@ -219,9 +219,9 @@ describe('App 捷徑設定', () => {
   it('產生長按圖示的靜態捷徑', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { shortcutsXml } = require('../plugins/withAppShortcuts');
-    const xml: string = shortcutsXml({ scheme: 'homeinventory', shortcuts: [{ id: 'scan', label: '掃描', path: '/scan' }, { id: 'ask_photo', label: '拍照問助手', path: '/assistant?action=photo' }] }, 'tw.home.inventory');
-    expect(xml).toContain('android:data="homeinventory://scan"');
+    const xml: string = shortcutsXml({ scheme: 'lairen', shortcuts: [{ id: 'scan', label: '掃描', path: '/scan' }, { id: 'ask_photo', label: '拍照問助手', path: '/assistant?action=photo' }] }, 'tw.lairen.app');
+    expect(xml).toContain('android:data="lairen://scan"');
     expect(xml).toContain('android:shortcutShortLabel="@string/shortcut_ask_photo"');
-    expect(xml).toContain('android:targetClass="tw.home.inventory.MainActivity"');
+    expect(xml).toContain('android:targetClass="tw.lairen.app.MainActivity"');
   });
 });
