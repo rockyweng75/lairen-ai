@@ -49,7 +49,8 @@ const onResponse = ({ url, bytes }: { url: string; bytes: number }) => {
   if (platform) void recordSubscriptionUsage(platform, todayTaipei().slice(0, 7), bytes);
 };
 
-export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, onResponse });
+/** 辦公日曆（國定假日、補班）給家庭計劃月曆用：不論生活資訊模組是否開啟都會抓（一年最多 2 次，#83） */
+export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, alwaysOn: ['calendar'], onResponse });
 
 // ── 變動通知（畫面與推播排程只讀快取，資料更新後重算） ──
 const listeners = new Set<() => void>();
