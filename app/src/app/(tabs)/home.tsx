@@ -17,6 +17,11 @@ import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
 import { restockViews } from '../../data/usage';
 import { useToday } from '../../data/today';
+import { QuickEntrySheet } from '../../features/QuickEntrySheet';
+import { QuickUseSheet } from '../../features/QuickUseSheet';
+import { BatchExpirySheet } from '../../features/BatchExpirySheet';
+import { useQuickRecord } from '../../features/useQuickRecord';
+import type { IconName } from '../../components/Icon';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -39,6 +44,10 @@ export default function Home() {
     mutate(m);
     toast.show({ aboveNav: true, message: trip ? `已把「${item.name}」加到${formatDate(trip.due)}的「${trip.event.title}」` : `已把「${item.name}」加入採購清單`, onUndo: async () => mutate(mutations.deleteShopping(m.ids!.id)) });
   };
+  // 快速動作（#62）：用掉／記帳／加採購／掃描；首頁就是 #63 之前的「今天頁」
+  const quick = useQuickRecord({ aboveNav: true });
+  const ledgerOn = isModuleOn(sync, 'ledger');
+  const [quickSheet, setQuickSheet] = useState<'use' | 'entry' | 'expiry' | null>(null);
   const [amountFor, setAmountFor] = useState<EntryView | null>(null);
   const [amount, setAmount] = useState('');
   const summary = useMemo(() => homeSummary(sync), [sync]);
@@ -71,7 +80,12 @@ export default function Home() {
   return (
     <Screen>
       <ModuleHeader title="居家倉管" testID="module-switch" right={<NotifyBell />} />
-      <Button icon="scan" label="掃描條碼／發票" variant="outline" onPress={() => router.push('/scan')} testID="home-scan" />
+      <View style={{ flexDirection: 'row', gap: t.space[2] }} testID="home-quick">
+        <QuickAction icon="minus" label="用掉" onPress={() => setQuickSheet('use')} testID="home-quick-use" />
+        {ledgerOn ? <QuickAction icon="wallet" label="記帳" onPress={() => setQuickSheet('entry')} testID="home-quick-entry" tint={t.c.ledgerTint} color={t.c.ledgerStrong} /> : null}
+        <QuickAction icon="shopping" label="加採購" onPress={() => router.push('/shopping?action=add')} testID="home-quick-shopping" />
+        <QuickAction icon="scan" label="掃描" onPress={() => router.push('/scan')} testID="home-scan" tint={t.c.surfaceSubtle} color={t.c.ink2} />
+      </View>
       {shoppingCount ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/shopping')} testID="home-shopping" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>
           <Icon name="shopping" size={20} color={t.c.inventoryStrong} />
@@ -138,13 +152,14 @@ export default function Home() {
       {summary.low.length ? (
         <Section icon="lowStock" title={`庫存不足・${summary.low.length}`} testID="home-low">
           {summary.low.map((i) => (
-            <Row key={i.id} item={i} title={i.name} detail={`剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}・安全存量 ${i.safetyStock}`} badge={<Badge label="低庫存" tone="warning" />} onPress={() => router.push(`/item/${i.id}`)} />
+            <Row key={i.id} item={i} title={i.name} detail={`剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}・安全存量 ${i.safetyStock}`} badge={<Badge label="低庫存" tone="warning" />} onPress={() => router.push(`/item/${i.id}`)}
+              action={shopping.some((r) => r.itemId === i.id) ? undefined : '加採購'} onAction={() => quick.addShopping(i)} actionTestID={`low-add-${i.name}`} />
           ))}
         </Section>
       ) : null}
 
       {summary.expiryMissing.length ? (
-        <Section icon="expiry" title={`效期待補・${summary.expiryMissing.length}`} testID="home-expiry-missing">
+        <Section icon="expiry" title={`效期待補・${summary.expiryMissing.length}`} testID="home-expiry-missing" right={summary.expiryMissing.length > 1 ? <Pressable accessibilityRole="button" onPress={() => setQuickSheet('expiry')} hitSlop={8} testID="home-expiry-batch"><Text style={[t.type.control, { color: t.accent }]}>一次補</Text></Pressable> : undefined}>
           {summary.expiryMissing.map(({ batch, item }) => (
             <Row
               key={batch.id}
@@ -186,6 +201,9 @@ export default function Home() {
         </Section>
       ) : null}
 
+      <QuickUseSheet visible={quickSheet === 'use'} onClose={() => setQuickSheet(null)} aboveNav />
+      <QuickEntrySheet visible={quickSheet === 'entry'} onClose={() => setQuickSheet(null)} aboveNav />
+      <BatchExpirySheet visible={quickSheet === 'expiry'} onClose={() => setQuickSheet(null)} aboveNav />
       <BottomSheet visible={!!amountFor} onClose={() => setAmountFor(null)} title={`補金額・${amountFor?.note ?? ''}`} testID="amount-sheet" footer={<Button label="儲存金額" block testID="amount-save" onPress={() => {
         const n = Number(amount);
         if (!amountFor || !(n > 0)) return;
@@ -202,6 +220,19 @@ export default function Home() {
         <DateField label="有效期限" value={expiry} onChange={(v) => { setExpiry(v); setExpiryError(undefined); }} error={expiryError} testID="expiry-input" />
       </BottomSheet>
     </Screen>
+  );
+}
+
+function QuickAction({ icon, label, onPress, testID, tint, color }: { icon: IconName; label: string; onPress: () => void; testID: string; tint?: string; color?: string }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={testID}
+      style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: t.space[3], borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, backgroundColor: t.c.surface }}>
+      <View style={{ width: 36, height: 36, borderRadius: t.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: tint ?? t.accentTint }}>
+        <Icon name={icon} size={20} color={color ?? t.c.inventoryStrong} />
+      </View>
+      <Text style={[t.type.label, { color: t.c.ink2 }]}>{label}</Text>
+    </Pressable>
   );
 }
 

@@ -6,6 +6,7 @@
 // 再 `RELAY_DATA=/tmp/relay-noleak node e2e/no-leak.web.js`（會自己在 8081 提供 app/dist）
 // 截圖（失敗時）寫到 E2E_SHOTS 指定的資料夾，預設系統暫存資料夾；不要提交進 repo
 const { chromium } = require('playwright');
+const { addEntry } = require('./lib/entry');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -85,11 +86,7 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
   await A.getByTestId('home-scan').waitFor();
   for (const [amount, note, personal] of [['320', '全聯', false], ['150', '咖啡', true]]) {
     await A.goto('http://localhost:8081/ledger');
-    await A.getByTestId('entry-add').click();
-    await A.getByTestId('entry-amount').fill(amount);
-    await A.getByTestId('entry-note').fill(note);
-    if (personal) await A.getByTestId('entry-personal').click();
-    await A.getByTestId('entry-save').click();
+    await addEntry(A, { amount, note, personal: !!personal });
     await A.getByText(/已記一筆/).first().waitFor();
   }
 

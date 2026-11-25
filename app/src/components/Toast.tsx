@@ -9,6 +9,8 @@ export interface ToastOptions {
   onUndo?: () => void | Promise<void>;
   /** 有底部選單時設 true，提示列位於選單上方 16px */
   aboveNav?: boolean;
+  /** 另一個動作（例：用到 0 時「加進採購清單」）；點了執行並收起提示列 */
+  action?: { label: string; onPress: () => void; testID?: string };
 }
 
 interface ToastApi {
@@ -47,14 +49,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <View style={styles.fill}>
         {children}
         {current && (
-          <ToastView key={current.key} message={current.message} onUndo={current.onUndo} aboveNav={current.aboveNav} onDone={hide} onRestored={() => show({ message: '已復原', aboveNav: current.aboveNav })} />
+          <ToastView key={current.key} message={current.message} onUndo={current.onUndo} action={current.action} aboveNav={current.aboveNav} onDone={hide} onRestored={() => show({ message: '已復原', aboveNav: current.aboveNav })} />
         )}
       </View>
     </ToastContext.Provider>
   );
 }
 
-function ToastView({ message, onUndo, aboveNav, onDone, onRestored }: ToastOptions & { onDone: () => void; onRestored: () => void }) {
+function ToastView({ message, onUndo, action, aboveNav, onDone, onRestored }: ToastOptions & { onDone: () => void; onRestored: () => void }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
   return (
@@ -72,9 +74,24 @@ function ToastView({ message, onUndo, aboveNav, onDone, onRestored }: ToastOptio
       ]}
     >
       <Text style={[t.type.control, { color: t.c.toastFg, flex: 1 }]}>{message}</Text>
+      {action && (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          testID={action.testID ?? 'toast-action'}
+          onPress={() => {
+            onDone();
+            action.onPress();
+          }}
+          style={{ minHeight: t.size.touch, justifyContent: 'center', paddingLeft: t.space[3] }}
+        >
+          <Text style={[t.type.control, { color: t.c.toastAction, fontWeight: '700' }]}>{action.label}</Text>
+        </Pressable>
+      )}
       {onUndo && (
         <Pressable
           accessibilityRole="button"
+          testID="toast-undo"
           disabled={busy}
           hitSlop={8}
           onPress={async () => {
