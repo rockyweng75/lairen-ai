@@ -20,7 +20,7 @@
 ## 2. 專案結構
 
 ```
-home-inventory/
+lairen-ai/
 ├── CLAUDE.md                 # 見第 7 節草稿
 ├── app/                      # React Native（Expo，TypeScript）
 │   ├── src/theme/tokens.ts   # 由設計系統 tokens.json 產生，禁止手寫色碼

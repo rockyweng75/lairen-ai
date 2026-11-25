@@ -1,14 +1,14 @@
 {
   "expo": {
     "name": "來人 AI",
-    "slug": "home-inventory",
+    "slug": "lairen-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "tw.home.inventory"
+      "bundleIdentifier": "tw.lairen.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "tw.home.inventory",
+      "package": "tw.lairen.app",
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
@@ -166,7 +166,7 @@
       [
         "./plugins/withAppShortcuts",
         {
-          "scheme": "homeinventory",
+          "scheme": "lairen",
           "shortcuts": [
             {
               "id": "scan",
@@ -187,7 +187,7 @@
         }
       ]
     ],
-    "scheme": "homeinventory",
+    "scheme": "lairen",
     "extra": {
       "unlockPublicKey": "zeaQmuXdvPYZOYTLSJu2STFmU61WXtX-SxPEt-f4WaE",
       "google": {

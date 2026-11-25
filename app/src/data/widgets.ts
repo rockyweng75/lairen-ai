@@ -119,8 +119,8 @@ export function pickCarrier(carriers: WidgetCarrier[], memberId: string | null |
   return carriers.find((c) => c.memberId === memberId) ?? carriers[0] ?? null;
 }
 
-// ── 開啟 App 的連結（homeinventory://） ──
-export const APP_SCHEME = 'homeinventory';
+// ── 開啟 App 的連結（lairen://） ──
+export const APP_SCHEME = 'lairen';
 
 export const WIDGET_LINKS = {
   due: '/due?filter=expiry',

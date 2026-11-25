@@ -1,7 +1,7 @@
 /**
  * Android App Shortcuts（長按 App 圖示）：掃描、拍照問助手、採購清單。
- * 以靜態捷徑寫入 res/xml/shortcuts.xml，點擊時用 deeplink（homeinventory://）開對應畫面。
- * 用法（app.json）：["./plugins/withAppShortcuts", { "scheme": "homeinventory", "shortcuts": [{ "id", "label", "path" }] }]
+ * 以靜態捷徑寫入 res/xml/shortcuts.xml，點擊時用 deeplink（lairen://）開對應畫面。
+ * 用法（app.json）：["./plugins/withAppShortcuts", { "scheme": "lairen", "shortcuts": [{ "id", "label", "path" }] }]
  */
 const { AndroidConfig, withAndroidManifest, withDangerousMod, withStringsXml } = require('expo/config-plugins');
 const fs = require('fs');

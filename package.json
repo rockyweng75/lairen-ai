@@ -1,5 +1,5 @@
 {
-  "name": "home-inventory",
+  "name": "lairen-ai",
   "private": true,
   "workspaces": [
     "packages/*",
