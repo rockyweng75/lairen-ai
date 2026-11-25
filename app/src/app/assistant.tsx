@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, SegmentedControl, useToast, type ConfirmField } from '../components';
+import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, ConfirmDialog, SegmentedControl, useToast, type ConfirmField } from '../components';
 import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
 import { analysisSummary } from '../data/analysis';
@@ -55,6 +55,9 @@ export default function Assistant() {
   // 喚醒詞：?q=指令 直接送出；?voice=1 接續聆聽（at 讓同一句話再喊一次也會觸發）
   const { action, q: voiceQ, voice: voiceFollow, at: voiceAt } = useLocalSearchParams<{ action?: string; q?: string; voice?: string; at?: string }>();
   const voiceStatus = useVoiceStatus();
+  // #57：喚醒只用手機上的離線辨識；開啟前先說明
+  const [wakeConfirm, setWakeConfirm] = useState(false);
+  const wakeOffline = voice.wakeAvailable();
   const [wakeOn, setWakeOn] = useWakeSetting();
   const dictating = voiceStatus.kind === 'dictate';
   const key = household && me ? `assistant.${household.id}.${me.id}` : null;
@@ -75,7 +78,7 @@ export default function Assistant() {
   useEffect(() => { msgsRef.current = msgs; }, [msgs]);
   const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
   const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const onlineModel: OnlineModel | null = onlineReady(online) ? { config: online, call: (c, r) => callOnline(c, r) } : null;
+  const onlineModel: OnlineModel | null = onlineReady(online) ? { config: online, call: (c, r) => callOnline({ ...c, boundHost: online.boundHost }, r) } : null;
   const providerName = onlineModel ? ONLINE_PROVIDERS[online.provider].name : null;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [msgs.length]);
 
@@ -327,6 +330,7 @@ export default function Assistant() {
           ) : null}
           <Button icon="send" label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
         </View>
+        {dictating && !wakeOffline ? <Text style={[t.type.caption, { color: t.c.muted, paddingHorizontal: t.space[3], paddingBottom: t.space[2], backgroundColor: t.c.surface }]} testID="ai-mic-online">這支手機沒有離線語音辨識，這句話會送到手機的語音服務辨識。</Text> : null}
       </KeyboardAvoidingView>
 
       <BottomSheet visible={settings} onClose={() => setSettings(false)} title="助手設定" testID="ai-settings">
@@ -350,9 +354,10 @@ export default function Assistant() {
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
               <View style={{ flex: 1 }}>
                 <Text style={[t.type.body, { color: t.c.ink }]}>喊「來人啊」叫助手</Text>
-                <Text style={[t.type.caption, { color: t.c.muted }]}>App 開著時聽喚醒詞，可以直接接指令：「來人啊，衛生紙剩兩包」。辨識在手機上進行；App 到背景就停止收音。</Text>
+                <Text style={[t.type.caption, { color: t.c.muted }]}>App 開著時聽喚醒詞，可以直接接指令：「來人啊，衛生紙剩兩包」。只用手機上的離線辨識，聲音不離開手機；App 到背景就停止收音。</Text>
+                {!wakeOffline ? <Text style={[t.type.caption, { color: t.c.warning }]} testID="ai-wake-offline">這支手機沒有離線語音辨識，不能開喚醒（可以在系統設定下載離線語音）。麥克風鍵仍可使用。</Text> : null}
               </View>
-              <Switch value={wakeOn} onValueChange={(v) => { void setWakeOn(v).then((ok) => { if (!ok) toast.show({ message: '沒有麥克風權限，無法開啟' }); }); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="喊來人啊叫助手" testID="ai-wake" />
+              <Switch value={wakeOn} disabled={!wakeOffline && !wakeOn} onValueChange={(v) => { if (v) setWakeConfirm(true); else void setWakeOn(false); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="喊來人啊叫助手" testID="ai-wake" />
             </View>
             {wakeOn && !voice.available() ? <Text style={[t.type.caption, { color: t.c.warning }]}>這支手機沒有可用的語音辨識服務。</Text> : null}
           </>
@@ -371,6 +376,14 @@ export default function Assistant() {
         <Button label="拍照" icon="camera" block onPress={() => void choosePhoto('camera')} testID="ai-photo-camera" />
         <Button label="從相簿選擇" icon="photo" variant="outline" block onPress={() => void choosePhoto('library')} testID="ai-photo-library" />
       </BottomSheet>
-    </SafeAreaView>
+    <ConfirmDialog
+        visible={wakeConfirm}
+        title="開啟「來人啊」喚醒？"
+        message="App 開著的時候，麥克風會一直聽有沒有人喊「來人啊」。聲音只在手機上用離線辨識，不會送出、也不存檔；App 到背景就停止收音。"
+        confirmLabel="開啟"
+        onConfirm={() => { setWakeConfirm(false); void setWakeOn(true).then((ok) => { if (!ok) toast.show({ message: '沒有麥克風權限，無法開啟' }); }); }}
+        onCancel={() => setWakeConfirm(false)}
+      />
+      </SafeAreaView>
   );
 }

@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY, checkAdminRetention, type Role } from '@home/shared';
+import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, countdownText, PAIRING_TTL_MS, type Role } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -8,6 +8,7 @@ import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { DriveSheet } from '../features/DriveSheet';
+import { SensitiveGate, useSensitiveScreen } from '../features/AppLock';
 import { useTheme } from '../theme';
 
 interface MemberRow { id: string; displayName: string; role: Role }
@@ -21,8 +22,12 @@ export default function HouseholdSettings() {
   const router = useRouter();
   const t = useTheme();
   const toast = useToast();
-  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, inviteCode, removeMember, deviceInviteCode, deviceRevoked } = useSession();
+  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, canInvite, newInviteCode, removeMember, deviceInviteCode, deviceRevoked } = useSession();
   const [deviceCode, setDeviceCode] = useState<string | null>(null);
+  const [deviceExp, setDeviceExp] = useState(0);
+  // #57：家人邀請 15 分鐘有效、一次性；打開時產生，逾時或被用過就自動換新
+  const [invite, setInvite] = useState<{ code: string; exp: string; nonce: string } | null>(null);
+  const [nowMs, setNowMs] = useState(Date.now());
   const [confirmRemove, setConfirmRemove] = useState<MemberRow | null>(null);
   const [relaySheet, setRelaySheet] = useState(false);
   const [relayUrl, setRelayUrl] = useState('http://');
@@ -36,6 +41,24 @@ export default function HouseholdSettings() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const isAdmin = household?.role === 'Admin';
+  // 邀請碼、配對碼是敏感畫面：禁止截圖；App 鎖「只在敏感畫面」時要先解鎖
+  const secureOpen = inviteOpen || !!deviceCode;
+  const sensitive = useSensitiveScreen(secureOpen);
+  useEffect(() => {
+    if (!secureOpen) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [secureOpen]);
+  const inviteUsed = !!invite && liveRows<{ inviteNonce?: string }>(sync, 'member').some((m) => m.inviteNonce === invite.nonce);
+  useEffect(() => {
+    if (!inviteOpen) return;
+    if (!invite || inviteUsed || Date.parse(invite.exp) <= nowMs) {
+      if (invite && inviteUsed) toast.show({ message: '邀請碼已經用過，已產生新的一組' });
+      setInvite(newInviteCode());
+    }
+  }, [inviteOpen, invite, inviteUsed, nowMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inviteCode = invite?.code ?? null;
+  const relayPolicy = relayUrl.trim().length > 'http://'.length ? checkUrlPolicy(relayUrl.trim(), 'sync') : null;
   // 首次設定選了同步方式：?setup=drive|relay 直接打開對應的設定
   const { setup } = useLocalSearchParams<{ setup?: string }>();
   useEffect(() => {
@@ -122,10 +145,10 @@ export default function HouseholdSettings() {
           })}
         </SwipeGroup>
         {me ? <Button label="我的裝置" variant="outline" size="md" icon="settings" onPress={() => router.push('/devices' as never)} testID="my-devices-open" /> : null}
-        {inviteCode ? (
+        {canInvite ? (
           <>
-            <Button label="邀請家人" variant="outline" onPress={() => setInviteOpen(true)} testID="invite-open" />
-            {!deviceRevoked ? <Button label="加入我的另一台裝置" variant="secondary" size="md" onPress={async () => setDeviceCode(await deviceInviteCode())} testID="device-invite-open" /> : null}
+            <Button label="邀請家人" variant="outline" onPress={() => { setInvite(null); setNowMs(Date.now()); setInviteOpen(true); }} testID="invite-open" />
+            {!deviceRevoked ? <Button label="加入我的另一台裝置" variant="secondary" size="md" onPress={async () => { setDeviceExp(Date.now() + PAIRING_TTL_MS); setNowMs(Date.now()); setDeviceCode(await deviceInviteCode()); }} testID="device-invite-open" /> : null}
           </>
         ) : (
           <Notice tone="info" text="先設定下方的同步方式，就能出示 QR Code 讓家人掃描加入。" />
@@ -227,24 +250,37 @@ export default function HouseholdSettings() {
         <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼（見 relay/README.md），輸入它的網址。</Text>
         <FormField label="網址" value={relayUrl} onChangeText={setRelayUrl} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8787" testID="relay-url" />
         <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
+        {relayPolicy && relayPolicy.ok && relayPolicy.plaintext ? <Notice text={relayPolicy.warning} testID="relay-plaintext" /> : null}
+        {relayPolicy && !relayPolicy.ok ? <Text style={[t.type.caption, { color: t.c.muted }]}>{relayPolicy.reason}</Text> : null}
+        <Text style={[t.type.caption, { color: t.c.muted }]}>建議用 HTTPS（自架 TLS 或 Tailscale）。http:// 只能用在家裡的網路（192.168.x.x、10.x.x.x 等），連線前會提示；外部網址一律需要 https://。</Text>
         {relayError ? <Notice text={relayError} /> : null}
       </BottomSheet>
 
       <DriveSheet visible={driveOpen} onClose={() => setDriveOpen(false)} onDone={(msg) => toast.show({ message: msg })} />
 
       <BottomSheet visible={inviteOpen} onClose={() => setInviteOpen(false)} title="邀請家人" testID="invite-sheet" footer={<Button label="完成" block onPress={() => setInviteOpen(false)} />}>
-        <Text style={[t.type.body, { color: t.c.ink2 }]}>請家人打開 App，選「加入家人的家」掃描這個 QR Code。</Text>
-        {inviteCode ? <QrCode value={inviteCode} testID="invite-qr" /> : null}
-        <Notice tone="info" text="QR Code 內含家庭金鑰，只給家人看。" />
-        <Button label="改用文字傳送" variant="outline" size="md" onPress={() => inviteCode && Share.share({ message: inviteCode }).catch(() => {})} />
-        <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="invite-text">{inviteCode}</Text>
+        {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} /> : (
+          <>
+            <Text style={[t.type.body, { color: t.c.ink2 }]}>請家人打開 App，選「加入家人的家」掃描這個 QR Code。</Text>
+            {inviteCode ? <QrCode value={inviteCode} testID="invite-qr" /> : null}
+            <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'center' }]} testID="invite-countdown">{invite ? `${countdownText(Date.parse(invite.exp) - nowMs)} 後失效・只能用一次` : ''}</Text>
+            <Notice tone="info" text="QR Code 內含家庭金鑰，只給家人看。15 分鐘內有效、用過就失效，會自動換新的一組。" />
+            <Button label="改用文字傳送" variant="outline" size="md" onPress={() => inviteCode && Share.share({ message: inviteCode }).catch(() => {})} />
+            <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="invite-text">{inviteCode}</Text>
+          </>
+        )}
       </BottomSheet>
 
       <BottomSheet visible={!!deviceCode} onClose={() => setDeviceCode(null)} title="加入我的另一台裝置" testID="device-invite-sheet" footer={<Button label="完成" block onPress={() => setDeviceCode(null)} />}>
-        <Text style={[t.type.body, { color: t.c.ink2 }]}>在你的另一台裝置打開 App，選「加入家人的家」掃描這個 QR Code。加入後會沿用你的身分，個人帳金鑰會加密轉過去。</Text>
-        {deviceCode ? <QrCode value={deviceCode} testID="device-invite-qr" /> : null}
-        <Notice tone="info" text="只給自己的裝置掃描：10 分鐘內有效、只能用一次。QR Code 內含家庭金鑰與配對碼。" />
-        <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="device-invite-text">{deviceCode}</Text>
+        {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} /> : (
+          <>
+            <Text style={[t.type.body, { color: t.c.ink2 }]}>在你的另一台裝置打開 App，選「加入家人的家」掃描這個 QR Code。加入後會沿用你的身分，個人帳金鑰會加密轉過去。</Text>
+            {deviceCode && deviceExp > nowMs ? <QrCode value={deviceCode} testID="device-invite-qr" /> : null}
+            <Text style={[t.type.bodyStrong, { color: deviceExp > nowMs ? t.c.ink : t.c.danger, textAlign: 'center' }]} testID="device-invite-countdown">{deviceExp > nowMs ? `${countdownText(deviceExp - nowMs)} 後失效・只能用一次` : '已過期，請關閉後重新產生'}</Text>
+            <Notice tone="info" text="只給自己的裝置掃描：10 分鐘內有效、只能用一次。QR Code 內含家庭金鑰與配對碼。" />
+            <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="device-invite-text">{deviceExp > nowMs ? deviceCode : ''}</Text>
+          </>
+        )}
       </BottomSheet>
 
       <ConfirmDialog

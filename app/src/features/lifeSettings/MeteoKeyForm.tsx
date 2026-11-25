@@ -1,4 +1,5 @@
 import { forecastUrl, meteoRequest, PAID_PLATFORMS, parseForecast, type LifeKeys } from '@home/shared';
+import { useSecureScreen } from '../AppLock';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { Button, FormField, Notice, useToast } from '../../components';
@@ -7,6 +8,8 @@ import { useTheme } from '../../theme';
 
 /** Open-Meteo 商用金鑰（API key）：測試連線成功才儲存；可清除（可復原） */
 export function MeteoKeyForm({ keys }: { keys: LifeKeys }) {
+  // #57：自備金鑰畫面禁止截圖
+  useSecureScreen();
   const t = useTheme();
   const toast = useToast();
   const [value, setValue] = useState('');

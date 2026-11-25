@@ -1116,10 +1116,10 @@ export const mutations = {
   },
 
   // ── 成員 ──
-  joinMember(memberId: string, displayName: string, devices: Record<string, string>): Mutation {
+  joinMember(memberId: string, displayName: string, devices: Record<string, string>, inviteNonce?: string): Mutation {
     return {
       label: '加入家庭',
-      ops: [create('member', memberId, { displayName: displayName.trim(), role: 'Member', devices }), create('onboarding', memberId, { done: ['household', 'spaces', 'invite'], hidden: false })],
+      ops: [create('member', memberId, { displayName: displayName.trim(), role: 'Member', devices, ...(inviteNonce ? { inviteNonce } : {}) }), create('onboarding', memberId, { done: ['household', 'spaces', 'invite'], hidden: false })],
     };
   },
   updateMember(id: string, fields: { displayName?: string; role?: 'Admin' | 'Member' }): Mutation {

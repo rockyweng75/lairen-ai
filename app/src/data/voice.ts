@@ -10,6 +10,8 @@ import type { StartOptions, VoiceEvent } from '../../modules/expo-voice/src';
 export interface VoiceNative {
   present: boolean;
   isAvailable(): boolean;
+  /** #57：手機上的離線辨識（喚醒聆聽只用這個） */
+  isOnDeviceAvailable(): boolean;
   start(opts: StartOptions): void;
   stop(): void;
   cancel(): void;
@@ -41,6 +43,7 @@ const FATAL: Record<string, string> = {
   permission: '沒有麥克風權限，請到系統設定允許',
   language: '這支手機的語音辨識不支援中文（台灣），請在系統設定下載離線語音',
   unavailable: '這支手機沒有可用的語音辨識服務',
+  offline: '這支手機沒有離線語音辨識，不能開喚醒聆聽（聲音不能離開手機）',
 };
 const QUIET_ERRORS = new Set(['no-match', 'silence']);
 
@@ -69,7 +72,8 @@ export function createVoiceController(native: VoiceNative, timers: Timers = real
     restartTimer = null;
     if (!wakeOn || paused || dictation || running) return;
     running = true;
-    native.start({ locale: 'zh-TW', partial: false, preferOffline: true, quiet: true });
+    // #57：喚醒聆聽只用手機上的離線辨識，聲音不離開手機
+    native.start({ locale: 'zh-TW', partial: false, preferOffline: true, requireOffline: true, quiet: true });
     setStatus({ kind: 'wake' });
   };
   const scheduleWake = (ms: number) => {
@@ -124,11 +128,18 @@ export function createVoiceController(native: VoiceNative, timers: Timers = real
   return {
     get present() { return native.present; },
     available: () => native.present && native.isAvailable(),
+    /** 喚醒聆聽可用：有手機上的離線辨識 */
+    wakeAvailable: () => native.present && native.isOnDeviceAvailable(),
     status: () => status,
     subscribe(l: (s: VoiceStatus) => void) { listeners.add(l); return () => { listeners.delete(l); }; },
 
     /** 打開喚醒聆聽；onWake 收到「來人啊」後面的指令（可能是空字串） */
     enableWake(cb: (command: string) => void) {
+      // #57：沒有手機上的離線辨識就不開放喚醒聆聽（不退回會把聲音送到語音服務的一般辨識）
+      if (!native.isOnDeviceAvailable()) {
+        setStatus({ kind: 'error', message: FATAL.offline });
+        return;
+      }
       onWake = cb;
       if (wakeOn) return;
       wakeOn = true;

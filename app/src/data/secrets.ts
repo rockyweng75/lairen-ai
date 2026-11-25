@@ -4,16 +4,18 @@ import { opStore } from './opstore';
 import { persist, plainKv } from './persist';
 import { secure } from './secure';
 import { BYOK_KEYS, isSecretKey } from './secretKeys';
-import { getCipher, platform, readMeta, updateMeta } from './vault';
-import type { SecurityLevel } from './vaultCore';
+import { canUseAuthLevel, getCipher, platform, readMeta, resetDek, setDekProtection, updateMeta } from './vault';
+import type { AppLockSettings, SecurityLevel } from './vaultCore';
+import { isAuthLevel } from './dekStore';
 
 export { BYOK_KEYS, isSecretKey, SECRET_EXACT, SECRET_PREFIXES } from './secretKeys';
-export type { SecurityLevel } from './vaultCore';
+export type { AppLockSettings, SecurityLevel } from './vaultCore';
+export { DekLostError } from './dekStore';
 
 /**
  * 機密區（#56）：所有機密的讀寫集中在這裡（其他模組不得用 persist 讀寫機密鍵名，persist 會丟錯）。
  * 機密：裝置私鑰、household.<id>（家庭金鑰環、同步權杖、個人帳金鑰環、配對碼）、ai.online、life.keys、gdrive.auth、購買憑證。
- * 安全等級欄位（#59 預留）：只實作「基本」「標準」，「加強」「最高」之後開放。
+ * 安全等級：「基本」「標準」（#56）、「加強」（#57，資料加密金鑰綁生物辨識，只限手機）；「最高」之後開放（#59）。
  */
 export const readSecret = <T>(key: string) => secure.read<T>(key);
 export const writeSecret = (key: string, value: unknown) => secure.write(key, value);
@@ -27,12 +29,20 @@ export interface SecurityState {
   /** 加密實作較弱的原因（網頁非安全來源等），沒有則為 undefined */
   weak?: string;
   rememberByok: boolean;
+  /** 手機有設定生物辨識（能選「加強」、能開 App 鎖） */
+  biometric: boolean;
+  appLock: AppLockSettings | null;
+  /** 資料加密金鑰保存方式切換還沒完成 */
+  pendingLevel: SecurityLevel | null;
 }
 
 export async function getSecurityState(): Promise<SecurityState> {
   const m = await readMeta();
   const c = await getCipher().catch(() => null);
-  return { level: m.level, dataMode: m.dataMode, done: m.done, platform, weak: c ? c.weak : '無法開啟加密金鑰', rememberByok: m.rememberByok === true };
+  return {
+    level: m.level, dataMode: m.dataMode, done: m.done, platform, weak: c ? c.weak : '無法開啟加密金鑰', rememberByok: m.rememberByok === true,
+    biometric: await canUseAuthLevel(), appLock: m.appLock ?? null, pendingLevel: m.pendingLevel ?? null,
+  };
 }
 
 export const LEVEL_INFO: Record<SecurityLevel, { label: string; summary: string; cost: string; available: boolean }> = {
@@ -48,14 +58,20 @@ export const LEVEL_INFO: Record<SecurityLevel, { label: string; summary: string;
     cost: '手機壞掉或重設後，本機資料解不開；要靠家人裝置重新同步，或用「加密匯出家庭金鑰」還原。',
     available: true,
   },
-  enhanced: { label: '加強', summary: '標準＋解鎖需要生物辨識或裝置 PIN。', cost: '更換指紋／臉部或關閉螢幕鎖後金鑰失效。', available: false },
+  enhanced: {
+    label: '加強',
+    summary: '標準＋資料加密金鑰綁定生物辨識：每次開 App 都要指紋或臉部解鎖才讀得到資料。',
+    cost: '新增或刪除指紋／臉部、關閉螢幕鎖後金鑰失效，本機資料解不開；要用「加密匯出家庭金鑰」的備份碼或家人的邀請重新加入。開啟前請先做加密匯出。',
+    available: true,
+  },
   highest: { label: '最高', summary: '加強＋裝置身分金鑰在安全晶片內產生與運算。', cost: '需要重新配對，舊手機不能選。', available: false },
 };
 
 /** 這台裝置能不能選這個等級；不能時回傳原因 */
-export function levelProblem(level: SecurityLevel, ctx: { platform: 'web' | 'native'; sync: SyncConfig['kind'] | null }): string | null {
+export function levelProblem(level: SecurityLevel, ctx: { platform: 'web' | 'native'; sync: SyncConfig['kind'] | null; biometric?: boolean }): string | null {
   if (!LEVEL_INFO[level].available) return '之後開放';
   if (ctx.platform === 'web' && level !== 'standard') return '網頁版只能使用「標準」';
+  if (level === 'enhanced' && ctx.biometric === false) return '這支手機還沒設定指紋或臉部辨識';
   if (level === 'basic' && ctx.sync === 'gdrive') return '使用 Google 雲端硬碟同步時不能選「基本」';
   return null;
 }
@@ -102,15 +118,48 @@ export async function prepareSecurity(opts: { background?: boolean; onProgress?:
   else await convertData(opts.onProgress);
 }
 
-/** 切換安全等級（只實作基本／標準）：先改寫入模式，再就地轉換既有資料 */
+/**
+ * 切換安全等級：
+ * - 資料模式（基本＝不加密，其餘加密）：先改寫入模式，再就地轉換既有資料（可中斷）
+ * - 資料加密金鑰保存方式（標準 ↔ 加強）：DEK 不變、換保存位置，寫入後讀回確認（可中斷，下次開 App 完成）
+ * 往加強：先確保資料都已加密再綁生物辨識；離開加強：先把金鑰搬回標準再改資料模式。
+ */
 export async function setSecurityLevel(level: SecurityLevel, ctx: { sync: SyncConfig['kind'] | null }, onProgress?: (text: string) => void) {
-  const problem = levelProblem(level, { platform, sync: ctx.sync });
+  const problem = levelProblem(level, { platform, sync: ctx.sync, biometric: isAuthLevel(level) ? await canUseAuthLevel() : undefined });
   if (problem) throw new Error(problem);
   const m = await readMeta();
+  if (isAuthLevel(m.level) && !isAuthLevel(level)) {
+    onProgress?.('把加密金鑰改回不需生物辨識');
+    await setDekProtection('standard');
+  }
   const dataMode = dataModeOf(level);
-  await updateMeta({ level, dataMode, done: m.done && m.dataMode === dataMode });
+  const cur = await readMeta();
+  if (cur.dataMode !== dataMode || !isAuthLevel(level)) await updateMeta({ ...(isAuthLevel(level) ? {} : { level }), dataMode, done: cur.done && cur.dataMode === dataMode });
   if (converting) await converting.catch(() => null);
-  return convertData(onProgress);
+  const r = await convertData(onProgress);
+  if (isAuthLevel(level)) {
+    onProgress?.('請用指紋或臉部確認');
+    await setDekProtection(level);
+    // 加強等級一律「開 App 時」鎖定
+    const lock = (await readMeta()).appLock;
+    await updateMeta({ appLock: { mode: 'app', timeoutMin: lock?.timeoutMin ?? 5 } });
+  }
+  return r;
+}
+
+/** App 鎖設定（null＝關閉）；加強等級不能關、也不能改成「只在敏感畫面」 */
+export async function setAppLock(lock: AppLockSettings | null): Promise<void> {
+  const m = await readMeta();
+  if (isAuthLevel(m.level) && (!lock || lock.mode !== 'app')) throw new Error('「加強」等級每次開 App 都要解鎖，請先改回「標準」');
+  await updateMeta({ appLock: lock ?? undefined });
+}
+export const readAppLock = async () => (await readMeta()).appLock ?? null;
+export const readLevel = async () => (await readMeta()).level;
+
+/** 加強等級金鑰失效後重設：回到標準、建立新的資料加密金鑰（舊資料與機密解不開，當作沒有） */
+export async function resetAfterDekLost(): Promise<void> {
+  await resetDek();
+  await updateMeta({ done: false });
 }
 
 /** 網頁版：自備金鑰記住在這台電腦（預設只存本次工作階段）；切換時把現有金鑰搬到對應的位置 */

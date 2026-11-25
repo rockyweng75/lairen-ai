@@ -1,4 +1,4 @@
-import type { PlannedPush } from '@home/shared';
+import { redact, type PlannedPush } from '@home/shared';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -29,7 +29,8 @@ export async function schedulePushes(list: PlannedPush[]): Promise<void> {
   for (const p of list.slice(0, 30)) {
     await Notifications.scheduleNotificationAsync({
       identifier: p.id,
-      content: { title: p.title, body: p.body, data: { url: p.url ?? '/notifications' } },
+      // #57：推播會出現在鎖定畫面，內容先遮蔽（金額、號碼、Email 等）
+      content: { title: redact(p.title), body: redact(p.body), data: { url: p.url ?? '/notifications' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Math.max(p.at, now + 2000)), channelId: 'reminders' },
     });
   }

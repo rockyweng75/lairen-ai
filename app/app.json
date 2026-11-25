@@ -19,7 +19,11 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "tw.home.inventory",
-      "allowBackup": false
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -76,6 +80,13 @@
         }
       ],
       "./plugins/withBackupRules",
+      "./plugins/withNetworkSecurity",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "用來解鎖 App 與查看金鑰"
+        }
+      ],
       [
         "expo-share-intent",
         {
@@ -183,7 +194,8 @@
         "webClientId": "",
         "androidClientId": "",
         "iosClientId": ""
-      }
+      },
+      "allowLanCleartext": true
     }
   }
 }

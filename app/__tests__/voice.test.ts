@@ -1,19 +1,21 @@
-import type { VoiceEvent } from '../modules/expo-voice/src';
+import type { StartOptions, VoiceEvent } from '../modules/expo-voice/src';
 import { createVoiceController, MAX_BACKOFF_MS, RESTART_MS, type VoiceNative } from '../src/data/voice';
 
-function fakeNative() {
+function fakeNative(onDevice = true) {
   let cb: ((e: VoiceEvent) => void) | null = null;
   const calls: string[] = [];
+  const opts: StartOptions[] = [];
   const n: VoiceNative = {
     present: true,
     isAvailable: () => true,
-    start: (o) => { calls.push(o.partial ? 'start:dictate' : 'start:wake'); },
+    isOnDeviceAvailable: () => onDevice,
+    start: (o) => { opts.push(o); calls.push(o.partial ? 'start:dictate' : 'start:wake'); },
     stop: () => { calls.push('stop'); },
     cancel: () => { calls.push('cancel'); },
     addListener: (f) => { cb = f; return { remove: () => { cb = null; } }; },
   };
   const emit = (...es: VoiceEvent[]) => es.forEach((e) => cb?.(e));
-  return { n, calls, emit };
+  return { n, calls, emit, opts };
 }
 
 function fakeTimers() {
@@ -137,5 +139,40 @@ describe('語音輸入', () => {
     emit({ type: 'final', text: '冷氣清洗好了' }, { type: 'end' });
     expect(got).toEqual(['冷氣清洗好了']);
     expect(v.status()).toEqual({ kind: 'off' });
+  });
+});
+
+describe('語音喚醒只用離線辨識（#57）', () => {
+  it('喚醒聆聽要求離線辨識（requireOffline）；語音輸入只是優先離線', () => {
+    const f = fakeNative();
+    const v = createVoiceController(f.n, fakeTimers());
+    v.setForeground(true);
+    v.enableWake(() => undefined);
+    expect(f.opts[0]).toMatchObject({ requireOffline: true, preferOffline: true });
+    v.disableWake();
+    v.dictate({ onFinal: () => undefined });
+    expect(f.opts[1].requireOffline).toBeFalsy();
+    expect(f.opts[1].preferOffline).toBe(true);
+  });
+
+  it('沒有離線辨識：不開放喚醒、不開始收音，並說明原因', () => {
+    const f = fakeNative(false);
+    const v = createVoiceController(f.n, fakeTimers());
+    v.setForeground(true);
+    const seen: string[] = [];
+    v.subscribe((s) => seen.push(s.kind === 'error' ? s.message : s.kind));
+    v.enableWake(() => undefined);
+    expect(f.calls).toEqual([]);
+    expect(seen.join()).toContain('沒有離線語音辨識');
+    expect(v.wakeAvailable()).toBe(false);
+  });
+
+  it('原生模組回報 offline 錯誤時關閉喚醒（重試也沒用）', () => {
+    const f = fakeNative();
+    const v = createVoiceController(f.n, fakeTimers());
+    v.setForeground(true);
+    v.enableWake(() => undefined);
+    f.emit({ type: 'error', code: 'offline', message: 'x' }, { type: 'end' });
+    expect(v.status()).toMatchObject({ kind: 'error' });
   });
 });

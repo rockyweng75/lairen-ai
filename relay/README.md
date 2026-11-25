@@ -7,7 +7,8 @@ docker build -t home-relay relay
 docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET=自訂管理密碼 home-relay
 ```
 
-- App：家庭 → 同步方式 → 家裡的伺服器，輸入 `http://<這台電腦的區網 IP>:8787` 與管理密碼
+- App：家庭 → 同步方式 → 家裡的伺服器，輸入網址與管理密碼。**建議用 HTTPS**（見下方「自架 TLS」）
+- `http://` 只接受家裡的網路（`192.168.x.x`、`10.x.x.x`、`172.16–31.x.x`、`127.0.0.1`），App 會提示「同一個 Wi-Fi 上的人可能看到同步權杖」；外部網址（公網）一律要 HTTPS。正式版 Android 預設放行區網明文（app.json `extra.allowLanCleartext: true`），由 App 內檢查只允許私有網段；想在系統層完全禁止明文可改成 `false` 重新打包（#57、PR #78）
 - 在外面使用：透過 Tailscale 等方式連回家
 - 備份：備份 `/data` 這個 volume 即可（內容是密文）
 
@@ -23,3 +24,19 @@ docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET
 | `TRUST_PROXY` | 未設 | 放在反向代理後面時設 `1`，改用 `X-Forwarded-For` 判斷來源 IP（沒有代理時不要設，否則可被偽造） |
 
 限流只記在記憶體，重啟後歸零。安全設計見 `docs/security.md`。
+
+## 自架 TLS（建議）
+
+同步內容本來就是家庭金鑰加密的密文，但**同步權杖**是放在 HTTP 標頭裡的；用 `http://` 時同一個 Wi-Fi 上的人可能看到它（拿到權杖可以塞垃圾批次，但看不懂內容）。三種做法擇一：
+
+1. **Tailscale（最簡單）**：中繼主機與手機都裝 Tailscale，主機上執行 `tailscale serve --bg --https=443 http://localhost:8787`，App 填 `https://<主機名>.<tailnet>.ts.net`。憑證由 Tailscale 自動申請與更新，在外面也能用
+2. **Caddy 反向代理**（有網域名稱時）：`Caddyfile` 寫
+   ```
+   relay.example.com {
+     reverse_proxy localhost:8787
+   }
+   ```
+   Caddy 自動申請 Let's Encrypt 憑證；中繼加 `TRUST_PROXY=1`。只在家裡用可用 DNS 驗證（`tls { dns <你的 DNS 服務> }`），不必對外開 port
+3. **NAS 內建反向代理**（Synology／QNAP）：在 NAS 的「反向代理」把 `https://relay.<你的網域>` 轉到 `http://localhost:8787`，套用 NAS 申請的 Let's Encrypt 憑證
+
+自簽憑證 Android 預設不信任（App 只信任系統憑證），不建議使用。

@@ -20,6 +20,8 @@ class StartOptions : Record {
   @Field val partial: Boolean = true
   /** 優先用手機上的離線辨識（Android 12 以上有裝置端辨識器時） */
   @Field val preferOffline: Boolean = true
+  /** #57：只用手機上的離線辨識（喚醒聆聽）；沒有就回報 offline 錯誤，不退回會送到語音服務的一般辨識 */
+  @Field val requireOffline: Boolean = false
   /** 喚醒聆聽時，開始聆聽的那一下把提示音靜音（每次重新聆聽的「嗶」聲），準備好後 0.4 秒恢復 */
   @Field val quiet: Boolean = false
 }
@@ -67,9 +69,15 @@ class ExpoVoiceModule : Module() {
     recognizer = null
   }
 
-  private fun create(preferOffline: Boolean): SpeechRecognizer {
+  private fun onDeviceAvailable(ctx: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
+
+  private class OfflineUnavailable : Exception("這支手機沒有離線語音辨識")
+
+  private fun create(preferOffline: Boolean, requireOffline: Boolean): SpeechRecognizer {
     val ctx = context
-    val onDevice = preferOffline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
+    val onDevice = (preferOffline || requireOffline) && onDeviceAvailable(ctx)
+    if (requireOffline && !onDevice) throw OfflineUnavailable()
     return if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx)
   }
 
@@ -83,12 +91,19 @@ class ExpoVoiceModule : Module() {
         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx))
     }
 
+    /** #57：有沒有手機上的離線辨識（喚醒聆聽只用這個） */
+    Function("isOnDeviceAvailable") {
+      val ctx = appContext.reactContext ?: return@Function false
+      onDeviceAvailable(ctx)
+    }
+
     Function("start") { opts: StartOptions ->
       main.post {
         release()
         setMuted(opts.quiet)
-        val r = try { create(opts.preferOffline) } catch (e: Exception) {
-          sendEvent("onVoice", mapOf("type" to "error", "code" to "unavailable", "message" to (e.message ?: "語音辨識無法使用")))
+        val r = try { create(opts.preferOffline, opts.requireOffline) } catch (e: Exception) {
+          val code = if (e is OfflineUnavailable) "offline" else "unavailable"
+          sendEvent("onVoice", mapOf("type" to "error", "code" to code, "message" to (e.message ?: "語音辨識無法使用")))
           sendEvent("onVoice", mapOf("type" to "end"))
           return@post
         }
