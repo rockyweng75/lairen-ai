@@ -8,7 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, DateField, EmptyState, FormField, isIsoDate, Notice, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
-import { PhotoSlot } from '../../features/ItemSheet';
+import { PhotoLibraryLink, PhotoSlot } from '../../features/ItemSheet';
 import { pickPhoto } from '../../data/pickPhoto';
 import { loadPhoto, savePhoto } from '../../data/photos';
 import { isModuleOn } from '../../data/modules';
@@ -78,8 +78,8 @@ export default function AssetDetail() {
   const daysLeft = asset.warrantyUntil ? Math.round((Date.parse(asset.warrantyUntil) - Date.parse(today)) / 86400000) : 0;
   const retired = asset.status === 'Disposed' || asset.status === 'Sold';
 
-  const takePhoto = async (type: DocumentType) => {
-    const p = await pickPhoto('camera');
+  const takePhoto = async (type: DocumentType, source: 'camera' | 'library' = 'camera') => {
+    const p = await pickPhoto(source);
     if (!p) return;
     setSaving(type);
     try {
@@ -191,7 +191,9 @@ export default function AssetDetail() {
                     <Pressable accessibilityRole="button" accessibilityLabel={`刪除${DOCUMENT_LABEL[type]}`} onPress={() => removeDoc(d)} hitSlop={6}>
                       <Text style={[t.type.micro, { color: t.c.danger, textAlign: 'center' }]}>刪除</Text>
                     </Pressable>
-                  ) : null}
+                  ) : (
+                    <PhotoLibraryLink label={DOCUMENT_LABEL[type]} disabled={!!saving} onPress={() => void takePhoto(type, 'library')} testID={`doc-${type}-library`} />
+                  )}
                 </View>
               );
             })}

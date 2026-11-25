@@ -6,7 +6,8 @@ import { BackHeader, Badge, BottomSheet, Button, Card, Chip, DateField, EmptySta
 import { PurchaseMetaEditor, usePurchaseMeta } from '../features/PurchaseMeta';
 import { itemViews, type ItemView } from '../data/inventory';
 import { shoppingViews } from '../data/ledger';
-import { takeReceiptDraft } from '../data/handoff';
+import { setSharedIn, takeReceiptDraft } from '../data/handoff';
+import { pickPhoto } from '../data/pickPhoto';
 import { matchItem } from '../data/assistant';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -113,11 +114,28 @@ export default function PurchaseAdd() {
   }
 
   const results = pq.trim() ? items.filter((i) => i.name.includes(pq.trim())) : items;
+  /** 收據照片（#79）：交給助手的分層辨識（手機文字辨識 → 線上模型），結果回到這裡逐項確認才寫入 */
+  const readReceipt = async (source: 'camera' | 'library') => {
+    const p = await pickPhoto(source);
+    if (!p) return;
+    setSharedIn({ image: { uri: p.uri, mimeType: p.mimeType ?? 'image/jpeg' } });
+    router.push('/assistant');
+  };
   return (
     <Screen footer={<Button label="下一步" block onPress={() => validate() && setStep('confirm')} testID="add-next" />}>
       <BackHeader title="補登購買" />
       {draft ? <Notice tone="info" text={`已從收據帶入${draft.items.length ? ` ${draft.items.length} 個品項` : '商店與日期'}${draft.total != null ? `，收據總額 ${formatNtd(draft.total)}` : ''}。請逐項確認金額與對應的物品。`} testID="receipt-notice" /> : null}
       {formError ? <Notice text={formError} /> : null}
+      {!draft ? (
+        <Card testID="receipt-read">
+          <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>有收據嗎？</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>拍照或從相簿選收據，助手讀出商店、日期與品項後帶回這裡，逐項確認才會記錄。</Text>
+          <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+            <View style={{ flex: 1 }}><Button label="拍收據" icon="camera" size="sm" variant="outline" block onPress={() => void readReceipt('camera')} testID="receipt-camera" /></View>
+            <View style={{ flex: 1 }}><Button label="從相簿選擇" icon="photo" size="sm" variant="outline" block onPress={() => void readReceipt('library')} testID="receipt-library" /></View>
+          </View>
+        </Card>
+      ) : null}
       <PurchaseMetaEditor value={meta} onChange={setMeta} collapsible={false} />
       <Text style={[t.type.label, { color: t.c.ink2 }]}>品項・{lines.length}</Text>
       {!lines.length ? <EmptyState icon="receipt" text="尚未加入品項。可以加入要入庫的物品，或只記帳的東西（例：零食）。" /> : null}

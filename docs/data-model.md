@@ -212,7 +212,7 @@
 - 重疊即時提示並建議下一個可用時段；不能和保養停用時段重疊；同一人同時段只能預約一台（`checkBooking`、`nextAvailable`）
 - 隱私：共用資料只有「誰、哪個時段」；備註存在 **BookingNote**（OwnerUserId、Sealed：個人金鑰加密），只有預約人看得到
 - 週曆（成員代表色 member1–3、格子只顯示名字）；總覽「現在誰在用」只顯示名字；超過結束時間沒按「已還車」且下一筆 3 小時內接續時，只通知下一位預約者（`overdueForNext`）
-**VehicleRecord**：VehicleId、Type（Fuel / Charge / Service / Repair / Tax / Insurance / Parking）、Date、Odometer?、Amount、Liters?、FullTank、Note、LedgerEntryId?、ServiceItemIds?、PolicyId?
+**VehicleRecord**：VehicleId、Type（Fuel / Charge / Service / Repair / Tax / Insurance / Parking）、Date、Odometer?、Amount、Liters?、FullTank、Note、LedgerEntryId?、ServiceItemIds?、PolicyId?、Photo?（收據照片雜湊，#79；照片本身同其他照片存在裝置的照片快取，加油／充電紀錄不顯示）
 - 加油、充電、保養、維修必填里程；里程大於目前值時自動更新車輛里程
 - 油耗只用「加滿到加滿」區間計算：km ÷ 公升；低於平均 90% 標紅
 - 每筆有金額的紀錄同步寫入家計簿「交通」支出；刪除時一併刪除

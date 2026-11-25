@@ -6,9 +6,11 @@ import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedCo
 import { lifeFetcher, loadLifeSettings } from '../data/life';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
+import { loadPhoto, savePhoto } from '../data/photos';
 import { useSession } from '../data/session';
 import type { VehicleRecordRow, VehicleRow } from '../data/vehicle';
 import { useTheme } from '../theme';
+import { ReceiptPhotoField } from './ReceiptPhoto';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
@@ -97,9 +99,13 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
     void Promise.all([oilHistory(lifeFetcher), loadLifeSettings()]).then(([hist, st]) => setOil({ hist, fuel: vehicle?.kind === 'Motorcycle' ? '92' : st.fuel ?? '95' })).catch(() => setOil(null));
   }, [visible, lifeOn, vehicle?.kind]);
   const [error, setError] = useState<string>();
+  // 收據照片（#79）：雜湊寫進紀錄，照片本身在裝置的照片快取
+  const [photo, setPhoto] = useState<{ hash: string | null; uri?: string }>({ hash: null });
   useEffect(() => {
     if (!visible) return;
     setError(undefined);
+    setPhoto({ hash: editing?.photo ?? null });
+    if (editing?.photo) void loadPhoto(editing.photo).then((u) => u && setPhoto((x) => (x.hash === editing.photo ? { ...x, uri: u } : x)));
     setF(editing
       ? { type: editing.type, date: editing.date, odometer: editing.odometer != null ? String(editing.odometer) : '', amount: String(editing.amount), liters: editing.liters != null ? String(editing.liters) : '', fullTank: editing.fullTank, note: editing.note, isRegularService: editing.isRegularService }
       : { type, date: todayTaipei(), odometer: '', amount: '', liters: '', fullTank: true, note: '', isRegularService: false });
@@ -111,7 +117,7 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
   const types: RecordType[] = [energyType(vehicle.kind), 'Service', 'Repair', 'Parking', 'Tax', 'Insurance'];
   const save = () => {
     if (!isIsoDate(f.date)) return setError('日期格式不正確');
-    const fields = { date: f.date, odometer: num(f.odometer), amount: Number(f.amount) || 0, liters: energy ? num(f.liters) : null, fullTank: energy ? f.fullTank : false, note: f.note, isRegularService: f.isRegularService };
+    const fields = { date: f.date, odometer: num(f.odometer), amount: Number(f.amount) || 0, liters: energy ? num(f.liters) : null, fullTank: energy ? f.fullTank : false, note: f.note, isRegularService: f.isRegularService, photo: energy ? undefined : photo.hash };
     if (editing) {
       const m = mutations.updateRecord(vehicle, editing, fields);
       if (typeof m === 'string') return setError(m);
@@ -155,7 +161,16 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
         return est ? <Chip icon="fuel" label={`依當週牌價估算 $${est}（${FUEL_LABEL[oil.fuel]}）`} onPress={() => set({ amount: String(est) })} testID="record-oil-estimate" /> : null;
       })() : null}
       <FormField label="備註" value={f.note} onChangeText={(v) => set({ note: v })} placeholder={energy ? '例：95 無鉛' : '例：換機油、輪胎'} />
-      {energy ? <Text style={[t.type.caption, { color: t.c.muted }]}>油耗只用「加滿到加滿」計算，沒加滿的量會併入下一次。</Text> : null}
+      {energy ? <Text style={[t.type.caption, { color: t.c.muted }]}>油耗只用「加滿到加滿」計算，沒加滿的量會併入下一次。</Text> : (
+        <ReceiptPhotoField label="收據" uri={photo.uri} testID="record-receipt" onPicked={async (uri) => {
+          try {
+            const ph = await savePhoto(uri);
+            setPhoto({ hash: ph.hash, uri });
+          } catch {
+            setError('照片儲存失敗，請再試一次');
+          }
+        }} />
+      )}
     </BottomSheet>
   );
 }

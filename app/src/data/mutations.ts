@@ -816,16 +816,17 @@ export const mutations = {
    * 新增紀錄：同步寫入家計簿「交通」支出；里程大於目前值時更新車輛里程；
    * 定期保養重設下次保養基準。全部同一個 operationId。
    */
-  addRecord(v: VehicleRow, fields: { type: RecordType; date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; paymentMethod?: string; policyId?: string | null }, memberId: string | null): Mutation | string {
+  addRecord(v: VehicleRow, fields: { type: RecordType; date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; paymentMethod?: string; policyId?: string | null; photo?: string | null }, memberId: string | null): Mutation | string {
     const f = { ...fields, odometer: NEEDS_ODOMETER.includes(fields.type) || fields.odometer ? fields.odometer : null, liters: fields.type === 'Fuel' || fields.type === 'Charge' ? fields.liters : null, isRegularService: fields.type === 'Service' && fields.isRegularService };
     const err = validateRecord(f);
     if (err) return err;
     const id = uuid();
     const entryId = uuid();
     const note = `${v.name} ${RECORD_LABEL[f.type]}${f.note.trim() ? `・${f.note.trim()}` : ''}`;
-    const { paymentMethod, ...rec } = f;
+    const { paymentMethod, photo, ...rec } = f;
     const ops: OpDraft[] = [
-      create('vehicleRecord', id, { ...rec, policyId: f.policyId ?? null, note: f.note.trim(), vehicleId: v.id, ledgerEntryId: entryId, operationId: id, userId: memberId }),
+      // photo：收據照片雜湊（#79，照片本身只存在裝置的照片快取，與保單照片相同）
+      create('vehicleRecord', id, { ...rec, policyId: f.policyId ?? null, note: f.note.trim(), vehicleId: v.id, ledgerEntryId: entryId, operationId: id, userId: memberId, ...(photo ? { photo } : {}) }),
       entryOp(entryId, { type: 'Expense', amount: f.amount, date: f.date, category: 'transport', paymentMethod: paymentMethod ?? 'Cash', note, source: 'Vehicle', sourceRefId: id }, null, undefined, id),
     ];
     const vp: Record<string, unknown> = {};
@@ -835,11 +836,12 @@ export const mutations = {
     return { label: `記錄${RECORD_LABEL[f.type]}`, ops, ids: { id, entryId } };
   },
   /** 修改紀錄（金額、日期、備註同步更新家計簿）；補登保養時沒填金額的，補上金額才記帳 */
-  updateRecord(v: VehicleRow, r: VehicleRecordRow, fields: { date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean }): Mutation | string {
+  updateRecord(v: VehicleRow, r: VehicleRecordRow, fields: { date: string; odometer: number | null; amount: number; liters: number | null; fullTank: boolean; note: string; isRegularService: boolean; photo?: string | null }): Mutation | string {
     const err = validateRecord({ type: r.type, ...fields });
     if (err) return err;
     const note = `${v.name} ${RECORD_LABEL[r.type]}${fields.note.trim() ? `・${fields.note.trim()}` : ''}`;
-    const ops: OpDraft[] = [patch('vehicleRecord', r.id, { ...fields, note: fields.note.trim(), isRegularService: r.type === 'Service' && fields.isRegularService })];
+    const { photo, ...rest } = fields;
+    const ops: OpDraft[] = [patch('vehicleRecord', r.id, { ...rest, note: fields.note.trim(), isRegularService: r.type === 'Service' && fields.isRegularService, ...(photo !== undefined && photo !== (r.photo ?? null) ? { photo } : {}) })];
     if (r.ledgerEntryId) ops.push(patch('ledgerEntry', r.ledgerEntryId, { amount: fields.amount, date: fields.date, note }));
     else {
       const entryId = uuid();
@@ -948,7 +950,7 @@ export const mutations = {
    * 補登保養：只要日期與項目；勾選的項目各自重新起算。
    * 里程、金額選填：沒填里程用目前里程起算；沒填金額只留紀錄不記帳（之後補上金額才記入家計簿）。
    */
-  logService(s: SyncState, v: VehicleRow, input: { date: string; itemIds: string[]; odometer: number | null; amount: number | null; note: string }, memberId: string | null, today: string): (Mutation & { recordId: string }) | string {
+  logService(s: SyncState, v: VehicleRow, input: { date: string; itemIds: string[]; odometer: number | null; amount: number | null; note: string; photo?: string | null }, memberId: string | null, today: string): (Mutation & { recordId: string }) | string {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return '請選擇日期';
     if (input.date > today) return '日期不能晚於今天';
     const items = input.itemIds.map((id) => getRow<ServiceItemRow>(s, 'serviceItem', id)).filter((x): x is ServiceItemRow => !!x && !x.isDeleted && x.vehicleId === v.id);
@@ -961,14 +963,14 @@ export const mutations = {
     let ops: OpDraft[];
     let recordId: string;
     if (input.amount) {
-      const m = mutations.addRecord(v, { type: 'Service', date: input.date, odometer: km, amount: input.amount, liters: null, fullTank: false, note, isRegularService: false }, memberId);
+      const m = mutations.addRecord(v, { type: 'Service', date: input.date, odometer: km, amount: input.amount, liters: null, fullTank: false, note, isRegularService: false, photo: input.photo ?? null }, memberId);
       if (typeof m === 'string') return m;
       recordId = m.ids!.id;
       ops = m.ops;
       ops[0] = { ...ops[0], fields: { ...ops[0].fields, serviceItemIds: items.map((i) => i.id) } };
     } else {
       recordId = uuid();
-      ops = [create('vehicleRecord', recordId, { type: 'Service', date: input.date, odometer: km, amount: 0, liters: null, fullTank: false, note, isRegularService: false, vehicleId: v.id, ledgerEntryId: null, operationId: recordId, userId: memberId, serviceItemIds: items.map((i) => i.id) })];
+      ops = [create('vehicleRecord', recordId, { type: 'Service', date: input.date, odometer: km, amount: 0, liters: null, fullTank: false, note, isRegularService: false, vehicleId: v.id, ledgerEntryId: null, operationId: recordId, userId: memberId, serviceItemIds: items.map((i) => i.id), ...(input.photo ? { photo: input.photo } : {}) })];
       if (input.odometer != null && input.odometer > v.odometer) ops.push(patch('vehicle', v.id, { odometer: input.odometer, odometerAt: input.date }));
     }
     for (const it of items) ops.push(patch('serviceItem', it.id, { lastKm: km, lastDate: input.date, lastRecordId: recordId }));

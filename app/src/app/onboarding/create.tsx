@@ -16,7 +16,7 @@ const DEFAULT_ITEMS = ['tissue', 'detergent', 'dish-soap', 'rice', 'eggs', 'milk
 const PERMISSIONS: Array<{ key: PermissionKind; label: string; desc: string }> = [
   { key: 'camera', label: '相機', desc: '掃發票、商品條碼、拍收據與效期標籤' },
   { key: 'notifications', label: '通知', desc: '快到期、該補貨、該保養時提醒' },
-  { key: 'photos', label: '相簿', desc: '從相簿選收據或保固憑證照片' },
+  { key: 'photos', label: '相簿', desc: '從相簿選收據、發票或保固憑證照片（Android 13 以上不需要權限）' },
 ];
 
 /** 建立路徑：家庭名稱與稱呼 → 選模組 → 資料存取設定 → 選空間 → 選常用物品（可略過）。全部在本機建立。 */

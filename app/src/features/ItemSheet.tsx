@@ -216,15 +216,31 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
           <Text style={[t.type.label, { color: t.c.ink2 }]}>保固憑證・{Object.keys(photos).length}/3</Text>
           <View style={{ flexDirection: 'row', gap: t.space[2] }}>
             {REQUIRED_DOCUMENTS.map((d) => (
-              <PhotoSlot key={d} label={DOCUMENT_LABEL[d]} photo={photos[d]} testID={`new-doc-${d}`} onPick={async () => {
-                const p = await pickPhoto('camera');
-                if (p) setPhotos((x) => ({ ...x, [d]: p }));
-              }} />
+              <View key={d} style={{ flex: 1, gap: 4 }}>
+                <PhotoSlot label={DOCUMENT_LABEL[d]} photo={photos[d]} testID={`new-doc-${d}`} onPick={async () => {
+                  const p = await pickPhoto('camera');
+                  if (p) setPhotos((x) => ({ ...x, [d]: p }));
+                }} />
+                <PhotoLibraryLink label={DOCUMENT_LABEL[d]} testID={`new-doc-${d}-library`} onPress={async () => {
+                  const p = await pickPhoto('library');
+                  if (p) setPhotos((x) => ({ ...x, [d]: p }));
+                }} />
+              </View>
             ))}
           </View>
         </>
       ) : null}
     </BottomSheet>
+  );
+}
+
+/** 拍照格子下方的「從相簿選擇」（#79：保固書、發票、收據常是已經拍好的照片；Android 13 以上走系統相片挑選器，不需要權限） */
+export function PhotoLibraryLink({ label, onPress, disabled, testID }: { label: string; onPress: () => void; disabled?: boolean; testID?: string }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`從相簿選擇${label}`} disabled={disabled} onPress={onPress} hitSlop={6} testID={testID} style={{ minHeight: 24, justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}>
+      <Text style={[t.type.micro, { color: t.accent, textAlign: 'center' }]}>從相簿選擇</Text>
+    </Pressable>
   );
 }
 
