@@ -64,6 +64,8 @@ export interface LifeFetcherOptions {
   isOnline?: () => boolean;
   /** 模組停用時回傳 false：不發出任何查詢 */
   enabled?: () => boolean;
+  /** 不受模組開關影響的來源（#83 家庭計劃月曆的辦公日曆）：仍走同一套快取、預算與退避 */
+  alwaysOn?: LifeSourceId[];
   /** 每次成功取得回應後通知（供應商服務用量統計：位元組數以 UTF-8 計） */
   onResponse?: (info: { source: LifeSourceId; url: string; bytes: number }) => void;
   /** 覆寫每日預算（測試用） */
@@ -94,6 +96,7 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
   const now = opts.now ?? (() => Date.now());
   const online = opts.isOnline ?? (() => true);
   const enabled = opts.enabled ?? (() => true);
+  const alwaysOn = new Set(opts.alwaysOn ?? []);
   const inflight = new Map<string, Promise<LifeResult<unknown>>>();
   let state: LifeFetcherState | null = null;
   /** 第一次讀狀態時同時進來的請求共用同一次讀取（否則各自建立狀態物件，用量與失敗紀錄會互相覆蓋） */
@@ -136,7 +139,7 @@ export function createLifeFetcher(opts: LifeFetcherOptions) {
     const mode = req.mode ?? 'auto';
     const cached = await readCache<T>(req.key);
     const fromCache = (status: LifeStatus, error?: string): LifeResult<T> => ({ data: cached?.data ?? null, at: cached?.at ?? null, status, ...(error ? { error } : {}) });
-    if (!enabled()) return fromCache('disabled');
+    if (!enabled() && !alwaysOn.has(req.source)) return fromCache('disabled');
     if (mode === 'cacheOnly') return fromCache(cached ? 'cached' : 'stale');
     const t = now();
     if (cached && !req.force && mode === 'auto' && t - cached.at < req.ttl) return fromCache('cached');

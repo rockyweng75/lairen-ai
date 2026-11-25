@@ -22,12 +22,12 @@ export function MonthHeader({ label, count, total, background, testID }: { label
   );
 }
 
-/** 日期標題：今天・11/17（二）＋筆數 */
-export function DayHeader({ label, count, testID }: { label: string; count: number; testID?: string }) {
+/** 日期標題：今天・11/17（二）＋筆數；color 可改日期顏色（家庭計劃清單的假日） */
+export function DayHeader({ label, count, color, testID }: { label: string; count: number; color?: string; testID?: string }) {
   const t = useTheme();
   return (
     <View testID={testID} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: t.space[1] }}>
-      <Text style={[t.type.bodyStrong, { color: t.c.ink2 }]}>{label}</Text>
+      <Text style={[t.type.bodyStrong, { color: color ?? t.c.ink2 }]}>{label}</Text>
       <Text style={[t.type.caption, { color: t.c.muted }]}>{count} 筆</Text>
     </View>
   );

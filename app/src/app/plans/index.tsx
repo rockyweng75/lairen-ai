@@ -1,13 +1,19 @@
-import { addDays, isShoppingTrip, REPEAT_LABEL, shiftMonth, type PlanEventLike } from '@home/shared';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  affected, dayInfo, isShoppingTrip, listRange, monthGrid, monthLongHolidays, officeCalendar, refreshCalendar, REPEAT_LABEL, shiftMonth, suspensionDates, SUSPENSION_LABEL,
+  type PlanEventLike,
+} from '@home/shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ConfirmDialog, EmptyState, Fab, ModuleHeader, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { MemberFilter } from '../../features/MemberFilter';
 import { PlanSheet } from '../../features/PlanSheet';
 import { TripDetailSheet } from '../../features/TripDetailSheet';
+import { PlanMonthGrid, toneColors } from '../../features/PlanMonthGrid';
+import { calEntries, readOfficeData, toneOf, type OfficeData } from '../../data/planCalendar';
+import { lifeFetcher, onLifeChange } from '../../data/life';
 import { itemsInRange, type DayItem, type PlanRow } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
@@ -15,9 +21,25 @@ import { useTheme } from '../../theme';
 import { Icon } from '../../components/Icon';
 import { useFollowToday, useToday } from '../../data/today';
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+/** 辦公日曆與停班課（只讀快取）；開畫面與回到前景時補抓辦公日曆（一年最多 2 次，不論生活資訊是否開啟） */
+function useOfficeData(): OfficeData {
+  const [data, setData] = useState<OfficeData>({ calendar: [], suspension: null });
+  const reload = useCallback(async () => setData(await readOfficeData(Date.now())), []);
+  useEffect(() => {
+    let alive = true;
+    const run = async () => {
+      await refreshCalendar(lifeFetcher, Date.now()).catch(() => undefined);
+      if (alive) await reload();
+    };
+    void reload().then(run);
+    const off = onLifeChange(() => { if (alive) void reload(); });
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void run(); });
+    return () => { alive = false; off(); sub.remove(); };
+  }, [reload]);
+  return data;
+}
 
-/** 月曆：成員篩選、多天行程整段標示、重複項可只刪單次、重複待辦逐次完成 */
+/** 月曆／清單：成員篩選、格子顯示標題、多天行程跨格色條、國定假日與補班（#83）、重複項可只刪單次、重複待辦逐次完成 */
 export default function PlansCalendar() {
   const t = useTheme();
   const toast = useToast();
@@ -40,14 +62,42 @@ export default function PlansCalendar() {
   const [confirm, setConfirm] = useState<DayItem | null>(null);
   const [trip, setTrip] = useState<{ event: PlanRow; due: string } | null>(null);
 
-  const first = `${month}-01`;
-  const startPad = new Date(`${first}T00:00:00Z`).getUTCDay();
-  const gridStart = addDays(first, -startPad);
-  const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
-  const items = useMemo(() => itemsInRange(sync, cells[0], cells[41], member), [sync, cells[0], member]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [view, setView] = useState<'month' | 'list'>('month');
+  const [susOpen, setSusOpen] = useState(false);
+  const office = useOfficeData();
+  const cal = useMemo(() => (office.calendar.length ? officeCalendar(office.calendar) : null), [office.calendar]);
+  const susDates = useMemo(() => new Set(suspensionDates(office.suspension, today)), [office.suspension, today]);
+  const longHint = useMemo(() => monthLongHolidays(office.calendar, month), [office.calendar, month]);
+
+  const weeks = useMemo(() => monthGrid(month), [month]);
+  const gridFrom = weeks[0][0];
+  const gridTo = weeks[5][6];
+  const range = listRange(month);
+  const from = view === 'month' ? gridFrom : range.from;
+  const to = view === 'month' ? gridTo : range.to;
+  const items = useMemo(() => itemsInRange(sync, from, to, member), [sync, from, to, member]);
+  const entries = useMemo(() => calEntries(items), [items]);
   const byDate = new Map<string, DayItem[]>();
   for (const it of items) (byDate.get(it.date) ?? byDate.set(it.date, []).get(it.date)!).push(it);
   const dayList = byDate.get(selected) ?? [];
+  const selInfo = dayInfo(selected, cal);
+  // 這個月有任一天沒有辦公日曆資料：只把週末當假日
+  const stale = !dayInfo(`${month}-01`, cal).known;
+  const dayTag = (d: string) => { const i = dayInfo(d, cal); return i.name ?? (i.makeup ? '補班' : null); };
+
+  // 清單：每次出現只列一次（多天行程列在範圍內的第一天）
+  const listGroups = useMemo(() => {
+    if (view !== 'list') return [];
+    const seen = new Set<string>();
+    const groups = new Map<string, DayItem[]>();
+    for (const it of items) {
+      const k = `${it.event.id}@${it.occurrence}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      (groups.get(it.date) ?? groups.set(it.date, []).get(it.date)!).push(it);
+    }
+    return [...groups.entries()];
+  }, [items, view]);
 
   const remove = (it: DayItem) => {
     if (it.event.repeat !== 'None') return setConfirm(it);
@@ -62,73 +112,114 @@ export default function PlansCalendar() {
     }
   };
 
+  const renderRow = (it: DayItem) => (
+    <SwipeRow key={`${it.event.id}-${it.date}`} id={`${it.event.id}-${it.date}`} testID={`plan-${it.event.title}`} onPress={() => (isShoppingTrip(it.event) && !it.done ? setTrip({ event: it.event, due: it.occurrence }) : it.event.kind === 'Todo' ? toggleDone(it) : setSheet({ editing: it.event }))} actions={[{ label: '編輯', icon: 'edit', onPress: () => setSheet({ editing: it.event }) }, { label: '刪除', icon: 'delete', onPress: () => remove(it) }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+        {it.event.kind === 'Todo' ? (
+          <View accessibilityRole="checkbox" accessibilityState={{ checked: it.done }} style={{ width: 22, height: 22, borderRadius: t.radius.sm, borderWidth: 2, borderColor: it.done ? t.accent : t.c.fieldBorder, backgroundColor: it.done ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
+            {it.done ? <Icon name="check" size={14} color={t.c.onAccent} strokeWidth={3} /> : null}
+          </View>
+        ) : (
+          <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: toneColors(t, toneOf(it))[0] }} />
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={[t.type.bodyStrong, { color: t.c.ink, textDecorationLine: it.done ? 'line-through' : 'none' }]}>{it.event.title}</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>
+            {it.event.allDay ? '整天' : it.event.startTime}
+            {it.multiDay ? `・${it.event.startDate.slice(5).replace('-', '/')}–${it.event.endDate!.slice(5).replace('-', '/')}` : ''}
+            {it.event.repeat !== 'None' ? `・${REPEAT_LABEL[it.event.repeat]}` : ''}
+            {it.event.source ? `・來自${it.event.source.label}` : ''}
+            {it.event.prep?.length ? `・要準備 ${it.event.prep.length} 項` : ''}
+          </Text>
+        </View>
+      </View>
+    </SwipeRow>
+  );
+
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
         <ModuleHeader title="家庭計劃" testID="plans-switch" />
+        <SegmentedControl value={view} onChange={setView} options={[{ value: 'month', label: '月曆' }, { value: 'list', label: '清單' }]} testID="plans-view" />
         <MemberFilter value={member} onChange={setMember} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
-          <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="cal-month">{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</Text>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="cal-month">{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</Text>
+            {stale ? <Text style={[t.type.micro, { color: t.c.muted }]} testID="cal-holiday-stale">假日資料未更新</Text> : null}
+          </View>
           <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="forward" size={22} color={t.c.ink2} /></Pressable>
         </View>
-        <View style={{ backgroundColor: t.c.surface, borderRadius: t.radius.xl, padding: t.space[2], borderWidth: 1, borderColor: t.c.plansBorder }}>
-          <View style={{ flexDirection: 'row' }}>
-            {WEEK.map((w) => <Text key={w} style={[t.type.micro, { color: t.c.muted, flex: 1, textAlign: 'center', paddingVertical: 4 }]}>{w}</Text>)}
+        {longHint.map((h) => (
+          <View key={h} testID="cal-long-holiday" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.plansHolidayTint, borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
+            <Icon name="calendar" size={16} color={t.c.plansHoliday} />
+            <Text style={[t.type.control, { color: t.c.plansHoliday, flex: 1 }]}>{h}</Text>
           </View>
-          {Array.from({ length: 6 }, (_, r) => (
-            <View key={r} style={{ flexDirection: 'row' }}>
-              {cells.slice(r * 7, r * 7 + 7).map((d) => {
-                const list = byDate.get(d) ?? [];
-                const inMonth = d.startsWith(month);
-                const multi = list.some((x) => x.multiDay);
-                const on = d === selected;
-                return (
-                  <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${formatDate(d)}，${list.length} 項`} onPress={() => setSelected(d)} testID={`cal-${d}`} style={{ flex: 1, aspectRatio: 1, padding: 2 }}>
-                    <View style={{ flex: 1, borderRadius: t.radius.md, alignItems: 'center', paddingTop: 4, backgroundColor: on ? t.accent : multi ? t.c.plansTint : 'transparent', borderWidth: d === today && !on ? 1 : 0, borderColor: t.accent }}>
-                      <Text style={[t.type.control, { color: on ? t.c.onAccent : inMonth ? t.c.ink : t.c.muted }]}>{Number(d.slice(8))}</Text>
-                      <View style={{ flexDirection: 'row', gap: 2, marginTop: 2 }}>
-                        {list.slice(0, 3).map((x, i) => <View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: on ? t.c.onAccent : x.event.kind === 'Todo' ? t.c.info : t.accent, opacity: x.done ? 0.4 : 1 }} />)}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
-        </View>
+        ))}
 
-        <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="day-title">{formatDate(selected)}・{dayList.length} 項</Text>
-        {!dayList.length ? <EmptyState icon="calendar" text="這天沒有安排。按右下 ＋ 新增行程或待辦。" /> : null}
-        <SwipeGroup>
-          {dayList.map((it) => (
-            <SwipeRow key={`${it.event.id}-${it.date}`} id={`${it.event.id}-${it.date}`} testID={`plan-${it.event.title}`} onPress={() => (isShoppingTrip(it.event) && !it.done ? setTrip({ event: it.event, due: it.occurrence }) : it.event.kind === 'Todo' ? toggleDone(it) : setSheet({ editing: it.event }))} actions={[{ label: '編輯', icon: 'edit', onPress: () => setSheet({ editing: it.event }) }, { label: '刪除', icon: 'delete', onPress: () => remove(it) }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-                {it.event.kind === 'Todo' ? (
-                  <View accessibilityRole="checkbox" accessibilityState={{ checked: it.done }} style={{ width: 22, height: 22, borderRadius: t.radius.sm, borderWidth: 2, borderColor: it.done ? t.accent : t.c.fieldBorder, backgroundColor: it.done ? t.accent : t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
-                    {it.done ? <Icon name="check" size={14} color={t.c.onAccent} strokeWidth={3} /> : null}
-                  </View>
-                ) : (
-                  <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: t.accent }} />
-                )}
-                <View style={{ flex: 1 }}>
-                  <Text style={[t.type.bodyStrong, { color: t.c.ink, textDecorationLine: it.done ? 'line-through' : 'none' }]}>{it.event.title}</Text>
-                  <Text style={[t.type.caption, { color: t.c.muted }]}>
-                    {it.event.allDay ? '整天' : it.event.startTime}
-                    {it.multiDay ? `・${it.event.startDate.slice(5).replace('-', '/')}–${it.event.endDate!.slice(5).replace('-', '/')}` : ''}
-                    {it.event.repeat !== 'None' ? `・${REPEAT_LABEL[it.event.repeat]}` : ''}
-                    {it.event.source ? `・來自${it.event.source.label}` : ''}
-                    {it.event.prep?.length ? `・要準備 ${it.event.prep.length} 項` : ''}
-                  </Text>
+        {view === 'month' ? (
+          <>
+            <View style={{ backgroundColor: t.c.surface, borderRadius: t.radius.xl, borderWidth: 1, borderColor: t.c.plansBorder, overflow: 'hidden' }}>
+              <PlanMonthGrid
+                month={month}
+                today={today}
+                selected={selected}
+                entries={entries}
+                cal={cal}
+                suspension={susDates}
+                onSelect={setSelected}
+                onLongPress={(d) => { setSelected(d); setSheet({ editing: null }); }}
+              />
+            </View>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>長按日期可直接新增那天的行程</Text>
+
+            <Text style={[t.type.bodyStrong, { color: selInfo.off ? t.c.plansHoliday : t.c.ink }]} testID="day-title">{formatDate(selected)}{dayTag(selected) ? `・${dayTag(selected)}` : ''}・{dayList.length} 項</Text>
+            {susDates.has(selected) && office.suspension ? (
+              <Pressable accessibilityRole="button" onPress={() => setSusOpen(true)} testID="day-suspension" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.dangerTint, borderRadius: t.radius.md, padding: t.space[3] }}>
+                <Icon name="alert" size={18} color={t.c.danger} />
+                <Text style={[t.type.control, { color: t.c.danger, flex: 1 }]}>停班停課公告・{affected(office.suspension).length} 個縣市</Text>
+                <Icon name="forward" size={18} color={t.c.danger} />
+              </Pressable>
+            ) : null}
+            {!dayList.length ? <EmptyState icon="calendar" text="這天沒有安排。長按日期或按右下 ＋ 新增行程或待辦。" /> : null}
+            <SwipeGroup>
+              {dayList.map((it) => renderRow(it))}
+            </SwipeGroup>
+          </>
+        ) : (
+          <View testID="plans-list" style={{ gap: t.space[2] }}>
+            {!listGroups.length ? <EmptyState icon="calendar" text="這段期間沒有安排。按右下 ＋ 新增行程或待辦。" /> : null}
+            {listGroups.map(([d, list]) => {
+              const i = dayInfo(d, cal);
+              const tag = [dayTag(d), susDates.has(d) ? '停班課' : null].filter(Boolean).join('・');
+              return (
+                <View key={d} style={{ gap: t.space[2] }}>
+                  <DayHeader label={`${d === today ? '今天・' : ''}${formatDate(d)}${tag ? `・${tag}` : ''}`} count={list.length} color={i.off ? t.c.plansHoliday : undefined} testID={`list-day-${d}`} />
+                  <SwipeGroup>
+                    {list.map((it) => renderRow(it))}
+                  </SwipeGroup>
                 </View>
-              </View>
-            </SwipeRow>
-          ))}
-        </SwipeGroup>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
       <Fab label="新增" onPress={() => setSheet({ editing: null })} testID="plan-add" />
       <TripDetailSheet trip={trip} onClose={() => setTrip(null)} onComplete={() => { const x = trip!; mutate(mutations.completeTodo(x.event.id, x.due, me?.id ?? null)); toast.show({ message: `已完成「${x.event.title}」`, onUndo: async () => mutate(mutations.uncompleteTodo(x.event.id, x.due)) }); }} />
       <PlanSheet visible={!!sheet} editing={sheet?.editing ?? null} date={selected} onClose={() => setSheet(null)} onSaved={(m) => toast.show({ message: m })} />
+      <BottomSheet visible={susOpen} onClose={() => setSusOpen(false)} title="停班停課公告" testID="plans-suspension-sheet">
+        {office.suspension ? (
+          <View style={{ gap: t.space[2] }}>
+            {office.suspension.updatedAt ? <Text style={[t.type.caption, { color: t.c.muted }]}>人事行政總處・更新 {office.suspension.updatedAt}</Text> : null}
+            {affected(office.suspension).map((e) => (
+              <View key={e.county} style={{ gap: 2 }}>
+                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{e.county}・{SUSPENSION_LABEL[e.status]}</Text>
+                <Text style={[t.type.caption, { color: t.c.ink2 }]}>{e.text}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </BottomSheet>
       <ConfirmDialog
         visible={!!confirm}
         title={`刪除「${confirm?.event.title ?? ''}」？`}

@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 // 用法：網頁版（8081）啟動後執行 node e2e/life.web.js <截圖資料夾>
-// issue #46：以攔截模擬 Open-Meteo、TDX、中油 → 不填任何金鑰 → 今天頁（天氣、油價卡）→ 車班頁（時刻表）→ 降雨提醒改期
+// issue #46：以攔截模擬 Open-Meteo、TDX、中油 → 不填任何金鑰 → 今天頁（天氣、油價卡）→ 降雨提醒改期 → 車班頁（沒金鑰提示）
 const SHOTS = process.argv[2] ?? '.';
 const FX = path.join(__dirname, '../packages/shared/test/fixtures/life');
 
@@ -109,13 +109,13 @@ function cpc() {
   console.log('rain tip after reschedule:', after);
   if (after) fail('改期後降雨提醒還在');
 
-  // 車班：依時刻表的下一班
+  // 車班：沒填 TDX 金鑰（車班改版後時刻表需要金鑰或訂閱）→ 顯示路線與「需要金鑰」提示，不發請求
   await A.getByTestId('tab-transit').click();
   await A.getByTestId('life-transit').waitFor();
   await A.locator('[data-testid^="rail-"]').first().waitFor();
   const rail = await A.locator('[data-testid^="rail-"]').first().textContent();
   console.log('rail:', rail.slice(0, 80));
-  if (!rail.includes('臺北 → 新竹') || !/\d\d:10/.test(rail)) fail('時刻表沒有顯示');
+  if (!rail.includes('臺北 → 新竹') || !rail.includes('需要金鑰')) fail('沒有金鑰時應顯示路線與需要金鑰提示');
   await shot('life3-transit');
 
   // 設定頁：今天已用請求次數；油價走勢頁

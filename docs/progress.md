@@ -628,3 +628,15 @@
 - e2e：`e2e/quick-record.web.js` 依 issue 表格走過並斷言點擊次數 ≤ 目標（用掉 1、記帳 3、加採購 1、補 3 件效期 4；數字鍵輸入一個金額算一步）；另驗證連按合併、用到 0 的 Toast 按鈕、左滑三個動作、記住上次只在裝置（`ui.lastEntry` 存在、變更紀錄沒有）。`e2e/lib/entry.js` 共用記一筆流程，m2／no-leak／personal-key／personal-key-rotate／storage-secrets 改用
 - 驗證：app 單元測試新增 `quick.test.ts`（16 項）與元件測試 2 項；`npx tsc --noEmit`、`npx expo export --platform web` 通過
 - 需實機：數字鍵手感、連按合併（3 秒窗）、左滑三個動作的手勢與寬度
+
+## 家庭計劃月曆：格子顯示活動標題、國定假日與補班、清單檢視（#83）
+
+- `@home/shared` `planCalendar.ts`（純函式）：`compareEntries`／`cellEntries`（排序、最多 2 筆＋N）、`layoutWeek`（多天跨格色條、跨週切段、每格 +N）、`monthGrid`、`listRange`、`officeCalendar`／`dayInfo`（放假、補班、假日名稱、有無資料）、`monthLongHolidays`（連假提示）、`suspensionDates`（停班課標在哪天）
+- 辦公日曆不論生活資訊是否開啟都抓：`createLifeFetcher` 新增 `alwaysOn`（App 設 `['calendar']`）；`refreshCalendar` 同一個 fetcher 同時只跑一次（避免月曆與生活資訊同時觸發多記嘗試）；仍是一年最多 2 次、快取到年底、走 calendar 預算
+- 新 token `plans-holiday`（淺 #C0261B、深 #FF8F80）、`plans-holiday-tint`（淺 #FDEEEC、深 #2E1715）：在 surface 與淡底上淺色 ≥ 5.2:1、深色 ≥ 7:1；`npm run gen:tokens -w app`
+- 畫面：`features/PlanMonthGrid.tsx`（格子、色條疊層不接收點擊、無障礙標籤含假日與項目標題）；`plans/index.tsx` 加月曆／清單切換、「假日資料未更新」、連假提示列、停班停課公告 BottomSheet；`app/src/data/planCalendar.ts`（行程 → 格子項目、讀辦公日曆與停班課快取）；`DayHeader` 可指定日期顏色
+- 測試：shared `planCalendar.test.ts`（排序與 +N、跨格切段、放假判斷含補班與彈性放假、無資料年度、連假提示、停班課日期、模組停用整年模擬每年度嘗試 ≤ 2 次、同時觸發只算一次）；app `planCalendar.test.ts`（多天只算一筆與分色、生活資訊停用仍抓辦公日曆且不查其他來源）
+- e2e：新增 `e2e/calendar.web.js`（不開生活資訊、攔截模擬辦公日曆：格子標題、多天跨格、長按新增、國定假日名稱與假日色、補班一般色、星期列、連假提示、清單日期標題、深色假日色、無資料年度提示、CSV 只請求 1 次且不查其他來源）；`e2e/life.web.js` 跟上車班改版（沒有 TDX 金鑰時檢查「需要金鑰」提示，原本仍斷言時刻表，在 main 上就會失敗）
+- 驗證：shared 383、app 312、relay 13；tsc、web 建置；e2e calendar、modules、life、life-more、quick-record、onboarding、m4、plan-push 通過
+- 需實機：小螢幕（≤ 375pt）兩行標題可讀性、深色模式假日色對比、長按格子手感、停班停課當天標示
+

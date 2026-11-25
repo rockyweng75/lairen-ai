@@ -73,7 +73,22 @@ export function calendarYearsDue(nowMs: number, have: number[], log: CalendarLog
 const CAL_LOG = 'calendar.log';
 const calKey = (y: number) => `calendar.${y}`;
 
-export async function refreshCalendar(f: LifeFetcher, nowMs: number): Promise<void> {
+/** 同一個 fetcher 同時只跑一次（家庭計劃月曆與生活資訊可能同時觸發；否則兩邊各記一次嘗試，提早用完一年 2 次） */
+const running = new WeakMap<LifeFetcher, Promise<void>>();
+
+/**
+ * 補抓辦公日曆：沒有今年的資料就抓；11 月起補抓明年；每年度最多 2 次（間隔 ≥ 7 天）。
+ * #83：家庭計劃月曆不論生活資訊模組是否開啟都會呼叫（App 的 lifeFetcher 把 calendar 列在 alwaysOn）。
+ */
+export function refreshCalendar(f: LifeFetcher, nowMs: number): Promise<void> {
+  const cur = running.get(f);
+  if (cur) return cur;
+  const p = doRefreshCalendar(f, nowMs).finally(() => running.delete(f));
+  running.set(f, p);
+  return p;
+}
+
+async function doRefreshCalendar(f: LifeFetcher, nowMs: number): Promise<void> {
   const y = Number(taipeiDate(nowMs).slice(0, 4));
   const have: number[] = [];
   for (const yr of [y, y + 1]) if (await f.cached(calKey(yr))) have.push(yr);
