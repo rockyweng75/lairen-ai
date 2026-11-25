@@ -57,6 +57,20 @@ describe('Toast', () => {
     expect(screen.queryByTestId('toast')).toBeNull();
   });
 
+  it('另一個動作（加進採購清單）：點了執行並收起', async () => {
+    const add = jest.fn();
+    function T() {
+      const toast = useToast();
+      return <Text onPress={() => toast.show({ message: '已用掉 1 瓶鮮奶，用完了', onUndo: jest.fn(), action: { label: '加進採購清單', onPress: add } })}>三</Text>;
+    }
+    await wrap(<ToastProvider><T /></ToastProvider>);
+    await fireEvent.press(screen.getByText('三'));
+    expect(screen.getByText('復原')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('toast-action'));
+    expect(add).toHaveBeenCalled();
+    expect(screen.queryByText('已用掉 1 瓶鮮奶，用完了')).toBeNull();
+  });
+
   it('新的提示取代舊的，不堆疊', async () => {
     await wrap(<ToastProvider><Trigger /></ToastProvider>);
     await fireEvent.press(screen.getByText('一'));
@@ -87,6 +101,20 @@ describe('SwipeRow', () => {
     expect(onPress).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('row-card'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('三個動作：各自觸發，最右一個預設 danger 底、寬度 216', async () => {
+    const add = jest.fn();
+    const edit = jest.fn();
+    const del = jest.fn();
+    await wrap(<SwipeRow id="a" testID="row" actions={[{ label: '加採購', onPress: add, color: colors.light.inventory }, { label: '編輯', onPress: edit }, { label: '刪除', onPress: del }]}><Text>衛生紙</Text></SwipeRow>);
+    for (const [i, fn] of [[0, add], [1, edit], [2, del]] as const) {
+      await fireEvent.press(screen.getByTestId(`row-action-${i}`, { includeHiddenElements: true }));
+      expect(fn).toHaveBeenCalledTimes(1);
+    }
+    expect(flat(screen.getByTestId('row-action-0', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.light.inventory);
+    expect(flat(screen.getByTestId('row-action-1', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.light.info);
+    expect(flat(screen.getByTestId('row-action-2', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.light.danger);
   });
 
   it('同一群組只展開一列', async () => {

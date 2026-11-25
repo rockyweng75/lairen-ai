@@ -1,6 +1,6 @@
 import {
   History, ArrowLeftRight, Barcode, SlidersHorizontal,
-  ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronLeft, ChevronRight,
+  ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronUp, Delete, ChevronLeft, ChevronRight,
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
   Search, SendHorizontal, Server, Settings, ShieldCheck, ShoppingBasket, ShoppingCart, Smartphone, Sparkles, Square, SquareCheck, SquareParking, Star,
@@ -19,7 +19,7 @@ const ICONS = {
   calendar: CalendarDays, todo: ListChecks, goal: Target, overview: LayoutDashboard, report: ChartColumn, budget: ChartPie, stats: ChartColumn,
   // 動作
   add: Plus, minus: Minus, swipe: ArrowLeft, open: ExternalLink, edit: Pencil, pencil: Pencil, delete: Trash2, postpone: ArrowRight, settings: Settings, back: ChevronLeft, forward: ChevronRight,
-  chevronDown: ChevronDown, close: X, check: Check, bell: Bell, scan: ScanBarcode, camera: Camera, search: Search, undo: Undo2, sync: RefreshCw,
+  chevronDown: ChevronDown, chevronUp: ChevronUp, backspace: Delete, close: X, check: Check, bell: Bell, scan: ScanBarcode, camera: Camera, search: Search, undo: Undo2, sync: RefreshCw,
   qr: QrCode, send: SendHorizontal, repeat: Repeat, mic: Mic, micOff: MicOff, stop: Square, moveUp: ArrowUp, moveDown: ArrowDown, customize: LayoutList,
   // 狀態
   info: Info, warning: TriangleAlert, done: CircleCheck, pending: Circle, checked: SquareCheck, unchecked: Square, star: Star, tip: Lightbulb,

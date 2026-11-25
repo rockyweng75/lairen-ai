@@ -7,7 +7,7 @@ export interface SwipeAction {
   label: string;
   /** 圖示名稱或元件（20px） */
   icon?: IconName | ReactNode;
-  /** 預設左 info（編輯）、右 danger（刪除） */
+  /** 預設最右一個 danger（刪除），其餘 info；三個動作時第一個通常是 accent（例：加採購） */
   color?: string;
   onPress: () => void;
 }
@@ -30,14 +30,14 @@ export const SWIPE_THRESHOLD = 64;
 export interface SwipeRowProps {
   id: string;
   children: ReactNode;
-  /** 兩個動作，各 72px；預設依序為「編輯」「刪除」 */
-  actions: [SwipeAction, SwipeAction] | [SwipeAction];
+  /** 一到三個動作，各 72px；預設依序為「編輯」「刪除」；三個時例如「加採購」「編輯」「刪除」 */
+  actions: [SwipeAction, SwipeAction, SwipeAction] | [SwipeAction, SwipeAction] | [SwipeAction];
   onPress?: () => void;
   testID?: string;
 }
 
 /**
- * 可左滑的清單列：拖動超過 64px 放開停在展開（144px），不足彈回；
+ * 可左滑的清單列：拖動超過 64px 放開停在展開（每個動作 72px：一個 72、兩個 144、三個 216px），不足彈回；
  * 垂直位移較大時讓給捲動；展開時點卡片只收合；拖動後放開不觸發 onPress；Tab 到動作按鈕時自動展開。
  */
 export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowProps) {
