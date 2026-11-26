@@ -103,7 +103,7 @@ async function backfillOil(f: LifeFetcher, nowMs: number, log: OilFetchLog): Pro
   let sent = false;
   for (const k of FUEL_KEYS) {
     const r = await f.request({ key: `oil.history.${k}`, source: 'oilHistory', url: oilHistoryUrl(k), ttl: LIFE_TTL.oil, force: true, parse: (t) => parseCpcHistory(t) });
-    if (r.status !== 'disabled' && r.status !== 'offline' && r.status !== 'budget' && r.status !== 'paused') sent = true;
+    if (r.status !== 'disabled' && r.status !== 'offline' && r.status !== 'budget' && r.status !== 'paused' && r.status !== 'deferred') sent = true;
     if (r.data) byFuel[k] = r.data;
   }
   if (!sent) return log;
@@ -143,7 +143,7 @@ export async function refreshOil(f: LifeFetcher, nowMs: number): Promise<{ fetch
   const log = log0;
   const r = await f.request({ key: 'oil.latest', source: 'oil', url: LIFE_SOURCES.oil.endpoint, ttl: LIFE_TTL.oil, force: true, parse: parseCpcPrices, init: { headers: { accept: 'application/json' } } });
   // 預算、離線、停用等沒有真的送出的不算一次
-  if (r.status === 'disabled' || r.status === 'offline' || r.status === 'budget' || r.status === 'paused') return { fetched: false, result: r };
+  if (r.status === 'disabled' || r.status === 'offline' || r.status === 'budget' || r.status === 'paused' || r.status === 'deferred') return { fetched: false, result: r };
   const next: OilFetchLog = { ...log, attempts: [...log.attempts.filter((a) => a >= nowMs - 14 * 86400_000), nowMs], lastSuccess: r.status === 'fresh' ? nowMs : log.lastSuccess };
   if (r.status === 'fresh' && r.data) {
     const hist = (await f.cached<OilPrice[]>(OIL_HISTORY_KEY))?.data ?? [];

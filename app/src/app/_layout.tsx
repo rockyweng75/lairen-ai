@@ -13,6 +13,7 @@ import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
+import { afterInteractions, markLifeReady } from '../data/lifeRefresh';
 import { SessionProvider, useSession } from '../data/session';
 import { ThemeProvider, useTheme } from '../theme';
 
@@ -61,6 +62,14 @@ function Gate() {
       router.push(target as never);
     }).catch(() => 0);
   }, [status, area, router]);
+
+  // #87：首頁畫好且互動（轉場動畫）結束後（RN 0.88 已移除 InteractionManager，改用下一畫格＋requestIdleCallback），才允許生活資訊請求；首次設定（onboarding）期間不發任何請求
+  const onModuleScreen = status === 'ready' && READY_AREAS.includes(area ?? '');
+  useEffect(() => {
+    if (status === 'noHousehold') { markLifeReady(false); return; }
+    if (!onModuleScreen) return;
+    return afterInteractions(() => markLifeReady(true));
+  }, [status, onModuleScreen]);
 
   if (status === 'loading' || last === undefined) {
     return (

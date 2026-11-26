@@ -31,6 +31,8 @@ export interface LifeSource {
   dailyBudget: number;
   /** 需要使用者自備金鑰（BYOK）才會呼叫 */
   byok: boolean;
+  /** 單次請求逾時（ms）；沒填用 LIFE_FETCH_TIMEOUT_MS（#87：大檔可覆寫） */
+  timeoutMs?: number;
 }
 
 const MIN = 60_000;
@@ -68,6 +70,12 @@ export const LIFE_FAIL_PAUSE_MS = 15 * MIN;
 /** 指數退避起點與上限（沒有 Retry-After 時） */
 export const LIFE_BACKOFF_BASE_MS = 30_000;
 export const LIFE_BACKOFF_MAX_MS = 15 * MIN;
+/** #87：單次請求逾時（含下載內容）；逾時算一次失敗，走既有退避 */
+export const LIFE_FETCH_TIMEOUT_MS = 10_000;
+/** #87：同時送出的生活資訊請求上限（其他排隊），避免手機網路壅塞 */
+export const LIFE_MAX_CONCURRENT = 3;
+/** #87：回到前景觸發自動更新的去抖動（距離上次自動更新不到 30 秒就不再觸發） */
+export const LIFE_FOREGROUND_DEBOUNCE_MS = 30_000;
 /** 公車到站輪詢間隔（只在畫面開著且前景） */
 export const BUS_POLL_MS = 30_000;
 
@@ -157,6 +165,8 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     docs: ['https://data.gov.tw/dataset/14718'],
     limits: '一年抓一次（資料集詮釋資料 1 次＋當年度 CSV 1 次），新年度公布後補抓',
     dailyBudget: 4, byok: false,
+    // 詮釋資料＋整年 CSV，資料集網站回應較慢
+    timeoutMs: 20_000,
   },
   recall: {
     id: 'recall', name: '食品回收警訊', provider: '衛生福利部食品藥物管理署開放資料',

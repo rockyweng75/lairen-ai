@@ -1,13 +1,14 @@
 import {
-  cachedCalendar, cachedDraws, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, refreshLife, taipeiDate, weatherKey,
+  cachedCalendar, cachedDraws, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, taipeiDate, weatherKey,
   type AirQuality, type CalendarDay, type InvoiceDraw, type RecallNotice, type Suspension,
   type CwaAlert, type Departure, type Forecast, type LifeKeys, type LifeResult, type LifeSettings, type LifeSourceId, type OilPrice,
-  accessModeOf, resolveMeteoAccess, resolveTdxAccess, type Entitlement, type MeteoAccessArg, type SubscriptionUsage, type TdxAccessArg,
+  type Entitlement, type MeteoAccessArg, type SubscriptionUsage, type TdxAccessArg,
 } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { emitLifeChange, lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
-import { loadEntitlement, loadSubscriptionUsage, subscriptionUrl } from '../data/entitlement';
+import { lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
+import { lifeAuto, lifeJobs, meteoAccessFor, onLifeProgress, runLifeRefresh, tdxAccessFor, type LifeJobProgress } from '../data/lifeRefresh';
+import { loadEntitlement, loadSubscriptionUsage } from '../data/entitlement';
 import { isModuleOn } from '../data/modules';
 import { useSession } from '../data/session';
 
@@ -38,23 +39,7 @@ export interface LifeData {
 
 const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, subscriptionUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } }, meteo: { weather: null, air: null } };
 
-/** 依模式（自己的金鑰／訂閱線上平台）決定台鐵高鐵與公車怎麼查 */
-export function tdxAccessFor(settings: LifeSettings, keys: LifeKeys, entitlement: Entitlement | null, today: string): Record<'rail' | 'bus', TdxAccessArg> {
-  const one = (feature: 'rail' | 'bus'): TdxAccessArg => {
-    const r = resolveTdxAccess({ mode: accessModeOf(settings, 'tdx'), keys: keys.tdx, entitlement, subscriptionUrl: subscriptionUrl(), today, feature });
-    return 'access' in r ? r.access : r;
-  };
-  return { rail: one('rail'), bus: one('bus') };
-}
-
-/** 依模式決定天氣與空品怎麼查（預設免費方案） */
-export function meteoAccessFor(settings: LifeSettings, keys: LifeKeys, entitlement: Entitlement | null, today: string): Record<'weather' | 'air', MeteoAccessArg> {
-  const one = (feature: 'weather' | 'air'): MeteoAccessArg => {
-    const r = resolveMeteoAccess({ mode: accessModeOf(settings, 'openMeteo'), apiKey: keys.openMeteo, entitlement, subscriptionUrl: subscriptionUrl(), today, feature });
-    return 'access' in r ? r.access : r;
-  };
-  return { weather: one('weather'), air: one('air') };
-}
+export { meteoAccessFor, tdxAccessFor };
 
 /** 不能查且沒有快取時，把原因放進結果（畫面顯示提示） */
 function withBlocked<T>(res: LifeResult<T>, access: TdxAccessArg | MeteoAccessArg): LifeResult<T> {
@@ -100,8 +85,10 @@ async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): P
 }
 
 /**
- * 生活資訊畫面資料：開畫面與回到前景時依排程更新（TTL 內用快取），下拉／按鈕可手動更新（≥ 60 秒）。
- * 模組停用時不發任何查詢，只顯示快取。
+ * 生活資訊畫面資料（#87）：畫面一打開就顯示快取（含過期資料與更新時間），背景再更新；
+ * 每個來源一完成就重讀快取更新那張卡片（jobs 是各來源的進度：更新中、完成、失敗）。
+ * 自動更新只在 App 首頁畫好、互動結束後，且模組開啟時才跑；回前景距離上次不到 30 秒不再觸發。
+ * 下拉／按鈕手動更新（每個資料 ≥ 60 秒）。模組停用時不發任何查詢，只顯示快取。
  */
 export function useLife() {
   const { sync } = useSession();
@@ -109,25 +96,33 @@ export function useLife() {
   setLifeEnabled(on);
   const [data, setData] = useState<LifeData>(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [jobs, setJobs] = useState<Readonly<Record<string, LifeJobProgress>>>(lifeJobs);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
-  const reload = useCallback(async () => {
-    const [settings, keys] = await Promise.all([loadLifeSettings(), loadLifeKeys()]);
-    const rest = await readAll(settings, keys, Date.now());
-    if (alive.current) setData({ settings, keys, ...rest });
+  // 重讀快取：同時只跑一次，期間又有來源完成就再讀一次（不會疊很多次）
+  const reading = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
+  const reload = useCallback(async (): Promise<void> => {
+    if (reading.current) { again.current = true; return reading.current; }
+    const p = (async () => {
+      do {
+        again.current = false;
+        const [settings, keys] = await Promise.all([loadLifeSettings(), loadLifeKeys()]);
+        const rest = await readAll(settings, keys, Date.now());
+        if (alive.current) setData({ settings, keys, ...rest });
+      } while (again.current && alive.current);
+    })().finally(() => { reading.current = null; });
+    reading.current = p;
+    return p;
   }, []);
 
   const refresh = useCallback(async (mode: 'auto' | 'manual' = 'auto') => {
     if (!on) { await reload(); return; }
+    if (mode === 'auto') { await lifeAuto.trigger('open'); return; }
     setBusy(true);
     try {
-      const [settings, keys, entitlement] = await Promise.all([loadLifeSettings(), loadLifeKeys(), loadEntitlement()]);
-      const now = Date.now();
-      const today = taipeiDate(now);
-      const meteo = meteoAccessFor(settings, keys, entitlement, today);
-      await refreshLife(lifeFetcher, settings, keys, now, mode, { rail: tdxAccessFor(settings, keys, entitlement, today).rail, weather: meteo.weather, air: meteo.air });
-      emitLifeChange();
+      await runLifeRefresh('manual');
     } finally {
       if (alive.current) setBusy(false);
       await reload();
@@ -135,11 +130,17 @@ export function useLife() {
   }, [on, reload]);
 
   useEffect(() => {
-    void refresh('auto');
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void refresh('auto'); });
+    // 先顯示快取，再（App 準備好之後）背景更新
+    void reload();
+    if (on) void lifeAuto.trigger('open');
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && on) void lifeAuto.trigger('foreground'); });
     return () => sub.remove();
-  }, [refresh]);
+  }, [on, reload]);
   useEffect(() => onLifeChange(() => { void reload(); }), [reload]);
+  useEffect(() => onLifeProgress(() => {
+    if (alive.current) setJobs(lifeJobs());
+    void reload();
+  }), [reload]);
 
-  return { ...data, on, busy, refresh, reload };
+  return { ...data, on, busy, jobs, refresh, reload };
 }

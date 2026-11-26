@@ -14,6 +14,7 @@ import { TripDetailSheet } from '../../features/TripDetailSheet';
 import { PlanMonthGrid, toneColors } from '../../features/PlanMonthGrid';
 import { calEntries, readOfficeData, toneOf, type OfficeData } from '../../data/planCalendar';
 import { lifeFetcher, onLifeChange } from '../../data/life';
+import { whenLifeReady } from '../../data/lifeRefresh';
 import { itemsInRange, type DayItem, type PlanRow } from '../../data/plans';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
@@ -28,6 +29,9 @@ function useOfficeData(): OfficeData {
   useEffect(() => {
     let alive = true;
     const run = async () => {
+      // #87：App 啟動與首次設定期間不發請求；首頁畫好、互動結束後才補抓
+      await whenLifeReady();
+      if (!alive) return;
       await refreshCalendar(lifeFetcher, Date.now()).catch(() => undefined);
       if (alive) await reload();
     };
