@@ -667,3 +667,15 @@
 - 測試：shared `lifeTimeout.test.ts`（假時鐘＋假 fetch：10 秒逾時與 abort、不理會 signal 的 fetch、下載內容卡住、連續 3 次逾時暫停、辦公日曆 20 秒與請求覆寫、同時上限 3 與排隊不逾時、卡住的請求逾時後釋出名額、天氣卡住 30 秒其他來源 2 秒內通知、單一來源例外、ready 前 deferred 不算預算、排程 ready 後補跑與模組停用、30 秒去抖動與併進同一輪、分段解析）；app `lifeRefresh.test.ts`（ready 前不送含辦公日曆、ready 後補跑並逐一回報、去抖動、模組停用、afterInteractions）；`planCalendar.test.ts` 加「ready 前不抓辦公日曆」
 - e2e：新增 `e2e/life-timeout.web.js`（攔截所有外部請求：首次設定流程 0 個外部請求、首頁畫好後不抓生活資訊；天氣延遲 30 秒 → 油價卡約 5 ms 內出現、天氣卡「更新中…」、仍可切車班頁、約 10.2 秒後「暫時連不上・重試」、天氣只送 1 次）；life、life-more、calendar、modules、onboarding 回歸通過
 - 需實機：首次安裝開啟不再卡住；弱網路（或開飛航後只開行動網路）下各卡片逐一出現；回前景 30 秒內不重抓；`requestIdleCallback` 在 Android 上的觸發時機（首頁畫好後約 1 秒內開始更新）
+
+## 親友圈：家庭之間共享物品（#95，部分完成，需統籌確認）
+
+- 擁有者決定管道「加入時交換」（issue #95 留言）；實作方案與假設留言於 #95
+- `@home/shared` `sync/circle.ts`：發布內容加密（`sealFeed`／`openFeed`）、換圈金鑰逐家封裝（`planCircleRekey`／`openCircleRekey`）、邀請碼與回覆碼（`homeinv1:` 新類型 `circle`／`circleReply`，15 分鐘、一次性 nonce；家人邀請解析不會誤認）、`buildFeedItems`（只發布標記物品的名稱、狀態、備註）、`buildReplies`、借用狀態機 `nextLoanStatus`、`incomingRequests`、`outgoingStatus`、`mergeMembers`；`sync/circleChannel.ts`：中繼發布者（發布、唯讀權杖、刪除）、雲端硬碟發布者（建檔＋連結分享、同 id 更新、刪檔撤銷）、`fetchCircleFeed`
+- relay：`/c/<家庭>/<圈>/feed`（PUT／GET／DELETE）、`/c/<家庭>/<圈>/reader`（PUT，寬限 ≤30 天）；寫入綁家庭目前完整權杖，唯讀權杖寫入 403、讀不到家庭同步資料；版本不能倒退
+- App：`data/circles.ts`（加密區 `circles`、圈快取 `circle.cache`；建立、邀請、加入、收下回覆碼、發布、拉取、換圈金鑰、退出、`syncAllCircles`）；`mutations.markForCircle`／`unmarkCircle`／`undoCircleListing`／`restoreCircleListing`／`circleLoan`；`features/circles/CircleSync`（背景每分鐘、回前景、自家標記或借出變動後同步；沒有親友圈時不發請求）；離開家庭時刪除該家庭的圈與快取；家人邀請頁貼到親友圈碼時提示
+- 畫面：`/circles`（建立、加入、回覆碼）、`/circles/[id]`（圈內物品與申請借用、親友的借用申請：同意／借出／婉拒／確認歸還、我的申請（左滑取消、逾期）、我家分享的物品、成員（左滑封鎖／移出）、邀請與收下回覆碼、清除快取、退出）；物品與資產頁「親友圈」段落（分享到親友圈、停止分享、借給 李家）；「家庭與設定 → 親友圈」；`circles` 加進 READY_AREAS
+- 測試：shared `circle.test.ts`（10 項：加密與錯圈錯家、只發布標記物品且不含位置價格、狀態機、申請與回覆、回覆只給這個圈、邀請碼格式與期限、回覆碼 nonce、成員轉發、移出換金鑰、雲端硬碟模擬）；relay `circle.test.ts`（6 項）；app `circles.test.ts`（6 項：完整借用流程與資料不進自家紀錄、物主端規則、成員轉發、移出換金鑰與唯讀權杖、退出、中繼＋雲端硬碟（模擬）兩家互讀）
+- e2e：新增 `e2e/circle.web.js`（兩個家庭各自中繼 namespace：建立 → 邀請 → 加入 → 回覆碼 → 標記可借 → 申請 → 同意 → 借出（借給 李家）→ 歸還；不外洩：中繼資料夾、對方變更紀錄、localStorage）；no-leak（STRICT_STORAGE=1）、storage-secrets、household-key-rotate、onboarding 回歸通過（`m1.web.js` 是本機優先前的舊流程 `register-name`，main 上本來就跑不過）
+- 後續（issue 留言列出）：可送、徵求、合購（連動家計簿）、照片、到期提醒、同家其他裝置共用圈、隱私權政策（#90 合併後補）
+- 需實機：雲端硬碟管道（連結分享權限、未登入 Google 的家庭讀取、網頁版 CORS）、兩支手機實際借用流程、背景同步頻率與耗電

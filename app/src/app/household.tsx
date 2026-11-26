@@ -213,6 +213,7 @@ export default function HouseholdSettings() {
       <Section title="通知與安全性">
         <Button icon="bell" label="通知設定" variant="outline" size="md" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
         <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
+        <Button icon="family" label="親友圈" variant="outline" size="md" onPress={() => router.push('/circles' as never)} testID="circles-open" />
       </Section>
 
       <Section title="關於">

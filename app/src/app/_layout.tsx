@@ -10,6 +10,7 @@ import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
 import { AppLockProvider } from '../features/AppLock';
 import { DiagTracker } from '../features/DiagTracker';
+import { CircleSync } from '../features/circles/CircleSync';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
@@ -22,7 +23,7 @@ import { ThemeProvider, useTheme } from '../theme';
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'circles'];
 
 /**
  * 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 上次使用的模組，否則第一個啟用的模組（不需要帳號）。
@@ -101,6 +102,7 @@ export default function RootLayout() {
               <ShareInHandler />
               <WakeListener />
               <DiagTracker />
+              <CircleSync />
             </ShareInProvider>
           </SessionProvider>
           </AppLockProvider>

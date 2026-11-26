@@ -1,4 +1,4 @@
-import { APP_NAME, decodeInvite, isBackupCode } from '@home/shared';
+import { APP_NAME, circleCodeType, decodeInvite, isBackupCode } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
@@ -12,6 +12,9 @@ import { useTheme } from '../../theme';
  * 加入家庭：掃描家人手機上的 QR Code（或貼上文字邀請碼）→ 輸入稱呼 → 從同步管道取得家裡的資料。
  * 也接受「家庭金鑰備份碼」（#56 換手機）：輸入通關密語後以同一位成員加入。
  */
+/** #95 親友圈的碼不是家人邀請 */
+const CIRCLE_HINT = '這是親友圈的邀請碼：請先建立或加入自己的家庭，再到「家庭與設定 → 親友圈」加入';
+
 export default function JoinHousehold() {
   const t = useTheme();
   const router = useRouter();
@@ -37,7 +40,7 @@ export default function JoinHousehold() {
         onScanned={(v) => {
           setScanning(false);
           setCode(v);
-          setError(decodeInvite(v) || isBackupCode(v) ? null : `這不是${APP_NAME}的邀請 QR Code`);
+          setError(decodeInvite(v) || isBackupCode(v) ? null : circleCodeType(v) ? CIRCLE_HINT : `這不是${APP_NAME}的邀請 QR Code`);
         }}
         onCancel={() => setScanning(false)}
       />
@@ -138,7 +141,7 @@ export default function JoinHousehold() {
           value={code}
           onChangeText={(v) => {
             setCode(v);
-            setError(v && !decodeInvite(v) && !isBackupCode(v) ? '邀請碼格式不正確' : null);
+            setError(v && !decodeInvite(v) && !isBackupCode(v) ? (circleCodeType(v) ? CIRCLE_HINT : '邀請碼格式不正確') : null);
           }}
           autoCapitalize="none"
           autoCorrect={false}

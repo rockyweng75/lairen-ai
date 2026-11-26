@@ -12,6 +12,7 @@ import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, valid
 import type { DeviceClaim, HouseholdKeyGrant, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
+import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
 
 /**
  * 寫入一律產生變更紀錄（OpDraft）；由 store 補上裝置、流水號、HLC 後套用並保存。
@@ -1145,6 +1146,53 @@ export const mutations = {
   /** 這台裝置持有目前個人帳金鑰的證明（只有 HMAC，不含金鑰） */
   personalKeyProof(p: PersonalKeyProof): Mutation {
     return { label: '登記裝置金鑰證明', ops: [create('personalKeyProof', `${p.member}:${p.deviceId}`, { member: p.member, deviceId: p.deviceId, publicKey: p.publicKey, version: p.version, proof: p.proof, ...(p.name ? { name: p.name } : {}) })] };
+  },
+  // ── 親友圈（#95）：只記自家的標記與物主端借出狀態；對方家庭的內容不寫進紀錄 ──
+  /** 把自家物品標記到親友圈（只發布名稱、狀態、備註；不含位置、價格） */
+  markForCircle(s: SyncState, itemId: string, input: { mode: CircleMode; circles: string[]; note?: string | null }): Mutation | string {
+    const item = getRow<ItemRow>(s, 'item', itemId);
+    if (!item) return '找不到這個物品';
+    if (!CIRCLE_MODES_READY.includes(input.mode)) return '這個分享方式還沒開放';
+    if (!input.circles.length) return '請選擇至少一個親友圈';
+    const note = input.note?.trim() ? input.note.trim().slice(0, 100) : null;
+    const prev = s.entities.circleListing?.[itemId];
+    const fields = { itemId, mode: input.mode, circles: [...new Set(input.circles)], note };
+    const ops: OpDraft[] = prev?.isDeleted ? [restore('circleListing', itemId), patch('circleListing', itemId, fields)] : prev ? [patch('circleListing', itemId, fields)] : [create('circleListing', itemId, fields)];
+    return { label: `分享「${item.name}」到親友圈`, ops };
+  },
+  unmarkCircle(s: SyncState, itemId: string): Mutation | string {
+    if (!getRow(s, 'circleListing', itemId)) return '這個物品沒有分享到親友圈';
+    const lent = liveRows<{ itemId: string; status: LoanStatus }>(s, 'circleLoan').some((l) => l.itemId === itemId && l.status === 'lent');
+    if (lent) return '這個物品還借出中，歸還後才能停止分享';
+    return { label: '停止分享到親友圈', ops: [del('circleListing', itemId)] };
+  },
+  /** 復原剛才的「分享到親友圈」（新標記） */
+  undoCircleListing(itemId: string): Mutation {
+    return { label: '復原分享到親友圈', ops: [del('circleListing', itemId)] };
+  },
+  restoreCircleListing(itemId: string): Mutation {
+    return { label: '恢復分享到親友圈', ops: [restore('circleListing', itemId)] };
+  },
+  /**
+   * 物主端處理借用申請（狀態以物主端為準）：同意、婉拒、借出（填預計歸還日）、歸還確認。
+   * 申請者取消（cancel）也由物主端記一筆，讓雙方一致。id＝申請 id。
+   */
+  circleLoan(s: SyncState, input: { request: string; circle: string; itemId: string; borrower: string; borrowerNick: string; action: LoanAction; dueDate?: string | null }): Mutation | string {
+    const item = getRow<ItemRow>(s, 'item', input.itemId);
+    if (!item) return '找不到這個物品';
+    if (!getRow(s, 'circleListing', input.itemId)) return '這個物品沒有分享到親友圈';
+    const prev = getRow<{ status: LoanStatus; dueDate?: string | null }>(s, 'circleLoan', input.request);
+    const next = nextLoanStatus(prev?.status ?? 'requested', input.action);
+    if (!next) return '這個申請目前不能這樣處理';
+    if (next === 'lent') {
+      if (liveRows<{ id: string; itemId: string; status: LoanStatus }>(s, 'circleLoan').some((l) => l.itemId === input.itemId && l.status === 'lent' && l.id !== input.request)) return `「${item.name}」已經借出中`;
+      if (input.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) return '預計歸還日格式不正確';
+    }
+    const at = new Date().toISOString();
+    const dueDate = next === 'lent' ? input.dueDate ?? prev?.dueDate ?? null : prev?.dueDate ?? input.dueDate ?? null;
+    const fields = { circle: input.circle, itemId: input.itemId, borrower: input.borrower, borrowerNick: input.borrowerNick.slice(0, 30), status: next, dueDate, updatedAt: at };
+    const VERB: Record<LoanStatus, string> = { requested: '收到申請', approved: '同意借用', declined: '婉拒借用', lent: '借出', returned: '確認歸還', cancelled: '申請已取消' };
+    return { label: `${VERB[next]}「${item.name}」`, ops: [prev ? patch('circleLoan', input.request, fields) : create('circleLoan', input.request, { ...fields, at })] };
   },
   /**
    * 移除本人的某台裝置（#45）：寫 deviceRevoke、從成員資料拿掉這台的公鑰，並附上新版個人帳金鑰的封裝。

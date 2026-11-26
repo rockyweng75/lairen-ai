@@ -7,3 +7,5 @@ export * from './gdriveTransport';
 export * from './personalKey';
 export * from './householdKey';
 export * from './backup';
+export * from './circle';
+export * from './circleChannel';

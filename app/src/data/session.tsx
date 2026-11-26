@@ -23,6 +23,7 @@ import { buildBackup, restorePlan } from './householdBackup';
 import { widgetData } from './widgets';
 import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
+import { resetCirclesCache } from './circles';
 import { abandonRotation, applyReceived, finishRotation, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
@@ -227,6 +228,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (p.householdId) {
       // 刪掉這個家庭的機密、快照與變更紀錄（#56：不留明文殘留）
       await clearHouseholdLocal(p.householdId);
+      resetCirclesCache();
     }
     const next = { ...p, householdId: null, memberId: Crypto.randomUUID() };
     await saveProfile(next);

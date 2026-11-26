@@ -174,6 +174,15 @@ export async function setRememberByok(remember: boolean): Promise<void> {
 /** 離開家庭：刪掉這個家庭的機密、快照與變更紀錄（密文一起刪，不留明文） */
 export async function clearHouseholdLocal(hid: string): Promise<void> {
   await secure.write(`household.${hid}`, null);
+  // #95 這個家庭的親友圈（圈金鑰、唯讀權杖）與圈快取一起刪
+  const circles = await secure.read<{ circles: Array<{ id: string; householdId: string }> }>('circles').catch(() => null);
+  if (circles?.circles.some((c) => c.householdId === hid)) {
+    const gone = circles.circles.filter((c) => c.householdId === hid).map((c) => c.id);
+    const left = circles.circles.filter((c) => c.householdId !== hid);
+    await secure.write('circles', left.length ? { circles: left } : null);
+    const cache = await persist.read<Record<string, unknown>>('circle.cache').catch(() => null);
+    if (cache) { for (const id of gone) delete cache[id]; await persist.write('circle.cache', Object.keys(cache).length ? cache : null); }
+  }
   await persist.write(`snapshot.${hid}`, null);
   await opStore.clear(hid);
 }
