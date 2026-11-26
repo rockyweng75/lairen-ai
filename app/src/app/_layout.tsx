@@ -13,6 +13,7 @@ import { ModuleGate } from '../features/ModuleLock';
 import { useModuleLocks } from '../features/AppLock';
 import { areaLockKey } from '../data/moduleLock';
 import { DiagTracker } from '../features/DiagTracker';
+import { CircleSync } from '../features/circles/CircleSync';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
@@ -26,7 +27,7 @@ import { ThemeProvider, useTheme } from '../theme';
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles'];
 
 /**
  * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。
@@ -121,6 +122,7 @@ export default function RootLayout() {
               <ShareInHandler />
               <WakeListener />
               <DiagTracker />
+              <CircleSync />
             </ShareInProvider>
           </SessionProvider>
           </AppLockProvider>

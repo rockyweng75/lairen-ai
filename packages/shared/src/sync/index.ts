@@ -8,3 +8,5 @@ export * from './personalKey';
 export * from './householdKey';
 export * from './backup';
 export * from './keyShare';
+export * from './circle';
+export * from './circleChannel';

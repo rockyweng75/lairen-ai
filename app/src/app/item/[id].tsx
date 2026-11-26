@@ -13,6 +13,7 @@ import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { CircleShareSection } from '../../features/circles/CircleShareSection';
 import { ItemIcon } from '../../components/ItemIcon';
 import { Icon } from '../../components/Icon';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
@@ -140,6 +141,8 @@ export default function ItemDetail() {
             </Pressable>
           ))}
         </Section>
+
+        <CircleShareSection itemId={item.id} itemName={item.name} />
 
         <Section title="異動紀錄" right={<Pressable accessibilityRole="button" onPress={() => router.push('/history')} hitSlop={8} testID="item-history-all"><Text style={[t.type.control, { color: t.accent }]}>全家紀錄</Text></Pressable>}>
           {!txs.length ? <EmptyState icon="repeat" text="還沒有異動。入庫、用掉、丟棄都會記在這裡。" /> : null}

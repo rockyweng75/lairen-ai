@@ -25,6 +25,7 @@ import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
 import { loadKeyShare, loadOwnSecrets, onOwnKeyChange, reconcileKeyShares, saveKeyShare, toggleKeyShare } from './keyShare';
 import type { KeyShareService } from '@home/shared';
+import { resetCirclesCache } from './circles';
 import { abandonRotation, applyReceived, finishRotation, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
@@ -235,6 +236,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await clearHouseholdLocal(p.householdId);
       const ks = await loadKeyShare().catch(() => null);
       if (ks) await saveKeyShare({ ...ks, householdId: null, in: [], waiting: [], out: {} }).catch(() => null);
+      resetCirclesCache();
     }
     const next = { ...p, householdId: null, memberId: Crypto.randomUUID() };
     await saveProfile(next);

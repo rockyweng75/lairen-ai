@@ -219,6 +219,7 @@ export default function HouseholdSettings() {
         <Button icon="bell" label="通知設定" variant="outline" size="md" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
         <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
         <Button icon="key" label="家人共用金鑰" variant="outline" size="md" onPress={() => router.push('/key-share' as never)} testID="key-share-open" />
+        <Button icon="family" label="親友圈" variant="outline" size="md" onPress={() => router.push('/circles' as never)} testID="circles-open" />
       </Section>
 
       <Section title="關於">

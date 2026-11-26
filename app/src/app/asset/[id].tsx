@@ -17,6 +17,7 @@ import { mutations } from '../../data/mutations';
 import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
+import { CircleShareSection } from '../../features/circles/CircleShareSection';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
 import { useToday } from '../../data/today';
@@ -225,6 +226,8 @@ export default function AssetDetail() {
             })}
           </SwipeGroup>
         </Section>
+
+        <CircleShareSection itemId={item.id} itemName={item.name} />
 
         <Section title="紀錄">
           {!events.length ? <EmptyState icon="service" text="還沒有紀錄。保養、維修、更換耗材都會記在這裡。" /> : null}

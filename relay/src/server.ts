@@ -9,6 +9,7 @@ import { WebSocket, WebSocketServer } from 'ws';
  * - 每個家庭一個資料夾：meta.json（權杖雜湊）、batches/<裝置>/<fromSeq>-<toSeq>.json、photos/<雜湊>
  * - 內容全部是 App 端用家庭金鑰加密過的密文；中繼只依裝置與流水號存放、列出
  * - 寫入後以 WebSocket 通知同家庭的其他裝置
+ * - 親友圈（#95）：circles/<圈>/feed.json（圈金鑰加密的發布內容）、meta.json（唯讀權杖雜湊）
  */
 export interface RelayOptions {
   dataDir: string;
@@ -134,6 +135,14 @@ export function createRelay(opts: RelayOptions): Server {
       return null;
     }
   }
+  /** 親友圈唯讀權杖（雜湊；換權杖時舊的可保留寬限期） */
+  async function readCircleMeta(hid: string, cid: string): Promise<{ readers: Array<{ hash: string; until?: string }> } | null> {
+    try {
+      return JSON.parse(await fs.readFile(dir(hid, 'circles', cid, 'meta.json'), 'utf8'));
+    } catch {
+      return null;
+    }
+  }
   const same = (a: string, b: string) => {
     const x = Buffer.from(a, 'hex');
     const y = Buffer.from(b, 'hex');
@@ -195,7 +204,7 @@ export function createRelay(opts: RelayOptions): Server {
   const server = createServer(async (req, res) => {
     try {
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret', 'Access-Control-Allow-Methods': 'GET, POST, PUT, HEAD, OPTIONS' });
+        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, HEAD, OPTIONS' });
         return res.end();
       }
       const ip = clientIp(req);
@@ -203,6 +212,66 @@ export function createRelay(opts: RelayOptions): Server {
       if (wait) return tooMany(res, wait);
       const url = new URL(req.url ?? '/', 'http://relay');
       if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼' });
+      // ── 親友圈（#95）：/c/<家庭>/<圈>/feed（發布內容）、/c/<家庭>/<圈>/reader（唯讀權杖）
+      // 寫入＝這個家庭目前的完整同步權杖；讀取發布內容＝完整權杖或圈唯讀權杖；唯讀權杖不能寫入
+      const cm = url.pathname.match(/^\/c\/([^/]+)\/([^/]+)\/(feed|reader)$/);
+      if (cm) {
+        const [, chid, cid, caction] = cm;
+        if (!ID.test(chid) || !ID.test(cid)) return json(res, 400, { error: 'bad id' });
+        const bearer = (req.headers.authorization ?? '').replace(/^Bearer /, '');
+        const full = (await role(chid, bearer))?.kind === 'full';
+        const cmeta = await readCircleMeta(chid, cid);
+        const reader = !full && !!bearer && !!cmeta && cmeta.readers.some((r) => same(r.hash, sha(bearer)) && (!r.until || Date.parse(r.until) > now()));
+        if (!full && !reader) {
+          authLimit.hit(ip);
+          return json(res, 401, { error: 'unauthorized' });
+        }
+        const writes = req.method !== 'GET' && req.method !== 'HEAD';
+        if (writes && !full) return json(res, 403, { error: 'read-only token' });
+        const feedFile = dir(chid, 'circles', cid, 'feed.json');
+        if (caction === 'reader' && req.method === 'PUT') {
+          const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string; graceDays?: number };
+          if (!body.token || body.token.length < 16) return json(res, 400, { error: 'token required' });
+          const grace = Math.min(Math.max(Number(body.graceDays) || 0, 0), 30);
+          const until = new Date(now() + grace * 86400000).toISOString();
+          const old = (cmeta?.readers ?? []).filter((r) => (!r.until || Date.parse(r.until) > now()) && !same(r.hash, sha(body.token!)));
+          const readers = [...(grace ? old.map((r) => ({ hash: r.hash, until: r.until && Date.parse(r.until) < Date.parse(until) ? r.until : until })) : []), { hash: sha(body.token) }];
+          await fs.mkdir(dir(chid, 'circles', cid), { recursive: true });
+          await fs.writeFile(dir(chid, 'circles', cid, 'meta.json'), JSON.stringify({ readers }));
+          return json(res, 200, { ok: true });
+        }
+        if (caction === 'feed' && req.method === 'GET') {
+          try {
+            const body = await fs.readFile(feedFile);
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+            return res.end(body);
+          } catch {
+            return json(res, 404, { error: 'no feed' });
+          }
+        }
+        if (caction === 'feed' && req.method === 'PUT') {
+          const raw = (await readBody(req)).toString('utf8');
+          if (raw.length > 2 * 1024 * 1024) return json(res, 413, { error: 'too large' });
+          const env = JSON.parse(raw) as { v?: number; circle?: string; household?: string; version?: number; data?: unknown };
+          if (env.v !== 1 || env.circle !== cid || env.household !== chid || !Number.isInteger(env.version) || typeof env.data !== 'string') return json(res, 400, { error: 'bad feed' });
+          return withLock(`c:${chid}:${cid}`, async () => {
+            try {
+              const cur = JSON.parse(await fs.readFile(feedFile, 'utf8')) as { version: number };
+              if (cur.version >= env.version!) return json(res, 409, { error: 'older feed' });
+            } catch {
+              /* 第一次發布 */
+            }
+            await fs.mkdir(path.dirname(feedFile), { recursive: true });
+            await fs.writeFile(feedFile, raw);
+            return json(res, 200, { ok: true });
+          });
+        }
+        if (caction === 'feed' && req.method === 'DELETE') {
+          await fs.rm(dir(chid, 'circles', cid), { recursive: true, force: true });
+          return json(res, 200, { ok: true });
+        }
+        return json(res, 405, { error: 'method not allowed' });
+      }
       const m = url.pathname.match(/^\/h\/([^/]+)\/(register|rotate|rotation|vector|batches|photos|snapshot)(?:\/([^/]+))?$/);
       if (!m) return json(res, 404, { error: 'not found' });
       const [, hid, action, arg] = m;
