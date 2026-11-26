@@ -14,6 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readLocal, profileOf, secretOf } = require('./lib/local');
+const { acceptConsent } = require('./lib/consent');
 const DIST = path.join(__dirname, '../app/dist');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
@@ -78,6 +79,7 @@ async function onlineKey(page) {
 
   // A：建立家庭、記個人帳
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -174,6 +176,7 @@ async function onlineKey(page) {
   await A.getByTestId('backup-done').click();
 
   await C.goto('http://localhost:8081/');
+  await acceptConsent(C);
   await C.getByTestId('go-join').click();
   await C.getByTestId('join-code').fill(backup);
   await C.getByTestId('join-backup-pass').fill('我家的貓叫小白 2026');

@@ -12,6 +12,8 @@ import { getRow, liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { isModuleOn } from '../../data/modules';
+import { useModuleVisible } from '../../features/ModuleLock';
+import { lockedPendingText } from '../../data/moduleLock';
 import { nextTrip } from '../../data/plans';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
@@ -33,11 +35,13 @@ export default function Home() {
   const toast = useToast();
   const { sync, mutate, me, openPersonal, sealPersonal, deviceRevoked } = useSession();
   const today = useToday();
+  // #94：家計簿、家庭計劃上鎖且還沒解鎖時，首頁不列它們的內容（只寫「家計簿有 2 筆待處理」）
+  const visible = useModuleVisible();
   const pendingEntries = useMemo(() => pendingAmounts(entryViews(sync, me?.id ?? null, openPersonal)), [sync, me, openPersonal]);
   const shopping = useMemo(() => shoppingViews(sync, () => ''), [sync]);
   const shoppingCount = shopping.length;
   // 快用完 → 加到下一次預約採購（家庭計劃停用時只加入採購清單）
-  const trip = useMemo(() => (isModuleOn(sync, 'plans') ? nextTrip(sync) : null), [sync]);
+  const trip = useMemo(() => (isModuleOn(sync, 'plans') && visible('plans') ? nextTrip(sync) : null), [sync, visible]);
   const addRestock = (item: { id: string; name: string; baseUnit: string }) => {
     const lastIn = liveRows<{ itemId: string; type: string; inputQuantity: number; inputUnit: string; createdAt: string }>(sync, 'transaction').filter((x) => x.itemId === item.id && x.type === 'In').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
     const m = mutations.addShopping({ itemId: item.id, name: item.name, quantity: lastIn?.inputQuantity ?? 1, unit: lastIn?.inputUnit ?? item.baseUnit });
@@ -47,6 +51,7 @@ export default function Home() {
   // 快速動作（#62）：用掉／記帳／加採購／掃描；首頁就是 #63 之前的「今天頁」
   const quick = useQuickRecord({ aboveNav: true });
   const ledgerOn = isModuleOn(sync, 'ledger');
+  const ledgerHidden = ledgerOn && !visible('ledger');
   const [quickSheet, setQuickSheet] = useState<'use' | 'entry' | 'expiry' | null>(null);
   const [amountFor, setAmountFor] = useState<EntryView | null>(null);
   const [amount, setAmount] = useState('');
@@ -82,7 +87,7 @@ export default function Home() {
       <ModuleHeader title="居家倉管" testID="module-switch" right={<NotifyBell />} />
       <View style={{ flexDirection: 'row', gap: t.space[2] }} testID="home-quick">
         <QuickAction icon="minus" label="用掉" onPress={() => setQuickSheet('use')} testID="home-quick-use" />
-        {ledgerOn ? <QuickAction icon="wallet" label="記帳" onPress={() => setQuickSheet('entry')} testID="home-quick-entry" tint={t.c.ledgerTint} color={t.c.ledgerStrong} /> : null}
+        {ledgerOn && !ledgerHidden ? <QuickAction icon="wallet" label="記帳" onPress={() => setQuickSheet('entry')} testID="home-quick-entry" tint={t.c.ledgerTint} color={t.c.ledgerStrong} /> : null}
         <QuickAction icon="shopping" label="加採購" onPress={() => router.push('/shopping?action=add')} testID="home-quick-shopping" />
         <QuickAction icon="scan" label="掃描" onPress={() => router.push('/scan')} testID="home-scan" tint={t.c.surfaceSubtle} color={t.c.ink2} />
       </View>
@@ -120,7 +125,9 @@ export default function Home() {
         <EmptyState icon="done" testID="home-empty" text="目前沒有需要處理的事。低於安全存量、效期快到或待補資料的物品會出現在這裡。" actionLabel="新增物品（例：衛生紙）" onAction={() => router.push('/items?add=1')} />
       ) : null}
 
-      {pendingEntries.length ? (
+      {pendingEntries.length && ledgerHidden ? (
+        <Card testID="home-pending-locked"><Text style={[t.type.body, { color: t.c.ink2 }]}>{lockedPendingText('ledger', pendingEntries.length)}・已上鎖</Text></Card>
+      ) : pendingEntries.length ? (
         <Section icon="receipt" title={`金額待補・${pendingEntries.length}`} testID="home-pending-amount" right={<Pressable accessibilityRole="button" onPress={() => router.push('/purchase?filter=pending')} hitSlop={8} testID="home-pending-purchases"><Text style={[t.type.control, { color: t.accent }]}>採購紀錄</Text></Pressable>}>
           {pendingEntries.map((e) => (
             <Row key={e.id} title={e.note || '採購'} detail={`${e.date.slice(5).replace('-', '/')}・${e.ownerUserId ? '個人' : '共用'}・不計入家計簿合計`} action="補金額" onPress={() => { setAmount(''); setAmountFor(e); }} />

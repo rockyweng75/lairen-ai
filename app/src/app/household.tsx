@@ -3,7 +3,9 @@ import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Share, Switch, Text, View } from 'react-native';
+import { removalKeyShareHint } from '../data/keyShare';
 import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
+import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
@@ -21,6 +23,7 @@ interface ModuleRow { id: string; key: string; isEnabled: boolean }
 export default function HouseholdSettings() {
   const router = useRouter();
   const t = useTheme();
+  const consent = useConsent();
   const toast = useToast();
   const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, canInvite, newInviteCode, removeMember, deviceInviteCode, deviceRevoked } = useSession();
   const [deviceCode, setDeviceCode] = useState<string | null>(null);
@@ -93,6 +96,8 @@ export default function HouseholdSettings() {
         if (secret?.sync?.kind === 'gdrive') lines.push(`記得到 Google 雲端硬碟取消分享給 ${m.displayName}：對方讀不到新資料，但仍看得到資料夾裡的加密檔案。`);
         if (r.missingDevices.length) lines.push(`需要重新配對：${r.missingDevices.join('、')} 的裝置尚未登記，請他們重新加入。`);
         if (!r.pending) lines.push(`收到新金鑰的裝置：${r.recipients.length ? r.recipients.join('、') : '沒有其他裝置'}。看到不認識的裝置請告訴管理者。`);
+        const hint = removalKeyShareHint(sync);
+        if (hint) lines.push(hint);
         setError(lines.join('\n'));
       } else {
         toast.show({ message: `已移除 ${m.displayName}`, onUndo: async () => mutate(mutations.restoreMember(m.id)) });
@@ -213,12 +218,18 @@ export default function HouseholdSettings() {
       <Section title="通知與安全性">
         <Button icon="bell" label="通知設定" variant="outline" size="md" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
         <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
+        <Button icon="key" label="家人共用金鑰" variant="outline" size="md" onPress={() => router.push('/key-share' as never)} testID="key-share-open" />
         <Button icon="family" label="親友圈" variant="outline" size="md" onPress={() => router.push('/circles' as never)} testID="circles-open" />
       </Section>
 
       <Section title="關於">
         <Text style={[t.type.caption, { color: t.c.muted }]}>遇到問題可以回報給開發者。日誌只存在這台裝置，送出前會讓你看過；名稱換成代號，金鑰與金額都會遮蔽。</Text>
         <Button icon="send" label="回報問題" variant="outline" size="md" onPress={() => router.push('/feedback' as never)} testID="feedback-open" />
+        <Button icon="document" label="服務條款" variant="outline" size="md" onPress={() => router.push('/legal/terms' as never)} testID="about-terms" />
+        <Button icon="document" label="隱私權政策" variant="outline" size="md" onPress={() => router.push('/legal/privacy' as never)} testID="about-privacy" />
+        <Button icon="document" label="開放原始碼授權" variant="outline" size="md" onPress={() => router.push('/legal/licenses' as never)} testID="about-licenses" />
+        <Button icon="document" label="程式授權" variant="outline" size="md" onPress={() => router.push('/legal/license' as never)} testID="about-license" />
+        <Text style={[t.type.caption, { color: t.c.muted }]} testID="about-consent">{consent.record ? `你在 ${consent.record.at.slice(0, 10)} 同意了服務條款 ${consent.record.terms} 與隱私權政策 ${consent.record.privacy}（只記在這台裝置）` : ''}</Text>
       </Section>
 
       <View style={{ gap: t.space[2] }}>

@@ -14,6 +14,8 @@ import { SourceSheet } from '../../../features/lifeSettings/SourceSheet';
 import { SourcesSection } from '../../../features/lifeSettings/SourcesSection';
 import { useLife } from '../../../features/useLife';
 import { useTheme } from '../../../theme';
+import { GpsSettingRow } from '../../../features/GpsLocation';
+import { GPS_LOCATION_ID } from '@home/shared';
 
 /**
  * 生活資訊・設定（全部只存在這台裝置）：
@@ -32,10 +34,13 @@ export default function LifeSettingsScreen() {
   const [busSheet, setBusSheet] = useState(false);
   const [source, setSource] = useState<string | null>(null);
   const [cardsSheet, setCardsSheet] = useState(false);
-  const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei() }) : []), [s, life.keys, life.entitlement, life.usage, life.paused]);
+  const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei(), sharedBy: life.sharedBy }) : []), [s, life.keys, life.sharedBy, life.entitlement, life.usage, life.paused]);
   const openRow: SourceRow | null = rows.find((r) => r.id === source) ?? null;
 
   if (!s) return <SafeAreaView style={{ flex: 1, backgroundColor: t.c.lifeBg }} />;
+  // #92 目前位置不在這裡編輯（由上面的開關控制，只存在 life.gps）
+  const manual = s.locations.filter((l) => l.id !== GPS_LOCATION_ID);
+  const hasGps = manual.length !== s.locations.length;
   const save = async (next: LifeSettings, message?: string, undo?: LifeSettings) => {
     await saveLifeSettings(next);
     if (message) toast.show({ message, onUndo: undo ? async () => { await saveLifeSettings(undo); } : undefined });
@@ -51,21 +56,22 @@ export default function LifeSettingsScreen() {
         </Section>
 
         <Section title="天氣地點" icon="place" right={<Button label="新增" icon="add" size="sm" variant="outline" onPress={() => setLocSheet('new')} testID="loc-add" />}>
+          <GpsSettingRow gps={life.gps} manualDistricts={manual.map((l) => l.district)} />
           <SwipeGroup>
-            {s.locations.map((l, i) => (
+            {manual.map((l, i) => (
               <SwipeRow key={l.id} id={l.id} onPress={() => setLocSheet(l)} testID={`loc-${l.label}`}
                 actions={[{ label: '編輯', icon: 'edit', onPress: () => setLocSheet(l) }, { label: '刪除', icon: 'delete', onPress: () => {
-                  if (s.locations.length === 1) { toast.show({ message: '至少保留一個地點' }); return; }
+                  if (manual.length === 1) { toast.show({ message: '至少保留一個地點' }); return; }
                   void save({ ...s, locations: s.locations.filter((x) => x.id !== l.id) }, `已刪除地點「${l.label}」`, s);
                 } }]}>
                 <View style={{ flexDirection: 'row', paddingVertical: t.space[3] }}>
-                  <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{l.label}{i === 0 ? '（今天頁顯示）' : ''}</Text>
+                  <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{l.label}{i === 0 && !hasGps ? '（今天頁顯示）' : ''}</Text>
                   <Text style={[t.type.body, { color: t.c.ink2 }]}>{l.district}</Text>
                 </View>
               </SwipeRow>
             ))}
           </SwipeGroup>
-          <Text style={[t.type.caption, { color: t.c.muted }]}>只選到鄉鎮區，不用 GPS。</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>手動地點只選到鄉鎮區。目前位置用概略定位（不要求精確位置、不在背景定位），在手機上換算成最近的鄉鎮區，天氣服務只收到鄉鎮區中心點。</Text>
         </Section>
 
         <Section title="常用車班" icon="train" right={<View style={{ flexDirection: 'row', gap: t.space[2] }}><Button label="路線" icon="add" size="sm" variant="outline" onPress={() => setRailSheet(true)} testID="rail-add" /><Button label="站牌" icon="add" size="sm" variant="outline" onPress={() => setBusSheet(true)} testID="bus-add" /></View>}>

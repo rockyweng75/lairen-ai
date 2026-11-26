@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import type { AppLockSettings } from './vaultCore';
+import type { AppLockSettings, LockTimeout } from './vaultCore';
 
 /**
  * App 鎖（#57）的判斷：純函式，畫面與測試共用。
@@ -15,12 +15,15 @@ export interface LockState {
 
 export const LOCKED: LockState = { unlockedAt: null, backgroundAt: null };
 
+/** 背景時間有沒有超過逾時；0＝直到離開 App（只要進過背景就算超過，#94） */
+export const timedOut = (timeoutMin: LockTimeout, backgroundAt: number, now: number) => (timeoutMin === 0 ? true : now - backgroundAt > timeoutMin * 60_000);
+
 /** 這個範圍現在要不要先解鎖 */
 export function needsUnlock(lock: AppLockSettings | null, s: LockState, now: number, scope: 'app' | 'sensitive'): boolean {
   if (!lock) return false;
   if (scope === 'app' && lock.mode !== 'app') return false;
   if (s.unlockedAt === null) return true;
-  return s.backgroundAt !== null && now - s.backgroundAt > lock.timeoutMin * 60_000;
+  return s.backgroundAt !== null && timedOut(lock.timeoutMin, s.backgroundAt, now);
 }
 
 /** 進背景：記下時間 */
@@ -29,11 +32,12 @@ export const onBackground = (s: LockState, now: number): LockState => (s.backgro
 /** 回前景：背景超過逾時就重新上鎖，否則沿用 */
 export function onForeground(lock: AppLockSettings | null, s: LockState, now: number): LockState {
   if (!lock || s.backgroundAt === null) return { ...s, backgroundAt: null };
-  if (now - s.backgroundAt > lock.timeoutMin * 60_000) return LOCKED;
+  if (timedOut(lock.timeoutMin, s.backgroundAt, now)) return LOCKED;
   return { ...s, backgroundAt: null };
 }
 
-export const TIMEOUT_OPTIONS: AppLockSettings['timeoutMin'][] = [1, 5, 15];
+export const TIMEOUT_OPTIONS: LockTimeout[] = [1, 5, 15, 0];
+export const timeoutLabel = (m: LockTimeout) => (m === 0 ? '直到離開 App' : `${m} 分鐘`);
 
 export type AuthResult = { ok: true } | { ok: false; reason: string };
 

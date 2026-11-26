@@ -28,7 +28,7 @@ var REDACT_RULES = [
   { kind: 'apiKey', re: /\bsk-[A-Za-z0-9_-]{8,}/g },
   { kind: 'apiKey', re: /\bAIza[0-9A-Za-z_-]{20,}/g },
   { kind: 'token', re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,})/g },
-  { kind: 'token', re: /\b(access_token|refresh_token|id_token|token|api[_-]?key|apikey|key|secret|password|pair|code)(["']?\s*[=:]\s*["']?)([^\s"'&,}]{6,})/gi, keep: function (_m, k, sep) { return k + sep + '[已遮蔽:token]'; } },
+  { kind: 'token', re: /\b(access_token|refresh_token|id_token|client[_-]?secret|token|api[_-]?key|apikey|key|secret|password|pair|code)(["']?\s*[=:]\s*["']?)([^\s"'&,}]{6,})/gi, keep: function (_m, k, sep) { return k + sep + '[已遮蔽:token]'; } },
   { kind: 'token', re: /\b[A-Za-z0-9_-]{40,}={0,2}/g },
   { kind: 'token', re: /(^|[^A-Za-z0-9_-])((?=[A-Za-z0-9_-]{0,38}[A-Z])(?=[A-Za-z0-9_-]{0,38}[a-z])(?=[A-Za-z0-9_-]{0,38}\d)[A-Za-z0-9_-]{20,39})(?![A-Za-z0-9_=-])/g, keep: function (_m, pre) { return pre + '[已遮蔽:token]'; } },
   { kind: 'email', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },

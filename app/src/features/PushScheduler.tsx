@@ -1,4 +1,4 @@
-import { afterQuiet, planDeliveries, todayTaipei, upcomingPushes } from '@home/shared';
+import { afterQuiet, CATEGORY_MODULE, planDeliveries, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { lifePushes, lifePushes49, onLifeChange } from '../data/life';
@@ -7,6 +7,8 @@ import { myNotifications, myUpcomingReminders, prefsOf } from '../data/notificat
 import { onPushOpen, pushSupported, schedulePushes } from '../data/notifyPush';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
+import { lifePushModule, maskPush, type LockKey } from '../data/moduleLock';
+import { useModuleLocks } from './AppLock';
 
 type Sent = Record<string, number>;
 
@@ -19,6 +21,8 @@ type Sent = Record<string, number>;
  */
 export function PushScheduler() {
   const { sync, me, household } = useSession();
+  // #94：上鎖模組的推播內容改成通用文字（鎖定畫面看得到，與 App 內是否解鎖無關）
+  const lockSettings = useModuleLocks().settings;
   const router = useRouter();
   useEffect(() => onPushOpen((url) => router.push((url ?? '/notifications') as never)), [router]);
   // 生活資訊快取更新（天氣）後重排
@@ -38,7 +42,11 @@ export function PushScheduler() {
       const taken = new Set([...delivered, ...list.map((n) => n.key)]);
       const lifeOn = isModuleOn(sync, 'life');
       const life = [...(await lifePushes(sync, lifeOn, settings, now, delivered)), ...(lifeOn ? (await lifePushes49(sync, me.id, now, delivered)).map((p) => ({ ...p, at: afterQuiet(p.at, settings) })) : [])];
-      const plan = [...current, ...upcomingPushes(myUpcomingReminders(sync, me, now), delivery, settings, now, taken), ...life].sort((a, b) => a.at - b.at);
+      const reminders = myUpcomingReminders(sync, me, now);
+      const moduleByKey = new Map<string, LockKey>([...list.map((n) => [n.key, n.module] as const), ...reminders.map((r) => [r.key, CATEGORY_MODULE[r.category]] as const)]);
+      const moduleOf = (k: string) => moduleByKey.get(k) ?? lifePushModule(k);
+      const locked = new Set((lockSettings?.modules ?? []) as LockKey[]);
+      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
       await schedulePushes(plan);
       // 只記已送出且通知還在的（還沒到的預排推播下次重算，不先記成已送出）
       const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000))));
@@ -46,6 +54,6 @@ export function PushScheduler() {
       await persist.write(key, next);
     }, 2000);
     return () => clearTimeout(id);
-  }, [sync, me, household, lifeTick]);
+  }, [sync, me, household, lifeTick, lockSettings]);
   return null;
 }

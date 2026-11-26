@@ -3,7 +3,7 @@ import {
   type Entitlement, type LifeJob, type LifeJobDone, type LifeJobKind, type LifeKeys, type LifeSettings, type MeteoAccessArg, type TdxAccessArg,
 } from '@home/shared';
 import { loadEntitlement, subscriptionUrl } from './entitlement';
-import { emitLifeChange, isLifeEnabled, lifeFetcher, loadLifeKeys, loadLifeSettings, setLifeNetworkReady } from './life';
+import { emitLifeChange, isLifeEnabled, lifeFetcher, loadEffectiveLifeKeys, loadLifeSettings, setLifeNetworkReady } from './life';
 
 /**
  * #87 生活資訊更新：整個 App 只有一份排程與進度。
@@ -52,7 +52,7 @@ export function kindState(all: Readonly<Record<string, LifeJobProgress>>, kind: 
 
 /** 跑一輪更新（各來源各自完成、各自通知）；回傳各來源結果 */
 export async function runLifeRefresh(mode: 'auto' | 'manual'): Promise<LifeJobDone[]> {
-  const [settings, keys, entitlement] = await Promise.all([loadLifeSettings(), loadLifeKeys(), loadEntitlement()]);
+  const [settings, { keys }, entitlement] = await Promise.all([loadLifeSettings(), loadEffectiveLifeKeys(), loadEntitlement()]);
   const now = Date.now();
   const today = taipeiDate(now);
   const meteo = meteoAccessFor(settings, keys, entitlement, today);

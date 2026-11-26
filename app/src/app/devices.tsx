@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
+import { removalKeyShareHint } from '../data/keyShare';
 import { BackHeader, ConfirmDialog, EmptyState, Notice, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
 import { formatDate } from '../components/DateField';
 import { myDevices, type MyDevice } from '../data/devices';
@@ -39,6 +40,8 @@ export default function MyDevices() {
       if (r.missingMembers.length) lines.push(`需要重新配對：${r.missingMembers.join('、')} 還沒有登記裝置，收不到新的同步金鑰，請重新加入。`);
       if (r.householdRotated && !r.pending) lines.push(`收到新同步金鑰的裝置：${r.recipients.length ? r.recipients.join('、') : '沒有其他裝置'}。看到不認識的裝置，請到「家庭與設定」移除。`);
       if (r.householdRotated && secret?.sync?.kind === 'gdrive') lines.push('使用 Google 雲端硬碟同步：若那台裝置登入的是別的 Google 帳號，請到雲端硬碟取消分享給它。');
+      const hint = removalKeyShareHint(sync);
+      if (hint) lines.push(hint);
       if (lines.length) setNotice(lines.join('\n'));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : '移除失敗');

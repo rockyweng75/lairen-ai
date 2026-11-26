@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
+const { acceptConsent } = require('./lib/consent');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -25,6 +26,7 @@ const ITEM = '充電式電鑽Z9';
 
   const create = async (P, hname, who) => {
     await P.goto(`${APP}/`);
+    await acceptConsent(P);
     await P.getByTestId('go-create').click();
     await P.getByTestId('household-name').fill(hname);
     await P.getByTestId('display-name').fill(who);
