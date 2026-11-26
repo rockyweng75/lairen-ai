@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/invoice-match.web.js <截圖資料夾>；發票配對建議與整批快捷（issue #35），用假發票 QR
 const SHOTS = process.argv[2] ?? '.';
 const hex = (n) => n.toString(16).toUpperCase().padStart(8, '0');
@@ -17,6 +18,7 @@ const ITEMS = [['舒潔抽取式衛生紙100抽x12包', 1, 219], ['光泉鮮乳9
   const txt = async (id) => (await A.getByTestId(id).textContent()).replace(/\s+/g, ' ').trim();
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('媽媽');

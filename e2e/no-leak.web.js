@@ -13,6 +13,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 const DIST = path.join(__dirname, '../app/dist');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -77,6 +78,7 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
 
   // A：建立家庭、記家用帳與個人帳
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -117,6 +119,7 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
 
   // B：用一般邀請碼加入，A 再記一筆讓兩邊互相同步
   await B.goto('http://localhost:8081/');
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(familyCode);
   await B.getByTestId('join-name').fill('媽媽');

@@ -9,6 +9,9 @@ import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
 import { AppLockProvider } from '../features/AppLock';
+import { ModuleGate } from '../features/ModuleLock';
+import { useModuleLocks } from '../features/AppLock';
+import { areaLockKey } from '../data/moduleLock';
 import { DiagTracker } from '../features/DiagTracker';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
@@ -17,14 +20,16 @@ import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
 import { afterInteractions, markLifeReady } from '../data/lifeRefresh';
 import { SessionProvider, useSession } from '../data/session';
+import { consentRedirect, useConsent } from '../data/legal';
 import { ThemeProvider, useTheme } from '../theme';
 
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal'];
 
 /**
+ * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。
  * 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 上次使用的模組，否則第一個啟用的模組（不需要帳號）。
  * 模組停用時，停在該模組畫面的會被導回起始模組。
  */
@@ -39,18 +44,25 @@ function Gate() {
     persist.read<string>(LAST_MODULE_KEY).then((v) => setLast(v ?? null), () => setLast(null));
   }, []);
   const area = segments[0];
+  // #94：所在模組還沒解鎖時，底下的畫面對輔助工具隱藏（只看得到解鎖面板）
+  const { hidden } = useModuleLocks();
+  const lockKey = areaLockKey(area);
+  const moduleHidden = status === 'ready' && !!lockKey && hidden.has(lockKey);
+  const consent = useConsent();
 
   useEffect(() => {
-    if (status === 'loading' || last === undefined) return;
+    if (status === 'loading' || last === undefined || consent.loading) return;
     const target =
-      status === 'noHousehold' && area !== 'onboarding' && area !== 'feedback' ? '/onboarding'
+      consentRedirect(consent.needed, area)
+      ?? (consent.needed ? null
+      : status === 'noHousehold' && area !== 'onboarding' && area !== 'feedback' && area !== 'legal' ? '/onboarding'
       : status === 'ready' && (!READY_AREAS.includes(area ?? '') || !areaAllowed(sync, area)) ? startRoute(sync, last)
-      : null;
+      : null);
     if (!target) return;
     // 換區域時清掉舊的堆疊，避免返回鍵回到上一個區域
     if (router.canDismiss()) router.dismissAll();
     router.replace(target as never);
-  }, [status, area, sync, last, router]);
+  }, [status, area, sync, last, router, consent.loading, consent.needed]);
 
   // 首次設定選了雲端硬碟或自架服務：進到模組後帶到同步設定（只帶一次）
   const pendingChecked = useRef(false);
@@ -73,14 +85,22 @@ function Gate() {
     return afterInteractions(() => markLifeReady(true));
   }, [status, onModuleScreen]);
 
-  if (status === 'loading' || last === undefined) {
+  if (status === 'loading' || last === undefined || consent.loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.bg }}>
         <ActivityIndicator color={t.accent} />
       </View>
     );
   }
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg } }} />;
+  return (
+    <>
+      <View style={{ flex: 1 }} importantForAccessibility={moduleHidden ? 'no-hide-descendants' : 'auto'} aria-hidden={moduleHidden}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg } }} />
+      </View>
+      {/* #94 模組上鎖：所在模組還沒解鎖時蓋住畫面 */}
+      {status === 'ready' ? <ModuleGate /> : null}
+    </>
+  );
 }
 
 /** expo-router：畫面丟出例外時顯示（#86 可直接「回報這個問題」） */

@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
+const { acceptConsent } = require('./lib/consent');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/m2.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -12,6 +13,7 @@ const SHOTS = process.argv[2] ?? '.';
   const shot = (p, n) => p.screenshot({ path: `${SHOTS}/${n}.png` });
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -125,6 +127,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('invite-open').click();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await B.goto('http://localhost:8081/');
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByTestId('join-name').fill('媽媽');

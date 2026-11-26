@@ -14,6 +14,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 const DIST = process.env.FEEDBACK_DIST ?? path.join(__dirname, '../app/dist');
 const WITH_SCRIPT = !!process.env.FEEDBACK_DIST;
 const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
@@ -50,6 +51,7 @@ const leaks = (where, text) => SENSITIVE.filter((s) => text.includes(s)).map((s)
 
   // 建立家庭、加物品、記家用帳與個人帳
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

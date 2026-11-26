@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/life.web.js <截圖資料夾>
 // issue #46：以攔截模擬 Open-Meteo、TDX、中油 → 不填任何金鑰 → 今天頁（天氣、油價卡）→ 降雨提醒改期 → 車班頁（沒金鑰提示）
 const SHOTS = process.argv[2] ?? '.';
@@ -49,6 +50,7 @@ function cpc() {
   await ctx.route('https://vipmbr.cpc.com.tw/**', (r) => { calls.cpc++; r.fulfill(ok(cpc())); });
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

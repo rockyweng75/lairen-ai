@@ -1,6 +1,6 @@
 import { APP_NAME, code39Svg, isCode39Encodable } from '@home/shared';
 import { FlexWidget, ListWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
-import { carrierLink, deepLink, WIDGET_LINKS, type WidgetCarrier, type WidgetData, type WidgetShoppingRow } from '../data/widgets';
+import { carrierLink, deepLink, LOCKED_WIDGET_TEXT, WIDGET_LINKS, type WidgetCarrier, type WidgetData, type WidgetShoppingRow } from '../data/widgets';
 import { BARCODE_COLORS, widgetRadius as R, widgetSpace as S, widgetType as T, type WidgetPalette } from './theme';
 
 /**
@@ -41,6 +41,15 @@ export function WidgetError({ p, message }: { p: WidgetPalette; message: string 
     <FlexWidget {...open('/')} style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.bg, borderRadius: R['2xl'], padding: S[3], alignItems: 'center', justifyContent: 'center', flexDirection: 'column', flexGap: S[1] }}>
       <Txt text="小工具暫時無法顯示" size={T.label} color={p.warning} bold align="center" />
       <Txt text={message} size={T.micro} color={p.muted} align="center" lines={3} />
+    </FlexWidget>
+  );
+}
+
+/** #94：倉管上鎖時，今日摘要、採購清單、賣場模式只顯示「已上鎖・點開解鎖」（不帶數字與名稱） */
+export function LockedWidget({ p }: { p: WidgetPalette }) {
+  return (
+    <FlexWidget {...open(WIDGET_LINKS.unlock)} accessibilityLabel="已上鎖，點開解鎖" style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.bg, borderRadius: R['2xl'], padding: S[3], alignItems: 'center', justifyContent: 'center' }}>
+      <Txt text={LOCKED_WIDGET_TEXT} size={T.title} color={p.accent} bold align="center" lines={2} />
     </FlexWidget>
   );
 }
