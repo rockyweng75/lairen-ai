@@ -9,6 +9,9 @@ import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
 import { AppLockProvider } from '../features/AppLock';
+import { ModuleGate } from '../features/ModuleLock';
+import { useModuleLocks } from '../features/AppLock';
+import { areaLockKey } from '../data/moduleLock';
 import { DiagTracker } from '../features/DiagTracker';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
@@ -41,6 +44,10 @@ function Gate() {
     persist.read<string>(LAST_MODULE_KEY).then((v) => setLast(v ?? null), () => setLast(null));
   }, []);
   const area = segments[0];
+  // #94：所在模組還沒解鎖時，底下的畫面對輔助工具隱藏（只看得到解鎖面板）
+  const { hidden } = useModuleLocks();
+  const lockKey = areaLockKey(area);
+  const moduleHidden = status === 'ready' && !!lockKey && hidden.has(lockKey);
   const consent = useConsent();
 
   useEffect(() => {
@@ -85,7 +92,15 @@ function Gate() {
       </View>
     );
   }
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg } }} />;
+  return (
+    <>
+      <View style={{ flex: 1 }} importantForAccessibility={moduleHidden ? 'no-hide-descendants' : 'auto'} aria-hidden={moduleHidden}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg } }} />
+      </View>
+      {/* #94 模組上鎖：所在模組還沒解鎖時蓋住畫面 */}
+      {status === 'ready' ? <ModuleGate /> : null}
+    </>
+  );
 }
 
 /** expo-router：畫面丟出例外時顯示（#86 可直接「回報這個問題」） */

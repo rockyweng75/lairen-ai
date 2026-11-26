@@ -18,6 +18,7 @@ import { lifeErrorText, lifeEvents, localInvoices, recallItems, stockList } from
 import { RecallSheet } from '../../../features/RecallSheet';
 import type { RecallHit } from '@home/shared';
 import { isModuleOn } from '../../../data/modules';
+import { useModuleVisible } from '../../../features/ModuleLock';
 import { kindState, type LifeJobProgress } from '../../../data/lifeRefresh';
 import { useSession } from '../../../data/session';
 import { useTheme } from '../../../theme';
@@ -58,6 +59,9 @@ export default function LifeToday() {
   const router = useRouter();
   const { sync, me } = useSession();
   const life = useLife();
+  // #94：上鎖且還沒解鎖的模組（倉管物品、家庭計劃行程、家計簿發票）不出現在今天頁
+  const visible = useModuleVisible();
+  const on = (k: 'inventory' | 'plans' | 'ledger') => isModuleOn(sync, k) && visible(k);
   const [recall, setRecall] = useState<RecallHit | null>(null);
   const [tip, setTip] = useState<LifeTip | null>(null);
   const [customize, setCustomize] = useState(false);
@@ -76,13 +80,13 @@ export default function LifeToday() {
   const airData = home ? life.air[home.district]?.data ?? null : null;
   const aqNow = airData ? currentAir(airData, now) : null;
   const holidays = useMemo(() => longHolidays(life.calendar), [life.calendar]);
-  const tips = useMemo(() => filterTips(lifeTips({ forecast: f, today, events: lifeEvents(sync, today), items: isModuleOn(sync, 'inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), life.settings?.hiddenTips), [f, today, sync, oil, life.settings, alert, airData, holidays]);
+  const tips = useMemo(() => filterTips(lifeTips({ forecast: f, today, events: on('plans') ? lifeEvents(sync, today) : [], items: on('inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), life.settings?.hiddenTips), [f, today, sync, oil, life.settings, alert, airData, holidays, visible]);
   // #49 停班停課、發票對獎、回收警示
   const sus = life.suspension?.data ?? null;
   const susHit = sus?.active ? affected(sus) : [];
   const draw = life.draws[0] ?? null;
-  const lottery = useMemo(() => (draw ? checkPeriod(draw, localInvoices(sync, me?.id ?? null)) : null), [draw, sync, me]);
-  const recalls = useMemo(() => (life.recalls?.data && isModuleOn(sync, 'inventory') ? matchRecalls(life.recalls.data, recallItems(sync), life.recallIgnored) : []), [life.recalls, sync, life.recallIgnored]);
+  const lottery = useMemo(() => (draw ? checkPeriod(draw, visible('ledger') && visible('inventory') ? localInvoices(sync, me?.id ?? null) : []) : null), [draw, sync, me, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recalls = useMemo(() => (life.recalls?.data && on('inventory') ? matchRecalls(life.recalls.data, recallItems(sync), life.recallIgnored) : []), [life.recalls, sync, life.recallIgnored, visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const err = w?.status === 'error' ? lifeErrorText(w.error) : w?.status === 'offline' ? '離線中，顯示上次結果' : null;
   // #87：各來源的更新進度（沒有資料時顯示骨架或重試）
   const weatherJob = home ? kindState(life.jobs, 'weather', `weather:${home.district}`) : null;

@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { enabledModuleKeys, LAST_MODULE_KEY, MODULE_ROUTE, moduleSummaries } from '../data/modules';
+import { maskSummaries } from '../data/moduleLock';
+import { useModuleLocks } from '../features/AppLock';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { MODULE_ICON } from '../features/icons';
@@ -51,7 +53,9 @@ export function ModuleSwitcher({ visible, onClose }: { visible: boolean; onClose
   const router = useRouter();
   const { household, sync } = useSession();
   const on = useMemo(() => new Set(enabledModuleKeys(sync)), [sync]);
-  const summaries = useMemo(() => (visible ? moduleSummaries(sync) : {}), [sync, visible]);
+  // #94：上鎖且還沒解鎖的模組只顯示「已上鎖」
+  const { hidden } = useModuleLocks();
+  const summaries = useMemo(() => (visible ? maskSummaries(moduleSummaries(sync), hidden) : {}), [sync, visible, hidden]);
   const go = (href: string, replace = false) => {
     onClose();
     if (replace) {

@@ -2,8 +2,11 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { ActivityIndicator, AppState, Platform, Text, View } from 'react-native';
 import { Button, ConfirmDialog, Notice } from '../components';
 import { AppLogo } from '../components/AppLogo';
-import { authenticate, LOCKED, needsUnlock, onBackground, onForeground, type LockState } from '../data/appLock';
-import { DekLostError, readAppLock, resetAfterDekLost, type AppLockSettings } from '../data/secrets';
+import { pinCheckText } from '@home/shared';
+import { authenticate, lockAvailable, LOCKED, needsUnlock, onBackground, onForeground, type LockState } from '../data/appLock';
+import { hiddenModules, MODULES_LOCKED, onModulesBackground, onModulesForeground, unlockModuleState, type LockKey, type ModuleLockState } from '../data/moduleLock';
+import { hasPin, verifyPin } from '../data/pin';
+import { DekLostError, readAppLock, readModuleLock, resetAfterDekLost, type AppLockSettings, type ModuleLockSettings } from '../data/secrets';
 import { getCipher } from '../data/vault';
 import { useTheme } from '../theme';
 
@@ -22,7 +25,25 @@ interface LockApi {
   sensitiveLocked: boolean;
   /** 跳出驗證；成功回傳 true */
   unlock(prompt?: string): Promise<boolean>;
+  /** 模組上鎖（#94） */
+  modules: ModuleLockApi;
 }
+export interface ModuleLockApi {
+  settings: ModuleLockSettings | null;
+  /** 已上鎖且這次還沒解鎖的模組 */
+  hidden: Set<LockKey>;
+  /** 有設定 App 內 PIN */
+  pin: boolean;
+  /** 這台能用生物辨識／裝置密碼 */
+  device: boolean;
+  /** 用生物辨識／裝置密碼解鎖；失敗回傳原因 */
+  unlockWithDevice(key: LockKey): Promise<string | null>;
+  /** 用 App 內 PIN 解鎖；失敗回傳原因 */
+  unlockWithPin(key: LockKey, pin: string): Promise<string | null>;
+  /** 設定頁改了之後重新讀取（justVerified：剛驗證過，改到的模組視為已解鎖） */
+  reload(justVerified?: LockKey[]): Promise<void>;
+}
+const NO_MODULES: ModuleLockApi = { settings: null, hidden: new Set(), pin: false, device: false, unlockWithDevice: async () => null, unlockWithPin: async () => null, reload: async () => undefined };
 const LockContext = createContext<LockApi | null>(null);
 
 export function AppLockProvider({ children }: { children: ReactNode }) {
@@ -35,6 +56,13 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // #94 模組上鎖
+  const [modSettings, setModSettings] = useState<ModuleLockSettings | null>(null);
+  const [modState, setModState] = useState<ModuleLockState>(MODULES_LOCKED);
+  const [pinSet, setPinSet] = useState(false);
+  const [deviceOk, setDeviceOk] = useState(false);
+  const modRef = useRef(modSettings);
+  modRef.current = modSettings;
 
   const open = useCallback(async () => {
     setPhase('opening');
@@ -42,7 +70,10 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     try {
       await getCipher();
       setSettings(await readAppLock());
+      setModSettings(await readModuleLock());
+      setPinSet(await hasPin());
       setPhase('ready');
+      void lockAvailable().then((r) => setDeviceOk(r.ok));
     } catch (e) {
       if (e instanceof DekLostError) setPhase('lost');
       else { setOpenError(e instanceof Error ? e.message : '無法開啟加密金鑰'); setPhase('error'); }
@@ -53,8 +84,13 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       const now = Date.now();
-      if (s === 'active') setState((x) => onForeground(settingsRef.current, x, now));
-      else if (s === 'background') setState((x) => onBackground(x, now));
+      if (s === 'active') {
+        setState((x) => onForeground(settingsRef.current, x, now));
+        setModState((x) => onModulesForeground(modRef.current, x, now, settingsRef.current));
+      } else if (s === 'background') {
+        setState((x) => onBackground(x, now));
+        setModState((x) => onModulesBackground(x, now));
+      }
     });
     return () => sub.remove();
   }, []);
@@ -74,9 +110,40 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     setState((x) => (x.unlockedAt === null ? { unlockedAt: Date.now(), backgroundAt: null } : x));
   }, []);
 
+  const unlockWithDevice = useCallback(async (key: LockKey) => {
+    const r = await authenticate('解鎖以進入');
+    if (!r.ok) return r.reason;
+    setModState((x) => unlockModuleState(x, key, Date.now()));
+    return null;
+  }, []);
+  const unlockWithPin = useCallback(async (key: LockKey, pin: string) => {
+    const r = await verifyPin(pin);
+    if (!r) return '還沒有設定 App 內 PIN';
+    if (!r.ok) return pinCheckText(r);
+    setModState((x) => unlockModuleState(x, key, Date.now()));
+    return null;
+  }, []);
+  const reloadModules = useCallback(async (justVerified: LockKey[] = []) => {
+    const prev = new Set(modRef.current?.modules ?? []);
+    const next = await readModuleLock();
+    setModSettings(next);
+    setSettings(await readAppLock());
+    setPinSet(await hasPin());
+    const now = Date.now();
+    // 剛開啟上鎖的模組立刻上鎖（之前解鎖過也一樣）；剛驗證過的視為已解鎖
+    const added = (next?.modules ?? []).filter((k) => !prev.has(k)) as LockKey[];
+    setModState((x) => {
+      const unlocked = { ...x.unlocked };
+      for (const k of added) delete unlocked[k];
+      return justVerified.reduce((acc, k) => unlockModuleState(acc, k, now), { ...x, unlocked });
+    });
+  }, []);
+
   const now = Date.now();
   const appLocked = phase === 'ready' && needsUnlock(settings, state, now, 'app');
-  const api = useMemo<LockApi>(() => ({ settings, reload, unlock, sensitiveLocked: needsUnlock(settings, state, Date.now(), 'sensitive') }), [settings, reload, unlock, state]);
+  const hidden = useMemo(() => hiddenModules(modSettings, modState, Date.now(), settings), [modSettings, modState, settings]);
+  const modules = useMemo<ModuleLockApi>(() => ({ settings: modSettings, hidden, pin: pinSet, device: deviceOk, unlockWithDevice, unlockWithPin, reload: reloadModules }), [modSettings, hidden, pinSet, deviceOk, unlockWithDevice, unlockWithPin, reloadModules]);
+  const api = useMemo<LockApi>(() => ({ settings, reload, unlock, sensitiveLocked: needsUnlock(settings, state, Date.now(), 'sensitive'), modules }), [settings, reload, unlock, state, modules]);
 
   // 開 App 時自動跳一次驗證
   const prompted = useRef(false);
@@ -138,7 +205,7 @@ function LockScreen({ error, onUnlock }: { error: string | null; onUnlock: () =>
 }
 
 export function useAppLock(): LockApi {
-  return useContext(LockContext) ?? { settings: null, reload: async () => undefined, sensitiveLocked: false, unlock: async () => true };
+  return useContext(LockContext) ?? { settings: null, reload: async () => undefined, sensitiveLocked: false, unlock: async () => true, modules: NO_MODULES };
 }
 
 /**
@@ -176,3 +243,6 @@ export function SensitiveGate({ onUnlock, label = '解鎖以查看' }: { onUnloc
     </View>
   );
 }
+
+/** 模組上鎖（#94） */
+export const useModuleLocks = (): ModuleLockApi => useAppLock().modules;
