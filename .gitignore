@@ -32,3 +32,6 @@ screenshots/
 e2e/*.png
 !e2e/card.png
 relay/data/
+
+# 開放原始碼授權清單：app 的 postinstall 產生（#90），不提交
+app/src/data/legal/licenses.json

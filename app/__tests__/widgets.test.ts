@@ -89,6 +89,14 @@ describe('桌面小工具：摘要數字', () => {
     expect(w.summary).toEqual({ expiring: 1, restock: 2, toBuy: 3, maintenance: 1 });
   });
 
+  it('#94 倉管上鎖：只顯示「已上鎖・點開解鎖」，不帶數字、名稱', () => {
+    const w = widgetData(home().s, { meId: ME, today, lockedModules: ['inventory'] });
+    expect(w).toMatchObject({ ready: true, locked: true, shopping: [], summary: { expiring: 0, restock: 0, toBuy: 0, maintenance: 0 } });
+    expect(JSON.stringify(w)).not.toMatch(/洗衣精|衛生紙|雞蛋|冷氣/);
+    // 其他模組上鎖不影響倉管小工具
+    expect(widgetData(home().s, { meId: ME, today, lockedModules: ['ledger'] }).locked).toBeUndefined();
+  });
+
   it('桌面資料不含金額', () => {
     const w = widgetData(home().s, { meId: ME, today });
     const json = JSON.stringify(w);

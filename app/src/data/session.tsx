@@ -13,7 +13,7 @@ import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
-import { clearHouseholdLocal, prepareSecurity, readSecret, writeSecret } from './secrets';
+import { clearHouseholdLocal, prepareSecurity, readModuleLock, readSecret, writeSecret } from './secrets';
 import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
@@ -799,7 +799,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (status === 'loading') return;
     const timer = setTimeout(() => {
       const p = profileRef.current;
-      refreshWidgets(widgetData({ entities: mat.current.entities }, { meId: p?.householdId ? p.memberId : null, today: todayTaipei() }));
+      void readModuleLock().catch(() => null).then((lock) => refreshWidgets(widgetData({ entities: mat.current.entities }, { meId: p?.householdId ? p.memberId : null, today: todayTaipei(), lockedModules: lock?.modules ?? [] })));
     }, 400);
     return () => clearTimeout(timer);
   }, [status, version]);

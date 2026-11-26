@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/onboarding.web.js <截圖資料夾>；首次設定 5 步（issue #34）
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -10,6 +11,7 @@ const SHOTS = process.argv[2] ?? '.';
   const shot = (n) => A.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByPlaceholder('例如：甜蜜的家').waitFor();
   console.log('step:', await A.getByText(/步驟 \d \/ 5/).textContent());

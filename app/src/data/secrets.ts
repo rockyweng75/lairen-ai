@@ -5,11 +5,11 @@ import { persist, plainKv } from './persist';
 import { secure } from './secure';
 import { BYOK_KEYS, isSecretKey } from './secretKeys';
 import { canUseAuthLevel, getCipher, platform, readMeta, resetDek, setDekProtection, updateMeta } from './vault';
-import type { AppLockSettings, SecurityLevel } from './vaultCore';
+import type { AppLockSettings, LockTimeout, ModuleLockSettings, SecurityLevel } from './vaultCore';
 import { isAuthLevel } from './dekStore';
 
 export { BYOK_KEYS, isSecretKey, SECRET_EXACT, SECRET_PREFIXES } from './secretKeys';
-export type { AppLockSettings, SecurityLevel } from './vaultCore';
+export type { AppLockSettings, LockTimeout, ModuleLockSettings, SecurityLevel } from './vaultCore';
 export { DekLostError } from './dekStore';
 
 /**
@@ -154,6 +154,21 @@ export async function setAppLock(lock: AppLockSettings | null): Promise<void> {
   await updateMeta({ appLock: lock ?? undefined });
 }
 export const readAppLock = async () => (await readMeta()).appLock ?? null;
+
+/** 模組上鎖（#94，null＝都不鎖）；只存在這台裝置 */
+export async function setModuleLock(lock: ModuleLockSettings | null): Promise<void> {
+  await updateMeta({ moduleLock: lock && lock.modules.length ? lock : undefined });
+}
+export const readModuleLock = async () => (await readMeta().catch(() => null))?.moduleLock ?? null;
+
+/** 解鎖有效時間：App 鎖與模組上鎖共用，兩邊一起改 */
+export async function setLockTimeout(timeoutMin: LockTimeout): Promise<void> {
+  const m = await readMeta();
+  await updateMeta({
+    ...(m.appLock ? { appLock: { ...m.appLock, timeoutMin } } : {}),
+    ...(m.moduleLock ? { moduleLock: { ...m.moduleLock, timeoutMin } } : {}),
+  });
+}
 export const readLevel = async () => (await readMeta()).level;
 
 /** 加強等級金鑰失效後重設：回到標準、建立新的資料加密金鑰（舊資料與機密解不開，當作沒有） */

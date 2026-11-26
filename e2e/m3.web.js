@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/m3.web.js <截圖資料夾>；不需要伺服器；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 const hex = (n) => n.toString(16).toUpperCase().padStart(8, '0');
@@ -16,6 +17,7 @@ const left = (number, items, count = items.length, enc = 1, totalOverride) => {
   const scan = async (text) => { await A.getByTestId('scan-input').fill(text); await A.getByTestId('scan-submit').click(); };
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

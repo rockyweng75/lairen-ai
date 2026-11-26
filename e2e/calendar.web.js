@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081，建議 expo export 的 dist）啟動後執行 node e2e/calendar.web.js <截圖資料夾>
 // issue #83：不開生活資訊 → 攔截模擬辦公日曆（本月第一個週五國定假日＋週末＝連假、最後一個週六補班）→
 // 月曆格子看得到行程與待辦標題、多天跨格色條、長按新增；國定假日名稱與假日色、補班一般色＋「補班」；連假提示；切換清單；深色模式
@@ -47,6 +48,7 @@ const meta = JSON.stringify({ success: true, result: { distribution: [{ resource
 
   // 預設模組（不開生活資訊）
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
