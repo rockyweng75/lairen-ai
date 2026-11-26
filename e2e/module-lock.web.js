@@ -8,6 +8,7 @@
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
 const { readLocal } = require('./lib/local');
+const { acceptConsent } = require('./lib/consent');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -54,6 +55,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
   try {
     await A.goto('http://localhost:8081/');
+    await acceptConsent(A);
     await A.getByTestId('go-create').click();
     await A.getByTestId('household-name').fill('甜蜜的家');
     await A.getByTestId('display-name').fill('爸爸');
