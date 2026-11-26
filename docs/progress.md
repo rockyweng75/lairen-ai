@@ -684,3 +684,18 @@
 - 測試：shared `pinLock.test.ts`（6 項）；app `moduleLock.test.ts`（14 項：每模組鎖狀態、逾時與直到離開 App、與 App 鎖共用、摘要／待處理／推播／小工具文字、助手與搜尋過濾）、`pin.test.ts`（加密區只存雜湊、冷卻寫回）、`widgets.test.ts`＋1、`online.test.ts`＋1
 - e2e：新增 `e2e/module-lock.web.js`（網頁版用 PIN：設定 PIN → 鎖家計簿 → 選單摘要「已上鎖」、首頁不帶帳目 → 進家計簿被蓋住、PIN 錯誤提示 → 解鎖可記帳 → 背景 1 分鐘仍解鎖、超過 5 分鐘重新上鎖 → 設定與 PIN 不在本機資料、加密區只有雜湊 → 關閉要輸入 PIN）
 - 需實機：生物辨識解鎖與自動跳出、PIN 數字鍵盤、FLAG_SECURE（最近使用畫面）、桌面小工具「已上鎖・點開解鎖」、推播通用文字、忘記 PIN 用裝置驗證重設
+## 使用聲明、隱私權政策、開放原始碼授權清單、程式授權與首次同意（#90）
+
+> 文件為草稿，建議擁有者請法律專業人士審閱。聯絡 Email、隱私權政策公開網址待擁有者決定。
+
+- 程式授權：根目錄 `LICENSE`（PolyForm Noncommercial License 1.0.0 英文全文；雲端無法連 polyformproject.org，取自 npm `spdx-license-list@6.12.0` 的 SPDX 官方文字，與官方 Markdown 版相同，不改字）、`LICENSE.zh-TW.md`（中文說明，以英文版為準）、`NOTICE`（Required Notice）；四個 `package.json` 的 `license` 設 `PolyForm-Noncommercial-1.0.0`、`private: true` 維持；README 加授權段落
+- 相依套件授權盤點（`docs/legal/dependency-licenses.md`）：app 742 個正式相依、shared 4、relay 1；著作權保留型只有 `lightningcss`（MPL-2.0，弱、檔案層級；Expo 網頁建置的 CSS 工具，不打包進 App）；`node-forge`（BSD-3-Clause OR GPL-2.0）可選 BSD；沒有 GPL／AGPL／LGPL
+- App 內文件 `app/assets/legal/terms.md`、`privacy.md`（版本＋生效日期），依程式實際行為撰寫；`npm run gen:legal -w app` 產生 `app/src/data/legal/docs.generated.ts` 與公開網址版本 `docs/legal/terms.md`、`privacy.md`
+- 開放原始碼授權清單：`app/scripts/licenses-lib.js`／`gen-licenses.js`，app 的 `postinstall` 從 package-lock.json＋node_modules 產生 `app/src/data/legal/licenses.json`（不提交）；偵測著作權保留型授權（SPDX OR／AND）
+- `@home/shared` `legal.ts`：`docsNeedingConsent`（主版本更新才重新同意）、`acceptConsent`（沒勾不產生紀錄）；App `data/legal.ts`（同意狀態、`consentRedirect`、授權搜尋、公開資料來源）
+- 畫面：`/consent`（使用聲明：重點條列、全文連結、核取方塊、不同意說明、主版本更新時「已更新」）、`/legal/[doc]`（服務條款、隱私權政策、程式授權）、`/legal/licenses`（套件搜尋與全文、公開資料來源）；`features/LegalMarkdown.tsx`（簡易 Markdown）；設定「關於」加四個入口與同意紀錄；Gate 未同意一律導到 `/consent`；`legal` 加進 READY_AREAS
+- 測試：shared `legal.test.ts`（6 項）；app `legal.test.ts`（18 項：導向、同意紀錄只在裝置、主版本比對、front matter、產生結果最新、LICENSE 全文、隱私權政策列出第三方、Markdown、授權分類與產生、清單與 lockfile 一致、沒有強著作權保留、搜尋、公開資料來源）
+- e2e：新增 `e2e/legal.web.js`（30 項）；`e2e/lib/consent.js` 的 `acceptConsent`，所有走首次設定的腳本（32 個）在「建立新的家／加入家人的家」前先同意
+- 驗證：shared 439、app 346、relay 13、feedback 10；tsc、web 建置；e2e legal、onboarding、modules、quick-record、calendar、feedback、storage-secrets、security57、no-leak、due、household-key-rotate、invoice-match、life、life-more、life-timeout、local、m4、m6、personal-key、personal-key-rotate、photo-library、plan-push、records、relay、usedup、vehicle 通過；m0、m1（舊 API 註冊流程）、m2、m3、m5、rotate、drive（需 Google 用戶端 ID 的建置）在 main 上同樣失敗，與本次無關
+- 需擁有者：聯絡 Email、隱私權政策公開網址（repo 公開時可用 GitHub Pages 的 `docs/legal/privacy.md`）、著作權人名稱（NOTICE）、準據法管轄法院、付費資料平台解鎖與「贊助不換取功能」的關係、ML Kit／Gemini Nano 是否傳送使用統計
+- 需實機：使用聲明頁 Android 返回鍵、長文件捲動與字級放大、外部連結開啟瀏覽器、授權清單 742 筆的捲動效能

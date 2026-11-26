@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：API(3000) 與網頁版(8081) 啟動後執行 node e2e/m0.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -20,6 +21,7 @@ const SHOTS = process.argv[2] ?? '.';
   }
   await register(A, '爸爸', `dad${stamp}@example.com`);
   await A.screenshot({ path: `${SHOTS}/1-welcome.png` });
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('name-next').click();
   await A.getByText('請輸入家庭名稱').waitFor();
@@ -36,6 +38,7 @@ const SHOTS = process.argv[2] ?? '.';
   console.log('invite code', code);
 
   await register(B, '媽媽', `mom${stamp}@example.com`);
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill('zzzzzz');
   await B.getByTestId('join-check').click();

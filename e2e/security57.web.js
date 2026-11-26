@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { acceptConsent } = require('./lib/consent');
 const BYOK = 'sk-or-v1-E2E57SECRET0123456789abcdefWXYZ'; // check-secrets: allow
 const checks = [];
 const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${ok ? '✓' : '✗'} ${label}`); };
@@ -21,6 +22,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
   A.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

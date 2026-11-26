@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
   const browser = await chromium.launch();
@@ -8,6 +9,7 @@ const SHOTS = process.argv[2] ?? '.';
   const shot = (n) => A.screenshot({ path: `${SHOTS}/${n}.png` });
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('媽媽');
