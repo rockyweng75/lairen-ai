@@ -14,6 +14,7 @@ import { opStore } from './opstore';
 import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
 import { clearHouseholdLocal, prepareSecurity, readSecret, writeSecret } from './secrets';
+import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
 import { getDriveToken } from './gdriveAuth';
@@ -163,7 +164,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       // 舊版明文機密搬進加密區、資料轉成加密（#56，可中斷重試）；失敗不擋住開啟，下次再試
-      await prepareSecurity({ background: true }).catch(() => null);
+      const secured = await prepareSecurity({ background: true }).then(() => true, () => false);
+      // #86 診斷日誌：加密區準備好（「加強」等級已解鎖）後才寫入，之前先放記憶體
+      if (secured) void attachDiagStorage({ read: readSecret, write: writeSecret }).catch(() => null);
       let p = await loadProfile();
       if (!p) {
         p = { deviceId: Crypto.randomUUID(), memberId: Crypto.randomUUID(), householdId: null, seq: 0 };

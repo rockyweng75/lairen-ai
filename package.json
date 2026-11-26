@@ -7,11 +7,12 @@
     "app"
   ],
   "scripts": {
-    "test": "npm test -w @home/shared && npm test -w relay && npm test -w app",
+    "test": "npm test -w @home/shared && npm test -w relay && npm test -w app && npm run test:feedback",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check:secrets": "node scripts/check-secrets.js --all",
     "test:scripts": "node --test scripts/check-secrets.test.js",
-    "hooks:install": "git config core.hooksPath .githooks"
+    "hooks:install": "git config core.hooksPath .githooks",
+    "test:feedback": "node --test feedback/test/*.test.js"
   },
   "engines": {
     "node": ">=20"

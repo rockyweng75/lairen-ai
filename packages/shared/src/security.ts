@@ -26,6 +26,8 @@ const RULES: Array<{ kind: RedactKind; re: RegExp; keep?: (m: string, ...g: stri
   { kind: 'token', re: /\b(access_token|refresh_token|id_token|token|api[_-]?key|apikey|key|secret|password|pair|code)(["']?\s*[=:]\s*["']?)([^\s"'&,}]{6,})/gi, keep: (_m, k, sep) => `${k}${sep}[已遮蔽:token]` },
   // 40 字以上的 base64url／hex 長字串（金鑰、權杖、配對碼）
   { kind: 'token', re: /\b[A-Za-z0-9_-]{40,}={0,2}/g },
+  // 20～39 字、同時有大寫、小寫與數字的 base64url（同步權杖 24 bytes＝32 字等隨機值；UUID、hex id 沒有大寫不會被遮，#86）
+  { kind: 'token', re: /(^|[^A-Za-z0-9_-])((?=[A-Za-z0-9_-]{0,38}[A-Z])(?=[A-Za-z0-9_-]{0,38}[a-z])(?=[A-Za-z0-9_-]{0,38}\d)[A-Za-z0-9_-]{20,39})(?![A-Za-z0-9_=-])/g, keep: (_m, pre) => `${pre}[已遮蔽:token]` },
   // Email
   { kind: 'email', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
   // 電子發票號碼：兩個英文字母＋8 位數字（可有連字號）

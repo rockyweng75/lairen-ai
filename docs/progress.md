@@ -640,6 +640,20 @@
 - 驗證：shared 383、app 312、relay 13；tsc、web 建置；e2e calendar、modules、life、life-more、quick-record、onboarding、m4、plan-push 通過
 - 需實機：小螢幕（≤ 375pt）兩行標題可讀性、深色模式假日色對比、長按格子手感、停班停課當天標示
 
+## 回報問題與日誌蒐集（#86，需統籌確認）
+
+- `@home/shared` `feedback.ts`（純函式）：日誌型別與環狀緩衝（`pruneDiag` 300 筆／2 天）、`sanitizeRoute`、模糊化（`stripUrls`、`obfuscate`、`scrub`）、代號對照表（`aliasHash` 加鹽 SHA-256、`aliasFor`）、`collectNames`、`reportSections`／`renderReport`（刪段落、再模糊化、20 KB）、`reportTitle`、`feedbackQuota`、`feedbackClient`、`feedbackPayloadProblem`、`feedbackStatusOf`、`syncDiagMessage`、`fetchDiagMessage`
+- `redact()` 補強：20～39 字、同時有大寫小寫數字的 base64url 遮成 token（同步權杖 32 字原本漏掉，不外洩 e2e 抓到）
+- App：`data/diagLog.ts`（寫入時模糊化、加密區 `diag.log`／`diag.aliases`、2 秒合併寫入、進背景寫入、加密區準備好前放記憶體）；`errorLog` 加 `onErrorCaptured`；`syncManager.runSync` 記開始／完成／失敗；`life.ts` 包裝 lifeFetcher `request` 記來源／狀態／耗時（不改 shared 的 lifeFetcher，避免和 #87 衝突）；`features/DiagTracker.tsx`（路由麵包屑、啟動、前景背景、模組、名稱來源）；`features/RootErrorBoundary.tsx`（expo-router ErrorBoundary）；`data/feedback.ts`（組裝、Apps Script 送出、我的回報、截圖壓縮）
+- 畫面：`/feedback`（填寫 → 預覽：段落可刪可復原、日誌可展開、全文；送出給開發者／分享／複製）、`/feedback/mine`；入口「家庭與設定 → 關於 → 回報問題」、錯誤畫面「回報這個問題」；`feedback` 加進 READY_AREAS，沒有家庭時也能開
+- 新套件：`expo-clipboard`（Expo 官方、不需權限）
+- Apps Script `feedback/`（`Code.js`、`appsscript.json`）：驗證、大小上限、限流（每 client 每天 5 次＋全部合計）、`scrub` 再遮罩、截圖存雲端硬碟不分享、開 issue（`bug`、`待確認`）；`npm run test:feedback`（node --test，CI 新增一步）
+- 測試：shared `feedback.test.ts`（34 項）＋`security.test.ts` 新增 3 項；app `feedback.test.ts`（11 項，含模擬一輪使用的不外洩）、`errorBoundary.test.tsx`；`feedback/test/code.test.js`（10 項）
+- e2e：新增 `e2e/feedback.web.js`（觸發錯誤 → 回報 → 預覽已模糊化 → 刪段落／復原 → 複製；`diag.log` 加密且已模糊化；`FEEDBACK_DIST` 建置再測攔截 Apps Script 送出 → 我的回報與狀態）；`e2e/no-leak.web.js` 加掃回報內容與 `diag.log`
+- 驗證：shared 420、app 324、relay 13、feedback 10；tsc、web 建置；e2e feedback（兩種建置）、no-leak（STRICT_STORAGE=1）、security57、storage-secrets、quick-record、modules、onboarding、calendar 通過
+- 需擁有者：部署 Apps Script、GitHub fine-grained token、截圖資料夾、填 `extra.feedbackUrl`（docs/feedback.md §5）
+- 需實機：系統分享面板（Email、LINE）、從相簿附截圖與壓縮大小、Android 機型與系統版本顯示、進背景時日誌寫入、「加強」等級解鎖前後的日誌合併、錯誤畫面「回報這個問題」導向
+
 
 ## 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
 

@@ -12,6 +12,8 @@ describe('redact', () => {
     ['homeinvbak1:AAAABBBBCCCC', 'invite'],
     ['ghp_abcdefghijklmnopqrstuvwxyz0123', 'token'],
     ['a'.repeat(20) + 'B'.repeat(24), 'token'],
+    ['Xy3_kP9qLmN2vB7tR4wZ8cD1fG6hJ0aE', 'token'], // 同步權杖 24 bytes（#86）
+    ['-y3kP9qLmN2vB7tR4wZ8cD1', 'token'],
     ['rocky@example.com', 'email'],
     ['AB12345678', 'invoice'],
     ['AB-12345678', 'invoice'],
@@ -34,6 +36,10 @@ describe('redact', () => {
     expect(redact('Authorization: Bearer abcdef123456789')).toBe('Authorization: Bearer [已遮蔽:token]');
     expect(redact('https://x.test/api?key=abc123secret&format=json')).toBe('https://x.test/api?key=[已遮蔽:token]&format=json');
     expect(redact('{"apiKey":"zzzzzzzzzz"}')).toBe('{"apiKey":"[已遮蔽:token]"}');
+  });
+
+  it('20～39 字隨機值要同時有大寫、小寫、數字才遮（UUID、hex id、一般英文不遮）', () => {
+    for (const keep of ['0b9c2f1e-1111-4222-8333-444455556666', 'a1b2c3d4e5f60718a1b2c3d4', 'ReferenceErrorHappened', 'expo-image-manipulator', 'abc123def456ghi789jkl0']) expect(redact(keep)).toBe(keep);
   });
 
   it('PEM 私鑰整段遮掉', () => {

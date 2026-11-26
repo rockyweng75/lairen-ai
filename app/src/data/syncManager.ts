@@ -1,7 +1,8 @@
-import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport, type PairingToken, type PersonalKeyRing } from '@home/shared';
+import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, syncDiagMessage, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport, type PairingToken, type PersonalKeyRing } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { getDriveToken } from './gdriveAuth';
 import { persist } from './persist';
+import { diag } from './diagLog';
 
 /** 每個家庭在這台裝置上的祕密：金鑰與同步方式（不進變更紀錄） */
 export interface HouseholdSecret {
@@ -95,8 +96,25 @@ export async function runSync(opts: {
   /** 載入快照：取代本機資料基底 */
   loadSnapshot: (snap: SnapshotStore) => Promise<void>;
 }): Promise<SyncResult> {
-  const transport = opts.secret.sync ? transportFor(opts.hid, opts.secret.sync) : null;
-  if (!transport) return { pulled: 0, pushed: 0, photosUp: 0, photosDown: 0 };
+  const cfg = opts.secret.sync;
+  const transport = cfg ? transportFor(opts.hid, cfg) : null;
+  if (!transport || !cfg) return { pulled: 0, pushed: 0, photosUp: 0, photosDown: 0 };
+  // #86 診斷日誌：只記管道、筆數、耗時、HTTP 狀態與主機（不記網址路徑、權杖、內容）
+  const t0 = Date.now();
+  const url = cfg.kind === 'relay' ? cfg.url : undefined;
+  diag('sync', 'info', syncDiagMessage({ phase: 'start', kind: cfg.kind }));
+  try {
+    const r = await syncCore(opts, transport);
+    diag('sync', 'info', syncDiagMessage({ phase: 'done', kind: cfg.kind, pulled: r.pulled, pushed: r.pushed, photos: r.photosUp + r.photosDown, ms: Date.now() - t0 }));
+    return r;
+  } catch (e) {
+    const status = typeof (e as { status?: unknown })?.status === 'number' ? (e as { status: number }).status : undefined;
+    diag('sync', 'warn', syncDiagMessage({ phase: 'fail', kind: cfg.kind, url, status, ms: Date.now() - t0 }));
+    throw e;
+  }
+}
+
+function syncCore(opts: Parameters<typeof runSync>[0], transport: Transport): Promise<SyncResult> {
   return syncOnce({
     transport, key: opts.secret.key, epoch: opts.secret.epoch, keys: opts.secret.keys, altKeys: opts.secret.alt, device: opts.device, random,
     localOps: opts.localOps, receive: opts.receive,

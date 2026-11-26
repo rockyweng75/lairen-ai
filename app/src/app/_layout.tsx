@@ -9,6 +9,8 @@ import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
 import { AppLockProvider } from '../features/AppLock';
+import { DiagTracker } from '../features/DiagTracker';
+import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
@@ -20,7 +22,7 @@ import { ThemeProvider, useTheme } from '../theme';
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback'];
 
 /**
  * 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 上次使用的模組，否則第一個啟用的模組（不需要帳號）。
@@ -41,7 +43,7 @@ function Gate() {
   useEffect(() => {
     if (status === 'loading' || last === undefined) return;
     const target =
-      status === 'noHousehold' && area !== 'onboarding' ? '/onboarding'
+      status === 'noHousehold' && area !== 'onboarding' && area !== 'feedback' ? '/onboarding'
       : status === 'ready' && (!READY_AREAS.includes(area ?? '') || !areaAllowed(sync, area)) ? startRoute(sync, last)
       : null;
     if (!target) return;
@@ -81,6 +83,9 @@ function Gate() {
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.c.bg } }} />;
 }
 
+/** expo-router：畫面丟出例外時顯示（#86 可直接「回報這個問題」） */
+export const ErrorBoundary = RootErrorBoundary;
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -95,6 +100,7 @@ export default function RootLayout() {
               <VehicleMigrator />
               <ShareInHandler />
               <WakeListener />
+              <DiagTracker />
             </ShareInProvider>
           </SessionProvider>
           </AppLockProvider>
