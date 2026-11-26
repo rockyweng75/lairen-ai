@@ -20,6 +20,7 @@ import type { RecallHit } from '@home/shared';
 import { isModuleOn } from '../../../data/modules';
 import { kindState, type LifeJobProgress } from '../../../data/lifeRefresh';
 import { useSession } from '../../../data/session';
+import { GpsAskCard, GpsStatus } from '../../../features/GpsLocation';
 import { useTheme } from '../../../theme';
 
 /**
@@ -246,6 +247,8 @@ export default function LifeToday() {
       >
         <ModuleHeader title="生活資訊" right={<Button icon="customize" label="自訂" size="sm" variant="outline" onPress={() => setCustomize(true)} testID="life-customize" />} />
         <Text style={[t.type.caption, { color: t.c.muted, marginTop: -t.space[2] }]} testID="life-updated">{home ? `${home.label}・${home.district}` : ''}{w?.at ? `・${taipeiTime(w.at)} 更新` : ''}</Text>
+        {life.on && life.settings ? <GpsAskCard gps={life.gps} /> : null}
+        <GpsStatus gps={life.gps} />
         {err ? <Notice text={err} tone="info" testID="life-error" /> : null}
         {mainLifeCards(cards).filter(show).map((id) => {
           // 沒內容的卡片（沒有公告、沒開獎、沒有回收）不佔位置

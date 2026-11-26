@@ -1,13 +1,14 @@
 import {
   addDays, afterQuiet, fetchDiagMessage, cachedDraws, checkPeriod, claimReminderDue, claimWindow, createLifeFetcher, periodLabel, suspensionHash, suspensionPush,
   type LocalInvoice, type RecallItem, type Suspension, planLifePushes, weatherKey, weatherPushes, type Forecast, type NotifySettings, type PlannedPush, DEFAULT_LIFE_SETTINGS, todayTaipei, platformOfUrl,
-  type LifeEvent, type LifeFetch, type LifeKeys, type LifeSettings, type LifeStore, type StockLike,
+  type LifeEvent, type LifeFetch, type LifeKeys, type LifeSettings, type LifeStore, type StockLike, withGpsLocation, withoutGpsLocation,
 } from '@home/shared';
 import { Platform } from 'react-native';
 import { diag } from './diagLog';
 import { recordSubscriptionUsage, subscriptionUrl } from './entitlement';
 import { itemViews } from './inventory';
 import { persist } from './persist';
+import { loadGps } from './gps';
 import { readSecret, writeSecret } from './secrets';
 import { itemsInRange } from './plans';
 import { liveRows, type SyncState } from './sync';
@@ -83,12 +84,15 @@ const listeners = new Set<() => void>();
 export const onLifeChange = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 export const emitLifeChange = () => listeners.forEach((cb) => cb());
 
+/** 生活資訊設定；#92 開啟「目前位置」時，目前位置排在地點第一個（它只存在 life.gps，不寫進 life.settings） */
 export async function loadLifeSettings(): Promise<LifeSettings> {
   const s = await persist.read<LifeSettings>(LIFE_SETTINGS_KEY).catch(() => null);
-  return { ...DEFAULT_LIFE_SETTINGS, ...(s ?? {}) };
+  const merged = { ...DEFAULT_LIFE_SETTINGS, ...(s ?? {}) };
+  const manual = withoutGpsLocation(merged.locations);
+  return { ...merged, locations: withGpsLocation(manual.length ? manual : DEFAULT_LIFE_SETTINGS.locations, await loadGps()) };
 }
 export async function saveLifeSettings(s: LifeSettings) {
-  await persist.write(LIFE_SETTINGS_KEY, s);
+  await persist.write(LIFE_SETTINGS_KEY, { ...s, locations: withoutGpsLocation(s.locations) });
   emitLifeChange();
 }
 /** 選用金鑰：只存在裝置的加密區 life.keys（網頁版預設只存本次工作階段） */

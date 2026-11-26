@@ -2,12 +2,13 @@ import {
   cachedCalendar, cachedDraws, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, taipeiDate, weatherKey,
   type AirQuality, type CalendarDay, type InvoiceDraw, type RecallNotice, type Suspension,
   type CwaAlert, type Departure, type Forecast, type LifeKeys, type LifeResult, type LifeSettings, type LifeSourceId, type OilPrice,
-  type Entitlement, type MeteoAccessArg, type SubscriptionUsage, type TdxAccessArg,
+  type Entitlement, type MeteoAccessArg, type SubscriptionUsage, type TdxAccessArg, type GpsState, GPS_INITIAL,
 } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
-import { lifeAuto, lifeJobs, meteoAccessFor, onLifeProgress, runLifeRefresh, tdxAccessFor, type LifeJobProgress } from '../data/lifeRefresh';
+import { emitLifeChange, lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
+import { loadGps, updateGps } from '../data/gps';
+import { lifeAuto, lifeJobs, meteoAccessFor, onLifeProgress, runLifeRefresh, tdxAccessFor, whenLifeReady, type LifeJobProgress } from '../data/lifeRefresh';
 import { loadEntitlement, loadSubscriptionUsage } from '../data/entitlement';
 import { isModuleOn } from '../data/modules';
 import { useSession } from '../data/session';
@@ -35,9 +36,11 @@ export interface LifeData {
   tdx: Record<'rail' | 'bus', TdxAccessArg>;
   /** 天氣與空品怎麼查（免費方案、自己的金鑰、訂閱，或不能查的原因） */
   meteo: Record<'weather' | 'air', MeteoAccessArg>;
+  /** #92 目前位置（只在這台裝置） */
+  gps: GpsState;
 }
 
-const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, subscriptionUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } }, meteo: { weather: null, air: null } };
+const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, subscriptionUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } }, meteo: { weather: null, air: null }, gps: GPS_INITIAL };
 
 export { meteoAccessFor, tdxAccessFor };
 
@@ -47,7 +50,7 @@ function withBlocked<T>(res: LifeResult<T>, access: TdxAccessArg | MeteoAccessAr
 }
 
 /** 只讀快取組成畫面資料（不發請求） */
-async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): Promise<Omit<LifeData, 'settings' | 'keys'>> {
+async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): Promise<Omit<LifeData, 'settings' | 'keys' | 'gps'>> {
   const today = taipeiDate(nowMs);
   const entitlement = await loadEntitlement();
   const tdx = tdxAccessFor(settings, keys, entitlement, today);
@@ -85,6 +88,17 @@ async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): P
 }
 
 /**
+ * #92：開啟生活資訊（或回前景）時，距上次定位超過 30 分鐘才重新定位；目前位置的鄉鎮區換了才重查天氣
+ * （等 App 準備好，只查新的鄉鎮區，其他資料依原本的快取時間）。
+ */
+async function locate(): Promise<void> {
+  const r = await updateGps().catch(() => null);
+  if (!r?.located) return;
+  emitLifeChange();
+  if (r.changed) { await whenLifeReady(); await runLifeRefresh('auto').catch(() => null); }
+}
+
+/**
  * 生活資訊畫面資料（#87）：畫面一打開就顯示快取（含過期資料與更新時間），背景再更新；
  * 每個來源一完成就重讀快取更新那張卡片（jobs 是各來源的進度：更新中、完成、失敗）。
  * 自動更新只在 App 首頁畫好、互動結束後，且模組開啟時才跑；回前景距離上次不到 30 秒不再觸發。
@@ -108,9 +122,9 @@ export function useLife() {
     const p = (async () => {
       do {
         again.current = false;
-        const [settings, keys] = await Promise.all([loadLifeSettings(), loadLifeKeys()]);
+        const [settings, keys, gps] = await Promise.all([loadLifeSettings(), loadLifeKeys(), loadGps()]);
         const rest = await readAll(settings, keys, Date.now());
-        if (alive.current) setData({ settings, keys, ...rest });
+        if (alive.current) setData({ settings, keys, gps, ...rest });
       } while (again.current && alive.current);
     })().finally(() => { reading.current = null; });
     reading.current = p;
@@ -132,8 +146,8 @@ export function useLife() {
   useEffect(() => {
     // 先顯示快取，再（App 準備好之後）背景更新
     void reload();
-    if (on) void lifeAuto.trigger('open');
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && on) void lifeAuto.trigger('foreground'); });
+    if (on) { void lifeAuto.trigger('open'); void locate(); }
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && on) { void lifeAuto.trigger('foreground'); void locate(); } });
     return () => sub.remove();
   }, [on, reload]);
   useEffect(() => onLifeChange(() => { void reload(); }), [reload]);

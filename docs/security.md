@@ -2,7 +2,7 @@
 
 > 範圍：App（Android／網頁版）、家裡自架同步中繼（`relay/`）、Google 雲端硬碟同步、開發與發布流程。
 > 原則：**本機優先、不經開發者伺服器**（docs/sync-design.md）。開發者不保管任何使用者資料或金鑰；所有機密只在家人的裝置。
-> 相關 issue：#45（移除裝置換個人帳金鑰）、#52（移除裝置或成員換家庭金鑰與同步權杖）、#55（回報問題）、#56（機密加密保存）、#57（App 鎖與畫面保護）、#58（本文件、CI）、#59（安全等級）、#86（回報問題與診斷日誌）。
+> 相關 issue：#45（移除裝置換個人帳金鑰）、#52（移除裝置或成員換家庭金鑰與同步權杖）、#55（回報問題）、#56（機密加密保存）、#57（App 鎖與畫面保護）、#58（本文件、CI）、#59（安全等級）、#86（回報問題與診斷日誌）、#92（天氣目前位置）。
 
 ## 1. 資產
 
@@ -240,12 +240,23 @@
 |---|---|---|---|---|
 | `expo-local-authentication` ~58.0.3 | Expo 官方（npm `expo-local-authentication`） | `USE_BIOMETRIC`、`USE_FINGERPRINT` | 否 | 不讀寫機密，只回傳驗證成功與否 |
 | `expo-clipboard` ~58.0.4（#86） | Expo 官方（npm `expo-clipboard`） | 無 | 否 | 否（只寫入使用者按「複製」的回報文字） |
+| `expo-location` ~58.0.22（#92） | Expo 官方（npm `expo-location`） | 只留 `ACCESS_COARSE_LOCATION`（FINE、BACKGROUND、FOREGROUND_SERVICE_LOCATION 以 blockedPermissions 移除） | 否 | 否（座標只存一般快取 `life.gps`） |
 | `expo-screen-capture` ~58.0.6 | Expo 官方（npm `expo-screen-capture`） | `DETECT_SCREEN_CAPTURE`（34+）；套件另外宣告 `READ_EXTERNAL_STORAGE`（≤32）、`READ_MEDIA_IMAGES`（33）給截圖偵測用：`READ_MEDIA_IMAGES` 已用 app.json `android.blockedPermissions` 移除（連同 `READ_MEDIA_VIDEO`）；`READ_EXTERNAL_STORAGE`（maxSdkVersion 32）保留，Android 12 以下從相簿選照片要用（#79） | 否 | 否 |
 
 ### 8.11 Android 權限最小化（PR #78、#79）
 - app.json `android.blockedPermissions`：`android.permission.READ_MEDIA_IMAGES`、`android.permission.READ_MEDIA_VIDEO`（套件帶進來但 App 用不到；Android 13 以上選照片走系統相片挑選器，不需要權限）
 - 保留 `READ_EXTERNAL_STORAGE`（maxSdkVersion 32）：Android 12 以下選照片要用
 - 單元測試 `app/__tests__/permissions.test.ts` 確認 blockedPermissions 設定
+
+### 8.13 位置（#92，天氣「目前位置」）
+- 用途：只用來找最近的鄉鎮區、顯示當地天氣；使用者在生活資訊首次開啟時選擇要不要用（說明用途），之後可在生活資訊設定關閉
+- 精度與時機：`expo-location` `Accuracy.Low`、只在前景（開啟生活資訊或回前景，30 分鐘內不重複定位）；不在背景定位、沒有定位前景服務
+- Android 權限：只有 `ACCESS_COARSE_LOCATION`；app.json `android.blockedPermissions` 擋掉 `ACCESS_FINE_LOCATION`、`ACCESS_BACKGROUND_LOCATION`、`FOREGROUND_SERVICE_LOCATION`（expo-location 套件 manifest 會帶 FINE）；config plugin 關閉背景、前景服務、動作辨識與 iOS 完整精確度（`isIosReducedAccuracyByDefault`）
+- 不上傳：座標只存在這台裝置的 `life.gps`（小數 3 位），不同步、不寫變更紀錄；回報日誌只記「定位成功／定位失敗」
+- 天氣服務（Open-Meteo）只收到**最近鄉鎮區的中心點**（districts.ts 內建的概略座標），不是裝置座標；e2e `gps-weather.web.js` 檢查請求不含精確座標
+- 關閉即刪除座標、鄉鎮區與該鄉鎮區的天氣／空品快取（手動地點也在用的保留）
+- 新增原生套件：`expo-location` ~58.0.22（Expo 官方，npm `expo-location`）；Android 權限如上（只留 COARSE）；本身不連網（網頁版用瀏覽器 geolocation）；不讀寫機密
+- 隱私權政策（#90，PR #91 尚未合併）要補「位置」一段：用途（找最近鄉鎮區看天氣）、精度（概略、前景）、不上傳、只送鄉鎮區中心點給天氣服務、可隨時關閉並刪除
 
 ## 9. 回報問題與診斷日誌（#86，需統籌確認）
 

@@ -667,3 +667,19 @@
 - 測試：shared `lifeTimeout.test.ts`（假時鐘＋假 fetch：10 秒逾時與 abort、不理會 signal 的 fetch、下載內容卡住、連續 3 次逾時暫停、辦公日曆 20 秒與請求覆寫、同時上限 3 與排隊不逾時、卡住的請求逾時後釋出名額、天氣卡住 30 秒其他來源 2 秒內通知、單一來源例外、ready 前 deferred 不算預算、排程 ready 後補跑與模組停用、30 秒去抖動與併進同一輪、分段解析）；app `lifeRefresh.test.ts`（ready 前不送含辦公日曆、ready 後補跑並逐一回報、去抖動、模組停用、afterInteractions）；`planCalendar.test.ts` 加「ready 前不抓辦公日曆」
 - e2e：新增 `e2e/life-timeout.web.js`（攔截所有外部請求：首次設定流程 0 個外部請求、首頁畫好後不抓生活資訊；天氣延遲 30 秒 → 油價卡約 5 ms 內出現、天氣卡「更新中…」、仍可切車班頁、約 10.2 秒後「暫時連不上・重試」、天氣只送 1 次）；life、life-more、calendar、modules、onboarding 回歸通過
 - 需實機：首次安裝開啟不再卡住；弱網路（或開飛航後只開行動網路）下各卡片逐一出現；回前景 30 秒內不重抓；`requestIdleCallback` 在 Android 上的觸發時機（首頁畫好後約 1 秒內開始更新）
+
+## 生活資訊：天氣位置改用 GPS（#92）
+
+- 規格：issue #92；設計見 docs/data-model.md「目前位置（#92）」、docs/security.md §8.13
+- 送給天氣服務的座標：選「直接用最近鄉鎮區的中心點」（不用四捨五入的裝置座標）——天氣請求與手動選同一區完全一樣、可共用快取，裝置座標完全不離開手機
+- `@home/shared` `life/gps.ts`（純函式）：`nearestDistrict`、`distanceKm`、`roundPoint`、`shouldLocate`（30 分鐘；失敗後 5 分鐘不重試）、`applyFix`（3 公里才換鄉鎮區）、`applyFailure`（沿用並標示）、`disableGps`、`normalizeGps`、`withGpsLocation`／`withoutGpsLocation`、`gpsStatusText`
+- App
+  - 新套件 `expo-location` ~58.0.22；app.json plugin 關閉背景／前景服務／動作辨識、iOS 預設概略精度；`blockedPermissions` 加 `ACCESS_FINE_LOCATION`、`ACCESS_BACKGROUND_LOCATION`、`FOREGROUND_SERVICE_LOCATION`
+  - `data/gps.ts`：`life.gps`（裝置）、`Locator`（expo-location：只查權限不跳窗、`Accuracy.Low`、5 秒逾時）、`updateGps`、`enableGps`、`declineGps`、`turnOffGps`（連同該區天氣／空品快取）；日誌只記「定位成功／失敗」
+  - `data/life.ts`：`loadLifeSettings` 把目前位置放第一個、`saveLifeSettings` 存回前拿掉
+  - `useLife`：開啟或回前景時 `updateGps`，鄉鎮區變了等 App 準備好再查天氣
+  - `features/GpsLocation.tsx`：今天頁首次詢問卡（說明用途）、拒絕說明、失敗標示；設定頁「目前位置」開關（顯示鄉鎮區、沒有權限時「開啟手機設定」）
+- 測試：shared `gps.test.ts`（9 項：最近鄉鎮區、四捨五入、送中心點、30 分鐘、3 公里、失敗沿用、關閉即刪除、排第一與存回拿掉）；app `gps.test.ts`（7 項：同意／拒絕、30 分鐘、逾時與無權限沿用、3 公里、關閉刪除含快取、日誌不含位置）、`permissions.test.ts`＋1
+- e2e：新增 `e2e/gps-weather.web.js`（模擬 geolocation 高雄新興區附近：詢問卡 → 允許 → 「目前位置・高雄市新興區」與該地天氣 → 請求只有 `latitude=22.63&longitude=120.31`、不含精確座標 → 位置只在 life.gps、日誌只有「定位成功」→ 關閉後刪除座標與快取、回到手動地點；未授權 → 拒絕說明、維持手動地點）
+- 待 #90（PR #91）合併後：隱私權政策補「位置」段落（docs/security.md §8.13 最後一點）
+- 需實機：權限視窗只出現「大概位置」、室內定位速度與逾時、權限被拒後「開啟手機設定」引導、移動超過 3 公里換區
