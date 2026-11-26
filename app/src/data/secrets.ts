@@ -174,6 +174,8 @@ export async function setRememberByok(remember: boolean): Promise<void> {
 /** 離開家庭：刪掉這個家庭的機密、快照與變更紀錄（密文一起刪，不留明文） */
 export async function clearHouseholdLocal(hid: string): Promise<void> {
   await secure.write(`household.${hid}`, null);
+  // #93 家人分享給這台的金鑰也刪掉（收到的只屬於這個家庭）
+  await secure.write('keyshare.in', null);
   await persist.write(`snapshot.${hid}`, null);
   await opStore.clear(hid);
 }

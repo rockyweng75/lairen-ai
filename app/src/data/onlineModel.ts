@@ -1,5 +1,6 @@
 import { buildOnlineRequest, canSendKey, checkUrlPolicy, hostOf, KEY_HOSTS, ONLINE_PROVIDERS, onlineErrorMessage, readOnlineResponse, redact, validateOnlineConfig, type OnlineConfig, type OnlineImage, type OnlineProvider, type OnlineRequest } from '@home/shared';
 import { readSecret, writeSecret } from './secrets';
+import { emitOwnKeyChange, loadKeyShare, usableShares } from './keyShare';
 
 /** 線上模型設定：只存在這台裝置的加密區（金鑰不寫進變更紀錄、不同步給家人；網頁版預設只存本次工作階段） */
 export interface OnlineSettings extends OnlineConfig {
@@ -29,7 +30,21 @@ export async function loadOnline(): Promise<OnlineSettings> {
 }
 export async function saveOnline(s: OnlineSettings): Promise<void> {
   await writeSecret(KEY, { ...s, boundHost: s.apiKey ? keyHostFor(s) : null });
+  emitOwnKeyChange();
 }
+/**
+ * #93 家人分享的線上模型金鑰（這台自己的沒設定才用；關閉「使用家人分享的金鑰」時為 null）。
+ * 綁定主機沿用擁有者設定（收件時已檢查與服務一致），送出前照舊 canSendKey。
+ */
+export async function loadSharedOnline(): Promise<(OnlineSettings & { sharedBy: string }) | null> {
+  const ks = await loadKeyShare().catch(() => null);
+  const r = ks ? usableShares(ks, ks.householdId).find((x) => x.service === 'ai') : undefined;
+  if (!r) return null;
+  const v = r.secret as { provider: OnlineProvider; apiKey: string; model: string; baseUrl: string; boundHost: string };
+  if (!(v.provider in ONLINE_PROVIDERS) || keyHostFor(v) !== v.boundHost) return null;
+  return { enabled: true, provider: v.provider, apiKey: v.apiKey, model: v.model || ONLINE_PROVIDERS[v.provider].defaultModel, baseUrl: v.baseUrl ?? '', boundHost: v.boundHost, sharedBy: r.owner };
+}
+
 /** 可以呼叫線上模型（已開啟且設定完整） */
 export const onlineReady = (s: OnlineSettings | null): s is OnlineSettings => !!s && s.enabled && !validateOnlineConfig(s);
 

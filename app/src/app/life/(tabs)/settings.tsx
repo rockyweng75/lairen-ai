@@ -32,7 +32,7 @@ export default function LifeSettingsScreen() {
   const [busSheet, setBusSheet] = useState(false);
   const [source, setSource] = useState<string | null>(null);
   const [cardsSheet, setCardsSheet] = useState(false);
-  const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei() }) : []), [s, life.keys, life.entitlement, life.usage, life.paused]);
+  const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei(), sharedBy: life.sharedBy }) : []), [s, life.keys, life.sharedBy, life.entitlement, life.usage, life.paused]);
   const openRow: SourceRow | null = rows.find((r) => r.id === source) ?? null;
 
   if (!s) return <SafeAreaView style={{ flex: 1, backgroundColor: t.c.lifeBg }} />;

@@ -37,6 +37,11 @@
 **DeviceRevoke**（id＝DeviceId）：Member、DeviceId、By（移除的裝置）、Version?（個人帳金鑰版本）、PublicKey?、Epoch?（從哪個家庭金鑰版本起排除）、UpToSeq?（移除時已收到這台到第幾號）——本人移除自己的裝置（家庭與設定 →「我的裝置」，ConfirmDialog，不能復原）：同時從 Member.Devices 拿掉並輪換個人帳金鑰；只能移除自己名下、不是目前這台的裝置；移除成員時他的每台裝置也各寫一筆（#52）。被移除的裝置顯示「這台裝置已被移除」並停止同步，本機資料保留；它流水號超過 UpToSeq 的紀錄一律不收；既有資料無法收回
 **HouseholdKeyGrant**（id＝Epoch:Recipient:Rotation，#52）：Epoch、Rotation、Recipient、RecipientPub、From、FromPub、Sealed——新家庭金鑰與同步設定封裝給一台有效裝置（只含密文）；收件端只收寄件裝置在該版本有效的封裝（docs/sync-design.md §4.3）。取代舊的 `keyring`（仍可讀）
 **HouseholdRotation**（id＝Rotation，#52）：Epoch、By、Revoked（排除的裝置）、RemovedMember?、Recipients——換家庭金鑰的摘要，不含金鑰
+**KeyShare**（id＝`<服務>:<擁有者裝置>`，#93）：Service（tdx／cwa／openMeteo／ai／unlock）、Owner（成員）、OwnerDevice、OwnerPub、Version、Hosts（金鑰只會送到的主機）、Active——自備金鑰分享給家人的紀錄，不含金鑰與雜湊
+**KeyShareGrant**（id＝`<分享 id>:<收件裝置>:v<版本>`，#93）：Share、Service、Version、Recipient、RecipientPub、From、FromPub、Sealed——用收件裝置公鑰逐台封裝（只含密文；AAD 綁家庭、分享 id、服務別、版本、收件與寄件裝置）。舊版本、停止分享、被移除裝置的封裝軟刪除
+- 分享規則（docs/sync-design.md §4.5）：擁有者在「家庭與設定 → 家人共用金鑰」開關（開啟前 ConfirmDialog）；收件清單＝未刪除成員中有公鑰、沒被移除的裝置；擁有者換金鑰 → 版本＋1 只封裝給目前有效裝置（被移除的收不到）；新裝置由擁有者裝置在線時補封；停止分享或清除金鑰 → 各裝置刪除副本
+- 使用順序：自己的金鑰 ＞ 家人分享的；每台可關「使用家人分享的金鑰」（裝置設定）。收到的金鑰存加密區 `keyshare.in`，擁有者的分享設定與指紋存 `keyshare`；都不寫進紀錄
+- 不可分享：家庭金鑰、個人帳金鑰、同步權杖、雲端硬碟授權（`isShareableService`、mutations 擋）
 - 移除裝置時預設勾選「同時更換全家的同步金鑰（建議）」；移除成員有設定同步時一律換。換金鑰的紀錄（移除、封裝、摘要）在同一個 Mutation，共用 operationId（`rotate:<rotation>`），不可復原
 - 家庭金鑰各版本、同步權杖、待完成的換金鑰只存在裝置 `household.<id>`，不寫進紀錄、不傳給中繼明文
 - 家庭至少保留一位 Admin（降級、移除、離開時檢查）；移除成員時其個人帳目隨之移出，共用資料保留
@@ -529,7 +534,8 @@
 - 舊版存在一般快取（SQLite 明文）的資料：第一次讀取時搬進加密區並刪除明文；加密區讀不出來（例：備份還原到新手機）時視為沒有資料
 - Android 備份排除加密區（expo-secure-store 設定 `configureAndroidBackup`）
 - 網頁版沒有加密儲存區，仍存在瀏覽器 localStorage
-- 未加密：TDX 存取權杖快取（有效一天，可重新換）、一般快取資料
+- 未加密：TDX 存取權杖快取（有效一天，可重新換；#93 起只存 Client ID 的雜湊，用家人分享的金鑰換來的權杖在分享撤銷時清除）、一般快取資料
+- 家人分享的金鑰（#93）：`keyshare.in`（加密區；網頁版比照自備金鑰預設只存本次工作階段）、`keyshare`（要分享的服務、指紋的鹽）
 - 診斷日誌 `diag.log` 與代號對照表 `diag.aliases`（#86）放加密區：不是機密，但不論安全等級一律加密
 
 ## 回報問題與診斷日誌（#86）

@@ -22,8 +22,8 @@ const RULES: Array<{ kind: RedactKind; re: RegExp; keep?: (m: string, ...g: stri
   { kind: 'apiKey', re: /\bAIza[0-9A-Za-z_-]{20,}/g },
   // GitHub、Slack 等常見權杖
   { kind: 'token', re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,})/g },
-  // 網址或 JSON 裡的 token=／key=／apikey=／secret=／password=
-  { kind: 'token', re: /\b(access_token|refresh_token|id_token|token|api[_-]?key|apikey|key|secret|password|pair|code)(["']?\s*[=:]\s*["']?)([^\s"'&,}]{6,})/gi, keep: (_m, k, sep) => `${k}${sep}[已遮蔽:token]` },
+  // 網址或 JSON 裡的 token=／key=／apikey=／secret=／password=（#93 加 client_secret／clientSecret：TDX 與分享的金鑰）
+  { kind: 'token', re: /\b(access_token|refresh_token|id_token|client[_-]?secret|token|api[_-]?key|apikey|key|secret|password|pair|code)(["']?\s*[=:]\s*["']?)([^\s"'&,}]{6,})/gi, keep: (_m, k, sep) => `${k}${sep}[已遮蔽:token]` },
   // 40 字以上的 base64url／hex 長字串（金鑰、權杖、配對碼）
   { kind: 'token', re: /\b[A-Za-z0-9_-]{40,}={0,2}/g },
   // 20～39 字、同時有大寫、小寫與數字的 base64url（同步權杖 24 bytes＝32 字等隨機值；UUID、hex id 沒有大寫不會被遮，#86）

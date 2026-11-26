@@ -215,7 +215,7 @@ const KIND_OF: Record<string, AliasKind> = {
   planEvent: '計劃', planException: '計劃',
 };
 /** 只有 id、金鑰或系統資料的表不收（金鑰另由 redact 處理） */
-const SKIP_ENTITIES = new Set(['keyring', 'householdKeyGrant', 'householdRotation', 'personalKeyGrant', 'personalKeyProof', 'deviceClaim', 'deviceRevoke', 'module', 'notificationState', 'planCompletion', 'vehicleClaim']);
+const SKIP_ENTITIES = new Set(['keyring', 'householdKeyGrant', 'householdRotation', 'personalKeyGrant', 'personalKeyProof', 'keyShare', 'keyShareGrant', 'deviceClaim', 'deviceRevoke', 'module', 'notificationState', 'planCompletion', 'vehicleClaim']);
 
 /**
  * 從本機資料收集名稱：家庭名稱、成員稱呼、物品／待買／採購明細、位置、帳目說明、商店、車輛名稱與車牌、計劃標題…

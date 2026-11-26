@@ -2,6 +2,9 @@ import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { TRA_STATIONS } from './traStations';
 import type { AccessBlocked, TdxAccess } from './entitlement';
+import { sha256 } from '@noble/hashes/sha256';
+import { utf8ToBytes } from '@noble/ciphers/utils';
+import { toBase64Url } from '../sync/crypto';
 
 /**
  * 交通部 TDX：需要自備 Client ID／Secret（BYOK，只存在裝置 life.keys）——台鐵／高鐵當日時刻（一天抓一次）、公車即時到站。
@@ -182,19 +185,21 @@ export function parseBusEta(text: string): BusEta[] {
 }
 
 export interface TdxKeys { clientId: string; clientSecret: string }
+/** clientId 只存雜湊（#93：家人分享的金鑰不在一般快取留下 Client ID） */
 interface TdxToken { token: string; expiresAt: number; clientId: string }
+export const tdxClientTag = (clientId: string) => `h:${toBase64Url(sha256(utf8ToBytes(`tdx|${clientId}`))).slice(0, 22)}`;
 const TOKEN_KEY = 'tdx.token';
 
 export function parseToken(text: string, nowMs: number, clientId: string): TdxToken {
   const j = JSON.parse(text) as { access_token?: string; expires_in?: number };
   if (!j.access_token) throw new Error('沒有權杖');
-  return { token: j.access_token, expiresAt: nowMs + (j.expires_in ?? 86400) * 1000, clientId };
+  return { token: j.access_token, expiresAt: nowMs + (j.expires_in ?? 86400) * 1000, clientId: tdxClientTag(clientId) };
 }
 
 /** 權杖快取到過期前 1 分鐘；force（收到 401）才重新換 */
 export async function tdxToken(f: LifeFetcher, keys: TdxKeys, nowMs: number, force = false): Promise<string | null> {
   const c = await f.cached<TdxToken>(TOKEN_KEY);
-  if (!force && c && c.data.clientId === keys.clientId && c.data.expiresAt - 60_000 > nowMs) return c.data.token;
+  if (!force && c && c.data.clientId === tdxClientTag(keys.clientId) && c.data.expiresAt - 60_000 > nowMs) return c.data.token;
   const body = `grant_type=client_credentials&client_id=${encodeURIComponent(keys.clientId)}&client_secret=${encodeURIComponent(keys.clientSecret)}`;
   const r = await f.request({
     key: TOKEN_KEY, source: 'tdxToken', url: LIFE_SOURCES.tdxToken.endpoint, ttl: 0, force: true,

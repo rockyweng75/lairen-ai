@@ -14,9 +14,11 @@ import { makePhotoCache } from '../data/photoCache';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { isModuleOn } from '../data/modules';
 import { parseOdometerCommand, vehicles } from '../data/vehicle';
-import { callOnline, DEFAULT_ONLINE, loadOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
+import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
+import { onKeyShareChange } from '../data/keyShare';
 import { pickPhoto } from '../data/pickPhoto';
 import { OnlineModelSettings } from '../features/OnlineModelSettings';
+import { SharedKeyNotice } from '../features/keyShare/SharedKeyNotice';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { STATUS_LABEL, useLocalAi } from '../features/useLocalAi';
@@ -69,6 +71,10 @@ export default function Assistant() {
     void persist.read<EngineMode>('assistant.mode').then((m) => m && setMode(m));
   }, [key]);
   useEffect(() => { void loadOnline().then(setOnline); void persist.read<AccessChoices>(ACCESS_KEY).then(setAccess).catch(() => 0); }, []);
+  // #93 家人分享的線上模型金鑰：自己的沒設定才用
+  const [sharedOnline, setSharedOnline] = useState<OnlineSettings | null>(null);
+  useEffect(() => { const load = () => void loadSharedOnline().then(setSharedOnline).catch(() => setSharedOnline(null)); load(); return onKeyShareChange(load); }, []);
+  const effOnline = onlineReady(online) ? online : sharedOnline && onlineReady(sharedOnline) ? sharedOnline : online;
   const save = (next: ChatMessage[]) => {
     const trimmed = next.slice(-MAX);
     msgsRef.current = trimmed;
@@ -78,8 +84,8 @@ export default function Assistant() {
   useEffect(() => { msgsRef.current = msgs; }, [msgs]);
   const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
   const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const onlineModel: OnlineModel | null = onlineReady(online) ? { config: online, call: (c, r) => callOnline({ ...c, boundHost: online.boundHost }, r) } : null;
-  const providerName = onlineModel ? ONLINE_PROVIDERS[online.provider].name : null;
+  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: (c, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r) } : null;
+  const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [msgs.length]);
 
   const send = async (input: string) => {
@@ -185,7 +191,7 @@ export default function Assistant() {
     const t0 = setTimeout(consume, 300);
     const off = onSharedIn(() => setTimeout(consume, 100));
     return () => { clearTimeout(t0); off(); };
-  }, [online, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [effOnline, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateCard = (id: string, card: Card) => patch(id, { card });
   const confirm = (m: ChatMessage) => {
@@ -363,6 +369,7 @@ export default function Assistant() {
           </>
         ) : null}
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+        {!onlineReady(online) && sharedOnline ? <SharedKeyNotice service="ai" usedBy={(sharedOnline as OnlineSettings & { sharedBy?: string }).sharedBy} /> : null}
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>
