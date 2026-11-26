@@ -668,6 +668,17 @@
 - e2e：新增 `e2e/life-timeout.web.js`（攔截所有外部請求：首次設定流程 0 個外部請求、首頁畫好後不抓生活資訊；天氣延遲 30 秒 → 油價卡約 5 ms 內出現、天氣卡「更新中…」、仍可切車班頁、約 10.2 秒後「暫時連不上・重試」、天氣只送 1 次）；life、life-more、calendar、modules、onboarding 回歸通過
 - 需實機：首次安裝開啟不再卡住；弱網路（或開飛航後只開行動網路）下各卡片逐一出現；回前景 30 秒內不重抓；`requestIdleCallback` 在 Android 上的觸發時機（首頁畫好後約 1 秒內開始更新）
 
+## 自備金鑰分享給家人（#93，需統籌確認）
+
+- 擁有者決定（issue #93 留言）：分享與更新一律**逐裝置點對點封裝**（每台收件裝置公鑰各封一份），不用家庭金鑰共同封裝；方案留言於 #93
+- `@home/shared` `sync/keyShare.ts`：`sealKeyShare`／`openKeyShare`（臨時＋寄件裝置 X25519 → HKDF-SHA256 → AES-256-GCM；AAD 綁家庭、分享 id、服務別、版本、收件與寄件裝置）、`planKeyShare`（start／update／fill／stop）、`receiveKeyShares`、`shareRecipients`、`trustedOwner`、`hostsFor`／`validSharedSecret`（#57 主機白名單）、`keyFingerprint`、`SHAREABLE_SERVICES`（tdx、cwa、openMeteo、ai、unlock）
+- `redact()` 補 `client_secret`／`clientSecret`（Apps Script `feedback/Code.js` 同步）；TDX 權杖快取只存 Client ID 雜湊；`collectNames` 略過 `keyShare`／`keyShareGrant`
+- App：`data/keyShare.ts`（加密區 `keyshare`、`keyshare.in`；`reconcileKeyShares` 同步後收件／換版本／補封／停止；`toggleKeyShare`；`mergeLifeKeys`、`usableShares`）；`mutations.keyShare`（同一個 operationId、欄位白名單、只收可分享服務）；`session` 每次資料有變或自己的金鑰改了就整理一次，`setKeyShare`／`setKeyShareOptOut`；生活資訊用 `loadEffectiveLifeKeys`（設定表單只讀自己的）、助手用 `loadSharedOnline`、訂閱用 `loadSharedEntitlement`；撤銷時清掉用分享金鑰換來的 TDX 權杖
+- 畫面：「家庭與設定 → 家人共用金鑰」（`/key-share`，加進 READY_AREAS）：各金鑰「分享給家人」開關＋ConfirmDialog、提示列可復原、收到的「由 爸爸 分享」、「等待 爸爸 的裝置分享」、「使用家人分享的金鑰」開關、服務商後台連結；TDX／氣象署／Open-Meteo 設定與助手設定顯示「正在使用 爸爸 分享的金鑰」；資料來源狀態「家人分享的金鑰」；移除成員或裝置後提醒換新金鑰
+- 測試：shared `keyShare.test.ts`（13 項：封裝解封、錯裝置／家庭／版本／服務／寄件裝置／竄改、擁有者被移除、撤銷、換金鑰、移除裝置後收不到新版本、補封、不可分享種類、主機白名單、指紋、redact）；app `keyShare.test.ts`（8 項：收件、優先順序與關閉使用、停止分享、清除金鑰自動停止、換版本、新裝置補封、移除成員後刪副本與封裝、線上模型主機）、`lifeSources.test.tsx` 加狀態文字
+- e2e：新增 `e2e/key-share.web.js`（中繼＋兩個瀏覽器，之後加入第三台：A 分享 TDX → B 不用填就查到台鐵（換權杖用的是 A 的金鑰）→ C 加入後補封 → A 停止分享 → B、C 刪除副本、資料來源回到需要金鑰、不再送 TDX 請求；不外洩：中繼資料夾、變更紀錄、localStorage、一般快取、回報日誌、主控台）；no-leak（STRICT_STORAGE=1）、household-key-rotate、life、storage-secrets 回歸通過
+- 後續：家庭總用量提示（規格 6）、QR／區域網路直接交換
+- 需實機：Android 加密區存取 `keyshare.in`、App 被關掉後重開仍收得到、擁有者裝置離線時新裝置的等待提示、服務商後台連結
 ## 生活資訊：天氣位置改用 GPS（#92）
 
 - 規格：issue #92；設計見 docs/data-model.md「目前位置（#92）」、docs/security.md §8.13

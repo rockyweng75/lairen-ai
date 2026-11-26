@@ -9,7 +9,8 @@ import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
 import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
-import type { DeviceClaim, HouseholdKeyGrant, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
+import type { DeviceClaim, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
+import { isShareableService, keyShareGrantId } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 
@@ -1145,6 +1146,25 @@ export const mutations = {
   /** 這台裝置持有目前個人帳金鑰的證明（只有 HMAC，不含金鑰） */
   personalKeyProof(p: PersonalKeyProof): Mutation {
     return { label: '登記裝置金鑰證明', ops: [create('personalKeyProof', `${p.member}:${p.deviceId}`, { member: p.member, deviceId: p.deviceId, publicKey: p.publicKey, version: p.version, proof: p.proof, ...(p.name ? { name: p.name } : {}) })] };
+  },
+  /**
+   * 金鑰分享給家人（#93）：分享紀錄（不含金鑰）＋逐裝置封裝（只有密文）＋刪除舊版本封裝，同一個 operationId。
+   * 只接受可分享的服務；紀錄欄位白名單，金鑰明文不可能被寫進來。
+   */
+  keyShare(plan: KeySharePlan): Mutation | string {
+    const sh = plan.share;
+    if (!isShareableService(sh.service)) return '這種金鑰不能分享';
+    if (plan.shareId !== `${sh.service}:${sh.ownerDevice}`) return '分享紀錄不正確';
+    if (plan.grants.some((g) => g.share !== plan.shareId || g.service !== sh.service || g.version !== sh.version || g.from !== sh.ownerDevice)) return '封裝紀錄不正確';
+    if (!plan.changed) return '沒有需要更新的分享';
+    const operationId = uuid();
+    const ops: OpDraft[] = [create('keyShare', plan.shareId, { service: sh.service, owner: sh.owner, ownerDevice: sh.ownerDevice, ownerPub: sh.ownerPub, version: sh.version, hosts: [...sh.hosts], active: sh.active, operationId })];
+    for (const id of plan.deleteGrants) ops.push(del('keyShareGrant', id));
+    for (const g of plan.grants) {
+      ops.push(create('keyShareGrant', keyShareGrantId(g.share, g.recipient, g.version), { share: g.share, service: g.service, version: g.version, recipient: g.recipient, recipientPub: g.recipientPub, from: g.from, fromPub: g.fromPub, sealed: g.sealed, operationId }));
+    }
+    const label = !sh.active ? '停止分享金鑰給家人' : plan.isNew ? '分享金鑰給家人' : '更新分享給家人的金鑰';
+    return { label, ops };
   },
   /**
    * 移除本人的某台裝置（#45）：寫 deviceRevoke、從成員資料拿掉這台的公鑰，並附上新版個人帳金鑰的封裝。

@@ -10,6 +10,7 @@ import { itemViews } from './inventory';
 import { persist } from './persist';
 import { loadGps } from './gps';
 import { readSecret, writeSecret } from './secrets';
+import { emitOwnKeyChange, loadKeyShare, mergeLifeKeys, onKeyShareChange, usableShares } from './keyShare';
 import { itemsInRange } from './plans';
 import { liveRows, type SyncState } from './sync';
 import { allBookings, vehicles } from './vehicle';
@@ -83,6 +84,11 @@ export const lifeFetcher: typeof baseFetcher = {
 const listeners = new Set<() => void>();
 export const onLifeChange = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 export const emitLifeChange = () => listeners.forEach((cb) => cb());
+// 家人分享的金鑰有變（收到、撤銷、關閉使用）：重算；這台沒有自己的 TDX 金鑰時清掉用分享金鑰換來的權杖快取
+onKeyShareChange(() => {
+  void loadLifeKeys().then((own) => (own.tdx ? null : persist.write('life.cache.tdx.token', null))).catch(() => null);
+  emitLifeChange();
+});
 
 /** 生活資訊設定；#92 開啟「目前位置」時，目前位置排在地點第一個（它只存在 life.gps，不寫進 life.settings） */
 export async function loadLifeSettings(): Promise<LifeSettings> {
@@ -99,8 +105,19 @@ export async function saveLifeSettings(s: LifeSettings) {
 export async function loadLifeKeys(): Promise<LifeKeys> {
   return (await readSecret<LifeKeys>(LIFE_KEYS_KEY).catch(() => null)) ?? {};
 }
+/**
+ * #93 實際使用的金鑰：自己的優先，沒有才用家人分享的（這台關閉「使用家人分享的金鑰」時不用）。
+ * 設定表單要用 loadLifeKeys（自己的），不能把家人分享的存成自己的。
+ */
+export async function loadEffectiveLifeKeys(): Promise<{ keys: LifeKeys; own: LifeKeys; sharedBy: Partial<Record<'tdx' | 'cwa' | 'openMeteo', string>> }> {
+  const own = await loadLifeKeys();
+  const ks = await loadKeyShare().catch(() => null);
+  if (!ks) return { keys: own, own, sharedBy: {} };
+  return { own, ...mergeLifeKeys(own, usableShares(ks, ks.householdId)) };
+}
 export async function saveLifeKeys(k: LifeKeys) {
   await writeSecret(LIFE_KEYS_KEY, k);
+  emitOwnKeyChange();
   emitLifeChange();
 }
 

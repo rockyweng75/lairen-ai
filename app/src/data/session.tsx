@@ -23,6 +23,8 @@ import { buildBackup, restorePlan } from './householdBackup';
 import { widgetData } from './widgets';
 import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
+import { loadKeyShare, loadOwnSecrets, onOwnKeyChange, reconcileKeyShares, saveKeyShare, toggleKeyShare } from './keyShare';
+import type { KeyShareService } from '@home/shared';
 import { abandonRotation, applyReceived, finishRotation, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
@@ -90,6 +92,10 @@ interface Session {
   deviceRevoked: boolean;
   /** 各裝置最後送來變更的時間（裝置 id → ISO） */
   lastSeenByDevice: () => Record<string, string>;
+  /** #93 開始／停止把這台的某把金鑰分享給家人（逐裝置封裝） */
+  setKeyShare: (service: KeyShareService, on: boolean) => Promise<void>;
+  /** #93 這台使用／不使用家人分享的金鑰 */
+  setKeyShareOptOut: (optOut: boolean) => Promise<void>;
 }
 
 /** 換家庭金鑰的結果：收到新金鑰的裝置（給使用者核對）、沒有公鑰的成員、是否還在等連線完成 */
@@ -227,6 +233,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (p.householdId) {
       // 刪掉這個家庭的機密、快照與變更紀錄（#56：不留明文殘留）
       await clearHouseholdLocal(p.householdId);
+      const ks = await loadKeyShare().catch(() => null);
+      if (ks) await saveKeyShare({ ...ks, householdId: null, in: [], waiting: [], out: {} }).catch(() => null);
     }
     const next = { ...p, householdId: null, memberId: Crypto.randomUUID() };
     await saveProfile(next);
@@ -601,6 +609,57 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [status, version, secret, commit, saveSecret]);
 
   /**
+   * #93 金鑰分享：每次資料有變（同步、寫入）或自己的金鑰改了，整理一次——
+   * 收下給這台的封裝、刪掉撤銷或被移除後的副本；這台分享出去的金鑰換了就出新版本、補封給新裝置。
+   */
+  const keyShareRun = useRef<Promise<void> | null>(null);
+  const keyShareAgain = useRef(false);
+  const runKeyShares = useCallback(async () => {
+    if (keyShareRun.current) { keyShareAgain.current = true; return keyShareRun.current; }
+    keyShareRun.current = (async () => {
+      do {
+        keyShareAgain.current = false;
+        const p = profileRef.current;
+        if (!p?.householdId || !p.keys) return;
+        const local = await loadKeyShare();
+        const own = await loadOwnSecrets();
+        const r = reconcileKeyShares({ householdId: p.householdId, s: { entities: mat.current.entities }, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, local, own });
+        for (const plan of r.plans) {
+          const m = mutations.keyShare(plan);
+          if (typeof m !== 'string') commit(m);
+        }
+        if (r.local !== local) await saveKeyShare(r.local);
+      } while (keyShareAgain.current);
+    })().catch(() => {}).finally(() => { keyShareRun.current = null; });
+    return keyShareRun.current;
+  }, [commit]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    void runKeyShares();
+  }, [status, version, secret, runKeyShares]);
+  useEffect(() => onOwnKeyChange(() => { void runKeyShares(); }), [runKeyShares]);
+
+  const setKeyShare = useCallback(async (service: KeyShareService, on: boolean) => {
+    const p = profileRef.current;
+    if (!p?.householdId || !p.keys) throw new Error('還沒有加入家庭');
+    await keyShareRun.current;
+    const local = await loadKeyShare();
+    const r = toggleKeyShare({ householdId: p.householdId, s: { entities: mat.current.entities }, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, local, own: await loadOwnSecrets(), service, on });
+    if (typeof r === 'string') throw new Error(r);
+    if (r.plan) {
+      const m = mutations.keyShare(r.plan);
+      if (typeof m === 'string') throw new Error(m);
+      commit(m);
+    }
+    await saveKeyShare(r.local);
+  }, [commit]);
+
+  const setKeyShareOptOut = useCallback(async (optOut: boolean) => {
+    const local = await loadKeyShare();
+    await saveKeyShare({ ...local, optOut });
+  }, []);
+
+  /**
    * 寫入換家庭金鑰的紀錄並完成（#52）：新金鑰、新權杖先存進這台的 household.<id>（pendingRotation），
    * 再寫紀錄、用舊金鑰送出、中繼換權杖、切換。離線時保留 pending，下次同步成功自動完成。
    * 同時輪換被搶先、而且對方那次包含要排除的裝置時，再換一次（只一次）。
@@ -781,13 +840,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         return null;
       },
-      deviceInviteCode, removeMyDevice, lastSeenByDevice,
+      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut,
       deviceRevoked: !!profile?.householdId && isRevoked(sync, profile.deviceId),
       canInvite: !!(hh && secret?.sync), newInviteCode,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

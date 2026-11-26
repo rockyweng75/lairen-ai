@@ -6,7 +6,7 @@ import {
 } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { emitLifeChange, lifeFetcher, loadClaimed, loadLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
+import { emitLifeChange, lifeFetcher, loadClaimed, loadEffectiveLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
 import { loadGps, updateGps } from '../data/gps';
 import { lifeAuto, lifeJobs, meteoAccessFor, onLifeProgress, runLifeRefresh, tdxAccessFor, whenLifeReady, type LifeJobProgress } from '../data/lifeRefresh';
 import { loadEntitlement, loadSubscriptionUsage } from '../data/entitlement';
@@ -15,7 +15,12 @@ import { useSession } from '../data/session';
 
 export interface LifeData {
   settings: LifeSettings | null;
+  /** 實際使用的金鑰（自己的優先，沒有才用家人分享的，#93） */
   keys: LifeKeys;
+  /** 這台自己的金鑰（設定表單用） */
+  ownKeys: LifeKeys;
+  /** 用到家人分享金鑰的服務 → 分享的成員 id */
+  sharedBy: Partial<Record<'tdx' | 'cwa' | 'openMeteo', string>>;
   weather: Record<string, LifeResult<Forecast>>;
   rails: Record<string, LifeResult<Departure[]>>;
   oil: OilPrice[];
@@ -40,7 +45,7 @@ export interface LifeData {
   gps: GpsState;
 }
 
-const EMPTY: LifeData = { settings: null, keys: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, subscriptionUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } }, meteo: { weather: null, air: null }, gps: GPS_INITIAL };
+const EMPTY: LifeData = { settings: null, keys: {}, ownKeys: {}, sharedBy: {}, weather: {}, rails: {}, oil: [], alerts: null, usage: {}, paused: {}, air: {}, draws: [], calendar: [], recalls: null, suspension: null, claimed: {}, recallIgnored: new Set(), entitlement: null, subscriptionUsage: null, tdx: { rail: { blocked: 'needKey' }, bus: { blocked: 'needKey' } }, meteo: { weather: null, air: null }, gps: GPS_INITIAL };
 
 export { meteoAccessFor, tdxAccessFor };
 
@@ -50,7 +55,7 @@ function withBlocked<T>(res: LifeResult<T>, access: TdxAccessArg | MeteoAccessAr
 }
 
 /** 只讀快取組成畫面資料（不發請求） */
-async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): Promise<Omit<LifeData, 'settings' | 'keys' | 'gps'>> {
+async function readAll(settings: LifeSettings, keys: LifeKeys, nowMs: number): Promise<Omit<LifeData, 'settings' | 'keys' | 'ownKeys' | 'sharedBy' | 'gps'>> {
   const today = taipeiDate(nowMs);
   const entitlement = await loadEntitlement();
   const tdx = tdxAccessFor(settings, keys, entitlement, today);
@@ -122,9 +127,9 @@ export function useLife() {
     const p = (async () => {
       do {
         again.current = false;
-        const [settings, keys, gps] = await Promise.all([loadLifeSettings(), loadLifeKeys(), loadGps()]);
-        const rest = await readAll(settings, keys, Date.now());
-        if (alive.current) setData({ settings, keys, gps, ...rest });
+        const [settings, eff, gps] = await Promise.all([loadLifeSettings(), loadEffectiveLifeKeys(), loadGps()]);
+        const rest = await readAll(settings, eff.keys, Date.now());
+        if (alive.current) setData({ settings, keys: eff.keys, ownKeys: eff.own, sharedBy: eff.sharedBy, gps, ...rest });
       } while (again.current && alive.current);
     })().finally(() => { reading.current = null; });
     reading.current = p;
