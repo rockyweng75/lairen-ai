@@ -37,6 +37,11 @@
 **DeviceRevoke**（id＝DeviceId）：Member、DeviceId、By（移除的裝置）、Version?（個人帳金鑰版本）、PublicKey?、Epoch?（從哪個家庭金鑰版本起排除）、UpToSeq?（移除時已收到這台到第幾號）——本人移除自己的裝置（家庭與設定 →「我的裝置」，ConfirmDialog，不能復原）：同時從 Member.Devices 拿掉並輪換個人帳金鑰；只能移除自己名下、不是目前這台的裝置；移除成員時他的每台裝置也各寫一筆（#52）。被移除的裝置顯示「這台裝置已被移除」並停止同步，本機資料保留；它流水號超過 UpToSeq 的紀錄一律不收；既有資料無法收回
 **HouseholdKeyGrant**（id＝Epoch:Recipient:Rotation，#52）：Epoch、Rotation、Recipient、RecipientPub、From、FromPub、Sealed——新家庭金鑰與同步設定封裝給一台有效裝置（只含密文）；收件端只收寄件裝置在該版本有效的封裝（docs/sync-design.md §4.3）。取代舊的 `keyring`（仍可讀）
 **HouseholdRotation**（id＝Rotation，#52）：Epoch、By、Revoked（排除的裝置）、RemovedMember?、Recipients——換家庭金鑰的摘要，不含金鑰
+**KeyShare**（id＝`<服務>:<擁有者裝置>`，#93）：Service（tdx／cwa／openMeteo／ai／unlock）、Owner（成員）、OwnerDevice、OwnerPub、Version、Hosts（金鑰只會送到的主機）、Active——自備金鑰分享給家人的紀錄，不含金鑰與雜湊
+**KeyShareGrant**（id＝`<分享 id>:<收件裝置>:v<版本>`，#93）：Share、Service、Version、Recipient、RecipientPub、From、FromPub、Sealed——用收件裝置公鑰逐台封裝（只含密文；AAD 綁家庭、分享 id、服務別、版本、收件與寄件裝置）。舊版本、停止分享、被移除裝置的封裝軟刪除
+- 分享規則（docs/sync-design.md §4.5）：擁有者在「家庭與設定 → 家人共用金鑰」開關（開啟前 ConfirmDialog）；收件清單＝未刪除成員中有公鑰、沒被移除的裝置；擁有者換金鑰 → 版本＋1 只封裝給目前有效裝置（被移除的收不到）；新裝置由擁有者裝置在線時補封；停止分享或清除金鑰 → 各裝置刪除副本
+- 使用順序：自己的金鑰 ＞ 家人分享的；每台可關「使用家人分享的金鑰」（裝置設定）。收到的金鑰存加密區 `keyshare.in`，擁有者的分享設定與指紋存 `keyshare`；都不寫進紀錄
+- 不可分享：家庭金鑰、個人帳金鑰、同步權杖、雲端硬碟授權（`isShareableService`、mutations 擋）
 - 移除裝置時預設勾選「同時更換全家的同步金鑰（建議）」；移除成員有設定同步時一律換。換金鑰的紀錄（移除、封裝、摘要）在同一個 Mutation，共用 operationId（`rotate:<rotation>`），不可復原
 - 家庭金鑰各版本、同步權杖、待完成的換金鑰只存在裝置 `household.<id>`，不寫進紀錄、不傳給中繼明文
 - 家庭至少保留一位 Admin（降級、移除、離開時檢查）；移除成員時其個人帳目隨之移出，共用資料保留
@@ -292,7 +297,7 @@
 從手機直接取用免費、免申請的開放資料（不經開發者伺服器），並和其他模組連動。底部選單：今天、車班、設定＋助手；ModuleKey `life`（預設停用），主色 `life`（天空藍）。
 
 **資料都只存在裝置**（不寫進變更紀錄、不同步、預設不分享給家人）
-- `life.settings`：天氣地點（只到鄉鎮區，`@home/shared` districts 內建座標，不用 GPS、不呼叫地理編碼）、常用台鐵／高鐵路線、公車站牌（站位代碼）、常用油品、降雨推播開關
+- `life.settings`：天氣地點（只到鄉鎮區，`@home/shared` districts 內建座標，不呼叫地理編碼；「目前位置」不存在這裡，見下方 `life.gps`）、常用台鐵／高鐵路線、公車站牌（站位代碼）、常用油品、降雨推播開關
 - `life.keys`：選用金鑰（TDX Client ID／Secret、氣象署授權碼），不放進邀請、不同步
 - `life.cache.*`、`life.fetcher`：查詢結果與今日請求計數
 
@@ -348,7 +353,17 @@
 - 油價：下週漲價且還沒生效 → 「週日晚上前加油」；車輛加油紀錄可按「依當週牌價估算 $X」帶入金額（儲存前可改）
 - 推播：由快取的早上預報計算（今天有安排且降雨 ≥ 60%、今天／明天大雨強風），排在個人摘要時間、避開勿擾，同一天同一種只送一次；沿用 #44 的本機推播排程
 
-**隱私**：地點只到鄉鎮區；站牌與路線只送代碼；模組停用時不發任何查詢（辦公日曆除外：公開資料、不帶任何家庭資訊，家庭計劃月曆需要，#83）；查詢結果只快取在裝置
+**目前位置（#92）**：`life.gps`（只在這台裝置的一般快取，不同步、不寫變更紀錄、不進回報日誌）
+- 狀態 `{ enabled, asked, fix?: {lat, lon, at}, anchor?, district?, failedAt?, failure? }`；座標存到小數 3 位（約 100 公尺）
+- 首次開啟生活資訊詢問一次（說明用途），同意才要求前景位置權限；拒絕維持手動地點
+- `expo-location` 只在前景、`Accuracy.Low`；Android 只有 `ACCESS_COARSE_LOCATION`（app.json `blockedPermissions` 擋掉 `ACCESS_FINE_LOCATION`、`ACCESS_BACKGROUND_LOCATION`、`FOREGROUND_SERVICE_LOCATION`）
+- 在手機上用 `districts.ts` 找最近的鄉鎮區（`nearestDistrict`）；天氣與空品請求用**該鄉鎮區中心點**，不送裝置座標；顯示「目前位置・臺北市大安區」
+- `loadLifeSettings` 把目前位置放在地點第一個（`id: 'gps'`，今天頁顯示）；`saveLifeSettings` 存回前拿掉；可與手動地點並存
+- 開啟生活資訊或回前景時，距上次成功定位超過 30 分鐘才重新定位（失敗後 5 分鐘內不重試）；移動超過 3 公里才換鄉鎮區（換了才重查天氣）；定位失敗、沒有權限或逾時（5 秒）沿用上次位置並標示
+- 設定頁「目前位置」關閉：刪除座標與鄉鎮區，連同該鄉鎮區（手動地點沒用到的）天氣與空品快取
+- 規則在 `@home/shared` `life/gps.ts`（純函式），App 端 `app/src/data/gps.ts`
+
+**隱私**：地點只到鄉鎮區（目前位置也只送鄉鎮區中心點）；站牌與路線只送代碼；模組停用時不發任何查詢（辦公日曆除外：公開資料、不帶任何家庭資訊，家庭計劃月曆需要，#83）；查詢結果只快取在裝置
 
 **尚未做**：誤點通知（需 TDX 即時資料與 BYOK）、桌面小工具「家附近的公車／下週油價」
 
@@ -495,7 +510,7 @@
 - Code 39（`@home/shared` code39）：字元表、前後加 `*` 起止碼、字元間 1 個窄空、寬窄比 3；`code39Bars`／`code39Modules`／`code39Svg`（小工具用 SVG，顏色由呼叫端傳入）；`isValidCarrier` 驗證 `/` ＋ 7 碼 [0-9A-Z.+-]
 
 ## 第一次使用（Onboarding）
-**流程**：歡迎 →（建立新的家：家庭名稱與稱呼（範例「甜蜜的家」）→ 選模組 → 資料存取設定 → 選空間 → 選常用物品，共 5 步）或（我有邀請碼：輸入 6 碼 → 確認家庭與稱呼）→ 完成 → 第一次的首頁
+**流程**：使用聲明（#90）→ 歡迎 →（建立新的家：家庭名稱與稱呼（範例「甜蜜的家」）→ 選模組 → 資料存取設定 → 選空間 → 選常用物品，共 5 步）或（我有邀請碼：輸入 6 碼 → 確認家庭與稱呼）→ 完成 → 第一次的首頁
 - 居家倉管為必選模組；智能設備、網路管理顯示「即將推出」
 - 資料存取設定（issue #34，`app/src/data/access.ts`）：選擇只存在這台裝置（`device.access`），不寫進變更紀錄、不同步給家人
   - 資料存在哪裡：先只存在這支手機（預設）／Google 雲端硬碟／家裡自架同步服務；選後兩者，完成設定後開「家庭與設定」對應的同步設定（`/household?setup=drive|relay`，只帶一次）
@@ -544,7 +559,8 @@
 - 舊版存在一般快取（SQLite 明文）的資料：第一次讀取時搬進加密區並刪除明文；加密區讀不出來（例：備份還原到新手機）時視為沒有資料
 - Android 備份排除加密區（expo-secure-store 設定 `configureAndroidBackup`）
 - 網頁版沒有加密儲存區，仍存在瀏覽器 localStorage
-- 未加密：TDX 存取權杖快取（有效一天，可重新換）、一般快取資料
+- 未加密：TDX 存取權杖快取（有效一天，可重新換；#93 起只存 Client ID 的雜湊，用家人分享的金鑰換來的權杖在分享撤銷時清除）、一般快取資料
+- 家人分享的金鑰（#93）：`keyshare.in`（加密區；網頁版比照自備金鑰預設只存本次工作階段）、`keyshare`（要分享的服務、指紋的鹽）
 - 診斷日誌 `diag.log` 與代號對照表 `diag.aliases`（#86）放加密區：不是機密，但不論安全等級一律加密
 - 親友圈（#95）：`circles`（圈金鑰、唯讀權杖）放加密區；`circle.cache`（其他家庭的發布內容）放一般快取
 
@@ -560,4 +576,16 @@
 - 裝置設定（一般快取，不同步）：`feedback.reportId`（隨機，只用在回報）、`feedback.sent`（送出時間，24 小時最多 5 次）、`feedback.mine`（issue 編號、時間、標題，最多 50 筆）
 - 送出管道：分享／複製（不需要設定）；Apps Script → GitHub issue（`extra.feedbackUrl`／`EXPO_PUBLIC_FEEDBACK_URL`，只接受 https，沒設定就隱藏）。payload `{ v:1, client: SHA-256(回報 id), title, body, appVersion, key?, screenshot?: { mime, data(base64 ≤1 MB) } }`
 - 狀態 JSON（`extra.feedbackStatusUrl`，選用）：`{ issues: { "<編號>": { state: open|fixed|closed, version? } } }`
+
+## 使用聲明與法律文件（#90）
+- **文件**：`app/assets/legal/terms.md`（服務條款與免責聲明）、`privacy.md`（隱私權政策），front matter 有 `title`、`version`（x.y.z）、`effective`（YYYY-MM-DD）；`npm run gen:legal -w app` 產生 `app/src/data/legal/docs.generated.ts` 與公開網址版本 `docs/legal/terms.md`、`privacy.md`（內容相同，單元測試比對是否最新）
+- **程式授權**：根目錄 `LICENSE`（PolyForm Noncommercial License 1.0.0 英文全文，不改字）、`LICENSE.zh-TW.md`（中文說明，以英文版為準）、`NOTICE`（Required Notice）；各 workspace `package.json` 的 `license` 為 `PolyForm-Noncommercial-1.0.0`，`private: true`
+- **同意（`@home/shared` legal.ts）**：同意紀錄 `{ terms, privacy, at }` 只存在這台裝置（persist `legal.consent`，依安全等級加密），**不寫變更紀錄、不同步、不放進邀請或備份碼；離開家庭也保留**（同意的是這台裝置的使用者）
+  - 沒有紀錄、格式壞掉、或任一份文件的**主版本**比同意時新 → 需要（重新）同意；次版本、修訂號更新不提示（`docsNeedingConsent`）
+  - 沒勾「我已閱讀並同意」不能產生紀錄（`acceptConsent`）
+- **導向**（`app/src/app/_layout.tsx` Gate，`consentRedirect`）：需要同意時，除了 `consent`（使用聲明）、`legal`（文件全文）、`feedback`（回報問題）之外一律導到 `/consent`；首次設定（建立、加入家庭）都在使用聲明之後。主版本更新時已有家庭的使用者也會停在 `/consent`（標題「服務條款已更新」等），同意後回到原本的模組
+- 不同意：停在使用聲明並說明（尚未建立資料可直接關閉或解除安裝；更新時資料仍保留）
+- **入口**：家庭與設定 → 關於 → 回報問題、服務條款、隱私權政策、開放原始碼授權、程式授權；顯示這台裝置的同意版本與日期
+- **開放原始碼授權清單**：`app/scripts/gen-licenses.js` 由 app 的 `postinstall` 執行（`npm install`／`npm ci`／EAS 建置時），從 `package-lock.json` 找 app 與 @home/shared 的正式相依（不含 devDependencies、略過只給特定作業系統／CPU 的預編譯執行檔），讀 node_modules 的 LICENSE／COPYING／NOTICE 檔，全文以雜湊去重 → `app/src/data/legal/licenses.json`（不提交）。分類：GPL／AGPL／LGPL 等＝強著作權保留、MPL／EPL／CDDL 等＝弱（檔案層級）；SPDX `OR` 取寬鬆、`AND` 取嚴格。`npm run gen:licenses -w app` 另外更新盤點報告 `docs/legal/dependency-licenses.md`（含 relay）
+  - 畫面 `/legal/licenses`：搜尋名稱或授權（多個關鍵字都要符合）、點開看全文；「公開資料」分頁依 `LIFE_SOURCES` 列出來源與授權（不列權杖端點），另加內建的台鐵車站清單
 

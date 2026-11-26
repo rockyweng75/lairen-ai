@@ -9,6 +9,7 @@ import { MeteoKeyForm } from './MeteoKeyForm';
 import { TdxKeyForm } from './TdxKeyForm';
 import type { LifeData } from '../useLife';
 import { CwaKeyForm } from './CwaKeyForm';
+import { SharedKeyNotice } from '../keyShare/SharedKeyNotice';
 
 /** 資料來源明細：狀態、今天用量、授權、限制、官方說明；需要金鑰的來源在這裡設定 */
 export function SourceSheet({ row, life, settings, onClose, onSaveSettings }: {
@@ -24,10 +25,12 @@ export function SourceSheet({ row, life, settings, onClose, onSaveSettings }: {
       </View>
       {row.note ? <Text style={[t.type.body, { color: t.c.ink2 }]}>{row.note}</Text> : null}
 
-      {row.kind === 'cwa' ? <CwaKeyForm keys={life.keys} /> : null}
+      {row.kind === 'cwa' ? <><SharedKeyNotice service="cwa" usedBy={life.sharedBy.cwa} /><CwaKeyForm keys={life.ownKeys} /></> : null}
       {row.kind === 'paid' && row.platform ? (
         <PlatformPlanForm platform={row.platform} life={life} settings={settings} onSaveSettings={onSaveSettings}>
-          {row.platform === 'tdx' ? <TdxKeyForm keys={life.keys} /> : <MeteoKeyForm keys={life.keys} />}
+          {row.platform === 'tdx'
+            ? <><SharedKeyNotice service="tdx" usedBy={life.sharedBy.tdx} /><TdxKeyForm keys={life.ownKeys} /></>
+            : <><SharedKeyNotice service="openMeteo" usedBy={life.sharedBy.openMeteo} /><MeteoKeyForm keys={life.ownKeys} /></>}
         </PlatformPlanForm>
       ) : null}
 

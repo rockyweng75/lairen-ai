@@ -14,15 +14,20 @@ import { makePhotoCache } from '../data/photoCache';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { isModuleOn } from '../data/modules';
 import { parseOdometerCommand, vehicles } from '../data/vehicle';
-import { callOnline, DEFAULT_ONLINE, loadOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
+import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
+import { onKeyShareChange } from '../data/keyShare';
 import { pickPhoto } from '../data/pickPhoto';
 import { OnlineModelSettings } from '../features/OnlineModelSettings';
+import { SharedKeyNotice } from '../features/keyShare/SharedKeyNotice';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { STATUS_LABEL, useLocalAi } from '../features/useLocalAi';
 import { useTheme } from '../theme';
 import { Icon } from '../components/Icon';
 import { useVoiceStatus, useWakeSetting, voice } from '../features/voice';
+import { intentModule, lockName, type LockKey } from '../data/moduleLock';
+import { useModuleLocks } from '../features/AppLock';
+import { ModuleUnlockSheet } from '../features/ModuleLock';
 
 const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '冷氣清洗好了，花了 1800'];
 const MAX = 200;
@@ -38,6 +43,9 @@ export default function Assistant() {
   const router = useRouter();
   const { sync, me, household, mutate } = useSession();
   const ai = useLocalAi();
+  // #94：問題用到上鎖且還沒解鎖的模組時，先要求解鎖
+  const { hidden } = useModuleLocks();
+  const [unlockFor, setUnlockFor] = useState<ChatMessage | null>(null);
   const [mode, setMode] = useState<EngineMode>('auto');
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -69,6 +77,10 @@ export default function Assistant() {
     void persist.read<EngineMode>('assistant.mode').then((m) => m && setMode(m));
   }, [key]);
   useEffect(() => { void loadOnline().then(setOnline); void persist.read<AccessChoices>(ACCESS_KEY).then(setAccess).catch(() => 0); }, []);
+  // #93 家人分享的線上模型金鑰：自己的沒設定才用
+  const [sharedOnline, setSharedOnline] = useState<OnlineSettings | null>(null);
+  useEffect(() => { const load = () => void loadSharedOnline().then(setSharedOnline).catch(() => setSharedOnline(null)); load(); return onKeyShareChange(load); }, []);
+  const effOnline = onlineReady(online) ? online : sharedOnline && onlineReady(sharedOnline) ? sharedOnline : online;
   const save = (next: ChatMessage[]) => {
     const trimmed = next.slice(-MAX);
     msgsRef.current = trimmed;
@@ -78,8 +90,8 @@ export default function Assistant() {
   useEffect(() => { msgsRef.current = msgs; }, [msgs]);
   const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
   const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const onlineModel: OnlineModel | null = onlineReady(online) ? { config: online, call: (c, r) => callOnline({ ...c, boundHost: online.boundHost }, r) } : null;
-  const providerName = onlineModel ? ONLINE_PROVIDERS[online.provider].name : null;
+  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: (c, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r) } : null;
+  const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [msgs.length]);
 
   const send = async (input: string) => {
@@ -90,15 +102,36 @@ export default function Assistant() {
     append({ role: 'user', text: q });
     const today = todayTaipei();
     // 車輛快速里程（「家用車 48500」）：開快速里程面板讓使用者確認後才寫入
+    await answer(q, hidden);
+    setBusy(false);
+  };
+  /** 依問題回覆；用到上鎖模組的資料時先要求解鎖（不查、不回答內容） */
+  const answer = async (q: string, locked: Set<LockKey>) => {
+    const today = todayTaipei();
     const odo = isModuleOn(sync, 'vehicle') ? parseOdometerCommand(q, vehicles(sync)) : null;
     if (odo) {
+      if (locked.has('vehicle')) return askUnlock('vehicle', q);
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` } });
-      setBusy(false);
       return;
     }
-    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel);
+    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory') });
+    const mod = intentModule(u.intent);
+    if (mod && locked.has(mod)) return askUnlock(mod, q);
     const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined });
     append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply });
+  };
+  const askUnlock = (mod: LockKey, q: string) => {
+    append({ role: 'assistant', engine: 'rules', text: `這個問題會用到「${lockName(mod)}」的資料，${lockName(mod)}已上鎖。解鎖後再回答。`, locked: { module: mod, question: q, state: 'pending' } });
+  };
+  const afterUnlock = async (m: ChatMessage) => {
+    setUnlockFor(null);
+    if (!m.locked) return;
+    patch(m.id, { locked: { ...m.locked, state: 'done' } });
+    if (!m.locked.question) { append({ role: 'assistant', text: '已解鎖，請再傳一次照片。' }); return; }
+    setBusy(true);
+    const rest = new Set(hidden);
+    rest.delete(m.locked.module as LockKey);
+    await answer(m.locked.question, rest);
     setBusy(false);
   };
 
@@ -122,6 +155,7 @@ export default function Assistant() {
   const sendPhoto = async (uri: string) => {
     if (busy) return;
     append({ role: 'user', text: '（照片）', photo: uri });
+    if (hidden.has('inventory')) { askUnlock('inventory', ''); return; }
     setBusy(true);
     const today = todayTaipei();
     try {
@@ -185,7 +219,7 @@ export default function Assistant() {
     const t0 = setTimeout(consume, 300);
     const off = onSharedIn(() => setTimeout(consume, 100));
     return () => { clearTimeout(t0); off(); };
-  }, [online, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [effOnline, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateCard = (id: string, card: Card) => patch(id, { card });
   const confirm = (m: ChatMessage) => {
@@ -269,6 +303,10 @@ export default function Assistant() {
                     </View>
                   ) : <Text style={[t.type.caption, { color: t.c.muted, marginTop: 4 }]}>{m.consent.state === 'sent' ? '已送出彙總' : '沒有送出'}</Text>
                 ) : null}
+                {m.locked ? (
+                  m.locked.state === 'pending' ? <View style={{ marginTop: t.space[2] }}><Button label={`解鎖${lockName(m.locked.module as LockKey)}`} icon="key" size="sm" onPress={() => setUnlockFor(m)} testID="ai-unlock" /></View>
+                  : <Text style={[t.type.caption, { color: t.c.muted, marginTop: 4 }]}>已解鎖</Text>
+                ) : null}
                 {m.receipt ? (
                   <View style={{ gap: 4, marginTop: t.space[2] }}>
                     {m.receipt.items.slice(0, 8).map((x, i) => <Text key={i} style={[t.type.caption, { color: t.c.ink2 }]}>・{x.name}{x.quantity != null ? ` ×${x.quantity}${x.unit ?? ''}` : ''}{x.amount != null ? `　NT$ ${x.amount}` : ''}</Text>)}
@@ -332,6 +370,7 @@ export default function Assistant() {
         </View>
         {dictating && !wakeOffline ? <Text style={[t.type.caption, { color: t.c.muted, paddingHorizontal: t.space[3], paddingBottom: t.space[2], backgroundColor: t.c.surface }]} testID="ai-mic-online">這支手機沒有離線語音辨識，這句話會送到手機的語音服務辨識。</Text> : null}
       </KeyboardAvoidingView>
+      {unlockFor?.locked ? <ModuleUnlockSheet lockKey={unlockFor.locked.module as LockKey} onClose={() => setUnlockFor(null)} onUnlocked={() => void afterUnlock(unlockFor)} /> : null}
 
       <BottomSheet visible={settings} onClose={() => setSettings(false)} title="助手設定" testID="ai-settings">
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>本機 Gemini Nano</Text>
@@ -363,6 +402,7 @@ export default function Assistant() {
           </>
         ) : null}
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+        {!onlineReady(online) && sharedOnline ? <SharedKeyNotice service="ai" usedBy={(sharedOnline as OnlineSettings & { sharedBy?: string }).sharedBy} /> : null}
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>

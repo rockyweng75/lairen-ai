@@ -9,6 +9,13 @@ const base: SourceInput = { keys: {}, modes: {}, entitlement: null, subscription
 const row = (rows: ReturnType<typeof sourceRows>, id: string) => rows.find((r) => r.id === id)!;
 
 describe('生活資訊設定・資料來源清單', () => {
+  it('#93 用家人分享的金鑰：狀態寫「家人分享的金鑰」／「家人分享的授權碼」', () => {
+    const rows = sourceRows({ ...base, keys: { tdx: { clientId: 'a', clientSecret: 'b' }, cwa: 'c' }, sharedBy: { tdx: 'dad', cwa: 'dad' } });
+    expect(row(rows, 'tdx').status).toEqual({ label: '家人分享的金鑰', tone: 'ok' });
+    expect(row(rows, 'cwaAlert').status).toEqual({ label: '家人分享的授權碼', tone: 'ok' });
+    expect(row(sourceRows({ ...base, keys: { tdx: { clientId: 'a', clientSecret: 'b' } } }), 'tdx').status.label).toBe('自己的金鑰');
+  });
+
   it('每個來源一列；同平台合併（天氣＋空品、TDX 時刻表＋公車），用量與上限相加', () => {
     const rows = sourceRows({ ...base, usage: { weather: 3, airQuality: 1, tdxTimetable: 2, tdxBus: 5 } });
     expect(rows.map((r) => r.id)).toEqual(['openMeteo', 'cwaAlert', 'tdx', 'oil', 'invoice', 'calendar', 'suspension', 'recall']);

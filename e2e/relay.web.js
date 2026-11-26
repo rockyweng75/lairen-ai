@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/relay.web.js <截圖資料夾>；需要 Playwright
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 const SHOTS = process.argv[2] ?? '.';
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 (async () => {
@@ -16,6 +17,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 
   // A 建立家庭（單機）
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -58,6 +60,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 
   // B 用邀請碼加入
   await B.goto('http://localhost:8081/');
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill('隨便的字');
   await B.getByText('邀請碼格式不正確').waitFor();

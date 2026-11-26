@@ -2,6 +2,7 @@ import { addUsage, verifyUnlockCode, type Entitlement, type PaidPlatform, type S
 import Constants from 'expo-constants';
 import { persist } from './persist';
 import { secure } from './secure';
+import { emitOwnKeyChange, loadKeyShare, usableShares } from './keyShare';
 
 /**
  * 付費開放資料平台的訂閱解鎖（加密存在這台裝置，不同步、不放進邀請碼）：
@@ -23,6 +24,21 @@ export const subscriptionUrl = (): string | null => {
 };
 
 export async function loadEntitlement(): Promise<Entitlement | null> {
+  const e = (await loadOwnEntitlement()) ?? (await loadSharedEntitlement());
+  return e;
+}
+
+/** #93 家人分享的解鎖碼：這台自己沒有解鎖才用；一樣用內建公鑰重新驗證 */
+export async function loadSharedEntitlement(): Promise<(Entitlement & { sharedBy: string }) | null> {
+  const ks = await loadKeyShare().catch(() => null);
+  const r = ks ? usableShares(ks, ks.householdId).find((x) => x.service === 'unlock') : undefined;
+  if (!r || typeof r.secret !== 'string') return null;
+  const v = verifyUnlockCode(r.secret, unlockPublicKey(), '0000-00-00');
+  return v.ok ? { ...v.payload, code: r.secret, at: 0, sharedBy: r.owner } : null;
+}
+
+/** 這台自己兌換的解鎖碼（分享給家人時用這份） */
+export async function loadOwnEntitlement(): Promise<Entitlement | null> {
   const e = (await secure.read<Entitlement>(ENTITLEMENT_KEY).catch(() => null)) ?? null;
   if (!e) return null;
   // 舊版存的是第一版（只有 TDX）的內容：重新驗證一次換成新格式
@@ -39,14 +55,17 @@ export async function redeemUnlockCode(code: string, today: string, publicKey = 
   if (!r.ok) return { ok: false, message: UNLOCK_REASON_TEXT[r.reason] };
   const entitlement: Entitlement = { ...r.payload, code: code.trim().replace(/\s+/g, ''), at: Date.now() };
   await secure.write(ENTITLEMENT_KEY, entitlement);
+  emitOwnKeyChange();
   return { ok: true, entitlement };
 }
 
 export async function clearEntitlement(): Promise<void> {
   await secure.write(ENTITLEMENT_KEY, null);
+  emitOwnKeyChange();
 }
 export async function restoreEntitlement(e: Entitlement): Promise<void> {
   await secure.write(ENTITLEMENT_KEY, e);
+  emitOwnKeyChange();
 }
 
 export async function loadSubscriptionUsage(): Promise<SubscriptionUsage | null> {

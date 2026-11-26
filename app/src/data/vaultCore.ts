@@ -29,20 +29,37 @@ export interface VaultMeta {
   hasDek?: boolean;
   /** App 鎖（#57）；沒有＝不鎖 */
   appLock?: AppLockSettings;
+  /** 模組上鎖（#94）；沒有＝都不鎖 */
+  moduleLock?: ModuleLockSettings;
 }
 
 export interface AppLockSettings {
   /** app＝開 App 時；sensitive＝只在看個人帳、金鑰、邀請碼時 */
   mode: 'app' | 'sensitive';
-  /** 背景超過幾分鐘要重新解鎖 */
-  timeoutMin: 1 | 5 | 15;
+  /** 背景超過幾分鐘要重新解鎖；0＝直到離開 App（一進背景就上鎖，#94） */
+  timeoutMin: LockTimeout;
+}
+export type LockTimeout = 0 | 1 | 5 | 15;
+const isTimeout = (x: unknown): x is LockTimeout => x === 0 || x === 1 || x === 5 || x === 15;
+
+/** 模組上鎖（#94）：哪些模組進入時要驗證（倉管、家計簿…與助手）；逾時與 App 鎖共用 */
+export interface ModuleLockSettings {
+  modules: string[];
+  timeoutMin: LockTimeout;
+}
+export function normalizeModuleLock(raw: unknown): ModuleLockSettings | undefined {
+  const a = raw as Partial<ModuleLockSettings> | null | undefined;
+  if (!a || typeof a !== 'object' || !Array.isArray(a.modules)) return undefined;
+  const modules = [...new Set(a.modules.filter((m): m is string => typeof m === 'string' && /^[a-z]+$/.test(m)))];
+  if (!modules.length) return undefined;
+  return { modules, timeoutMin: isTimeout(a.timeoutMin) ? a.timeoutMin : 5 };
 }
 
 const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 export function normalizeAppLock(raw: unknown): AppLockSettings | undefined {
   const a = raw as Partial<AppLockSettings> | null | undefined;
   if (!a || typeof a !== 'object') return undefined;
-  return { mode: a.mode === 'sensitive' ? 'sensitive' : 'app', timeoutMin: a.timeoutMin === 1 || a.timeoutMin === 15 ? a.timeoutMin : 5 };
+  return { mode: a.mode === 'sensitive' ? 'sensitive' : 'app', timeoutMin: isTimeout(a.timeoutMin) ? a.timeoutMin : 5 };
 }
 
 export const DEFAULT_META: VaultMeta = { v: 1, level: 'standard', dataMode: 'encrypted', done: false };
@@ -51,12 +68,14 @@ export function normalizeMeta(raw: unknown): VaultMeta {
   const m = (raw ?? {}) as Partial<VaultMeta>;
   const level: SecurityLevel = m.level === 'basic' || m.level === 'enhanced' || m.level === 'highest' ? m.level : 'standard';
   const appLock = normalizeAppLock(m.appLock);
+  const moduleLock = normalizeModuleLock(m.moduleLock);
   return {
     v: 1, level, dataMode: m.dataMode === 'plain' ? 'plain' : 'encrypted', done: m.done === true,
     ...(m.rememberByok ? { rememberByok: true } : {}),
     ...(m.pendingLevel && LEVELS.includes(m.pendingLevel) ? { pendingLevel: m.pendingLevel } : {}),
     ...(m.hasDek ? { hasDek: true } : {}),
     ...(appLock ? { appLock } : {}),
+    ...(moduleLock ? { moduleLock } : {}),
   };
 }
 

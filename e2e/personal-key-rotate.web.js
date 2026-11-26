@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
 const fs = require('fs');
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const RELAY_DATA = process.env.RELAY_DATA;
 const SHOTS = process.argv[2] ?? '.';
@@ -45,6 +46,7 @@ const { secretOf, profileOf } = require('./lib/local');
 
   // A 爸爸手機：建立家庭、記一筆個人帳、設定中繼
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -71,11 +73,13 @@ const { secretOf, profileOf } = require('./lib/local');
 
   // B 爸爸平板：加入成為我的另一台裝置；C 媽媽：一般邀請
   await B.goto('http://localhost:8081/');
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(deviceCode);
   await B.getByTestId('join-submit').click();
   await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
   await C.goto('http://localhost:8081/');
+  await acceptConsent(C);
   await C.getByTestId('go-join').click();
   await C.getByTestId('join-code').fill(familyCode);
   await C.getByTestId('join-name').fill('媽媽');

@@ -10,7 +10,7 @@
 - design/components/*/README.md 與 preview.html：15 個元件的規格與外觀參考
 - design/brand.md：品牌與介面語氣
 - poc/gemini-nano：本機 Gemini PoC；正式版在 app/modules/expo-local-ai（原生模組，雲端環境無法建置 Android）
-- AI 助手：本機 Gemini Nano → 使用者自選的線上模型（自備金鑰，只存在裝置 `ai.online`）→ 內建規則（@home/shared ai/intent）；送出線上前的範圍見 docs/data-model.md §8
+- AI 助手：本機 Gemini Nano → 使用者自選的線上模型（自備金鑰，只存在裝置加密區 `ai.online`，可選擇分享給家人）→ 內建規則（@home/shared ai/intent）；送出線上前的範圍見 docs/data-model.md §8
 
 ## 規則
 - 介面文字一律台灣繁體中文；按鈕用動詞，提示列用完成式並提供「復原」
@@ -23,6 +23,7 @@
 - AI 產生的資料必須經使用者確認才寫入
 - 親友圈（#95）：對方家庭的資料只存本機圈快取（`circle.cache`），不寫入自家變更紀錄；圈金鑰與唯讀權杖只存在加密區 `circles`；只發布使用者標記的物品（不含位置、價格、家計簿）
 - 家庭金鑰與同步設定只存在裝置（`household.<id>`），不可寫進變更紀錄或傳給中繼明文
+- 金鑰只存在裝置加密區（app/src/data/secrets.ts）；使用者可選擇以逐裝置端對端加密分享自備金鑰給家人（#93，`keyShare`／`keyShareGrant` 只含密文）；家庭金鑰、個人帳金鑰、同步權杖不可分享
 
 ## 指令
 - app：`npx expo start`、`npm test`

@@ -51,6 +51,8 @@ export interface WidgetData {
   carriers: WidgetCarrier[];
   /** 車輛模組啟用且有車：今日摘要的快速動作換上「記里程」 */
   hasVehicle?: boolean;
+  /** #94：倉管模組上鎖（今日摘要、採購清單、賣場模式顯示「已上鎖・點開解鎖」，不帶任何數字或名稱） */
+  locked?: boolean;
 }
 
 export const EMPTY_WIDGET_DATA: WidgetData = { ready: false, summary: { expiring: 0, restock: 0, toBuy: 0, maintenance: 0 }, shopping: [], checkedCount: 0, carriers: [] };
@@ -88,10 +90,16 @@ export function widgetCarriers(s: SyncState, meId: string | null): WidgetCarrier
   return [...mine, ...others].map((m) => ({ memberId: m.id, name: m.displayName, code: m.eInvoiceCarrier! }));
 }
 
-export function widgetData(s: SyncState, opts: { meId: string | null; today: string }): WidgetData {
+export const LOCKED_WIDGET_TEXT = '已上鎖・點開解鎖';
+
+/** 小工具顯示的是倉管資料：倉管上鎖就整個遮蔽（與解鎖與否無關，桌面不是 App 內） */
+export const WIDGET_MODULE = 'inventory';
+
+export function widgetData(s: SyncState, opts: { meId: string | null; today: string; lockedModules?: readonly string[] }): WidgetData {
   const hasHousehold = liveRows(s, 'household').length > 0;
   const me = getRow(s, 'member', opts.meId);
   if (!hasHousehold || !me) return EMPTY_WIDGET_DATA;
+  if (opts.lockedModules?.includes(WIDGET_MODULE)) return { ...EMPTY_WIDGET_DATA, ready: true, locked: true, carriers: widgetCarriers(s, opts.meId) };
   const shopping = widgetShopping(s, opts.today);
   return {
     ready: true,
@@ -125,6 +133,7 @@ export const APP_SCHEME = 'lairen';
 export const WIDGET_LINKS = {
   due: '/due?filter=expiry',
   restock: '/home',
+  unlock: '/home',
   shopping: '/shopping',
   maintenance: '/due?filter=maintenance',
   scan: '/scan',

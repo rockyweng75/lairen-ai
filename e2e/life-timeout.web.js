@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081，建議 expo export 的 dist）啟動後執行 node e2e/life-timeout.web.js [截圖資料夾]
 // issue #87：
 // 1. 首次設定流程期間沒有任何外部請求（生活資訊、辦公日曆都等首頁畫好之後）
@@ -43,6 +44,7 @@ function cpc() {
 
   // ── 1. 首次設定：完整流程中沒有任何外部請求 ──
   await A.goto(`${APP}/`);
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

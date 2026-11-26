@@ -17,3 +17,4 @@ export * from './entitlement';
 export * from './openMeteo';
 export * from './layout';
 export * from './schedule';
+export * from './gps';
