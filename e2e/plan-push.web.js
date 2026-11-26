@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/plan-push.web.js <截圖資料夾>
 // issue #44：預約最近週六、當天 10:00 提醒 → 用假時鐘跳到週六 09:59（沒有）、10:00（出現「今天 10:00 採購・1 項」）→ 點完成
 const SHOTS = process.argv[2] ?? '.';
@@ -17,6 +18,7 @@ const SHOTS = process.argv[2] ?? '.';
   const at = (hhmm) => new Date(`${sat}T${hhmm}:00+08:00`);
   const pastAlready = Date.now() >= at('10:00').getTime();
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

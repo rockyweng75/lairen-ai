@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/life-more.web.js <截圖資料夾>
 // issue #49：攔截模擬各 API → 今天頁出現中獎卡 → 點開到採購紀錄的中獎發票 → 已領獎記收入；
 // 回收警示 → 標記丟棄；停班課公告 → 橫幅 → 縣市列表 → 防災物品加採購清單、當天預約改期
@@ -48,6 +49,7 @@ const recall = JSON.stringify([{ 標題名稱: '回收部分「潔淨牌」洗�
   await route('https://vipmbr.cpc.com.tw/**', 'oil', fx('cpc-sixtypeoillistprice.json'));
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('媽媽');

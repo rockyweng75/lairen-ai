@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { acceptConsent } = require('./lib/consent');
 const IMG = path.join(__dirname, 'card.png');
 const hex = (n) => n.toString(16).toUpperCase().padStart(8, '0');
 const LEFT = (() => {
@@ -39,6 +40,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
   // ── 建立家庭（開啟車輛管理）──
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

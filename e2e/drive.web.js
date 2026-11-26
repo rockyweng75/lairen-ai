@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 const SHOTS = process.argv[2] ?? '.';
 const PORT = process.env.PORT ?? '8082';
 const BASE = `http://localhost:${PORT}`;
@@ -64,6 +65,7 @@ const seed = () => {
   for (const [nm, p] of [['A', A], ['B', B]]) p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', nm, String(e).slice(0, 300)); });
 
   await A.goto(`${BASE}/`);
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -96,6 +98,7 @@ const seed = () => {
 
   // B 加入（已登入 Google）
   await B.goto(`${BASE}/`);
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByText('加入「甜蜜的家」').waitFor();
