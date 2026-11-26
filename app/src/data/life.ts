@@ -28,6 +28,15 @@ export const lifeStore: LifeStore = {
 let moduleOn = false;
 /** 生活資訊模組是否啟用（由畫面與排程依家庭設定更新） */
 export const setLifeEnabled = (on: boolean) => { moduleOn = on; };
+export const isLifeEnabled = () => moduleOn;
+
+/**
+ * #87：App 啟動與首次設定期間不發任何生活資訊請求（含不受模組開關影響的辦公日曆）。
+ * 首頁畫好且互動結束後由 _layout 的 Gate 呼叫 setLifeNetworkReady(true)（見 lifeRefresh.ts markLifeReady）。
+ */
+let networkReady = false;
+export const setLifeNetworkReady = (v: boolean) => { networkReady = v; };
+export const isLifeNetworkReady = () => networkReady;
 
 const isOnline = () => {
   if (Platform.OS !== 'web') return true; // 手機版沒有連線狀態套件：失敗時由 lifeFetcher 退避
@@ -50,7 +59,7 @@ const onResponse = ({ url, bytes }: { url: string; bytes: number }) => {
 };
 
 /** 辦公日曆（國定假日、補班）給家庭計劃月曆用：不論生活資訊模組是否開啟都會抓（一年最多 2 次，#83） */
-export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, alwaysOn: ['calendar'], onResponse });
+export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, alwaysOn: ['calendar'], onResponse, ready: () => networkReady });
 
 // ── 變動通知（畫面與推播排程只讀快取，資料更新後重算） ──
 const listeners = new Set<() => void>();
@@ -78,6 +87,7 @@ export async function saveLifeKeys(k: LifeKeys) {
 export function lifeErrorText(error: string | undefined, platform: string = Platform.OS): string {
   if (!error) return '';
   if (error === 'network') return platform === 'web' ? '網頁版無法連線，請用手機 App' : '連不上資料來源，稍後再試';
+  if (error === 'timeout') return '資料來源回應太慢，稍後自動再試';
   if (error === 'unauthorized') return '金鑰無效、已過期，或解鎖已失效';
   if (error === 'needKey') return '需要金鑰，或改用訂閱線上平台（設定 → 資料來源）';
   if (error === 'locked') return '尚未訂閱（設定 → 資料來源）';

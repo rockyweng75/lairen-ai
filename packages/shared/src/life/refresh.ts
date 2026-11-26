@@ -61,27 +61,68 @@ export interface RefreshAccess {
   air?: MeteoAccessArg;
 }
 
-export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', access: RefreshAccess = {}) {
+/** #87：refreshLife 的每個工作（對應今天頁的卡片） */
+export type LifeJobKind = 'weather' | 'air' | 'rail' | 'oil' | 'cwa' | 'invoice' | 'calendar' | 'suspension';
+export interface LifeJob { id: string; kind: LifeJobKind }
+export interface LifeJobDone extends LifeJob {
+  /** 沒有丟例外且結果不是 error */
+  ok: boolean;
+  status?: LifeResult<unknown>['status'];
+  error?: string;
+}
+export interface RefreshHooks {
+  /** 開始前列出這次所有工作（畫面先標「更新中」） */
+  onStart?: (jobs: LifeJob[]) => void;
+  /** 每個工作一完成就通知（不等其他來源） */
+  onResult?: (done: LifeJobDone) => void;
+}
+
+/** 各來源回傳的形狀不一：LifeResult、{ result }、或 void */
+function summarize(job: LifeJob, value: unknown): LifeJobDone {
+  const v = value as { status?: LifeResult<unknown>['status']; error?: string; result?: LifeResult<unknown> | null } | undefined;
+  const r = v && 'status' in v ? v : v?.result ?? null;
+  if (!r) return { ...job, ok: true };
+  return { ...job, ok: r.status !== 'error', status: r.status, ...(r.error ? { error: r.error } : {}) };
+}
+
+/**
+ * 各來源各自進行（每個完成就 onResult），全部結束後回傳摘要；單一來源卡住或丟例外不影響其他來源。
+ * 逾時由 lifeFetcher 處理（預設 10 秒），所以最久也只等到最慢來源的逾時。
+ */
+export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', access: RefreshAccess = {}, hooks: RefreshHooks = {}): Promise<LifeJobDone[]> {
   const rail = 'rail' in access ? access.rail : keys.tdx;
   const today = taipeiDate(nowMs);
   const seen = new Set<string>();
-  const jobs: Array<Promise<unknown>> = [];
+  const jobs: Array<[LifeJob, () => Promise<unknown> | null]> = [];
   for (const loc of s.locations) {
     if (seen.has(loc.district)) continue;
     seen.add(loc.district);
-    const p = fetchWeather(f, loc, mode, access.weather);
-    if (p) jobs.push(p);
+    jobs.push([{ id: `weather:${loc.district}`, kind: 'weather' }, () => fetchWeather(f, loc, mode, access.weather)]);
     // #49 空品與天氣同一次排程
-    const a = fetchAirQuality(f, loc.district, mode, access.air);
-    if (a) jobs.push(a);
+    jobs.push([{ id: `air:${loc.district}`, kind: 'air' }, () => fetchAirQuality(f, loc.district, mode, access.air)]);
   }
-  for (const r of s.rails) jobs.push(fetchRail(f, r.kind, r.from, r.to, today, mode, rail, nowMs));
-  jobs.push(refreshOil(f, nowMs));
-  if (keys.cwa) jobs.push(fetchCwaAlerts(f, keys.cwa, mode));
+  for (const r of s.rails) jobs.push([{ id: `rail:${r.id}`, kind: 'rail' }, () => fetchRail(f, r.kind, r.from, r.to, today, mode, rail, nowMs)]);
+  jobs.push([{ id: 'oil', kind: 'oil' }, () => refreshOil(f, nowMs)]);
+  if (keys.cwa) { const k = keys.cwa; jobs.push([{ id: 'cwa', kind: 'cwa' }, () => fetchCwaAlerts(f, k, mode)]); }
   // #49 發票中獎號碼（開獎時程）、辦公日曆（一年一次）、停班停課（有公告 30 分鐘／沒公告 6 小時，只在開 App 時）
   // 食品回收暫停：食藥署資料集 62 的 json 匯出實際是 12 MB 以上的 ZIP（2026-11-20 實測），無法解析且太耗流量
-  jobs.push(refreshDraws(f, nowMs), refreshCalendar(f, nowMs), fetchSuspension(f, mode));
-  await Promise.all(jobs);
+  jobs.push(
+    [{ id: 'invoice', kind: 'invoice' }, () => refreshDraws(f, nowMs)],
+    [{ id: 'calendar', kind: 'calendar' }, () => refreshCalendar(f, nowMs)],
+    [{ id: 'suspension', kind: 'suspension' }, () => fetchSuspension(f, mode)],
+  );
+  hooks.onStart?.(jobs.map(([j]) => j));
+  const notify = (done: LifeJobDone) => { try { hooks.onResult?.(done); } catch { /* 畫面通知失敗不影響更新 */ } };
+  return Promise.all(jobs.map(async ([job, start]) => {
+    let done: LifeJobDone;
+    try {
+      done = summarize(job, await start());
+    } catch {
+      done = { ...job, ok: false, status: 'error', error: 'exception' };
+    }
+    notify(done);
+    return done;
+  }));
 }
 
 /** 車班頁開著且前景時，每 30 秒呼叫一次；沒有金鑰也沒有訂閱時不查 */

@@ -165,7 +165,7 @@ export async function refreshDraws(f: LifeFetcher, nowMs: number): Promise<{ fet
   const log = (await f.cached<DrawFetchLog>(DRAW_LOG))?.data ?? { attempts: [], got: [] };
   if (!drawFetchDue(nowMs, log)) return { fetched: false, result: null };
   const r = await f.request({ key: 'invoice.rss', source: 'invoice', url: LIFE_SOURCES.invoice.endpoint, ttl: LIFE_TTL.invoice, force: true, parse: parseInvoiceRss });
-  if (r.status === 'disabled' || r.status === 'offline' || r.status === 'budget' || r.status === 'paused') return { fetched: false, result: r };
+  if (r.status === 'disabled' || r.status === 'offline' || r.status === 'budget' || r.status === 'paused' || r.status === 'deferred') return { fetched: false, result: r };
   const got = r.status === 'fresh' && r.data ? r.data.map((d) => d.period) : [];
   await f.writeCache(DRAW_LOG, { attempts: [...log.attempts.filter((a) => a >= nowMs - 70 * 86400_000), nowMs], got: [...new Set([...log.got, ...got])].slice(-6) });
   if (r.status === 'fresh' && r.data) {

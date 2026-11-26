@@ -18,8 +18,37 @@ import { lifeErrorText, lifeEvents, localInvoices, recallItems, stockList } from
 import { RecallSheet } from '../../../features/RecallSheet';
 import type { RecallHit } from '@home/shared';
 import { isModuleOn } from '../../../data/modules';
+import { kindState, type LifeJobProgress } from '../../../data/lifeRefresh';
 import { useSession } from '../../../data/session';
 import { useTheme } from '../../../theme';
+
+/**
+ * #87：還沒有資料時，這張卡片的狀態：更新中顯示骨架；失敗顯示「暫時連不上・重試」（只影響這張卡片）。
+ */
+function CardStatus({ id, title, job, onRetry }: { id: string; title: string; job: LifeJobProgress | null; onRetry: () => void }) {
+  const t = useTheme();
+  if (job?.state === 'error') {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`${title}暫時連不上，重試`} onPress={onRetry} testID={`life-retry-${id}`}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{title}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>{lifeErrorText(job.error)}</Text>
+          </View>
+          <Text style={[t.type.label, { color: t.accent }]}>暫時連不上・重試</Text>
+        </Card>
+      </Pressable>
+    );
+  }
+  return (
+    <Card testID={`life-loading-${id}`} style={{ gap: t.space[2] }}>
+      <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{title}</Text>
+      <View style={{ height: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surfaceSubtle, width: '70%' }} />
+      <View style={{ height: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surfaceSubtle, width: '45%' }} />
+      <Text style={[t.type.caption, { color: t.c.muted }]}>更新中…</Text>
+    </Card>
+  );
+}
 
 const TIP_ICON: Record<LifeTip['kind'], IconName> = { rain: 'umbrella', quilt: 'quilt', humid: 'humidity', storm: 'alert', cold: 'temp', hot: 'temp', oilUp: 'fuel', air: 'wind', mask: 'alert', holiday: 'calendar' };
 
@@ -55,6 +84,12 @@ export default function LifeToday() {
   const lottery = useMemo(() => (draw ? checkPeriod(draw, localInvoices(sync, me?.id ?? null)) : null), [draw, sync, me]);
   const recalls = useMemo(() => (life.recalls?.data && isModuleOn(sync, 'inventory') ? matchRecalls(life.recalls.data, recallItems(sync), life.recallIgnored) : []), [life.recalls, sync, life.recallIgnored]);
   const err = w?.status === 'error' ? lifeErrorText(w.error) : w?.status === 'offline' ? '離線中，顯示上次結果' : null;
+  // #87：各來源的更新進度（沒有資料時顯示骨架或重試）
+  const weatherJob = home ? kindState(life.jobs, 'weather', `weather:${home.district}`) : null;
+  const oilJob = kindState(life.jobs, 'oil');
+  const invoiceJob = kindState(life.jobs, 'invoice');
+  const retry = () => void life.refresh('manual');
+  const pendingOrFailed = (job: LifeJobProgress | null) => job?.state === 'loading' || job?.state === 'error';
 
   const s = life.settings;
   const render: Record<LifeCardId, () => ReactNode> = {
@@ -90,8 +125,8 @@ export default function LifeToday() {
               ))}
             </View> : null}
           </View>
-        ) : (
-          <Card testID="life-weather-empty"><Text style={[t.type.body, { color: t.c.muted }]}>{life.busy ? '正在取得天氣…' : '還沒有天氣資料。下拉可更新；到「設定」選天氣地點。'}</Text></Card>
+        ) : pendingOrFailed(weatherJob) ? <CardStatus id="weather" title="天氣" job={weatherJob} onRetry={retry} /> : (
+          <Card testID="life-weather-empty"><Text style={[t.type.body, { color: t.c.muted }]}>還沒有天氣資料。下拉可更新；到「設定」選天氣地點。</Text></Card>
         )),
     hourly: () => null,
     air: () => null,
@@ -115,10 +150,16 @@ export default function LifeToday() {
             {s.rails.map((r) => {
               const res = life.rails[r.id];
               const next = res?.data ? nextDepartures(res.data, taipeiTime(now), 1)[0] : undefined;
+              const job = kindState(life.jobs, 'rail', `rail:${r.id}`);
+              const status = !res?.data && job?.state === 'loading' ? '更新中…' : !res?.data && job?.state === 'error' ? '暫時連不上・重試' : null;
               return (
                 <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 6 }}>
                   <Text style={[t.type.body, { color: t.c.ink2, flex: 1 }]} numberOfLines={1}>{r.kind === 'TRA' ? '台鐵' : '高鐵'} {stationName(r.kind, r.from)} → {stationName(r.kind, r.to)}</Text>
-                  <Text style={[next ? t.type.bodyStrong : t.type.caption, { color: next ? t.c.ink : t.c.muted }]}>{next ? `${next.dep} ${next.type}` : res?.error ? lifeErrorText(res.error) : res?.data ? '今天沒車了' : '還沒有時刻表'}</Text>
+                  {status === '暫時連不上・重試' && !res?.error?.match(/needKey|locked|subscriptionUnavailable|unauthorized/) ? (
+                    <Pressable accessibilityRole="button" onPress={retry} testID={`life-retry-rail-${r.id}`}><Text style={[t.type.label, { color: t.accent }]}>{status}</Text></Pressable>
+                  ) : (
+                    <Text style={[next ? t.type.bodyStrong : t.type.caption, { color: next ? t.c.ink : t.c.muted }]}>{next ? `${next.dep} ${next.type}` : status === '更新中…' ? status : res?.error ? lifeErrorText(res.error) : res?.data ? '今天沒車了' : '還沒有時刻表'}</Text>
+                  )}
                 </View>
               );
             })}
@@ -134,7 +175,7 @@ export default function LifeToday() {
             </View>
             <Text style={[t.type.label, { color: t.accent }]}>{lottery.wins.length ? '看中獎 ›' : '對獎 ›'}</Text>
           </Pressable>
-        ) : null),
+        ) : !draw && pendingOrFailed(invoiceJob) ? <CardStatus id="invoice" title="發票對獎" job={invoiceJob} onRetry={retry} /> : null),
     recall: () => (recalls.map((h) => (
           <Pressable key={`${h.notice.id}:${h.itemId}`} accessibilityRole="button" onPress={() => setRecall(h)} testID={`life-recall-${h.itemName}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint }}>
@@ -146,7 +187,7 @@ export default function LifeToday() {
             <Text style={[t.type.label, { color: t.c.warning }]}>查看</Text>
           </Pressable>
         ))),
-    oil: () => (<Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
+    oil: () => (!oil && !life.oil.length && pendingOrFailed(oilJob) ? <CardStatus id="oil" title="本週油價" job={oilJob} onRetry={retry} /> : <Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
           <Card style={{ gap: t.space[2] }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{oil?.upcoming ? '下週油價' : '本週油價'}</Text>
