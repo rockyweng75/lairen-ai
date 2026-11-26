@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/vehicle.web.js <截圖資料夾>
 // issue #38：新增車 → 保單 → 續保；補登保養勾兩個項目；快速里程只打後三碼；兩位成員預約重疊被提示（預約只選時間）
 const SHOTS = process.argv[2] ?? '.';
@@ -16,6 +17,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
 
   // ── 建立家庭（開啟車輛管理）──
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -103,6 +105,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await B.goto('http://localhost:8081/');
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByTestId('join-name').fill('媽媽');

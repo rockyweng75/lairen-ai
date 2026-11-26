@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/rotate.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -9,6 +10,7 @@ const SHOTS = process.argv[2] ?? '.';
   for (const [n, p] of [['A', A], ['B', B], ['C', C]]) p.on('pageerror', (e) => { errs.push(String(e)); console.log('PAGEERROR', n, String(e).slice(0, 200)); });
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -31,6 +33,7 @@ const SHOTS = process.argv[2] ?? '.';
 
   async function join(p, name) {
     await p.goto('http://localhost:8081/');
+    await acceptConsent(p);
     await p.getByTestId('go-join').click();
     await p.getByTestId('join-code').fill(code);
     await p.getByTestId('join-name').fill(name);

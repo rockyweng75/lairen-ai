@@ -6,6 +6,7 @@ const path = require('path');
 const { readLocal } = require('./lib/local');
 
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { acceptConsent } = require('./lib/consent');
 const TARGET = { use: 1, entry: 3, shopping: 1, expiry: 4 };
 
 (async () => {
@@ -36,6 +37,7 @@ const TARGET = { use: 1, entry: 3, shopping: 1, expiry: 4 };
 
   // 建立家庭；填數量：衛生紙 4、白米 2、雞蛋 6、鮮奶 2（食品追蹤效期 → 3 件效期待補）
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

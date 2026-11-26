@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：API(3000) 與網頁版(8081) 啟動後執行 node e2e/m1.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 const API = 'http://localhost:3000';
@@ -21,6 +22,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await A.getByTestId('register-email').fill(`dad${stamp}@example.com`);
   await A.getByTestId('register-password').fill('password123');
   await A.getByTestId('register-submit').click();
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('name-next').click();
@@ -161,6 +163,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await B.getByTestId('register-email').fill(`mom${stamp}@example.com`);
   await B.getByTestId('register-password').fill('password123');
   await B.getByTestId('register-submit').click();
+  await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(inv.code);
   await B.getByTestId('join-check').click();

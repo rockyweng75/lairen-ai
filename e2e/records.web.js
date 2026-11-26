@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/records.web.js <截圖資料夾>；紀錄畫面的月份＋日期分組與期間篩選（issue #36）
 const SHOTS = process.argv[2] ?? '.';
 const hex = (n) => n.toString(16).toUpperCase().padStart(8, '0');
@@ -19,6 +20,7 @@ const left = (number, iso, items) => {
   const months = async () => A.locator('[data-testid^="purchase-month-"] > div:first-child').evaluateAll((els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('媽媽');

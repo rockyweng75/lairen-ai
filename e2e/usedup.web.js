@@ -1,9 +1,11 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 (async () => {
   const b = await chromium.launch();
   const A = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
   const errs = []; A.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

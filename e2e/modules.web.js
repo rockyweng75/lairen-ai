@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 // 用法：網頁版（8081）啟動後執行 node e2e/modules.web.js <截圖資料夾>
 // issue #37：統一模組選單、家庭與設定、停用居家倉管、預約採購 → 家庭計劃待辦 → 完成採購後打勾
 const SHOTS = process.argv[2] ?? '.';
@@ -11,6 +12,7 @@ const SHOTS = process.argv[2] ?? '.';
   const shot = (n) => A.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
 
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');

@@ -57,9 +57,13 @@
     "gen:tokens": "node scripts/gen-tokens.js",
     "export:web": "expo export --platform web",
     "gen:widget-previews": "WIDGET_TREES=/tmp/widget-trees.json jest __tests__/widgetRender.test.tsx -t 預覽圖 && WIDGET_TREES=/tmp/widget-trees.json node scripts/widget-previews.js",
-    "gen:brand": "node scripts/brand-assets.js"
+    "gen:brand": "node scripts/brand-assets.js",
+    "gen:legal": "node scripts/gen-legal.js",
+    "gen:licenses": "node scripts/gen-licenses.js --report",
+    "postinstall": "node scripts/gen-licenses.js"
   },
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {

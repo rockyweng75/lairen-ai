@@ -1,4 +1,4 @@
-# 居家倉管
+# 來人 AI（原「居家倉管」）
 
 一家人共用的居家管理 App：居家倉管、家計簿、家庭計劃、車輛管理，結合 AI 助手對話與傳統表單。
 
@@ -20,3 +20,8 @@ npm test                # shared ＋ relay ＋ app 測試
 npm run dev -w relay    # 家裡自架同步中繼（http://localhost:8787）
 ```
 進度與未完成項目見 `docs/progress.md`。
+
+## 授權
+- 程式碼依 **PolyForm Noncommercial License 1.0.0**（非商業授權）提供：可檢視、個人或非營利使用與修改，**禁止商業使用**。全文見 [`LICENSE`](LICENSE)（以英文版為準），中文說明見 [`LICENSE.zh-TW.md`](LICENSE.zh-TW.md)，著作權聲明見 [`NOTICE`](NOTICE)。
+- 相依套件授權盤點：[`docs/legal/dependency-licenses.md`](docs/legal/dependency-licenses.md)（`npm run gen:licenses -w app` 產生）。
+- App 內文件（服務條款、隱私權政策）：`app/assets/legal/*.md`，公開網址版本 `docs/legal/terms.md`、`docs/legal/privacy.md`（`npm run gen:legal -w app` 產生）。

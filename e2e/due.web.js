@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const DIST = path.join(__dirname, '../app/dist');
 const SHOTS = process.env.SHOTS || require('os').tmpdir();
+const { acceptConsent } = require('./lib/consent');
 fs.mkdirSync(SHOTS, { recursive: true });
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
 const server = http.createServer((req, res) => {
@@ -31,6 +32,7 @@ async function swipe(A, testID) {
   const A = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })).newPage();
   const errs = []; A.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   await A.goto('http://localhost:8081/');
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
