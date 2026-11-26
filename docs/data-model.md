@@ -522,3 +522,18 @@
 - Android 備份排除加密區（expo-secure-store 設定 `configureAndroidBackup`）
 - 網頁版沒有加密儲存區，仍存在瀏覽器 localStorage
 - 未加密：TDX 存取權杖快取（有效一天，可重新換）、一般快取資料
+- 診斷日誌 `diag.log` 與代號對照表 `diag.aliases`（#86）放加密區：不是機密，但不論安全等級一律加密
+
+## 回報問題與診斷日誌（#86）
+
+詳見 docs/feedback.md、docs/security.md §9。全部只存在裝置：不寫變更紀錄、不同步、不自動上傳。
+
+- **DiagEntry**（加密區 `diag.log`）：`at`（ISO 到秒）、`level`（error／warn／info）、`cat`（error／nav／sync／fetch／app）、`msg`（≤500 字，已模糊化）；最近 300 筆且 2 天內
+- **代號對照表**（加密區 `diag.aliases`）：`{ v:1, salt, map: { 加鹽雜湊: 代號 }, next: { 種類: 最後編號 } }`；不存名稱本身。種類：家庭、成員、物品、待買、明細、位置、帳目、商店、車輛、計劃、地點、名稱
+- 名稱來源（`@home/shared` `collectNames`）：各資料表的 name、displayName、title、description、note、freeText、store、plate、label 等文字欄位（含已刪除的資料）＋自己解得開的個人帳說明＋生活資訊地點；金鑰與系統表不收；2 字以上
+- 模糊化（`obfuscate`）：網址只留主機 → `redact()` → 名稱換代號 → UUID 前 4 碼 → IP（私有網段＝家用網路）／座標 → 檔案路徑去使用者目錄。寫入時一次、組裝回報時再一次
+- 回報（`reportSections`／`renderReport`）：描述（必填）、重現步驟、環境（App 版本、系統、機型、目前畫面路徑）、日誌依類別；每段可刪；20 KB 上限從最舊的日誌截掉
+- 裝置設定（一般快取，不同步）：`feedback.reportId`（隨機，只用在回報）、`feedback.sent`（送出時間，24 小時最多 5 次）、`feedback.mine`（issue 編號、時間、標題，最多 50 筆）
+- 送出管道：分享／複製（不需要設定）；Apps Script → GitHub issue（`extra.feedbackUrl`／`EXPO_PUBLIC_FEEDBACK_URL`，只接受 https，沒設定就隱藏）。payload `{ v:1, client: SHA-256(回報 id), title, body, appVersion, key?, screenshot?: { mime, data(base64 ≤1 MB) } }`
+- 狀態 JSON（`extra.feedbackStatusUrl`，選用）：`{ issues: { "<編號>": { state: open|fixed|closed, version? } } }`
+

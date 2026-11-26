@@ -36,6 +36,8 @@ jobs:
         run: npm test -w relay
       - name: app 測試
         run: npm test -w app
+      - name: 回報問題 Apps Script 測試
+        run: npm run test:feedback
       - name: app 型別檢查
         run: npx tsc --noEmit
         working-directory: app

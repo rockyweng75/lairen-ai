@@ -1,9 +1,10 @@
 import {
-  addDays, afterQuiet, cachedDraws, checkPeriod, claimReminderDue, claimWindow, createLifeFetcher, periodLabel, suspensionHash, suspensionPush,
+  addDays, afterQuiet, fetchDiagMessage, cachedDraws, checkPeriod, claimReminderDue, claimWindow, createLifeFetcher, periodLabel, suspensionHash, suspensionPush,
   type LocalInvoice, type RecallItem, type Suspension, planLifePushes, weatherKey, weatherPushes, type Forecast, type NotifySettings, type PlannedPush, DEFAULT_LIFE_SETTINGS, todayTaipei, platformOfUrl,
   type LifeEvent, type LifeFetch, type LifeKeys, type LifeSettings, type LifeStore, type StockLike,
 } from '@home/shared';
 import { Platform } from 'react-native';
+import { diag } from './diagLog';
 import { recordSubscriptionUsage, subscriptionUrl } from './entitlement';
 import { itemViews } from './inventory';
 import { persist } from './persist';
@@ -50,7 +51,23 @@ const onResponse = ({ url, bytes }: { url: string; bytes: number }) => {
 };
 
 /** 辦公日曆（國定假日、補班）給家庭計劃月曆用：不論生活資訊模組是否開啟都會抓（一年最多 2 次，#83） */
-export const lifeFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, alwaysOn: ['calendar'], onResponse });
+const baseFetcher = createLifeFetcher({ fetch: realFetch, store: lifeStore, isOnline, enabled: () => moduleOn, alwaysOn: ['calendar'], onResponse });
+
+/**
+ * #86 診斷日誌：每次請求記來源、狀態（fresh／cached／error http-503…）與耗時，不記網址與回應內容。
+ * 只讀快取（cacheOnly）與模組停用不記（畫面每次重繪都會讀，太吵）。在 App 端包裝，不改 @home/shared 的 lifeFetcher。
+ */
+export const lifeFetcher: typeof baseFetcher = {
+  ...baseFetcher,
+  async request(req) {
+    const t0 = Date.now();
+    const r = await baseFetcher.request(req);
+    if (req.mode !== 'cacheOnly' && r.status !== 'disabled') {
+      diag('fetch', r.status === 'error' ? 'warn' : 'info', fetchDiagMessage({ source: req.source, status: r.status, error: r.error, ms: Date.now() - t0 }));
+    }
+    return r;
+  },
+};
 
 // ── 變動通知（畫面與推播排程只讀快取，資料更新後重算） ──
 const listeners = new Set<() => void>();

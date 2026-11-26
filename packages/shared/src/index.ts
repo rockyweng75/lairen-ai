@@ -31,3 +31,4 @@ export * from './life';
 export * from './brand';
 export * from './security';
 export * from './planCalendar';
+export * from './feedback';

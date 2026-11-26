@@ -1,12 +1,14 @@
 // 不外洩測試（#58；#56 加上 localStorage 檢查）：模擬一輪完整使用後，掃描變更紀錄、中繼資料夾、錯誤訊息，
 // 確認沒有家庭金鑰、同步權杖、裝置私鑰、個人帳金鑰、配對碼、使用者自備金鑰的明文。
 // 流程：A 建立家庭 → 記家用帳與個人帳 → 設定自備金鑰（線上模型）→ 設定中繼 → B 用邀請碼加入 → 互相同步
+// #86：最後 A 產生回報問題內容，掃描預覽全文與加密區的 diag.log（機密、名稱、金額）
 // 執行：先 `cd app && EXPO_OFFLINE=1 npx expo export --platform web`，啟動中繼
 //   PORT=8787 DATA_DIR=/tmp/relay-noleak RELAY_SECRET=test-secret npm run dev -w relay
 // 再 `RELAY_DATA=/tmp/relay-noleak node e2e/no-leak.web.js`（會自己在 8081 提供 app/dist）
 // 截圖（失敗時）寫到 E2E_SHOTS 指定的資料夾，預設系統暫存資料夾；不要提交進 repo
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
+const { readLocal } = require('./lib/local');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -168,6 +170,31 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
     for (const [n, ls] of [['A', lsA], ['B', lsB]]) for (const [k, v] of Object.entries(ls)) if (SECRET_FIELDS.test(v)) plain.push(`${n}:${k}`);
     console.log('（未檢查 localStorage；目前含明文金鑰欄位的鍵：', plain.join(', ') || '無', '）');
   }
+
+  // 5. 回報問題（#86）：A 觸發含機密與名稱的錯誤後產生回報，預覽全文與加密區的 diag.log 都不可有機密、名稱、金額
+  //    （用視窗錯誤事件，不經 console，避免和上面的主控台檢查混在一起）
+  const NAMES = ['甜蜜的家', '爸爸', '媽媽', '全聯', '咖啡', 'NT$ 320', '150 元'];
+  await A.goto('http://localhost:8081/household');
+  await A.getByTestId('feedback-open').waitFor();
+  await A.evaluate((vals) => {
+    window.dispatchEvent(new ErrorEvent('error', { error: new Error(`讀不到 全聯 與 咖啡（爸爸、媽媽、甜蜜的家）NT$ 320 150 元 ${vals.join(' ')}`), message: 'x' }));
+  }, secrets.map((x) => x.value));
+  await A.getByTestId('feedback-open').click();
+  await A.getByTestId('feedback-description').fill('爸爸 記了 全聯 NT$ 320 後同步失敗');
+  await A.getByTestId('feedback-preview').click();
+  await A.getByTestId('feedback-section-log-error').waitFor();
+  await A.getByTestId('feedback-full-toggle').click();
+  const report = await A.getByTestId('feedback-full-text').textContent();
+  problems.push(...scan('回報內容', report, secrets));
+  for (const n of NAMES) if (report.includes(n)) problems.push(`回報內容含有「${n}」`);
+  if (!report.includes('成員#')) problems.push('回報內容沒有換成代號（成員#）');
+  await A.waitForTimeout(2500);
+  const local = await readLocal(A);
+  const diagPlain = local.secrets['diag.log'] ?? '';
+  if (!diagPlain) problems.push('讀不到加密區的 diag.log');
+  problems.push(...scan('diag.log', diagPlain, secrets));
+  for (const n of NAMES) if (diagPlain.includes(n)) problems.push(`diag.log 含有「${n}」`);
+  console.log('回報內容長度：', report.length, '字');
 
   console.log(problems.length ? `發現 ${problems.length} 個問題：\n- ${problems.join('\n- ')}` : '沒有發現機密明文');
   const pageErrors = logs.filter((l) => l.includes('pageerror'));

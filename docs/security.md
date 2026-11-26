@@ -2,7 +2,7 @@
 
 > 範圍：App（Android／網頁版）、家裡自架同步中繼（`relay/`）、Google 雲端硬碟同步、開發與發布流程。
 > 原則：**本機優先、不經開發者伺服器**（docs/sync-design.md）。開發者不保管任何使用者資料或金鑰；所有機密只在家人的裝置。
-> 相關 issue：#45（移除裝置換個人帳金鑰）、#52（移除裝置或成員換家庭金鑰與同步權杖）、#55（回報問題）、#56（機密加密保存）、#57（App 鎖與畫面保護）、#58（本文件、CI）、#59（安全等級）。
+> 相關 issue：#45（移除裝置換個人帳金鑰）、#52（移除裝置或成員換家庭金鑰與同步權杖）、#55（回報問題）、#56（機密加密保存）、#57（App 鎖與畫面保護）、#58（本文件、CI）、#59（安全等級）、#86（回報問題與診斷日誌）。
 
 ## 1. 資產
 
@@ -16,7 +16,8 @@
 | 個人帳金鑰（各版本） | 裝置 `household.<id>`、`profile.personalKey` | 本人的裝置 | 讀得到本人個人帳 |
 | 配對碼 | 原本裝置 `household.<id>.pairing`、「我的另一台裝置」QR | 本人 | 10 分鐘內可冒充本人的新裝置取得個人帳金鑰 |
 | 使用者自備金鑰（線上模型 `ai.online`、生活資訊 `life.keys`、雲端硬碟授權 `gdrive.auth`） | 裝置 | 本人 | 他人用你的額度、讀寫你的雲端硬碟 |
-| #55 的 Apps Script 網址密鑰、GitHub token、Google Play 服務帳號 | 開發者的 Google／GitHub 帳號、CI secrets | 開發者 | 冒名發 issue、上架惡意版本 |
+| #86 回報 Apps Script 的 GitHub token、`FEEDBACK_KEY`、截圖資料夾；Google Play 服務帳號 | Apps Script 指令碼屬性、擁有者的雲端硬碟、CI secrets | 開發者 | 冒名發 issue、看到使用者截圖、上架惡意版本 |
+| 診斷日誌與代號對照表（#86） | 裝置加密區 `diag.log`、`diag.aliases` | 本人的裝置 | 已模糊化；對照表只有加鹽雜湊，外洩也看不到名稱 |
 | 簽署金鑰（Android upload key）、解鎖碼私鑰（PR #54） | 開發者電腦或密碼管理器（不進 repo） | 開發者 | 發布惡意更新、偽造解鎖碼 |
 
 ## 2. 威脅與防護
@@ -31,7 +32,8 @@
 | T6 | **惡意 App 網址**（邀請連結、分享進來的網址、線上模型網址） | 邀請碼有固定前綴與格式檢查、15 分鐘期限與一次性（#57）；自備金鑰綁定服務主機，網址一改就要重新輸入（#57） | 舊版 App 產生的邀請沒有期限（先接受） |
 | T7 | **相依套件被植入** | `package-lock.json` 必提交、CI 用 `npm ci`；`npm audit --audit-level=high` 失敗就擋；Dependabot 每週更新；CodeQL 掃描（#58） | 稽核只抓已知漏洞；新增原生套件需在 PR 說明來源與權限（見 §3） |
 | T8 | **開發者帳號外洩**（GitHub、Google Play、Google Cloud） | 兩步驟驗證、最小權限權杖、到期與定期更換（§4）；secret scanning＋push protection；提交前檢查（`scripts/check-secrets.js`） | 需擁有者在帳號與 repo 設定開啟（見 §4） |
-| T9 | **機密寫進紀錄或錯誤訊息** | 規則：家庭金鑰、同步權杖、個人帳金鑰、自備金鑰只存在裝置，不寫進變更紀錄、不傳給中繼明文（CLAUDE.md）；**不外洩測試**（§5）；#57：統一 `redact()` 套用 console、錯誤紀錄、推播 | 錯誤回報（#55）沿用 `errorReportPreview()` |
+| T9 | **機密寫進紀錄或錯誤訊息** | 規則：家庭金鑰、同步權杖、個人帳金鑰、自備金鑰只存在裝置，不寫進變更紀錄、不傳給中繼明文（CLAUDE.md）；**不外洩測試**（§5）；#57：統一 `redact()` 套用 console、錯誤紀錄、推播 | — |
+| T10 | **回報問題洩漏個資**（#86：日誌、回報內容、截圖） | 日誌寫入時就模糊化、組裝時再一次、Apps Script 再一次（§9）；名稱換代號、對照表只存加鹽雜湊；日誌存加密區、不同步、不自動上傳；送出前完整預覽、可刪段落；截圖存擁有者雲端硬碟不分享、issue 只寫檔名 | issue 是公開的：使用者自己在描述裡寫的、不在名稱表裡的個資（例：朋友的名字）只能靠預覽時自己刪；代號只防「看得懂名稱」，同一份回報裡的使用行為仍看得到 |
 
 ## 3. Repo 與相依套件
 
@@ -52,8 +54,8 @@
 ### 權杖最小權限與更換
 | 權杖 | 權限 | 到期 | 更換步驟 |
 |---|---|---|---|
-| GitHub fine-grained token（#55 Apps Script 建 issue） | 只限這個 repo、只有 Issues: Read and write | 90 天 | GitHub → Settings → Developer settings → Fine-grained tokens → Regenerate → 貼到 Apps Script「專案設定 → 指令碼屬性」→ 刪除舊的 |
-| Apps Script 網頁應用程式密鑰（#55） | 只能呼叫回報端點 | 每次發版或外洩時 | Apps Script 指令碼屬性換新值 → App 設定（`extra`）換新值 → 發新版；舊版 App 回報會失敗，提示更新 |
+| GitHub fine-grained token（#86 回報 Apps Script 建 issue，docs/feedback.md） | 只限這個 repo、只有 Issues: Read and write | 90 天 | GitHub → Settings → Developer settings → Fine-grained tokens → Regenerate → 貼到 Apps Script「專案設定 → 指令碼屬性」→ 刪除舊的 |
+| Apps Script `FEEDBACK_KEY`（#86，選用；打包在 App 裡，不是真正的機密，只擋隨手亂送） | 只能呼叫回報端點 | 每次發版或外洩時 | Apps Script 指令碼屬性換新值 → App `extra.feedbackKey` 換新值 → 發新版；舊版 App 回報會失敗（「請更新 App」），仍可用分享／複製 |
 | Google Play 服務帳號（CI 上架用，若有） | 只有「發布到內部測試軌」 | 金鑰 90 天 | Google Cloud → IAM → 服務帳號 → 新增金鑰 → 更新 CI secret → 刪除舊金鑰 |
 | Google OAuth 用戶端 ID（雲端硬碟同步） | `drive` 範圍、只限家人測試帳號 | 不會過期（不是機密） | — |
 | 解鎖碼簽章私鑰（PR #54） | 只用來簽發解鎖碼 | 外洩時 | `node app/scripts/unlock-code.js keygen` → 換 `app.json` 的 `unlockPublicKey` → 發新版（舊解鎖碼失效，需重新簽發） |
@@ -77,6 +79,7 @@
   - `STRICT_STORAGE=1` 時再檢查網頁 localStorage（#56 完成後啟用）
 - **中繼**（`relay/test/relay.test.ts`）：沒有權杖／權杖錯誤／少一個字 401、舊權杖寫入 403、權杖錯誤超過上限 429（連正確權杖也暫時擋）、管理密碼猜錯計次、超量請求 429 與一分鐘後恢復
 - **提交前檢查**（`scripts/check-secrets.test.js`）
+- **回報問題**（#86）：`no-leak.web.js` 最後由 A 觸發含所有機密與名稱的錯誤後產生回報，掃描預覽全文與解開後的 `diag.log`（機密、家庭／成員名稱、帳目說明、金額）；app `__tests__/feedback.test.ts` 單元版；`feedback/test` 確認 Apps Script 遮罩規則與 shared 相同
 
 ## 6. 已知限制（彙整）
 
@@ -124,6 +127,7 @@
 | 生活資訊金鑰 | `life.keys` | 加密區（網頁預設 sessionStorage） | 加密 | 加密 |
 | 雲端硬碟授權 | `gdrive.auth` | 加密區 | 加密 | 加密 |
 | 購買憑證（PR #54） | `life.entitlement` | 加密區 | 加密 | 加密 |
+| 診斷日誌、代號對照表（#86） | `diag.log`、`diag.aliases` | 加密區 | 加密 | 加密 |
 | profile 非機密部分（裝置 id、成員 id、家庭 id、流水號） | `profile` | 一般快取 | 明文 | 加密 |
 | 家庭資料快照、照片快取、對話、設定、生活資訊快取 | 其他鍵 | 一般快取 | 明文 | 加密 |
 | 變更紀錄內容 | `ops.body`／網頁 `ops.<家庭>` | ops 表／一般快取 | 明文 | 加密 |
@@ -222,7 +226,8 @@
 ### 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
 - `redact()` 遮成 `[已遮蔽:種類]`：`sk-…`、`Bearer`、`AIza…`、JWT、GitHub／Slack 權杖、PEM 私鑰、`homeinv1:`／`homeinvbak1:`、網址或 JSON 的 `token=`／`key=`／`apikey=`／`secret=`／`password=`、40 字以上的 base64url／hex 長字串、電子發票號碼、Email、台灣手機與市話、金額（`NT$`、`$`、`元`）；可用 `keep` 保留特定種類
 - `installLogGuards()`（開 App 時）：正式版 `console.log`／`info`／`debug` 不輸出；`warn`／`error` 遮蔽後才輸出並記錄；全域錯誤（手機 `ErrorUtils`、網頁 `error`／`unhandledrejection`）也記錄
-- 錯誤紀錄只在記憶體、最多 50 筆，「安全性 → 錯誤紀錄」可預覽與清除；#55 回報問題沿用 `errorReportPreview()`
+- 錯誤紀錄只在記憶體、最多 50 筆，「安全性 → 錯誤紀錄」可預覽與清除；#86 每一筆經 `onErrorCaptured` 進診斷日誌（§9）
+- #86 補強：20～39 字、同時有大寫、小寫、數字的 base64url 也遮成 token（同步權杖 24 bytes＝32 字原本漏掉）；UUID 與 hex id 沒有大寫不受影響
 - 推播（本機通知）標題與內容先 `redact()`（會出現在鎖定畫面）
 
 ### 8.9 語音喚醒（依 #57 補充）
@@ -234,9 +239,40 @@
 | 套件 | 來源 | Android 權限 | 連網 | 機密 |
 |---|---|---|---|---|
 | `expo-local-authentication` ~58.0.3 | Expo 官方（npm `expo-local-authentication`） | `USE_BIOMETRIC`、`USE_FINGERPRINT` | 否 | 不讀寫機密，只回傳驗證成功與否 |
+| `expo-clipboard` ~58.0.4（#86） | Expo 官方（npm `expo-clipboard`） | 無 | 否 | 否（只寫入使用者按「複製」的回報文字） |
 | `expo-screen-capture` ~58.0.6 | Expo 官方（npm `expo-screen-capture`） | `DETECT_SCREEN_CAPTURE`（34+）；套件另外宣告 `READ_EXTERNAL_STORAGE`（≤32）、`READ_MEDIA_IMAGES`（33）給截圖偵測用：`READ_MEDIA_IMAGES` 已用 app.json `android.blockedPermissions` 移除（連同 `READ_MEDIA_VIDEO`）；`READ_EXTERNAL_STORAGE`（maxSdkVersion 32）保留，Android 12 以下從相簿選照片要用（#79） | 否 | 否 |
 
 ### 8.11 Android 權限最小化（PR #78、#79）
 - app.json `android.blockedPermissions`：`android.permission.READ_MEDIA_IMAGES`、`android.permission.READ_MEDIA_VIDEO`（套件帶進來但 App 用不到；Android 13 以上選照片走系統相片挑選器，不需要權限）
 - 保留 `READ_EXTERNAL_STORAGE`（maxSdkVersion 32）：Android 12 以下選照片要用
 - 單元測試 `app/__tests__/permissions.test.ts` 確認 blockedPermissions 設定
+
+## 9. 回報問題與診斷日誌（#86，需統籌確認）
+
+設計與部署：docs/feedback.md；方案與統籌確認：issue #86 留言。
+
+### 9.1 資料流
+```
+畫面／同步／生活資訊／錯誤 ──寫入時模糊化──▶ diagLog（記憶體）──2 秒合併──▶ 加密區 diag.log（不同步、不上傳）
+                                                     │
+                     使用者按「預覽」 ◀────────────────┘
+                          │ reportSections（模糊化）→ 刪段落 → renderReport（再模糊化、20 KB）
+                          ▼
+         分享／複製（使用者自己選對象）     或     Apps Script（HTTPS）──scrub 再遮一次──▶ GitHub issue（公開）
+                                                        └─ 截圖 ─▶ 擁有者雲端硬碟資料夾（不分享），issue 只寫檔名
+```
+
+### 9.2 不記與不送
+- 不記：網址路徑與查詢（只留主機，私有網段＝家用網路）、權杖、回應內容、名稱（換代號）、金額（redact）、資料 id（UUID 前 4 碼）、路由裡的 id 與查詢參數、使用者目錄
+- 對照表 `diag.aliases` 只存「加鹽雜湊 → 代號」，鹽值與對照表都不送出
+- `client`＝SHA-256(隨機回報 id)，和同步用的裝置 id、成員 id 無關；限流只靠這個值
+- GitHub token 只放 Apps Script 指令碼屬性；App 端沒有任何 GitHub 權杖。Apps Script 網址沒設定時隱藏該管道
+- 截圖：選填、送出前預覽、只走 Apps Script；存擁有者雲端硬碟（`drive.file` 範圍、指令碼自己建立的資料夾）不分享
+
+### 9.3 已知限制
+- issue 是公開的：使用者自己在描述裡打的、不在本機資料裡的名字或個資，模糊化認不出來 → 預覽畫面提示並可刪段落
+- 名稱要 2 個字以上才換；單一字元的名稱（例：成員叫「我」）不換
+- 刻意寫成「看起來像權杖」的長字串（20 字以上、大小寫加數字）會被遮掉，可能遮到無害的識別字
+- 網頁版日誌存在 IndexedDB 加密區，仍受 §7.8 限制（同網域腳本可叫用金鑰解密）
+- 搖一搖回報延後（需要感應器原生套件）
+

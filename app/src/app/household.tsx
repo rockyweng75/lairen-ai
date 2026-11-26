@@ -215,6 +215,11 @@ export default function HouseholdSettings() {
         <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
       </Section>
 
+      <Section title="關於">
+        <Text style={[t.type.caption, { color: t.c.muted }]}>遇到問題可以回報給開發者。日誌只存在這台裝置，送出前會讓你看過；名稱換成代號，金鑰與金額都會遮蔽。</Text>
+        <Button icon="send" label="回報問題" variant="outline" size="md" onPress={() => router.push('/feedback' as never)} testID="feedback-open" />
+      </Section>
+
       <View style={{ gap: t.space[2] }}>
         {isAdmin ? <Button label="修改家庭名稱" variant="outline" size="sm" onPress={() => setRenaming(household?.name ?? '')} style={{ alignSelf: 'flex-start' }} /> : null}
         <Button label="離開家庭" variant="danger-outline" size="sm" onPress={() => setConfirmLeave(true)} style={{ alignSelf: 'flex-start' }} testID="leave" />
