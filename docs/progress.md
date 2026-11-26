@@ -654,3 +654,16 @@
 - 需擁有者：部署 Apps Script、GitHub fine-grained token、截圖資料夾、填 `extra.feedbackUrl`（docs/feedback.md §5）
 - 需實機：系統分享面板（Email、LINE）、從相簿附截圖與壓縮大小、Android 機型與系統版本顯示、進背景時日誌寫入、「加強」等級解鎖前後的日誌合併、錯誤畫面「回報這個問題」導向
 
+
+## 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
+
+- 原因：`lifeFetcher` 呼叫 fetch 沒有逾時，任一來源卡住就一直等；`refreshLife` 用 `Promise.all` 等全部來源完成，`useLife` 在那之後才重讀畫面 → 最慢的來源決定畫面何時有東西；首次沒有快取時一直空白；回前景又觸發一次
+- `@home/shared` life/fetcher：AbortController 逾時（預設 10 秒，連線＋下載一起算；`LIFE_SOURCES.calendar.timeoutMs` 20 秒；請求可帶 `timeoutMs`）；fetch 不理會 signal 也照樣在逾時結束；逾時錯誤 `timeout` 走既有退避；同時請求上限 3（`maxConcurrent`，排隊，逾時從送出才算）；`ready()` 為 false 回 `deferred` 不送；`parse` 可回傳 Promise；`concurrency()` 除錯用
+- life/refresh：`refreshLife(…, hooks)` 的 `onStart`／`onResult`，各來源各自完成並通知，回傳各來源摘要；單一來源丟例外不影響其他
+- life/schedule：`createLifeAutoRefresh`（ready 前只記下、ready 後補跑一次；模組停用不跑；30 秒去抖動；同時只跑一輪）
+- life/calendar：`parseCalendarCsvChunked`（每 500 行讓出主執行緒）；oil、lottery 把 `deferred` 當作沒有送出（不記嘗試）
+- App：`data/lifeRefresh.ts`（整個 App 一份進度與排程 `lifeAuto`、`runLifeRefresh`、`markLifeReady`、`whenLifeReady`、`afterInteractions`；`tdxAccessFor`／`meteoAccessFor` 搬到這裡，`useLife` 仍匯出）；`_layout.tsx` Gate 在任一模組畫面畫好、互動結束後才 `markLifeReady(true)`，回到首次設定時設回 false；`useLife` 先讀快取、每個來源完成就重讀（同時只讀一次，期間有新結果再讀一次）、`jobs` 給畫面；家庭計劃月曆等 `whenLifeReady()` 才補抓辦公日曆；今天頁天氣／油價／發票卡「更新中…」骨架與「暫時連不上・重試」，常用車班每列狀態；`lifeErrorText('timeout')`
+- 解析耗時（Node 22／V8，筆電；手機 Hermes 估計慢 10–30 倍）：辦公日曆 CSV 一年（5.5 KB）0.17 ms、壓力測試 ×20 3.3 ms；天氣 9 天逐時 0.03 ms；台鐵時刻 200 班 0.14 ms；油價歷史、發票 RSS、停班課 HTML 各約 0.01–0.03 ms；快取讀回（9 天預報 JSON.parse）0.12 ms；台鐵 244 站清單在載入模組時建立 0.4 ms（含模組載入）。解析不是卡住的原因（是沒有逾時＋等全部完成），仍把辦公日曆改為分段解析防止未來檔案變大
+- 測試：shared `lifeTimeout.test.ts`（假時鐘＋假 fetch：10 秒逾時與 abort、不理會 signal 的 fetch、下載內容卡住、連續 3 次逾時暫停、辦公日曆 20 秒與請求覆寫、同時上限 3 與排隊不逾時、卡住的請求逾時後釋出名額、天氣卡住 30 秒其他來源 2 秒內通知、單一來源例外、ready 前 deferred 不算預算、排程 ready 後補跑與模組停用、30 秒去抖動與併進同一輪、分段解析）；app `lifeRefresh.test.ts`（ready 前不送含辦公日曆、ready 後補跑並逐一回報、去抖動、模組停用、afterInteractions）；`planCalendar.test.ts` 加「ready 前不抓辦公日曆」
+- e2e：新增 `e2e/life-timeout.web.js`（攔截所有外部請求：首次設定流程 0 個外部請求、首頁畫好後不抓生活資訊；天氣延遲 30 秒 → 油價卡約 5 ms 內出現、天氣卡「更新中…」、仍可切車班頁、約 10.2 秒後「暫時連不上・重試」、天氣只送 1 次）；life、life-more、calendar、modules、onboarding 回歸通過
+- 需實機：首次安裝開啟不再卡住；弱網路（或開飛航後只開行動網路）下各卡片逐一出現；回前景 30 秒內不重抓；`requestIdleCallback` 在 Android 上的觸發時機（首頁畫好後約 1 秒內開始更新）

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyOp, emptyMaterialized, HlcClock, layoutWeek, monthGrid, refreshCalendar, refreshLife, DEFAULT_LIFE_SETTINGS, type Op } from '@home/shared';
-import { lifeFetcher, setLifeEnabled } from '../src/data/life';
+import { lifeFetcher, setLifeEnabled, setLifeNetworkReady } from '../src/data/life';
 import { calEntries, readOfficeData } from '../src/data/planCalendar';
 import { itemsInRange } from '../src/data/plans';
 import { mutations, type Mutation } from '../src/data/mutations';
@@ -53,6 +53,10 @@ describe('家庭計劃月曆（#83）', () => {
     });
     setLifeEnabled(false);
     const now = Date.parse('2026-06-01T09:00:00+08:00');
+    // #87：App 啟動與首次設定期間連辦公日曆也不抓；首頁畫好之後才抓
+    await refreshCalendar(lifeFetcher, now);
+    expect(calls).toEqual([]);
+    setLifeNetworkReady(true);
     await refreshLife(lifeFetcher, DEFAULT_LIFE_SETTINGS, {}, now);
     expect(calls.filter((u) => !/data\.gov\.tw|FileConversion/.test(u))).toEqual([]);
     expect(calls.filter((u) => u.includes('FileConversion'))).toHaveLength(1);

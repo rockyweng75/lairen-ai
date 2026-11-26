@@ -10,13 +10,38 @@ import { shiftDate, taipeiDate, weekdayOfDate } from './time';
  */
 export interface CalendarDay { date: string; holiday: boolean; note: string }
 
+function calendarLine(line: string): CalendarDay | null {
+  const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+  if (!/^\d{8}$/.test(cols[0] ?? '')) return null;
+  const d = cols[0];
+  return { date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, holiday: cols[2] === '2', note: cols[3] ?? '' };
+}
+const calendarLines = (text: string) => text.replace(/^﻿/, '').split(/\r?\n/);
+
 export function parseCalendarCsv(text: string): CalendarDay[] {
   const out: CalendarDay[] = [];
-  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
-    const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-    if (!/^\d{8}$/.test(cols[0] ?? '')) continue;
-    const d = cols[0];
-    out.push({ date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, holiday: cols[2] === '2', note: cols[3] ?? '' });
+  for (const line of calendarLines(text)) {
+    const day = calendarLine(line);
+    if (day) out.push(day);
+  }
+  if (!out.length) throw new Error('沒有日曆資料');
+  return out;
+}
+
+/** 讓出主執行緒一次（下一輪事件迴圈），讓畫面先處理觸控與繪製 */
+export const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * #87：分段解析（每 chunk 行讓出主執行緒一次），檔案再大也不會一次卡住畫面。
+ * 實際一年約 366 行、6 KB，不到一段，不會多等；量測見 docs/progress.md。
+ */
+export async function parseCalendarCsvChunked(text: string, chunk = 500, yieldFn: () => Promise<void> = yieldToUi): Promise<CalendarDay[]> {
+  const lines = calendarLines(text);
+  const out: CalendarDay[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0 && i % chunk === 0) await yieldFn();
+    const day = calendarLine(lines[i]);
+    if (day) out.push(day);
   }
   if (!out.length) throw new Error('沒有日曆資料');
   return out;
@@ -101,7 +126,7 @@ async function doRefreshCalendar(f: LifeFetcher, nowMs: number): Promise<void> {
     await f.writeCache(CAL_LOG, log);
     const url = meta.data ? calendarCsvUrl(meta.data, yr) : null;
     if (!url) continue;
-    await f.request({ key: calKey(yr), source: 'calendar', url, ttl: LIFE_TTL.calendar, force: true, parse: parseCalendarCsv });
+    await f.request({ key: calKey(yr), source: 'calendar', url, ttl: LIFE_TTL.calendar, force: true, parse: (t) => parseCalendarCsvChunked(t) });
   }
 }
 

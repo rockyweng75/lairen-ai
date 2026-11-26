@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Notice, Section, useToast } from '../../../components';
 import { useLife } from '../../../features/useLife';
 import { lifeErrorText, lifeFetcher } from '../../../data/life';
+import { kindState } from '../../../data/lifeRefresh';
 import { mutations } from '../../../data/mutations';
 import { itemsInRange } from '../../../data/plans';
 import { useSession } from '../../../data/session';
@@ -87,7 +88,7 @@ export default function LifeTransit() {
                   <Text style={[t.type.body, { color: t.c.ink2, flex: 1 }]}>{d.type} {d.trainNo}</Text>
                   <Text style={[t.type.caption, { color: t.c.muted }]}>{d.arr} 到</Text>
                 </View>
-              )) : <Text style={[t.type.caption, { color: t.c.muted }]}>{res?.data ? '今天沒有下一班了' : life.busy ? '正在取得時刻表…' : '還沒有時刻表，下拉更新'}</Text>}
+              )) : <Text style={[t.type.caption, { color: t.c.muted }]}>{res?.data ? '今天沒有下一班了' : life.busy || kindState(life.jobs, 'rail', `rail:${r.id}`)?.state === 'loading' ? '更新中…' : '還沒有時刻表，下拉更新'}</Text>}
             </Section>
           );
         })}
