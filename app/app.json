@@ -22,7 +22,10 @@
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO"
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "web": {
@@ -85,6 +88,18 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "用來解鎖 App 與查看金鑰"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "用概略位置找最近的鄉鎮區，顯示當地天氣；只在 App 開著時使用，位置不會上傳",
+          "locationFullAccuracyPermission": false,
+          "isIosReducedAccuracyByDefault": true,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false,
+          "isAndroidMotionActivityEnabled": false
         }
       ],
       [
