@@ -13,6 +13,8 @@ import { useNotifications } from '../features/useNotifications';
 import { useTheme } from '../theme';
 import { NOTIFY_ICON } from '../features/icons';
 import { IconTile } from '../components/Icon';
+import { maskNotices, visibleByCategory } from '../data/moduleLock';
+import { useModuleLocks } from '../features/AppLock';
 
 const ACCENT: Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life', smarthome: 'inventory', network: 'inventory' };
 
@@ -22,10 +24,14 @@ export default function Notifications() {
   const toast = useToast();
   const router = useRouter();
   const { sync, me, mutate } = useSession();
-  const list = useNotifications();
+  // #94：上鎖且還沒解鎖的模組不列內容，只寫「家計簿有 2 筆待處理」
+  const { hidden } = useModuleLocks();
+  const all = useNotifications();
+  const masked = useMemo(() => maskNotices(all, hidden), [all, hidden]);
+  const list = masked.shown;
   const [filter, setFilter] = useState<ModuleKey | 'all'>('all');
   const [view, setView] = useState<'open' | 'handled'>('open');
-  const handled = useMemo(() => (me ? handledNotices(sync, me.id, new Date().toISOString()) : []), [sync, me]);
+  const handled = useMemo(() => (me ? visibleByCategory(handledNotices(sync, me.id, new Date().toISOString()), hidden) : []), [sync, me, hidden]);
   if (!me) return null;
   const modules = MODULE_REGISTRY.filter((m) => list.some((n) => n.module === m.key));
   const shown = list.filter((n) => filter === 'all' || n.module === filter);
@@ -63,7 +69,7 @@ export default function Notifications() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title="通知" actions={[{ icon: 'settings', label: '通知設定', onPress: () => router.push('/notification-settings') }]} />
-        <SegmentedControl value={view} onChange={setView} options={[{ value: 'open', label: `待處理・${list.length}` }, { value: 'handled', label: '已處理' }]} testID="nf-view" />
+        <SegmentedControl value={view} onChange={setView} options={[{ value: 'open', label: `待處理・${all.length}` }, { value: 'handled', label: '已處理' }]} testID="nf-view" />
         {view === 'handled' ? (
           <>
             {!handled.length ? <EmptyState icon="done" text="近 30 天沒有處理過的通知。完成或略過的通知會留在這裡。" testID="nf-handled-empty" /> : null}
@@ -97,7 +103,14 @@ export default function Notifications() {
             <Button label="全部已讀" variant="outline" size="sm" onPress={() => { mutate(mutations.markAllRead(me.id, unread.map((n) => n.key), new Date().toISOString())); toast.show({ message: `已將 ${unread.length} 則標為已讀` }); }} testID="nf-read-all" />
           </View>
         ) : null}
-        {!shown.length ? <EmptyState icon="bell" text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
+        {filter === 'all' ? masked.locked.map((g) => (
+          <View key={g.module} testID={`nf-locked-${g.module}`} style={{ backgroundColor: t.c.surfaceSubtle, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+            <IconTile name="key" tint={t.c.surface} color={t.c.ink2} size={32} />
+            <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{g.text}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>已上鎖</Text>
+          </View>
+        )) : null}
+        {!shown.length && !masked.locked.length ? <EmptyState icon="bell" text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
         {shown.map((n) => {
           const accent = t.c[ACCENT[n.module]];
           return (

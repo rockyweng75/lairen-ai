@@ -667,3 +667,20 @@
 - 測試：shared `lifeTimeout.test.ts`（假時鐘＋假 fetch：10 秒逾時與 abort、不理會 signal 的 fetch、下載內容卡住、連續 3 次逾時暫停、辦公日曆 20 秒與請求覆寫、同時上限 3 與排隊不逾時、卡住的請求逾時後釋出名額、天氣卡住 30 秒其他來源 2 秒內通知、單一來源例外、ready 前 deferred 不算預算、排程 ready 後補跑與模組停用、30 秒去抖動與併進同一輪、分段解析）；app `lifeRefresh.test.ts`（ready 前不送含辦公日曆、ready 後補跑並逐一回報、去抖動、模組停用、afterInteractions）；`planCalendar.test.ts` 加「ready 前不抓辦公日曆」
 - e2e：新增 `e2e/life-timeout.web.js`（攔截所有外部請求：首次設定流程 0 個外部請求、首頁畫好後不抓生活資訊；天氣延遲 30 秒 → 油價卡約 5 ms 內出現、天氣卡「更新中…」、仍可切車班頁、約 10.2 秒後「暫時連不上・重試」、天氣只送 1 次）；life、life-more、calendar、modules、onboarding 回歸通過
 - 需實機：首次安裝開啟不再卡住；弱網路（或開飛航後只開行動網路）下各卡片逐一出現；回前景 30 秒內不重抓；`requestIdleCallback` 在 Android 上的觸發時機（首頁畫好後約 1 秒內開始更新）
+
+## 各模組分別上鎖（#94）
+
+- 規格：issue #94；設計與限制見 docs/security.md §8.12
+- `@home/shared` `pinLock.ts`（純函式）：`pinProblem`（4–6 位數字、不可全部相同、確認一致）、`makePinRecord`／`hashPin`（PBKDF2-SHA256 20,000 次＋16 bytes 鹽，次數記在紀錄）、`checkPin`（冷卻中不比對；錯 5 次冷卻 30 秒、之後每錯一次加倍、上限 30 分鐘；答對歸零）、`pinCheckText`、`cooldownText`
+- App
+  - `data/moduleLock.ts`（純函式）：`lockableModules`（已開放模組＋助手）、`areaLockKey`、`moduleNeedsUnlock`／`hiddenModules`／`onModulesBackground`／`onModulesForeground`（逾時與 App 鎖共用，`effectiveTimeout`）、`toggleModuleLock`、遮蔽 `maskSummaries`／`maskNotices`／`visibleByCategory`／`maskPush`／`intentModule`／`filterByModule`、`lockMethodProblem`
+  - `vaultCore`：`moduleLock` 存 vault meta（只在裝置）；App 鎖逾時加「直到離開 App」（`timeoutMin: 0`，`timedOut`）
+  - `data/pin.ts`：加密區 `lock.pin`（加進 `SECRET_EXACT`）、`setPin`／`verifyPin`（錯誤次數寫回）／`clearPin`
+  - `features/AppLock.tsx`：Provider 加模組上鎖狀態（`useModuleLocks`：`hidden`、`unlockWithDevice`、`unlockWithPin`、`reload`）；剛開啟的模組立即上鎖
+  - `features/ModuleLock.tsx`：`ModuleGate`（`_layout` Gate 內，依路由蓋上解鎖面板、FLAG_SECURE、底下畫面 `aria-hidden`）、`ModuleLockScreen`（PIN／生物辨識、切換模組、忘記 PIN）、`ModuleUnlockSheet`（助手中途解鎖）、`useModuleVisible`
+  - 安全性頁「模組上鎖」：各模組開關、解鎖有效時間（App 鎖開著時共用）、App 內 PIN 設定／變更／移除；關閉、改時間、改 PIN 前先驗證
+  - 遮蔽：模組選單摘要、通知中心（待處理與已處理）、倉管首頁（金額待補、記帳、預約採購的行程名稱）、生活資訊今天頁、助手（先要求解鎖、倉管上鎖不送物品名稱給線上模型）、推播（`PushScheduler` 依通知 key 對應模組）、桌面小工具（`widgetData` 的 `lockedModules`、`LockedWidget`）
+- 假設（issue 留言）：「今天頁」指倉管首頁（#63 前的今天頁）與模組選單的今日摘要；issue 列的「小工具」目前不是獨立模組（桌面小工具顯示倉管資料，跟著倉管的鎖）；App 沒有跨模組全域搜尋，先提供 `filterByModule`
+- 測試：shared `pinLock.test.ts`（6 項）；app `moduleLock.test.ts`（14 項：每模組鎖狀態、逾時與直到離開 App、與 App 鎖共用、摘要／待處理／推播／小工具文字、助手與搜尋過濾）、`pin.test.ts`（加密區只存雜湊、冷卻寫回）、`widgets.test.ts`＋1、`online.test.ts`＋1
+- e2e：新增 `e2e/module-lock.web.js`（網頁版用 PIN：設定 PIN → 鎖家計簿 → 選單摘要「已上鎖」、首頁不帶帳目 → 進家計簿被蓋住、PIN 錯誤提示 → 解鎖可記帳 → 背景 1 分鐘仍解鎖、超過 5 分鐘重新上鎖 → 設定與 PIN 不在本機資料、加密區只有雜湊 → 關閉要輸入 PIN）
+- 需實機：生物辨識解鎖與自動跳出、PIN 數字鍵盤、FLAG_SECURE（最近使用畫面）、桌面小工具「已上鎖・點開解鎖」、推播通用文字、忘記 PIN 用裝置驗證重設

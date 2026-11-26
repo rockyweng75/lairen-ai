@@ -4,8 +4,9 @@
  * - household.<id>：家庭金鑰環、同步權杖、個人帳金鑰環、配對碼、待完成的換金鑰
  * - ai.online、life.keys：使用者自備金鑰；gdrive.auth：雲端硬碟授權；life.entitlement：購買憑證（PR #54）
  * - diag.log、diag.aliases：診斷日誌與代號對照表（#86；不是機密，但放加密區讓它不論安全等級一律加密）
+ * - lock.pin：模組上鎖的 App 內 PIN 雜湊＋鹽與錯誤冷卻（#94）
  */
-export const SECRET_EXACT = ['device.keys', 'device.personalKey', 'ai.online', 'life.keys', 'gdrive.auth', 'life.entitlement', 'diag.log', 'diag.aliases'] as const;
+export const SECRET_EXACT = ['device.keys', 'device.personalKey', 'ai.online', 'life.keys', 'gdrive.auth', 'life.entitlement', 'diag.log', 'diag.aliases', 'lock.pin'] as const;
 export const SECRET_PREFIXES = ['household.'] as const;
 
 export const isSecretKey = (key: string) => (SECRET_EXACT as readonly string[]).includes(key) || SECRET_PREFIXES.some((p) => key.startsWith(p));

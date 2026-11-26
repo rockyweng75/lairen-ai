@@ -1,11 +1,16 @@
-import { passphraseProblem } from '@home/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { passphraseProblem, pinCheckText, pinProblem } from '@home/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { BackHeader, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, SegmentedControl, Section, useToast } from '../components';
-import { getSecurityState, LEVEL_INFO, levelProblem, setAppLock, setRememberByok, setSecurityLevel, type AppLockSettings, type SecurityLevel, type SecurityState } from '../data/secrets';
-import { authenticate, lockAvailable, TIMEOUT_OPTIONS } from '../data/appLock';
+import { getSecurityState, LEVEL_INFO, levelProblem, setAppLock, setLockTimeout, setModuleLock, setRememberByok, setSecurityLevel, type AppLockSettings, type LockTimeout, type SecurityLevel, type SecurityState } from '../data/secrets';
+import { authenticate, lockAvailable, TIMEOUT_OPTIONS, timeoutLabel } from '../data/appLock';
+import { effectiveTimeout, isLockOn, lockableModules, lockMethodProblem, toggleModuleLock, type LockKey } from '../data/moduleLock';
+import { clearPin, setPin as savePin, verifyPin } from '../data/pin';
+import { currentWidgetData } from '../data/localStore';
+import { refreshWidgets } from '../widgets/bridge';
 import { clearErrorLog, errorLog, subscribeErrorLog, type ErrorEntry } from '../data/errorLog';
 import { SensitiveGate, useAppLock, useSensitiveScreen } from '../features/AppLock';
+import { readModuleLock } from '../data/secrets';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 
@@ -43,13 +48,109 @@ export default function SecuritySettings() {
       if (next && !(await authenticate('確認開啟 App 鎖')).ok) return;
       await setAppLock(next);
       await lock.reload();
-      toast.show({ message: next ? `App 鎖：${next.mode === 'app' ? '開 App 時' : '只在敏感畫面'}・背景 ${next.timeoutMin} 分鐘後上鎖` : '已關閉 App 鎖' });
+      toast.show({ message: next ? `App 鎖：${next.mode === 'app' ? '開 App 時' : '只在敏感畫面'}・${next.timeoutMin === 0 ? '離開 App 就上鎖' : `背景 ${next.timeoutMin} 分鐘後上鎖`}` : '已關閉 App 鎖' });
     } catch (e) {
       setError(e instanceof Error ? e.message : '設定失敗');
     } finally {
       void refresh();
     }
   };
+
+  // ── 模組上鎖（#94） ──
+  const modules = lock.modules;
+  const [pinSheet, setPinSheet] = useState(false);
+  const [pin1, setPin1] = useState('');
+  const [pin2, setPin2] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  // 關閉上鎖、變更或移除 PIN 前先驗證（有 PIN 用 PIN，否則用生物辨識／手機密碼）
+  const [verify, setVerify] = useState<{ title: string } | null>(null);
+  const [verifyPinText, setVerifyPinText] = useState('');
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const verifyDone = useRef<((ok: boolean) => void) | null>(null);
+  const needsVerify = !!modules.settings || modules.pin;
+  const confirmOwner = (title: string): Promise<boolean> => {
+    if (!needsVerify) return Promise.resolve(true);
+    if (!modules.pin) return authenticate(title).then((r) => { if (!r.ok) setError(r.reason); return r.ok; });
+    setVerifyPinText('');
+    setVerifyError(null);
+    setVerify({ title });
+    return new Promise((resolve) => { verifyDone.current = resolve; });
+  };
+  const closeVerify = (ok: boolean) => {
+    setVerify(null);
+    verifyDone.current?.(ok);
+    verifyDone.current = null;
+  };
+  const submitVerify = async () => {
+    const r = await verifyPin(verifyPinText);
+    if (r && r.ok) return closeVerify(true);
+    setVerifyPinText('');
+    setVerifyError(r ? pinCheckText(r) : '還沒有設定 App 內 PIN');
+  };
+  const verifyWithDevice = async () => {
+    const r = await authenticate(verify?.title);
+    if (r.ok) closeVerify(true); else setVerifyError(r.reason);
+  };
+  const afterModuleChange = async (verified: LockKey[] = []) => {
+    await modules.reload(verified);
+    void currentWidgetData().then(refreshWidgets).catch(() => 0);
+    void refresh();
+  };
+  const changeModule = async (key: LockKey, on: boolean) => {
+    setError(null);
+    try {
+      if (!on && !(await confirmOwner('驗證以關閉模組上鎖'))) return;
+      const cur = await readModuleLock();
+      await setModuleLock(toggleModuleLock(cur, key, on, effectiveTimeout(cur, state?.appLock ?? null)));
+      await afterModuleChange(on ? [] : [key]);
+      const name = lockableModules().find((m) => m.key === key)?.name ?? '';
+      toast.show({ message: on ? `已將「${name}」上鎖，進入時需要驗證` : `已取消「${name}」上鎖` });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '設定失敗');
+    }
+  };
+  const changeTimeout = async (m: LockTimeout) => {
+    setError(null);
+    try {
+      if (needsVerify ? !(await confirmOwner('驗證以修改解鎖有效時間')) : state?.appLock ? !(await authenticate('確認修改 App 鎖')).ok : false) return;
+      await setLockTimeout(m);
+      await lock.reload();
+      await afterModuleChange();
+      toast.show({ message: m === 0 ? '已改成離開 App 就上鎖' : `已改成背景 ${m} 分鐘後上鎖` });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '設定失敗');
+    }
+  };
+  const openPinSheet = async () => {
+    if (modules.pin && !(await confirmOwner('驗證以變更 PIN'))) return;
+    setPin1('');
+    setPin2('');
+    setPinError(null);
+    setPinSheet(true);
+  };
+  const savePinSheet = async () => {
+    const problem = pinProblem(pin1, pin2);
+    if (problem) return setPinError(problem);
+    try {
+      await savePin(pin1);
+      setPinSheet(false);
+      setPin1('');
+      setPin2('');
+      await afterModuleChange();
+      toast.show({ message: '已設定 App 內 PIN' });
+    } catch (e) {
+      setPinError(e instanceof Error ? e.message : '設定失敗');
+    }
+  };
+  const removePin = async () => {
+    setError(null);
+    if (modules.settings && !modules.device) return setError('這台裝置不能用指紋或手機密碼，移除 PIN 前請先取消所有模組上鎖');
+    if (!(await confirmOwner('驗證以移除 PIN'))) return;
+    await clearPin();
+    await afterModuleChange();
+    toast.show({ message: '已移除 App 內 PIN' });
+  };
+  const methodProblem = lockMethodProblem({ device: modules.device, pin: modules.pin });
 
   const refresh = useCallback(() => getSecurityState().then(setState, () => setState(null)), []);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -180,14 +281,48 @@ export default function SecuritySettings() {
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }} accessibilityRole="radiogroup">
                   <Text style={[t.type.control, { color: t.c.ink2 }]}>背景超過</Text>
-                  {TIMEOUT_OPTIONS.map((m) => <Chip key={m} role="radio" label={`${m} 分鐘`} selected={state.appLock!.timeoutMin === m} onPress={() => void changeLock({ ...state.appLock!, timeoutMin: m })} testID={`security-lock-timeout-${m}`} />)}
+                  {TIMEOUT_OPTIONS.map((m) => <Chip key={m} role="radio" label={timeoutLabel(m)} selected={state.appLock!.timeoutMin === m} onPress={() => void changeTimeout(m)} testID={`security-lock-timeout-${m}`} />)}
                   <Text style={[t.type.control, { color: t.c.ink2 }]}>重新上鎖</Text>
+                  <Text style={[t.type.caption, { color: t.c.muted, width: '100%' }]}>模組上鎖也用這個時間。</Text>
                 </View>
               </>
             ) : null}
           </>
         )}
         <Text style={[t.type.caption, { color: t.c.muted }]}>邀請碼、備份碼、自備金鑰與個人帳畫面不能截圖，最近使用的 App 畫面也不會顯示內容（Android）。</Text>
+      </Section>
+
+      <Section title="模組上鎖" testID="security-module-lock">
+        <Text style={[t.type.caption, { color: t.c.muted }]}>每個模組各自設定「進入時需要驗證」，適合和小孩共用手機。鎖只影響這台裝置的顯示與操作，不影響同步；個人帳維持原本的鎖。上鎖的模組不會在摘要、通知、推播、桌面小工具與助手顯示內容。</Text>
+        {methodProblem ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="module-lock-method">{methodProblem}</Text> : null}
+        {lockableModules().map((m) => (
+          <View key={m.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+            <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{m.name}</Text>
+            <Switch
+              value={isLockOn(modules.settings, m.key)}
+              disabled={!!methodProblem && !isLockOn(modules.settings, m.key)}
+              onValueChange={(v) => void changeModule(m.key, v)}
+              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
+              accessibilityLabel={`${m.name}進入時需要驗證`}
+              testID={`module-lock-${m.key}`}
+            />
+          </View>
+        ))}
+        {modules.settings && !state?.appLock ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }} accessibilityRole="radiogroup">
+            <Text style={[t.type.control, { color: t.c.ink2 }]}>背景超過</Text>
+            {TIMEOUT_OPTIONS.map((m) => <Chip key={m} role="radio" label={timeoutLabel(m)} selected={modules.settings!.timeoutMin === m} onPress={() => void changeTimeout(m)} testID={`module-lock-timeout-${m}`} />)}
+            <Text style={[t.type.control, { color: t.c.ink2 }]}>重新上鎖</Text>
+          </View>
+        ) : modules.settings ? <Text style={[t.type.caption, { color: t.c.muted }]}>解鎖有效時間與 App 鎖相同（{timeoutLabel(state!.appLock!.timeoutMin)}）。</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch, gap: t.space[2] }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[t.type.body, { color: t.c.ink }]}>App 內 PIN</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]} testID="pin-state">{modules.pin ? '已設定・4–6 位數字，錯 5 次要等 30 秒' : '沒有生物辨識的裝置或小孩共用時使用'}</Text>
+          </View>
+          <Button label={modules.pin ? '變更' : '設定 PIN'} size="sm" variant="outline" onPress={() => void openPinSheet()} testID="pin-open" />
+          {modules.pin ? <Button label="移除" size="sm" variant="danger-outline" onPress={() => void removePin()} testID="pin-remove" /> : null}
+        </View>
       </Section>
 
       <Section title="錯誤紀錄" testID="security-error-log">
@@ -239,6 +374,30 @@ export default function SecuritySettings() {
             <Text style={[t.type.caption, { color: t.c.muted }]}>產生時需要幾秒鐘（加密用的運算故意比較慢，讓別人難以猜出通關密語）。</Text>
           </>
         )}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={pinSheet}
+        onClose={() => setPinSheet(false)}
+        title={modules.pin ? '變更 App 內 PIN' : '設定 App 內 PIN'}
+        testID="pin-sheet"
+        footer={<Button label="儲存 PIN" block onPress={() => void savePinSheet()} testID="pin-save" />}
+      >
+        <Text style={[t.type.control, { color: t.c.ink2 }]}>模組上鎖時可以用這組 PIN 解鎖。只存在這台裝置（加密保存雜湊），不會同步給家人。</Text>
+        <FormField label="PIN（4–6 位數字）" value={pin1} onChangeText={(v) => setPin1(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} testID="pin-new" />
+        <FormField label="再輸入一次" value={pin2} onChangeText={(v) => setPin2(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} error={pinError ?? undefined} testID="pin-confirm" />
+        <Text style={[t.type.caption, { color: t.c.muted }]}>忘記 PIN 時可以用指紋、臉部或手機密碼重設；都不能用時只能清除 App 資料。</Text>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={!!verify}
+        onClose={() => closeVerify(false)}
+        title={verify?.title ?? '驗證'}
+        testID="verify-sheet"
+        footer={<Button label="確認" block disabled={verifyPinText.length < 4} onPress={() => void submitVerify()} testID="verify-pin-submit" />}
+      >
+        <FormField label="App 內 PIN" value={verifyPinText} onChangeText={(v) => setVerifyPinText(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} error={verifyError ?? undefined} testID="verify-pin" />
+        {modules.device ? <Button label="用指紋或手機密碼" variant="outline" size="md" onPress={() => void verifyWithDevice()} testID="verify-device" /> : null}
       </BottomSheet>
     </Screen>
   );

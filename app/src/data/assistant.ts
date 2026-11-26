@@ -45,6 +45,8 @@ export interface ChatMessage {
   receipt?: PhotoResult & { opened?: boolean };
   /** 快速回覆 */
   quick?: string[];
+  /** #94：問題用到上鎖模組的資料，解鎖後才回答 */
+  locked?: { module: string; question: string; state: 'pending' | 'done' };
 }
 
 // ── 理解：本機 Gemini → 內建規則（有把握）→ 線上模型 ──
@@ -61,7 +63,7 @@ export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, r
  * 理解一句話：本機 Gemini（可用時）→ 內建規則（有把握就直接用）→ 線上模型（有開啟才用）→ 規則結果加說明。
  * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
-export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
+export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hideItems?: boolean } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
   const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name) };
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
@@ -81,7 +83,8 @@ export async function understand(text: string, s: SyncState, today: string, mode
   if (ruleConfident(parsed)) return rules(note);
   if (online) {
     const provider = ONLINE_PROVIDERS[online.config.provider].name;
-    const names = [...ctx.items, ...ctx.assets].slice(0, 200);
+    // #94：倉管上鎖且還沒解鎖時，不把物品名稱送給線上模型
+    const names = opts.hideItems ? [] : [...ctx.items, ...ctx.assets].slice(0, 200);
     const system = `${intentSystemPrompt(today)}${names.length ? `\n家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。` : ''}`;
     try {
       const raw = await online.call(online.config, { system, text, json: true, maxTokens: 256 });

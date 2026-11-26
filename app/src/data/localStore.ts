@@ -7,6 +7,7 @@ import { loadProfile, saveProfile } from './profileStore';
 import type { SyncState } from './sync';
 import { snapshotKey, type SnapshotStore } from './syncManager';
 import { widgetData, type WidgetData } from './widgets';
+import { readModuleLock } from './secrets';
 
 /**
  * 不經過畫面（React）讀寫本機資料：桌面小工具的背景工作用。
@@ -82,7 +83,9 @@ export async function commitLocal(build: (s: SyncState, memberId: string | null)
 /** 小工具資料：App 開著用即時資料，否則讀本機快照 */
 export async function currentWidgetData(today = todayTaipei()): Promise<WidgetData> {
   const l = live;
-  if (l) return widgetData(l.sync(), { meId: l.memberId(), today });
+  // #94：倉管上鎖時桌面不顯示內容
+  const lockedModules = (await readModuleLock().catch(() => null))?.modules ?? [];
+  if (l) return widgetData(l.sync(), { meId: l.memberId(), today, lockedModules });
   const { profile, mat } = await loadLocal();
-  return widgetData({ entities: mat.entities }, { meId: profile?.householdId ? profile.memberId : null, today });
+  return widgetData({ entities: mat.entities }, { meId: profile?.householdId ? profile.memberId : null, today, lockedModules });
 }
