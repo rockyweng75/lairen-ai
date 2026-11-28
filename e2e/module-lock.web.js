@@ -8,6 +8,7 @@
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
 const { readLocal } = require('./lib/local');
+const { acceptConsent } = require('./lib/consent');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -54,6 +55,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
   try {
     await A.goto('http://localhost:8081/');
+    await acceptConsent(A);
     await A.getByTestId('go-create').click();
     await A.getByTestId('household-name').fill('甜蜜的家');
     await A.getByTestId('display-name').fill('爸爸');
@@ -139,6 +141,18 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await A.getByTestId('verify-pin-submit').click();
     await A.getByText('已取消「家計簿」上鎖').waitFor();
     check(true, '關閉家計簿上鎖前要輸入 PIN');
+
+    // ── #112：親友圈歸在倉管：倉管上鎖時進親友圈也要驗證 ──
+    await A.getByTestId('module-lock-inventory').click();
+    await A.getByText('已將「居家倉管」上鎖').waitFor();
+    await A.goto('http://localhost:8081/circles');
+    await A.getByTestId('module-locked').waitFor({ timeout: 10000 });
+    check((await A.getByTestId('module-locked-title').textContent()).includes('居家倉管已上鎖'), '倉管上鎖時進親友圈顯示「居家倉管已上鎖」');
+    await A.getByTestId('module-pin').fill(PIN);
+    await A.getByTestId('module-pin-submit').click();
+    await A.getByTestId('module-locked').waitFor({ state: 'detached' });
+    await A.getByTestId('circles-list').waitFor();
+    check(true, '輸入 PIN 後看得到親友圈');
   } catch (e) {
     await A.screenshot({ path: path.join(SHOTS, 'm94-fail.png') }).catch(() => 0);
     throw e;

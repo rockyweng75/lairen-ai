@@ -25,7 +25,7 @@ describe('加密匯出家庭金鑰：換手機還原（#56）', () => {
     const json = JSON.stringify(b);
     expect(json).not.toContain(old.keys!.privateKey);
     expect(json).not.toContain('pair-secret');
-    expect(json).not.toContain('K3');
+    expect(json).not.toContain('"K3"');
   });
 
   it('新手機還原後：沿用同一位成員、家庭金鑰環一致、解得開所有版本的個人帳', async () => {

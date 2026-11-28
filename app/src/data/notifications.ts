@@ -1,6 +1,6 @@
 import {
   addDays, bookingReminders, budgetState, DEFAULT_EVENING, isShoppingTrip, planReminders, remindAt, reminderBody, planUrl, type PlanReminder, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
-  visibleNotifications, audienceIncludes, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
+  visibleNotifications, audienceIncludes, loanCandidates, NO_LOANS, type LoanSources, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
 import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from './ledger';
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from './inventory';
@@ -46,7 +46,7 @@ const fromReminder = (r: PlanReminder, action: string, actionLabel: string): Not
  * 由目前資料推導所有通知（還沒套用對象與個人狀態）。
  * settings 是看通知那個人的時間設定（提醒時刻依個人的摘要、晚上提醒時間計算）。
  */
-export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei(), settings: NotifySettings = DEFAULT_SETTINGS): NotifyCandidate[] {
+export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei(), settings: NotifySettings = DEFAULT_SETTINGS, loans: LoanSources = NO_LOANS): NotifyCandidate[] {
   const out: NotifyCandidate[] = [];
   const items = itemViews(s);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -162,16 +162,18 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     if (r.at > nowMs) continue;
     out.push(fromReminder(r, 'openVehicle', '查看預約'));
   }
+  // 親友圈借用（issue 112）：借出／借入到期、別家的借用申請（來源見 circles.ts loanSources）
+  out.push(...loanCandidates(loans, today, rules.Loan.leadDays ?? 1));
   return out;
 }
 
 /** 我目前的通知 */
-export function myNotifications(s: SyncState, me: { id: string; role: Role }, today: string, nowIso: string) {
+export function myNotifications(s: SyncState, me: { id: string; role: Role }, today: string, nowIso: string, loans: LoanSources = NO_LOANS) {
   const rules = rulesOf(s);
   const enabled = new Set(liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key));
   // 停用的模組不通知（車輛有資料但模組沒開時也不打擾）
   const { settings } = prefsOf(s, me.id);
-  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso)), settings), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
+  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso)), settings, loans), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
     // 未還車只通知下一位預約者、預約提醒只給預約人（不受「誰收到」設定影響）
     .filter((n) => !ownersOnly(n.key) || n.owners.includes(me.id));
 }
