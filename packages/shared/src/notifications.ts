@@ -46,6 +46,8 @@ export interface NotifyCandidate {
   actionLabel: string | null;
   /** 何時開始通知（YYYY-MM-DD），用於排序與推播時間 */
   date: string;
+  /** 到期日（YYYY-MM-DD，#109 主動提醒排序用；沒有到期日的不填） */
+  due?: string;
   /**
    * 指定的提醒時刻（毫秒，家庭計劃提醒、車輛預約）：有值時推播在這個時間（勿擾延後）送出，
    * 不併入每日摘要；null＝使用者選「不提醒」，只出現在通知中心、不推播；未設定＝依類別的推播／摘要
@@ -187,7 +189,7 @@ export function loanCandidates(src: LoanSources, today: string, leadDays = 1): N
     const d = dayDiff(today, l.dueDate);
     out.push({
       key: `loan:out:${l.id}:${l.dueDate}`, category: 'Loan', title: `${l.nick}借的「${l.itemName}」${dueText(d, '到期')}`, body: `借給 ${l.nick}・預計 ${md(l.dueDate)} 歸還`,
-      action: 'openCircle', actionLabel: '查看借用', date: add(l.dueDate, -lead), owners: [], ref: { circleId: l.circle, loanId: l.id, ...(l.itemId ? { itemId: l.itemId } : {}) }, url: url(l.circle),
+      action: 'openCircle', actionLabel: '查看借用', date: add(l.dueDate, -lead), due: l.dueDate, owners: [], ref: { circleId: l.circle, loanId: l.id, ...(l.itemId ? { itemId: l.itemId } : {}) }, url: url(l.circle),
     });
   }
   for (const l of src.borrowed) {
@@ -195,7 +197,7 @@ export function loanCandidates(src: LoanSources, today: string, leadDays = 1): N
     const d = dayDiff(today, l.dueDate);
     out.push({
       key: `loan:in:${l.id}:${l.dueDate}`, category: 'Loan', title: `向${l.nick}借的「${l.itemName}」${dueText(d, '要還')}`, body: `預計 ${md(l.dueDate)} 歸還給 ${l.nick}`,
-      action: 'openCircle', actionLabel: '查看借用', date: add(l.dueDate, -lead), owners: [], ref: { circleId: l.circle, loanId: l.id }, url: url(l.circle),
+      action: 'openCircle', actionLabel: '查看借用', date: add(l.dueDate, -lead), due: l.dueDate, owners: [], ref: { circleId: l.circle, loanId: l.id }, url: url(l.circle),
     });
   }
   for (const r of src.requests) {

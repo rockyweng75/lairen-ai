@@ -58,7 +58,9 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     if (!p || p.createdAt < (t as TxRow & { createdAt: string }).createdAt) lastIn.set(t.itemId, t);
   }
   for (const i of items.filter((x) => x.low)) {
-    out.push({ key: `stock:${i.id}:${lastIn.get(i.id)?.id ?? '0'}`, category: 'Stock', title: `${i.name}不足`, body: `剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}，已加入採購清單`, action: 'openShopping', actionLabel: '查看清單', date: today, owners: [], ref: { itemId: i.id } });
+    // ＃109：還沒在採購清單的給「加入採購清單」（建議卡一鍵加入），已在清單的開清單
+    const pending = hasPendingShopping(s, i.id);
+    out.push({ key: `stock:${i.id}:${lastIn.get(i.id)?.id ?? '0'}`, category: 'Stock', title: `${i.name}不足`, body: `剩 ${formatQuantity(i.stock, i.baseUnit, i.conversions)}・安全存量 ${i.safetyStock}${pending ? '，已加入採購清單' : ''}`, action: pending ? 'openShopping' : 'addShopping', actionLabel: pending ? '查看清單' : '加入採購清單', date: today, owners: [], ref: { itemId: i.id } });
   }
 
   // 用完再補登的推估（低於安全存量的已在上面通知）：一律標示「推估」與依據
@@ -81,7 +83,7 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     const item = byId.get(b.itemId);
     if (!item || r <= 0 || !b.expiryDate || b.expiryDate > addDays(today, lead)) continue;
     const d = days(today, b.expiryDate);
-    out.push({ key: `exp:${b.id}`, category: 'Expiry', title: `${item.name}${when(d)}`, body: `剩 ${formatQuantity(r, item.baseUnit, item.conversions)}・${b.expiryDate.replace(/-/g, '/')}`, action: 'useUp', actionLabel: '標記已用完', date: addDays(b.expiryDate, -lead), owners: [], ref: { itemId: item.id, batchId: b.id } });
+    out.push({ key: `exp:${b.id}`, category: 'Expiry', title: `${item.name}${when(d)}`, body: `剩 ${formatQuantity(r, item.baseUnit, item.conversions)}・${b.expiryDate.replace(/-/g, '/')}`, action: 'useUp', actionLabel: '標記已用完', date: addDays(b.expiryDate, -lead), due: b.expiryDate, owners: [], ref: { itemId: item.id, batchId: b.id } });
   }
 
   // 設備保養
@@ -92,7 +94,7 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     const item = asset && byId.get(asset.itemId);
     if (!asset || !item || asset.status === 'Disposed' || asset.status === 'Sold') continue;
     const d = days(today, sch.nextDueAt);
-    out.push({ key: `mnt:${sch.id}:${sch.nextDueAt}`, category: 'Maintenance', title: `${item.name}：${sch.title}`, body: d < 0 ? `已超過 ${-d} 天` : d === 0 ? '今天該保養' : `${d} 天後該保養`, action: 'logMaintenance', actionLabel: '完成保養', date: addDays(sch.nextDueAt, -mLead), owners: [], ref: { itemId: item.id, assetId: asset.id, scheduleId: sch.id } });
+    out.push({ key: `mnt:${sch.id}:${sch.nextDueAt}`, category: 'Maintenance', title: `${item.name}：${sch.title}`, body: d < 0 ? `已超過 ${-d} 天` : d === 0 ? '今天該保養' : `${d} 天後該保養`, action: 'logMaintenance', actionLabel: '完成保養', date: addDays(sch.nextDueAt, -mLead), due: sch.nextDueAt, owners: [], ref: { itemId: item.id, assetId: asset.id, scheduleId: sch.id } });
   }
 
   // 待辦（到期前 leadDays 天起，或到了提醒時間；指派對象＝負責人）
@@ -111,7 +113,7 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     out.push({
       key: `todo:${v.event.id}:${v.due}`, category: 'Todo', title: v.event.title,
       body: trip || at != null ? reminderBody(v.event, v.due, today, trip ? tripCount(v.event) : undefined) : d < 0 ? `逾期 ${-d} 天` : d === 0 ? '今天' : `${d} 天後`,
-      action: 'completeTodo', actionLabel: '完成', date: [addDays(v.due, -tLead), at != null ? taipeiDate(at) : '9999'].sort()[0], owners: v.event.assignees, ref: { eventId: v.event.id, date: v.due },
+      action: 'completeTodo', actionLabel: '完成', date: [addDays(v.due, -tLead), at != null ? taipeiDate(at) : '9999'].sort()[0], due: v.due, owners: v.event.assignees, ref: { eventId: v.event.id, date: v.due },
       at, url: planUrl(v.event, v.due),
     });
   }
@@ -147,7 +149,9 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
         key: `veh:${v.id}:${u.key}:${item ? `${item.lastKm ?? 0}:${item.lastDate ?? ''}` : u.date ?? ''}`, category: 'Vehicle',
         title: `${v.name}：${u.label}${u.kind === 'service' ? (u.status === 'over' ? '已過期' : '快到了') : ''}`,
         body: `${u.window ? `繳納期間 ${u.window}・` : ''}${when}`,
-        action: 'openVehicle', actionLabel: u.kind === 'service' ? '補登保養' : u.kind === 'policy' ? '續保' : '查看', date: lead == null || !u.date ? today : addDays(u.date, -lead), owners: [], ref: { vehicleId: v.id },
+        action: 'openVehicle', actionLabel: u.kind === 'service' ? '補登保養' : u.kind === 'policy' ? '續保' : '查看', date: lead == null || !u.date ? today : addDays(u.date, -lead), ...(u.date ? { due: u.date } : {}), owners: [],
+        // ＃109：建議卡「新增保養行程／加入待辦」用（mutations.vehicleTodo）
+        ref: { vehicleId: v.id, vehicleItem: u.key, vehicleItemKind: u.kind, vehicleItemLabel: u.label, ...(u.date ? { vehicleItemDate: u.date } : {}) },
       });
     }
   }
