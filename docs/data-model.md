@@ -175,7 +175,7 @@
 - 待辦：完成重複待辦時自動排下一次；可「延到明天」；倉管的低庫存、保養提醒可轉成待辦（SourceRef）
 ### 用餐確認（#80 ①，`@home/shared` meals）
 **MealCheck**（`mealCheck`，id＝`日期:餐:成員`）：Date、Meal（Lunch／Dinner）、MemberId、Status（Eat 吃／Late 晚到／Skip 不吃）、ArriveAt?（晚到時間 HH:MM，晚到必填）、Note?、AfterCutoff（截止後才改變）、RepliedAt（毫秒）
-- 每人每餐一筆，只能回覆自己的（同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
+- 每人每餐一筆，只能回覆自己的（`replyMeal` 傳入目前成員，在 mutation 內驗證；同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
 - 截止後回覆規則（`mealReplyState`）：截止前自由回覆；截止後當天仍可改，狀態或晚到時間有變就記 AfterCutoff 並通知掌廚者；過了那天不能回覆
 **MealHabit**（`mealHabit`，id＝成員）：Rules[]＝{ Weekday 0–6、Meal、Status、ArriveAt? }；同一天同一餐只能一個習慣（`saveMealHabit`，只改自己的）
 **MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（要確認的餐別，預設只有晚餐）、Cutoff（截止時間，預設 16:00）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）

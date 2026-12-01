@@ -731,9 +731,11 @@ export const mutations = {
   // ── 用餐確認（#80 ①）──
   /**
    * 回覆用餐：每人每餐一筆（id＝日期:餐:成員），只覆寫自己的；截止後當天仍可改（記 afterCutoff，通知掌廚者），過了那天不能回覆。
-   * 回傳 undo：還原成之前的回覆，或刪除（原本沒回覆）。
+   * me＝目前這台裝置的成員，只能回覆自己的。回傳 undo：還原成之前的回覆，或刪除（原本沒回覆）。
    */
-  replyMeal(s: SyncState, input: { date: string; meal: Meal; memberId: string; status: MealStatus; arriveAt?: string | null; note?: string | null }, nowMs: number, today: string): (Mutation & { undo: Mutation }) | string {
+  replyMeal(s: SyncState, input: { date: string; meal: Meal; memberId: string; status: MealStatus; arriveAt?: string | null; note?: string | null }, nowMs: number, today: string, me: string | null): (Mutation & { undo: Mutation }) | string {
+    // 每人只回覆自己的（沒有伺服器可擋，驗證在這裡）
+    if (!me || input.memberId !== me) return '只能回覆自己的用餐';
     const settings = mealSettingsOf(s);
     const state = mealReplyState(input.date, settings, nowMs, today);
     if (state === 'closed') return '已經過了那一餐，不能再回覆';
