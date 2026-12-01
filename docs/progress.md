@@ -241,3 +241,13 @@
 - e2e：新增 `e2e/poll.web.js`（需中繼；發起 → B 收到通知並投票 → A 複選帶人 → 統計 → 採用 → 行程 → B 收到採用通知）
 - 需實機：調查通知與採用通知推播
 
+## 家庭計劃：紀念日（#80 ③）
+
+- 規格：issue #80 第 3 段；堆疊在 ② 出席調查之上
+- 農曆：雲端環境無法安裝新套件，改為零相依的查表換算 `@home/shared` `lunar.ts`＋`lunarData.ts`（1901–2099，2 KB），由 `scripts/gen-lunar-table.js` 以 Node 內建 ICU 產生；`lunar.test.ts` 逐日抽樣與 ICU 比對（24,000+ 天）。#64 可直接共用（`solarToLunar`、`lunarToSolar`、`leapMonthOf`、`lunarLabel`）
+- `@home/shared` `anniversary.ts`：`validateAnniversary`、`occurrenceIn`（2/29 平年取 2/28；農曆閏月規則）、`nextAnniversary`、`nthLabel`、`sortAnniversaries`、`anniversariesInRange`、`anniversaryReminders`；`suggest.ts` 紀念日提醒與建議同一來源
+- App：`data/anniversaries.ts`；mutations `saveAnniversary`／`deleteAnniversary`／`restoreAnniversary`／`anniversaryShopping`／`anniversaryEntry`；畫面 `app/anniversaries/index.tsx`（加採購、記帳確認面板）；家庭計劃月曆格子與清單標示（`AnnivRow`）；通知中心與預排推播；建議卡 `anniversaryFacts`；路由 `anniversaries` 歸家庭計劃
+- 測試：shared `lunar.test.ts`（3）、`anniversary.test.ts`（5：國曆、2/29、農曆閏月、排序與區間、提醒）；app `anniversaries.test.ts`（4）
+- e2e：新增 `e2e/anniversary.web.js`（新增農曆生日 → 清單還有 5 天、80 歲 → 月曆清單標示 → 左滑加採購 → 記帳帶入預算）
+- 需實機：提醒推播時間、農曆生日跨年
+

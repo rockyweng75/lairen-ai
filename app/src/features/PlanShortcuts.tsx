@@ -3,8 +3,9 @@ import { Pressable, View } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { useTheme } from '../theme';
 
-/** 家庭計劃月曆頁首的捷徑（#80）：出席調查等不放在底部分頁的頁面 */
+/** 家庭計劃月曆頁首的捷徑（#80）：紀念日、出席調查等不放在底部分頁的頁面 */
 const LINKS: Array<{ href: string; icon: IconName; label: string; testID: string }> = [
+  { href: '/anniversaries', icon: 'anniversary', label: '紀念日', testID: 'plans-anniversaries' },
   { href: '/polls', icon: 'poll', label: '出席調查', testID: 'plans-polls' },
 ];
 
