@@ -1,7 +1,7 @@
 import {
   buildFeedItems, buildReplies, CIRCLE_INVITE_TTL_MS, circleDrivePublisher, circleRelayPublisher, decodeCircleInvite, decodeCircleReply, encodeCircleInvite, encodeCircleReply, fetchCircleFeed,
-  generateCircleKeyPair, generateKey, mergeMembers, openCircleRekey, openFeed, planCircleRekey, sealFeed, toBase64Url,
-  type CircleChannel, type CircleEnvelope, type CircleFeed, type CircleKeyRing, type CircleMemberInfo, type CircleRekey, type CircleRequest, type ListingRow, type LoanRow, type SyncConfig,
+  generateCircleKeyPair, generateKey, incomingRequests, mergeMembers, outgoingStatus, openCircleRekey, openFeed, planCircleRekey, sealFeed, toBase64Url,
+  type CircleChannel, type CircleEnvelope, type CircleFeed, type CircleKeyRing, type CircleMemberInfo, type CircleRekey, type CircleRequest, type ListingRow, type LoanAsk, type LoanDue, type LoanRow, type LoanSources, type SyncConfig,
 } from '@home/shared';
 import { persist } from './persist';
 import { readSecret, writeSecret } from './secrets';
@@ -344,4 +344,37 @@ export async function removeCircleLocal(cid: string, householdId: string): Promi
   const all = await loadCircles();
   await saveCircles({ circles: all.circles.filter((c) => !(c.id === cid && c.householdId === householdId)) });
   await clearCircleCache(cid);
+}
+
+// ── 借用提醒與今天頁（issue 112） ──
+
+/**
+ * 借用提醒的來源：
+ * - 借出：自家紀錄 circleLoan 狀態「借出中」（物主端，全家都看得到）
+ * - 借入：這台的申請（加密區）＋物主回覆「借出中」，歸還日以物主回覆為準
+ * - 申請：別家發布的申請、物主還沒回覆（等於待處理）
+ * 只看目前家庭的圈；封鎖、移出的家庭不列。
+ */
+export function loanSources(s: SyncState, circles: CircleState[], c: CircleCache): LoanSources {
+  const items = new Map(liveRows<{ id: string; name: string }>(s, 'item').map((i) => [i.id, i.name]));
+  const loans = liveRows<LoanRow>(s, 'circleLoan');
+  const nickOf = (cid: string, h: string) => c[cid]?.[h]?.feed.nick ?? circles.find((x) => x.id === cid)?.members.find((m) => m.household === h)?.nick ?? '親友';
+  const lent: LoanDue[] = loans.filter((l) => l.status === 'lent').map((l) => ({ id: l.id, circle: l.circle, itemId: l.itemId, itemName: items.get(l.itemId) ?? '物品', nick: l.borrowerNick || nickOf(l.circle, l.borrower), dueDate: l.dueDate ?? null }));
+  const borrowed: LoanDue[] = [];
+  const requests: LoanAsk[] = [];
+  for (const st of circles) {
+    const feeds = feedsOf(st, c);
+    for (const r of st.requests) {
+      const owner = c[st.id]?.[r.to]?.feed;
+      if (!owner || st.blocked.includes(r.to) || st.removed.includes(r.to)) continue;
+      if (outgoingStatus(r, owner) !== 'lent') continue;
+      const reply = owner.replies.find((x) => x.request === r.id);
+      borrowed.push({ id: r.id, circle: st.id, itemName: owner.items.find((x) => x.id === r.item)?.name ?? '物品', nick: owner.nick, dueDate: reply?.dueDate ?? r.dueDate ?? null });
+    }
+    for (const r of incomingRequests(st.householdId, feeds, loans.filter((l) => l.circle === st.id), st.id)) {
+      if (r.status !== 'requested' || !items.has(r.item)) continue;
+      requests.push({ id: r.id, circle: st.id, itemId: r.item, itemName: items.get(r.item)!, nick: r.nick, dueDate: r.dueDate ?? null, ...(r.message ? { message: r.message } : {}), at: r.at });
+    }
+  }
+  return { lent, borrowed, requests };
 }

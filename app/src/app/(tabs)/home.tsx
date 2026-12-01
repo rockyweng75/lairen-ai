@@ -1,4 +1,4 @@
-import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, usageText, type DocumentType } from '@home/shared';
+import { ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, formatNtd, formatQuantity, DOCUMENT_LABEL, loanCandidates, usageText, type DocumentType } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -24,6 +24,9 @@ import { QuickUseSheet } from '../../features/QuickUseSheet';
 import { BatchExpirySheet } from '../../features/BatchExpirySheet';
 import { useQuickRecord } from '../../features/useQuickRecord';
 import type { IconName } from '../../components/Icon';
+import { loanSources } from '../../data/circles';
+import { rulesOf } from '../../data/notifications';
+import { useCircles } from '../../features/circles/useCircles';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -58,6 +61,9 @@ export default function Home() {
   const summary = useMemo(() => homeSummary(sync), [sync]);
   // 用完再補登的推估：已用完或推估 7 天內用完（低於安全存量的另外列在「庫存不足」）
   const restock = useMemo(() => restockViews(sync, today, new Set(summary.low.map((i) => i.id))), [sync, summary, today]);
+  // issue 112 親友圈：別家的借用申請（待處理）、借出／借入快到期或逾期（圈資料只在這台裝置）
+  const { circles, cache } = useCircles();
+  const loans = useMemo(() => loanCandidates(loanSources(sync, circles, cache), today, rulesOf(sync).Loan.leadDays ?? 1), [sync, circles, cache, today]);
   const [expiryFor, setExpiryFor] = useState<{ batchId: string; name: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const [expiryError, setExpiryError] = useState<string>();
@@ -80,7 +86,7 @@ export default function Home() {
     setExpiryFor(null);
   };
 
-  const nothing = !pendingEntries.length && !restock.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
+  const nothing = !loans.length && !pendingEntries.length && !restock.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
 
   return (
     <Screen>
@@ -123,6 +129,15 @@ export default function Home() {
 
       {nothing ? (
         <EmptyState icon="done" testID="home-empty" text="目前沒有需要處理的事。低於安全存量、效期快到或待補資料的物品會出現在這裡。" actionLabel="新增物品（例：衛生紙）" onAction={() => router.push('/items?add=1')} />
+      ) : null}
+
+      {loans.length ? (
+        <Section icon="family" title={`親友借用・${loans.length}`} testID="home-loans">
+          {loans.map((n) => (
+            <Row key={n.key} title={n.title} detail={n.body} badge={n.key.startsWith('loan:req:') ? <Badge label="申請" tone="pending" /> : /逾期/.test(n.title) ? <Badge label="逾期" tone="danger" /> : <Badge label="快到期" tone="warning" />}
+              action={n.actionLabel ?? undefined} onPress={() => router.push((n.url ?? '/circles') as never)} />
+          ))}
+        </Section>
       ) : null}
 
       {pendingEntries.length && ledgerHidden ? (

@@ -9,6 +9,8 @@ import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { lifePushModule, maskPush, type LockKey } from '../data/moduleLock';
 import { useModuleLocks } from './AppLock';
+import { loanSources } from '../data/circles';
+import { useCircles } from './circles/useCircles';
 
 type Sent = Record<string, number>;
 
@@ -23,6 +25,8 @@ export function PushScheduler() {
   const { sync, me, household } = useSession();
   // #94：上鎖模組的推播內容改成通用文字（鎖定畫面看得到，與 App 內是否解鎖無關）
   const lockSettings = useModuleLocks().settings;
+  // issue 112 親友圈借用到期與申請（圈資料只在這台裝置）
+  const { circles, cache } = useCircles();
   const router = useRouter();
   useEffect(() => onPushOpen((url) => router.push((url ?? '/notifications') as never)), [router]);
   // 生活資訊快取更新（天氣）後重排
@@ -36,7 +40,7 @@ export function PushScheduler() {
       const now = Date.now();
       const delivered = new Set(Object.entries(sent).filter(([, at]) => at <= now).map(([k]) => k));
       const d = new Date(now);
-      const list = myNotifications(sync, me, todayTaipei(d), d.toISOString());
+      const list = myNotifications(sync, me, todayTaipei(d), d.toISOString(), loanSources(sync, circles, cache));
       const { delivery, settings } = prefsOf(sync, me.id);
       const current = planDeliveries(list, delivery, settings, now, delivered);
       const taken = new Set([...delivered, ...list.map((n) => n.key)]);
@@ -54,6 +58,6 @@ export function PushScheduler() {
       await persist.write(key, next);
     }, 2000);
     return () => clearTimeout(id);
-  }, [sync, me, household, lifeTick, lockSettings]);
+  }, [sync, me, household, lifeTick, lockSettings, circles, cache]);
   return null;
 }

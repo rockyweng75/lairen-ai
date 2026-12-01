@@ -19,6 +19,7 @@ import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { CircleShareSection } from '../../features/circles/CircleShareSection';
+import { LentBanner } from '../../features/circles/LentBanner';
 import { Icon } from '../../components/Icon';
 import { ItemIcon } from '../../components/ItemIcon';
 import { useToday } from '../../data/today';
@@ -152,6 +153,7 @@ export default function AssetDetail() {
             { icon: 'delete', label: '刪除', danger: true, onPress: () => setConfirmDelete(true) },
           ]}
         />
+        <LentBanner itemId={item.id} />
 
         <View style={{ backgroundColor: t.c.infoTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[2] }}>
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', alignItems: 'center' }}>

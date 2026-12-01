@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
+const { acceptConsent } = require('./lib/consent');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -61,6 +62,7 @@ function tra() {
 
   // A 爸爸：建立家庭（開生活資訊）、設定中繼、出示邀請
   await A.goto(`${APP}/`);
+  await acceptConsent(A);
   await A.getByTestId('go-create').click();
   await A.getByTestId('household-name').fill('甜蜜的家');
   await A.getByTestId('display-name').fill('爸爸');
@@ -86,6 +88,7 @@ function tra() {
   };
   const join = async (P, code, name) => {
     await P.goto(`${APP}/`);
+    await acceptConsent(P);
     await P.getByTestId('go-join').click();
     await P.getByTestId('join-code').fill(code);
     await P.getByTestId('join-name').fill(name);

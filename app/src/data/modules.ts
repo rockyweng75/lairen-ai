@@ -10,9 +10,12 @@ export const LAST_MODULE_KEY = 'ui.lastModule';
 /** 各模組的首頁路由 */
 export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/home', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle', life: '/life' };
 
-/** 路由第一段屬於哪個模組（不在表內的是全家共用：家庭與設定、通知、助手…） */
+/**
+ * 路由第一段屬於哪個模組（不在表內的是全家共用：家庭與設定、通知、助手…）。
+ * 親友圈（#95）分享的是倉管物品與借用狀態，歸在倉管（issue 112）：倉管上鎖時親友圈也要驗證、倉管停用時不能進。
+ */
 const AREA_MODULE: Record<string, ModuleKey> = {
-  '(tabs)': 'inventory', item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory',
+  '(tabs)': 'inventory', item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory', circles: 'inventory',
   ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life',
 };
 export const areaModule = (area: string | undefined): ModuleKey | null => (area ? AREA_MODULE[area] ?? null : null);
