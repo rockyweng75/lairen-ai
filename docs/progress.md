@@ -736,3 +736,24 @@
 - 驗證：shared 439、app 346、relay 13、feedback 10；tsc、web 建置；e2e legal、onboarding、modules、quick-record、calendar、feedback、storage-secrets、security57、no-leak、due、household-key-rotate、invoice-match、life、life-more、life-timeout、local、m4、m6、personal-key、personal-key-rotate、photo-library、plan-push、records、relay、usedup、vehicle 通過；m0、m1（舊 API 註冊流程）、m2、m3、m5、rotate、drive（需 Google 用戶端 ID 的建置）在 main 上同樣失敗，與本次無關
 - 需擁有者：聯絡 Email、隱私權政策公開網址（repo 公開時可用 GitHub Pages 的 `docs/legal/privacy.md`）、著作權人名稱（NOTICE）、準據法管轄法院、付費資料平台解鎖與「贊助不換取功能」的關係、ML Kit／Gemini Nano 是否傳送使用統計
 - 需實機：使用聲明頁 Android 返回鍵、長文件捲動與字級放大、外部連結開啟瀏覽器、授權清單 742 筆的捲動效能
+
+## AI 助手內建規則補意圖（#108）
+
+- 規格：issue #108；資料模型見 docs/data-model.md §8「意圖目錄」
+- `@home/shared`
+  - `ai/intentCatalog.ts`：17 種意圖與欄位、`INTENT_DEFS`（標籤、所屬模組、例句、易混淆反例）、`NAV_TARGETS`、`LIFE_TOPIC_LABEL`、`intentModuleKey`、`helpText`、`QUICK_COMMANDS`／`quickCommandsFor`（#107 共用）
+  - `ai/intentRules.ts`：開畫面、聯絡、小工具、生活資訊、親友圈、用餐、繳費、車輛、記一筆（倉管規則之前）、行程（倉管規則之後）
+  - `ai/intentText.ts`：從 intent.ts 抽出的文字工具，新增 `futureDate`（明天、週六、下週三、3/5、10 號）、`timeOf`（下午三點半、19:30）
+  - `ai/intent.ts`：`parseIntentJson` 解析新欄位與必要欄位（相容舊輸出）、`intentSystemPrompt` 列出全部意圖（線上模型同一份）、`ruleConfident` 新意圖條件；18 題測試集「今天天氣如何」改為 life_query
+- App
+  - `data/assistant.ts`：新卡片 entry／vehicle／plan／meal／billRemind／billPaid（`CARD_MODULE`）、`respond` 新意圖回覆、`confirmCard(…, ctx)`（成員、個人帳加密）、線上模型加送車名（車輛上鎖不送）
+  - `data/mutations.ts` `undoCreates`：確認卡的「復原」
+  - `data/lifeAnswer.ts`：生活資訊只讀快取回答（天氣、降雨、油價、發票、停班停課）
+  - `features/AssistantCard.tsx`（確認卡欄位與分類、車種、重複切換，#107 面板共用）、`features/TimerNote.tsx`
+  - `data/moduleLock.ts` `intentModule` 改用意圖目錄
+- poc：`IntentSchema.kt`（新意圖、欄位、必要欄位）、`Prompts.kt`、`TestCases.kt`
+- 假設（issue 留言）：用餐確認與繳費提醒目前沒有獨立功能，先寫成家庭計劃行程／待辦；聯絡等 #106；親友圈借用引導到親友圈確認；計時只在畫面開著時倒數；匯率、金價目前沒有資料來源，回答說明
+- 測試：shared `intents108.test.ts`（每個意圖例句、反例、欄位、日期時間、schema 相容、模組與快速指令）；app `assistant108.test.ts`（確認卡寫入與復原、個人帳、多台車、行程用餐繳費、不寫入意圖、上鎖模組、生活資訊回答）
+- e2e：新增 `e2e/intents.web.js`（只用內建規則：各意圖確認卡、寫入與復原、生活資訊、開畫面、上鎖模組要求解鎖）
+- 需實機：Gemini Nano 用新系統指令的準確度與速度、生活資訊快取回答
+

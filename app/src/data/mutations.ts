@@ -603,6 +603,11 @@ export const mutations = {
     return { label: `登錄發票 ${input.invoice.number}`, ops, operationId: m.operationId, purchaseId: m.purchaseId, ids: { purchaseId: m.purchaseId } };
   },
 
+  /** ＃107／＃108 助手確認卡的「復原」：把這次新增的資料軟刪除（不還原欄位修改，例如車輛里程） */
+  undoCreates(m: Mutation): Mutation {
+    return { label: `復原${m.label}`, ops: m.ops.filter((o) => o.kind === 'create').map((o) => del(o.entity, o.entityId)) };
+  },
+
   // ── 家庭計劃 ──
   savePlan(existing: PlanEventLike | null, fields: Omit<PlanEventLike, 'id'>): Mutation | string {
     const err = validatePlan(fields);

@@ -1,4 +1,4 @@
-import { CATEGORY_MODULE, MODULE_REGISTRY, availableModules, type Intent, type ModuleKey, type NotifyCategory, type PlannedPush } from '@home/shared';
+import { CATEGORY_MODULE, MODULE_REGISTRY, availableModules, intentModuleKey, type Intent, type ModuleKey, type NotifyCategory, type PlannedPush } from '@home/shared';
 import { timedOut } from './appLock';
 import { areaModule } from './modules';
 import type { AppLockSettings, LockTimeout, ModuleLockSettings } from './vaultCore';
@@ -119,11 +119,8 @@ export const lifePushModule = (key: string): LockKey | null => (key.startsWith('
 
 /** 助手意圖會用到哪個模組的資料（null＝不碰資料，例如說明） */
 export function intentModule(intent: Intent): LockKey | null {
-  switch (intent.intent) {
-    case 'query_stock': case 'purchase': case 'consume': case 'discard': case 'asset_event': return 'inventory';
-    case 'needs_cloud': return 'ledger';
-    default: return null;
-  }
+  // ＃108：意圖目錄的所屬模組（記一筆、繳費→家計簿；車輛；行程、用餐→家庭計劃；生活資訊；開畫面依目標）
+  return intentModuleKey(intent);
 }
 
 /** 搜尋結果等清單：上鎖模組的結果不顯示 */

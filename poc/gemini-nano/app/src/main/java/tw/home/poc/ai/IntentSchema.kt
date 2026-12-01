@@ -13,6 +13,29 @@ data class Intent(
     val date: String? = null,
     val asset: String? = null,
     val eventType: String? = null,
+    // #108 新意圖的欄位（與 @home/shared ai/intentCatalog 相同；舊輸出沒有，一律選填）
+    val title: String? = null,
+    val category: String? = null,
+    val entryType: String? = null,
+    val personal: Boolean? = null,
+    val vehicle: String? = null,
+    val recordType: String? = null,
+    val odometer: Double? = null,
+    val liters: Double? = null,
+    val time: String? = null,
+    val repeat: String? = null,
+    val meal: String? = null,
+    val attend: Boolean? = null,
+    val billAction: String? = null,
+    val dueDay: Int? = null,
+    val topic: String? = null,
+    val contact: String? = null,
+    val channel: String? = null,
+    val target: String? = null,
+    val circle: String? = null,
+    val direction: String? = null,
+    val tool: String? = null,
+    val minutes: Double? = null,
 ) {
     fun summary(): String = buildList {
         add(intent)
@@ -23,10 +46,22 @@ data class Intent(
         date?.let { add("日期=$it") }
         asset?.let { add("設備=$it") }
         eventType?.let { add("事件=$it") }
+        title?.let { add("標題=$it") }
+        recordType?.let { add("車輛=$it") }
+        topic?.let { add("主題=$it") }
+        target?.let { add("畫面=$it") }
     }.joinToString("・")
 
     companion object {
-        val INTENTS = setOf("query_stock", "purchase", "consume", "discard", "asset_event", "needs_cloud", "unknown")
+        val INTENTS = setOf(
+            "query_stock", "purchase", "consume", "discard", "asset_event",
+            "ledger_entry", "vehicle_event", "plan_event", "meal_rsvp", "bill",
+            "life_query", "contact_action", "navigate", "circle_lend", "tool",
+            "needs_cloud", "unknown",
+        )
+        val RECORD_TYPES = setOf("Fuel", "Charge", "Service", "Repair", "Parking")
+        val LIFE_TOPICS = setOf("weather", "rain", "air", "oil", "suspension", "invoice", "fx", "gold", "rail", "bus", "holiday", "alert")
+        val NAV_TARGETS = setOf("ledger", "budget", "report", "items", "shopping", "locations", "plans", "todos", "vehicle", "life", "due", "notifications", "settings", "circles", "contacts", "history")
         fun fmt(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
     }
 }
@@ -76,6 +111,28 @@ object IntentParser {
             date = o.str("date"),
             asset = o.str("asset"),
             eventType = o.str("event_type"),
+            title = o.str("title"),
+            category = o.str("category"),
+            entryType = o.str("entry_type")?.takeIf { it in setOf("Income", "Expense") },
+            personal = o.bool("personal"),
+            vehicle = o.str("vehicle"),
+            recordType = o.str("record_type")?.takeIf { it in Intent.RECORD_TYPES },
+            odometer = o.num("odometer"),
+            liters = o.num("liters"),
+            time = o.str("time"),
+            repeat = o.str("repeat")?.takeIf { it in setOf("None", "Weekly", "Monthly", "Yearly") },
+            meal = o.str("meal")?.takeIf { it in setOf("breakfast", "lunch", "dinner") },
+            attend = o.bool("attend"),
+            billAction = o.str("bill_action")?.takeIf { it in setOf("remind", "paid") },
+            dueDay = o.num("due_day")?.toInt()?.takeIf { it in 1..31 },
+            topic = o.str("topic")?.takeIf { it in Intent.LIFE_TOPICS },
+            contact = o.str("contact"),
+            channel = o.str("channel")?.takeIf { it in setOf("call", "line", "sms") },
+            target = o.str("target")?.takeIf { it in Intent.NAV_TARGETS },
+            circle = o.str("circle"),
+            direction = o.str("direction")?.takeIf { it in setOf("lend", "borrow") },
+            tool = o.str("tool")?.takeIf { it in setOf("timer", "dinner") },
+            minutes = o.num("minutes")?.takeIf { it > 0 && it <= 1440 },
         )
 
         // 依意圖檢查必要欄位：缺了就視為本機解析失敗，交給雲端
@@ -87,16 +144,37 @@ object IntentParser {
                 r.eventType !in setOf("maintenance", "repair") -> "event_type"
                 else -> null
             }
+            "ledger_entry" -> if (r.amount == null) "amount" else null
+            "vehicle_event" -> if (r.recordType == null) "record_type" else null
+            "plan_event" -> if (r.title == null) "title" else if (r.date == null) "date" else null
+            "meal_rsvp" -> if (r.attend == null) "attend" else null
+            "bill" -> if (r.title == null) "title" else if (r.billAction == null) "bill_action" else null
+            "life_query" -> if (r.topic == null) "topic" else null
+            "contact_action" -> if (r.contact == null) "contact" else null
+            "navigate" -> if (r.target == null) "target" else null
+            "circle_lend" -> if (r.item == null) "item" else null
+            "tool" -> if (r.tool == null) "tool" else null
             else -> null
         }
         if (missing != null) return ParseResult.Invalid("缺少必要欄位 $missing")
         if (r.date != null && !Regex("""\d{4}-\d{2}-\d{2}""").matches(r.date)) return ParseResult.Invalid("日期格式錯誤：${r.date}")
-        if ((r.amount ?: 0.0) < 0 || (r.quantity ?: 0.0) < 0) return ParseResult.Invalid("數值不可為負")
+        if (r.time != null && !Regex("""([01]\d|2[0-3]):[0-5]\d""").matches(r.time)) return ParseResult.Invalid("時間格式錯誤：${r.time}")
+        if ((r.amount ?: 0.0) < 0 || (r.quantity ?: 0.0) < 0 || (r.odometer ?: 0.0) < 0) return ParseResult.Invalid("數值不可為負")
         return ParseResult.Ok(r)
     }
 
     private fun JSONObject.str(k: String): String? =
         if (!has(k) || isNull(k)) null else optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
+
+    private fun JSONObject.bool(k: String): Boolean? {
+        if (!has(k) || isNull(k)) return null
+        return when (val v = opt(k)) {
+            is Boolean -> v
+            "true" -> true
+            "false" -> false
+            else -> null
+        }
+    }
 
     private fun JSONObject.num(k: String): Double? {
         if (!has(k) || isNull(k)) return null

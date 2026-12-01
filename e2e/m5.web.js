@@ -58,6 +58,9 @@ const SHOTS = process.argv[2] ?? '.';
   console.log('effects:', (await A.getByTestId('ai-card').last().textContent()).match(/確認後會：.*/)?.[0]);
   await shot('a1-card');
   await A.getByTestId('ai-card-confirm').last().click();
+  // 採購確認後直接開「這次採購」看入庫結果，再回到助手
+  await A.waitForURL(/\/purchase\//);
+  await A.goBack();
   await A.getByTestId('ai-card-open').last().waitFor();
 
   // 取消

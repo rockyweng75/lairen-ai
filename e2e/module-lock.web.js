@@ -7,6 +7,7 @@
 // 截圖（失敗時）寫到 E2E_SHOTS（預設系統暫存資料夾）；不要提交進 repo
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
+const { acceptConsent } = require('./lib/consent');
 const { readLocal } = require('./lib/local');
 const http = require('http');
 const fs = require('fs');
@@ -54,6 +55,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
   try {
     await A.goto('http://localhost:8081/');
+    await acceptConsent(A);
     await A.getByTestId('go-create').click();
     await A.getByTestId('household-name').fill('甜蜜的家');
     await A.getByTestId('display-name').fill('爸爸');

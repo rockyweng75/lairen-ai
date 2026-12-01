@@ -4,8 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Chip, ConfirmCard, ConfirmDialog, SegmentedControl, useToast, type ConfirmField } from '../components';
-import { CARD_TITLE, cardEffects, confirmCard, ENGINE_LABEL, respond, understand, type Card, type CardFields, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { BackHeader, BottomSheet, Button, Chip, ConfirmDialog, SegmentedControl, useToast } from '../components';
+import { CARD_MODULE, confirmCard, ENGINE_LABEL, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { AssistantCard } from '../features/AssistantCard';
+import { TimerNote } from '../features/TimerNote';
+import { lifeAnswer } from '../data/lifeAnswer';
+import { mutations } from '../data/mutations';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
 import { analysisSummary } from '../data/analysis';
 import { onSharedIn, setReceiptDraft, setScanCodes, takeSharedIn } from '../data/handoff';
@@ -29,7 +33,7 @@ import { intentModule, lockName, type LockKey } from '../data/moduleLock';
 import { useModuleLocks } from '../features/AppLock';
 import { ModuleUnlockSheet } from '../features/ModuleLock';
 
-const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '冷氣清洗好了，花了 1800'];
+const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '午餐 120', '週六 10 點帶小明打疫苗', '明天會下雨嗎'];
 const MAX = 200;
 
 /** 照片辨識結果快取（只在這台裝置） */
@@ -41,7 +45,7 @@ export default function Assistant() {
   const t = useTheme();
   const toast = useToast();
   const router = useRouter();
-  const { sync, me, household, mutate } = useSession();
+  const { sync, me, household, mutate, sealPersonal } = useSession();
   const ai = useLocalAi();
   // #94：問題用到上鎖且還沒解鎖的模組時，先要求解鎖
   const { hidden } = useModuleLocks();
@@ -114,11 +118,19 @@ export default function Assistant() {
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` } });
       return;
     }
-    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory') });
+    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory'), hideVehicles: locked.has('vehicle') });
     const mod = intentModule(u.intent);
     if (mod && locked.has(mod)) return askUnlock(mod, q);
-    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined });
+    // ＃108 生活資訊：只讀快取回答（不發請求）
+    if (u.intent.intent === 'life_query' && u.intent.topic) {
+      if (!isModuleOn(sync, 'life')) { append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, text: '生活資訊模組沒有開啟，可以到家庭與設定開啟。', link: { label: '前往家庭與設定', href: '/household' } }); return; }
+      const a = await lifeAnswer(u.intent.topic, u.intent.date, today);
+      append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
+      return;
+    }
+    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m) });
     append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply });
+    if (reply.navigate) router.push(reply.navigate as never);
   };
   const askUnlock = (mod: LockKey, q: string) => {
     append({ role: 'assistant', engine: 'rules', text: `這個問題會用到「${lockName(mod)}」的資料，${lockName(mod)}已上鎖。解鎖後再回答。`, locked: { module: mod, question: q, state: 'pending' } });
@@ -223,7 +235,10 @@ export default function Assistant() {
 
   const updateCard = (id: string, card: Card) => patch(id, { card });
   const confirm = (m: ChatMessage) => {
-    const r = confirmCard(sync, m.card!, m.id);
+    // #94／＃108：卡片所屬模組上鎖時，先解鎖才寫入
+    const mod = CARD_MODULE[m.card!.kind];
+    if (hidden.has(mod)) { askUnlock(mod, ''); return; }
+    const r = confirmCard(sync, m.card!, m.id, { me: me?.id ?? null, meName: me?.displayName, seal: sealPersonal });
     if ('error' in r) {
       setErrors({ ...errors, [m.id]: r });
       append({ role: 'assistant', text: `${r.error}，請在卡片上修改後再確認。` });
@@ -235,34 +250,10 @@ export default function Assistant() {
     updateCard(m.id, { ...m.card!, state: 'confirmed', result: r.result });
     // 採購確認後直接開「這次採購」看入庫結果
     if (r.result.href.startsWith('/purchase/')) router.push(r.result.href as never);
-    else toast.show({ message: r.result.text });
-  };
-
-  const fieldsOf = (m: ChatMessage): ConfirmField[] => {
-    const f = m.card!.fields;
-    const err = errors[m.id];
-    const e = (k: keyof CardFields) => (err?.field === k ? err.error : undefined);
-    if (m.card!.kind === 'expiry') {
-      return [
-        { key: 'item', label: '物品', value: f.item, error: e('item') },
-        { key: 'date', label: '有效期限', value: f.date, error: e('date') },
-      ];
-    }
-    if (m.card!.kind === 'asset_event') {
-      return [
-        { key: 'item', label: '設備', value: f.item, error: e('item') },
-        { key: 'note', label: '內容', value: f.note, placeholder: '例：清洗濾網' },
-        { key: 'amount', label: '費用 NT$', value: f.amount, keyboard: 'number-pad', error: e('amount'), placeholder: '選填' },
-        { key: 'date', label: '日期', value: f.date, error: e('date') },
-      ];
-    }
-    const base: ConfirmField[] = [
-      { key: 'item', label: '物品', value: f.item, error: e('item') },
-      { key: 'quantity', label: '數量', value: f.quantity, keyboard: 'decimal-pad', error: e('quantity') },
-      { key: 'unit', label: '單位', value: f.unit, error: e('unit') },
-    ];
-    if (m.card!.kind !== 'purchase') return [...base, { key: 'date', label: m.card!.kind === 'consume' ? '用完日' : '日期', value: f.date, error: e('date') }];
-    return [...base, { key: 'amount', label: '金額 NT$', value: f.amount, keyboard: 'number-pad', error: e('amount') }, { key: 'store', label: '商店', value: f.store, placeholder: '選填' }, { key: 'date', label: '日期', value: f.date, error: e('date') }];
+    else if (['entry', 'billPaid', 'vehicle', 'plan', 'meal', 'billRemind'].includes(m.card!.kind)) {
+      // ＃108 新卡片：可復原（軟刪除這次新增的資料）
+      toast.show({ message: r.result.text, onUndo: async () => { await mutate(mutations.undoCreates(r.mutation)); updateCard(m.id, { ...m.card!, state: 'cancelled' }); } });
+    } else toast.show({ message: r.result.text });
   };
 
   const engineOk = deviceModel && ai.status === 'available';
@@ -317,27 +308,20 @@ export default function Assistant() {
                 {m.link ? <Pressable accessibilityRole="link" onPress={() => router.push(m.link!.href as never)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{m.link.label}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
               </View>
               {m.card ? (
-                <ConfirmCard
-                  testID="ai-card"
-                  title={`${CARD_TITLE[m.card.kind]}・${m.card.fields.item || '未填'}`}
-                  state={m.card.state}
-                  fields={fieldsOf(m)}
-                  effects={cardEffects(sync, m.card)}
-                  extra={m.card.kind === 'asset_event' ? (
-                    <View style={{ paddingTop: t.space[2] }}>
-                      <SegmentedControl value={m.card.fields.eventType} onChange={(v) => updateCard(m.id, { ...m.card!, fields: { ...m.card!.fields, eventType: v } })} options={[{ value: 'maintenance', label: '保養' }, { value: 'repair', label: '維修' }]} testID="ai-card-type" />
-                    </View>
-                  ) : undefined}
-                  onChange={(k, v) => {
-                    if (errors[m.id]?.field === k) { const { [m.id]: _, ...rest } = errors; setErrors(rest); }
-                    updateCard(m.id, { ...m.card!, fields: { ...m.card!.fields, [k]: v } });
+                <AssistantCard
+                  card={m.card}
+                  sync={sync}
+                  error={errors[m.id]}
+                  onChange={(card, k) => {
+                    if (k && errors[m.id]?.field === k) { const { [m.id]: _, ...rest } = errors; setErrors(rest); }
+                    updateCard(m.id, card);
                   }}
                   onConfirm={() => confirm(m)}
                   onCancel={() => updateCard(m.id, { ...m.card!, state: 'cancelled' })}
-                  result={m.card.result ? { text: m.card.result.text, linkLabel: m.card.result.href.startsWith('/asset') ? '查看設備' : m.card.result.href.startsWith('/purchase') ? '查看這次採購' : m.card.result.href === '/ledger' ? '查看家計簿' : '查看物品' } : undefined}
-                  onOpen={m.card.result ? () => router.push(m.card!.result!.href as never) : undefined}
+                  onOpen={() => router.push(m.card!.result!.href as never)}
                 />
               ) : null}
+              {m.timer ? <TimerNote endsAt={m.timer.endsAt} /> : null}
               {m.quick?.length ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
                   {m.quick.map((q) => <Chip key={q} label={q} onPress={() => void send(q)} testID={`ai-quick-${q}`} />)}

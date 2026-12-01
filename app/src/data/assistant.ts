@@ -1,13 +1,16 @@
-import { formatNtd, formatQuantity, intentSystemPrompt, locationPath, ONLINE_PROVIDERS, parseIntentJson, ruleConfident, ruleParse, toBase, type Intent, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult } from '@home/shared';
+import { formatNtd, formatQuantity, helpText, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, ruleConfident, ruleParse, toBase, type Intent, type IntentModule, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from './inventory';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
-import type { ShoppingRow } from './ledger';
+import type { EntryFields, ShoppingRow } from './ledger';
+import { vehicles } from './vehicle';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費' };
+/** ＃108：卡片所屬模組（上鎖時確認前要求解鎖） */
+export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger' };
 
 export interface CardFields {
   item: string;
@@ -18,6 +21,20 @@ export interface CardFields {
   date: string;
   eventType: 'maintenance' | 'repair';
   note: string;
+  // ── ＃108（舊對話沒有這些欄位，讀取時一律 ?? ''） ──
+  /** 帳目說明、行程標題、帳單名稱 */
+  title?: string;
+  category?: string;
+  entryType?: 'Income' | 'Expense';
+  /** '1'＝記到個人帳（只有使用者明說時） */
+  personal?: string;
+  vehicle?: string;
+  recordType?: RecordType;
+  odometer?: string;
+  liters?: string;
+  time?: string;
+  repeat?: Repeat;
+  attend?: string;
 }
 export interface Card {
   kind: CardKind;
@@ -47,6 +64,10 @@ export interface ChatMessage {
   quick?: string[];
   /** #94：問題用到上鎖模組的資料，解鎖後才回答 */
   locked?: { module: string; question: string; state: 'pending' | 'done' };
+  /** ＃108 小工具：計時（結束時間 ISO） */
+  timer?: { endsAt: string; minutes: number };
+  /** ＃108 開畫面：回覆後直接開啟 */
+  navigate?: string;
 }
 
 // ── 理解：本機 Gemini → 內建規則（有把握）→ 線上模型 ──
@@ -63,8 +84,8 @@ export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, r
  * 理解一句話：本機 Gemini（可用時）→ 內建規則（有把握就直接用）→ 線上模型（有開啟才用）→ 規則結果加說明。
  * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
-export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hideItems?: boolean } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
-  const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name) };
+export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hideItems?: boolean; hideVehicles?: boolean } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
+  const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: vehicles(s).map((v) => v.name) };
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
   if (mode === 'rules') return rules();
@@ -85,7 +106,9 @@ export async function understand(text: string, s: SyncState, today: string, mode
     const provider = ONLINE_PROVIDERS[online.config.provider].name;
     // #94：倉管上鎖且還沒解鎖時，不把物品名稱送給線上模型
     const names = opts.hideItems ? [] : [...ctx.items, ...ctx.assets].slice(0, 200);
-    const system = `${intentSystemPrompt(today)}${names.length ? `\n家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。` : ''}`;
+    // ＃108：車名（車輛上鎖時不送）；不送帳目、金額、行程、聯絡人、個人帳（data-model §8）
+    const cars = opts.hideVehicles ? [] : ctx.vehicles.slice(0, 20);
+    const system = `${intentSystemPrompt(today)}${names.length ? `\n家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。` : ''}${cars.length ? `\n家裡的車：${cars.join('、')}。vehicle 用這些名稱。` : ''}`;
     try {
       const raw = await online.call(online.config, { system, text, json: true, maxTokens: 256 });
       const p = parseIntentJson(raw);
@@ -110,12 +133,66 @@ export function matchItem(s: SyncState, name: string | null, tracking: 'Consumab
   return hits.sort((a, b) => Math.abs(a.name.length - q.length) - Math.abs(b.name.length - q.length))[0] ?? null;
 }
 
-const HELP = '我可以幫你查庫存、記採購、記使用或丟棄、記設備保養維修。例如「用了 2 包衛生紙」「昨天在全聯買洗衣精 199 元」。';
+export interface RespondOpts {
+  onlineProvider?: string | null;
+  question?: string;
+  summary?: string;
+  /** ＃108：只列開啟的模組（unknown 說明、開畫面） */
+  enabled?: (m: IntentModule) => boolean;
+  /** 隨機來源（今天吃什麼；測試用固定值） */
+  random?: () => number;
+  now?: number;
+}
+
+const DINNER = ['滷肉飯', '水餃', '咖哩飯', '牛肉麵', '炒飯', '義大利麵', '火鍋', '便當', '拉麵', '番茄炒蛋配白飯', '三杯雞', '鍋燒意麵'];
 
 /** 依意圖產生回覆：查詢直接回答；寫入類產生待確認卡片 */
-export function respond(s: SyncState, intent: Intent, today: string, opts: { onlineProvider?: string | null; question?: string; summary?: string } = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent'> {
+export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
+  const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
   switch (intent.intent) {
+    case 'ledger_entry': {
+      const type = intent.entryType ?? (ledgerCategory(intent.category ?? 'other').type === 'Income' ? 'Income' : 'Expense');
+      const cat = LEDGER_CATEGORIES.find((c) => c.key === intent.category && c.type === type)?.key ?? (type === 'Income' ? 'otherInc' : 'other');
+      return { text: `幫你整理成一筆${type === 'Income' ? '收入' : '支出'}，確認後才會記進${intent.personal ? '個人帳' : '共用帳'}：`, card: { kind: 'entry', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), category: cat, entryType: type, personal: intent.personal ? '1' : '', date: intent.date ?? today } } };
+    }
+    case 'vehicle_event': {
+      const list = vehicles(s);
+      if (!list.length) return { text: '還沒有登記車輛。先到車輛新增一台車，之後就能用一句話記加油、保養。', link: { label: '前往車輛', href: '/vehicle' } };
+      const v = list.find((x) => x.name === intent.vehicle) ?? (list.length === 1 ? list[0] : null);
+      const type = intent.recordType ?? 'Fuel';
+      return { text: `幫你整理成${RECORD_LABEL[type]}紀錄${v ? '' : `，家裡有 ${list.length} 台車，請選是哪一台`}，確認後才會寫入：`, card: { kind: 'vehicle', state: 'pending', fields: { ...blank, vehicle: v?.name ?? '', recordType: type, amount: amt(intent.amount), odometer: amt(intent.odometer), liters: amt(intent.liters), date: intent.date ?? today } } };
+    }
+    case 'plan_event':
+      return { text: '幫你整理成家庭計劃的行程，確認後才會加入：', card: { kind: 'plan', state: 'pending', fields: { ...blank, title: intent.title ?? '', date: intent.date ?? today, time: intent.time ?? '', repeat: intent.repeat ?? 'None' } } };
+    case 'meal_rsvp': {
+      const meal = intent.meal === 'breakfast' ? '早餐' : intent.meal === 'lunch' ? '午餐' : '晚餐';
+      return { text: '幫你告訴家人，確認後會加到家庭計劃：', card: { kind: 'meal', state: 'pending', fields: { ...blank, title: `${intent.attend === false ? '不回家吃' : '回家吃'}${meal}`, attend: intent.attend === false ? '' : '1', date: intent.date ?? today } } };
+    }
+    case 'bill':
+      if (intent.billAction === 'paid') {
+        return { text: '幫你記下這筆繳費，確認後會記進家計簿：', card: { kind: 'billPaid', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), category: /電|水|瓦斯|網路|電話|手機/.test(intent.title ?? '') ? 'utility' : 'other', entryType: 'Expense', date: intent.date ?? today } } };
+      }
+      return { text: '幫你設定繳費提醒，確認後會加到家庭計劃的待辦：', card: { kind: 'billRemind', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), date: intent.date ?? today, repeat: intent.repeat ?? 'Monthly' } } };
+    case 'life_query':
+      // 實際內容由畫面讀生活資訊快取回答（lifeAnswer）；這裡只是沒有快取時的退路
+      return { text: '生活資訊在這裡看：', link: { label: '前往生活資訊', href: '/life' } };
+    case 'contact_action':
+      return { text: `通訊錄還沒推出，暫時不能直接${intent.channel === 'line' ? '傳 LINE' : intent.channel === 'sms' ? '傳訊息' : '打電話'}給「${intent.contact}」。通訊錄上線後就能用這句話撥號或開啟通訊軟體。` };
+    case 'navigate': {
+      const nav = intent.target ? NAV_TARGETS[intent.target] : null;
+      if (!nav || nav.href === '/contacts') return { text: '這個畫面還沒有推出。' };
+      if (nav.module && opts.enabled && !opts.enabled(nav.module)) return { text: `「${nav.label}」模組沒有開啟，可以到家庭與設定開啟。`, link: { label: '前往家庭與設定', href: '/household' } };
+      return { text: `開啟「${nav.label}」。`, link: { label: `前往${nav.label}`, href: nav.href }, navigate: nav.href };
+    }
+    case 'circle_lend':
+      return { text: intent.direction === 'borrow' ? `向「${intent.circle}」借「${intent.item}」要在親友圈確認對方有登記可借，開啟親友圈：` : `借「${intent.item}」給「${intent.circle}」要在親友圈選擇借用請求後確認，開啟親友圈：`, link: { label: '前往親友圈', href: '/circles' } };
+    case 'tool':
+      if (intent.tool === 'timer' && intent.minutes) {
+        const label = intent.minutes < 1 ? `${Math.round(intent.minutes * 60)} 秒` : `${intent.minutes} 分鐘`;
+        return { text: `開始計時 ${label}。這個計時只在畫面開著時倒數。`, timer: { endsAt: new Date((opts.now ?? Date.now()) + intent.minutes * 60_000).toISOString(), minutes: intent.minutes } };
+      }
+      return { text: `今天吃「${DINNER[Math.floor((opts.random ?? Math.random)() * DINNER.length) % DINNER.length]}」如何？不喜歡就再問一次。` };
     case 'query_stock': {
       const it = matchItem(s, intent.item, 'Consumable');
       if (!it) return { text: `家裡沒有登記「${intent.item}」。要新增的話可以到物品頁按 ＋。`, link: { label: '前往物品', href: '/items' } };
@@ -145,7 +222,7 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: { onl
       }
       return { text: '這類分析問題需要線上模型。可以到助手設定開啟線上模型，或先看報表與預算頁的趨勢和提示。', link: { label: '前往報表', href: '/ledger/report' } };
     default:
-      return { text: HELP };
+      return { text: helpText(opts.enabled) };
   }
 }
 
@@ -154,6 +231,23 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(/,/g, ''))
 /** 確認後會：列出連動結果 */
 export function cardEffects(s: SyncState, c: Card): string[] {
   const f = c.fields;
+  switch (c.kind) {
+    case 'entry': case 'billPaid': {
+      const n = num(f.amount ?? '');
+      return [`${f.personal ? '個人帳' : '共用帳'}記一筆${f.entryType === 'Income' ? '收入' : '支出'}${n ? ` ${formatNtd(n)}` : ''}（${ledgerCategory(f.category ?? 'other', f.entryType ?? 'Expense').name}）`];
+    }
+    case 'vehicle': {
+      const n = num(f.amount ?? '');
+      const out = [`記錄${RECORD_LABEL[f.recordType ?? 'Fuel']}${f.vehicle ? `（${f.vehicle}）` : ''}`];
+      if (n) out.push(`記帳 ${formatNtd(n)}（交通）`);
+      if (num(f.odometer ?? '')) out.push(`里程更新為 ${num(f.odometer ?? '')!.toLocaleString('en-US')} km`);
+      return out;
+    }
+    case 'plan': return [`加入家庭計劃 ${f.date.replace(/-/g, '/')}${f.time ? ` ${f.time}` : ''}${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
+    case 'meal': return [`家庭計劃 ${f.date.replace(/-/g, '/')} 顯示「${f.title}」，家人都看得到`];
+    case 'billRemind': return [`加入待辦「繳${f.title}」，${f.repeat === 'Monthly' ? '每月' : f.repeat === 'Yearly' ? '每年' : ''} ${f.date.replace(/-/g, '/')} 前一天提醒`];
+    default: break;
+  }
   if (c.kind === 'asset_event') {
     const out = [`記錄${f.eventType === 'repair' ? '維修' : '保養'}`];
     if (num(f.amount)) out.push(`記帳 ${formatNtd(num(f.amount)!)}（居家維護）`);
@@ -178,16 +272,63 @@ export function cardEffects(s: SyncState, c: Card): string[] {
 
 /** 加上來源對話（SourceMessageId），追溯資料由哪段對話產生 */
 function tagSource(ops: OpDraft[], msgId: string): OpDraft[] {
-  return ops.map((o) => (o.kind === 'create' && (o.entity === 'transaction' || o.entity === 'assetEvent' || o.entity === 'ledgerEntry' || o.entity === 'purchaseLine') ? { ...o, fields: { ...o.fields, sourceMessageId: msgId } } : o));
+  return ops.map((o) => (o.kind === 'create' && (o.entity === 'transaction' || o.entity === 'assetEvent' || o.entity === 'ledgerEntry' || o.entity === 'purchaseLine' || o.entity === 'vehicleRecord' || o.entity === 'planEvent') ? { ...o, fields: { ...o.fields, sourceMessageId: msgId } } : o));
 }
 
 /** 確認寫入：驗證欄位並產生 Mutation；缺必要欄位回傳 { field, error } */
-export function confirmCard(s: SyncState, c: Card, msgId: string): { mutation: Mutation; result: { text: string; href: string } } | { field: keyof CardFields; error: string } {
+export interface ConfirmCtx {
+  /** 目前成員（行程指派、車輛紀錄、個人帳） */
+  me?: string | null;
+  meName?: string;
+  /** 個人帳加密（session.sealPersonal）；沒有時不能記個人帳 */
+  seal?: (f: EntryFields) => string;
+}
+
+export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCtx = {}): { mutation: Mutation; result: { text: string; href: string } } | { field: keyof CardFields; error: string } {
   const f = c.fields;
   const q = num(f.quantity);
   const amount = num(f.amount);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '日期格式應為 YYYY-MM-DD' };
   if (amount != null && !(amount > 0)) return { field: 'amount', error: '金額需大於 0' };
+
+  if (c.kind === 'entry' || c.kind === 'billPaid') {
+    if (amount == null) return { field: 'amount', error: '請輸入金額' };
+    const type = f.entryType ?? 'Expense';
+    const title = (f.title ?? '').trim();
+    const fields: EntryFields = { type, amount, date: f.date, category: ledgerCategory(f.category ?? 'other', type).key, paymentMethod: 'Cash', note: c.kind === 'billPaid' ? `繳${title.replace(/^繳/, '')}` : title, source: 'Manual', sourceRefId: null };
+    const personal = !!f.personal;
+    if (personal && (!ctx.me || !ctx.seal)) return { field: 'personal', error: '個人帳要先在家計簿設定個人帳金鑰' };
+    const m = mutations.addEntry(fields, personal ? ctx.me! : null, personal ? ctx.seal : undefined);
+    if (typeof m === 'string') return { field: 'amount', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記一筆 ${formatNtd(amount)}${fields.note ? `・${fields.note}` : ''}`, href: '/ledger' } };
+  }
+  if (c.kind === 'vehicle') {
+    const list = vehicles(s);
+    const v = list.find((x) => x.name === (f.vehicle ?? '').trim());
+    if (!v) return { field: 'vehicle', error: list.length ? `請選擇車輛（${list.map((x) => x.name).join('、')}）` : '還沒有登記車輛' };
+    if (amount == null) return { field: 'amount', error: '請輸入金額' };
+    const type = f.recordType ?? 'Fuel';
+    const odo = num(f.odometer ?? '');
+    const liters = num(f.liters ?? '');
+    const m = mutations.addRecord(v, { type, date: f.date, odometer: odo, amount, liters, fullTank: false, note: '', isRegularService: type === 'Service' }, ctx.me ?? null);
+    if (typeof m === 'string') return { field: m.includes('里程') ? 'odometer' : m.includes('數量') ? 'liters' : 'amount', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記錄${v.name}${RECORD_LABEL[type]} ${formatNtd(amount)}`, href: '/vehicle' } };
+  }
+  if (c.kind === 'plan' || c.kind === 'meal' || c.kind === 'billRemind') {
+    const time = (f.time ?? '').trim();
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { field: 'time', error: '時間格式應為 HH:MM' };
+    const title = (f.title ?? '').trim();
+    if (!title) return { field: 'title', error: c.kind === 'billRemind' ? '請輸入帳單名稱' : '請輸入標題' };
+    const fullTitle = c.kind === 'meal' ? `${ctx.meName ? `${ctx.meName} ` : ''}${title}` : c.kind === 'billRemind' ? `繳${title.replace(/^繳/, '')}${amount ? ` ${formatNtd(amount)}` : ''}` : title;
+    const m = mutations.savePlan(null, {
+      kind: c.kind === 'billRemind' ? 'Todo' : 'Event', title: fullTitle, startDate: f.date, endDate: null,
+      allDay: c.kind !== 'plan' || !time, startTime: c.kind === 'plan' && time ? time : null,
+      repeat: c.kind === 'meal' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'plan' && time ? 'Min30' : 'None',
+      assignees: c.kind === 'meal' && ctx.me ? [ctx.me] : [],
+    });
+    if (typeof m === 'string') return { field: m.includes('時間') ? 'time' : m.includes('標題') ? 'title' : 'date', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已加入「${fullTitle}」`, href: c.kind === 'billRemind' ? '/plans/todos' : '/plans' } };
+  }
 
   if (c.kind === 'expiry') {
     const it = matchItem(s, f.item, 'Consumable');

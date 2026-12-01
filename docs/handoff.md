@@ -105,6 +105,14 @@ lairen-ai/
 - [x] 沒有同步管道的家庭可加入瀏覽，畫面說明不能申請
 - [ ] 可送、徵求、合購（後續）
 
+**AI 助手意圖**（#108，`@home/shared` ai/intentCatalog、ai/intentRules）
+- [x] 內建規則補記一筆、車輛、行程、用餐確認、繳費、生活資訊、聯絡、開畫面、親友圈借用、小工具；每個意圖 ≥5 正例＋易混淆反例（單元測試）
+- [x] Gemini Nano 與線上模型共用同一份系統指令與 schema，poc IntentSchema.kt／Prompts.kt 同步；`parseIntentJson` 相容舊輸出
+- [x] 寫入類產生確認卡，確認後經 mutations 寫入，Toast 可復原；生活資訊只讀快取回答
+- [x] 上鎖模組先要求解鎖；個人帳預設不讀、明說才記
+- [x] unknown 列出能做的事；快速指令來源與 #107 共用
+- 需實機：Gemini Nano 對新意圖的判斷（新系統指令長度）、生活資訊快取回答
+
 **模組切換**（Modules）→ modules → HouseholdModule
 - [ ] 所有模組（含居家倉管）可停用，但至少保留一個模組；停用模組不刪資料，重新啟用資料仍在（#37）
 

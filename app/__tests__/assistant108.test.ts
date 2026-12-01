@@ -1,0 +1,137 @@
+import { applyOp, emptyMaterialized, HlcClock, ruleParse, type Op } from '@home/shared';
+import { cardEffects, confirmCard, respond, type Card } from '../src/data/assistant';
+import { entryViews } from '../src/data/ledger';
+import { formatLifeAnswer } from '../src/data/lifeAnswer';
+import { intentModule } from '../src/data/moduleLock';
+import { mutations, type Mutation } from '../src/data/mutations';
+import { liveRows, type SyncState } from '../src/data/sync';
+
+jest.mock('expo-crypto', () => {
+  let n = 0;
+  return { randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
+});
+
+function device() {
+  const m = emptyMaterialized();
+  let seq = 0;
+  let t = 1_763_000_000_000;
+  const clock = new HlcClock('d', undefined, () => (t += 10));
+  return {
+    get s(): SyncState { return { entities: m.entities }; },
+    run<T extends Mutation | string>(mu: T): Exclude<T, string> {
+      if (typeof mu === 'string') throw new Error(mu);
+      (mu as Mutation).ops.forEach((o, i) => applyOp(m, { ...o, id: `d-${seq + 1}-${i}`, device: 'd', seq: ++seq, hlc: clock.tick(), author: 'm' } as Op));
+      return mu as Exclude<T, string>;
+    },
+  };
+}
+const today = '2026-11-28';
+const parse = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, vehicles: liveRows<{ name: string }>(d.s, 'vehicle').map((v) => v.name) });
+const shared = (s: SyncState) => entryViews(s, 'me', () => null);
+
+describe('#108 新意圖 → 確認卡 → 確認後才寫入', () => {
+  it('記一筆：預設共用帳，確認後寫入家計簿，可復原', () => {
+    const d = device();
+    const r = respond(d.s, parse('午餐 120', d), today);
+    expect(r.card).toMatchObject({ kind: 'entry', state: 'pending', fields: { amount: '120', category: 'dining', entryType: 'Expense', personal: '' } });
+    expect(shared(d.s)).toHaveLength(0); // 還沒確認不寫入
+    expect(cardEffects(d.s, r.card!)).toEqual(['共用帳記一筆支出 NT$ 120（餐飲）']);
+    const ok = confirmCard(d.s, r.card!, 'msg-1');
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(shared(d.s)).toMatchObject([{ amount: 120, category: 'dining', ownerUserId: null }]);
+    d.run(mutations.undoCreates(ok.mutation));
+    expect(shared(d.s)).toHaveLength(0);
+  });
+  it('個人帳：沒有個人帳金鑰時擋下', () => {
+    const d = device();
+    const r = respond(d.s, parse('晚餐 380 記個人帳', d), today);
+    expect(r.card?.fields.personal).toBe('1');
+    expect(confirmCard(d.s, r.card!, 'm')).toMatchObject({ field: 'personal' });
+  });
+  it('車輛：一台車自動帶入，里程必填，確認後同時記帳', () => {
+    const d = device();
+    expect(respond(d.s, parse('加油 1200', d), today).link?.href).toBe('/vehicle'); // 沒車
+    d.run(mutations.saveVehicle(null, { name: '家用車', model: '', year: 2022, plate: 'abc-1234', kind: 'Gasoline', odometer: 35000, inspectionDue: null, shared: true }, today, []));
+    const noOdo = respond(d.s, parse('加油 1200', d), today).card!;
+    expect(noOdo.fields).toMatchObject({ vehicle: '家用車', recordType: 'Fuel', amount: '1200' });
+    expect(confirmCard(d.s, noOdo, 'm')).toMatchObject({ field: 'odometer' });
+    const card = respond(d.s, parse('加油 1200 里程 35210', d), today).card!;
+    const ok = confirmCard(d.s, card, 'm', { me: 'me' });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'vehicleRecord')).toHaveLength(1);
+    expect(shared(d.s)).toMatchObject([{ amount: 1200, category: 'transport' }]);
+  });
+  it('多台車時要選車', () => {
+    const d = device();
+    for (const name of ['爸爸的車', '媽媽的車']) d.run(mutations.saveVehicle(null, { name, model: '', year: 2022, plate: '', kind: 'Gasoline', odometer: 1000, inspectionDue: null, shared: true }, today, []));
+    const r = respond(d.s, parse('加油 1200 里程 2000', d), today);
+    expect(r.text).toContain('2 台車');
+    expect(confirmCard(d.s, r.card!, 'm')).toMatchObject({ field: 'vehicle' });
+  });
+  it('行程、用餐確認、繳費提醒寫入家庭計劃；已繳記家計簿', () => {
+    const d = device();
+    const plan = respond(d.s, parse('週六 10 點帶小明打疫苗', d), today).card!;
+    const a = confirmCard(d.s, plan, 'm');
+    if ('error' in a) throw new Error(a.error);
+    d.run(a.mutation);
+    const meal = respond(d.s, parse('今晚不回家吃飯', d), today).card!;
+    const b = confirmCard(d.s, meal, 'm', { me: 'me', meName: '媽媽' });
+    if ('error' in b) throw new Error(b.error);
+    d.run(b.mutation);
+    const bill = respond(d.s, parse('管理費 2000 每月 10 號', d), today).card!;
+    expect(bill.kind).toBe('billRemind');
+    const c = confirmCard(d.s, bill, 'm');
+    if ('error' in c) throw new Error(c.error);
+    d.run(c.mutation);
+    const plans = liveRows<{ title: string; startTime: string | null; repeat: string; kind: string; assignees: string[] }>(d.s, 'planEvent');
+    expect(plans).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: '帶小明打疫苗', startTime: '10:00' }),
+      expect.objectContaining({ title: '媽媽 不回家吃晚餐', assignees: ['me'] }),
+      expect.objectContaining({ title: '繳管理費 NT$ 2,000', repeat: 'Monthly', kind: 'Todo' }),
+    ]));
+    const paid = respond(d.s, parse('繳了電話費', d), today).card!;
+    expect(confirmCard(d.s, paid, 'm')).toMatchObject({ field: 'amount' }); // 沒金額要補
+    const ok = confirmCard(d.s, { ...paid, fields: { ...paid.fields, amount: '899' } }, 'm');
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(shared(d.s)).toMatchObject([{ amount: 899, category: 'utility', note: '繳電話費' }]);
+  });
+  it('不寫入的意圖：開畫面、聯絡、親友圈、小工具、說明', () => {
+    const d = device();
+    expect(respond(d.s, parse('開家計簿', d), today)).toMatchObject({ navigate: '/ledger' });
+    expect(respond(d.s, parse('開家計簿', d), today, { enabled: (m) => m !== 'ledger' }).navigate).toBeUndefined();
+    expect(respond(d.s, parse('打給陳師傅', d), today).text).toContain('通訊錄還沒推出');
+    expect(respond(d.s, parse('把電鑽借給王家', d), today).link?.href).toBe('/circles');
+    expect(respond(d.s, parse('計時 10 分鐘', d), today, { now: 0 }).timer).toEqual({ endsAt: new Date(600_000).toISOString(), minutes: 10 });
+    expect(respond(d.s, parse('今天吃什麼', d), today, { random: () => 0 }).text).toContain('滷肉飯');
+    expect(respond(d.s, parse('講個笑話', d), today).text).toContain('我可以幫你');
+    expect(respond(d.s, parse('打給陳師傅', d), today).card).toBeUndefined();
+  });
+});
+
+describe('#108 上鎖與生活資訊', () => {
+  it('意圖所屬模組', () => {
+    const d = device();
+    expect(intentModule(parse('午餐 120', d))).toBe('ledger');
+    expect(intentModule(parse('加油 1200', d))).toBe('vehicle');
+    expect(intentModule(parse('週六 10 點打疫苗', d))).toBe('plans');
+    expect(intentModule(parse('明天會下雨嗎', d))).toBe('life');
+    expect(intentModule(parse('計時 10 分鐘', d))).toBeNull();
+  });
+  it('只讀快取回答；沒有快取時引導更新', () => {
+    const weather = { hourly: [], daily: [{ date: today, code: 61, max: 24.4, min: 18.2, rainProb: 70, rainSum: 3, gustMax: null }] };
+    expect(formatLifeAnswer('rain', null, today, { place: '家', weather }).text).toBe('家今天 18–24°C，降雨機率 70%。記得帶傘。');
+    expect(formatLifeAnswer('weather', '2026-11-29', today, { weather }).text).toContain('還沒有天氣');
+    expect(formatLifeAnswer('oil', null, today, { oil: [{ effective: '2026-11-24', prices: { '92': 28.9, '95': 30.4 } }] }).text).toBe('中油 11/24 起：92 28.9、95 30.4 元／公升。');
+    expect(formatLifeAnswer('suspension', null, today, { suspension: { active: false, updatedAt: null, entries: [] } }).text).toContain('沒有停班停課');
+    expect(formatLifeAnswer('fx', null, today, {}).text).toContain('沒有提供');
+  });
+});
+
+it('舊對話的卡片（沒有新欄位）照樣顯示連動結果', () => {
+  const d = device();
+  const old: Card = { kind: 'asset_event', state: 'pending', fields: { item: '冷氣', quantity: '', unit: '', amount: '1800', store: '', date: today, eventType: 'maintenance', note: '' } };
+  expect(cardEffects(d.s, old)[0]).toBe('記錄保養');
+});
