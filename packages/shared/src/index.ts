@@ -40,3 +40,4 @@ export * from './pinLock';
 export * from './legal';
 export * from './contacts';
 export * from './meals';
+export * from './polls';

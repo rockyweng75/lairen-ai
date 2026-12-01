@@ -39,7 +39,7 @@ export interface PlanEventLike {
  */
 export interface SourceRef {
   module: ModuleKey;
-  kind: 'shopping' | 'schedule' | 'warranty' | 'vehicle' | 'planEvent';
+  kind: 'shopping' | 'schedule' | 'warranty' | 'vehicle' | 'planEvent' | 'poll' | 'anniversary';
   /** 來源資料 id；採購清單是整張清單，沒有 id */
   id: string | null;
   label: string;

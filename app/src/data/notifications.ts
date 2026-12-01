@@ -8,7 +8,8 @@ import { planSets, todoViews, tripShoppingList, type PlanRow } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
 import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
-import { mealChangeNotices, mealReminders } from '@home/shared';
+import { mealChangeNotices, mealReminders, pollNotices } from '@home/shared';
+import { polls, pollVotes } from './polls';
 import { mealChecks, mealHabits, mealSettingsOf, memberIds, memberNames } from './meals';
 
 /** 用餐確認（#80）：截止前提醒未回覆者（今天與明天） */
@@ -135,6 +136,8 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   }
   const mealNames = memberNames(s);
   out.push(...mealChangeNotices({ today, settings: mealSettingsOf(s), checks: mealChecks(s), name: (id) => mealNames.get(id) ?? '家人' }));
+  // 出席意願調查（#80 ②）：未回覆的人（發起人提醒時再推一次）、採用後通知參加者
+  out.push(...pollNotices(polls(s), pollVotes(s), memberIds(s), nowMs, today));
 
   // 預算（只看共用帳）
   const month = today.slice(0, 7);
@@ -195,7 +198,7 @@ export function myNotifications(s: SyncState, me: { id: string; role: Role }, to
     .filter((n) => !ownersOnly(n.key) || n.owners.includes(me.id));
 }
 
-const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.startsWith('veh:booking:') || key.startsWith('meal:');
+const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.startsWith('veh:booking:') || key.startsWith('meal:') || key.startsWith('poll:');
 
 /**
  * 還沒到時間的家庭計劃提醒與車輛預約（給推播預排）：只留這個人收得到的

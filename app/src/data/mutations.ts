@@ -18,6 +18,7 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
+import { adoptedEvent, canNudge, pollDeadlineAt, pollState, pollVoteId, validatePoll, validateVote, type PollAnswer, type PollLike, type PollVoteLike } from '@home/shared';
 
 /**
  * 寫入一律產生變更紀錄（OpDraft）；由 store 補上裝置、流水號、HLC 後套用並保存。
@@ -763,6 +764,70 @@ export const mutations = {
       label: '更新用餐習慣', ops: [create('mealHabit', memberId, { memberId, rules: clean })],
       undo: { label: '復原用餐習慣', ops: [prev ? create('mealHabit', memberId, { memberId, rules: prev.rules }) : del('mealHabit', memberId)] },
     };
+  },
+  // ── 出席意願調查（#80 ②）──
+  /** 發起調查（建立後只能延長、結束、採用；選項不再修改，避免已投的票對不上）；發起人＝建立紀錄的作者 */
+  createPoll(input: { title: string; options: Array<{ label: string; date?: string | null; time?: string | null }>; multi: boolean; allowMaybe: boolean; allowGuests: boolean; deadline: string; note?: string | null }, nowMs: number): Mutation | string {
+    const options = input.options.filter((o) => o.label.trim() || o.date).map((o, i) => ({ id: `o${i + 1}`, label: o.label.trim(), date: o.date || null, time: o.time || null }));
+    const fields = { title: input.title.trim(), options, multi: input.multi, allowMaybe: input.allowMaybe, allowGuests: input.allowGuests, deadline: input.deadline, status: 'Open' as const, note: input.note?.trim() || null };
+    // 發起人＝建立紀錄的作者（row.createdBy）
+    const err = validatePoll(fields, nowMs);
+    if (err) return err;
+    const id = uuid();
+    return { label: `發起調查「${fields.title}」`, ops: [create('poll', id, fields)], ids: { id } };
+  },
+  /** 回覆（每人一筆，只改自己的）；截止後不能改 */
+  votePoll(s: SyncState, poll: PollLike, input: { memberId: string; answer: PollAnswer; choices: string[]; guests: number; note?: string | null }, nowMs: number): (Mutation & { undo: Mutation }) | string {
+    const v = { answer: input.answer, choices: input.answer === 'No' ? [] : input.choices, guests: input.answer === 'No' ? 0 : input.guests };
+    const err = validateVote(poll, v, nowMs);
+    if (err) return err;
+    const id = pollVoteId(poll.id, input.memberId);
+    const prev = getRow<PollVoteLike>(s, 'pollVote', id);
+    return {
+      label: `回覆「${poll.title}」`, ops: [create('pollVote', id, { pollId: poll.id, memberId: input.memberId, ...v, note: input.note?.trim() || null })],
+      undo: { label: '復原回覆', ops: [prev ? create('pollVote', id, { pollId: prev.pollId, memberId: prev.memberId, answer: prev.answer, choices: prev.choices, guests: prev.guests, note: prev.note ?? null }) : del('pollVote', id)] },
+    };
+  },
+  /** 延長截止（已結束的也可以重新開放） */
+  extendPoll(poll: PollLike, deadline: string, nowMs: number): (Mutation & { undo: Mutation }) | string {
+    if (poll.status === 'Adopted') return '已採用的調查不能延長';
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(deadline)) return '請選擇截止時間';
+    if (pollDeadlineAt(deadline) <= nowMs) return '截止時間要晚於現在';
+    return { label: '延長截止', ops: [patch('poll', poll.id, { deadline, status: 'Open' })], undo: { label: '復原截止時間', ops: [patch('poll', poll.id, { deadline: poll.deadline, status: poll.status })] } };
+  },
+  /** 提前結束 */
+  closePoll(poll: PollLike): (Mutation & { undo: Mutation }) | string {
+    if (poll.status !== 'Open') return '調查已結束';
+    return { label: '結束調查', ops: [patch('poll', poll.id, { status: 'Closed' })], undo: { label: '復原結束', ops: [patch('poll', poll.id, { status: 'Open' })] } };
+  },
+  /**
+   * 採用一個選項：建立行程（參加者＝選這個選項參加的成員）並把調查標成已採用；同一個 Mutation、同一個 operationId，
+   * 復原時一起撤銷。參加者會收到通知（pollNotices）。
+   */
+  adoptPoll(s: SyncState, poll: PollLike, optionId: string, pick: { date?: string | null; time?: string | null }, nowMs: number): (Mutation & { undo: Mutation }) | string {
+    if (poll.status === 'Adopted') return '這個調查已經採用了';
+    const ev = adoptedEvent(poll, optionId, liveRows<PollVoteLike>(s, 'pollVote').filter((v) => v.pollId === poll.id), liveRows<{ id: string }>(s, 'member').map((m) => m.id), pick);
+    if (typeof ev === 'string') return ev;
+    const eventId = uuid();
+    const operationId = uuid();
+    return {
+      label: `採用「${poll.title}」`,
+      ops: [create('planEvent', eventId, { ...ev, operationId }), patch('poll', poll.id, { status: 'Adopted', adoptedOption: optionId, planEventId: eventId, adoptedAt: nowMs, adoptedDate: ev.startDate, operationId })],
+      ids: { eventId, operationId },
+      undo: { label: '復原採用', ops: [del('planEvent', eventId), patch('poll', poll.id, { status: poll.status, adoptedOption: null, planEventId: null, adoptedAt: null, adoptedDate: null })] },
+    };
+  },
+  /** 提醒未回覆（每天最多一次）：未回覆的人會收到新的一則通知與推播 */
+  nudgePoll(poll: PollLike, today: string, nowMs: number): (Mutation & { undo: Mutation }) | string {
+    if (pollState(poll, nowMs) !== 'Open') return '調查已截止';
+    if (!canNudge(poll, today)) return '今天已經提醒過了，明天再提醒';
+    return { label: '提醒未回覆', ops: [patch('poll', poll.id, { nudgedOn: today, nudgedAt: nowMs })], undo: { label: '復原提醒', ops: [patch('poll', poll.id, { nudgedOn: poll.nudgedOn ?? null, nudgedAt: poll.nudgedAt ?? null })] } };
+  },
+  deletePoll(id: string): Mutation {
+    return { label: '刪除調查', ops: [del('poll', id)] };
+  },
+  restorePoll(id: string): Mutation {
+    return { label: '復原調查', ops: [restore('poll', id)] };
   },
   saveGoal(existing: { id: string } | null, fields: { name: string; targetAmount: number; targetDate: string; color: string; startDate: string }): Mutation | string {
     if (!fields.name.trim()) return '請輸入目標名稱';

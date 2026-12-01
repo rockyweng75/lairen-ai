@@ -61,6 +61,7 @@ const SOURCE_HREF: Partial<Record<SourceRef['kind'], (id: string | null) => stri
   warranty: (id) => (id ? `/asset/${id}` : null),
   vehicle: () => '/vehicle',
   planEvent: () => '/plans',
+  poll: (id) => (id ? `/polls/${id}` : null),
 };
 
 /** 來源連結：來源模組啟用時可點回去，停用時只顯示文字 */
