@@ -2,15 +2,15 @@
 import type { ModuleKey } from './modules';
 import type { Role } from './membership';
 
-export type NotifyCategory = 'Stock' | 'Expiry' | 'Maintenance' | 'Todo' | 'Budget' | 'Vehicle' | 'Loan';
+export type NotifyCategory = 'Stock' | 'Expiry' | 'Maintenance' | 'Todo' | 'Budget' | 'Vehicle' | 'Loan' | 'Bill';
 export type Audience = 'All' | 'Owner' | 'Admin';
 export type Delivery = 'Push' | 'Digest' | 'Off';
 export type NotifyState = 'Open' | 'Done' | 'Snoozed' | 'Dismissed';
 
-export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = ['Stock', 'Expiry', 'Maintenance', 'Todo', 'Budget', 'Vehicle', 'Loan'];
-export const CATEGORY_LABEL: Record<NotifyCategory, string> = { Stock: '庫存不足', Expiry: '即將到期', Maintenance: '設備保養', Todo: '待辦', Budget: '預算', Vehicle: '車輛', Loan: '親友借用' };
+export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = ['Stock', 'Expiry', 'Maintenance', 'Todo', 'Budget', 'Vehicle', 'Loan', 'Bill'];
+export const CATEGORY_LABEL: Record<NotifyCategory, string> = { Stock: '庫存不足', Expiry: '即將到期', Maintenance: '設備保養', Todo: '待辦', Budget: '預算', Vehicle: '車輛', Loan: '親友借用', Bill: '繳費' };
 /** 親友圈借用（#112）歸在倉管：倉管上鎖時一起遮蔽 */
-export const CATEGORY_MODULE: Record<NotifyCategory, ModuleKey> = { Stock: 'inventory', Expiry: 'inventory', Maintenance: 'inventory', Todo: 'plans', Budget: 'ledger', Vehicle: 'vehicle', Loan: 'inventory' };
+export const CATEGORY_MODULE: Record<NotifyCategory, ModuleKey> = { Stock: 'inventory', Expiry: 'inventory', Maintenance: 'inventory', Todo: 'plans', Budget: 'ledger', Vehicle: 'vehicle', Loan: 'inventory', Bill: 'ledger' };
 export const AUDIENCE_LABEL: Record<Audience, string> = { All: '全家', Owner: '負責人', Admin: '管理者' };
 export const DELIVERY_LABEL: Record<Delivery, string> = { Push: '推播', Digest: '每日摘要', Off: '關閉' };
 
@@ -23,8 +23,10 @@ export const DEFAULT_RULES: Record<NotifyCategory, NotifyRule> = {
   Budget: { category: 'Budget', audience: 'Admin', leadDays: null },
   Vehicle: { category: 'Vehicle', audience: 'All', leadDays: 30 },
   Loan: { category: 'Loan', audience: 'All', leadDays: 1 },
+  // #81 固定支出：每張帳單有自己的提醒天數（leadDays 不用）；個人帳只給本人
+  Bill: { category: 'Bill', audience: 'All', leadDays: null },
 };
-export const DEFAULT_DELIVERY: Record<NotifyCategory, Delivery> = { Stock: 'Digest', Expiry: 'Push', Maintenance: 'Digest', Todo: 'Push', Budget: 'Digest', Vehicle: 'Digest', Loan: 'Push' };
+export const DEFAULT_DELIVERY: Record<NotifyCategory, Delivery> = { Stock: 'Digest', Expiry: 'Push', Maintenance: 'Digest', Todo: 'Push', Budget: 'Digest', Vehicle: 'Digest', Loan: 'Push', Bill: 'Push' };
 export interface NotifySettings {
   quietFrom: string | null;
   quietTo: string | null;

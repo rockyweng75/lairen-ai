@@ -11,17 +11,17 @@ import type { NotifyCandidate, NotifySettings, PlannedPush } from './notificatio
 import { afterQuiet, inQuiet } from './notifications';
 import type { LifeTip } from './life/rules';
 
-export type SuggestKind = 'stock' | 'expiry' | 'care' | 'budget' | 'vehicle' | 'plan' | 'life' | 'loan';
-export const SUGGEST_KINDS: readonly SuggestKind[] = ['stock', 'expiry', 'care', 'budget', 'vehicle', 'plan', 'life', 'loan'];
+export type SuggestKind = 'stock' | 'expiry' | 'care' | 'budget' | 'bill' | 'vehicle' | 'plan' | 'life' | 'loan';
+export const SUGGEST_KINDS: readonly SuggestKind[] = ['stock', 'expiry', 'care', 'budget', 'bill', 'vehicle', 'plan', 'life', 'loan'];
 export const SUGGEST_KIND_LABEL: Record<SuggestKind, string> = {
-  stock: '庫存', expiry: '到期', care: '保養與保固', budget: '家計簿預算', vehicle: '車輛', plan: '家庭計劃', life: '生活資訊', loan: '親友借用',
+  stock: '庫存', expiry: '到期', care: '保養與保固', budget: '家計簿預算', bill: '繳費', vehicle: '車輛', plan: '家庭計劃', life: '生活資訊', loan: '親友借用',
 };
 /** 所屬模組：上鎖遮蔽、模組停用都依這個 */
 export const SUGGEST_KIND_MODULE: Record<SuggestKind, ModuleKey> = {
-  stock: 'inventory', expiry: 'inventory', care: 'inventory', budget: 'ledger', vehicle: 'vehicle', plan: 'plans', life: 'life', loan: 'inventory',
+  stock: 'inventory', expiry: 'inventory', care: 'inventory', budget: 'ledger', bill: 'ledger', vehicle: 'vehicle', plan: 'plans', life: 'life', loan: 'inventory',
 };
 
-export type SuggestActionType = 'addShopping' | 'useUp' | 'discard' | 'logMaintenance' | 'completeTodo' | 'vehicleTodo' | 'lifeTip' | 'open';
+export type SuggestActionType = 'addShopping' | 'useUp' | 'discard' | 'logMaintenance' | 'completeTodo' | 'vehicleTodo' | 'payBill' | 'lifeTip' | 'open';
 export interface SuggestAction { type: SuggestActionType; label: string; href?: string }
 
 export interface Suggestion {
@@ -90,7 +90,7 @@ export interface SuggestPrefs {
   quietFrom: string | null;
   quietTo: string | null;
 }
-export const DEFAULT_SUGGEST_PREFS: SuggestPrefs = { muted: [], push: false, pushKinds: ['expiry', 'plan', 'life', 'loan', 'vehicle'], dailyLimit: 3, quietFrom: '22:00', quietTo: '07:00' };
+export const DEFAULT_SUGGEST_PREFS: SuggestPrefs = { muted: [], push: false, pushKinds: ['expiry', 'plan', 'life', 'loan', 'vehicle', 'bill'], dailyLimit: 3, quietFrom: '22:00', quietTo: '07:00' };
 export const SUGGEST_DAILY_LIMITS = [1, 3, 5] as const;
 /** 今天頁最多幾張 */
 export const SUGGEST_MAX_CARDS = 3;
@@ -121,7 +121,7 @@ export function normalizeSuggestPrefs(v: Partial<SuggestPrefs> | null | undefine
 
 // ── 產生 ──
 
-const BASE: Record<SuggestKind, number> = { loan: 60, expiry: 58, plan: 55, stock: 50, care: 45, vehicle: 45, budget: 40, life: 40 };
+const BASE: Record<SuggestKind, number> = { loan: 60, expiry: 58, plan: 55, stock: 50, care: 45, vehicle: 45, bill: 52, budget: 40, life: 40 };
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 /** 急迫度：已逾期最急，今天、明天次之；沒有到期日用類別基準 */
@@ -132,7 +132,7 @@ export function urgencyOf(kind: SuggestKind, due: string | null | undefined, tod
   return base + Math.max(0, 30 - d * 6);
 }
 
-const KIND_OF: Record<NotifyCandidate['category'], SuggestKind> = { Stock: 'stock', Expiry: 'expiry', Maintenance: 'care', Todo: 'plan', Budget: 'budget', Vehicle: 'vehicle', Loan: 'loan' };
+const KIND_OF: Record<NotifyCandidate['category'], SuggestKind> = { Stock: 'stock', Expiry: 'expiry', Maintenance: 'care', Todo: 'plan', Budget: 'budget', Vehicle: 'vehicle', Loan: 'loan', Bill: 'bill' };
 
 /** 通知 → 建議（沒有可以一鍵處理的、已經處理中的回傳 null） */
 function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | null {
@@ -170,6 +170,11 @@ function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | nul
         ? [{ type: 'vehicleTodo', label: n.ref.vehicleItemKind === 'service' ? '新增保養行程' : '加入待辦' }, { type: 'open', label: '查看', href: n.url ?? '/vehicle' }]
         : [{ type: 'open', label: n.actionLabel ?? '查看', href: n.url ?? '/vehicle' }];
       break;
+    case 'Bill':
+      // #81 繳費：一鍵「標記已繳」（帶入金額記一筆支出＋繳費紀錄，可復原）；沒有金額時開輸入面板
+      source = `bill:${n.ref.billId}:${n.ref.period}`;
+      actions = [{ type: 'payBill', label: '標記已繳' }, { type: 'open', label: '查看', href: '/ledger/bills' }];
+      break;
     case 'Loan':
       source = `loan:${n.ref.loanId}`;
       actions = [{ type: 'open', label: n.key.startsWith('loan:out:') ? '提醒歸還' : n.actionLabel ?? '查看借用', href: n.url ?? '/circles' }];
@@ -177,7 +182,7 @@ function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | nul
   }
   return {
     key: n.key, source, notice: n.key, kind, module: SUGGEST_KIND_MODULE[kind], title: n.title, body, urgency: urgencyOf(kind, n.due, snap.today),
-    due: n.due ?? null, actions, ref: n.ref, owners: n.owners,
+    due: n.due ?? null, actions, ref: n.ref, owners: n.owners, ...(n.ref.personal === '1' ? { personal: true } : {}),
   };
 }
 

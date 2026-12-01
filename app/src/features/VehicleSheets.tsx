@@ -19,7 +19,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
   const t = useTheme();
   const { mutate } = useSession();
   const today = todayTaipei();
-  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionDue: '', warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '' };
+  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionDue: '', warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
   const [f, setF] = useState(blank);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string>();
@@ -29,6 +29,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
     setF(editing ? {
       name: editing.name, model: editing.model ?? '', year: editing.year ? String(editing.year) : '', plate: editing.plate ?? '', kind: editing.kind, odometer: String(editing.odometer), shared: !!editing.shared,
       inspectionDue: editing.inspectionDue ?? '', warrantyUntil: editing.warrantyUntil ?? '', warrantyKm: editing.warrantyKm ? String(editing.warrantyKm) : '', extWarrantyUntil: editing.extWarrantyUntil ?? '', extWarrantyKm: editing.extWarrantyKm ? String(editing.extWarrantyKm) : '',
+      displacement: editing.displacement ? String(editing.displacement) : '', business: editing.use === 'business',
     } : blank);
     setPicked(new Set(presetsFor('Gasoline').slice(0, 3).map((p) => p.key)));
   }, [visible, editing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -39,6 +40,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
     const m = mutations.saveVehicle(editing, {
       name: f.name, model: f.model.trim(), year: num(f.year), plate: f.plate, kind: f.kind, odometer: Number(f.odometer) || 0, shared: f.shared,
       inspectionDue: f.inspectionDue || null, warrantyUntil: f.warrantyUntil || null, warrantyKm: num(f.warrantyKm), extWarrantyUntil: f.extWarrantyUntil || null, extWarrantyKm: num(f.extWarrantyKm),
+      displacement: f.kind === 'EV' ? null : num(f.displacement), use: f.business ? 'business' : 'private',
     }, today, editing ? [] : presets.filter((p) => picked.has(p.key)));
     if (typeof m === 'string') return setError(m);
     mutate(m);
@@ -57,6 +59,15 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
         <View style={{ flex: 1 }}><FormField label="車型" value={f.model} onChangeText={(v) => set({ model: v })} placeholder="例：Altis" /></View>
         <View style={{ flex: 1 }}><FormField label="出廠年" value={f.year} onChangeText={(v) => set({ year: v.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" /></View>
       </View>
+      {f.kind !== 'EV' ? (
+        <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}><FormField label="排氣量 cc（選填）" value={f.displacement} onChangeText={(v) => set({ displacement: v.replace(/\D/g, '').slice(0, 5) })} keyboardType="number-pad" placeholder="例：1798" hint="估算牌照稅、燃料費" testID="vehicle-cc" /></View>
+          <View style={{ flex: 1, flexDirection: 'row', gap: t.space[2], paddingBottom: t.space[1] }}>
+            <Chip role="radio" label="自用" selected={!f.business} onPress={() => set({ business: false })} />
+            <Chip role="radio" label="營業用" selected={f.business} onPress={() => set({ business: true })} />
+          </View>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
         <View style={{ flex: 1 }}>
           <Text style={[t.type.body, { color: t.c.ink }]}>家裡共用的車</Text>

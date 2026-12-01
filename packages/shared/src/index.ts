@@ -18,6 +18,7 @@ export * from './planRemind';
 export * from './vehicle';
 export * from './notifications';
 export * from './suggest';
+export * from './bills';
 export * from './ai/intent';
 export * from './deeplink';
 export * from './itemIcon';

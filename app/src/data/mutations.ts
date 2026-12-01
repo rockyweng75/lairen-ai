@@ -16,6 +16,8 @@ import { getRow, liveRows, SyncState } from './sync';
 import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
 import { cleanContact, validateContact, type ContactFields } from '@home/shared';
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
+import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
+import { pickBillFields, type BillFields, type PaymentFields } from './bills';
 
 /**
  * 寫入一律產生變更紀錄（OpDraft）；由 store 補上裝置、流水號、HLC 後套用並保存。
@@ -765,6 +767,8 @@ export const mutations = {
     existing: VehicleRow | null,
     fields: {
       name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; shared?: boolean;
+      /** #81 排氣量（cc）與用途：估算牌照稅、燃料費 */
+      displacement?: number | null; use?: VehicleUse | null;
       warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue: string | null;
       /** 舊欄位（#38 前）；新車不再使用，改用保養項目與保單 */
       serviceEveryKm?: number | null; serviceEveryMonths?: number | null; lastServiceKm?: number | null; lastServiceDate?: string | null; insuranceExpiry?: string | null;
@@ -776,6 +780,7 @@ export const mutations = {
     if (!fields.name.trim()) return '請輸入車輛名稱';
     if (!(fields.odometer >= 0)) return '請輸入里程';
     for (const k of ['warrantyKm', 'extWarrantyKm'] as const) if (fields[k] != null && !(fields[k]! > 0)) return '保固里程需大於 0';
+    if (fields.displacement != null && !(fields.displacement > 0 && fields.displacement < 20000)) return '排氣量需在 1–19,999 cc';
     const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
     if (existing) {
       const { odometer, ...rest } = f;
@@ -1107,6 +1112,69 @@ export const mutations = {
   },
   restoreEntry(id: string): Mutation {
     return { label: '復原帳目', ops: [restore('ledgerEntry', id)] };
+  },
+  // ── 固定支出（#81） ──
+  /** 新增或修改帳單；個人帳整筆用個人金鑰加密（只有本人解得開） */
+  saveBill(existing: BillLike | null, fields: BillFields, ownerUserId: string | null, seal?: (v: unknown) => string): (Mutation & { billId: string }) | string {
+    const f = pickBillFields({ ...fields, name: fields.name.trim(), remindDays: [...new Set(fields.remindDays)].sort((a, b) => b - a) });
+    const err = validateBill(f);
+    if (err) return err;
+    if (ownerUserId && !seal) return '無法加密個人帳';
+    const body = ownerUserId ? { ownerUserId, sealed: seal!(f), ...Object.fromEntries(Object.keys(f).map((k) => [k, null])) } : { ownerUserId: null, sealed: null, ...f };
+    if (existing) return { label: `更新「${f.name}」`, ops: [patch('recurringBill', existing.id, body)], billId: existing.id };
+    const id = uuid();
+    return { label: `新增固定支出「${f.name}」`, ops: [create('recurringBill', id, body)], billId: id, ids: { id } };
+  },
+  /** 暫停／恢復提醒（不刪資料） */
+  pauseBill(b: BillLike, active: boolean, seal?: (v: unknown) => string): Mutation | string {
+    const m = mutations.saveBill(b, { ...b, active }, b.ownerUserId ?? null, seal);
+    return typeof m === 'string' ? m : { ...m, label: active ? `恢復「${b.name}」` : `暫停「${b.name}」` };
+  },
+  deleteBill(id: string): Mutation {
+    return { label: '刪除固定支出', ops: [del('recurringBill', id)] };
+  },
+  restoreBill(id: string): Mutation {
+    return { label: '復原固定支出', ops: [restore('recurringBill', id)] };
+  },
+  /**
+   * 標記已繳：記一筆支出（帳單分類、付款方式）＋繳費紀錄，同一個 operationId；有連車輛的稅費另建車輛「稅費」紀錄（統計一起算）。
+   * 個人帳的帳目與繳費紀錄都用個人金鑰加密。復原＝undoCreates（一起軟刪除）。
+   */
+  payBill(b: BillLike, period: string, input: { amount: number; date: string; paymentMethod: string; note?: string }, memberId: string | null, seal?: (v: unknown) => string, vehicle?: { id: string; name: string } | null): Mutation | string {
+    if (!(input.amount > 0)) return '請輸入金額';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return '日期格式不正確';
+    const owner = b.ownerUserId ?? null;
+    if (owner && !seal) return '無法加密個人帳';
+    const op = uuid();
+    const entryId = uuid();
+    const label = billPeriodLabel(b, period);
+    const note = input.note?.trim() || `${b.name}（${label}）`;
+    const ops: OpDraft[] = [entryOp(entryId, { type: 'Expense', amount: input.amount, date: input.date, category: b.category, paymentMethod: input.paymentMethod, note, source: 'Bill', sourceRefId: b.id }, owner, seal as ((f: EntryFields) => string) | undefined, op)];
+    const pay: PaymentFields = { billId: b.id, period, paidAt: input.date, amount: input.amount, entryId, skipped: false, paymentMethod: input.paymentMethod };
+    const payId = owner ? uuid() : billPaymentId(b.id, period);
+    ops.push(create('billPayment', payId, owner ? { ownerUserId: owner, sealed: seal!(pay), operationId: op } : { ownerUserId: null, sealed: null, ...pay, operationId: op }));
+    if (vehicle && !owner) {
+      const recId = uuid();
+      ops.push(create('vehicleRecord', recId, { vehicleId: vehicle.id, type: b.kind === 'Insurance' ? 'Insurance' : 'Tax', date: input.date, odometer: null, amount: input.amount, liters: null, fullTank: false, isRegularService: false, policyId: b.policyId ?? null, note: b.name, ledgerEntryId: entryId, operationId: op, userId: memberId }));
+    }
+    return { label: `已繳「${b.name}」`, ops, ids: { entryId, paymentId: payId, operationId: op } };
+  },
+  /** 略過這期（不記帳）：逾期提醒不再出現；復原＝undoCreates */
+  skipBillPeriod(b: BillLike, period: string, today: string, seal?: (v: unknown) => string): Mutation | string {
+    const owner = b.ownerUserId ?? null;
+    if (owner && !seal) return '無法加密個人帳';
+    const pay: PaymentFields = { billId: b.id, period, paidAt: today, amount: null, entryId: null, skipped: true, paymentMethod: null };
+    const id = owner ? uuid() : billPaymentId(b.id, period);
+    return { label: `略過「${b.name}」這期`, ops: [create('billPayment', id, owner ? { ownerUserId: owner, sealed: seal!(pay), operationId: id } : { ownerUserId: null, sealed: null, ...pay, operationId: id })], ids: { paymentId: id } };
+  },
+  /** 撤銷某次繳費（從繳費紀錄）：同一個 operationId 的帳目、繳費紀錄、車輛紀錄一起軟刪除 */
+  undoBillPayment(s: SyncState, operationId: string): Mutation {
+    const ops: OpDraft[] = [];
+    for (const entity of ['billPayment', 'ledgerEntry', 'vehicleRecord']) for (const r of liveRows<{ id: string; operationId?: string | null }>(s, entity)) if (r.operationId === operationId) ops.push(del(entity, r.id));
+    return { label: '撤銷繳費', ops };
+  },
+  restoreBillPayment(m: Mutation): Mutation {
+    return { label: '復原繳費', ops: m.ops.filter((o) => o.kind === 'delete').map((o) => restore(o.entity, o.entityId)) };
   },
   /** 儲存某月預算（分類 → 金額；0 代表不設） */
   setBudgets(month: string, amounts: Record<string, number>): Mutation {

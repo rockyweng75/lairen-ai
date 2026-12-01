@@ -10,6 +10,7 @@ import { myNotifications } from './notifications';
 import { persist } from './persist';
 import { liveRows, type SyncState } from './sync';
 import type { LockKey } from './moduleLock';
+import type { PrivateOpener } from './bills';
 
 /**
  * 主動提醒（＃109）App 端：把這台裝置看得到的資料整理成快照交給 @home/shared 的建議引擎，
@@ -101,13 +102,13 @@ export const shoppingItemIds = (s: SyncState) => liveRows<{ itemId: string | nul
  * 這個人的所有建議（還沒套用「已處理／稍後／不要再提醒」與上鎖遮蔽）：
  * 通知中心推導的通知（對象、模組開關、通知中心的完成／略過都已套用）＋保固＋生活資訊。
  */
-export function suggestionsFor(s: SyncState, me: { id: string; role: Role }, nowMs: number, loans: LoanSources = NO_LOANS, life: LifeSuggestInput = NO_LIFE, plansVisible = true): Suggestion[] {
+export function suggestionsFor(s: SyncState, me: { id: string; role: Role }, nowMs: number, loans: LoanSources = NO_LOANS, life: LifeSuggestInput = NO_LIFE, plansVisible = true, open: PrivateOpener | null = null): Suggestion[] {
   const d = new Date(nowMs);
   const today = todayTaipei(d);
   const inv = isModuleOn(s, 'inventory');
   return buildSuggestions({
     today,
-    notices: myNotifications(s, me, today, d.toISOString(), loans),
+    notices: myNotifications(s, me, today, d.toISOString(), loans, open),
     shoppingItemIds: shoppingItemIds(s),
     plansOn: isModuleOn(s, 'plans') && plansVisible,
     lifeTips: life.tips,

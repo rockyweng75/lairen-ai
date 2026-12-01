@@ -17,6 +17,12 @@ export const LEDGER_CATEGORIES: readonly LedgerCategoryDef[] = [
   { key: 'home', name: '居家維護', type: 'Expense', color: 'info', tint: 'infoTint' },
   { key: 'transport', name: '交通', type: 'Expense', color: 'vehicle', tint: 'vehicleTint' },
   { key: 'utility', name: '水電瓦斯', type: 'Expense', color: 'plans', tint: 'plansTint' },
+  // #81 固定支出常用的分類
+  { key: 'housing', name: '居住', type: 'Expense', color: 'info', tint: 'infoTint' },
+  { key: 'telecom', name: '電信網路', type: 'Expense', color: 'plans', tint: 'plansTint' },
+  { key: 'insurance', name: '保險', type: 'Expense', color: 'inventory', tint: 'inventoryTint' },
+  { key: 'tax', name: '稅費', type: 'Expense', color: 'warning', tint: 'warningTint' },
+  { key: 'education', name: '教育', type: 'Expense', color: 'ledger', tint: 'ledgerTint' },
   { key: 'fun', name: '娛樂', type: 'Expense', color: 'ledger', tint: 'ledgerTint' },
   { key: 'other', name: '其他', type: 'Expense', color: 'ink2', tint: 'surfaceSubtle' },
   { key: 'salary', name: '薪資', type: 'Income', color: 'inventory', tint: 'inventoryTint' },

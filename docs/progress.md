@@ -221,3 +221,13 @@
 - e2e：新增 `e2e/suggest.web.js`（低庫存 → 今天頁建議 → 加入採購 → 復原；來人面板；稍後；關閉某類後重新整理仍不出現、設定恢復）；跑過 lairen、persona、quick-record、usedup、module-lock
 - 需實機：建議推播（每日上限、勿擾延後、稍後提醒到時間推播、上鎖模組通用文字）、今天頁與面板在小螢幕的版面、TalkBack 唸建議卡
 
+
+## 固定支出與繳費提醒（#81）
+
+- 規格：issue #81；堆疊在 #109（PR #127）之上，把「繳費」接成主動提醒的來源
+- `@home/shared` `bills.ts`：期別與截止日（每月、每兩個月單／雙月、每季、每半年、每年、指定月份、截止月偏移）、`shiftDue`（辦公日曆順延，沒資料標示）、`openDues`、`monthBills`／`monthBillSummary`、`estimateAmount`、`remindStage`／`remindDates`、`validateBill`、`TAX_SCHEDULE`（稅費、營業稅、國民年金、健保自付，附出處與查詢日期）、`licenseTaxFor`／`fuelFeeFor`、`BILL_TEMPLATES`；通知類別 `Bill`、建議類別 `bill`（動作 `payBill`）；家計簿分類加居住、電信網路、保險、稅費、教育
+- App：`data/bills.ts`（帳單與繳費紀錄、個人帳解密、通知與推播預排、車輛稅費去重）、`data/billCalendar.ts`（辦公日曆快取）；mutations `saveBill`／`pauseBill`／`deleteBill`／`restoreBill`／`payBill`／`skipBillPeriod`／`undoBillPayment`；車輛加排氣量與用途；`features/BillSheets.tsx`（新增／編輯、已繳面板、`useBills`）；`app/ledger/bills.tsx`（固定支出分頁）；家計簿總覽卡、今天頁「待繳費用」；通知、推播、建議卡帶入個人帳解密（`openPrivate`）
+- 測試：shared `bills.test.ts`（21）；app `bills.test.ts`（8：已繳記帳與復原、上期估算、建議卡一鍵已繳、略過、個人帳隔離、牌照稅連車輛與去重、驗證與推播階段、暫停與刪除）
+- e2e：新增 `e2e/bills.web.js`（範本加入電費與地價稅 → 今天頁 → 已繳 → 家計簿 → 復原）；dev 伺服器有既有的錯誤浮層（consent 頁 svg 警告），e2e 改用 `npx expo export --platform web` 的 dist 跑
+- 假設（issue 留言）：稅費日期與金額表依已知官方規定整理（燃料費機車、營業用、小規模營業稅日期需確認）；國民年金依「次次月底」；EV 牌照稅免徵至 2030 年底
+- 需實機：推播時間（前 7 天、前 1 天、逾期）、逾期顯示、TalkBack

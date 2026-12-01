@@ -10,6 +10,7 @@ import { useSession } from '../data/session';
 import { lifePushModule, maskPush, type LockKey } from '../data/moduleLock';
 import { useModuleLocks } from './AppLock';
 import { loanSources } from '../data/circles';
+import { loadBillCalendar } from '../data/billCalendar';
 import { useCircles } from './circles/useCircles';
 import { loadLifeSuggestInput, loadSuggestMemory, loadSuggestPrefs, onSuggestPrefs, saveSuggestMemory, suggestionsFor } from '../data/suggest';
 
@@ -23,7 +24,7 @@ type Sent = Record<string, number>;
  * 點推播依每則的網址開畫面（待辦開待辦、預約開調配），沒有網址開通知中心。
  */
 export function PushScheduler() {
-  const { sync, me, household } = useSession();
+  const { sync, me, household, openPrivate } = useSession();
   // #94：上鎖模組的推播內容改成通用文字（鎖定畫面看得到，與 App 內是否解鎖無關）
   const lockSettings = useModuleLocks().settings;
   // issue 112 親友圈借用到期與申請（圈資料只在這台裝置）
@@ -43,20 +44,21 @@ export function PushScheduler() {
       const now = Date.now();
       const delivered = new Set(Object.entries(sent).filter(([, at]) => at <= now).map(([k]) => k));
       const d = new Date(now);
-      const list = myNotifications(sync, me, todayTaipei(d), d.toISOString(), loanSources(sync, circles, cache));
+      await loadBillCalendar(now);
+      const list = myNotifications(sync, me, todayTaipei(d), d.toISOString(), loanSources(sync, circles, cache), openPrivate);
       const { delivery, settings } = prefsOf(sync, me.id);
       const current = planDeliveries(list, delivery, settings, now, delivered);
       const taken = new Set([...delivered, ...list.map((n) => n.key)]);
       const lifeOn = isModuleOn(sync, 'life');
       const life = [...(await lifePushes(sync, lifeOn, settings, now, delivered)), ...(lifeOn ? (await lifePushes49(sync, me.id, now, delivered)).map((p) => ({ ...p, at: afterQuiet(p.at, settings) })) : [])];
-      const reminders = myUpcomingReminders(sync, me, now);
+      const reminders = myUpcomingReminders(sync, me, now, openPrivate);
       const moduleByKey = new Map<string, LockKey>([...list.map((n) => [n.key, n.module] as const), ...reminders.map((r) => [r.key, CATEGORY_MODULE[r.category]] as const)]);
       const moduleOf = (k: string) => moduleByKey.get(k) ?? lifePushModule(k);
       const locked = new Set((lockSettings?.modules ?? []) as LockKey[]);
       // ＃109 主動建議（選用，預設關）：通知中心已排或已送的不重複；每類開關、每日上限、勿擾時段在 shared 計算
       const sPrefs = await loadSuggestPrefs();
       const sMem = await loadSuggestMemory(household.id, me.id);
-      const sAll = sPrefs.push ? suggestionsFor(sync, me, now, loanSources(sync, circles, cache), await loadLifeSuggestInput(sync, me.id, (k) => !locked.has(k), now)) : [];
+      const sAll = sPrefs.push ? suggestionsFor(sync, me, now, loanSources(sync, circles, cache), await loadLifeSuggestInput(sync, me.id, (k) => !locked.has(k), now), true, openPrivate) : [];
       const sugPlan = planSuggestionPushes(sAll, sPrefs, sMem, now, { me: me.id, exclude: new Set([...taken, ...current.flatMap((p) => p.keys)]) });
       for (const sg of sAll) moduleByKey.set(suggestPushId(sg.key), sg.module);
       const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life, ...sugPlan].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
@@ -73,6 +75,6 @@ export function PushScheduler() {
       await persist.write(key, next);
     }, 2000);
     return () => clearTimeout(id);
-  }, [sync, me, household, lifeTick, lockSettings, circles, cache]);
+  }, [sync, me, household, lifeTick, lockSettings, circles, cache, openPrivate]);
   return null;
 }

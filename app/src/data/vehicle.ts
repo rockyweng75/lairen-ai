@@ -3,7 +3,7 @@ import { completeOdometer, currentPolicies, VEHICLE_SCHEMA, vehicleStats, type B
 
 import { getRow, liveRows, type SyncState } from './sync';
 
-export interface VehicleRow extends VehicleLike { model: string; year: number | null; plate: string; warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; isDeleted: boolean; createdAt: string }
+export interface VehicleRow extends VehicleLike { /** #81 排氣量 cc、用途（估算牌照稅、燃料費） */ displacement?: number | null; use?: 'private' | 'business' | null; model: string; year: number | null; plate: string; warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; isDeleted: boolean; createdAt: string }
 export interface VehicleRecordRow extends RecordLike { ledgerEntryId: string | null; serviceItemIds?: string[]; policyId?: string | null; /** 收據照片雜湊（#79） */ photo?: string | null; operationId: string; isDeleted: boolean; createdAt: string }
 
 export const vehicles = (s: SyncState) => liveRows<VehicleRow>(s, 'vehicle').sort((a, b) => a.createdAt.localeCompare(b.createdAt));

@@ -4,6 +4,8 @@ import { getRow, type SyncState } from './sync';
 import { mutations, type Mutation } from './mutations';
 import type { ItemRow } from './inventory';
 import { vehicles } from './vehicle';
+import { billVehicle, billViews, estimateAmount, lastPaymentMethod, paymentViews, type PrivateOpener } from './bills';
+import { formatNtd } from '@home/shared';
 
 /** 一鍵動作的結果：寫入（附完成文字與復原）、導頁、開生活資訊確認面板，或錯誤文字 */
 export type SuggestRun =
@@ -16,7 +18,7 @@ export type SuggestRun =
  * 執行建議卡的一鍵動作（＃109）：寫入一律走 mutations（呼叫端 mutate 後顯示「已…・復原」）。
  * 庫存、到期、保養、待辦沿用通知中心的動作（runNotifyAction），丟棄與車輛待辦另外處理。
  */
-export function runSuggestAction(s: SyncState, sg: Suggestion, a: SuggestAction, memberId: string | null, today: string, mutate: (m: Mutation) => void): SuggestRun {
+export function runSuggestAction(s: SyncState, sg: Suggestion, a: SuggestAction, memberId: string | null, today: string, mutate: (m: Mutation) => void, priv: { open?: PrivateOpener | null; seal?: (v: unknown) => string } = {}): SuggestRun {
   switch (a.type) {
     case 'open':
       return { kind: 'open', href: a.href ?? '/notifications' };
@@ -29,6 +31,18 @@ export function runSuggestAction(s: SyncState, sg: Suggestion, a: SuggestAction,
       if (typeof m === 'string') return m;
       mutate(m);
       return { kind: 'write', message: `已丟棄「${item.name}」`, undo: mutations.undoCreates(m) };
+    }
+    case 'payBill': {
+      // #81 標記已繳：帶入金額（固定或上期）記一筆支出＋繳費紀錄；沒有金額時開固定支出頁輸入
+      const b = billViews(s, memberId, priv.open ?? null).find((x) => x.id === sg.ref.billId);
+      if (!b) return '找不到這筆固定支出';
+      const payments = paymentViews(s, memberId, priv.open ?? null);
+      const amount = estimateAmount(b, payments);
+      if (amount == null) return { kind: 'open', href: `/ledger/bills?pay=${b.id}:${sg.ref.period}` };
+      const m = mutations.payBill(b, sg.ref.period, { amount, date: today, paymentMethod: lastPaymentMethod(b, payments) }, memberId, priv.seal, billVehicle(s, b));
+      if (typeof m === 'string') return m;
+      mutate(m);
+      return { kind: 'write', message: `已繳「${b.name}」${formatNtd(amount)}，已記入家計簿`, undo: mutations.undoCreates(m) };
     }
     case 'vehicleTodo': {
       const v = vehicles(s).find((x) => x.id === sg.ref.vehicleId);

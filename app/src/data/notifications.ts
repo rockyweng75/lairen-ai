@@ -8,6 +8,7 @@ import { planSets, todoViews, tripShoppingList, type PlanRow } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
 import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
+import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from './bills';
 
 /** 家庭規則（管理者設定，未設定用預設） */
 export function rulesOf(s: SyncState): Record<NotifyCategory, NotifyRule> {
@@ -46,7 +47,7 @@ const fromReminder = (r: PlanReminder, action: string, actionLabel: string): Not
  * 由目前資料推導所有通知（還沒套用對象與個人狀態）。
  * settings 是看通知那個人的時間設定（提醒時刻依個人的摘要、晚上提醒時間計算）。
  */
-export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei(), settings: NotifySettings = DEFAULT_SETTINGS, loans: LoanSources = NO_LOANS): NotifyCandidate[] {
+export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRule>, today: string, now: string = nowTaipei(), settings: NotifySettings = DEFAULT_SETTINGS, loans: LoanSources = NO_LOANS, priv: BillPrivacy = {}): NotifyCandidate[] {
   const out: NotifyCandidate[] = [];
   const items = itemViews(s);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -136,9 +137,13 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
 
   // 車輛（#38）：保單到期、保養項目、驗車、牌照稅、燃料費、保固（同總覽「接下來」）
   const vLead = rules.Vehicle.leadDays ?? 30;
+  // #81：設了固定支出（牌照稅、燃料費）的車，改由繳費提醒（有金額、可標記已繳），車輛不重複提醒
+  const bills = billViews(s, priv.me ?? null, priv.open ?? null);
+  const byBill = billTaxVehicles(bills);
   for (const v of vehicles(s)) {
     const policies = policiesOf(s, v.id);
     for (const u of upcomingFor(v, policies, serviceItemsOf(s, v.id), today, kmPerDay(s, v, today))) {
+      if ((u.kind === 'licenseTax' || u.kind === 'fuelFee') && byBill.has(`${v.id}:${u.kind}`)) continue;
       const policy = u.kind === 'policy' ? policies.find((p) => p.id === u.refId) : undefined;
       // 保單用自己的提醒天數；保養與保固依「快到了」規則；其他依家庭設定的提前天數
       const lead = policy ? Math.max(0, ...policy.remindDays) : u.kind === 'service' || u.kind === 'warranty' ? null : vLead;
@@ -168,18 +173,23 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   }
   // 親友圈借用（issue 112）：借出／借入到期、別家的借用申請（來源見 circles.ts loanSources）
   out.push(...loanCandidates(loans, today, rules.Loan.leadDays ?? 1));
+  // 固定支出（#81）：個人帳的只在本人裝置解得開，也只給本人
+  out.push(...billCandidates(bills, paymentViews(s, priv.me ?? null, priv.open ?? null), today, settings));
   return out;
 }
 
+/** 個人帳的固定支出：本人 id 與解密（session.openPrivate）；沒有時只看共用帳 */
+export interface BillPrivacy { me?: string | null; open?: PrivateOpener | null }
+
 /** 我目前的通知 */
-export function myNotifications(s: SyncState, me: { id: string; role: Role }, today: string, nowIso: string, loans: LoanSources = NO_LOANS) {
+export function myNotifications(s: SyncState, me: { id: string; role: Role }, today: string, nowIso: string, loans: LoanSources = NO_LOANS, open: PrivateOpener | null = null) {
   const rules = rulesOf(s);
   const enabled = new Set(liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key));
   // 停用的模組不通知（車輛有資料但模組沒開時也不打擾）
   const { settings } = prefsOf(s, me.id);
-  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso)), settings, loans), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
+  return visibleNotifications(candidates(s, rules, today, nowTaipei(Date.parse(nowIso)), settings, loans, { me: me.id, open }), rules, statesOf(s, me.id), me, nowIso).filter((n) => enabled.size === 0 || enabled.has(n.module))
     // 未還車只通知下一位預約者、預約提醒只給預約人（不受「誰收到」設定影響）
-    .filter((n) => !ownersOnly(n.key) || n.owners.includes(me.id));
+    .filter((n) => !(ownersOnly(n.key) || n.ref.personal === '1') || n.owners.includes(me.id));
 }
 
 const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.startsWith('veh:booking:');
@@ -188,7 +198,7 @@ const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.starts
  * 還沒到時間的家庭計劃提醒與車輛預約（給推播預排）：只留這個人收得到的
  * （負責人；「全家」依通知規則「誰收到」；預約只給預約人）、模組有開、沒有完成或略過的。
  */
-export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }, nowMs: number): PlanReminder[] {
+export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }, nowMs: number, open: PrivateOpener | null = null): PlanReminder[] {
   const rules = rulesOf(s);
   const { settings } = prefsOf(s, me.id);
   const enabled = new Set(liveRows<{ key: string; isEnabled: boolean }>(s, 'module').filter((m) => m.isEnabled).map((m) => m.key));
@@ -198,6 +208,7 @@ export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }
   const list = [
     ...(on('plans') ? planReminders(liveRows<PlanRow>(s, 'planEvent'), planSets(s), settings, nowMs, { tripCount: (e) => tripShoppingList(s, e, today).length }) : []),
     ...(on('vehicle') ? bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
+    ...(on('ledger') ? billReminders(billViews(s, me.id, open), paymentViews(s, me.id, open), nowMs, settings) : []),
   ];
   const states = statesOf(s, me.id);
   return list.filter((r) => {

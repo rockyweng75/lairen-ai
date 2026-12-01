@@ -18,18 +18,20 @@ import {
 import { runSuggestAction } from '../data/suggestActions';
 import { useTheme } from '../theme';
 import { useModuleLocks } from './AppLock';
+import { useBillCalendarTick } from './useBillCalendar';
 import { useCircles } from './circles/useCircles';
 import { LifeTipSheet } from './LifeTipSheet';
 import { ModuleUnlockSheet } from './ModuleLock';
 
-const KIND_ICON: Record<SuggestKind, IconName> = { stock: 'lowStock', expiry: 'expiry', care: 'service', budget: 'budget', vehicle: 'car', plan: 'todo', life: 'weather', loan: 'family' };
+const KIND_ICON: Record<SuggestKind, IconName> = { stock: 'lowStock', expiry: 'expiry', care: 'service', budget: 'budget', bill: 'tax', vehicle: 'car', plan: 'todo', life: 'weather', loan: 'family' };
 
 /**
  * 主動提醒（＃109）：這台裝置目前的建議（已套用「已處理／稍後／不要再提醒」與上鎖遮蔽）。
  * 設定與紀錄只存在裝置；生活資訊只讀快取。
  */
 export function useSuggestions() {
-  const { sync, me, household } = useSession();
+  const { sync, me, household, openPrivate } = useSession();
+  const calTick = useBillCalendarTick();
   const { hidden } = useModuleLocks();
   const { circles, cache } = useCircles();
   const [prefs, setPrefs] = useState<SuggestPrefs>(DEFAULT_SUGGEST_PREFS);
@@ -55,7 +57,7 @@ export function useSuggestions() {
     return () => { alive = false; off(); };
   }, [sync, me?.id, visibleFn]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const all = useMemo(() => (me ? suggestionsFor(sync, me, now, loanSources(sync, circles, cache), life, !hidden.has('plans')) : []), [sync, me, now, circles, cache, life, hidden]);
+  const all = useMemo(() => (me ? suggestionsFor(sync, me, now, loanSources(sync, circles, cache), life, !hidden.has('plans'), openPrivate) : []), [sync, me, now, circles, cache, life, hidden, openPrivate, calTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => visibleSuggestions(all, prefs, mem, now), [all, prefs, mem, now]);
   // 個人帳：目前的建議來源只有共用帳，個人的（發票中獎含個人發票）依家計簿是否解鎖
   const masked = useMemo(() => maskSuggestions(list, hidden, !hidden.has('ledger')), [list, hidden]);
@@ -92,7 +94,7 @@ export function useSuggestions() {
 export function SuggestCards({ show, onNavigate, max = SUGGEST_MAX_CARDS, testID = 'suggest-cards', title = true }: { show: (o: ToastOptions) => void; onNavigate?: (href: string) => void; max?: number; testID?: string; title?: boolean }) {
   const t = useTheme();
   const router = useRouter();
-  const { sync, me, mutate } = useSession();
+  const { sync, me, mutate, openPrivate, sealPrivate } = useSession();
   const sg = useSuggestions();
   const [menu, setMenu] = useState<Suggestion | null>(null);
   const [tip, setTip] = useState<LifeTip | null>(null);
@@ -102,7 +104,7 @@ export function SuggestCards({ show, onNavigate, max = SUGGEST_MAX_CARDS, testID
   if (!cards.length && !sg.locked.length) return null;
 
   const act = (s: Suggestion, a: SuggestAction) => {
-    const r = runSuggestAction(sync, s, a, me?.id ?? null, todayTaipei(), mutate);
+    const r = runSuggestAction(sync, s, a, me?.id ?? null, todayTaipei(), mutate, { open: openPrivate, seal: sealPrivate });
     if (typeof r === 'string') { show({ message: r }); return; }
     if (r.kind === 'open') { go(r.href); return; }
     if (r.kind === 'tip') { setTip(s.tip ?? null); return; }
