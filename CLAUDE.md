@@ -2,8 +2,12 @@
 
 一家人共用的居家管理 App（React Native Expo，全 TypeScript，npm workspaces）。**本機優先**：不經開發者伺服器、不需要帳號，同步設計見 docs/sync-design.md。
 
-## 必讀
-- docs/data-model.md：資料模型與所有業務規則（以此為準）
+## 必讀（節省 token：先看索引，只讀相關章節）
+- **docs/NEXT.md**：雲端 session 接手說明（工作方式、目前狀態、待排程、擁有者待辦、需本機實機的事）；指令 `/review-pr`、`/merge-pr`、`/plan-issue`
+- **docs/INDEX.md**：各文件章節目錄（L 行號）與大小；先從這裡找到相關章節，再只讀那一段，不要整份讀完。文件改完章節後執行 `node scripts/gen-docs-index.js`
+- docs/progress.md 只保留最近紀錄（新紀錄加在最後）；docs/archive/ 是封存，平常不需要讀
+- e2e：只跑與本次改動相關的腳本；完整測試交給 GitHub Actions
+- docs/data-model.md：資料模型與所有業務規則（以此為準；依任務讀相關章節，§8 為線上 AI 送出範圍）
 - docs/sync-design.md：本機優先與同步設計（變更紀錄、合併規則、三種同步管道）
 - docs/handoff.md：畫面對照、驗收條件（API 清單為舊架構，僅供參考）
 - design/tokens.json：設計 tokens 來源，產生 app/src/theme/tokens.ts（禁止手寫色碼）

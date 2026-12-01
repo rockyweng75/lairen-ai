@@ -2,8 +2,8 @@ import { LIFE_SOURCES } from './sources';
 import { taipeiDate, taipeiTime } from './time';
 
 /** Open-Meteo Forecast（免金鑰；timezone=Asia/Taipei）。欄位見 https://open-meteo.com/en/docs */
-export const FORECAST_HOURLY = ['temperature_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'relative_humidity_2m', 'weather_code', 'wind_gusts_10m'] as const;
-export const FORECAST_DAILY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max', 'precipitation_sum', 'wind_gusts_10m_max'] as const;
+export const FORECAST_HOURLY = ['temperature_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'relative_humidity_2m', 'weather_code', 'wind_gusts_10m', 'wind_speed_10m', 'uv_index'] as const;
+export const FORECAST_DAILY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max', 'precipitation_sum', 'wind_gusts_10m_max', 'uv_index_max'] as const;
 
 export function forecastUrl(lat: number, lon: number): string {
   const q = [
@@ -14,8 +14,10 @@ export function forecastUrl(lat: number, lon: number): string {
   return `${LIFE_SOURCES.weather.endpoint}?${q.join('&')}`;
 }
 
-export interface HourWeather { time: string; temp: number; feels: number | null; rainProb: number; rain: number; humidity: number; code: number; gust: number | null }
-export interface DayWeather { date: string; code: number; max: number; min: number; rainProb: number; rainSum: number; gustMax: number | null }
+export interface HourWeather { time: string; temp: number; feels: number | null; rainProb: number; rain: number; humidity: number; code: number; gust: number | null;
+  /** #102 平均風速（m/s）、紫外線指數；舊快取沒有這兩欄時是 null（畫面不顯示） */
+  wind?: number | null; uv?: number | null }
+export interface DayWeather { date: string; code: number; max: number; min: number; rainProb: number; rainSum: number; gustMax: number | null; uvMax?: number | null }
 export interface Forecast { hourly: HourWeather[]; daily: DayWeather[] }
 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -34,10 +36,11 @@ export function parseForecast(text: string): Forecast {
     hourly: ht.map((time, i) => ({
       time, temp: num(h.temperature_2m?.[i]), feels: numOrNull(h.apparent_temperature?.[i]), rainProb: num(h.precipitation_probability?.[i]),
       rain: num(h.precipitation?.[i]), humidity: num(h.relative_humidity_2m?.[i]), code: num(h.weather_code?.[i]), gust: numOrNull(h.wind_gusts_10m?.[i]),
+      wind: numOrNull(h.wind_speed_10m?.[i]), uv: numOrNull(h.uv_index?.[i]),
     })),
     daily: dt.map((date, i) => ({
       date, code: num(d.weather_code?.[i]), max: num(d.temperature_2m_max?.[i]), min: num(d.temperature_2m_min?.[i]),
-      rainProb: num(d.precipitation_probability_max?.[i]), rainSum: num(d.precipitation_sum?.[i]), gustMax: numOrNull(d.wind_gusts_10m_max?.[i]),
+      rainProb: num(d.precipitation_probability_max?.[i]), rainSum: num(d.precipitation_sum?.[i]), gustMax: numOrNull(d.wind_gusts_10m_max?.[i]), uvMax: numOrNull(d.uv_index_max?.[i]),
     })),
   };
 }
