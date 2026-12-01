@@ -175,7 +175,7 @@
 - 待辦：完成重複待辦時自動排下一次；可「延到明天」；倉管的低庫存、保養提醒可轉成待辦（SourceRef）
 ### 用餐確認（#80 ①，`@home/shared` meals）
 **MealCheck**（`mealCheck`，id＝`日期:餐:成員`）：Date、Meal（Lunch／Dinner）、MemberId、Status（Eat 吃／Late 晚到／Skip 不吃）、ArriveAt?（晚到時間 HH:MM，晚到必填）、Note?、AfterCutoff（截止後才改變）、RepliedAt（毫秒）
-- 每人每餐一筆，只能回覆自己的（同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
+- 每人每餐一筆，只能回覆自己的（`replyMeal` 傳入目前成員，在 mutation 內驗證；同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
 - 截止後回覆規則（`mealReplyState`）：截止前自由回覆；截止後當天仍可改，狀態或晚到時間有變就記 AfterCutoff 並通知掌廚者；過了那天不能回覆
 **MealHabit**（`mealHabit`，id＝成員）：Rules[]＝{ Weekday 0–6、Meal、Status、ArriveAt? }；同一天同一餐只能一個習慣（`saveMealHabit`，只改自己的）
 **MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（要確認的餐別，預設只有晚餐）、Cutoff（截止時間，預設 16:00）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）
@@ -191,7 +191,7 @@
 - 結果全家可見；**不提供匿名**（同步紀錄有作者，清單頁說明）
 - 回覆規則（`validateVote`）：截止後、已結束、已採用不能改；單選只能一個；待定、帶人數依發起人設定
 - 統計（`tallyPoll`）：複選每個選項都算；參加人數＝參加成員＋帶的人；待定另計；已移除的成員不算；最多人的選項為建議採用
-- 發起人或管理者：延長截止（已結束的可重新開放）、提前結束、採用、刪除（軟刪除，可復原）；建立後選項不可改（避免已投的票對不上）
+- 發起人或管理者：延長截止（已結束的可重新開放）、提前結束、採用、提醒未回覆、刪除（軟刪除，可復原）；mutation 內以 poll 紀錄作者（createdBy）與成員角色驗證（`pollManagerError`）；建立後選項不可改（避免已投的票對不上）
 - 採用（`mutations.adoptPoll`）：選一個選項 → 建立 PlanEvent（行程；日期＝選項日期或採用時指定、時間空白＝整天；Assignees＝選這個選項「參加」的成員；Source＝`poll`）並把調查標成 Adopted，同一個 Mutation、同一個 operationId，復原一起撤銷
 - 通知（`pollNotices`，只給 owners）：進行中、還沒回覆 →「新的調查」（不含發起人）；發起人「提醒未回覆」每天最多一次，換新 key 再推一次；採用後 7 天內通知參加者（不含採用的人）
 - 畫面：家庭計劃月曆頁首「出席調查」→ `/polls` 清單（進行中在前）→ `/polls/<id>`（統計長條、大家的回覆、我的回覆、發起人動作）；路由 `polls` 歸家庭計劃（上鎖、停用一起擋）

@@ -35,10 +35,12 @@ export function PushScheduler() {
   const { mutate } = useSession();
   const syncRef = useRef(sync);
   syncRef.current = sync;
+  const meRef = useRef(me);
+  meRef.current = me;
   useEffect(() => onPushOpen((url, answer) => {
     if (answer) {
       const [, date, meal, memberId] = answer.id.split(':');
-      const m = mutations.replyMeal(syncRef.current, { date, meal: meal as Meal, memberId, status: answer.action === 'eat' ? 'Eat' : 'Skip' }, Date.now(), todayTaipei());
+      const m = mutations.replyMeal(syncRef.current, { date, meal: meal as Meal, memberId, status: answer.action === 'eat' ? 'Eat' : 'Skip' }, Date.now(), todayTaipei(), meRef.current?.id ?? null);
       if (typeof m !== 'string') mutate(m);
       return;
     }

@@ -26,7 +26,7 @@ export function runSuggestAction(s: SyncState, sg: Suggestion, a: SuggestAction,
     case 'mealSkip': {
       if (!memberId) return '找不到你的成員資料';
       const status = a.type === 'mealEat' ? 'Eat' : 'Skip';
-      const m = mutations.replyMeal(s, { date: sg.ref.date, meal: sg.ref.meal as Meal, memberId, status }, Date.now(), today);
+      const m = mutations.replyMeal(s, { date: sg.ref.date, meal: sg.ref.meal as Meal, memberId, status }, Date.now(), today, memberId);
       if (typeof m === 'string') return m;
       mutate(m);
       return { kind: 'write', message: `已回覆${MEAL_TONIGHT[sg.ref.meal as Meal] ?? ''}${MEAL_STATUS_LABEL[status]}`, undo: m.undo };

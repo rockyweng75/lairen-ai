@@ -136,11 +136,11 @@ function PollDetail() {
           <Section title="發起人" testID="poll-manage">
             <Button label={tally.best ? `採用 ${optionLabel(poll.options.find((o) => o.id === tally.best)!)}` : '採用一個選項'} icon="calendar" onPress={() => { const o = poll.options.find((x) => x.id === (tally.best ?? poll.options[0].id))!; setError(undefined); setAdopt({ optionId: o.id, date: o.date ?? '', time: o.time ?? '' }); }} block testID="poll-adopt-open" />
             {state === 'Open' ? (
-              <Button label={canNudge(poll, today) ? `提醒未回覆（${tally.pending.length} 人）` : '今天已提醒過'} variant="outline" disabled={!canNudge(poll, today) || !tally.pending.length} onPress={() => run(mutations.nudgePoll(poll, todayTaipei(), Date.now()), `已提醒 ${tally.pending.length} 位未回覆的家人`)} block testID="poll-nudge" />
+              <Button label={canNudge(poll, today) ? `提醒未回覆（${tally.pending.length} 人）` : '今天已提醒過'} variant="outline" disabled={!canNudge(poll, today) || !tally.pending.length} onPress={() => run(mutations.nudgePoll(sync, poll, todayTaipei(), Date.now(), me?.id ?? null), `已提醒 ${tally.pending.length} 位未回覆的家人`)} block testID="poll-nudge" />
             ) : null}
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               <View style={{ flex: 1 }}><Button label="延長截止" variant="outline" size="md" onPress={() => { setError(undefined); setExtend({ date: addDays(today, 3), time: poll.deadline.slice(11) }); }} block testID="poll-extend-open" /></View>
-              {state === 'Open' ? <View style={{ flex: 1 }}><Button label="提前結束" variant="outline" size="md" onPress={() => run(mutations.closePoll(poll), '已結束調查')} block testID="poll-close" /></View> : null}
+              {state === 'Open' ? <View style={{ flex: 1 }}><Button label="提前結束" variant="outline" size="md" onPress={() => run(mutations.closePoll(sync, poll, me?.id ?? null), '已結束調查')} block testID="poll-close" /></View> : null}
             </View>
           </Section>
         ) : null}
@@ -148,7 +148,7 @@ function PollDetail() {
 
       <BottomSheet visible={!!adopt} onClose={() => setAdopt(null)} title="採用並加到行程" testID="poll-adopt-sheet" footer={<Button label="採用" onPress={() => {
         if (!adopt) return;
-        const m = mutations.adoptPoll(sync, poll, adopt.optionId, { date: adopt.date.trim() || null, time: adopt.time.trim() || null }, Date.now());
+        const m = mutations.adoptPoll(sync, poll, adopt.optionId, { date: adopt.date.trim() || null, time: adopt.time.trim() || null }, Date.now(), me?.id ?? null);
         if (typeof m === 'string') return setError(m);
         mutate(m);
         toast.show({ message: `已採用並加到行程「${poll.title}」`, onUndo: async () => mutate(m.undo), action: { label: '查看', onPress: () => router.push(`/plans?date=${adopt.date || ''}` as never) } });
@@ -169,7 +169,7 @@ function PollDetail() {
 
       <BottomSheet visible={!!extend} onClose={() => setExtend(null)} title="延長截止" testID="poll-extend-sheet" footer={<Button label="延長" onPress={() => {
         if (!extend) return;
-        const m = mutations.extendPoll(poll, `${extend.date.trim()}T${extend.time.trim()}`, Date.now());
+        const m = mutations.extendPoll(sync, poll, `${extend.date.trim()}T${extend.time.trim()}`, Date.now(), me?.id ?? null);
         if (typeof m === 'string') return setError(m);
         mutate(m);
         toast.show({ message: `已延長到 ${extend.date.slice(5).replace('-', '/')} ${extend.time}`, onUndo: async () => mutate(m.undo) });
