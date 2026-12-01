@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, FormField, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
 import { Icon } from '../../components/Icon';
 import { mutations } from '../../data/mutations';
-import { canManagePoll, pollViews } from '../../data/polls';
+import { pollViews } from '../../data/polls';
 import { useSession } from '../../data/session';
 import { useToday } from '../../data/today';
 import { ThemeProvider, useTheme } from '../../theme';
@@ -39,7 +39,7 @@ function PollList() {
     const m = mutations.createPoll({ title: form.title, options: form.options.map((o) => ({ label: o.label, date: o.date.trim() || null, time: o.time.trim() || null })), multi: form.multi, allowMaybe: form.allowMaybe, allowGuests: form.allowGuests, deadline: `${form.deadlineDate.trim()}T${form.deadlineTime.trim()}`, note: form.note }, Date.now());
     if (typeof m === 'string') return setError(m);
     mutate(m);
-    toast.show({ message: `已發起調查「${form.title.trim()}」`, onUndo: async () => mutate(mutations.deletePoll(m.ids!.id)) });
+    toast.show({ message: `已發起調查「${form.title.trim()}」`, onUndo: async () => mutate({ label: '復原發起調查', ops: [{ entity: 'poll', entityId: m.ids!.id, kind: 'delete' }] }) });
     setForm(null);
     router.push(`/polls/${m.ids!.id}` as never);
   };
@@ -57,7 +57,7 @@ function PollList() {
               id={v.poll.id}
               testID={`poll-${v.poll.title}`}
               onPress={() => router.push(`/polls/${v.poll.id}` as never)}
-              actions={[{ label: '刪除', icon: 'delete', onPress: () => { if (!canManagePoll(v.poll, me)) return toast.show({ message: '只有發起人或管理者可以刪除' }); mutate(mutations.deletePoll(v.poll.id)); toast.show({ message: `已刪除調查「${v.poll.title}」`, onUndo: async () => mutate(mutations.restorePoll(v.poll.id)) }); } }]}
+              actions={[{ label: '刪除', icon: 'delete', onPress: () => { const m = mutations.deletePoll(sync, v.poll.id, me?.id ?? null); if (typeof m === 'string') return toast.show({ message: m }); mutate(m); toast.show({ message: `已刪除調查「${v.poll.title}」`, onUndo: async () => mutate(mutations.restorePoll(v.poll.id)) }); } }]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                 <Icon name="poll" size={20} color={t.c.plansStrong} />
