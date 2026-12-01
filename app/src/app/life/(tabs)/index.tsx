@@ -2,6 +2,7 @@ import {
   affected, aqiLevel, checkPeriod, claimWindow, currentAir, longHolidays, matchRecalls, periodLabel, SUSPENSION_LABEL,
   currentHour, dayOf, every3h, FUEL_KEYS, FUEL_LABEL, findDistrict, lifeTips, oilView, taipeiTime, todayTaipei, weatherKey, weatherText, WEEKDAY_ZH, weekdayOfDate, alertFor,
   filterTips, lifeCardOn, lifeCards, mainLifeCards, nextDepartures, stationName, type LifeCardId, type LifeTip,
+  aqiTone, lifeA11y, trendOf, uvLevel, weatherKind, windLevel,
 } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -23,6 +24,8 @@ import { kindState, type LifeJobProgress } from '../../../data/lifeRefresh';
 import { useSession } from '../../../data/session';
 import { GpsAskCard, GpsStatus } from '../../../features/GpsLocation';
 import { useTheme } from '../../../theme';
+import { HeroStat, IconBox, TileHeader } from '../../../features/LifeTiles';
+import { LIFE_STAT_ICON, TREND_ICON, WEATHER_ICON } from '../../../features/icons';
 
 /**
  * #87：還沒有資料時，這張卡片的狀態：更新中顯示骨架；失敗顯示「暫時連不上・重試」（只影響這張卡片）。
@@ -80,6 +83,8 @@ export default function LifeToday() {
   const oil = useMemo(() => oilView(life.oil, today), [life.oil, today]);
   const airData = home ? life.air[home.district]?.data ?? null : null;
   const aqNow = airData ? currentAir(airData, now) : null;
+  // issue 102 紫外線：今天最高（晚上目前這小時是 0，看最高值比較有用）；舊快取沒有這欄時不顯示
+  const uvNow = td?.uvMax ?? cur?.uv ?? null;
   const holidays = useMemo(() => longHolidays(life.calendar), [life.calendar]);
   const tips = useMemo(() => filterTips(lifeTips({ forecast: f, today, events: on('plans') ? lifeEvents(sync, today) : [], items: on('inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), life.settings?.hiddenTips), [f, today, sync, oil, life.settings, alert, airData, holidays, visible]);
   // #49 停班停課、發票對獎、回收警示
@@ -101,29 +106,39 @@ export default function LifeToday() {
     suspension: () => (sus?.active ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/life/suspension' as never)} testID="life-suspension-banner"
             style={{ backgroundColor: t.c.warningTint, borderRadius: t.radius.xl, padding: t.space[3], gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-              <Text style={[t.type.bodyStrong, { color: t.c.warning, flex: 1 }]}>停班停課公告・{susHit.length} 縣市</Text>
-              <Text style={[t.type.caption, { color: t.c.warning }]}>人事總處{sus.updatedAt ? ` ${sus.updatedAt.slice(-8, -3)}` : ''}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+              <IconBox icon={LIFE_STAT_ICON.suspension} fg={t.c.warning} bg={t.c.surface} label={`停班停課公告，${susHit.length} 縣市`} testID="life-suspension-icon" />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[t.type.bodyStrong, { color: t.c.warning }]}>{susHit.length} 縣市停班課</Text>
+                <Text style={[t.type.caption, { color: t.c.warning }]}>人事總處{sus.updatedAt ? ` ${sus.updatedAt.slice(-8, -3)}` : ''}</Text>
+              </View>
             </View>
             <Text style={[t.type.caption, { color: t.c.warning }]} numberOfLines={2}>{susHit.length ? susHit.slice(0, 4).map((e) => `${e.county}${SUSPENSION_LABEL[e.status]}`).join('、') : '各縣市照常上班上課'}</Text>
             <Text style={[t.type.label, { color: t.c.warning }]}>看全部縣市 ›</Text>
           </Pressable>
         ) : null),
     weather: () => (f && cur ? (
-          <View style={{ backgroundColor: t.c.lifeHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }} testID="life-weather">
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[4] }}>
-              <Text style={[t.type.display, { color: t.c.onLifeHero }]} testID="life-temp">{Math.round(cur.temp)}°</Text>
+          <View style={{ backgroundColor: t.c.lifeHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[4] }} testID="life-weather">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+              <Icon name={WEATHER_ICON[weatherKind(cur.code)]} size={52} strokeWidth={1.8} color={t.c.onLifeHero} label={lifeA11y.weather(cur.code, cur.temp)} testID="life-weather-icon" />
+              <Text style={[t.type.display, { color: t.c.onLifeHero }]} testID="life-temp" aria-hidden>{Math.round(cur.temp)}°</Text>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[t.type.bodyStrong, { color: t.c.onLifeHero }]}>{weatherText(cur.code)}</Text>
-                {td ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°・降雨 {td.rainProb}%</Text> : null}
+                {td ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°</Text> : null}
                 <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
-                {show('air') && aqNow?.aqi != null ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]} testID="life-aqi">空氣品質 AQI {Math.round(aqNow.aqi)} {aqiLevel(aqNow.aqi).label}（推估）</Text> : null}
               </View>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[3] }} testID="life-stats">
+              <HeroStat icon={LIFE_STAT_ICON.rain} value={`${td?.rainProb ?? cur.rainProb}%`} label="降雨" a11y={lifeA11y.rain(td?.rainProb ?? cur.rainProb)} testID="life-stat-rain" />
+              {uvNow != null ? <HeroStat icon={LIFE_STAT_ICON.uv} value={String(Math.round(uvNow))} label="紫外線" level={uvLevel(uvNow)} a11y={lifeA11y.uv(uvNow)} testID="life-stat-uv" /> : null}
+              {show('air') && aqNow?.aqi != null ? <HeroStat icon={LIFE_STAT_ICON.air} value={String(Math.round(aqNow.aqi))} label="空品（推估）" level={aqiTone(aqNow.aqi)} a11y={`${lifeA11y.aqi(aqNow.aqi)}，模型推估`} testID="life-aqi" /> : null}
+              {cur.wind != null ? <HeroStat icon={LIFE_STAT_ICON.wind} value={`${Math.round(cur.wind)} m/s`} label="風" level={windLevel(cur.wind)} a11y={lifeA11y.wind(cur.wind)} testID="life-stat-wind" /> : null}
             </View>
             {show('hourly') ? <View style={{ flexDirection: 'row', gap: 4 }}>
               {every3h(f, now).map((h) => (
-                <View key={h.time} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.lifeHeroRain : 'transparent' }}>
+                <View key={h.time} accessible accessibilityLabel={`${Number(h.time.slice(11, 13))} 點，${lifeA11y.weather(h.code, h.temp)}，${lifeA11y.rain(h.rainProb)}`} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.lifeHeroRain : 'transparent' }}>
                   <Text style={[t.type.micro, { color: t.c.onLifeHero, opacity: 0.85 }]}>{h.time.slice(11, 13)}</Text>
+                  <Icon name={WEATHER_ICON[weatherKind(h.code)]} size={18} color={t.c.onLifeHero} label={lifeA11y.weather(h.code, h.temp)} />
                   <Text style={[t.type.label, { color: t.c.onLifeHero }]}>{Math.round(h.temp)}°</Text>
                   <Text style={[t.type.micro, { color: t.c.onLifeHero }]}>{h.rainProb}%</Text>
                 </View>
@@ -151,7 +166,9 @@ export default function LifeToday() {
           </Section>
         ) : null),
     rail: () => (s && s.rails.length ? (
-          <Section title="常用車班" icon="train" right={<Pressable accessibilityRole="link" onPress={() => router.push('/life/transit' as never)}><Text style={[t.type.label, { color: t.accent }]}>全部 ›</Text></Pressable>} testID="life-rail-card">
+          <Card testID="life-rail-card">
+            <TileHeader icon={LIFE_STAT_ICON.rail} fg={t.c.info} bg={t.c.infoTint} value="常用車班" source="下一班車・TDX" iconLabel="常用車班"
+              right={<Pressable accessibilityRole="link" onPress={() => router.push('/life/transit' as never)}><Text style={[t.type.label, { color: t.accent }]}>全部 ›</Text></Pressable>} />
             {s.rails.map((r) => {
               const res = life.rails[r.id];
               const next = res?.data ? nextDepartures(res.data, taipeiTime(now), 1)[0] : undefined;
@@ -159,6 +176,7 @@ export default function LifeToday() {
               const status = !res?.data && job?.state === 'loading' ? '更新中…' : !res?.data && job?.state === 'error' ? '暫時連不上・重試' : null;
               return (
                 <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 6 }}>
+                  <Icon name="train" size={18} color={t.c.muted} label={r.kind === 'TRA' ? '台鐵' : '高鐵'} />
                   <Text style={[t.type.body, { color: t.c.ink2, flex: 1 }]} numberOfLines={1}>{r.kind === 'TRA' ? '台鐵' : '高鐵'} {stationName(r.kind, r.from)} → {stationName(r.kind, r.to)}</Text>
                   {status === '暫時連不上・重試' && !res?.error?.match(/needKey|locked|subscriptionUnavailable|unauthorized/) ? (
                     <Pressable accessibilityRole="button" onPress={retry} testID={`life-retry-rail-${r.id}`}><Text style={[t.type.label, { color: t.accent }]}>{status}</Text></Pressable>
@@ -168,12 +186,12 @@ export default function LifeToday() {
                 </View>
               );
             })}
-          </Section>
+          </Card>
         ) : null),
     invoice: () => (draw && lottery ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/life/invoice' as never)} testID="life-invoice-card"
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: lottery.wins.length ? t.c.inventoryTint : t.c.surface, borderWidth: 1, borderColor: t.c.lifeBorder }}>
-            <Icon name="receipt" size={20} color={lottery.wins.length ? t.c.inventory : t.c.muted} />
+            <IconBox icon={LIFE_STAT_ICON.invoice} fg={lottery.wins.length ? t.c.inventory : t.c.info} bg={lottery.wins.length ? t.c.surface : t.c.infoTint} label={lottery.wins.length ? `發票中獎 ${lottery.wins.length} 張` : '發票對獎'} testID="life-invoice-icon" />
             <View style={{ flex: 1 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{lottery.wins.length ? `${periodLabel(draw.period)}發票中了 ${lottery.wins.length} 張・共 $${lottery.total.toLocaleString('en-US')}` : lottery.checked ? `${periodLabel(draw.period)} ${lottery.checked} 張都沒中` : `${periodLabel(draw.period)}已開獎`}</Text>
               <Text style={[t.type.caption, { color: t.c.ink2 }]}>{lottery.wins.length ? `領獎到 ${claimWindow(draw.period).to.replace(/-/g, '/')}` : lottery.checked ? '下期再加油' : '掃發票或登錄採購後會自動對獎'}</Text>
@@ -184,7 +202,7 @@ export default function LifeToday() {
     recall: () => (recalls.map((h) => (
           <Pressable key={`${h.notice.id}:${h.itemId}`} accessibilityRole="button" onPress={() => setRecall(h)} testID={`life-recall-${h.itemName}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint }}>
-            <Icon name="warning" size={20} color={t.c.warning} />
+            <IconBox icon={LIFE_STAT_ICON.recall} fg={t.c.warning} bg={t.c.surface} label="回收警示" />
             <View style={{ flex: 1 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>你家的「{h.itemName}」可能在回收名單</Text>
               <Text style={[t.type.caption, { color: t.c.ink2 }]} numberOfLines={1}>食藥署{h.notice.date ? ` ${h.notice.date.slice(5).replace('-', '/')}` : ''}・{h.notice.title}</Text>
@@ -194,21 +212,25 @@ export default function LifeToday() {
         ))),
     oil: () => (!oil && !life.oil.length && pendingOrFailed(oilJob) ? <CardStatus id="oil" title="本週油價" job={oilJob} onRetry={retry} /> : <Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
           <Card style={{ gap: t.space[2] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-              <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{oil?.upcoming ? '下週油價' : '本週油價'}</Text>
-              <Text style={[t.type.caption, { color: t.c.muted }]}>{oil ? `中油・${oil.current.effective.slice(5).replace('-', '/')} 起` : '中油'}</Text>
-            </View>
+            <TileHeader icon={LIFE_STAT_ICON.oil} fg={t.c.warning} bg={t.c.warningTint} iconLabel="油價" testID="life-oil-head"
+              value={oil?.upcoming ? '下週油價' : '本週油價'} source={oil ? `中油・${oil.current.effective.slice(5).replace('-', '/')} 起` : '中油'} />
             <OilTrend view={oil} hist={life.oil} fuel={life.settings?.fuel ?? null} />
             {oil ? (
               <View style={{ flexDirection: 'row', gap: 4 }}>
                 {FUEL_KEYS.map((k) => {
                   const d = oil.diff[k];
                   const mine = life.settings?.fuel === k;
+                  const tc = d && d > 0 ? t.c.warning : d && d < 0 ? t.c.inventory : t.c.muted;
                   return (
-                    <View key={k} style={{ flex: 1, alignItems: 'center', gap: 1, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: mine ? t.c.lifeTint : t.c.surfaceSubtle }} testID={`oil-${k}`}>
+                    <View key={k} accessible accessibilityLabel={`${lifeA11y.oil(FUEL_LABEL[k], oil.current.prices[k], d)}${mine ? '，常用' : ''}`} style={{ flex: 1, alignItems: 'center', gap: 1, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: mine ? t.c.lifeTint : t.c.surfaceSubtle }} testID={`oil-${k}`}>
                       <Text style={[t.type.micro, { color: t.c.muted }]}>{FUEL_LABEL[k]}{mine ? '・常用' : ''}</Text>
                       <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{oil.current.prices[k] ?? '—'}</Text>
-                      <Text style={[t.type.micro, { color: d && d > 0 ? t.c.warning : d && d < 0 ? t.c.inventory : t.c.muted }]}>{d === undefined ? '' : d === 0 ? '不調整' : `${d > 0 ? '漲' : '跌'} ${Math.abs(d)}`}</Text>
+                      {d === undefined ? null : (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                          <Icon name={TREND_ICON[trendOf(d)]} size={12} color={tc} label={d === 0 ? '不調整' : d > 0 ? `漲 ${Math.abs(d)}` : `跌 ${Math.abs(d)}`} testID={`oil-trend-${k}`} />
+                          <Text style={[t.type.micro, { color: tc }]}>{d === 0 ? '不調整' : Math.abs(d)}</Text>
+                        </View>
+                      )}
                     </View>
                   );
                 })}
@@ -222,9 +244,12 @@ export default function LifeToday() {
             {f.daily.filter((d) => d.date >= today).map((d) => (
               <View key={d.date} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: 6 }}>
                 <Text style={[t.type.body, { color: t.c.ink2, width: 52 }]}>{d.date === today ? '今天' : `週${WEEKDAY_ZH[weekdayOfDate(d.date)]}`}</Text>
-                <Text style={[t.type.caption, { color: t.c.muted, width: 64 }]}>{weatherText(d.code)}</Text>
+                <Icon name={WEATHER_ICON[weatherKind(d.code)]} size={20} color={t.c.ink2} label={weatherText(d.code)} />
                 <Text style={[t.type.caption, { color: t.c.ink2, flex: 1 }]}>{Math.round(d.min)}–{Math.round(d.max)}°</Text>
-                <Text style={[t.type.label, { color: t.c.info, width: 44, textAlign: 'right' }]}>{d.rainProb}%</Text>
+                <View accessible accessibilityLabel={lifeA11y.rain(d.rainProb)} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, width: 56, justifyContent: 'flex-end' }}>
+                  <Icon name={LIFE_STAT_ICON.rain} size={14} color={t.c.info} label={lifeA11y.rain(d.rainProb)} />
+                  <Text style={[t.type.label, { color: t.c.info }]}>{d.rainProb}%</Text>
+                </View>
               </View>
             ))}
           </Section>
