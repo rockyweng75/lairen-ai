@@ -819,3 +819,14 @@
 - e2e：`circle.web.js` 加今天頁借用申請、物品頁「借給 李家・到期日」、雙方通知中心到期提醒；`module-lock.web.js` 加「倉管上鎖時親友圈要 PIN」；`storage-secrets.web.js` 加還原提示、自備金鑰一併還原、提示只顯示一次；`circle`、`key-share`、`module-lock` 原本缺 #90 的使用聲明步驟（main 上同樣失敗），補上 `acceptConsent`
 - 驗證：shared 498、app 401、relay 19；`tsc --noEmit`、web 建置；e2e circle、key-share、module-lock、storage-secrets、legal、no-leak、due、personal-key、onboarding、modules、quick-record、security57、relay 通過
 - 需實機：親友圈邀請碼／回覆碼 FLAG_SECURE（截圖與最近使用畫面）、App 鎖「只在敏感畫面」的生物辨識解鎖、倉管上鎖時從家庭與設定進親友圈、借用到期推播（明天到期、逾期）與點開到親友圈、備份 v2 的 QR 掃描（含親友圈時長度可能超過 QR 容量改用文字）、新手機還原後自備金鑰（Android SecureStore）與親友圈繼續發布、舊手機同時開親友圈的情形
+
+## 生活資訊用圖示取代部分文字（#102）
+
+- 規格：issue #102；擁有者已看過的預覽方向（天氣卡「大圖示＋溫度」、指標列「圖示＋數值＋小字標籤」、其他卡片「彩色淡底圖示方塊＋粗體數值＋小字來源」）
+- `@home/shared` `life/levels.ts`：`weatherKind`（WMO 代碼 → 圖示種類）、`uvLevel`（低／中／高／過量／危險）、`aqiTone`、`beaufort`／`windLevel`、`trendOf`、`lifeA11y`（螢幕閱讀器完整文字）；`weather.ts` 預報多抓 `uv_index`、`uv_index_max`、`wind_speed_10m`（舊快取沒有時不顯示）
+- tokens：新增 `caution-tint`、`caution-strong`（caution 只能當圖形色，文字與圖示改用 strong）
+- App：`components/Icon.tsx` 加天氣與指標圖示（lucide 線條）；`features/icons.ts` `WEATHER_ICON`、`TREND_ICON`、`LIFE_STAT_ICON`、`toneColors`；`features/LifeTiles.tsx`（`HeroStat`、`LevelPill`、`IconBox`、`TileHeader`）；今天頁天氣卡、逐 3 小時、未來一週、油價、車班、停班課、發票、回收卡片；油價頁漲跌箭頭
+- 假設（issue 留言）：紫外線顯示「今天最高」（晚上目前這小時是 0）；匯率、國道卡片目前沒有，先不做，元件可沿用；節氣目前沒有資料來源
+- 測試：shared `lifeLevels.test.ts`（7）；app `lifeIcons.test.tsx`（6：圖示對應、四種狀態色淡底對比 ≥ 4.5、天氣卡對比、HeroStat 標籤、等級文字、TileHeader）
+- e2e：新增 `e2e/life-icons.web.js`（無障礙標籤、每個 svg 有標籤或隱藏、油價標籤、停班課圖示、淺色／深色截圖比對、可選基準比對）
+- 需實機：TalkBack 唸法、小螢幕四格指標、深色模式圖示清晰度

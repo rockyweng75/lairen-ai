@@ -6,6 +6,7 @@
 //   node e2e/gps-weather.web.js
 // 截圖（失敗時）寫到 E2E_SHOTS（預設系統暫存資料夾）；不要提交進 repo
 const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
 const { readLocal } = require('./lib/local');
 const http = require('http');
 const fs = require('fs');
@@ -45,6 +46,7 @@ async function setup(browser, { allow }) {
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   await page.goto('http://localhost:8081/');
+  await acceptConsent(page);
   await page.getByTestId('go-create').click();
   await page.getByTestId('household-name').fill('甜蜜的家');
   await page.getByTestId('display-name').fill('爸爸');
