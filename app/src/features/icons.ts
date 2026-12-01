@@ -8,5 +8,5 @@ export const LEDGER_ICON: Record<string, IconName> = {
 };
 export const PAY_ICON: Record<string, IconName> = { Cash: 'cash', CreditCard: 'card', MobilePay: 'mobilePay', Bank: 'bank', Other: 'wallet' };
 export const MODULE_ICON: Record<ModuleKey, IconName> = { inventory: 'items', ledger: 'wallet', plans: 'calendar', vehicle: 'car', life: 'weather', smarthome: 'utility', network: 'wifi' };
-export const NOTIFY_ICON: Record<NotifyCategory, IconName> = { Stock: 'lowStock', Expiry: 'expiry', Maintenance: 'service', Todo: 'todo', Budget: 'budget', Vehicle: 'car' };
+export const NOTIFY_ICON: Record<NotifyCategory, IconName> = { Stock: 'lowStock', Expiry: 'expiry', Maintenance: 'service', Todo: 'todo', Budget: 'budget', Vehicle: 'car', Loan: 'family' };
 export const RECORD_ICON: Record<RecordType, IconName> = { Fuel: 'fuel', Charge: 'charge', Service: 'service', Repair: 'repair', Tax: 'tax', Insurance: 'insurance', Parking: 'parking' };

@@ -45,3 +45,24 @@ describe('使用聲明版本比對（#90）', () => {
     expect(needsConsent(r, v1)).toBe(false);
   });
 });
+
+describe('新增資料分享對象的次版本要重新同意（#112 reconsent）', () => {
+  const cur = { terms: '1.2.0', privacy: '1.2.0', reconsent: { terms: '1.2.0', privacy: '1.2.0' } };
+  it('同意 1.1.0 → 1.2.0 標了 reconsent：兩份都要重新同意，畫面顯示「已更新」', () => {
+    expect(docsNeedingConsent(rec('1.1.0', '1.1.0'), cur)).toEqual(['terms', 'privacy']);
+    expect(isConsentUpdate(rec('1.1.0', '1.1.0'), cur)).toBe(true);
+  });
+  it('已同意 1.2.0（或之後的修訂 1.2.1）不再提示', () => {
+    expect(needsConsent(rec('1.2.0', '1.2.0'), cur)).toBe(false);
+    expect(needsConsent(rec('1.2.0', '1.2.0'), { ...cur, terms: '1.2.1', privacy: '1.3.0' })).toBe(false);
+  });
+  it('只有一份標 reconsent 時只要那一份', () => {
+    expect(docsNeedingConsent(rec('1.1.0', '1.1.0'), { terms: '1.2.0', privacy: '1.2.0', reconsent: { privacy: '1.2.0' } })).toEqual(['privacy']);
+  });
+  it('沒有 reconsent 維持原規則：次版本不提示', () => {
+    expect(needsConsent(rec('1.1.0', '1.1.0'), { terms: '1.2.0', privacy: '1.2.0' })).toBe(false);
+  });
+  it('同意紀錄只記版本與時間，不帶 reconsent', () => {
+    expect(acceptConsent(true, cur, new Date('2026-11-28T00:00:00Z'))).toEqual({ terms: '1.2.0', privacy: '1.2.0', at: '2026-11-28T00:00:00.000Z' });
+  });
+});

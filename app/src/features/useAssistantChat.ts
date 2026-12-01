@@ -1,4 +1,4 @@
-import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei } from '@home/shared';
+import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei, type OnlineConfig } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import { lifeAnswer } from '../data/lifeAnswer';
 import { intentModule, lockName, type LockKey } from '../data/moduleLock';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
+import { collectOnlineForbidden, guardOnlineCall } from '../data/onlineScope';
 import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
 import { persist } from '../data/persist';
 import { makePhotoCache } from '../data/photoCache';
@@ -80,7 +81,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
   };
   const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
   const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: (c, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r) } : null;
+  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: guardOnlineCall((c: OnlineConfig, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r), () => collectOnlineForbidden(sync, household?.id ?? null)) } : null;
   const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
   const setMode = (v: EngineMode) => { setModeState(v); void persist.write('assistant.mode', v); };
   const setAccess = (next: Partial<AccessChoices>) => { setAccessState(next); void persist.write(ACCESS_KEY, next); };

@@ -22,6 +22,7 @@ export * from './deeplink';
 export * from './itemIcon';
 export * from './usage';
 export * from './ai/online';
+export * from './ai/onlineScope';
 export * from './ai/vision';
 export * from './ai/ocr';
 export * from './ai/wake';

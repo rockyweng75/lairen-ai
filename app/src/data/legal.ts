@@ -15,7 +15,11 @@ export const legalDoc = (id: LegalDocId) => LEGAL_DOCS[id];
 export const isLegalDocId = (v: unknown): v is LegalDocId => typeof v === 'string' && (LEGAL_DOC_IDS as string[]).includes(v);
 
 /** 目前需要同意的文件版本 */
-export const CURRENT_CONSENT: ConsentVersions = { terms: LEGAL_DOCS.terms.version, privacy: LEGAL_DOCS.privacy.version };
+export const CURRENT_CONSENT: ConsentVersions = {
+  terms: LEGAL_DOCS.terms.version, privacy: LEGAL_DOCS.privacy.version,
+  // issue 112：新增資料分享對象的次版本也要重新同意（front matter reconsent）
+  reconsent: { terms: (LEGAL_DOCS.terms as { reconsent?: string }).reconsent, privacy: (LEGAL_DOCS.privacy as { reconsent?: string }).reconsent },
+};
 
 /** 使用聲明的重點條列（首次開啟畫面；全文在「服務條款」「隱私權政策」） */
 export const CONSENT_SUMMARY: string[] = [
@@ -24,7 +28,9 @@ export const CONSENT_SUMMARY: string[] = [
   '天氣、油價、車班、停班課、發票號碼等生活資訊來自公開資料，僅供參考，以官方公告為準；本 App 為非官方 App，與各資料提供機關無關。',
   '本 App 依現狀提供；資料遺失、提醒延誤、公開資料錯誤、AI 與第三方服務造成的損失，開發者不負賠償責任（故意或重大過失除外），求償請先透過回報問題聯絡。',
   'AI 建議與自動辨識可能有錯，一律經你確認才寫入；稅費、保險、繳費提醒不構成財務或法律建議。',
-  '線上 AI 預設關閉；你自備金鑰開啟後才會送出這句話與物品名稱，費用依各服務條款由你自負。',
+  '線上 AI 預設關閉；你自備金鑰開啟後才會送出這句話與物品名稱（不送親友圈資料、金鑰與目前位置），費用依各服務條款由你自負。',
+  '親友圈只把你標記的物品名稱與狀態分享給你加入的其他家庭；借用、贈送是家庭之間的約定，開發者不是當事人，不負物品損壞或糾紛責任。',
+  '自備金鑰可選擇加密分享給家人（用量算在你的帳號）；模組上鎖與 App 內 PIN 只存在這台裝置。',
   '不追蹤、沒有廣告；回報問題只在你預覽並按下送出後才傳送。',
   '程式依非商業授權（PolyForm Noncommercial 1.0.0）提供，禁止商業使用。',
 ];
