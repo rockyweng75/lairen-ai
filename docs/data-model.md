@@ -206,6 +206,18 @@
 - 推播：提前 N 天與當天，時間＝個人摘要時間，全家（依通知規則「誰收到」），key `anniv:<id>:<日期>:<提前天數>`，當天結束後消失；未來 14 天內預排
 - 主動提醒（#109）：7 天內（含當天）→ 建議卡「奶奶生日還有 5 天」（準備 → 開紀念日頁）；和紀念日提醒同一個來源，只留一張
 
+### 同步到手機月曆（#80 ④，`@home/shared` calendarSync）
+不需 Google 登入：透過 `expo-calendar`（Android Calendar Provider）寫入使用者選的手機月曆（例：Google 帳號的「家庭」月曆），由手機的帳號同步到雲端。
+- **單向寫入**：可選行程（我的＋全家；不含待辦）、紀念日（寫下兩次）、預約採購（目前這一次）、車輛預約（只寫自己的）；App 新增、修改、刪除時 `CalendarSyncer` 3 秒後重算差異（`calendarItems` → `diffCalendar`：新增／內容雜湊不同就更新／App 已刪或不再同步就刪除）；事件被使用者在月曆刪掉時，下次修改會重建
+- 重複規則轉成 RRULE（`toRRule`，與 App 規則一致：每月 29 日以後用 `BYMONTHDAY=28..d;BYSETPOS=-1` 取月底、2/29 用 `BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1`）；寫手機月曆時能用簡單規則（每週、每月 ≤28 日、每年）就用，有單次刪除、月底、2/29 的展開成之前 7 天到之後 180 天的單次事件
+- **只存在這台手機**：設定 `calsync.prefs`（enabled、calendarId、calendarTitle、plans、anniversaries、trips、bookings、showExternal）、對照表 `calsync.map.<家庭>`（App 項目 key ↔ 月曆事件 id＋雜湊）；不寫變更紀錄、不同步；每台各自開啟
+- 權限：只在開啟同步（或開啟「顯示手機月曆行程」）時請求 `READ_CALENDAR`／`WRITE_CALENDAR`
+- 關閉同步時詢問：刪除已寫入的事件，或保留（只清對照表，之後不再更新）
+- 選用：在家庭計劃月曆顯示手機月曆的行程（只讀、不存進 App、不含 App 自己寫入的事件）
+- 設定頁說明：標題會存進使用者選的月曆帳號（例如 Google 帳號）
+- 網頁版：改為「匯出 .ics」（`icsItems`＋`toIcs`，RFC 5545：整天 VALUE=DATE、有時間轉 UTC、重複行程 RRULE＋EXDATE、文字跳脫、75 位元組折行）
+- 入口：家庭計劃月曆頁首「同步到手機月曆」→ `/calendar-sync`（路由歸家庭計劃）
+
 ### 家庭計劃月曆（#83，`@home/shared` planCalendar）
 - 頁首切換「月曆」與「清單」；成員篩選兩者共用
 - 月曆格子：日期、標示列（停班課＞假日名稱＞補班）、最多 2 條項目（單行截斷）＋「+N」

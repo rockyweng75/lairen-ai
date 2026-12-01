@@ -251,3 +251,13 @@
 - e2e：新增 `e2e/anniversary.web.js`（新增農曆生日 → 清單還有 5 天、80 歲 → 月曆清單標示 → 左滑加採購 → 記帳帶入預算）
 - 需實機：提醒推播時間、農曆生日跨年
 
+## 家庭計劃：同步到手機月曆（#80 ④）
+
+- 規格：issue #80 第 4 段；堆疊在 ③ 紀念日之上
+- 新套件：`expo-calendar` ~58.0.8（Expo 官方）；app.json plugin 加月曆權限說明；`READ_CALENDAR`／`WRITE_CALENDAR` 只在開啟時請求；security.md 8.10 補上；`docs/legal/dependency-licenses.md` 重新產生
+- `@home/shared` `calendarSync.ts`：`toRRule`、`simpleRecurrence`、`calendarItems`（行程我的＋全家、紀念日下兩次、預約採購、自己的車輛預約；複雜重複展開）、`diffCalendar`、`toIcs`／`icsItems`、`normalizeCalSync`
+- App：`data/deviceCalendar.ts`（網頁版：不支援）／`deviceCalendar.native.ts`（`expo-calendar/legacy`：權限、可寫入月曆、建立／更新／刪除事件、讀取行程）；`data/calendarSync.ts`（設定與對照表只存裝置、`runCalendarSync`、`stopCalendarSync`、`exportIcsText`）；`features/CalendarSyncer.tsx`（根畫面，資料變動 3 秒後同步）；畫面 `app/calendar-sync.tsx`；`features/useExternalEvents.ts`＋家庭計劃月曆只讀列；路由 `calendar-sync` 歸家庭計劃
+- 測試：shared `calendarSync.test.ts`（7：RRULE、簡單重複、項目、對照新增／修改／刪除、設定、.ics）；app `calendarSync.test.ts`（3：模擬手機月曆的新增／修改／重建／刪除、關閉時刪除或保留、.ics）、`permissions.test.ts`＋1
+- e2e：新增 `e2e/calendar-sync.web.js`（網頁版說明＋匯出 .ics，檢查 VCALENDAR、紀念日日期與第幾年）
+- 需實機：月曆權限、寫入 Google 月曆後雲端出現、修改與刪除同步、關閉時刪除、顯示手機月曆行程
+

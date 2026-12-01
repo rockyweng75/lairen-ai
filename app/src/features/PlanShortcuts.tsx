@@ -7,6 +7,7 @@ import { useTheme } from '../theme';
 const LINKS: Array<{ href: string; icon: IconName; label: string; testID: string }> = [
   { href: '/anniversaries', icon: 'anniversary', label: '紀念日', testID: 'plans-anniversaries' },
   { href: '/polls', icon: 'poll', label: '出席調查', testID: 'plans-polls' },
+  { href: '/calendar-sync', icon: 'calendarSync', label: '同步到手機月曆', testID: 'plans-calendar-sync' },
 ];
 
 export function PlanShortcuts() {
