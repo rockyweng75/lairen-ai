@@ -10,7 +10,7 @@ import { useTheme } from '../theme';
 import { NOTIFY_ICON } from '../features/icons';
 import { Icon } from '../components/Icon';
 
-const LEAD_HINT: Partial<Record<NotifyCategory, string>> = { Expiry: '到期前幾天', Maintenance: '保養日前幾天', Todo: '到期前幾天（0＝當天）', Vehicle: '稅費、保險、驗車前幾天' };
+const LEAD_HINT: Partial<Record<NotifyCategory, string>> = { Expiry: '到期前幾天', Maintenance: '保養日前幾天', Todo: '到期前幾天（0＝當天）', Vehicle: '稅費、保險、驗車前幾天', Loan: '親友借用歸還日前幾天' };
 
 /** 通知設定：個人的通知方式、勿擾、摘要時間；家庭規則（誰收到、提前天數）只有管理者能改 */
 export default function NotificationSettings() {

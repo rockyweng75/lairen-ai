@@ -11,6 +11,7 @@ import {
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
+import { SensitiveGate, useSensitiveScreen } from '../../features/AppLock';
 import { useCircles } from '../../features/circles/useCircles';
 import { useTheme } from '../../theme';
 
@@ -35,6 +36,8 @@ export default function CircleDetail() {
   const [replyText, setReplyText] = useState('');
   const [replyError, setReplyError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'leave' } | { kind: 'remove'; household: string; nick: string } | null>(null);
+  // issue 112：邀請碼含親友圈金鑰、回覆碼含唯讀權杖 → 顯示時是敏感畫面（FLAG_SECURE；App 鎖「只在敏感畫面」時先解鎖）
+  const sensitive = useSensitiveScreen(!!invite || !!st?.replyCode);
 
   useEffect(() => { void refresh().catch(() => null); }, [refresh]);
   const run = async (fn: () => Promise<void>) => {
@@ -142,8 +145,10 @@ export default function CircleDetail() {
       {st.replyCode ? (
         <Card testID="circle-pending-reply">
           <Text style={[t.type.body, { color: t.c.ink2 }]}>邀請你的人還沒收下回覆碼。請對方掃描或貼上：</Text>
-          <QrCode value={st.replyCode} testID="circle-pending-reply-qr" />
-          <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="circle-pending-reply-text">{st.replyCode}</Text>
+          {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以顯示回覆碼" /> : (<>
+            <QrCode value={st.replyCode} testID="circle-pending-reply-qr" />
+            <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="circle-pending-reply-text">{st.replyCode}</Text>
+          </>)}
         </Card>
       ) : null}
       <View style={{ flexDirection: 'row', gap: t.space[2] }}>
@@ -276,8 +281,10 @@ export default function CircleDetail() {
       <BottomSheet visible={!!invite} onClose={() => { setInvite(null); setReplyError(null); }} title={`邀請加入「${st.name}」`} testID="circle-invite-sheet"
         footer={<Button label="收下回覆碼" block loading={busy} onPress={() => void takeReply()} testID="circle-reply-accept" />}>
         <Notice tone="info" text="QR Code 內含親友圈金鑰，只給要加入的親友看。15 分鐘內有效、只能用一次。" />
-        {invite ? <QrCode value={invite.code} testID="circle-invite-qr" /> : null}
-        <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="circle-invite-text">{invite?.code}</Text>
+        {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以顯示邀請碼" /> : (<>
+          {invite ? <QrCode value={invite.code} testID="circle-invite-qr" /> : null}
+          <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="circle-invite-text">{invite?.code}</Text>
+        </>)}
         <FormField label="對方的回覆碼" value={replyText} onChangeText={setReplyText} placeholder="homeinv1:…" multiline autoCapitalize="none" autoCorrect={false} style={{ minHeight: 72, textAlignVertical: 'top' }} testID="circle-reply-input" />
         {replyError ? <Notice text={replyError} testID="circle-reply-error" /> : null}
       </BottomSheet>

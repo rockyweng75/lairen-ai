@@ -15,6 +15,7 @@ import { useModuleLocks } from '../features/AppLock';
 import { areaLockKey } from '../data/moduleLock';
 import { DiagTracker } from '../features/DiagTracker';
 import { CircleSync } from '../features/circles/CircleSync';
+import { RestoreNotice } from '../features/RestoreNotice';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
@@ -127,6 +128,7 @@ export default function RootLayout() {
               <WakeListener />
               <DiagTracker />
               <CircleSync />
+              <RestoreNotice />
             </LairenProvider>
             </ShareInProvider>
           </SessionProvider>
