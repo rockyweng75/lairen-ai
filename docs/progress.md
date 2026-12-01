@@ -819,3 +819,16 @@
 - e2e：`circle.web.js` 加今天頁借用申請、物品頁「借給 李家・到期日」、雙方通知中心到期提醒；`module-lock.web.js` 加「倉管上鎖時親友圈要 PIN」；`storage-secrets.web.js` 加還原提示、自備金鑰一併還原、提示只顯示一次；`circle`、`key-share`、`module-lock` 原本缺 #90 的使用聲明步驟（main 上同樣失敗），補上 `acceptConsent`
 - 驗證：shared 498、app 401、relay 19；`tsc --noEmit`、web 建置；e2e circle、key-share、module-lock、storage-secrets、legal、no-leak、due、personal-key、onboarding、modules、quick-record、security57、relay 通過
 - 需實機：親友圈邀請碼／回覆碼 FLAG_SECURE（截圖與最近使用畫面）、App 鎖「只在敏感畫面」的生物辨識解鎖、倉管上鎖時從家庭與設定進親友圈、借用到期推播（明天到期、逾期）與點開到親友圈、備份 v2 的 QR 掃描（含親友圈時長度可能超過 QR 容量改用文字）、新手機還原後自備金鑰（Android SecureStore）與親友圈繼續發布、舊手機同時開親友圈的情形
+
+## 家庭通訊錄（#106）
+
+- 規格：issue #106；擁有者決定：不使用 RCS，簡訊只用一般 `sms:`；匯入預設「挑一位」
+- `@home/shared` `contacts.ts`：`normalizePhone`（台灣手機、市話含區碼與分機、+／00／002／886 國際碼、短碼）、`telUrl`／`smsUrl`／`lineUrl`／`whatsappUrl`／`telegramUrl`／`messengerUrl`／`mailtoUrl`、`contactActions`、`actionFor`、`cleanContact`／`validateContact`、`contactSearchText`、`matchContactName`、`toVCard`／`parseVCard`
+- 安全：`scrubOnlineRequest` 新增 `contacts`（名稱從附加內容移除）、`contactInfo`（電話、帳號、Email 兩邊都遮）；`redact` 補 tel:／sms: 連結、通訊軟體連結、沒有分隔的市話、+886 市話、886 開頭（feedback Apps Script 同步）
+- App：`data/contacts.ts`（`contactViews`：成員卡、一般、私人；`filterContacts`、`emergencyContacts`、`linkedContacts`、`searchContacts`、`contactForbidden`）；mutations `saveContact`／`deleteContact`／`restoreContact`／`saveMemberContact`；畫面 `app/contacts/index.tsx`（分類篩選、展開動作列、SwipeRow、BottomSheet、貼上 vCard、分享 vCard）；`features/contacts/ContactActions.tsx`、`LinkedContacts.tsx`（設備頁、車輛頁、行程編輯面板、今天頁緊急撥號）；家庭與設定「通訊錄」按鈕；READY_AREAS 加 `contacts`
+- 整合：統一入口 `searchAll` 搜聯絡人；`lairen://open/contacts` 開啟通訊錄；助手 `contact_action` 比對聯絡人回覆動作列；通訊錄獨立上鎖（LockKey `contacts`）；線上模型送出前過濾含聯絡人（`collectOnlineForbidden` 帶入本人的私人聯絡人）
+- 隱私權政策 1.2.1：3.3 一律不送加通訊錄、新增 3.10 通訊錄資料、3.8 上鎖範圍加通訊錄（小版號，不重新同意）
+- 假設（issue 留言）：Expo 系統聯絡人挑選器需要 READ_CONTACTS，改為手動輸入＋貼上 vCard；私人聯絡人與個人帳一樣以密文在本人裝置間同步；通訊錄獨立上鎖
+- 測試：shared `contacts.test.ts`（17）；app `contacts.test.ts`（10）、`legal.test.ts`＋1、`moduleLock.test.ts`、`assistant108.test.ts` 更新
+- e2e：新增 `e2e/contacts.web.js`（需中繼）；`intents.web.js` 聯絡改為通訊錄找不到時引導新增；`module-lock.web.js` 原本重複宣告 `acceptConsent`（main 上同樣無法執行），刪掉重複那行
+- 需實機：tel:／sms: 開撥號與簡訊 App、各通訊軟體已安裝／未安裝、聯絡人 App 分享 vCard 文字、TalkBack

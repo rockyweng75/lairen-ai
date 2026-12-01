@@ -1,3 +1,4 @@
+import { EmergencyDial } from '../../../features/contacts/LinkedContacts';
 import {
   affected, aqiLevel, checkPeriod, claimWindow, currentAir, longHolidays, matchRecalls, periodLabel, SUSPENSION_LABEL,
   currentHour, dayOf, every3h, FUEL_KEYS, FUEL_LABEL, findDistrict, lifeTips, oilView, taipeiTime, todayTaipei, weatherKey, weatherText, WEEKDAY_ZH, weekdayOfDate, alertFor,
@@ -253,6 +254,7 @@ export default function LifeToday() {
         <Text style={[t.type.caption, { color: t.c.muted, marginTop: -t.space[2] }]} testID="life-updated">{home ? `${home.label}・${home.district}` : ''}{w?.at ? `・${taipeiTime(w.at)} 更新` : ''}</Text>
         {life.on && life.settings ? <GpsAskCard gps={life.gps} /> : null}
         <GpsStatus gps={life.gps} />
+        <EmergencyDial />
         {err ? <Notice text={err} tone="info" testID="life-error" /> : null}
         {mainLifeCards(cards).filter(show).map((id) => {
           // 沒內容的卡片（沒有公告、沒開獎、沒有回收）不佔位置

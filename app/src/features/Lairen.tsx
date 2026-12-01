@@ -6,6 +6,7 @@ import { BottomSheet, Button, Chip, TOAST_DURATION_MS, ToastView, type ToastOpti
 import { Icon, type IconName } from '../components/Icon';
 import { onSharedIn, takeSharedIn } from '../data/handoff';
 import { shoppingCard } from '../data/assistant';
+import { contactViews } from '../data/contacts';
 import { contextFromPath, EMPTY_RECENT, hitKindLabel, itemSuggestions, pushRecent, RECENT_KEY, routeInput, searchAll, togglePin, visibleRecent, type RecentState } from '../data/lairen';
 import { isModuleOn } from '../data/modules';
 import type { LockKey } from '../data/moduleLock';
@@ -70,7 +71,7 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   const t = useTheme();
   const router = useRouter();
   const pathname = usePathname();
-  const { sync } = useSession();
+  const { sync, me, openPrivate } = useSession();
   const [toast, setToast] = useState<(ToastOptions & { key: number }) | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -145,7 +146,6 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
         setText(c.q);
         return;
       case 'open':
-        if (c.screen === 'contacts') { setNotice('通訊錄還沒推出'); return; }
         go(linkScreenHref(c.screen));
         return;
       case 'life':
@@ -184,7 +184,8 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   const stopSpeech = useRef<(() => void) | null>(null);
   useEffect(() => () => { stopSpeech.current?.(); voice.cancelDictation(); }, []);
 
-  const hits = useMemo(() => searchAll(sync, text, { hidden, enabled }), [sync, text, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  const contacts = useMemo(() => (text.trim() ? contactViews(sync, me?.id ?? null, openPrivate) : []), [sync, me, openPrivate, text]);
+  const hits = useMemo(() => searchAll(sync, text, { hidden, enabled, contacts }), [sync, text, hidden, contacts]); // eslint-disable-line react-hooks/exhaustive-deps
   const sections = routeInput(text, hits.length, today);
   const q = text.trim();
   const quick = quickCommandsFor(ctx?.ctx ?? null, allowed).filter((c) => !q || c.label.includes(q) || (c.prefill ?? '').includes(q)).slice(0, 8);

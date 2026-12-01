@@ -1,4 +1,5 @@
 import { Image, Pressable, Text, View } from 'react-native';
+import { ContactActions } from './contacts/ContactActions';
 import { Button, Chip } from '../components';
 import { Icon } from '../components/Icon';
 import { ENGINE_LABEL, type ChatMessage } from '../data/assistant';
@@ -41,6 +42,7 @@ export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnT
             <Button label={m.receipt.opened ? '再開一次採購單' : '開啟採購單確認'} icon="receipt" size="sm" onPress={() => { setReceiptDraft(m.receipt!); chat.patch(m.id, { receipt: { ...m.receipt!, opened: true } }); go('/purchase-add'); }} testID="ai-receipt-open" />
           </View>
         ) : null}
+        {m.contact ? <View style={{ marginTop: t.space[2] }}><ContactActions actions={m.contact.actions} primary={m.contact.primary} testID="ai-contact-actions" /></View> : null}
         {m.link ? <Pressable accessibilityRole="link" onPress={() => go(m.link!.href)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{m.link.label}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
       </View>
       {m.external && m.card ? <Text style={[t.type.caption, { color: t.c.warning, fontWeight: '700' }]} testID="ai-external">來自其他 App 的指令，請確認內容</Text> : null}

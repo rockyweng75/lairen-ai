@@ -4,7 +4,7 @@ import {
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
   Search, SendHorizontal, Server, Settings, ShieldCheck, ShoppingBasket, ShoppingCart, Smartphone, Sparkles, Square, SquareCheck, SquareParking, Star,
-  Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
+  Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, Phone, PhoneCall, MessageSquare, MessageCircle, Mail, BookUser, Share2, Link, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useTheme } from '../theme';
@@ -37,6 +37,8 @@ const ICONS = {
   // 生活資訊
   weather: CloudSun, sun: Sun, rain: CloudRain, umbrella: Umbrella, wind: Wind, humidity: Droplets, temp: Thermometer, train: TrainFront, bus: Bus,
   quilt: Bed, key: KeyRound, alert: Siren, refresh: RefreshCw, place: MapPin,
+  // issue 106 通訊錄（通訊軟體不用品牌標誌，以通用圖示＋文字標示）
+  phone: Phone, emergencyCall: PhoneCall, sms: MessageSquare, chat: MessageCircle, mail: Mail, contacts: BookUser, share: Share2, link: Link,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

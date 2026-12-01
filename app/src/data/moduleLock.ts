@@ -11,19 +11,20 @@ import type { AppLockSettings, LockTimeout, ModuleLockSettings } from './vaultCo
  * - App 外（推播、桌面小工具）不管解鎖與否，只要上鎖就一律遮蔽
  * - 只影響這台裝置的顯示與操作，不影響同步；設定存在裝置（vault meta，不同步）
  */
-export type LockKey = ModuleKey | 'assistant';
+/** issue 106 通訊錄獨立上鎖（不屬於任何模組，模組停用時照樣可用） */
+export type LockKey = ModuleKey | 'assistant' | 'contacts';
 
 export interface LockableModule { key: LockKey; name: string }
 
 /** 設定頁列出的模組：已開放的模組＋助手 */
 export function lockableModules(): LockableModule[] {
-  return [...availableModules().map((m) => ({ key: m.key as LockKey, name: m.name })), { key: 'assistant', name: '助手' }];
+  return [...availableModules().map((m) => ({ key: m.key as LockKey, name: m.name })), { key: 'contacts', name: '通訊錄' }, { key: 'assistant', name: '助手' }];
 }
 
-export const lockName = (key: LockKey): string => (key === 'assistant' ? '助手' : MODULE_REGISTRY.find((m) => m.key === key)?.name ?? key);
+export const lockName = (key: LockKey): string => (key === 'assistant' ? '助手' : key === 'contacts' ? '通訊錄' : MODULE_REGISTRY.find((m) => m.key === key)?.name ?? key);
 
 /** 路由第一段屬於哪個可上鎖的範圍 */
-export const areaLockKey = (area: string | undefined): LockKey | null => (area === 'assistant' ? 'assistant' : areaModule(area));
+export const areaLockKey = (area: string | undefined): LockKey | null => (area === 'assistant' ? 'assistant' : area === 'contacts' ? 'contacts' : areaModule(area));
 
 export interface ModuleLockState {
   /** 各模組上次解鎖時間 */
@@ -119,6 +120,8 @@ export const lifePushModule = (key: string): LockKey | null => (key.startsWith('
 
 /** 助手意圖會用到哪個模組的資料（null＝不碰資料，例如說明） */
 export function intentModule(intent: Intent): LockKey | null {
+  // issue 106：打電話、傳訊息會讀通訊錄；開通訊錄畫面也算
+  if (intent.intent === 'contact_action' || (intent.intent === 'navigate' && intent.target === 'contacts')) return 'contacts';
   // ＃108：意圖目錄的所屬模組（記一筆、繳費→家計簿；車輛；行程、用餐→家庭計劃；生活資訊；開畫面依目標）
   return intentModuleKey(intent);
 }

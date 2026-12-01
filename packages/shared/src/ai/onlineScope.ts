@@ -6,6 +6,7 @@ import type { OnlineRequest } from './online';
  * - 金鑰與權杖（家人分享的金鑰、自己的其他自備金鑰、親友圈金鑰、唯讀權杖）：使用者那句話與 App 附加的內容都遮掉
  * - 親友圈資料（其他家庭的物品名稱、暱稱、備註、留言）：從 App 附加的內容（system）移除；使用者自己打的字照送
  * - 目前位置：座標（使用者的話與附加內容都遮）、目前位置的鄉鎮區（附加內容移除）
+ * - 通訊錄（#106）：電話、帳號、Email 兩邊都遮；聯絡人名稱從附加內容移除（使用者自己打的名字照送）
  * 送給服務本身驗證用的金鑰（標頭）不在這裡處理。
  */
 export interface OnlineForbidden {
@@ -15,9 +16,13 @@ export interface OnlineForbidden {
   allow?: string[];
   coords?: Array<{ lat: number; lon: number }>;
   places?: string[];
+  /** #106 通訊錄的名稱：從 App 附加的內容移除（自家物品同名時保留） */
+  contacts?: string[];
+  /** #106 通訊錄的電話（各種寫法）、通訊軟體帳號、Email：使用者的話與附加內容都遮 */
+  contactInfo?: string[];
 }
-export type ScrubReason = 'secret' | 'circle' | 'location';
-export const SCRUB_MARK: Record<ScrubReason, string> = { secret: '[已移除:金鑰]', circle: '[已移除:親友圈]', location: '[已移除:位置]' };
+export type ScrubReason = 'secret' | 'circle' | 'location' | 'contact';
+export const SCRUB_MARK: Record<ScrubReason, string> = { secret: '[已移除:金鑰]', circle: '[已移除:親友圈]', location: '[已移除:位置]', contact: '[已移除:聯絡人]' };
 
 /** 座標樣式（緯度,經度，小數 3 位以上） */
 const COORD_RE = /-?\d{1,3}\.\d{3,}\s*[,，、/ ]\s*-?\d{1,3}\.\d{3,}/g;
@@ -56,6 +61,8 @@ export function scrubOnlineRequest(req: OnlineRequest, f: OnlineForbidden): { re
   const circle = uniq(f.circle, 2).filter((c) => !allow.some((a) => a.includes(c)));
   const coords = uniq(coordStrings(f.coords ?? []), 4);
   const places = uniq(f.places ?? [], 2).filter((p) => !allow.some((a) => a.includes(p)));
+  const contactInfo = uniq(f.contactInfo ?? [], 4);
+  const contacts = uniq(f.contacts ?? [], 2).filter((c) => !allow.some((a) => a.includes(c)));
 
   const pass = (src: string, appended: boolean): string => {
     let s = src;
@@ -67,7 +74,11 @@ export function scrubOnlineRequest(req: OnlineRequest, f: OnlineForbidden): { re
     // 座標只遮完整數字（小數 3 位以上），避免把一般數字（數量、日期）誤遮
     r = replaceAll(s, coords.filter((c) => /\.\d{3,}$/.test(c)), SCRUB_MARK.location);
     s = r.out; if (r.hit) removed.add('location');
+    r = replaceAll(s, contactInfo, SCRUB_MARK.contact);
+    s = r.out; if (r.hit) removed.add('contact');
     if (appended) {
+      r = replaceAll(s, contacts, SCRUB_MARK.contact);
+      s = r.out; if (r.hit) removed.add('contact');
       r = replaceAll(s, circle, SCRUB_MARK.circle);
       s = r.out; if (r.hit) removed.add('circle');
       r = replaceAll(s, places, SCRUB_MARK.location);

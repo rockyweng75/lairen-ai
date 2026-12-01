@@ -59,7 +59,8 @@ describe('使用聲明（#90）', () => {
   });
 
   it('issue 112：1.2.0 新增資料分享對象（親友圈、家人共用金鑰）→ 同意過 1.1.0 的使用者要重新同意兩份', async () => {
-    expect(CURRENT_CONSENT).toMatchObject({ terms: '1.2.0', privacy: '1.2.0', reconsent: { terms: '1.2.0', privacy: '1.2.0' } });
+    // issue 106：隱私權政策 1.2.1 補「通訊錄資料」，小版號不觸發重新同意
+    expect(CURRENT_CONSENT).toMatchObject({ terms: '1.2.0', privacy: '1.2.1', reconsent: { terms: '1.2.0', privacy: '1.2.0' } });
     const s = { loaded: true as const, record: { terms: '1.1.0', privacy: '1.1.0', at: '2026-11-26T00:00:00.000Z' } };
     expect(consentView(s)).toMatchObject({ needed: true, updated: true, docs: ['terms', 'privacy'] });
     expect(consentView({ loaded: true, record: { terms: '1.2.0', privacy: '1.2.0', at: '2026-11-28T00:00:00.000Z' } }).needed).toBe(false);
@@ -206,5 +207,14 @@ describe('開放原始碼授權清單', () => {
     expect(rows.find((r) => r.provider === 'Open-Meteo')?.license).toMatch(/CC BY 4\.0/);
     expect(rows.filter((r) => /政府資料開放授權條款/.test(r.license)).length).toBeGreaterThan(3);
     expect(rows.find((r) => r.id === 'traStations')).toBeTruthy();
+  });
+});
+
+describe('issue 106 隱私權政策：通訊錄資料', () => {
+  it('1.2.1 補通訊錄資料；同意過 1.2.0 的不用重新同意', () => {
+    const body = JSON.stringify(legalDoc('privacy'));
+    expect(body).toContain('通訊錄資料');
+    expect(body).toContain('預設不分享');
+    expect(consentView({ loaded: true, record: { terms: '1.2.0', privacy: '1.2.0', at: '2026-11-28T00:00:00.000Z' } }).needed).toBe(false);
   });
 });

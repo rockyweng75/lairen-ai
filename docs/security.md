@@ -219,6 +219,7 @@
 - 送出前 `canSendKey(boundHost, url)`：協定、主機、埠完全相同才送（不接受子網域、不同埠、http/https 互換）；不符就不發請求
 - 設定畫面換服務或網址 → 金鑰清空、要重新輸入；已存的金鑰只顯示末 4 碼（`maskSecret`），「顯示」要先驗證（App 鎖或裝置驗證；網頁版直接顯示），可「刪除金鑰」
 - 生活資訊金鑰的端點寫死在程式裡，單元測試確認都在白名單
+- #106 通訊錄：`redact()` 另遮 tel:／sms: 連結、LINE／WhatsApp／Telegram／Messenger 連結、沒有分隔的市話與 +886 市話；聯絡人資料不送線上模型（`scrubOnlineRequest` contacts／contactInfo）；私人聯絡人與沒分享的成員卡用個人帳金鑰加密；動作只用系統連結，不要求電話、簡訊、通訊錄權限
 - 測試連線的失敗訊息經過 `redact()`；金鑰不進變更紀錄、不同步、不放邀請碼（沿用 #56）
 
 ### 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）

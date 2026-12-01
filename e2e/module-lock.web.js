@@ -9,7 +9,6 @@ const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
 const { acceptConsent } = require('./lib/consent');
 const { readLocal } = require('./lib/local');
-const { acceptConsent } = require('./lib/consent');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');

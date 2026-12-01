@@ -1,22 +1,27 @@
-import { intentModuleKey, LEDGER_CATEGORIES, ruleConfident, ruleParse, type IntentModule, type QuickContext } from '@home/shared';
+import { contactCategoryLabel, normalizePhone, intentModuleKey, LEDGER_CATEGORIES, ruleConfident, ruleParse, type IntentModule, type QuickContext } from '@home/shared';
 import { itemViews } from './inventory';
 import { entryViews } from './ledger';
 import type { LockKey } from './moduleLock';
 import { liveRows, getRow, type SyncState } from './sync';
 import { vehicles } from './vehicle';
+import { searchContacts, type ContactView } from './contacts';
 
 /**
  * ＃107「來人」統一入口：萬用輸入列的分流、本機搜尋、情境、最近與釘選（純函式，可測）。
  * 搜尋只在這台裝置的資料上做；上鎖或停用模組的結果不出現；不搜個人帳。
  */
 
-export type HitKind = 'item' | 'asset' | 'entry' | 'plan' | 'vehicle';
-export interface SearchHit { key: string; kind: HitKind; module: IntentModule; title: string; sub: string; href: string }
+export type HitKind = 'item' | 'asset' | 'entry' | 'plan' | 'vehicle' | 'contact';
+export interface SearchHit { key: string; kind: HitKind; module: IntentModule | 'contacts'; title: string; sub: string; href: string }
 
-const KIND_LABEL: Record<HitKind, string> = { item: '物品', asset: '設備', entry: '帳目', plan: '行程', vehicle: '車輛' };
+const KIND_LABEL: Record<HitKind, string> = { item: '物品', asset: '設備', entry: '帳目', plan: '行程', vehicle: '車輛', contact: '聯絡人' };
 export const hitKindLabel = (k: HitKind) => KIND_LABEL[k];
 
-export function searchAll(s: SyncState, query: string, opts: { hidden: ReadonlySet<LockKey>; enabled: (m: IntentModule) => boolean; limit?: number }): SearchHit[] {
+/**
+ * issue 106：contacts＝這台看得到的聯絡人（含本人的私人聯絡人，由畫面用個人金鑰解開後傳入）；
+ * 通訊錄上鎖且還沒解鎖時不搜尋；家人的私人聯絡人本來就解不開、不會出現。
+ */
+export function searchAll(s: SyncState, query: string, opts: { hidden: ReadonlySet<LockKey>; enabled: (m: IntentModule) => boolean; limit?: number; contacts?: ContactView[] }): SearchHit[] {
   const q = query.trim().replace(/^#/, '');
   if (!q) return [];
   const ok = (m: IntentModule) => opts.enabled(m) && !opts.hidden.has(m);
@@ -47,6 +52,12 @@ export function searchAll(s: SyncState, query: string, opts: { hidden: ReadonlyS
     for (const v of vehicles(s)) {
       if (!has(v.name) && !has(v.plate)) continue;
       out.push({ key: `vehicle:${v.id}`, kind: 'vehicle', module: 'vehicle', title: v.name, sub: `${v.odometer.toLocaleString('en-US')} km`, href: '/vehicle' });
+    }
+  }
+  if (opts.contacts && !opts.hidden.has('contacts')) {
+    for (const c of searchContacts(opts.contacts, q)) {
+      const phone = c.phones.map((p) => normalizePhone(p.number)?.display).find(Boolean);
+      out.push({ key: `contact:${c.id}`, kind: 'contact', module: 'contacts', title: c.name, sub: [contactCategoryLabel(c.category), c.private ? '私人' : null, phone].filter(Boolean).join('・'), href: `/contacts?open=${encodeURIComponent(c.id)}` });
     }
   }
   // 名稱完全相同、開頭相同的排前面
