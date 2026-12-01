@@ -13,7 +13,8 @@
     "check:secrets": "node scripts/check-secrets.js --all",
     "test:scripts": "node --test scripts/check-secrets.test.js",
     "hooks:install": "git config core.hooksPath .githooks",
-    "test:feedback": "node --test feedback/test/*.test.js"
+    "test:feedback": "node --test feedback/test/*.test.js",
+    "docs:index": "node scripts/gen-docs-index.js"
   },
   "engines": {
     "node": ">=20"
