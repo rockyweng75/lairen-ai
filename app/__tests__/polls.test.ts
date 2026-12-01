@@ -52,7 +52,7 @@ describe('出席意願調查（#80 ②）', () => {
     expect(v.tally.pending).toEqual(['kid']);
     expect(v.tally.best).toBe(a);
 
-    const adopt = d.run(mutations.adoptPoll(d.s, p(), a, {}, NOW));
+    const adopt = d.run(mutations.adoptPoll(d.s, p(), a, {}, NOW, 'dad'));
     expect(p()).toMatchObject({ status: 'Adopted', adoptedOption: a, planEventId: adopt.ids!.eventId });
     const ev = itemsInRange(d.s, '2027-01-30', '2027-01-30', null);
     expect(ev).toHaveLength(1);
@@ -62,7 +62,7 @@ describe('出席意願調查（#80 ②）', () => {
     // 通知參加者（不通知採用的人）
     expect(myNotifications(d.s, mom, '2026-12-01', iso(NOW + 60000)).map((n) => n.key)).toContain(`poll:adopted:${id}`);
     expect(myNotifications(d.s, dad, '2026-12-01', iso(NOW + 60000)).map((n) => n.key)).not.toContain(`poll:adopted:${id}`);
-    expect(mutations.adoptPoll(d.s, p(), b, {}, NOW)).toMatch(/已經採用/);
+    expect(mutations.adoptPoll(d.s, p(), b, {}, NOW, 'dad')).toMatch(/已經採用/);
 
     d.run(adopt.undo);
     expect(itemsInRange(d.s, '2027-01-30', '2027-01-30', null)).toHaveLength(0);
@@ -83,9 +83,9 @@ describe('出席意願調查（#80 ②）', () => {
 
     const late = Date.parse('2026-12-11T09:00:00+08:00');
     expect(mutations.votePoll(d.s, p(), { memberId: 'kid', answer: 'Yes', choices: [a], guests: 0 }, late)).toMatch(/已截止/);
-    d.run(mutations.extendPoll(p(), '2026-12-15T21:00', late));
+    d.run(mutations.extendPoll(d.s, p(), '2026-12-15T21:00', late, 'dad'));
     expect(typeof mutations.votePoll(d.s, p(), { memberId: 'kid', answer: 'Yes', choices: [a], guests: 0 }, late)).toBe('object');
-    d.run(mutations.closePoll(p()));
+    d.run(mutations.closePoll(d.s, p(), 'dad'));
     expect(mutations.votePoll(d.s, p(), { memberId: 'kid', answer: 'Yes', choices: [a], guests: 0 }, late)).toMatch(/已截止/);
   });
 
@@ -94,11 +94,28 @@ describe('出席意願調查（#80 ②）', () => {
     const p = () => getPoll(d.s, id)!;
     expect(myNotifications(d.s, kid, '2026-12-01', iso(NOW)).map((n) => n.key)).toContain(`poll:ask:${id}:new`);
     expect(myNotifications(d.s, dad, '2026-12-01', iso(NOW)).some((n) => n.key.startsWith('poll:'))).toBe(false);
-    d.run(mutations.nudgePoll(p(), '2026-12-02', NOW + 86400000));
+    d.run(mutations.nudgePoll(d.s, p(), '2026-12-02', NOW + 86400000, 'dad'));
     expect(myNotifications(d.s, kid, '2026-12-02', iso(NOW + 86400000)).map((n) => n.key)).toContain(`poll:ask:${id}:2026-12-02`);
-    expect(mutations.nudgePoll(p(), '2026-12-02', NOW + 86400000 + 1000)).toMatch(/今天已經提醒/);
+    expect(mutations.nudgePoll(d.s, p(), '2026-12-02', NOW + 86400000 + 1000, 'dad')).toMatch(/今天已經提醒/);
     d.run(mutations.votePoll(d.s, p(), { memberId: 'kid', answer: 'No', choices: [], guests: 0 }, NOW + 86400000));
     expect(myNotifications(d.s, kid, '2026-12-02', iso(NOW + 86400000)).some((n) => n.key.startsWith('poll:'))).toBe(false);
+  });
+
+  it('管理動作在 mutation 內驗證：只有發起人或管理者', () => {
+    const { d, id } = home();
+    const p = () => getPoll(d.s, id)!;
+    const a = p().options[0].id;
+    const deny = '只有發起人或管理者可以操作';
+    expect(mutations.extendPoll(d.s, p(), '2026-12-15T21:00', NOW, 'kid')).toBe(deny);
+    expect(mutations.closePoll(d.s, p(), 'kid')).toBe(deny);
+    expect(mutations.adoptPoll(d.s, p(), a, {}, NOW, 'kid')).toBe(deny);
+    expect(mutations.nudgePoll(d.s, p(), '2026-12-01', NOW, 'kid')).toBe(deny);
+    expect(mutations.deletePoll(d.s, id, 'kid')).toBe(deny);
+    expect(mutations.closePoll(d.s, p(), null)).toBe(deny);
+    // 發起人（紀錄作者 dad）與管理者（mom）可以
+    expect(typeof mutations.closePoll(d.s, p(), 'dad')).toBe('object');
+    expect(typeof mutations.nudgePoll(d.s, p(), '2026-12-01', NOW, 'mom')).toBe('object');
+    expect(typeof mutations.deletePoll(d.s, id, 'mom')).toBe('object');
   });
 
   it('發起驗證：標題、選項、截止時間', () => {
