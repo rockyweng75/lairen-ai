@@ -8,6 +8,7 @@ import { PushScheduler } from '../features/PushScheduler';
 import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
+import { LairenHost, LairenProvider } from '../features/Lairen';
 import { AppLockProvider } from '../features/AppLock';
 import { ModuleGate } from '../features/ModuleLock';
 import { useModuleLocks } from '../features/AppLock';
@@ -28,7 +29,7 @@ import { ThemeProvider, useTheme } from '../theme';
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask'];
 
 /**
  * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。
@@ -101,6 +102,8 @@ function Gate() {
       </View>
       {/* #94 模組上鎖：所在模組還沒解鎖時蓋住畫面 */}
       {status === 'ready' ? <ModuleGate /> : null}
+      {/* ＃107 來人面板（所有入口共用） */}
+      {status === 'ready' ? <LairenHost /> : null}
     </>
   );
 }
@@ -116,6 +119,7 @@ export default function RootLayout() {
           <AppLockProvider>
           <SessionProvider>
             <ShareInProvider>
+            <LairenProvider>
               <StatusBar style="auto" />
               <Gate />
               <PushScheduler />
@@ -125,6 +129,7 @@ export default function RootLayout() {
               <DiagTracker />
               <CircleSync />
               <RestoreNotice />
+            </LairenProvider>
             </ShareInProvider>
           </SessionProvider>
           </AppLockProvider>

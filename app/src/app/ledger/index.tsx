@@ -26,7 +26,7 @@ export default function LedgerOverview() {
   const t = useTheme();
   const toast = useToast();
   const router = useRouter();
-  const params = useLocalSearchParams<{ edit?: string }>();
+  const params = useLocalSearchParams<{ edit?: string; action?: string }>();
   const { sync, mutate, me, openPersonal, sealPersonal } = useSession();
   const today = useToday();
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -45,6 +45,8 @@ export default function LedgerOverview() {
   // 新增走快速記帳（#62，與今天頁「記帳」共用）；編輯仍用完整表單
   const [quick, setQuick] = useState(false);
   const openNew = () => setQuick(true);
+  // ＃107 快速指令「記一筆」：?action=add 直接開快速記帳（共用帳）
+  useEffect(() => { if (params.action === 'add') setQuick(true); }, [params.action]);
   const openEdit = (e: EntryView) => {
     setFormError(undefined);
     setForm({ editing: e, type: e.type, amount: e.amount != null ? String(e.amount) : '', category: e.category, date: e.date, pay: e.paymentMethod, note: e.note, personal: !!e.ownerUserId });

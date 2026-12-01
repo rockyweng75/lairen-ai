@@ -67,7 +67,6 @@ export function ModuleSwitcher({ visible, onClose }: { visible: boolean; onClose
   const shared: Array<{ key: string; label: string; icon: IconName; href: string }> = [
     { key: 'household', label: '家庭與設定', icon: 'family', href: '/household' },
     { key: 'notifications', label: '通知', icon: 'bell', href: '/notifications' },
-    { key: 'assistant', label: '助手', icon: 'assistant', href: '/assistant' },
   ];
   return (
     <BottomSheet visible={visible} onClose={onClose} title={household?.name ?? '切換模組'} testID="module-sheet">

@@ -1,0 +1,121 @@
+import { intentModuleKey, LEDGER_CATEGORIES, ruleConfident, ruleParse, type IntentModule, type QuickContext } from '@home/shared';
+import { itemViews } from './inventory';
+import { entryViews } from './ledger';
+import type { LockKey } from './moduleLock';
+import { liveRows, getRow, type SyncState } from './sync';
+import { vehicles } from './vehicle';
+
+/**
+ * ＃107「來人」統一入口：萬用輸入列的分流、本機搜尋、情境、最近與釘選（純函式，可測）。
+ * 搜尋只在這台裝置的資料上做；上鎖或停用模組的結果不出現；不搜個人帳。
+ */
+
+export type HitKind = 'item' | 'asset' | 'entry' | 'plan' | 'vehicle';
+export interface SearchHit { key: string; kind: HitKind; module: IntentModule; title: string; sub: string; href: string }
+
+const KIND_LABEL: Record<HitKind, string> = { item: '物品', asset: '設備', entry: '帳目', plan: '行程', vehicle: '車輛' };
+export const hitKindLabel = (k: HitKind) => KIND_LABEL[k];
+
+export function searchAll(s: SyncState, query: string, opts: { hidden: ReadonlySet<LockKey>; enabled: (m: IntentModule) => boolean; limit?: number }): SearchHit[] {
+  const q = query.trim().replace(/^#/, '');
+  if (!q) return [];
+  const ok = (m: IntentModule) => opts.enabled(m) && !opts.hidden.has(m);
+  const has = (v: string | null | undefined) => !!v && v.includes(q);
+  const out: SearchHit[] = [];
+  if (ok('inventory')) {
+    for (const it of itemViews(s)) {
+      if (!has(it.name) && !it.tags.some(has)) continue;
+      const asset = it.trackingType === 'Asset';
+      out.push({ key: `item:${it.id}`, kind: asset ? 'asset' : 'item', module: 'inventory', title: it.name, sub: asset ? '設備' : `還有 ${Math.round(it.stock * 100) / 100} ${it.baseUnit}`, href: asset ? `/asset/${it.id}` : `/item/${it.id}` });
+    }
+  }
+  if (ok('ledger')) {
+    // 只搜共用帳（個人帳不解密、不出現在搜尋）
+    for (const e of entryViews(s, null, () => null)) {
+      const cat = LEDGER_CATEGORIES.find((c) => c.key === e.category)?.name ?? '';
+      if (!has(e.note) && !has(cat)) continue;
+      out.push({ key: `entry:${e.id}`, kind: 'entry', module: 'ledger', title: e.note || cat, sub: `${e.date.replace(/-/g, '/')}・${e.amount != null ? `NT$ ${e.amount.toLocaleString('en-US')}` : '金額待補'}`, href: '/ledger' });
+    }
+  }
+  if (ok('plans')) {
+    for (const p of liveRows<{ id: string; title: string; startDate: string }>(s, 'planEvent')) {
+      if (!has(p.title)) continue;
+      out.push({ key: `plan:${p.id}`, kind: 'plan', module: 'plans', title: p.title, sub: p.startDate.replace(/-/g, '/'), href: '/plans' });
+    }
+  }
+  if (ok('vehicle')) {
+    for (const v of vehicles(s)) {
+      if (!has(v.name) && !has(v.plate)) continue;
+      out.push({ key: `vehicle:${v.id}`, kind: 'vehicle', module: 'vehicle', title: v.name, sub: `${v.odometer.toLocaleString('en-US')} km`, href: '/vehicle' });
+    }
+  }
+  // 名稱完全相同、開頭相同的排前面
+  const score = (h: SearchHit) => (h.title === q ? 0 : h.title.startsWith(q) ? 1 : 2);
+  return out.sort((a, b) => score(a) - score(b)).slice(0, opts.limit ?? 8);
+}
+
+export type Section = 'quick' | 'search' | 'ask' | 'recent';
+
+/**
+ * 輸入分流：空白顯示快速指令與最近；看得懂的指令（記一筆、加油…）「問來人」排第一；
+ * 有搜尋結果時搜尋排第一；其他交給「問來人」。有輸入時一定有「問來人」。
+ */
+export function routeInput(query: string, hits: number, today: string): Section[] {
+  const q = query.trim();
+  if (!q) return ['quick', 'recent'];
+  const intent = ruleParse(q, { today });
+  const command = intent.intent !== 'query_stock' && ruleConfident(intent);
+  if (command) return ['ask', 'search', 'quick'];
+  if (hits > 0) return ['search', 'ask', 'quick'];
+  return ['ask', 'quick'];
+}
+
+/** 依目前畫面推測情境（快速指令排序、情境標籤） */
+export function contextFromPath(path: string): { ctx: QuickContext; label: string; itemId?: string } | null {
+  if (path.startsWith('/ledger')) return { ctx: 'ledger', label: '家計簿' };
+  if (path.startsWith('/plans')) return { ctx: 'plans', label: '家庭計劃' };
+  if (path.startsWith('/vehicle')) return { ctx: 'vehicle', label: '車輛' };
+  if (path.startsWith('/life')) return { ctx: 'life', label: '生活資訊' };
+  const item = path.match(/^\/item\/([^/?]+)/);
+  if (item) return { ctx: 'item', label: '這個物品', itemId: item[1] };
+  if (/^\/(home|items|shopping|locations|due|used-up|asset)/.test(path) || path === '/') return { ctx: 'inventory', label: '居家倉管' };
+  return null;
+}
+
+/** 物品頁的情境建議：「衛生紙還剩多少」 */
+export function itemSuggestions(s: SyncState, itemId: string): string[] {
+  const it = getRow<{ name: string; trackingType: string }>(s, 'item', itemId);
+  if (!it) return [];
+  return it.trackingType === 'Asset' ? [`${it.name}保養`, `${it.name}維修`] : [`${it.name}還剩多少`, `${it.name}用完了`, `買了${it.name}`];
+}
+
+// ── 最近與釘選（只存在這台裝置：lairen.recent） ──
+
+export const RECENT_KEY = 'lairen.recent';
+export const RECENT_MAX = 8;
+export const PIN_MAX = 6;
+export interface RecentState { recent: string[]; pinned: string[] }
+export const EMPTY_RECENT: RecentState = { recent: [], pinned: [] };
+
+export function pushRecent(st: RecentState, text: string): RecentState {
+  const q = text.trim().slice(0, 100);
+  if (!q) return st;
+  return { ...st, recent: [q, ...st.recent.filter((x) => x !== q)].slice(0, RECENT_MAX) };
+}
+
+export function togglePin(st: RecentState, text: string): RecentState {
+  const q = text.trim();
+  if (st.pinned.includes(q)) return { ...st, pinned: st.pinned.filter((x) => x !== q) };
+  return { ...st, pinned: [q, ...st.pinned].slice(0, PIN_MAX) };
+}
+
+/** 最近與釘選的指令：用到上鎖模組的不列（標題可能有帳目內容）；釘選在前、不重複 */
+export function visibleRecent(st: RecentState, hidden: ReadonlySet<LockKey>, today: string): Array<{ text: string; pinned: boolean }> {
+  const ok = (q: string) => {
+    const m = intentModuleKey(ruleParse(q, { today }));
+    return !m || !hidden.has(m);
+  };
+  const pins = st.pinned.filter(ok).map((text) => ({ text, pinned: true }));
+  const rest = st.recent.filter((x) => !st.pinned.includes(x) && ok(x)).map((text) => ({ text, pinned: false }));
+  return [...pins, ...rest];
+}

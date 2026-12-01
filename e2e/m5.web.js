@@ -31,8 +31,10 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('qty-save').click();
   await A.getByTestId('home-scan').waitFor();
 
-  // 從底部選單開啟助手
-  await A.getByTestId('tab-assistant').click();
+  // 從底部選單中間的「來人」開面板，再展開全頁對話（＃107）
+  await A.getByTestId('tab-lairen').click();
+  await A.getByTestId('lairen-panel').waitFor();
+  await A.getByTestId('lairen-expand').click();
   await A.getByTestId('ai-empty').waitFor();
   console.log('engine pill:', await A.getByTestId('ai-engine').textContent());
 

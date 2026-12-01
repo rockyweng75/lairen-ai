@@ -1,67 +1,33 @@
-import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei, type OnlineConfig } from '@home/shared';
-import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Chip, ConfirmDialog, SegmentedControl, useToast } from '../components';
-import { CARD_MODULE, confirmCard, ENGINE_LABEL, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
-import { AssistantCard } from '../features/AssistantCard';
-import { TimerNote } from '../features/TimerNote';
-import { lifeAnswer } from '../data/lifeAnswer';
-import { mutations } from '../data/mutations';
-import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
-import { analysisSummary } from '../data/analysis';
-import { onSharedIn, setReceiptDraft, setScanCodes, takeSharedIn } from '../data/handoff';
-import { analyzePhoto } from '../data/photoPipeline';
-import { makePhotoCache } from '../data/photoCache';
-import { recognizeText, scanCodes } from '../data/deviceOcr';
-import { isModuleOn } from '../data/modules';
-import { parseOdometerCommand, vehicles } from '../data/vehicle';
-import { collectOnlineForbidden, guardOnlineCall } from '../data/onlineScope';
-import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
-import { onKeyShareChange } from '../data/keyShare';
-import { pickPhoto } from '../data/pickPhoto';
-import { OnlineModelSettings } from '../features/OnlineModelSettings';
-import { SharedKeyNotice } from '../features/keyShare/SharedKeyNotice';
-import { persist } from '../data/persist';
-import { useSession } from '../data/session';
-import { STATUS_LABEL, useLocalAi } from '../features/useLocalAi';
-import { useTheme } from '../theme';
 import { Icon } from '../components/Icon';
-import { useVoiceStatus, useWakeSetting, voice } from '../features/voice';
-import { intentModule, lockName, type LockKey } from '../data/moduleLock';
-import { useModuleLocks } from '../features/AppLock';
+import { onlineReady, type OnlineSettings } from '../data/onlineModel';
+import { pickPhoto } from '../data/pickPhoto';
+import { type LockKey } from '../data/moduleLock';
+import { ChatMessageView } from '../features/ChatMessageView';
+import { SharedKeyNotice } from '../features/keyShare/SharedKeyNotice';
 import { ModuleUnlockSheet } from '../features/ModuleLock';
+import { OnlineModelSettings } from '../features/OnlineModelSettings';
+import { useAssistantChat } from '../features/useAssistantChat';
+import { STATUS_LABEL } from '../features/useLocalAi';
+import { useVoiceStatus, useWakeSetting, voice } from '../features/voice';
+import { useTheme } from '../theme';
 
 const SUGGEST = ['衛生紙還剩幾包？', '用了 2 包衛生紙', '昨天在全聯買了洗衣精 199 元', '午餐 120', '週六 10 點帶小明打疫苗', '明天會下雨嗎'];
-const MAX = 200;
 
-/** 照片辨識結果快取（只在這台裝置） */
-const photoCache = makePhotoCache(persist);
-const sha256 = (data: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, data);
-
-/** AI 助手：本機 Gemini → 內建規則 → 線上模型；寫入前一律以確認卡片讓使用者確認 */
+/** AI 助手全頁對話（＃107：「來人」面板上拉後的全頁）：本機 Gemini → 內建規則 → 線上模型；寫入前一律以確認卡片讓使用者確認 */
 export default function Assistant() {
   const t = useTheme();
   const toast = useToast();
   const router = useRouter();
-  const { sync, me, household, mutate, sealPersonal } = useSession();
-  const ai = useLocalAi();
-  // #94：問題用到上鎖且還沒解鎖的模組時，先要求解鎖
-  const { hidden } = useModuleLocks();
-  const [unlockFor, setUnlockFor] = useState<ChatMessage | null>(null);
-  const [mode, setMode] = useState<EngineMode>('auto');
-  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const chat = useAssistantChat();
+  const { msgs, busy, mode, setMode, deviceModel, ai, online, setOnline, sharedOnline, onlineModel, providerName, unlockFor, setUnlockFor } = chat;
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<Record<string, { field: string; error: string }>>({});
   const [settings, setSettings] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
-  const [online, setOnline] = useState<OnlineSettings>(DEFAULT_ONLINE);
-  const [access, setAccess] = useState<Partial<AccessChoices> | null>(null);
-  const deviceModel = deviceModelEnabled(access);
-  const msgsRef = useRef<ChatMessage[]>([]);
   const scroll = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   // 桌面小工具與 App 捷徑：?action=photo 直接開相機、?action=type 聚焦輸入
@@ -73,121 +39,10 @@ export default function Assistant() {
   const wakeOffline = voice.wakeAvailable();
   const [wakeOn, setWakeOn] = useWakeSetting();
   const dictating = voiceStatus.kind === 'dictate';
-  const key = household && me ? `assistant.${household.id}.${me.id}` : null;
-
-  // 對話只存在這台裝置（不同步給家人）
-  useEffect(() => {
-    if (!key) return;
-    void persist.read<ChatMessage[]>(key).then((m) => m && setMsgs(m));
-    void persist.read<EngineMode>('assistant.mode').then((m) => m && setMode(m));
-  }, [key]);
-  useEffect(() => { void loadOnline().then(setOnline); void persist.read<AccessChoices>(ACCESS_KEY).then(setAccess).catch(() => 0); }, []);
-  // #93 家人分享的線上模型金鑰：自己的沒設定才用
-  const [sharedOnline, setSharedOnline] = useState<OnlineSettings | null>(null);
-  useEffect(() => { const load = () => void loadSharedOnline().then(setSharedOnline).catch(() => setSharedOnline(null)); load(); return onKeyShareChange(load); }, []);
-  const effOnline = onlineReady(online) ? online : sharedOnline && onlineReady(sharedOnline) ? sharedOnline : online;
-  const save = (next: ChatMessage[]) => {
-    const trimmed = next.slice(-MAX);
-    msgsRef.current = trimmed;
-    setMsgs(trimmed);
-    if (key) void persist.write(key, trimmed);
-  };
-  useEffect(() => { msgsRef.current = msgs; }, [msgs]);
-  const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
-  const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  // issue 112（§8）：送出前一律過濾親友圈資料、家人分享的金鑰與其他金鑰、目前位置
-  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: guardOnlineCall((c: OnlineConfig, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r), () => collectOnlineForbidden(sync, household?.id ?? null)) } : null;
-  const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [msgs.length]);
 
-  const send = async (input: string) => {
-    const q = input.trim();
-    if (!q || busy) return;
-    setText('');
-    setBusy(true);
-    append({ role: 'user', text: q });
-    const today = todayTaipei();
-    // 車輛快速里程（「家用車 48500」）：開快速里程面板讓使用者確認後才寫入
-    await answer(q, hidden);
-    setBusy(false);
-  };
-  /** 依問題回覆；用到上鎖模組的資料時先要求解鎖（不查、不回答內容） */
-  const answer = async (q: string, locked: Set<LockKey>) => {
-    const today = todayTaipei();
-    const odo = isModuleOn(sync, 'vehicle') ? parseOdometerCommand(q, vehicles(sync)) : null;
-    if (odo) {
-      if (locked.has('vehicle')) return askUnlock('vehicle', q);
-      append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` } });
-      return;
-    }
-    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory'), hideVehicles: locked.has('vehicle') });
-    const mod = intentModule(u.intent);
-    if (mod && locked.has(mod)) return askUnlock(mod, q);
-    // ＃108 生活資訊：只讀快取回答（不發請求）
-    if (u.intent.intent === 'life_query' && u.intent.topic) {
-      if (!isModuleOn(sync, 'life')) { append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, text: '生活資訊模組沒有開啟，可以到家庭與設定開啟。', link: { label: '前往家庭與設定', href: '/household' } }); return; }
-      const a = await lifeAnswer(u.intent.topic, u.intent.date, today);
-      append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
-      return;
-    }
-    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m) });
-    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply });
-    if (reply.navigate) router.push(reply.navigate as never);
-  };
-  const askUnlock = (mod: LockKey, q: string) => {
-    append({ role: 'assistant', engine: 'rules', text: `這個問題會用到「${lockName(mod)}」的資料，${lockName(mod)}已上鎖。解鎖後再回答。`, locked: { module: mod, question: q, state: 'pending' } });
-  };
-  const afterUnlock = async (m: ChatMessage) => {
-    setUnlockFor(null);
-    if (!m.locked) return;
-    patch(m.id, { locked: { ...m.locked, state: 'done' } });
-    if (!m.locked.question) { append({ role: 'assistant', text: '已解鎖，請再傳一次照片。' }); return; }
-    setBusy(true);
-    const rest = new Set(hidden);
-    rest.delete(m.locked.module as LockKey);
-    await answer(m.locked.question, rest);
-    setBusy(false);
-  };
-
-  /** 分析問題：使用者同意後才送出彙總 */
-  const answerConsent = async (m: ChatMessage, ok: boolean) => {
-    if (!m.consent || m.consent.state !== 'pending') return;
-    patch(m.id, { consent: { ...m.consent, state: ok ? 'sent' : 'declined' } });
-    if (!ok) { append({ role: 'assistant', text: '好的，沒有送出。可以到報表頁看趨勢與提示。', link: { label: '前往報表', href: '/ledger/report' } }); return; }
-    if (!onlineModel) return;
-    setBusy(true);
-    try {
-      const text = await onlineModel.call(onlineModel.config, { system: analysisSystemPrompt(), text: `問題：${m.consent.question}\n\n彙總：\n${m.consent.summary}`, maxTokens: 600 });
-      append({ role: 'assistant', text: text.trim(), engine: 'online', provider: providerName ?? undefined, note: '已傳送彙總數字' });
-    } catch (e) {
-      append({ role: 'assistant', text: `${(e as Error).message}。` });
-    }
-    setBusy(false);
-  };
-
-  /** 照片：能在手機上做的先做（條碼 → 文字辨識 → 只送文字），最後才送照片；結果一律先產生確認 */
-  const sendPhoto = async (uri: string) => {
-    if (busy) return;
-    append({ role: 'user', text: '（照片）', photo: uri });
-    if (hidden.has('inventory')) { askUnlock('inventory', ''); return; }
-    setBusy(true);
-    const today = todayTaipei();
-    try {
-      const r = await analyzePhoto(sync, uri, today, { scanCodes, recognizeText, online: onlineModel, photoForModel, cache: photoCache, hash: sha256 }, providerName ?? undefined);
-      if (r.kind === 'invoice') {
-        // 電子發票：交給掃描頁的發票確認（與掃描 QR 相同流程）
-        append({ role: 'assistant', text: '讀到電子發票 QR Code，開啟發票確認。', engine: 'device', note: '讀取條碼，沒有傳送資料', link: { label: '開啟發票確認', href: '/scan' } });
-        setScanCodes(r.codes);
-        router.push('/scan');
-      } else {
-        append({ role: 'assistant', ...r.message });
-        if (r.kind === 'needsOnline' && !onlineModel && !r.message.engine) setSettings(true);
-      }
-    } catch (e) {
-      append({ role: 'assistant', text: `${(e as Error).message}。` });
-    }
-    setBusy(false);
-  };
+  const send = (q: string) => { setText(''); return chat.send(q); };
+  const sendPhoto = async (uri: string) => { const r = await chat.sendPhoto(uri); if (r.needsSettings) setSettings(true); };
   const choosePhoto = async (source: 'camera' | 'library') => {
     setPhotoSheet(false);
     const ph = await pickPhoto(source);
@@ -204,10 +59,10 @@ export default function Assistant() {
     }, { followUp });
   };
   useEffect(() => {
-    if (!voiceAt || !key) return;
+    if (!voiceAt || !chat.loaded) return;
     if (voiceQ) void send(voiceQ);
     else if (voiceFollow) listen(true);
-  }, [voiceAt, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [voiceAt, chat.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // 離開助手時停止語音輸入
   useEffect(() => () => voice.cancelDictation(), []);
 
@@ -221,42 +76,6 @@ export default function Assistant() {
       return () => clearTimeout(t0);
     }
   }, [action]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 從其他 App 分享進來的文字或照片
-  useEffect(() => {
-    const consume = () => {
-      const v = takeSharedIn();
-      if (!v) return;
-      if (v.image) void sendPhoto(v.image.uri);
-      else if (v.text) void send(v.text);
-    };
-    const t0 = setTimeout(consume, 300);
-    const off = onSharedIn(() => setTimeout(consume, 100));
-    return () => { clearTimeout(t0); off(); };
-  }, [effOnline, key]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const updateCard = (id: string, card: Card) => patch(id, { card });
-  const confirm = (m: ChatMessage) => {
-    // #94／＃108：卡片所屬模組上鎖時，先解鎖才寫入
-    const mod = CARD_MODULE[m.card!.kind];
-    if (hidden.has(mod)) { askUnlock(mod, ''); return; }
-    const r = confirmCard(sync, m.card!, m.id, { me: me?.id ?? null, meName: me?.displayName, seal: sealPersonal });
-    if ('error' in r) {
-      setErrors({ ...errors, [m.id]: r });
-      append({ role: 'assistant', text: `${r.error}，請在卡片上修改後再確認。` });
-      return;
-    }
-    mutate(r.mutation);
-    const { [m.id]: _, ...rest } = errors;
-    setErrors(rest);
-    updateCard(m.id, { ...m.card!, state: 'confirmed', result: r.result });
-    // 採購確認後直接開「這次採購」看入庫結果
-    if (r.result.href.startsWith('/purchase/')) router.push(r.result.href as never);
-    else if (['entry', 'billPaid', 'vehicle', 'plan', 'meal', 'billRemind'].includes(m.card!.kind)) {
-      // ＃108 新卡片：可復原（軟刪除這次新增的資料）
-      toast.show({ message: r.result.text, onUndo: async () => { await mutate(mutations.undoCreates(r.mutation)); updateCard(m.id, { ...m.card!, state: 'cancelled' }); } });
-    } else toast.show({ message: r.result.text });
-  };
 
   const engineOk = deviceModel && ai.status === 'available';
   return (
@@ -280,62 +99,7 @@ export default function Assistant() {
               </View>
             </View>
           ) : null}
-          {msgs.map((m) => (
-            <View key={m.id} style={{ alignItems: m.role === 'user' ? 'flex-end' : 'stretch', gap: 6 }} testID={`ai-msg-${m.role}`}>
-              <View style={{ maxWidth: m.role === 'user' ? '85%' : '100%', alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', backgroundColor: m.role === 'user' ? t.c.inventory : t.c.surface, borderRadius: t.radius.lg, paddingHorizontal: 14, paddingVertical: 10, borderWidth: m.role === 'user' ? 0 : 1, borderColor: t.c.border }}>
-                {m.photo ? <Image source={{ uri: m.photo }} accessibilityLabel="傳送的照片" style={{ width: 180, height: 180, borderRadius: t.radius.md, marginBottom: 6 }} resizeMode="cover" /> : null}
-                {m.photo && m.text === '（照片）' ? null : <Text style={[t.type.body, { color: m.role === 'user' ? t.c.onAccent : t.c.ink }]}>{m.text}</Text>}
-                {m.consent ? (
-                  m.consent.state === 'pending' ? (
-                    <View style={{ gap: t.space[2], marginTop: t.space[2] }}>
-                      <Text selectable style={[t.type.caption, { color: t.c.muted }]} testID="ai-consent-summary">{m.consent.summary}</Text>
-                      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                        <View style={{ flex: 1 }}><Button label="不要送出" variant="secondary" size="sm" block onPress={() => void answerConsent(m, false)} testID="ai-consent-no" /></View>
-                        <View style={{ flex: 1 }}><Button label="送出並分析" size="sm" block onPress={() => void answerConsent(m, true)} testID="ai-consent-yes" /></View>
-                      </View>
-                    </View>
-                  ) : <Text style={[t.type.caption, { color: t.c.muted, marginTop: 4 }]}>{m.consent.state === 'sent' ? '已送出彙總' : '沒有送出'}</Text>
-                ) : null}
-                {m.locked ? (
-                  m.locked.state === 'pending' ? <View style={{ marginTop: t.space[2] }}><Button label={`解鎖${lockName(m.locked.module as LockKey)}`} icon="key" size="sm" onPress={() => setUnlockFor(m)} testID="ai-unlock" /></View>
-                  : <Text style={[t.type.caption, { color: t.c.muted, marginTop: 4 }]}>已解鎖</Text>
-                ) : null}
-                {m.receipt ? (
-                  <View style={{ gap: 4, marginTop: t.space[2] }}>
-                    {m.receipt.items.slice(0, 8).map((x, i) => <Text key={i} style={[t.type.caption, { color: t.c.ink2 }]}>・{x.name}{x.quantity != null ? ` ×${x.quantity}${x.unit ?? ''}` : ''}{x.amount != null ? `　NT$ ${x.amount}` : ''}</Text>)}
-                    {m.receipt.items.length > 8 ? <Text style={[t.type.caption, { color: t.c.muted }]}>還有 {m.receipt.items.length - 8} 項</Text> : null}
-                    <Button label={m.receipt.opened ? '再開一次採購單' : '開啟採購單確認'} icon="receipt" size="sm" onPress={() => { setReceiptDraft(m.receipt!); patch(m.id, { receipt: { ...m.receipt!, opened: true } }); router.push('/purchase-add'); }} testID="ai-receipt-open" />
-                  </View>
-                ) : null}
-                {m.link ? <Pressable accessibilityRole="link" onPress={() => router.push(m.link!.href as never)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{m.link.label}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
-              </View>
-              {m.card ? (
-                <AssistantCard
-                  card={m.card}
-                  sync={sync}
-                  error={errors[m.id]}
-                  onChange={(card, k) => {
-                    if (k && errors[m.id]?.field === k) { const { [m.id]: _, ...rest } = errors; setErrors(rest); }
-                    updateCard(m.id, card);
-                  }}
-                  onConfirm={() => confirm(m)}
-                  onCancel={() => updateCard(m.id, { ...m.card!, state: 'cancelled' })}
-                  onOpen={() => router.push(m.card!.result!.href as never)}
-                />
-              ) : null}
-              {m.timer ? <TimerNote endsAt={m.timer.endsAt} /> : null}
-              {m.quick?.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                  {m.quick.map((q) => <Chip key={q} label={q} onPress={() => void send(q)} testID={`ai-quick-${q}`} />)}
-                </View>
-              ) : null}
-              {m.engine ? (
-                <Text style={[t.type.micro, { color: m.engine === 'rules' ? t.c.muted : t.c.inventory }]} testID="ai-engine-label">
-                  {m.engine === 'online' ? `線上模型（${m.provider ?? '已設定的服務'}）・${m.note ?? '已傳送文字'}` : `${ENGINE_LABEL[m.engine]}${m.note ? `（${m.note}）` : ''}`}
-                </Text>
-              ) : null}
-            </View>
-          ))}
+          {msgs.map((m) => <ChatMessageView key={m.id} m={m} chat={chat} go={(h) => router.push(h as never)} />)}
           {busy ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="ai-busy">思考中…</Text> : null}
           {dictating ? <Text style={[t.type.caption, { color: t.c.inventory }]} testID="ai-listening">在聽，請說…（說完會自動送出）</Text> : null}
           {voiceStatus.kind === 'error' ? <Text style={[t.type.caption, { color: t.c.danger }]} testID="ai-voice-error">{voiceStatus.message}</Text> : null}
@@ -356,7 +120,7 @@ export default function Assistant() {
         </View>
         {dictating && !wakeOffline ? <Text style={[t.type.caption, { color: t.c.muted, paddingHorizontal: t.space[3], paddingBottom: t.space[2], backgroundColor: t.c.surface }]} testID="ai-mic-online">這支手機沒有離線語音辨識，這句話會送到手機的語音服務辨識。</Text> : null}
       </KeyboardAvoidingView>
-      {unlockFor?.locked ? <ModuleUnlockSheet lockKey={unlockFor.locked.module as LockKey} onClose={() => setUnlockFor(null)} onUnlocked={() => void afterUnlock(unlockFor)} /> : null}
+      {unlockFor?.locked ? <ModuleUnlockSheet lockKey={unlockFor.locked.module as LockKey} onClose={() => setUnlockFor(null)} onUnlocked={() => void chat.afterUnlock(unlockFor)} /> : null}
 
       <BottomSheet visible={settings} onClose={() => setSettings(false)} title="助手設定" testID="ai-settings">
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>本機 Gemini Nano</Text>
@@ -371,7 +135,7 @@ export default function Assistant() {
             <Text style={[t.type.body, { color: t.c.ink }]}>使用手機上的模型</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>關閉後只用內建規則解析，資料一樣不離開手機</Text>
           </View>
-          <Switch value={deviceModel} onValueChange={(v) => { const next = { ...(access ?? {}), aiLocal: v }; setAccess(next); void persist.write(ACCESS_KEY, next); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用手機上的模型" testID="ai-device-model" />
+          <Switch value={deviceModel} onValueChange={(v) => chat.setAccess({ ...(chat.access ?? {}), aiLocal: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用手機上的模型" testID="ai-device-model" />
         </View>
         {voice.present ? (
           <>
@@ -392,9 +156,9 @@ export default function Assistant() {
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>
-        <SegmentedControl value={mode} onChange={(v) => { setMode(v); void persist.write('assistant.mode', v); }} options={[{ value: 'auto', label: '自動' }, { value: 'rules', label: '只用內建規則' }]} testID="ai-mode" />
+        <SegmentedControl value={mode} onChange={setMode} options={[{ value: 'auto', label: '自動' }, { value: 'rules', label: '只用內建規則' }]} testID="ai-mode" />
         <Text style={[t.type.caption, { color: t.c.muted }]}>自動：本機 Gemini → 內建規則 → 線上模型（有開啟、且規則看不懂才用），都產生同一種確認卡片。內建規則看得懂的句子不會送出。「只用內建規則」完全不送出資料，也不能辨識照片。</Text>
-        <Button label="清除對話紀錄" variant="danger-outline" size="sm" onPress={() => { save([]); void photoCache.clear(); setSettings(false); toast.show({ message: '已清除對話紀錄' }); }} testID="ai-clear" />
+        <Button label="清除對話紀錄" variant="danger-outline" size="sm" onPress={() => { chat.clear(); setSettings(false); toast.show({ message: '已清除對話紀錄' }); }} testID="ai-clear" />
       </BottomSheet>
 
       <BottomSheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="辨識照片" testID="ai-photo-sheet">

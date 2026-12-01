@@ -757,6 +757,22 @@
 - e2e：新增 `e2e/intents.web.js`（只用內建規則：各意圖確認卡、寫入與復原、生活資訊、開畫面、上鎖模組要求解鎖）
 - 需實機：Gemini Nano 用新系統指令的準確度與速度、生活資訊快取回答
 
+## 「來人」統一入口：底部中間按鈕＋萬用輸入列（#107）
+
+- 規格：issue #107；設計見 docs/data-model.md §8「來人統一入口」
+- App
+  - `features/Lairen.tsx`：`LairenProvider`／`useLairen().open({ text, send, voice, photo, shared })`、`LairenHost`（根版面）、`LairenPanel`（萬用輸入列、快速指令、搜尋結果、問來人、最近與釘選、情境標籤、面板內確認卡與提示列、全頁對話）、`LairenTab`（分頁列正中間，點開面板、按住說話）
+  - `features/useAssistantChat.ts`：從 assistant.tsx 抽出的對話邏輯（引擎、上鎖、確認寫入與復原、照片、同意），全頁與面板共用；`features/ChatMessageView.tsx` 一則對話的畫面
+  - `data/lairen.ts`：`searchAll`、`routeInput`、`contextFromPath`、`itemSuggestions`、`pushRecent`／`togglePin`／`visibleRecent`
+  - `app/ask.tsx`：桌面小工具開面板的路由（`/ask?action=photo|type|voice`），加進 READY_AREAS
+  - 分頁列：(tabs) 改用 `ModuleTabBar`，「來人」放正中間（取代最後一格的「助手」）；模組選單移除「助手」；物品頁、設備頁頁首「問來人」
+  - 入口改開面板：喚醒詞（`WakeListener`）、分享進來（`ShareIn` → `setSharedIn` 通知面板）、掃描「改用收據辨識」、補登採購收據照片、桌面小工具「拍照記帳」「記一筆」
+  - 家計簿 `?action=add` 直接開快速記帳（快速指令「記一筆」）；`Toast` 匯出 `ToastView` 給面板內提示列
+- 假設（issue 留言）：倉管首頁的「用掉／記帳／加採購」按鈕是模組內的捷徑，先保留；物品清單的搜尋框是清單篩選，先保留；「上拉成全頁」以面板上的「全頁對話」按鈕實作
+- 測試：app `lairen.test.ts`（搜尋與個人帳、上鎖與停用過濾、輸入分流、情境建議、最近與釘選、上鎖時最近指令）
+- e2e：新增 `e2e/lairen.web.js`（各模組中間按鈕與情境、搜尋物品並開啟、物品頁建議、快速指令記一筆、面板內確認卡寫入與復原、最近指令、上鎖模組不出現、全頁對話接續）；更新 `m5`（從中間按鈕進全頁對話）、`photo-library`（收據照片交給面板）
+- 需實機：按住中間按鈕語音輸入、喚醒詞與分享進來開面板、桌面小工具開面板、鍵盤與面板高度、TalkBack 讀出「來人」
+
 ## 新功能整合補強（#112）
 
 - 規格：issue #112（#86～#99 新功能加入後既有功能的配合調整）；Project 文件與 Dependabot 兩項由統籌處理
