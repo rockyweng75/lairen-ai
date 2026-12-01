@@ -105,6 +105,14 @@ lairen-ai/
 - [x] 沒有同步管道的家庭可加入瀏覽，畫面說明不能申請
 - [ ] 可送、徵求、合購（後續）
 
+**連結指令**（#110，`lairen://`；設定 → 進階 → 連結指令）
+- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
+- [x] 一律只帶入：寫入類產生確認卡並標示「來自其他 App 的指令」；惡意或不認得的參數整個拒絕，只顯示原因
+- [x] 長度上限、去除控制字元、不接受金鑰與同步設定類參數；上鎖模組先解鎖；個人帳不能由外部開啟
+- [x] 長按圖示捷徑：記一筆、加入採購、問來人、拍照記帳
+- [x] 說明頁列出所有指令與範例，可複製；日誌只記指令類型
+- 需實機：`adb shell am start -d "lairen://ask?text=衛生紙還剩幾包"`、各指令、長按圖示捷徑、`lairen://ask?voice=1`
+
 **「來人」統一入口**（#107，`features/Lairen.tsx`、`data/lairen.ts`；取代助手分頁與重複入口）
 - [x] 所有分頁列（居家倉管 (tabs) 與各模組 ModuleTabBar）正中間「來人」按鈕：點一下開半頁面板、按住直接說話；物品頁與設備頁頁首「問來人」
 - [x] 萬用輸入列即時分區：快速指令（`QUICK_COMMANDS`，與 #108 共用）、搜尋結果（物品、設備、共用帳目、行程、車輛；本機搜尋）、問來人（本機 Gemini → 線上模型 → 內建規則）、最近（本機，長按釘選）

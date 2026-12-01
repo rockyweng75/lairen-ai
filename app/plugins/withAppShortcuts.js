@@ -1,5 +1,5 @@
 /**
- * Android App Shortcuts（長按 App 圖示）：掃描、拍照問助手、採購清單。
+ * Android App Shortcuts（長按 App 圖示，＃110）：記一筆、加入採購、問來人、拍照記帳。
  * 以靜態捷徑寫入 res/xml/shortcuts.xml，點擊時用 deeplink（lairen://）開對應畫面。
  * 用法（app.json）：["./plugins/withAppShortcuts", { "scheme": "lairen", "shortcuts": [{ "id", "label", "path" }] }]
  */

@@ -43,6 +43,7 @@ export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnT
         ) : null}
         {m.link ? <Pressable accessibilityRole="link" onPress={() => go(m.link!.href)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><Text style={[t.type.control, { color: t.c.inventory, fontWeight: '700' }]}>{m.link.label}</Text><Icon name="forward" size={16} color={t.c.inventory} /></View></Pressable> : null}
       </View>
+      {m.external && m.card ? <Text style={[t.type.caption, { color: t.c.warning, fontWeight: '700' }]} testID="ai-external">來自其他 App 的指令，請確認內容</Text> : null}
       {m.card ? (
         <AssistantCard
           card={m.card}

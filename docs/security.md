@@ -340,3 +340,18 @@
 - **邀請**：15 分鐘、一次性；回覆碼以圈金鑰加密且綁邀請 nonce
 - **移出**：圈金鑰逐家封裝換新、唯讀權杖換新（寬限 7 天）
 - **已知限制**：見 §6 與 docs/sync-design.md §4.6；雲端硬碟「知道連結的人」分享需實機確認
+
+## 12. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
+
+其他 App、捷徑、Tasker 可以用 `lairen://` 呼叫來人。連結內容一律視為不可信的外部輸入：
+
+- **只帶入、不自動寫入**：`+native-intent` 把連結指令轉成 `/ask?link=…`，`parseLairenLink` 解析驗證後交給「來人」面板；寫入類（記一筆、採購、加入採購…）一律產生確認卡，卡片與面板標示「來自其他 App 的指令」，使用者按「確認寫入」才經 mutations 寫入
+- **白名單**：只接受 `ask`、`record`、`add-shopping`、`search`、`open/<畫面>`、`life/<來源>`，每個指令只接受列出的參數；不認得的指令、參數、畫面、重複參數一律整個拒絕（不嘗試忽略），面板只顯示「已拒絕」與原因，不顯示內容
+- **長度與字元**：整個連結 ≤ 1024 字、文字 ≤ 200、品項 ≤ 40、搜尋 ≤ 60、數量 1–9999；去除控制字元、零寬與方向控制字元（避免畫面欺騙）
+- **不接受金鑰與同步設定**：參數名稱含 key、token、secret、password、auth、relay、sync、household、invite、seed、backup、pin… 或值像 API 金鑰、JWT、長串 base64／hex 都整個拒絕；連結不能設定同步、加入家庭或匯入金鑰
+- **上鎖與個人帳**：上鎖模組先要求解鎖（面板沿用 #94 流程，模組畫面由 ModuleGate 蓋住）；`open/ledger` 只開共用帳，沒有參數可以切到個人帳
+- **最近指令**：外部指令不記進「最近」，避免其他 App 塞內容
+- **日誌**：診斷日誌只記 `link:<類型>` 或 `link:rejected`，不記參數內容
+- **長按圖示捷徑**（`app/plugins/withAppShortcuts.js`）：記一筆、加入採購、問來人、拍照記帳，使用 App 內路由（不是外部指令），仍經各畫面的確認流程
+- 已知限制：自訂 scheme 任何 App 都能呼叫（Android 不驗證來源）；所以設計上不讓連結有任何不經確認的寫入。日後有網域時可改用驗證過的 App Links
+
