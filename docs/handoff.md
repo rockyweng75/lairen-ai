@@ -105,6 +105,14 @@ lairen-ai/
 - [x] 沒有同步管道的家庭可加入瀏覽，畫面說明不能申請
 - [ ] 可送、徵求、合購（後續）
 
+**來人啊的互動幽默**（#113，`@home/shared` ai/persona；設定 → 助手設定 → 管家語氣）
+- [x] 桌面名稱改「來人啊」（`app.json` `expo.name`）；Play 名稱、`APP_NAME`、法律文件、網頁版標題不變
+- [x] 開「來人」面板先打招呼，輪替不重複、依時段變化、連續開啟縮短為「在。」、可自訂家用口頭禪；語音叫出來（喚醒詞、按住中間按鈕、`lairen://ask?voice=1`）先念招呼再聆聽
+- [x] 確認卡、查庫存、聽不懂、外部指令的開頭一句用管家口吻（內建規則、Gemini Nano、線上模型都一樣）；記帳後分類預算用了八成以上提醒
+- [x] 嚴肅情境（錯誤、刪除、防詐、金鑰與安全、上鎖、送出同意）不出幽默句；Toast 照品牌規範；不用 emoji
+- [x] 「管家語氣」開關（預設開）與稱呼（您、主子、老爺、夫人、暱稱），只存在這台裝置
+- 需實機：「Hey Google，打開來人啊」、語音招呼播放（系統文字轉語音、台灣中文語音）、念完自動聆聽
+
 **連結指令**（#110，`lairen://`；設定 → 進階 → 連結指令）
 - [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
 - [x] 一律只帶入：寫入類產生確認卡並標示「來自其他 App 的指令」；惡意或不認得的參數整個拒絕，只顯示原因

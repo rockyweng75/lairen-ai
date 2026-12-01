@@ -3,7 +3,9 @@ import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useToast, type ToastOptions } from '../components';
-import { CARD_MODULE, confirmCard, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { CARD_MODULE, confirmCard, matchItem, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { budgetNotice, decorateReply } from '../data/persona';
+import { usePersona } from './usePersona';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
 import { analysisSummary } from '../data/analysis';
 import { setScanCodes } from '../data/handoff';
@@ -38,6 +40,14 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
   const go = (href: string) => (opts.onNavigate ? opts.onNavigate(href) : router.push(href as never));
   const { sync, me, household, mutate, sealPersonal } = useSession();
   const ai = useLocalAi();
+  // ＃113 管家語氣：回覆開頭一句（嚴肅情境不加）；記住上一句避免連續重複
+  const [persona, , personaLoaded] = usePersona();
+  const lastLine = useRef<string | null>(null);
+  const withPersona = (intent: Parameters<typeof decorateReply>[1], reply: Parameters<typeof decorateReply>[2]) => {
+    const d = decorateReply(persona, intent, reply, lastLine.current, Math.random());
+    if (d.line) lastLine.current = d.line;
+    return d.text;
+  };
   // #94：問題用到上鎖且還沒解鎖的模組時，先要求解鎖
   const { hidden } = useModuleLocks();
   const [unlockFor, setUnlockFor] = useState<ChatMessage | null>(null);
@@ -100,7 +110,10 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       return;
     }
     const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m) });
-    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply, ...extra });
+    const it = u.intent.intent === 'query_stock' ? matchItem(sync, u.intent.item, 'Consumable') : null;
+    const lowStock = it?.low ? { name: it.name, left: `${Math.round(it.stock * 100) / 100} ${it.baseUnit}` } : undefined;
+    const text = withPersona(u.intent, { ...reply, external: extra.external, lowStock });
+    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply, ...extra, text });
     if (reply.navigate) go(reply.navigate);
   };
 
@@ -187,6 +200,11 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
     // 採購確認後直接開「這次採購」看入庫結果
     if (r.result.href.startsWith('/purchase/')) { go(r.result.href); return; }
     // 確認卡的「復原」：軟刪除這次新增的資料（採購另有撤銷整筆）
+    // ＃113：記帳後分類預算用了八成以上，管家提醒一句
+    if ((m.card!.kind === 'entry' && m.card!.fields.entryType !== 'Income' && !m.card!.fields.personal) || m.card!.kind === 'billPaid') {
+      const note = budgetNotice(persona, sync, m.card!.fields.category ?? 'other', m.card!.fields.date.slice(0, 7), Number(m.card!.fields.amount) || 0);
+      if (note) setTimeout(() => append({ role: 'assistant', text: note }), 0);
+    }
     const undo = mutations.undoCreates(r.mutation);
     toast.show({ message: r.result.text, onUndo: undo.ops.length ? async () => { await mutate(undo); patch(m.id, { card: { ...m.card!, state: 'cancelled' } }); } : undefined });
   };
@@ -195,6 +213,6 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
 
   return {
     msgs, busy, errors, mode, setMode, access, setAccess, deviceModel, ai, online, setOnline, sharedOnline, effOnline, onlineModel, providerName, loaded,
-    unlockFor, setUnlockFor, send, sendPhoto, afterUnlock, answerConsent, confirm, cancel, updateCard, clearError, patch, append, clear, hidden,
+    persona, personaLoaded, withPersona, unlockFor, setUnlockFor, send, sendPhoto, afterUnlock, answerConsent, confirm, cancel, updateCard, clearError, patch, append, clear, hidden,
   };
 }

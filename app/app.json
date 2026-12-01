@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "來人 AI",
+    "name": "來人啊",
     "slug": "lairen-ai",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -29,6 +29,8 @@
       ]
     },
     "web": {
+      "name": "來人 AI",
+      "shortName": "來人 AI",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [

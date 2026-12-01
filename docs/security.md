@@ -255,6 +255,7 @@
 | `expo-clipboard` ~58.0.4（#86） | Expo 官方（npm `expo-clipboard`） | 無 | 否 | 否（只寫入使用者按「複製」的回報文字） |
 | `expo-location` ~58.0.22（#92） | Expo 官方（npm `expo-location`） | 只留 `ACCESS_COARSE_LOCATION`（FINE、BACKGROUND、FOREGROUND_SERVICE_LOCATION 以 blockedPermissions 移除） | 否 | 否（座標只存一般快取 `life.gps`） |
 | `expo-screen-capture` ~58.0.6 | Expo 官方（npm `expo-screen-capture`） | `DETECT_SCREEN_CAPTURE`（34+）；套件另外宣告 `READ_EXTERNAL_STORAGE`（≤32）、`READ_MEDIA_IMAGES`（33）給截圖偵測用：`READ_MEDIA_IMAGES` 已用 app.json `android.blockedPermissions` 移除（連同 `READ_MEDIA_VIDEO`）；`READ_EXTERNAL_STORAGE`（maxSdkVersion 32）保留，Android 12 以下從相簿選照片要用（#79） | 否 | 否 |
+| `expo-speech` ~58.0.4（#113） | Expo 官方（npm `expo-speech`） | 無（只宣告查詢系統文字轉語音服務） | 否（用手機的語音引擎；是否連網依使用者選的引擎） | 否（只念招呼語，不念帳目或金鑰） |
 
 ### 8.11 Android 權限最小化（PR #78、#79）
 - app.json `android.blockedPermissions`：`android.permission.READ_MEDIA_IMAGES`、`android.permission.READ_MEDIA_VIDEO`（套件帶進來但 App 用不到；Android 13 以上選照片走系統相片挑選器，不需要權限）
