@@ -1,6 +1,6 @@
-# 接手說明（給本機 Claude Code，2026-12-01）
+# 接手說明（給雲端 Claude Code session，2026-12-01）
 
-> 從 claude.ai 的長對話移轉到本機 Claude Code。開新對話先讀本檔＋CLAUDE.md＋docs/INDEX.md，其他文件只讀相關章節。
+> 以雲端開發為主（claude.ai/code 雲端 session），實機測試由擁有者在本機進行。開新 session 先讀本檔＋CLAUDE.md＋docs/INDEX.md，其他文件只讀相關章節。GitHub 操作一律用 `gh api`（REST）；雲端環境擋 GraphQL，`gh pr`／`gh issue` 等指令會失敗。
 
 ## 工作方式（擁有者偏好）
 - 一律台灣繁體中文、回答精簡（除非要求，不超過 300 字）
@@ -37,5 +37,5 @@
 - 既有待測：分享進 App、推播、桌面小工具、機密加密區升級、App 鎖、相簿選取、月曆、深色模式、生活資訊連線與耗電、Google 雲端硬碟同步
 - 其他細項見各 PR 的「需要實機測試」與 docs/progress.md 最後幾節
 
-## 本機才做得到的事（雲端做不到）
-- Android 建置與模擬器、Gemini Nano（app/modules/expo-local-ai）、指紋與 PIN、FLAG_SECURE、定位權限、捷徑與 `adb shell am start -d "lairen://..."`
+## 需擁有者在本機／實機做的事（雲端做不到）
+- 請擁有者在本機進行：Android 建置與模擬器、Gemini Nano（app/modules/expo-local-ai）、指紋與 PIN、FLAG_SECURE、定位權限、捷徑與 `adb shell am start -d "lairen://..."`
