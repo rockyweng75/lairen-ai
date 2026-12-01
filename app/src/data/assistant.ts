@@ -7,10 +7,10 @@ import { vehicles } from './vehicle';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購' };
 /** ＃108：卡片所屬模組（上鎖時確認前要求解鎖） */
-export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger' };
+export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory' };
 
 export interface CardFields {
   item: string;
@@ -68,6 +68,14 @@ export interface ChatMessage {
   timer?: { endsAt: string; minutes: number };
   /** ＃108 開畫面：回覆後直接開啟 */
   navigate?: string;
+  /** ＃110 來自其他 App 的連結指令（確認卡標示來源） */
+  external?: boolean;
+}
+
+/** ＃110 lairen://add-shopping：加入採購確認卡（比對家裡的物品；沒有的用自由文字） */
+export function shoppingCard(s: SyncState, item: string, qty: number | null, unit: string | null, today: string): Card {
+  const it = matchItem(s, item, 'Consumable');
+  return { kind: 'shopping', state: 'pending', fields: { item: it?.name ?? item, quantity: String(qty ?? 1), unit: unit ?? it?.baseUnit ?? '個', amount: '', store: '', date: today, eventType: 'maintenance', note: '' } };
 }
 
 // ── 理解：本機 Gemini → 內建規則（有把握）→ 線上模型 ──
@@ -245,6 +253,10 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     }
     case 'plan': return [`加入家庭計劃 ${f.date.replace(/-/g, '/')}${f.time ? ` ${f.time}` : ''}${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'meal': return [`家庭計劃 ${f.date.replace(/-/g, '/')} 顯示「${f.title}」，家人都看得到`];
+    case 'shopping': {
+      const it = matchItem(s, f.item, 'Consumable');
+      return [`加入採購清單「${it?.name ?? f.item}」${f.quantity} ${f.unit}${it ? '' : '（家裡沒有登記，先用文字記下）'}`];
+    }
     case 'billRemind': return [`加入待辦「繳${f.title}」，${f.repeat === 'Monthly' ? '每月' : f.repeat === 'Yearly' ? '每年' : ''} ${f.date.replace(/-/g, '/')} 前一天提醒`];
     default: break;
   }
@@ -301,6 +313,14 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     const m = mutations.addEntry(fields, personal ? ctx.me! : null, personal ? ctx.seal : undefined);
     if (typeof m === 'string') return { field: 'amount', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記一筆 ${formatNtd(amount)}${fields.note ? `・${fields.note}` : ''}`, href: '/ledger' } };
+  }
+  if (c.kind === 'shopping') {
+    if (!f.item.trim()) return { field: 'item', error: '請輸入品項' };
+    if (!(q != null && q > 0)) return { field: 'quantity', error: '數量需大於 0' };
+    const it = matchItem(s, f.item, 'Consumable');
+    if (it && liveRows<ShoppingRow>(s, 'shopping').some((r) => r.status === 'Pending' && r.itemId === it.id)) return { field: 'item', error: `「${it.name}」已在採購清單` };
+    const m = mutations.addShopping({ itemId: it?.id ?? null, name: it?.name ?? f.item.trim(), quantity: q, unit: (f.unit || it?.baseUnit || '個').trim() });
+    return { mutation: m, result: { text: `已把「${it?.name ?? f.item.trim()}」加入採購清單`, href: '/shopping' } };
   }
   if (c.kind === 'vehicle') {
     const list = vehicles(s);

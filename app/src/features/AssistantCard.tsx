@@ -43,6 +43,12 @@ export function cardFields(card: Card, err?: { field: string; error: string }): 
         { key: 'date', label: '日期', value: f.date, error: e('date') },
         { key: 'time', label: '時間', value: v('time'), placeholder: '整天（例：10:00）', error: e('time') },
       ];
+    case 'shopping':
+      return [
+        { key: 'item', label: '品項', value: f.item, error: e('item') },
+        { key: 'quantity', label: '數量', value: f.quantity, keyboard: 'decimal-pad', error: e('quantity') },
+        { key: 'unit', label: '單位', value: f.unit, error: e('unit') },
+      ];
     case 'meal':
       return [{ key: 'title', label: '內容', value: v('title'), error: e('title') }, { key: 'date', label: '日期', value: f.date, error: e('date') }];
     case 'billRemind':
@@ -128,4 +134,4 @@ export function AssistantCard({ card, sync, error, onChange, onConfirm, onCancel
 }
 
 export const resultLabel = (href: string) =>
-  href.startsWith('/asset') ? '查看設備' : href.startsWith('/purchase') ? '查看這次採購' : href.startsWith('/ledger') ? '查看家計簿' : href.startsWith('/vehicle') ? '查看車輛' : href.startsWith('/plans') ? '查看家庭計劃' : '查看物品';
+  href.startsWith('/asset') ? '查看設備' : href.startsWith('/purchase') ? '查看這次採購' : href.startsWith('/ledger') ? '查看家計簿' : href.startsWith('/vehicle') ? '查看車輛' : href.startsWith('/plans') ? '查看家庭計劃' : href.startsWith('/shopping') ? '查看採購清單' : '查看物品';

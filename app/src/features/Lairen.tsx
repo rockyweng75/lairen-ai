@@ -1,10 +1,11 @@
-import { quickCommandsFor, todayTaipei, type IntentModule, type QuickCommand } from '@home/shared';
+import { LIFE_LINK_SOURCES, linkScreenHref, quickCommandsFor, todayTaipei, type IntentModule, type LinkResult, type QuickCommand } from '@home/shared';
 import { usePathname, useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { BottomSheet, Button, Chip, TOAST_DURATION_MS, ToastView, type ToastOptions } from '../components';
 import { Icon, type IconName } from '../components/Icon';
 import { onSharedIn, takeSharedIn } from '../data/handoff';
+import { shoppingCard } from '../data/assistant';
 import { contextFromPath, EMPTY_RECENT, hitKindLabel, itemSuggestions, pushRecent, RECENT_KEY, routeInput, searchAll, togglePin, visibleRecent, type RecentState } from '../data/lairen';
 import { isModuleOn } from '../data/modules';
 import type { LockKey } from '../data/moduleLock';
@@ -33,6 +34,8 @@ export interface LairenOpen {
   photo?: 'camera' | 'library';
   /** 有分享進來的文字或照片（handoff.setSharedIn）時一併處理 */
   shared?: boolean;
+  /** ＃110 其他 App 的連結指令（已解析驗證）：只帶入、不自動寫入 */
+  external?: LinkResult;
 }
 
 interface LairenApi { open: (o?: LairenOpen) => void; close: () => void; visible: boolean; request: (LairenOpen & { at: number }) | null }
@@ -90,12 +93,49 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   useEffect(() => { if (chat.loaded && startCount === null) setStartCount(chat.msgs.length); }, [chat.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveRecent = (next: RecentState) => { setRecent(next); void persist.write(RECENT_KEY, next).catch(() => 0); };
 
-  const ask = async (q: string) => {
+  const ask = async (q: string, external = false) => {
     const s = q.trim();
     if (!s) return;
     setText('');
-    saveRecent(pushRecent(recent, s));
-    await chat.send(s);
+    // 外部指令不記進最近（避免其他 App 塞內容進來）
+    if (!external) saveRecent(pushRecent(recent, s));
+    await chat.send(s, external ? { external: true } : {});
+  };
+  const [rejected, setRejected] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** ＃110 連結指令：寫入類一律產生確認卡（標示來自其他 App），查詢與開畫面直接做 */
+  const runExternal = (r: LinkResult) => {
+    if (!r.ok) { setRejected(r.reason); return; }
+    const c = r.command;
+    switch (c.kind) {
+      case 'ask':
+        if (c.text) void ask(c.text, true);
+        else if (c.voice && voice.present) listen();
+        else if (c.photo) void choosePhoto('camera');
+        else input.current?.focus();
+        return;
+      case 'record':
+        if (c.text) void ask(c.text, true);
+        else if (allowed('ledger')) go('/ledger?action=add');
+        else setNotice('家計簿沒有開啟或已上鎖');
+        return;
+      case 'add-shopping':
+        if (!c.item) { go('/shopping?action=add'); return; }
+        if (hidden.has('inventory')) { chat.append({ role: 'assistant', engine: 'rules', text: '這個指令會用到「居家倉管」的資料，居家倉管已上鎖。解鎖後再回答。', locked: { module: 'inventory', question: '', state: 'pending' } }); return; }
+        chat.append({ role: 'assistant', engine: 'rules', external: true, text: '幫你整理成加入採購，確認後才會加入：', card: shoppingCard(sync, c.item, c.qty, c.unit, today) });
+        return;
+      case 'search':
+        setText(c.q);
+        return;
+      case 'open':
+        if (c.screen === 'contacts') { setNotice('通訊錄還沒推出'); return; }
+        go(linkScreenHref(c.screen));
+        return;
+      case 'life':
+        if (!enabled('life')) { setNotice('生活資訊模組沒有開啟'); return; }
+        go(LIFE_LINK_SOURCES[c.source].href);
+        return;
+    }
   };
   const listen = () => {
     if (chat.busy) return;
@@ -111,7 +151,8 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   useEffect(() => {
     if (!chat.loaded) return;
     const t0 = setTimeout(() => {
-      if (request.shared) {
+      if (request.external) runExternal(request.external);
+      else if (request.shared) {
         const v = takeSharedIn();
         if (v?.image) void chat.sendPhoto(v.image.uri);
         else if (v?.text) void ask(v.text);
@@ -210,6 +251,12 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
           </View>
         )}
       >
+        {request.external ? (
+          <View style={{ padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint, gap: 2 }} testID="lairen-external">
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{rejected ? '已拒絕來自其他 App 的指令' : '來自其他 App 的指令'}</Text>
+            <Text style={[t.type.caption, { color: t.c.ink2 }]} testID="lairen-external-text">{rejected ?? notice ?? '只會帶入內容，要寫入的資料請在確認卡確認。'}</Text>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           {ctx ? <Chip label={`情境：${ctx.label}`} icon="close" onPress={() => setCtx(null)} testID="lairen-context" /> : null}
           <View style={{ flex: 1 }} />

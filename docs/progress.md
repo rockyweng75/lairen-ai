@@ -773,6 +773,22 @@
 - e2e：新增 `e2e/lairen.web.js`（各模組中間按鈕與情境、搜尋物品並開啟、物品頁建議、快速指令記一筆、面板內確認卡寫入與復原、最近指令、上鎖模組不出現、全頁對話接續）；更新 `m5`（從中間按鈕進全頁對話）、`photo-library`（收據照片交給面板）
 - 需實機：按住中間按鈕語音輸入、喚醒詞與分享進來開面板、桌面小工具開面板、鍵盤與面板高度、TalkBack 讀出「來人」
 
+## 連結指令：lairen:// 讓捷徑、Tasker、其他 App 呼叫來人（#110）
+
+- 規格：issue #110（含 2026-11-28 留言：`lairen://ask?voice=1`）；安全設計見 docs/security.md §13
+- `@home/shared` `deeplink.ts`：`parseLairenLink`（白名單指令與參數、長度、控制字元、拒絕金鑰與同步設定類參數、App Links 形式）、`cleanLinkText`、`linkScreenHref`、`linkLogLabel`、`LINK_EXAMPLES`
+- App
+  - `+native-intent.tsx`：連結指令轉成 `/ask?link=…`（桌面小工具 `/ask?action=…` 與一般畫面照舊）
+  - `app/ask.tsx`：解析、記日誌（只記類型）、開「來人」面板（`open({ external })`）
+  - `features/Lairen.tsx`：外部指令橫幅「來自其他 App 的指令」／「已拒絕」；ask、record 送出後的確認卡標示來源；add-shopping 產生「加入採購」確認卡；search 帶入搜尋；open、life 開畫面；外部指令不記進最近
+  - `data/assistant.ts`：`shopping` 確認卡（`shoppingCard`、確認時擋已在清單的物品）；`ChatMessage.external`
+  - `app/link-commands.tsx`（設定 → 進階 → 連結指令，可複製；加進 READY_AREAS）
+  - 長按圖示捷徑（`app.json` withAppShortcuts）：記一筆、加入採購、問來人、拍照記帳
+- 假設（issue 留言）：Android「動態捷徑」以靜態 App Shortcuts 實作（長按圖示看到的一樣，不需新增原生套件）；捷徑用 App 內路由，不算外部指令；`record`、`add-shopping` 不帶文字時開快速記帳／採購清單的新增
+- 測試：shared `deeplink.test.ts`（各指令、App Links、控制字元、拒絕情境、日誌、範例）；app `deeplink.test.ts`（系統連結轉址、加入採購確認卡、捷徑設定）
+- e2e：新增 `e2e/deeplink.web.js`（網頁版以 `/ask?link=` 模擬：各指令開對的畫面與確認卡、確認後才寫入、惡意參數被拒、上鎖模組要求解鎖、說明頁）
+- 需實機：`adb shell am start -d "lairen://…"` 各指令、長按圖示捷徑、`lairen://ask?voice=1` 直接聆聽
+
 ## 新功能整合補強（#112）
 
 - 規格：issue #112（#86～#99 新功能加入後既有功能的配合調整）；Project 文件與 Dependabot 兩項由統籌處理

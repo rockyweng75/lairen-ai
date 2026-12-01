@@ -184,19 +184,24 @@
           "scheme": "lairen",
           "shortcuts": [
             {
-              "id": "scan",
-              "label": "掃描",
-              "path": "/scan"
+              "id": "record",
+              "label": "記一筆",
+              "path": "/ledger?action=add"
+            },
+            {
+              "id": "add_shopping",
+              "label": "加入採購",
+              "path": "/shopping?action=add"
+            },
+            {
+              "id": "ask",
+              "label": "問來人",
+              "path": "/ask?action=type"
             },
             {
               "id": "ask_photo",
-              "label": "拍照問助手",
-              "path": "/assistant?action=photo"
-            },
-            {
-              "id": "shopping",
-              "label": "採購清單",
-              "path": "/shopping"
+              "label": "拍照記帳",
+              "path": "/ask?action=photo"
             }
           ]
         }

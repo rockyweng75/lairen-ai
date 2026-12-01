@@ -29,7 +29,7 @@ import { ThemeProvider, useTheme } from '../theme';
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask'];
+const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask', 'link-commands'];
 
 /**
  * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。

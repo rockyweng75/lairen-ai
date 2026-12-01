@@ -222,6 +222,10 @@ export default function HouseholdSettings() {
         <Button icon="family" label="親友圈" variant="outline" size="md" onPress={() => router.push('/circles' as never)} testID="circles-open" />
       </Section>
 
+      <Section title="進階">
+        <Button icon="open" label="連結指令" variant="outline" size="md" onPress={() => router.push('/link-commands' as never)} testID="link-commands-open" />
+      </Section>
+
       <Section title="關於">
         <Text style={[t.type.caption, { color: t.c.muted }]}>遇到問題可以回報給開發者。日誌只存在這台裝置，送出前會讓你看過；名稱換成代號，金鑰與金額都會遮蔽。</Text>
         <Button icon="send" label="回報問題" variant="outline" size="md" onPress={() => router.push('/feedback' as never)} testID="feedback-open" />
