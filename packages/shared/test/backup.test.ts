@@ -1,6 +1,6 @@
 import { webcrypto } from 'crypto';
 import { describe, expect, it } from 'vitest';
-import { BACKUP_KDF, BACKUP_PREFIX, decryptBackup, encryptBackup, isBackupCode, passphraseProblem, type HouseholdBackup } from '../src/sync/backup';
+import { BACKUP_KDF, BACKUP_PREFIX, BACKUP_VERSION, decryptBackup, encryptBackup, isBackupCode, passphraseProblem, restoreGaps, type HouseholdBackup } from '../src/sync/backup';
 import { fromBase64Url, toBase64Url } from '../src/sync/crypto';
 
 if (!globalThis.crypto) (globalThis as unknown as { crypto: unknown }).crypto = webcrypto;
@@ -62,4 +62,36 @@ describe('加密匯出家庭金鑰（#56）', () => {
     const code = await encryptBackup(sample, PASS);
     expect((await decryptBackup(code, PASS)).householdId).toBe('h-1234');
   }, 30000);
+});
+
+describe('備份 v2：自備金鑰與親友圈（#112）', () => {
+  const v2: HouseholdBackup = {
+    ...sample, v: 2, included: ['byok', 'circles'],
+    extras: { online: { provider: 'gemini', apiKey: 'AIZA-ONLINE-SENTINEL' }, lifeKeys: { tdx: { id: 'TDX-SENTINEL' } }, circles: [{ id: 'c1', ring: { epoch: 1, keys: { 1: 'CIRCLE-KEY-SENTINEL' } } }] },
+  };
+  it('v2 加密後解得回來；密文不含自備金鑰與圈金鑰', async () => {
+    const code = await encryptBackup(v2, PASS, { kdf: FAST });
+    const inner = Buffer.from(fromBase64Url(code.slice(BACKUP_PREFIX.length))).toString();
+    for (const s of ['AIZA-ONLINE-SENTINEL', 'TDX-SENTINEL', 'CIRCLE-KEY-SENTINEL']) expect(inner).not.toContain(s);
+    expect(await decryptBackup(code, PASS)).toEqual(v2);
+    expect(restoreGaps(v2)).toEqual(['App 鎖、模組上鎖與 App 內 PIN（如果有使用）', '分享給家人的金鑰（如果有分享，請在新手機重新開啟）']);
+  });
+  it('v1（舊版 App 產生）照常還原，提示要重新設定自備金鑰與親友圈', async () => {
+    const b = await decryptBackup(await encryptBackup(sample, PASS, { kdf: FAST }), PASS);
+    expect(b.v).toBe(1);
+    expect(b.extras).toBeUndefined();
+    expect(restoreGaps(b).slice(0, 2)).toEqual(['自備金鑰（線上模型、生活資訊）', '親友圈（請重新請親友邀請）']);
+  });
+  it('沒勾的項目即使 extras 有內容也不還原；不認得的勾選項目忽略', async () => {
+    const code = await encryptBackup({ ...v2, included: ['circles', 'pin' as never] }, PASS, { kdf: FAST });
+    const b = await decryptBackup(code, PASS);
+    expect(b.included).toEqual(['circles']);
+    expect(b.extras).toEqual({ circles: v2.extras!.circles });
+    expect(restoreGaps(b)[0]).toBe('自備金鑰（線上模型、生活資訊）');
+  });
+  it('比這版 App 新的備份格式：請先更新 App', async () => {
+    const code = await encryptBackup({ ...sample, v: 3 as never }, PASS, { kdf: FAST });
+    await expect(decryptBackup(code, PASS)).rejects.toThrow('請先更新 App');
+  });
+  it('BACKUP_VERSION 是 2', () => expect(BACKUP_VERSION).toBe(2));
 });

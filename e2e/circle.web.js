@@ -8,11 +8,14 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
+const { acceptConsent } = require('./lib/consent');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 const RELAY_DATA = process.env.RELAY_DATA;
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const ITEM = '充電式電鑽Z9';
+// #112：明天（台北）歸還 → 借用到期提醒「明天到期／明天要還」
+const tomorrow = new Date(Date.now() + 8 * 3600000 + 86400000).toISOString().slice(0, 10);
 
 (async () => {
   const browser = await chromium.launch();
@@ -25,6 +28,7 @@ const ITEM = '充電式電鑽Z9';
 
   const create = async (P, hname, who) => {
     await P.goto(`${APP}/`);
+    await acceptConsent(P);
     await P.getByTestId('go-create').click();
     await P.getByTestId('household-name').fill(hname);
     await P.getByTestId('display-name').fill(who);
@@ -106,6 +110,7 @@ const ITEM = '充電式電鑽Z9';
   const card = await B.getByTestId(`circle-item-${ITEM}`).textContent();
   check(card.includes('王家') && card.includes('週末可借') && card.includes('可借'), `B 只看到名稱、家庭暱稱、狀態與備註（${card}）`);
   await B.getByTestId(`circle-ask-${ITEM}`).click();
+  await B.getByTestId('circle-ask-due').fill(tomorrow);
   await B.getByTestId('circle-ask-message').fill('週六下午去拿');
   await B.getByTestId('circle-ask-send').click();
   await B.getByText(new RegExp(`已向 王家 申請借「${ITEM}」`)).waitFor();
@@ -113,6 +118,11 @@ const ITEM = '充電式電鑽Z9';
   // A 讀到申請 → 同意 → 借出
   check(await until(A, async () => (await A.getByTestId(`circle-in-${ITEM}`).count()) > 0), 'A 看到李家的借用申請');
   check((await A.getByTestId(`circle-in-${ITEM}`).textContent()).includes('週六下午去拿'), 'A 看到申請留言');
+  // #112：今天頁（倉管首頁）待處理列出借用申請
+  await A.goto(`${APP}/home`);
+  await A.getByTestId('home-loans').waitFor({ timeout: 15000 });
+  check((await A.getByTestId('home-loans').textContent()).includes(`李家想借「${ITEM}」`), 'A 的今天頁待處理顯示李家的借用申請');
+  await circlePath(A);
   await A.getByTestId(`circle-approve-${ITEM}`).click();
   await A.getByText(new RegExp(`已同意 李家 借「${ITEM}」`)).waitFor();
   await A.getByTestId(`circle-lend-${ITEM}`).click();
@@ -122,9 +132,18 @@ const ITEM = '充電式電鑽Z9';
   await A.getByTestId(`item-${ITEM}`).click();
   await A.getByTestId('item-lent-to').waitFor();
   check((await A.getByTestId('item-lent-to').textContent()).includes('借給 李家'), 'A 的物品頁顯示「借給 李家」');
+  // #112：物品頁上方「借給 李家・到期日」；通知中心有借出到期提醒
+  const md = `${Number(tomorrow.slice(5, 7))}/${Number(tomorrow.slice(8, 10))}`;
+  check((await A.getByTestId('item-lent-banner-text').textContent()) === `借給 李家・${md} 到期`, `A 的物品頁上方顯示「借給 李家・${md} 到期」`);
+  await A.goto(`${APP}/notifications`);
+  await A.getByText(`李家借的「${ITEM}」明天到期`).waitFor({ timeout: 15000 });
+  check(true, 'A 的通知中心有借出到期提醒');
 
   // B 看到借出中
   check(await until(B, async () => /借出中/.test(await B.getByTestId('circle-mine').textContent())), 'B 的申請顯示借出中');
+  await B.goto(`${APP}/notifications`);
+  await B.getByText(`向王家借的「${ITEM}」明天要還`).waitFor({ timeout: 15000 });
+  check(true, 'B 的通知中心有借入到期提醒');
 
   // A 確認歸還 → B 看到已歸還
   await circlePath(A);

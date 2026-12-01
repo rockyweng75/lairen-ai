@@ -757,3 +757,17 @@
 - e2e：新增 `e2e/intents.web.js`（只用內建規則：各意圖確認卡、寫入與復原、生活資訊、開畫面、上鎖模組要求解鎖）
 - 需實機：Gemini Nano 用新系統指令的準確度與速度、生活資訊快取回答
 
+## 新功能整合補強（#112）
+
+- 規格：issue #112（#86～#99 新功能加入後既有功能的配合調整）；Project 文件與 Dependabot 兩項由統籌處理
+- 親友圈敏感畫面：`circles/index.tsx` 回覆碼、`circles/[id].tsx` 邀請碼與「還沒收下的回覆碼」改用 `useSensitiveScreen`／`SensitiveGate`（FLAG_SECURE；App 鎖「只在敏感畫面」時先解鎖）
+- 模組上鎖：`modules.ts` `AREA_MODULE` 加 `circles: 'inventory'`（倉管上鎖時進親友圈要驗證、倉管停用時導回）；借用通知類別 Loan 歸倉管（通知中心、推播遮蔽）；倉管首頁的借用區塊在倉管畫面內
+- 法律文件：隱私權政策 1.2.0（加密區新增項目、加密備份內容、3.3 線上 AI「一律不送」、3.6 親友圈、3.7 家人共用金鑰、3.8 模組上鎖與 App 內 PIN、刪除方式）、服務條款 1.2.0（第 6 條家人共用金鑰、第 9 條與 11.7.3 親友圈借用／贈送屬使用者之間的約定、開發者不是當事人、11.7.4 分享金鑰的費用）；使用聲明重點條列加兩點
+  - 重新同意：#90 規則是「主版本更新才重新同意」，但本次指定版本 1.2.0 且要讓新增資料分享對象觸發重新同意 → 新增 front matter `reconsent: x.y.z`（同意的版本比它舊就要重新同意），`@home/shared` `legal.ts` `versionParts`／`compareVersion`、`docsNeedingConsent` 支援；`legal-lib.js` 驗證格式且不能比 version 新；兩份都 `reconsent: 1.2.0`（假設已在 issue 留言）
+- 加密備份 v2：`@home/shared` `backup.ts` 內容版本 2（`included`、`extras`；前綴與信封不變）、`restoreGaps`、比這版新的內容提示更新 App；App `householdBackup.ts` `buildBackup(…, { parts, extras })`、`collectBackupExtras`、`applyBackupExtras`（不覆蓋已有自備金鑰、親友圈依 id 合併、一次性提示 `backup.restoreNotice`）；安全性頁匯出時兩個開關（自備金鑰、親友圈，預設開）與說明；備份碼超過 2,000 字不顯示 QR；`features/RestoreNotice.tsx`（還原後一次性 ConfirmDialog「已從備份還原」）；ConfirmDialog「知道了」加 `dialog-ok`
+- §8 線上 AI 送出範圍：docs/data-model.md §8 明定親友圈資料、家人分享的金鑰（及其他金鑰）、目前位置一律不送；`@home/shared` `ai/onlineScope.ts`（`scrubOnlineRequest`、`secretStrings`）、App `data/onlineScope.ts`（`forbiddenFrom`、`collectOnlineForbidden`、`guardOnlineCall`），助手的線上模型呼叫（理解、分析、收據、照片）一律經過
+- 借用提醒：`@home/shared` `notifications.ts` 新類別 Loan「親友借用」（全家、推播、提前 1 天）、`loanCandidates`（借出到期、借入到期、別家申請）、`lentLabel`；App `circles.ts` `loanSources`、`notifications.ts` `candidates`／`myNotifications` 接 loans、`useNotifications`／`PushScheduler` 帶入這台的圈資料、`notifyActions` `openCircle`；倉管首頁「親友借用」區塊；物品／設備頁上方 `LentBanner`「借給 王家・12/5 到期」（逾期警示色）；通知設定提前天數提示
+- 測試：shared `loanNotify.test.ts`（6）、`onlineScope.test.ts`（5）、`backup.test.ts`＋5（v2、v1 還原、未勾不還原、新版提示）、`legal.test.ts`＋5（reconsent）；app `integration112.test.ts`（13：親友圈歸倉管、通知與推播遮蔽、敏感畫面原始碼檢查、借出／借入／申請提醒、封鎖與回覆後消失、備份 v2 建立與還原、v1 還原提示、不覆蓋已有金鑰、§8 過濾）、`legal.test.ts`＋1（1.2.0 重新同意與條文）
+- e2e：`circle.web.js` 加今天頁借用申請、物品頁「借給 李家・到期日」、雙方通知中心到期提醒；`module-lock.web.js` 加「倉管上鎖時親友圈要 PIN」；`storage-secrets.web.js` 加還原提示、自備金鑰一併還原、提示只顯示一次；`circle`、`key-share`、`module-lock` 原本缺 #90 的使用聲明步驟（main 上同樣失敗），補上 `acceptConsent`
+- 驗證：shared 498、app 401、relay 19；`tsc --noEmit`、web 建置；e2e circle、key-share、module-lock、storage-secrets、legal、no-leak、due、personal-key、onboarding、modules、quick-record、security57、relay 通過
+- 需實機：親友圈邀請碼／回覆碼 FLAG_SECURE（截圖與最近使用畫面）、App 鎖「只在敏感畫面」的生物辨識解鎖、倉管上鎖時從家庭與設定進親友圈、借用到期推播（明天到期、逾期）與點開到親友圈、備份 v2 的 QR 掃描（含親友圈時長度可能超過 QR 容量改用文字）、新手機還原後自備金鑰（Android SecureStore）與親友圈繼續發布、舊手機同時開親友圈的情形

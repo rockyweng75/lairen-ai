@@ -5,7 +5,7 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
-import { APP_NAME, decryptBackup, encryptBackup, checkUrlPolicy, INVITE_QR_TTL_MS, inviteFreshness, todayTaipei, type HouseholdBackup, type InvitePayload } from '@home/shared';
+import { APP_NAME, decryptBackup, encryptBackup, checkUrlPolicy, INVITE_QR_TTL_MS, inviteFreshness, todayTaipei, type BackupPart, type HouseholdBackup, type InvitePayload } from '@home/shared';
 import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +19,7 @@ import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
 import { getDriveToken } from './gdriveAuth';
 import { setLiveSession, type Profile } from './localStore';
-import { buildBackup, restorePlan } from './householdBackup';
+import { applyBackupExtras, buildBackup, collectBackupExtras, restorePlan } from './householdBackup';
 import { widgetData } from './widgets';
 import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
@@ -73,7 +73,8 @@ interface Session {
   /** 用邀請碼加入家庭 */
   joinWithInvite: (code: string, displayName: string) => Promise<void>;
   /** 加密匯出家庭金鑰（#56）：通關密語加密的備份碼（換手機用；不含裝置私鑰） */
-  exportBackup: (passphrase: string) => Promise<string>;
+  /** issue 112 parts：擁有者勾選要放入的項目（自備金鑰、親友圈） */
+  exportBackup: (passphrase: string, parts?: BackupPart[]) => Promise<string>;
   /** 用備份碼還原：以同一位成員加入，收下個人帳金鑰 */
   restoreFromBackup: (code: string, passphrase: string) => Promise<void>;
   /** 個人帳加密與解密（金鑰只在這台裝置） */
@@ -514,6 +515,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!meRow) throw new Error('家裡找不到備份裡的成員，可能已被移除；請請家人重新邀請');
       await saveProfile(next);
       await saveSecret(inv.householdId, sec);
+      // issue 112：備份 v2 勾選的自備金鑰與親友圈寫回加密區；需要重新設定的項目存成一次性提示
+      await applyBackupExtras(restore).catch(() => undefined);
       // 登記這台裝置的公鑰；個人帳金鑰已從備份取得，之後自動寫持有證明
       commit(mutations.publishDevice(next.memberId, { ...(meRow.devices ?? {}), [p.deviceId]: p.keys!.publicKey }), inv.householdId);
       await writeChain.current;
@@ -550,12 +553,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await joinCore(restorePlan(b).invite, '', b);
   }, [joinCore]);
 
-  const exportBackup = useCallback(async (passphrase: string) => {
+  const exportBackup = useCallback(async (passphrase: string, parts: BackupPart[] = []) => {
     const p = profileRef.current;
     const sec = secretRef.current;
     if (!p?.householdId || !sec) throw new Error('還沒有加入家庭');
     const hh = getRow<{ name: string }>({ entities: mat.current.entities }, 'household', p.householdId);
-    return encryptBackup(buildBackup(p, sec, hh?.name ?? ''), passphrase, { random });
+    const extras = parts.length ? await collectBackupExtras() : {};
+    return encryptBackup(buildBackup(p, sec, hh?.name ?? '', new Date(), { parts, extras }), passphrase, { random });
   }, []);
 
   // 發布這台裝置的公鑰到成員資料（舊資料或新裝置）

@@ -2,14 +2,15 @@
 import type { ModuleKey } from './modules';
 import type { Role } from './membership';
 
-export type NotifyCategory = 'Stock' | 'Expiry' | 'Maintenance' | 'Todo' | 'Budget' | 'Vehicle';
+export type NotifyCategory = 'Stock' | 'Expiry' | 'Maintenance' | 'Todo' | 'Budget' | 'Vehicle' | 'Loan';
 export type Audience = 'All' | 'Owner' | 'Admin';
 export type Delivery = 'Push' | 'Digest' | 'Off';
 export type NotifyState = 'Open' | 'Done' | 'Snoozed' | 'Dismissed';
 
-export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = ['Stock', 'Expiry', 'Maintenance', 'Todo', 'Budget', 'Vehicle'];
-export const CATEGORY_LABEL: Record<NotifyCategory, string> = { Stock: '庫存不足', Expiry: '即將到期', Maintenance: '設備保養', Todo: '待辦', Budget: '預算', Vehicle: '車輛' };
-export const CATEGORY_MODULE: Record<NotifyCategory, ModuleKey> = { Stock: 'inventory', Expiry: 'inventory', Maintenance: 'inventory', Todo: 'plans', Budget: 'ledger', Vehicle: 'vehicle' };
+export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = ['Stock', 'Expiry', 'Maintenance', 'Todo', 'Budget', 'Vehicle', 'Loan'];
+export const CATEGORY_LABEL: Record<NotifyCategory, string> = { Stock: '庫存不足', Expiry: '即將到期', Maintenance: '設備保養', Todo: '待辦', Budget: '預算', Vehicle: '車輛', Loan: '親友借用' };
+/** 親友圈借用（#112）歸在倉管：倉管上鎖時一起遮蔽 */
+export const CATEGORY_MODULE: Record<NotifyCategory, ModuleKey> = { Stock: 'inventory', Expiry: 'inventory', Maintenance: 'inventory', Todo: 'plans', Budget: 'ledger', Vehicle: 'vehicle', Loan: 'inventory' };
 export const AUDIENCE_LABEL: Record<Audience, string> = { All: '全家', Owner: '負責人', Admin: '管理者' };
 export const DELIVERY_LABEL: Record<Delivery, string> = { Push: '推播', Digest: '每日摘要', Off: '關閉' };
 
@@ -21,8 +22,9 @@ export const DEFAULT_RULES: Record<NotifyCategory, NotifyRule> = {
   Todo: { category: 'Todo', audience: 'Owner', leadDays: 0 },
   Budget: { category: 'Budget', audience: 'Admin', leadDays: null },
   Vehicle: { category: 'Vehicle', audience: 'All', leadDays: 30 },
+  Loan: { category: 'Loan', audience: 'All', leadDays: 1 },
 };
-export const DEFAULT_DELIVERY: Record<NotifyCategory, Delivery> = { Stock: 'Digest', Expiry: 'Push', Maintenance: 'Digest', Todo: 'Push', Budget: 'Digest', Vehicle: 'Digest' };
+export const DEFAULT_DELIVERY: Record<NotifyCategory, Delivery> = { Stock: 'Digest', Expiry: 'Push', Maintenance: 'Digest', Todo: 'Push', Budget: 'Digest', Vehicle: 'Digest', Loan: 'Push' };
 export interface NotifySettings {
   quietFrom: string | null;
   quietTo: string | null;
@@ -138,4 +140,77 @@ export function planDeliveries(list: NotifyView[], prefs: Record<NotifyCategory,
     out.push({ id: `digest:${at}`, at, title: `今日摘要：${digest.length} 則提醒`, body: digest.length > 3 ? `${head} 等 ${digest.length} 則` : head, keys: digest.map((n) => n.key) });
   }
   return out.sort((a, b) => a.at - b.at);
+}
+
+// ── 親友圈借用提醒（#112） ──
+
+/** 借出（物主端，自家紀錄 circleLoan 狀態「借出中」）或借入（申請者端，物主回覆「借出中」） */
+export interface LoanDue {
+  /** 借用紀錄（申請）id */
+  id: string;
+  circle: string;
+  itemName: string;
+  /** 對方家庭暱稱（借出＝借用的家庭；借入＝物主） */
+  nick: string;
+  dueDate: string | null;
+  itemId?: string;
+}
+/** 別家申請借我的物品（還沒回覆） */
+export interface LoanAsk {
+  id: string;
+  circle: string;
+  itemId: string;
+  itemName: string;
+  nick: string;
+  dueDate?: string | null;
+  message?: string;
+  at: string;
+}
+export interface LoanSources { lent: LoanDue[]; borrowed: LoanDue[]; requests: LoanAsk[] }
+export const NO_LOANS: LoanSources = { lent: [], borrowed: [], requests: [] };
+
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const dueText = (d: number, verb: string) => (d < 0 ? `已逾期 ${-d} 天` : d === 0 ? `今天${verb}` : d === 1 ? `明天${verb}` : `${d} 天後${verb}`);
+const add = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/**
+ * 借用提醒：借出／借入在到期前 leadDays 天起（含逾期）提醒；借用申請一收到就列在待處理。
+ * key 帶到期日：改了到期日是新的一則；歸還（不再是借出中）就消失。沒有到期日的借用不提醒。
+ */
+export function loanCandidates(src: LoanSources, today: string, leadDays = 1): NotifyCandidate[] {
+  const out: NotifyCandidate[] = [];
+  const lead = Math.max(0, leadDays);
+  const url = (circle: string) => `/circles/${circle}`;
+  for (const l of src.lent) {
+    if (!l.dueDate || l.dueDate > add(today, lead)) continue;
+    const d = dayDiff(today, l.dueDate);
+    out.push({
+      key: `loan:out:${l.id}:${l.dueDate}`, category: 'Loan', title: `${l.nick}借的「${l.itemName}」${dueText(d, '到期')}`, body: `借給 ${l.nick}・預計 ${md(l.dueDate)} 歸還`,
+      action: 'openCircle', actionLabel: '查看借用', date: add(l.dueDate, -lead), owners: [], ref: { circleId: l.circle, loanId: l.id, ...(l.itemId ? { itemId: l.itemId } : {}) }, url: url(l.circle),
+    });
+  }
+  for (const l of src.borrowed) {
+    if (!l.dueDate || l.dueDate > add(today, lead)) continue;
+    const d = dayDiff(today, l.dueDate);
+    out.push({
+      key: `loan:in:${l.id}:${l.dueDate}`, category: 'Loan', title: `向${l.nick}借的「${l.itemName}」${dueText(d, '要還')}`, body: `預計 ${md(l.dueDate)} 歸還給 ${l.nick}`,
+      action: 'openCircle', actionLabel: '查看借用', date: add(l.dueDate, -lead), owners: [], ref: { circleId: l.circle, loanId: l.id }, url: url(l.circle),
+    });
+  }
+  for (const r of src.requests) {
+    out.push({
+      key: `loan:req:${r.id}`, category: 'Loan', title: `${r.nick}想借「${r.itemName}」`, body: [r.dueDate ? `預計 ${md(r.dueDate)} 歸還` : '沒填歸還日', r.message].filter(Boolean).join('・'),
+      action: 'openCircle', actionLabel: '查看申請', date: today, owners: [], ref: { circleId: r.circle, loanId: r.id, itemId: r.itemId }, url: url(r.circle),
+    });
+  }
+  return out;
+}
+
+/** 物品頁的借出狀態文字：「借給 王家・12/05 到期」「借給 王家・已逾期 2 天」 */
+export function lentLabel(nick: string | null | undefined, dueDate: string | null | undefined, today: string): { text: string; overdue: boolean } {
+  const who = `借給 ${nick || '親友'}`;
+  if (!dueDate) return { text: `${who}・沒有約定歸還日`, overdue: false };
+  const d = dayDiff(today, dueDate);
+  return { text: d < 0 ? `${who}・已逾期 ${-d} 天（${md(dueDate)} 到期）` : `${who}・${md(dueDate)} 到期`, overdue: d < 0 };
 }

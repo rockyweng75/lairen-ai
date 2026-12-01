@@ -16,7 +16,14 @@ function parseFrontMatter(src, file) {
   for (const k of ['title', 'version', 'effective']) if (!meta[k]) throw new Error(`${file}：front matter 缺少 ${k}`);
   if (!/^\d+\.\d+\.\d+$/.test(meta.version)) throw new Error(`${file}：version 要是 x.y.z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.effective)) throw new Error(`${file}：effective 要是 YYYY-MM-DD`);
-  return { title: meta.title, version: meta.version, effective: meta.effective, body: m[2].trim() + '\n' };
+  // #112：選填 reconsent（同意版本低於它要重新同意；用在新增資料分享對象的次版本）
+  if (meta.reconsent !== undefined) {
+    if (!/^\d+\.\d+\.\d+$/.test(meta.reconsent)) throw new Error(`${file}：reconsent 要是 x.y.z`);
+    const n = (v) => v.split('.').map(Number);
+    const [a, b] = [n(meta.reconsent), n(meta.version)];
+    if (a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])))) throw new Error(`${file}：reconsent 不能比 version 新`);
+  }
+  return { title: meta.title, version: meta.version, effective: meta.effective, ...(meta.reconsent ? { reconsent: meta.reconsent } : {}), body: m[2].trim() + '\n' };
 }
 
 /**

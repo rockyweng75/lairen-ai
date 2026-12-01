@@ -43,7 +43,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
           ) : null}
           <View style={{ gap: t.space[2], marginTop: t.space[2] }}>
             {blocked ? (
-              <Button label="知道了" variant="secondary" size="md" block onPress={onCancel} />
+              <Button label="知道了" variant="secondary" size="md" block onPress={onCancel} testID="dialog-ok" />
             ) : (
               <>
                 {alternative ? <Button label={alternative.label} variant="outline" size="md" block onPress={alternative.onPress} testID="dialog-alternative" /> : null}

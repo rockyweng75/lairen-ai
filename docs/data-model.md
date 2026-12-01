@@ -257,6 +257,9 @@
 - 線上模型（自備 API 金鑰，`@home/shared` ai/online）：Google Gemini、Anthropic Claude、OpenAI、OpenAI 相容（OpenRouter、DeepSeek、Groq、Ollama、LM Studio 等自訂網址）；預設關閉，按「測試並開啟」連線成功才開啟
   - 設定與金鑰只存在這台裝置（`ai.online`），不寫進變更紀錄、不放進邀請、不同步給家人
   - 送出的內容：使用者這句話＋家裡的物品名稱（最多 200 個）＋車名（#108，最多 20 個）；照片縮到寬 768px、JPEG 0.6 後送出（只有手機上辨識不出來時）；不送數量、金額或帳目
+  - **一律不送（#112）**：親友圈資料（其他家庭的物品名稱、暱稱、備註、留言、借用狀態——本來就只在圈快取，不在自家資料）、家人分享的金鑰與自己的其他金鑰（`keyshare.in`、`ai.online`、`life.keys`、圈金鑰、唯讀權杖、邀請／回覆碼）、目前位置（`life.gps` 座標與鄉鎮區）
+    - 送出前最後一道過濾（`@home/shared` `scrubOnlineRequest`、App `data/onlineScope.ts` `guardOnlineCall`，助手、分析、收據、照片共用同一個線上模型呼叫）：金鑰與座標不管出現在使用者的話或 App 附加的內容都遮成 `[已移除:…]`；親友圈資料與目前鄉鎮區從 App 附加的內容移除（自家物品同名時保留）；使用者自己打的其他字照送
+    - 家人分享的線上模型金鑰只用在該服務的驗證標頭（#57 主機白名單照舊），不放進送出內容
   - 分析類問題（needs_cloud）：先顯示要送出的彙總（共用帳近 3 個月分類支出＋本月預算，不含個別帳目、備註、個人帳），使用者按「送出並分析」才送；沒有線上模型時引導到報表／預算頁
   - 失敗（逾時 25 秒、金鑰無效、額度、輸出不合 schema）退回內建規則並說明原因
 - 設定：自動（預設）／只用內建規則（完全不送出資料，也不能辨識照片）
@@ -434,7 +437,15 @@
 - 加入（雙向交換）：邀請碼 `homeinv1:` 類型 `circle`（15 分鐘、一次性 nonce）→ 加入者的回覆碼（圈金鑰加密）→ 邀請者收下，之後經自己的發布內容轉發給其他家庭
 - 退出：發布「已退出」後刪除發布內容並撤銷唯讀權杖；建圈家庭讀到後換圈金鑰。移出：任一成員可移出（換圈金鑰、自家唯讀權杖寬限 7 天）
 - 封鎖：只在這台隱藏該家庭（仍在圈內）
-- 後續：可送（贈送後物主端丟棄記錄原因「贈送」、對方一鍵新增需確認）、徵求、合購（連動家計簿各自確認後記帳）、照片、到期提醒、同家其他裝置共用圈（沿用 #93 逐裝置封裝轉交圈金鑰）
+- 模組歸屬（#112）：親友圈畫面 `/circles` 屬於**倉管**模組——倉管上鎖時要驗證、倉管停用時不能進；借用通知類別 Loan 也歸倉管（上鎖時通知中心與推播遮蔽）
+- 敏感畫面（#112）：邀請碼（含圈金鑰）與回覆碼（含唯讀權杖）顯示時開 FLAG_SECURE，App 鎖「只在敏感畫面」時先解鎖（`useSensitiveScreen`／`SensitiveGate`）
+- 借用提醒（#112，`@home/shared` `loanCandidates`、App `circles.ts` `loanSources`）：通知類別 **Loan「親友借用」**（預設全家、推播、提前 1 天，可在通知設定改）
+  - 借出（物主端 circleLoan「借出中」）：「李家借的「電鑽」明天到期／已逾期 2 天」
+  - 借入（這台的申請＋物主回覆「借出中」，歸還日以物主回覆為準）：「向陳家借的「帳篷」今天要還」
+  - 借用申請（別家發布、物主還沒回覆）：「張家想借「梯子」」，一收到就列在待處理
+  - 沒有歸還日不提醒；key 帶歸還日（改日期是新的一則）；歸還或回覆後消失；點開到該親友圈
+  - 倉管首頁（今天頁）「親友借用」區塊列出同樣內容；物品／設備頁上方顯示「借給 王家・12/5 到期」（逾期改警示色，`lentLabel`）
+- 後續：可送（贈送後物主端丟棄記錄原因「贈送」、對方一鍵新增需確認）、徵求、合購（連動家計簿各自確認後記帳）、照片、同家其他裝置共用圈（沿用 #93 逐裝置封裝轉交圈金鑰）
 
 ## 衍生規則
 - 庫存量 = Σ StockTransaction.QuantityBase（依 Item / Batch / Location 彙總）
@@ -472,7 +483,7 @@
 - **條碼與發票品名**（物品詳情）：綁定的條碼與記住的發票品名，左滑解除（可復原）
 
 ## 通知中心（全家共用）
-**NotificationRule**（家庭層級，管理者設定）：Category（Stock / Expiry / Maintenance / Todo / Budget / Vehicle）、Audience（All / Owner 負責人 / Admin）、LeadDays?
+**NotificationRule**（家庭層級，管理者設定）：Category（Stock / Expiry / Maintenance / Todo / Budget / Vehicle / Loan〔親友借用，#112，歸倉管〕）、Audience（All / Owner 負責人 / Admin）、LeadDays?
 **NotificationPreference**（個人）：Category、Delivery（Push / Digest / Off）、QuietFrom、QuietTo、DigestTime、EveningTime?（前一天晚上提醒，預設 20:00）
 **Notification**：UserId、Category、ModuleKey、Title、Body、SourceRef（物品／待辦／車輛…）、Action（主要動作代碼）、State（Open / Done / Snoozed / Dismissed）、ReadAt?、SnoozeUntil?
 - 完成或略過時記下 Title、Body、Category、HandledAt（通知條件消失後仍可在「已處理」看到，保留 30 天）；略過的可「移回待處理」
@@ -581,6 +592,10 @@
 - 家人分享的金鑰（#93）：`keyshare.in`（加密區；網頁版比照自備金鑰預設只存本次工作階段）、`keyshare`（要分享的服務、指紋的鹽）
 - 診斷日誌 `diag.log` 與代號對照表 `diag.aliases`（#86）放加密區：不是機密，但不論安全等級一律加密
 - 親友圈（#95）：`circles`（圈金鑰、唯讀權杖）放加密區；`circle.cache`（其他家庭的發布內容）放一般快取
+- 加密備份（#112，內容版本 2，格式前綴仍為 `homeinvbak1:`）：匯出畫面讓擁有者勾選「自備金鑰（`ai.online`、`life.keys`）」與「親友圈（`circles`，只限這個家庭、去掉讀取錯誤）」，預設都勾；內容記 `included` 與 `extras`。App 內 PIN（`lock.pin`）、App 鎖與模組上鎖設定、`keyshare`／`keyshare.in` 一律不放
+  - 還原：v2 勾選的項目寫回加密區（這台已有的自備金鑰不覆蓋、親友圈依 id 合併）；v1（舊版 App）照常還原；比這版新的內容版本提示「請先更新 App」
+  - 還原後顯示一次「需要重新設定」：沒放入的自備金鑰／親友圈、App 鎖與模組上鎖與 PIN、分享給家人的金鑰（`restoreGaps`，存 `backup.restoreNotice`，按「知道了」清除）
+  - 備份碼超過 2,000 字（QR 放不下）時不顯示 QR Code，改用分享或複製文字
 
 ## 回報問題與診斷日誌（#86）
 
@@ -600,6 +615,7 @@
 - **程式授權**：根目錄 `LICENSE`（PolyForm Noncommercial License 1.0.0 英文全文，不改字）、`LICENSE.zh-TW.md`（中文說明，以英文版為準）、`NOTICE`（Required Notice）；各 workspace `package.json` 的 `license` 為 `PolyForm-Noncommercial-1.0.0`，`private: true`
 - **同意（`@home/shared` legal.ts）**：同意紀錄 `{ terms, privacy, at }` 只存在這台裝置（persist `legal.consent`，依安全等級加密），**不寫變更紀錄、不同步、不放進邀請或備份碼；離開家庭也保留**（同意的是這台裝置的使用者）
   - 沒有紀錄、格式壞掉、或任一份文件的**主版本**比同意時新 → 需要（重新）同意；次版本、修訂號更新不提示（`docsNeedingConsent`）
+  - 例外（#112）：次版本新增了資料分享對象或使用者之間的約定時，front matter 加 `reconsent: x.y.z`，同意的版本比它舊就要重新同意（1.2.0：親友圈、家人共用金鑰、模組上鎖與 App 內 PIN；兩份都 `reconsent: 1.2.0`）
   - 沒勾「我已閱讀並同意」不能產生紀錄（`acceptConsent`）
 - **導向**（`app/src/app/_layout.tsx` Gate，`consentRedirect`）：需要同意時，除了 `consent`（使用聲明）、`legal`（文件全文）、`feedback`（回報問題）之外一律導到 `/consent`；首次設定（建立、加入家庭）都在使用聲明之後。主版本更新時已有家庭的使用者也會停在 `/consent`（標題「服務條款已更新」等），同意後回到原本的模組
 - 不同意：停在使用聲明並說明（尚未建立資料可直接關閉或解除安裝；更新時資料仍保留）

@@ -12,9 +12,29 @@ import type { SyncConfig } from './invite';
  *   信封 { v:1, kdf:{ name:'scrypt', N, r, p, salt }, nonce, ct }
  *   金鑰＝scrypt(NFKC(通關密語), salt, N, r, p, 32 bytes)；AES-256-GCM，AAD＝`homeinvbak1|scrypt|N|r|p|salt`
  * 不含裝置私鑰（新手機產生自己的）。
+ *
+ * 內容版本（#112）：v2 加上擁有者勾選的 extras（自備金鑰 `ai.online`、`life.keys`；親友圈 `circles`）。
+ * App 內 PIN、App 鎖與模組上鎖設定一律不放（換手機重設即可）。v1 照常還原（extras 視為沒有）。
  */
+export const BACKUP_VERSION = 2;
+
+/** 擁有者可勾選放入備份的項目 */
+export type BackupPart = 'byok' | 'circles';
+export const BACKUP_PART_LABEL: Record<BackupPart, string> = { byok: '自備金鑰（線上模型、生活資訊）', circles: '親友圈（圈金鑰與各家的讀取方式）' };
+export const BACKUP_PARTS: readonly BackupPart[] = ['byok', 'circles'];
+
+/** 加密區原樣保存的內容（App 端的型別，shared 不解讀） */
+export interface HouseholdBackupExtras {
+  /** 線上模型設定與金鑰（ai.online） */
+  online?: unknown;
+  /** 生活資訊金鑰（life.keys） */
+  lifeKeys?: unknown;
+  /** 這個家庭的親友圈（circles 中 householdId 相同者） */
+  circles?: unknown[];
+}
+
 export interface HouseholdBackup {
-  v: 1;
+  v: 1 | 2;
   householdId: string;
   name: string;
   /** 匯入後沿用的成員 */
@@ -29,6 +49,21 @@ export interface HouseholdBackup {
   /** 原本裝置自己的個人帳金鑰（收到轉交前記的個人帳） */
   ownPersonalKey?: string;
   createdAt: string;
+  /** v2：擁有者勾選要放入的項目（沒勾的還原後提示重新設定） */
+  included?: BackupPart[];
+  /** v2：勾選項目的內容 */
+  extras?: HouseholdBackupExtras;
+}
+
+/** 還原後需要重新設定的項目（畫面提示用） */
+export function restoreGaps(b: Pick<HouseholdBackup, 'v' | 'included' | 'extras'>): string[] {
+  const inc = new Set(b.v >= 2 ? b.included ?? [] : []);
+  const gaps: string[] = [];
+  if (!inc.has('byok')) gaps.push('自備金鑰（線上模型、生活資訊）');
+  if (!inc.has('circles')) gaps.push('親友圈（請重新請親友邀請）');
+  gaps.push('App 鎖、模組上鎖與 App 內 PIN（如果有使用）');
+  gaps.push('分享給家人的金鑰（如果有分享，請在新手機重新開啟）');
+  return gaps;
 }
 
 export interface ScryptParams {
@@ -111,6 +146,20 @@ export async function decryptBackup(text: string, passphrase: string): Promise<H
   } finally {
     key.fill(0);
   }
-  if (b?.v !== 1 || !b.householdId || !b.memberId || !b.key || !Number.isInteger(b.epoch)) throw new Error('備份碼內容不完整');
-  return { ...b, keys: { ...(b.keys ?? {}), [b.epoch]: b.key } };
+  if (typeof b?.v === 'number' && b.v > BACKUP_VERSION) throw new Error('這個備份碼是較新版本的 App 產生的，請先更新 App');
+  if ((b?.v !== 1 && b?.v !== 2) || !b.householdId || !b.memberId || !b.key || !Number.isInteger(b.epoch)) throw new Error('備份碼內容不完整');
+  const keys = { ...(b.keys ?? {}), [b.epoch]: b.key };
+  // v1 沒有 extras；v2 只留認得的勾選項目
+  if (b.v === 1) {
+    const { included: _i, extras: _e, ...v1 } = b;
+    return { ...v1, keys };
+  }
+  const included = (Array.isArray(b.included) ? b.included : []).filter((x): x is BackupPart => (BACKUP_PARTS as readonly string[]).includes(x));
+  const ex = b.extras && typeof b.extras === 'object' ? b.extras : {};
+  const extras: HouseholdBackupExtras = {
+    ...(included.includes('byok') && ex.online !== undefined ? { online: ex.online } : {}),
+    ...(included.includes('byok') && ex.lifeKeys !== undefined ? { lifeKeys: ex.lifeKeys } : {}),
+    ...(included.includes('circles') && Array.isArray(ex.circles) ? { circles: ex.circles } : {}),
+  };
+  return { ...b, keys, included, extras };
 }
