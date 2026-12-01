@@ -1,4 +1,4 @@
-import { passphraseProblem, pinCheckText, pinProblem } from '@home/shared';
+import { BACKUP_PART_LABEL, BACKUP_PARTS, passphraseProblem, pinCheckText, pinProblem, type BackupPart } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { BackHeader, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, SegmentedControl, Section, useToast } from '../components';
@@ -12,6 +12,7 @@ import { clearErrorLog, errorLog, subscribeErrorLog, type ErrorEntry } from '../
 import { SensitiveGate, useAppLock, useSensitiveScreen } from '../features/AppLock';
 import { readModuleLock } from '../data/secrets';
 import { useSession } from '../data/session';
+import { BACKUP_QR_MAX } from '../data/householdBackup';
 import { useTheme } from '../theme';
 
 const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
@@ -34,6 +35,8 @@ export default function SecuritySettings() {
   const [passError, setPassError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<string | null>(null);
+  // issue 112：擁有者決定要不要把自備金鑰、親友圈放進備份（預設都放；PIN 一律不放）
+  const [parts, setParts] = useState<BackupPart[]>([...BACKUP_PARTS]);
   const sync = secret?.sync?.kind ?? null;
   const lock = useAppLock();
   const [lockOk, setLockOk] = useState<{ ok: boolean; reason?: string } | null>(null);
@@ -177,6 +180,7 @@ export default function SecuritySettings() {
     setPass2('');
     setPassError(null);
     setCode(null);
+    setParts([...BACKUP_PARTS]);
   };
   const makeBackup = async () => {
     const problem = passphraseProblem(pass, pass2);
@@ -184,7 +188,7 @@ export default function SecuritySettings() {
     setPassError(null);
     setBusy(true);
     try {
-      setCode(await exportBackup(pass));
+      setCode(await exportBackup(pass, parts));
       setPass('');
       setPass2('');
     } catch (e) {
@@ -361,7 +365,7 @@ export default function SecuritySettings() {
         {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} /> : code ? (
           <>
             <Text style={[t.type.control, { color: t.c.ink2 }]}>新手機在「加入家庭」掃描或貼上這個備份碼，再輸入通關密語。</Text>
-            <QrCode value={code} testID="backup-qr" />
+            {code.length <= BACKUP_QR_MAX ? <QrCode value={code} testID="backup-qr" /> : <Notice tone="info" text="備份內容較多，無法顯示成 QR Code。請用「分享備份碼」存到安全的地方，新手機再貼上文字。" testID="backup-no-qr" />}
             <Text selectable numberOfLines={3} style={[t.type.caption, { color: t.c.muted }]} testID="backup-text">{code}</Text>
             <Button label="分享備份碼" variant="outline" size="md" onPress={() => void Share.share({ message: code }).catch(() => 0)} testID="backup-share" />
             <Notice tone="info" text="備份碼加上通關密語就能取得家庭金鑰與同步權杖。請和通關密語分開保存；忘記通關密語就無法還原。" />
@@ -369,6 +373,14 @@ export default function SecuritySettings() {
         ) : (
           <>
             <Text style={[t.type.control, { color: t.c.ink2 }]}>備份碼包含家庭金鑰、同步設定與你的個人帳金鑰，不含這台裝置的私鑰。</Text>
+            <Text style={[t.type.label, { color: t.c.ink2 }]}>一併放入</Text>
+            {BACKUP_PARTS.map((k) => (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size.touch }}>
+                <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{BACKUP_PART_LABEL[k]}</Text>
+                <Switch value={parts.includes(k)} onValueChange={(on) => setParts((x) => (on ? [...new Set([...x, k])] : x.filter((y) => y !== k)))} accessibilityLabel={BACKUP_PART_LABEL[k]} testID={`backup-part-${k}`} />
+              </View>
+            ))}
+            <Text style={[t.type.caption, { color: t.c.muted }]}>沒放入的項目換手機後要重新設定：自備金鑰要重新輸入、親友圈要請親友重新邀請。App 內 PIN、App 鎖與模組上鎖不會放進備份，換手機後重新設定即可；分享給家人的金鑰也要在新手機重新開啟分享。</Text>
             <FormField label="通關密語" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" hint="至少 10 個字，建議用一句只有你知道的話" testID="backup-pass" />
             <FormField label="再輸入一次" value={pass2} onChangeText={setPass2} secureTextEntry autoCapitalize="none" error={passError ?? undefined} testID="backup-pass2" />
             <Text style={[t.type.caption, { color: t.c.muted }]}>產生時需要幾秒鐘（加密用的運算故意比較慢，讓別人難以猜出通關密語）。</Text>

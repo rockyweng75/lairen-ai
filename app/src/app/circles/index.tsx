@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { BackHeader, Badge, BottomSheet, Button, Card, EmptyState, FormField, Notice, QrCode, Screen, Section, useToast } from '../../components';
 import { canPublish, createCircle, joinCircle, loadCircles, saveCircles, removeCircleLocal } from '../../data/circles';
 import { useSession } from '../../data/session';
+import { SensitiveGate, useSensitiveScreen } from '../../features/AppLock';
 import { useCircles } from '../../features/circles/useCircles';
 import { useTheme } from '../../theme';
 
@@ -25,6 +26,8 @@ export default function Circles() {
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<{ code: string; name: string } | null>(null);
   const publishable = canPublish(env?.sync ?? null);
+  // issue 112：回覆碼含親友圈金鑰加密的唯讀權杖 → 敏感畫面（FLAG_SECURE；App 鎖「只在敏感畫面」時先解鎖）
+  const sensitive = useSensitiveScreen(!!reply);
 
   const close = () => { setSheet(null); setError(null); setCode(''); setName(''); };
   const create = async () => {
@@ -108,8 +111,10 @@ export default function Circles() {
       <BottomSheet visible={!!reply} onClose={() => setReply(null)} title={`已加入「${reply?.name ?? ''}」`} testID="circle-reply-sheet"
         footer={<Button label="完成" block onPress={() => setReply(null)} testID="circle-reply-done" />}>
         <Text style={[t.type.body, { color: t.c.ink2 }]}>請邀請你的人在親友圈頁按「收下回覆碼」掃描這個 QR Code（或複製文字傳給對方），對方才讀得到你家分享的物品。</Text>
-        {reply ? <QrCode value={reply.code} testID="circle-reply-qr" /> : null}
-        <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="circle-reply-text">{reply?.code}</Text>
+        {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以顯示回覆碼" /> : (<>
+          {reply ? <QrCode value={reply.code} testID="circle-reply-qr" /> : null}
+          <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="circle-reply-text">{reply?.code}</Text>
+        </>)}
       </BottomSheet>
     </Screen>
   );

@@ -11,7 +11,7 @@ jest.mock('../src/data/persist', () => ({
 }));
 
 // eslint-disable-next-line import/first
-import { CONSENT_FREE_AREAS, CURRENT_CONSENT, consentRedirect, consentView, dataSourceLicenses, LICENSE_PACKAGES, licenseTextOf, loadConsent, resetConsentState, saveConsent, searchLicenses } from '../src/data/legal';
+import { CONSENT_FREE_AREAS, CURRENT_CONSENT, consentRedirect, consentView, dataSourceLicenses, legalDoc, LICENSE_PACKAGES, licenseTextOf, loadConsent, resetConsentState, saveConsent, searchLicenses } from '../src/data/legal';
 // eslint-disable-next-line import/first
 import { parseMarkdown } from '../src/features/LegalMarkdown';
 
@@ -43,7 +43,7 @@ describe('使用聲明（#90）', () => {
     expect(consentView().updated).toBe(false);
     const r = acceptConsent(true, CURRENT_CONSENT, new Date('2026-11-26T08:00:00Z'))!;
     await saveConsent(r);
-    expect(mockStore.get(LEGAL_CONSENT_KEY)).toEqual({ ...CURRENT_CONSENT, at: '2026-11-26T08:00:00.000Z' });
+    expect(mockStore.get(LEGAL_CONSENT_KEY)).toEqual({ terms: CURRENT_CONSENT.terms, privacy: CURRENT_CONSENT.privacy, at: '2026-11-26T08:00:00.000Z' });
     resetConsentState();
     await loadConsent();
     expect(consentView().needed).toBe(false);
@@ -56,6 +56,19 @@ describe('使用聲明（#90）', () => {
     expect(consentView(s, { terms: '1.3.2', privacy: '1.0.1' }).needed).toBe(false);
     const v = consentView(s, { terms: '2.0.0', privacy: '1.0.0' });
     expect(v).toMatchObject({ needed: true, updated: true, docs: ['terms'] });
+  });
+
+  it('issue 112：1.2.0 新增資料分享對象（親友圈、家人共用金鑰）→ 同意過 1.1.0 的使用者要重新同意兩份', async () => {
+    expect(CURRENT_CONSENT).toMatchObject({ terms: '1.2.0', privacy: '1.2.0', reconsent: { terms: '1.2.0', privacy: '1.2.0' } });
+    const s = { loaded: true as const, record: { terms: '1.1.0', privacy: '1.1.0', at: '2026-11-26T00:00:00.000Z' } };
+    expect(consentView(s)).toMatchObject({ needed: true, updated: true, docs: ['terms', 'privacy'] });
+    expect(consentView({ loaded: true, record: { terms: '1.2.0', privacy: '1.2.0', at: '2026-11-28T00:00:00.000Z' } }).needed).toBe(false);
+    for (const d of ['terms', 'privacy'] as const) {
+      expect(legalDoc(d).body).toContain('親友圈');
+    }
+    expect(legalDoc('terms').body).toMatch(/開發者不是當事人/);
+    expect(legalDoc('privacy').body).toMatch(/App 內 PIN/);
+    expect(legalDoc('privacy').body).toMatch(/家人共用金鑰/);
   });
 
   it('讀不到同意紀錄（壞掉）當作沒同意', async () => {

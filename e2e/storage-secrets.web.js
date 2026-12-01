@@ -186,6 +186,15 @@ async function onlineKey(page) {
   await C.getByTestId('join-backup-pass').fill(PASS);
   await C.getByTestId('join-restore').click();
   await C.getByTestId('tab-home').waitFor({ timeout: 30000 });
+  // #112：還原後顯示一次「需要重新設定」（備份預設含自備金鑰與親友圈，只剩 PIN／App 鎖與分享）
+  await C.getByText('已從備份還原').waitFor({ timeout: 15000 });
+  const notice = await C.getByText(/需要重新設定/).textContent();
+  check(/已一併還原：線上模型金鑰/.test(notice) && /App 鎖、模組上鎖與 App 內 PIN/.test(notice) && !/・自備金鑰/.test(notice), '還原後提示：已還原線上模型金鑰、需重新設定 PIN 等');
+  await C.getByTestId('dialog-ok').click();
+  check((await onlineKey(C)) === BYOK, '還原的裝置一併還原自備金鑰（備份 v2 預設勾選）');
+  await C.goto('http://localhost:8081/');
+  await C.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  check(!(await C.getByText('已從備份還原').count()), '提示只顯示一次');
   await C.goto('http://localhost:8081/ledger');
   await C.getByTestId('ledger-scope-personal').click();
   await C.getByTestId('entry-咖啡').waitFor({ timeout: 15000 });

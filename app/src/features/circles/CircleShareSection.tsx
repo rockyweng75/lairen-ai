@@ -1,12 +1,12 @@
-import { CIRCLE_MODE_LABEL, type ListingRow, type LoanRow } from '@home/shared';
+import { CIRCLE_MODE_LABEL, lentLabel, type ListingRow, type LoanRow } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, FormField, Notice, Section, useToast } from '../../components';
-import { formatDate } from '../../components/DateField';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { getRow, liveRows } from '../../data/sync';
+import { useToday } from '../../data/today';
 import { useTheme } from '../../theme';
 import { useCircles } from './useCircles';
 
@@ -20,6 +20,7 @@ export function CircleShareSection({ itemId, itemName }: { itemId: string; itemN
   const toast = useToast();
   const { sync, mutate } = useSession();
   const { circles } = useCircles();
+  const today = useToday();
   const listing = getRow<ListingRow>(sync, 'circleListing', itemId);
   const lent = liveRows<LoanRow>(sync, 'circleLoan').find((l) => l.itemId === itemId && l.status === 'lent');
   const [open, setOpen] = useState(false);
@@ -50,7 +51,7 @@ export function CircleShareSection({ itemId, itemName }: { itemId: string; itemN
 
   return (
     <Section title="親友圈" testID="item-circle">
-      {lent ? <Text style={[t.type.bodyStrong, { color: t.c.warning }]} testID="item-lent-to">借給 {lent.borrowerNick ?? '親友'}{lent.dueDate ? `・預計 ${formatDate(lent.dueDate)} 歸還` : ''}</Text> : null}
+      {lent ? <Text style={[t.type.bodyStrong, { color: lentLabel(lent.borrowerNick, lent.dueDate, today).overdue ? t.c.danger : t.c.warning }]} testID="item-lent-to">{lentLabel(lent.borrowerNick, lent.dueDate, today).text}</Text> : null}
       {listing ? <Text style={[t.type.control, { color: t.c.ink2 }]} testID="item-circle-status">{CIRCLE_MODE_LABEL[listing.mode]}・分享到 {names(listing.circles) || '親友圈'}{listing.note ? `・${listing.note}` : ''}</Text>
         : <Text style={[t.type.caption, { color: t.c.muted }]}>分享後，親友圈的家庭只看得到名稱、狀態與備註，不會看到位置與價格。</Text>}
       {error && !open ? <Notice text={error} testID="item-circle-error" /> : null}

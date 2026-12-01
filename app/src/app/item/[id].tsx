@@ -14,6 +14,7 @@ import { liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 import { CircleShareSection } from '../../features/circles/CircleShareSection';
+import { LentBanner } from '../../features/circles/LentBanner';
 import { ItemIcon } from '../../components/ItemIcon';
 import { Icon } from '../../components/Icon';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
@@ -91,6 +92,7 @@ export default function ItemDetail() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: 40 }}>
         <BackHeader title={item.name} actions={[{ icon: 'edit', label: '編輯', onPress: () => setEdit(true) }]} />
+        <LentBanner itemId={item.id} />
 
         <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>

@@ -1,4 +1,4 @@
-import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei } from '@home/shared';
+import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei, type OnlineConfig } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import { makePhotoCache } from '../data/photoCache';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { isModuleOn } from '../data/modules';
 import { parseOdometerCommand, vehicles } from '../data/vehicle';
+import { collectOnlineForbidden, guardOnlineCall } from '../data/onlineScope';
 import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
 import { onKeyShareChange } from '../data/keyShare';
 import { pickPhoto } from '../data/pickPhoto';
@@ -90,7 +91,8 @@ export default function Assistant() {
   useEffect(() => { msgsRef.current = msgs; }, [msgs]);
   const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
   const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: (c, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r) } : null;
+  // issue 112（§8）：送出前一律過濾親友圈資料、家人分享的金鑰與其他金鑰、目前位置
+  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: guardOnlineCall((c: OnlineConfig, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r), () => collectOnlineForbidden(sync, household?.id ?? null)) } : null;
   const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [msgs.length]);
 
