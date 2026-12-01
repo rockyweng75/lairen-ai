@@ -16,10 +16,12 @@
 - 待審 PR：#120（#102 生活資訊圖示）、#122（#106 家庭通訊錄）
 - Dependabot：#66～#76、#119；@noble 1→2 為大版本，需驗證加密相容（舊資料可解密）後才合併
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
+- 節省 token：docs/INDEX.md 章節索引，只讀相關章節；docs/progress.md 舊紀錄已封存
 
 ## 待排程 issue
 #111 AppFunctions（Gemini）・#109 主動提醒・#105 NAS 中繼・#104 家庭訊息・#100 資料來源標示・#95 親友圈後續（贈送、徵求、合購）・#81 固定支出與繳費・#80 家庭計劃用餐與出席・#65 日常小工具・#64 生活資訊擴充・#63 首頁與分頁統一・#59 安全等級・#55 贊助與許願板
 （開工前先確認 issue 是否已部分完成，看 docs/progress.md 與相關 PR）
+- 已決定不做：#103 防詐（實用性不大）
 
 ## 擁有者待辦
 - repo 公開（之後用 GitHub Pages 發布 docs/legal/ 的隱私權政策網址）
@@ -27,7 +29,13 @@
 - Google Drive 同步：用開發者帳號建立 Android OAuth 用戶端（tw.lairen.app＋簽署 SHA-1）
 - Apps Script 回報問題：部署後把網址填入 app.json `extra.feedbackUrl`
 - 新套件名稱：`npx expo prebuild --clean` 重建 APK；安裝前先加密備份
-- 實機測試清單：見各 PR 的「需要實機測試」與 docs/progress.md 最後幾節
+
+## 實機測試（重點）
+- 新版：桌面名稱「來人啊」與「Hey Google，打開來人啊」、底部「來人」按鈕與按住語音、招呼語、長按圖示捷徑、`adb shell am start -d "lairen://..."`
+- 法律文件 1.2.0 重新同意、備份還原後自備金鑰與親友圈
+- 模組上鎖（生物辨識、PIN）、GPS 定位權限（只出現概略位置）、兩台手機分享金鑰、親友圈（中繼與 Google Drive）
+- 既有待測：分享進 App、推播、桌面小工具、機密加密區升級、App 鎖、相簿選取、月曆、深色模式、生活資訊連線與耗電、Google 雲端硬碟同步
+- 其他細項見各 PR 的「需要實機測試」與 docs/progress.md 最後幾節
 
 ## 本機才做得到的事（雲端做不到）
 - Android 建置與模擬器、Gemini Nano（app/modules/expo-local-ai）、指紋與 PIN、FLAG_SECURE、定位權限、捷徑與 `adb shell am start -d "lairen://..."`
