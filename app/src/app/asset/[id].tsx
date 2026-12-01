@@ -3,6 +3,7 @@ import {
   type AssetEventType, type DocumentType, type SourceRef,
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLairen } from '../../features/Lairen';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,6 +27,8 @@ const EVENT_CHOICES: AssetEventType[] = ['Maintenance', 'Repair', 'ConsumableRep
 
 /** 設備詳情：高頻「完成保養並記錄」置頂；憑證缺漏提示；照片存在本機 */
 export default function AssetDetail() {
+  // ＃107：設備頁的「問來人」開面板
+  const lairen = useLairen();
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
@@ -144,6 +147,7 @@ export default function AssetDetail() {
         <BackHeader
           title={item.name}
           actions={[
+            { icon: 'assistant', label: '問來人', onPress: () => lairen.open() },
             { icon: 'edit', label: '編輯', onPress: () => { setWarranty(asset.warrantyUntil ?? ''); setSerial(asset.serialNumber ?? ''); setInfoSheet(true); } },
             { icon: 'delete', label: '刪除', danger: true, onPress: () => setConfirmDelete(true) },
           ]}

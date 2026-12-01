@@ -280,6 +280,12 @@
 - 快速指令（`QUICK_COMMANDS`、`quickCommandsFor`）與 #107 統一入口共用：依目前畫面排序，上鎖或停用模組的不列
 - 線上模型送出範圍（#108 補充）：仍只送這句話＋物品名稱（倉管上鎖不送）＋車名（車輛上鎖不送、最多 20 個）；不送帳目、金額、行程、聯絡人、親友圈內容、個人帳；生活資訊問題規則看得懂就不送出
 
+**「來人」統一入口（#107）**：所有入口開同一個半頁面板（`features/Lairen.tsx`），對話與 /assistant 全頁共用（`features/useAssistantChat.ts`）
+- 萬用輸入列：快速指令、搜尋結果、問來人、最近；分流與搜尋為純函式（`app/src/data/lairen.ts` `routeInput`、`searchAll`、`contextFromPath`、`visibleRecent`）
+- 搜尋只在裝置上的資料：物品（名稱、標籤）、設備、共用帳目（說明、分類）、行程標題、車輛（名稱、車牌）；上鎖或停用模組不出現；個人帳不解密、不搜尋
+- 最近與釘選指令只存在裝置（`lairen.recent`，最近 8 筆、釘選 6 筆），不同步、不寫變更紀錄；用到上鎖模組的指令不列
+- 面板是 Modal：確認後的提示列在面板內顯示（完成式＋復原）；採購確認仍開「這次採購」
+
 **照片辨識分層（決策 2026-11-17：能免費做的先做）**：助手相機按鈕「拍照／從相簿選擇」，或從其他 App 分享照片進來
 1. 讀 QR／條碼（`expo-camera` scanFromURLAsync）：電子發票左右 QR → 掃描頁的發票確認（與掃描相同）；已綁定的商品條碼 → 快速回覆
 2. 手機上文字辨識（Android，`@react-native-ml-kit/text-recognition` 中文；網頁版略過）：`expiryFromText` 抓到日期 → 「補效期」卡片（有已綁定條碼時帶入該物品）
@@ -293,7 +299,7 @@
 - 收據 → 列出品項與總額，「開啟採購單確認」帶入補登購買（日期、商店、品項、金額；比對家裡物品與採購清單），逐項確認後才寫入
 - 效期標籤 → 「補效期」卡片：寫入該物品最舊未填效期的批次（都有就寫最新批次），並開啟效期追蹤
 - 商品 → 快速回覆「還剩多少／用完了／買了」
-**分享進 App（Android）**：其他 App（Gemini、Google 智慧鏡頭、相機、相簿）分享文字或照片 → 開啟助手直接處理；文字走一般解析、照片走辨識（`expo-share-intent`，需要重新打包，Expo Go 不支援）
+**分享進 App（Android）**：其他 App（Gemini、Google 智慧鏡頭、相機、相簿）分享文字或照片 → 開啟「來人」面板直接處理（#107）；文字走一般解析、照片走辨識（`expo-share-intent`，需要重新打包，Expo Go 不支援）
 **對話**：只存在這台裝置（每位成員各自一份，最多 200 則），不寫入變更紀錄、不同步給家人
 **Message**：Role（User / Assistant）、Text、Engine（Local / Online / Rules / Device＝手機上辨識）、Provider?、Card?（待確認卡片）、Photo?（本機照片路徑）、Consent?（待同意的彙總）、Receipt?（收據辨識結果）
 - 各異動表以 `SourceMessageId` 追溯資料由哪段對話產生

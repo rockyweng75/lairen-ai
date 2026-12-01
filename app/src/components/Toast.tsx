@@ -56,7 +56,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function ToastView({ message, onUndo, action, aboveNav, onDone, onRestored }: ToastOptions & { onDone: () => void; onRestored: () => void }) {
+export function ToastView({ message, onUndo, action, aboveNav, onDone, onRestored }: ToastOptions & { onDone: () => void; onRestored: () => void }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
   return (

@@ -111,9 +111,12 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
   await A.getByTestId('receipt-read').waitFor();
   check(await A.getByTestId('receipt-library').isVisible(), '採購補登有「從相簿選擇」收據');
   await choose('receipt-library');
-  await A.waitForURL(/\/assistant/);
-  await A.getByText(/沒有讀到條碼或文字/).first().waitFor();
-  check(true, '收據照片交給助手辨識（網頁版沒有文字辨識與線上模型 → 提示開啟線上模型）');
+  // ＃107：交給「來人」面板（不跳頁）
+  await A.getByTestId('lairen-panel').waitFor();
+  await A.getByTestId('lairen-panel').getByText(/沒有讀到條碼或文字/).first().waitFor();
+  check(true, '收據照片交給來人面板辨識（網頁版沒有文字辨識與線上模型 → 提示開啟線上模型）');
+  await A.keyboard.press('Escape');
+  await A.getByTestId('lairen-panel').waitFor({ state: 'detached' }).catch(() => 0);
 
   // ── 掃發票：從相簿讀電子發票 QR → 發票確認 ──
   await A.goto('http://localhost:8081/scan');
@@ -134,9 +137,9 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
   await A.getByTestId('scan-notice').waitFor();
   check((await A.getByTestId('scan-notice').textContent()).includes('讀不到電子發票'), '讀不到 QR 時提示改用收據辨識');
   await A.getByTestId('scan-library-receipt').click();
-  await A.waitForURL(/\/assistant/);
-  await A.waitForFunction(() => document.body.innerText.split('沒有讀到條碼或文字').length > 2);
-  check(true, '「改用收據辨識」交給助手');
+  await A.getByTestId('lairen-panel').waitFor();
+  await A.getByTestId('lairen-panel').getByText(/沒有讀到條碼或文字/).first().waitFor();
+  check(true, '「改用收據辨識」交給來人面板');
 
   console.log('page errors:', errs.length ? errs : 'none');
   await b.close();

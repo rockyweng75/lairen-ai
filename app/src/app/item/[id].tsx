@@ -1,4 +1,5 @@
 import { formatQuantity, groupByMonth, locationPath, todayTaipei, toBase, usageText } from '@home/shared';
+import { useLairen } from '../../features/Lairen';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -28,6 +29,8 @@ const UNDO_MS = 10 * 60 * 1000;
 /** 耗材詳情：高頻動作（用掉／入庫）置頂；單位切換；批次 FEFO；異動可追溯來源 */
 export default function ItemDetail() {
   const t = useTheme();
+  // ＃107：物品頁的「問來人」開面板（情境：這個物品）
+  const lairen = useLairen();
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -90,7 +93,7 @@ export default function ItemDetail() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: 40 }}>
-        <BackHeader title={item.name} actions={[{ icon: 'edit', label: '編輯', onPress: () => setEdit(true) }]} />
+        <BackHeader title={item.name} actions={[{ icon: 'assistant', label: '問來人', onPress: () => lairen.open() }, { icon: 'edit', label: '編輯', onPress: () => setEdit(true) }]} />
 
         <View style={{ backgroundColor: t.accentTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>

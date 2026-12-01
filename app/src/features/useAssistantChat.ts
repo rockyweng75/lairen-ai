@@ -1,0 +1,200 @@
+import { ONLINE_PROVIDERS, analysisSystemPrompt, todayTaipei } from '@home/shared';
+import * as Crypto from 'expo-crypto';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { useToast, type ToastOptions } from '../components';
+import { CARD_MODULE, confirmCard, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
+import { analysisSummary } from '../data/analysis';
+import { setScanCodes } from '../data/handoff';
+import { onKeyShareChange } from '../data/keyShare';
+import { lifeAnswer } from '../data/lifeAnswer';
+import { intentModule, lockName, type LockKey } from '../data/moduleLock';
+import { isModuleOn } from '../data/modules';
+import { mutations } from '../data/mutations';
+import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
+import { persist } from '../data/persist';
+import { makePhotoCache } from '../data/photoCache';
+import { analyzePhoto } from '../data/photoPipeline';
+import { recognizeText, scanCodes } from '../data/deviceOcr';
+import { useSession } from '../data/session';
+import { parseOdometerCommand, vehicles } from '../data/vehicle';
+import { useModuleLocks } from './AppLock';
+import { useLocalAi } from './useLocalAi';
+
+const MAX = 200;
+/** 照片辨識結果快取（只在這台裝置） */
+export const photoCache = makePhotoCache(persist);
+const sha256 = (data: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, data);
+
+/**
+ * 助手對話（＃107：/assistant 全頁與「來人」面板共用）：本機 Gemini → 內建規則 → 線上模型；
+ * 寫入前一律以確認卡片讓使用者確認，確認經 mutations 寫入。對話只存在這台裝置（每位成員一份）。
+ */
+export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /** 在 BottomSheet（Modal）裡時改用畫面內的提示 */ show?: (o: ToastOptions) => void } = {}) {
+  const realToast = useToast();
+  const toast = opts.show ? { show: opts.show } : realToast;
+  const router = useRouter();
+  const go = (href: string) => (opts.onNavigate ? opts.onNavigate(href) : router.push(href as never));
+  const { sync, me, household, mutate, sealPersonal } = useSession();
+  const ai = useLocalAi();
+  // #94：問題用到上鎖且還沒解鎖的模組時，先要求解鎖
+  const { hidden } = useModuleLocks();
+  const [unlockFor, setUnlockFor] = useState<ChatMessage | null>(null);
+  const [mode, setModeState] = useState<EngineMode>('auto');
+  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Record<string, { field: string; error: string }>>({});
+  const [online, setOnline] = useState<OnlineSettings>(DEFAULT_ONLINE);
+  const [access, setAccessState] = useState<Partial<AccessChoices> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const deviceModel = deviceModelEnabled(access);
+  const msgsRef = useRef<ChatMessage[]>([]);
+  const key = household && me ? `assistant.${household.id}.${me.id}` : null;
+
+  useEffect(() => {
+    if (!key) return;
+    void persist.read<ChatMessage[]>(key).then((m) => { if (m) { msgsRef.current = m; setMsgs(m); } setLoaded(true); });
+    void persist.read<EngineMode>('assistant.mode').then((m) => m && setModeState(m));
+  }, [key]);
+  useEffect(() => { void loadOnline().then(setOnline); void persist.read<AccessChoices>(ACCESS_KEY).then(setAccessState).catch(() => 0); }, []);
+  // #93 家人分享的線上模型金鑰：自己的沒設定才用
+  const [sharedOnline, setSharedOnline] = useState<OnlineSettings | null>(null);
+  useEffect(() => { const load = () => void loadSharedOnline().then(setSharedOnline).catch(() => setSharedOnline(null)); load(); return onKeyShareChange(load); }, []);
+  const effOnline = onlineReady(online) ? online : sharedOnline && onlineReady(sharedOnline) ? sharedOnline : online;
+  const save = (next: ChatMessage[]) => {
+    const trimmed = next.slice(-MAX);
+    msgsRef.current = trimmed;
+    setMsgs(trimmed);
+    if (key) void persist.write(key, trimmed);
+  };
+  const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
+  const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
+  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: (c, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r) } : null;
+  const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
+  const setMode = (v: EngineMode) => { setModeState(v); void persist.write('assistant.mode', v); };
+  const setAccess = (next: Partial<AccessChoices>) => { setAccessState(next); void persist.write(ACCESS_KEY, next); };
+
+  const askUnlock = (mod: LockKey, q: string) => {
+    append({ role: 'assistant', engine: 'rules', text: `這個問題會用到「${lockName(mod)}」的資料，${lockName(mod)}已上鎖。解鎖後再回答。`, locked: { module: mod, question: q, state: 'pending' } });
+  };
+
+  /** 依問題回覆；用到上鎖模組的資料時先要求解鎖（不查、不回答內容） */
+  const answer = async (q: string, locked: Set<LockKey>, extra: Partial<ChatMessage> = {}) => {
+    const today = todayTaipei();
+    // 車輛快速里程（「家用車 48500」）：開快速里程面板讓使用者確認後才寫入
+    const odo = isModuleOn(sync, 'vehicle') ? parseOdometerCommand(q, vehicles(sync)) : null;
+    if (odo) {
+      if (locked.has('vehicle')) return askUnlock('vehicle', q);
+      append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` }, ...extra });
+      return;
+    }
+    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory'), hideVehicles: locked.has('vehicle') });
+    const mod = intentModule(u.intent);
+    if (mod && locked.has(mod)) return askUnlock(mod, q);
+    // ＃108 生活資訊：只讀快取回答（不發請求）
+    if (u.intent.intent === 'life_query' && u.intent.topic) {
+      if (!isModuleOn(sync, 'life')) { append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, text: '生活資訊模組沒有開啟，可以到家庭與設定開啟。', link: { label: '前往家庭與設定', href: '/household' } }); return; }
+      const a = await lifeAnswer(u.intent.topic, u.intent.date, today);
+      append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
+      return;
+    }
+    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m) });
+    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply, ...extra });
+    if (reply.navigate) go(reply.navigate);
+  };
+
+  const send = async (input: string, extra: Partial<ChatMessage> = {}) => {
+    const q = input.trim();
+    if (!q || busy) return;
+    setBusy(true);
+    append({ role: 'user', text: q });
+    try { await answer(q, hidden, extra); } finally { setBusy(false); }
+  };
+
+  const afterUnlock = async (m: ChatMessage) => {
+    setUnlockFor(null);
+    if (!m.locked) return;
+    patch(m.id, { locked: { ...m.locked, state: 'done' } });
+    if (!m.locked.question) { append({ role: 'assistant', text: '已解鎖，請再傳一次照片或再按一次確認。' }); return; }
+    setBusy(true);
+    const rest = new Set(hidden);
+    rest.delete(m.locked.module as LockKey);
+    try { await answer(m.locked.question, rest); } finally { setBusy(false); }
+  };
+
+  /** 分析問題：使用者同意後才送出彙總 */
+  const answerConsent = async (m: ChatMessage, ok: boolean) => {
+    if (!m.consent || m.consent.state !== 'pending') return;
+    patch(m.id, { consent: { ...m.consent, state: ok ? 'sent' : 'declined' } });
+    if (!ok) { append({ role: 'assistant', text: '好的，沒有送出。可以到報表頁看趨勢與提示。', link: { label: '前往報表', href: '/ledger/report' } }); return; }
+    if (!onlineModel) return;
+    setBusy(true);
+    try {
+      const text = await onlineModel.call(onlineModel.config, { system: analysisSystemPrompt(), text: `問題：${m.consent.question}\n\n彙總：\n${m.consent.summary}`, maxTokens: 600 });
+      append({ role: 'assistant', text: text.trim(), engine: 'online', provider: providerName ?? undefined, note: '已傳送彙總數字' });
+    } catch (e) {
+      append({ role: 'assistant', text: `${(e as Error).message}。` });
+    }
+    setBusy(false);
+  };
+
+  /** 照片：能在手機上做的先做（條碼 → 文字辨識 → 只送文字），最後才送照片；結果一律先產生確認。回傳 needsSettings＝需要開線上模型 */
+  const sendPhoto = async (uri: string): Promise<{ needsSettings?: boolean }> => {
+    if (busy) return {};
+    append({ role: 'user', text: '（照片）', photo: uri });
+    if (hidden.has('inventory')) { askUnlock('inventory', ''); return {}; }
+    setBusy(true);
+    const today = todayTaipei();
+    try {
+      const r = await analyzePhoto(sync, uri, today, { scanCodes, recognizeText, online: onlineModel, photoForModel, cache: photoCache, hash: sha256 }, providerName ?? undefined);
+      if (r.kind === 'invoice') {
+        // 電子發票：交給掃描頁的發票確認（與掃描 QR 相同流程）
+        append({ role: 'assistant', text: '讀到電子發票 QR Code，開啟發票確認。', engine: 'device', note: '讀取條碼，沒有傳送資料', link: { label: '開啟發票確認', href: '/scan' } });
+        setScanCodes(r.codes);
+        go('/scan');
+      } else {
+        append({ role: 'assistant', ...r.message });
+        if (r.kind === 'needsOnline' && !onlineModel && !r.message.engine) return { needsSettings: true };
+      }
+    } catch (e) {
+      append({ role: 'assistant', text: `${(e as Error).message}。` });
+    } finally {
+      setBusy(false);
+    }
+    return {};
+  };
+
+  const updateCard = (id: string, card: Card) => patch(id, { card });
+  const clearError = (id: string, field?: string) => {
+    if (field && errors[id]?.field !== field) return;
+    const { [id]: _, ...rest } = errors;
+    setErrors(rest);
+  };
+  const confirm = (m: ChatMessage) => {
+    // #94／＃108：卡片所屬模組上鎖時，先解鎖才寫入
+    const mod = CARD_MODULE[m.card!.kind];
+    if (hidden.has(mod)) { askUnlock(mod, ''); return; }
+    const r = confirmCard(sync, m.card!, m.id, { me: me?.id ?? null, meName: me?.displayName, seal: sealPersonal });
+    if ('error' in r) {
+      setErrors({ ...errors, [m.id]: r });
+      append({ role: 'assistant', text: `${r.error}，請在卡片上修改後再確認。` });
+      return;
+    }
+    mutate(r.mutation);
+    clearError(m.id);
+    updateCard(m.id, { ...m.card!, state: 'confirmed', result: r.result });
+    // 採購確認後直接開「這次採購」看入庫結果
+    if (r.result.href.startsWith('/purchase/')) { go(r.result.href); return; }
+    // 確認卡的「復原」：軟刪除這次新增的資料（採購另有撤銷整筆）
+    const undo = mutations.undoCreates(r.mutation);
+    toast.show({ message: r.result.text, onUndo: undo.ops.length ? async () => { await mutate(undo); patch(m.id, { card: { ...m.card!, state: 'cancelled' } }); } : undefined });
+  };
+  const cancel = (m: ChatMessage) => updateCard(m.id, { ...m.card!, state: 'cancelled' });
+  const clear = () => { save([]); void photoCache.clear(); };
+
+  return {
+    msgs, busy, errors, mode, setMode, access, setAccess, deviceModel, ai, online, setOnline, sharedOnline, effOnline, onlineModel, providerName, loaded,
+    unlockFor, setUnlockFor, send, sendPhoto, afterUnlock, answerConsent, confirm, cancel, updateCard, clearError, patch, append, clear, hidden,
+  };
+}

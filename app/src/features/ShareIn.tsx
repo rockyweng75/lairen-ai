@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
@@ -19,14 +18,13 @@ export function ShareInHandler() {
 function Handler() {
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
   const { status } = useSession();
-  const router = useRouter();
   useEffect(() => {
     if (!hasShareIntent || status !== 'ready') return;
     const file = shareIntent.files?.find((f) => (f.mimeType ?? '').startsWith('image/'));
     const text = (shareIntent.text ?? shareIntent.webUrl ?? '').trim();
+    // ＃107：setSharedIn 會通知「來人」面板開啟並處理
     if (file || text) setSharedIn({ text: text || undefined, image: file ? { uri: file.path, mimeType: file.mimeType } : undefined });
     resetShareIntent();
-    router.push('/assistant');
-  }, [hasShareIntent, shareIntent, status, resetShareIntent, router]);
+  }, [hasShareIntent, shareIntent, status, resetShareIntent]);
   return null;
 }

@@ -1,9 +1,9 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { voiceNative } from '../../modules/expo-voice/src';
 import { persist } from '../data/persist';
 import { createVoiceController, type VoiceStatus } from '../data/voice';
+import { useLairen } from './Lairen';
 
 /** 全 App 共用一個辨識器 */
 export const voice = createVoiceController(voiceNative);
@@ -59,7 +59,7 @@ export function useWakeSetting(): [boolean, (on: boolean) => Promise<boolean>] {
  * 喊完直接接指令 → 開助手送出；只喊「來人啊」→ 開助手接續聆聽 5 秒。
  */
 export function WakeListener() {
-  const router = useRouter();
+  const lairen = useLairen();
   const [on] = useWakeSetting();
   useEffect(() => {
     if (!on || !voice.available()) return;
@@ -68,11 +68,12 @@ export function WakeListener() {
       if (cancelled || !ok) return;
       voice.setForeground(AppState.currentState === 'active');
       voice.enableWake((command) => {
-        router.push((command ? { pathname: '/assistant', params: { q: command, at: String(Date.now()) } } : { pathname: '/assistant', params: { voice: '1', at: String(Date.now()) } }) as never);
+        // ＃107：開「來人」面板（喊完接指令直接送出；只喊喚醒詞接續聆聽）
+        lairen.open(command ? { text: command, send: true } : { voice: true });
       });
     });
     const sub = AppState.addEventListener('change', (st) => voice.setForeground(st === 'active'));
     return () => { cancelled = true; sub.remove(); voice.disableWake(); };
-  }, [on, router]);
+  }, [on, lairen]);
   return null;
 }

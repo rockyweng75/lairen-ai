@@ -145,10 +145,10 @@ export default function Scan() {
   };
   const toReceipt = () => {
     if (!noQrPhoto) return;
+    // ＃107：setSharedIn 會開「來人」面板處理收據
     setSharedIn({ image: noQrPhoto });
     setNoQrPhoto(null);
     setNotice(null);
-    router.push('/assistant');
   };
 
   const doBound = () => {

@@ -118,8 +118,8 @@ export default function PurchaseAdd() {
   const readReceipt = async (source: 'camera' | 'library') => {
     const p = await pickPhoto(source);
     if (!p) return;
+    // ＃107：setSharedIn 會開「來人」面板處理收據
     setSharedIn({ image: { uri: p.uri, mimeType: p.mimeType ?? 'image/jpeg' } });
-    router.push('/assistant');
   };
   return (
     <Screen footer={<Button label="下一步" block onPress={() => validate() && setStep('confirm')} testID="add-next" />}>
