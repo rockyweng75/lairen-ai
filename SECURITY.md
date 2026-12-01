@@ -1,12 +1,12 @@
 # 安全政策
 
-居家倉管是本機優先的 App：開發者不經營伺服器、不保管使用者資料。安全設計與威脅模型見 [docs/security.md](docs/security.md)。
+來人 AI 是本機優先的 App：開發者不經營伺服器、不保管使用者資料。安全設計與威脅模型見 [docs/security.md](docs/security.md)。
 
 ## 回報漏洞
 
 **請不要在公開 issue、討論或 PR 描述安全漏洞。**
 
-1. 到本 repo 的 **Security → Report a vulnerability**（GitHub 私下回報）填寫
+1. 到本 repo 的 **Security → Report a vulnerability**（GitHub 私下回報）填寫；無法使用時寄信到 **scweng.studio@gmail.com**（主旨加上「[安全]」）
 2. 請附上：影響的版本或 commit、重現步驟、可能的影響（例如能不能拿到家庭金鑰、同步權杖、個人帳）、建議修正（選填）
 3. 不要在回報中附上真實的家庭邀請碼、金鑰或他人資料；需要範例請自己建立測試家庭
 
