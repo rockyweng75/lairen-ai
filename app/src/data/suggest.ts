@@ -10,6 +10,22 @@ import { myNotifications } from './notifications';
 import { persist } from './persist';
 import { liveRows, type SyncState } from './sync';
 import type { LockKey } from './moduleLock';
+import { MEAL_TONIGHT, mealCutoffAt, type MealAsk } from '@home/shared';
+import { mealSettingsOf, mealView } from './meals';
+
+/** 用餐確認未回（#80）：今天還沒截止、我還沒回覆（也沒有可依的習慣）的餐 */
+export function mealAsks(s: SyncState, memberId: string, nowMs: number): MealAsk[] {
+  const today = todayTaipei(new Date(nowMs));
+  const st = mealSettingsOf(s);
+  const out: MealAsk[] = [];
+  for (const meal of st.meals) {
+    if (nowMs >= mealCutoffAt(today, st.cutoff)) continue;
+    const row = mealView(s, today, meal).rows.find((r) => r.memberId === memberId);
+    if (!row || row.source !== 'none') continue;
+    out.push({ key: `meal:${today}:${meal}:${memberId}`, date: today, meal, title: `${MEAL_TONIGHT[meal]}在家吃嗎？`, body: `${st.cutoff} 截止・掌廚要知道準備幾人份` });
+  }
+  return out;
+}
 
 /**
  * 主動提醒（＃109）App 端：把這台裝置看得到的資料整理成快照交給 @home/shared 的建議引擎，
@@ -112,5 +128,6 @@ export function suggestionsFor(s: SyncState, me: { id: string; role: Role }, now
     plansOn: isModuleOn(s, 'plans') && plansVisible,
     lifeTips: life.tips,
     facts: [...(inv ? warrantyFacts(s, today) : []), ...life.facts],
+    mealAsks: isModuleOn(s, 'plans') && plansVisible ? mealAsks(s, me.id, nowMs) : [],
   });
 }

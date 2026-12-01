@@ -221,3 +221,14 @@
 - e2e：新增 `e2e/suggest.web.js`（低庫存 → 今天頁建議 → 加入採購 → 復原；來人面板；稍後；關閉某類後重新整理仍不出現、設定恢復）；跑過 lairen、persona、quick-record、usedup、module-lock
 - 需實機：建議推播（每日上限、勿擾延後、稍後提醒到時間推播、上鎖模組通用文字）、今天頁與面板在小螢幕的版面、TalkBack 唸建議卡
 
+## 家庭計劃：用餐確認（#80 ①）
+
+- 規格：issue #80 第 1 段；堆疊在 #127（主動提醒）之上，後續 ② 出席調查、③ 紀念日、④ 手機月曆
+- `@home/shared` `meals.ts`：`mealSummary`（回覆＞習慣＞未回覆）、`cookLine`、`mealReplyState`（截止前／截止後當天／已過）、`currentMeal`、`mealReminders`（截止前 30 分鐘、只給未回覆本人）、`mealChangeNotices`（截止後改變通知掌廚、不通知本人）、`normalizeMealSettings`、驗證
+- `suggest.ts`：`SuggestSnapshot.mealAsks`、動作 `mealEat`／`mealSkip`；用餐提醒通知轉建議卡時同一來源
+- App：`data/meals.ts`；mutations `replyMeal`／`saveMealSettings`／`saveMealHabit`（皆回傳 undo）；通知中心加用餐提醒與掌廚通知（`meal:` 只給本人／掌廚）；推播 `meal` 類別「吃」「不吃」按鈕（`notifyPush.native.ts`、`PushScheduler` 寫入回覆）；家庭計劃「吃飯」分頁 `app/plans/meals.tsx`；今天頁 `features/MealTodayCard.tsx`；`features/MealReply.tsx`（晚到時間面板、回覆按鈕）；建議卡一鍵回覆
+- 晚餐轉盤（#65）尚未實作：份量連動略過，先留 `portionsFor`
+- 測試：shared `meals.test.ts`（8）；app `meals.test.ts`（5：兩人回覆＋習慣、截止後通知掌廚、提醒只給本人、建議卡一鍵回覆與復原、設定復原）
+- e2e：新增 `e2e/meal.web.js`（需中繼；兩位成員回覆 → 掌廚份量、今天頁卡片、復原、習慣）與共用 `e2e/lib/family.js`；跑過 suggest
+- 需實機：推播內直接回答「吃／不吃」（Android 通知按鈕）、截止前提醒準時、截止後改變通知掌廚者推播
+

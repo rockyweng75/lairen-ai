@@ -16,6 +16,8 @@ import { getRow, liveRows, SyncState } from './sync';
 import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
 import { cleanContact, validateContact, type ContactFields } from '@home/shared';
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
+import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
+import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 
 /**
  * 寫入一律產生變更紀錄（OpDraft）；由 store 補上裝置、流水號、HLC 後套用並保存。
@@ -723,6 +725,43 @@ export const mutations = {
         create('planException', `${e.id}:${occurrence}`, { eventId: e.id, date: occurrence }),
         create('planEvent', uuid(), { kind: 'Todo', title: e.title, startDate: tomorrow, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: e.remind, assignees: e.assignees }),
       ],
+    };
+  },
+  // ── 用餐確認（#80 ①）──
+  /**
+   * 回覆用餐：每人每餐一筆（id＝日期:餐:成員），只覆寫自己的；截止後當天仍可改（記 afterCutoff，通知掌廚者），過了那天不能回覆。
+   * 回傳 undo：還原成之前的回覆，或刪除（原本沒回覆）。
+   */
+  replyMeal(s: SyncState, input: { date: string; meal: Meal; memberId: string; status: MealStatus; arriveAt?: string | null; note?: string | null }, nowMs: number, today: string): (Mutation & { undo: Mutation }) | string {
+    const settings = mealSettingsOf(s);
+    const state = mealReplyState(input.date, settings, nowMs, today);
+    if (state === 'closed') return '已經過了那一餐，不能再回覆';
+    const err = validateMealReply({ status: input.status, arriveAt: input.arriveAt ?? null });
+    if (err) return err;
+    const id = mealCheckId(input.date, input.meal, input.memberId);
+    const prev = getRow<MealCheckLike>(s, 'mealCheck', id);
+    const fields = { date: input.date, meal: input.meal, memberId: input.memberId, status: input.status, arriveAt: input.status === 'Late' ? input.arriveAt ?? null : null, note: input.note?.trim() || null, afterCutoff: state === 'afterCutoff' && (!prev || prev.status !== input.status || prev.arriveAt !== (input.arriveAt ?? null)), repliedAt: nowMs };
+    const undo: Mutation = prev
+      ? { label: '復原用餐回覆', ops: [create('mealCheck', id, { date: prev.date, meal: prev.meal, memberId: prev.memberId, status: prev.status, arriveAt: prev.arriveAt ?? null, note: prev.note ?? null, afterCutoff: prev.afterCutoff ?? false, repliedAt: prev.repliedAt ?? nowMs })] }
+      : { label: '復原用餐回覆', ops: [del('mealCheck', id)] };
+    return { label: `${MEAL_LABEL[input.meal]}${MEAL_STATUS_LABEL[input.status]}`, ops: [create('mealCheck', id, fields)], undo };
+  },
+  saveMealSettings(s: SyncState, fields: Partial<MealSettings>): (Mutation & { undo: Mutation }) | string {
+    const prev = mealSettingsOf(s);
+    const next = normalizeMealSettings({ ...prev, ...fields });
+    const err = validateMealSettings(next);
+    if (err) return err;
+    return { label: '更新用餐設定', ops: [create('mealSettings', MEAL_SETTINGS_ID, { ...next })], undo: { label: '復原用餐設定', ops: [create('mealSettings', MEAL_SETTINGS_ID, { ...prev })] } };
+  },
+  /** 每人的用餐習慣（依星期幾）；只能改自己的（管理者可改別人） */
+  saveMealHabit(s: SyncState, memberId: string, rules: MealHabitRule[]): (Mutation & { undo: Mutation }) | string {
+    const err = validateHabit(rules);
+    if (err) return err;
+    const prev = getRow<MealHabitLike>(s, 'mealHabit', memberId);
+    const clean = rules.map((r) => ({ weekday: r.weekday, meal: r.meal, status: r.status, arriveAt: r.status === 'Late' ? r.arriveAt ?? null : null })).sort((a, b) => a.weekday - b.weekday || (a.meal < b.meal ? -1 : 1));
+    return {
+      label: '更新用餐習慣', ops: [create('mealHabit', memberId, { memberId, rules: clean })],
+      undo: { label: '復原用餐習慣', ops: [prev ? create('mealHabit', memberId, { memberId, rules: prev.rules }) : del('mealHabit', memberId)] },
     };
   },
   saveGoal(existing: { id: string } | null, fields: { name: string; targetAmount: number; targetDate: string; color: string; startDate: string }): Mutation | string {
