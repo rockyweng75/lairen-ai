@@ -11,6 +11,7 @@ import { ChatMessageView } from '../features/ChatMessageView';
 import { SharedKeyNotice } from '../features/keyShare/SharedKeyNotice';
 import { ModuleUnlockSheet } from '../features/ModuleLock';
 import { OnlineModelSettings } from '../features/OnlineModelSettings';
+import { PersonaSettingsSection } from '../features/PersonaSettings';
 import { useAssistantChat } from '../features/useAssistantChat';
 import { STATUS_LABEL } from '../features/useLocalAi';
 import { useVoiceStatus, useWakeSetting, voice } from '../features/voice';
@@ -153,6 +154,8 @@ export default function Assistant() {
         ) : null}
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         {!onlineReady(online) && sharedOnline ? <SharedKeyNotice service="ai" usedBy={(sharedOnline as OnlineSettings & { sharedBy?: string }).sharedBy} /> : null}
+        <PersonaSettingsSection />
+        <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>解析方式</Text>

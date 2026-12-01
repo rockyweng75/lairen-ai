@@ -16,6 +16,8 @@ import { useTheme } from '../theme';
 import { ChatMessageView } from './ChatMessageView';
 import { ModuleUnlockSheet } from './ModuleLock';
 import { useAssistantChat } from './useAssistantChat';
+import { greeting } from '@home/shared';
+import { speakThen } from '../data/speech';
 import { useVoiceStatus, voice } from './voice';
 
 /**
@@ -51,6 +53,9 @@ export function LairenProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => ({ open, close, visible: !!request, request }), [open, close, request]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
+
+/** 上一次招呼（連續叫出來縮短、不重複；只在記憶體） */
+const lastGreet: { at: number | null; line: string | null } = { at: null, line: null };
 
 const QUICK_ICON: Record<string, IconName> = { ledger: 'wallet', items: 'items', shopping: 'shopping', scan: 'barcode', vehicle: 'fuel', plans: 'calendar', life: 'weather' };
 
@@ -101,6 +106,15 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
     if (!external) saveRecent(pushRecent(recent, s));
     await chat.send(s, external ? { external: true } : {});
   };
+  // ＃113 被叫出來的招呼（輪替不重複、依時段、連續開啟縮短）；用語音叫出來時先念再聽
+  const [greet, setGreet] = useState<string | null>(null);
+  useEffect(() => {
+    if (!chat.personaLoaded || greet) return;
+    const g = greeting(chat.persona, { hour: new Date().getHours(), nowMs: Date.now(), lastAt: lastGreet.at, last: lastGreet.line, rand: Math.random() });
+    lastGreet.at = Date.now();
+    lastGreet.line = g.line;
+    setGreet(g.text);
+  }, [chat.personaLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rejected, setRejected] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** ＃110 連結指令：寫入類一律產生確認卡（標示來自其他 App），查詢與開畫面直接做 */
@@ -110,7 +124,7 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
     switch (c.kind) {
       case 'ask':
         if (c.text) void ask(c.text, true);
-        else if (c.voice && voice.present) listen();
+        else if (c.voice) greetThenListen();
         else if (c.photo) void choosePhoto('camera');
         else input.current?.focus();
         return;
@@ -122,7 +136,10 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
       case 'add-shopping':
         if (!c.item) { go('/shopping?action=add'); return; }
         if (hidden.has('inventory')) { chat.append({ role: 'assistant', engine: 'rules', text: '這個指令會用到「居家倉管」的資料，居家倉管已上鎖。解鎖後再回答。', locked: { module: 'inventory', question: '', state: 'pending' } }); return; }
-        chat.append({ role: 'assistant', engine: 'rules', external: true, text: '幫你整理成加入採購，確認後才會加入：', card: shoppingCard(sync, c.item, c.qty, c.unit, today) });
+        {
+          const card = shoppingCard(sync, c.item, c.qty, c.unit, today);
+          chat.append({ role: 'assistant', engine: 'rules', external: true, text: chat.withPersona(null, { text: '幫你整理成加入採購，確認後才會加入：', card, external: true }), card });
+        }
         return;
       case 'search':
         setText(c.q);
@@ -139,6 +156,7 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   };
   const listen = () => {
     if (chat.busy) return;
+    if (!voice.present) return;
     voice.dictate({ onPartial: setText, onFinal: (said) => { setText(''); void ask(said); }, onNothing: () => setText('') }, { followUp: true });
   };
   const choosePhoto = async (source: 'camera' | 'library') => {
@@ -149,7 +167,7 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
 
   // 開啟時的動作：帶入文字送出、聆聽、照片、分享進來
   useEffect(() => {
-    if (!chat.loaded) return;
+    if (!chat.loaded || !greet) return;
     const t0 = setTimeout(() => {
       if (request.external) runExternal(request.external);
       else if (request.shared) {
@@ -157,13 +175,14 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
         if (v?.image) void chat.sendPhoto(v.image.uri);
         else if (v?.text) void ask(v.text);
       } else if (request.send && request.text) void ask(request.text);
-      else if (request.voice && voice.present) listen();
+      else if (request.voice) greetThenListen();
       else if (request.photo) void choosePhoto(request.photo);
       else input.current?.focus();
     }, 250);
     return () => clearTimeout(t0);
-  }, [chat.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => voice.cancelDictation(), []);
+  }, [chat.loaded, !!greet]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stopSpeech = useRef<(() => void) | null>(null);
+  useEffect(() => () => { stopSpeech.current?.(); voice.cancelDictation(); }, []);
 
   const hits = useMemo(() => searchAll(sync, text, { hidden, enabled }), [sync, text, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const sections = routeInput(text, hits.length, today);
@@ -173,6 +192,10 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   const recentList = visibleRecent(recent, hidden, today);
   const convo = startCount === null ? [] : chat.msgs.slice(startCount);
 
+  function greetThenListen() {
+    if (!voice.present) return;
+    stopSpeech.current = speakThen(greet ?? '在。', listen);
+  }
   const runQuick = (c: QuickCommand) => {
     if (c.href) { go(c.href); return; }
     setText(c.prefill ?? '');
@@ -251,6 +274,7 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
           </View>
         )}
       >
+        {greet && !rejected ? <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="lairen-greeting">{greet}</Text> : null}
         {request.external ? (
           <View style={{ padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint, gap: 2 }} testID="lairen-external">
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{rejected ? '已拒絕來自其他 App 的指令' : '來自其他 App 的指令'}</Text>

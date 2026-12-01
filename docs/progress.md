@@ -789,6 +789,22 @@
 - e2e：新增 `e2e/deeplink.web.js`（網頁版以 `/ask?link=` 模擬：各指令開對的畫面與確認卡、確認後才寫入、惡意參數被拒、上鎖模組要求解鎖、說明頁）
 - 需實機：`adb shell am start -d "lairen://…"` 各指令、長按圖示捷徑、`lairen://ask?voice=1` 直接聆聽
 
+## 來人啊的互動幽默：桌面名稱、招呼、管家語氣（#113）
+
+- 規格：issue #113；語氣規範見 design/brand.md「管家口吻」
+- `@home/shared` `ai/persona.ts`（純資料＋選句函式）：`GREETINGS`（不分時段＋早上、用餐、深夜）、`greeting`（輪替不重複、連續開啟「在。」、自訂口頭禪、稱呼）、`BUTLER_LINES`／`PLAIN_LINES`、`butlerLine`（嚴肅情境回傳 null）、`isSerious`、`percentText`、`withAddress`、`normalizePersona`
+- App
+  - `app.json` `expo.name` 改「來人啊」（`web.name` 保持「來人 AI」，網頁版標題不變）
+  - `data/persona.ts`：設定存 `persona.<成員>`（本機、不同步）、`decorateReply`（確認卡、外部指令、低庫存、查庫存、聽不懂、開畫面加開頭句；上鎖與同意不加）、`budgetNotice`（共用帳分類預算 ≥ 八成）、`cardSummary`
+  - `features/useAssistantChat.ts`：所有引擎的回覆套同一個開頭句、記住上一句避免重複；記帳確認後預算提醒
+  - `features/Lairen.tsx`：開面板顯示招呼；語音叫出來（喚醒詞、按住中間按鈕、`ask?voice=1`）先念再聽（`data/speech.ts`，`expo-speech`，4 秒逾時直接聆聽）
+  - `features/PersonaSettings.tsx`：助手設定「管家語氣」開關、稱呼、暱稱、家用口頭禪
+  - 新增原生套件 `expo-speech`（security.md §8.10），更新開放原始碼授權清單
+- 假設（issue 留言）：招呼在每次開「來人」面板時顯示，語音只在用語音叫出來時念；「Hey Google，打開來人啊」只會開 App（Gemini 不能直接開面板）；喚醒詞仍是「來人啊」
+- 測試：shared `persona.test.ts`（不連續重複、時段、連續開啟、稱呼與口頭禪、嚴肅情境、關閉後一般語氣、不用 emoji）；app `persona.test.ts`（回覆開頭句、外部指令、低庫存、聽不懂、上鎖與同意不加、預算提醒、啟動器名稱）
+- e2e：新增 `e2e/persona.web.js`（招呼、連續開啟「在。」、確認卡開頭句、Toast 格式、換稱呼、關閉後一般語氣）
+- 需實機：「Hey Google，打開來人啊」、語音招呼播放與念完聆聽、台灣中文語音
+
 ## 新功能整合補強（#112）
 
 - 規格：issue #112（#86～#99 新功能加入後既有功能的配合調整）；Project 文件與 Dependabot 兩項由統籌處理
