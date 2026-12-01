@@ -49,7 +49,7 @@ export function useMealReply() {
     if (!me) return false;
     const now = Date.now();
     const today = todayTaipei(new Date(now));
-    const m = mutations.replyMeal(sync, { date, meal, memberId: me.id, status, arriveAt, note }, now, today);
+    const m = mutations.replyMeal(sync, { date, meal, memberId: me.id, status, arriveAt, note }, now, today, me.id);
     if (typeof m === 'string') {
       toast.show({ aboveNav, message: m });
       return false;

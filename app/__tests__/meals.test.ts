@@ -46,25 +46,32 @@ function home() {
 describe('用餐確認（#80 ①）', () => {
   it('兩人回覆＋一人依習慣 → 掌廚看到人數；每人一筆、覆寫自己的；復原回到之前', () => {
     const d = home();
-    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'mom', status: 'Eat' }, at('09:00'), TUE));
-    const first = d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Eat' }, at('09:00'), TUE));
+    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'mom', status: 'Eat' }, at('09:00'), TUE, 'mom'));
+    const first = d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Eat' }, at('09:00'), TUE, 'dad'));
     d.run(mutations.saveMealHabit(d.s, 'kid', [{ weekday: 2, meal: 'Dinner', status: 'Late', arriveAt: '20:30' }]));
     expect(mealView(d.s, TUE, 'Dinner')).toMatchObject({ eat: 2, late: 1, portions: 3, keepUntil: '20:30' });
     expect(first.undo.ops[0].kind).toBe('delete');
 
-    const change = d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Skip' }, at('10:00'), TUE));
+    const change = d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Skip' }, at('10:00'), TUE, 'dad'));
     expect(mealView(d.s, TUE, 'Dinner')).toMatchObject({ eat: 1, skip: 1 });
     d.run(change.undo);
     expect(mealView(d.s, TUE, 'Dinner').rows.find((r) => r.memberId === 'dad')?.status).toBe('Eat');
     expect(Object.keys(d.s.entities.mealCheck)).toHaveLength(2);
   });
 
+  it('只能回覆自己的用餐（mutation 內驗證）', () => {
+    const d = home();
+    expect(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'kid', status: 'Eat' }, at('09:00'), TUE, 'dad')).toBe('只能回覆自己的用餐');
+    expect(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'kid', status: 'Eat' }, at('09:00'), TUE, null)).toBe('只能回覆自己的用餐');
+    expect(typeof mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'kid', status: 'Eat' }, at('09:00'), TUE, 'kid')).toBe('object');
+  });
+
   it('晚到要有時間；過了那天不能回覆；截止後改變記 afterCutoff 並通知掌廚（不通知本人）', () => {
     const d = home();
-    expect(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Late' }, at('09:00'), TUE)).toBe('請選擇晚到時間');
-    expect(mutations.replyMeal(d.s, { date: '2026-11-30', meal: 'Dinner', memberId: 'dad', status: 'Eat' }, at('09:00'), TUE)).toMatch(/不能再回覆/);
-    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Eat' }, at('09:00'), TUE));
-    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Late', arriveAt: '21:00', note: '加班' }, at('17:10'), TUE));
+    expect(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Late' }, at('09:00'), TUE, 'dad')).toBe('請選擇晚到時間');
+    expect(mutations.replyMeal(d.s, { date: '2026-11-30', meal: 'Dinner', memberId: 'dad', status: 'Eat' }, at('09:00'), TUE, 'dad')).toMatch(/不能再回覆/);
+    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Eat' }, at('09:00'), TUE, 'dad'));
+    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Late', arriveAt: '21:00', note: '加班' }, at('17:10'), TUE, 'dad'));
     const notes = candidates(d.s, rulesOf(d.s), TUE, '2026-12-01T17:20').filter((n) => n.key.startsWith('meal:chg:'));
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ title: '爸爸今晚改成晚到 21:00', owners: ['mom'] });
@@ -75,13 +82,13 @@ describe('用餐確認（#80 ①）', () => {
 
   it('截止前 30 分鐘提醒未回覆者（只給本人），回覆後消失', () => {
     const d = home();
-    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'mom', status: 'Eat' }, at('09:00'), TUE));
+    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'mom', status: 'Eat' }, at('09:00'), TUE, 'mom'));
     const keys = mealReminderList(d.s, TUE, at('09:00')).filter((r) => r.key.includes(TUE)).map((r) => r.key).sort();
     expect(keys).toEqual([`meal:${TUE}:Dinner:dad`, `meal:${TUE}:Dinner:kid`]);
     const iso = new Date(at('15:40')).toISOString();
     expect(myNotifications(d.s, dad, TUE, iso).map((n) => n.key)).toContain(`meal:${TUE}:Dinner:dad`);
     expect(myNotifications(d.s, dad, TUE, iso).map((n) => n.key)).not.toContain(`meal:${TUE}:Dinner:kid`);
-    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Skip' }, at('15:41'), TUE));
+    d.run(mutations.replyMeal(d.s, { date: TUE, meal: 'Dinner', memberId: 'dad', status: 'Skip' }, at('15:41'), TUE, 'dad'));
     expect(myNotifications(d.s, dad, TUE, new Date(at('15:42')).toISOString()).map((n) => n.key)).not.toContain(`meal:${TUE}:Dinner:dad`);
   });
 
