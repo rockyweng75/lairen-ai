@@ -48,8 +48,9 @@ object TestCases {
             TestCase("這個月日用品為什麼超支？", "needs_cloud"),
             TestCase("幫我比較這三個月的餐飲花費", "needs_cloud"),
             TestCase("下個月預算怎麼抓比較好", "needs_cloud"),
+            // 生活資訊（#108 起不再是 unknown）
+            TestCase("今天天氣如何", "life_query"),
             // 無關
-            TestCase("今天天氣如何", "unknown"),
             TestCase("講個笑話", "unknown"),
         )
     }

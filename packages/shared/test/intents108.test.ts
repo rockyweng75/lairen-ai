@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf } from '../src/ai/intent';
+
+const today = '2026-11-28'; // 週六
+const ctx = { today, items: ['衛生紙', '洗衣精', '鮮奶', '電鑽', '梯子', '帳篷', '醬油', '牛奶', '吐司', '優格', '蘋果', '香蕉', '電池', '米'], assets: ['冷氣', '冰箱', '洗衣機', '除濕機', '淨水器'], vehicles: ['家用車'], circles: ['王家', '小陳家'] };
+const p = (s: string) => ruleParse(s, ctx);
+
+describe('#108 每個意圖的例句（≥5 正例）都判對，且內建規則有把握', () => {
+  for (const def of Object.values(INTENT_DEFS)) {
+    it(`${def.kind}（${def.label}）`, () => {
+      expect(def.examples.length).toBeGreaterThanOrEqual(5);
+      const wrong = def.examples.map((s) => [s, p(s).intent] as const).filter(([, got]) => got !== def.kind);
+      expect(wrong).toEqual([]);
+    });
+  }
+});
+
+describe('#108 易混淆反例', () => {
+  const cases = Object.values(INTENT_DEFS).flatMap((d) => d.confusions);
+  it.each(cases)('$input → $intent', ({ input, intent }) => {
+    expect(p(input).intent).toBe(intent);
+  });
+  it('指定的對照句', () => {
+    expect(p('電費 1350')).toMatchObject({ intent: 'ledger_entry', amount: 1350, category: 'utility' });
+    expect(p('繳了電話費')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '電話費' });
+    expect(p('加油')).toMatchObject({ intent: 'vehicle_event', recordType: 'Fuel' });
+    expect(p('明天要買牛奶').intent).toBe('purchase');
+  });
+});
+
+describe('#108 欄位擷取', () => {
+  it('記一筆：分類、收入、個人帳只在明說時', () => {
+    expect(p('午餐 120')).toMatchObject({ intent: 'ledger_entry', amount: 120, category: 'dining', entryType: 'Expense', personal: false, date: today });
+    expect(p('薪水入帳 52000')).toMatchObject({ amount: 52000, category: 'salary', entryType: 'Income' });
+    expect(p('昨天晚餐 380 記個人帳')).toMatchObject({ intent: 'ledger_entry', amount: 380, personal: true, date: '2026-11-27' });
+    expect(ruleConfident(p('午餐 120'))).toBe(true);
+  });
+  it('車輛：金額、里程、公升、車名', () => {
+    expect(p('加油 1200 里程 35210')).toMatchObject({ recordType: 'Fuel', amount: 1200, odometer: 35210 });
+    expect(p('家用車加滿 95 共 1350 32 公升')).toMatchObject({ recordType: 'Fuel', vehicle: '家用車', amount: 1350, liters: 32 });
+    expect(p('換機油 1800')).toMatchObject({ recordType: 'Service', amount: 1800 });
+  });
+  it('行程：未來日期、時間、重複', () => {
+    expect(p('週六 10 點帶小明打疫苗')).toMatchObject({ intent: 'plan_event', date: '2026-11-28', time: '10:00', title: '帶小明打疫苗', repeat: 'None' });
+    expect(p('媽生日 3/5')).toMatchObject({ intent: 'plan_event', date: '2027-03-05', repeat: 'Yearly', title: '媽生日' });
+    expect(p('下週三下午三點看牙醫')).toMatchObject({ date: '2026-12-02', time: '15:00', title: '看牙醫' });
+    expect(p('明天晚上七點家庭聚餐')).toMatchObject({ date: '2026-11-29', time: '19:00' });
+  });
+  it('用餐確認', () => {
+    expect(p('今晚不回家吃飯')).toMatchObject({ intent: 'meal_rsvp', attend: false, meal: 'dinner', date: today });
+    expect(p('中午不回來吃')).toMatchObject({ attend: false, meal: 'lunch' });
+    expect(p('明天晚上回家吃飯')).toMatchObject({ attend: true, date: '2026-11-29' });
+  });
+  it('繳費：提醒每月幾號、已繳連家計簿金額', () => {
+    expect(p('管理費 2000 每月 10 號')).toMatchObject({ intent: 'bill', billAction: 'remind', title: '管理費', amount: 2000, dueDay: 10, repeat: 'Monthly', date: '2026-12-10' });
+    expect(p('電費繳了 1350')).toMatchObject({ billAction: 'paid', amount: 1350, date: today });
+  });
+  it('生活資訊主題；敘述句不算', () => {
+    expect(p('明天會下雨嗎')).toMatchObject({ intent: 'life_query', topic: 'rain', date: '2026-11-29' });
+    expect(p('油價多少').topic).toBe('oil');
+    expect(p('明天停班停課嗎').topic).toBe('suspension');
+    expect(p('發票中了嗎').topic).toBe('invoice');
+    expect(p('美元匯率').topic).toBe('fx');
+    expect(p('今天天氣不錯').intent).toBe('unknown');
+    expect(ruleConfident(p('今天天氣不錯'))).toBe(false);
+  });
+  it('聯絡、開畫面、借用、小工具', () => {
+    expect(p('打給陳師傅')).toMatchObject({ contact: '陳師傅', channel: 'call' });
+    expect(p('傳 LINE 給媽媽')).toMatchObject({ contact: '媽媽', channel: 'line' });
+    expect(p('開家計簿')).toMatchObject({ intent: 'navigate', target: 'ledger' });
+    expect(p('看保固快到期')).toMatchObject({ target: 'due' });
+    expect(p('把電鑽借給王家')).toMatchObject({ intent: 'circle_lend', item: '電鑽', circle: '王家', direction: 'lend' });
+    expect(p('跟王家借帳篷')).toMatchObject({ direction: 'borrow', item: '帳篷' });
+    expect(p('計時 10 分鐘')).toMatchObject({ tool: 'timer', minutes: 10 });
+    expect(p('幫我計時 30 秒')).toMatchObject({ tool: 'timer', minutes: 0.5 });
+    expect(p('今天吃什麼')).toMatchObject({ tool: 'dinner' });
+  });
+  it('原有倉管句子不受影響', () => {
+    expect(p('昨天在全聯買了洗衣精 199 元')).toMatchObject({ intent: 'purchase', amount: 199 });
+    expect(p('冷氣清洗好了，花了 1800')).toMatchObject({ intent: 'asset_event', asset: '冷氣' });
+    expect(p('衛生紙還剩幾包？')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+  });
+});
+
+describe('#108 日期與時間', () => {
+  it('未來日期', () => {
+    expect(futureDate('週六', today)).toBe('2026-11-28');
+    expect(futureDate('週一', today)).toBe('2026-11-30');
+    expect(futureDate('下週一', today)).toBe('2026-11-30');
+    expect(futureDate('後天', today)).toBe('2026-11-30');
+    expect(futureDate('5 號', today)).toBe('2026-12-05');
+    expect(futureDate('12/31', today)).toBe('2026-12-31');
+    expect(futureDate('13/40', today)).toBeNull();
+  });
+  it('時間', () => {
+    expect(timeOf('下午三點半')).toBe('15:30');
+    expect(timeOf('19:05')).toBe('19:05');
+    expect(timeOf('早上 8 點')).toBe('08:00');
+    expect(timeOf('沒有時間')).toBeNull();
+  });
+});
+
+describe('#108 模型輸出 schema', () => {
+  it('新意圖的欄位與必要欄位', () => {
+    expect(parseIntentJson('{"intent":"ledger_entry","amount":120,"category":"dining","entry_type":"Expense"}')).toMatchObject({ ok: true, intent: { amount: 120, category: 'dining', entryType: 'Expense' } });
+    expect(parseIntentJson('{"intent":"ledger_entry","amount":null}')).toEqual({ ok: false, reason: '缺少必要欄位 amount' });
+    expect(parseIntentJson('{"intent":"plan_event","title":"打疫苗","date":"2026-11-28","time":"25:00"}')).toMatchObject({ ok: false });
+    expect(parseIntentJson('{"intent":"bill","title":"管理費","bill_action":"remind","due_day":10}')).toMatchObject({ ok: true, intent: { dueDay: 10 } });
+    expect(parseIntentJson('{"intent":"life_query","topic":"stock_market"}')).toEqual({ ok: false, reason: '缺少必要欄位 topic' });
+    expect(parseIntentJson('{"intent":"navigate","target":"ledger"}')).toMatchObject({ ok: true });
+    expect(parseIntentJson('{"intent":"meal_rsvp","attend":"false"}')).toMatchObject({ ok: true, intent: { attend: false } });
+  });
+  it('相容舊輸出：只有舊欄位的 JSON 照樣通過，舊意圖不帶新欄位', () => {
+    const old = parseIntentJson('{"intent":"purchase","item":"洗衣精","quantity":null,"unit":null,"amount":199,"store":"全聯","date":null,"asset":null,"event_type":null}');
+    expect(old).toMatchObject({ ok: true, intent: { intent: 'purchase', amount: 199 } });
+    if (old.ok) expect(old.intent).not.toHaveProperty('title');
+    expect(parseIntentJson('{"intent":"unknown"}')).toMatchObject({ ok: true });
+  });
+  it('系統指令列出所有意圖', () => {
+    const sys = intentSystemPrompt(today);
+    for (const k of INTENTS) expect(sys).toContain(k);
+    expect(sys.length).toBeLessThan(2400); // Gemini Nano 輸入上限約 4000 tokens，留空間給輸入
+  });
+});
+
+describe('#108 模組、說明與快速指令', () => {
+  it('意圖所屬模組（上鎖時要求解鎖）', () => {
+    expect(intentModuleKey(p('午餐 120'))).toBe('ledger');
+    expect(intentModuleKey(p('加油 1200'))).toBe('vehicle');
+    expect(intentModuleKey(p('今晚不回家吃飯'))).toBe('plans');
+    expect(intentModuleKey(p('明天會下雨嗎'))).toBe('life');
+    expect(intentModuleKey(p('開家計簿'))).toBe('ledger');
+    expect(intentModuleKey(p('打給陳師傅'))).toBeNull();
+  });
+  it('unknown 列出能做的事，只列開啟的模組', () => {
+    expect(helpText()).toContain('記一筆');
+    expect(helpText((m) => m !== 'vehicle')).not.toContain('加油');
+  });
+  it('快速指令依情境排序、上鎖模組不列', () => {
+    const list = quickCommandsFor('vehicle', (m) => m !== 'ledger');
+    expect(list[0].module).toBe('vehicle');
+    expect(list.some((c) => c.module === 'ledger')).toBe(false);
+  });
+});

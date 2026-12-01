@@ -1,27 +1,16 @@
 import { APP_NAME } from '../brand';
 /**
  * AI 助手意圖 schema（與 poc/gemini-nano IntentSchema.kt 相同）：
- * 本機 Gemini 與內建規則輸出同一種 JSON，App 只認 schema，不管哪個引擎。
+ * 本機 Gemini、線上模型與內建規則輸出同一種 JSON，App 只認 schema，不管哪個引擎。
+ * 意圖目錄（例句、模組、快速指令）見 ./intentCatalog，#108 新意圖的規則見 ./intentRules。
  */
 import { addDays } from '../stock';
+import { emptyIntent, INTENTS, type Intent, type IntentKind, type LifeTopic, type NavTarget } from './intentCatalog';
+import { earlyRules, planRule } from './intentRules';
+import { clean, cnNumber, normalize, pick, relDate, UNITS } from './intentText';
 
-export type IntentKind = 'query_stock' | 'purchase' | 'consume' | 'discard' | 'asset_event' | 'needs_cloud' | 'unknown';
-export const INTENTS: readonly IntentKind[] = ['query_stock', 'purchase', 'consume', 'discard', 'asset_event', 'needs_cloud', 'unknown'];
-
-export interface Intent {
-  intent: IntentKind;
-  item: string | null;
-  quantity: number | null;
-  unit: string | null;
-  amount: number | null;
-  store: string | null;
-  date: string | null;
-  asset: string | null;
-  eventType: 'maintenance' | 'repair' | null;
-  /** 「用完了」沒說數量：全部用完（只有內建規則會設） */
-  allUsed?: boolean;
-}
-export const emptyIntent = (intent: IntentKind): Intent => ({ intent, item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null });
+export * from './intentCatalog';
+export { futureDate, timeOf } from './intentText';
 
 /** 模型偶爾會包 ```json 或多講話：抓出第一個完整 JSON 物件 */
 export function extractJson(raw: string): string | null {
@@ -49,7 +38,31 @@ const num = (v: unknown): number | null => {
   return null;
 };
 
-/** 不信任模型輸出：intent 合法、必要欄位齊全、日期格式正確，否則視為失敗 */
+const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | null => (typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : null);
+const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : null);
+const LIFE_TOPICS: readonly LifeTopic[] = ['weather', 'rain', 'air', 'oil', 'suspension', 'invoice', 'fx', 'gold', 'rail', 'bus', 'holiday', 'alert'];
+const NAV_KEYS: readonly NavTarget[] = ['ledger', 'budget', 'report', 'items', 'shopping', 'locations', 'plans', 'todos', 'vehicle', 'life', 'due', 'notifications', 'settings', 'circles', 'contacts', 'history'];
+
+/** 必要欄位（舊的 7 種意圖不變；#108 新意圖各自的必要欄位） */
+function missingField(r: Intent): string | null {
+  switch (r.intent) {
+    case 'query_stock': case 'consume': case 'discard': case 'purchase': return r.item ? null : 'item';
+    case 'asset_event': return !r.asset ? 'asset' : !r.eventType ? 'event_type' : null;
+    case 'ledger_entry': return r.amount == null ? 'amount' : null;
+    case 'vehicle_event': return r.recordType ? null : 'record_type';
+    case 'plan_event': return !r.title ? 'title' : !r.date ? 'date' : null;
+    case 'meal_rsvp': return r.attend == null ? 'attend' : null;
+    case 'bill': return !r.title ? 'title' : !r.billAction ? 'bill_action' : null;
+    case 'life_query': return r.topic ? null : 'topic';
+    case 'contact_action': return r.contact ? null : 'contact';
+    case 'navigate': return r.target ? null : 'target';
+    case 'circle_lend': return r.item ? null : 'item';
+    case 'tool': return r.tool ? null : 'tool';
+    default: return null;
+  }
+}
+
+/** 不信任模型輸出：intent 合法、必要欄位齊全、日期格式正確，否則視為失敗（相容只有舊欄位的輸出） */
 export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { ok: false; reason: string } {
   const json = extractJson(raw);
   if (!json) return { ok: false, reason: '找不到 JSON' };
@@ -59,98 +72,87 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
   if (!INTENTS.includes(intent)) return { ok: false, reason: `intent 不合法：${String(o.intent)}` };
   const et = str(o.event_type ?? o.eventType);
   const r: Intent = { intent, item: str(o.item), quantity: num(o.quantity), unit: str(o.unit), amount: num(o.amount), store: str(o.store), date: str(o.date), asset: str(o.asset), eventType: et === 'maintenance' || et === 'repair' ? et : null };
-  const missing =
-    ['query_stock', 'consume', 'discard', 'purchase'].includes(intent) && !r.item ? 'item'
-      : intent === 'asset_event' && !r.asset ? 'asset'
-        : intent === 'asset_event' && !r.eventType ? 'event_type' : null;
+  if (!['query_stock', 'purchase', 'consume', 'discard', 'asset_event', 'needs_cloud', 'unknown'].includes(intent)) {
+    const set = <K extends keyof Intent>(k: K, v: Intent[K] | null | undefined) => { if (v != null) r[k] = v as Intent[K]; };
+    set('title', str(o.title));
+    set('category', str(o.category));
+    set('entryType', oneOf(o.entry_type ?? o.entryType, ['Income', 'Expense'] as const));
+    if (bool(o.personal)) r.personal = true;
+    set('vehicle', str(o.vehicle));
+    set('recordType', oneOf(o.record_type ?? o.recordType, ['Fuel', 'Charge', 'Service', 'Repair', 'Parking'] as const));
+    set('odometer', num(o.odometer));
+    set('liters', num(o.liters));
+    const time = str(o.time);
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, reason: `時間格式錯誤：${time}` };
+    set('time', time);
+    set('repeat', oneOf(o.repeat, ['None', 'Weekly', 'Monthly', 'Yearly'] as const));
+    set('meal', oneOf(o.meal, ['breakfast', 'lunch', 'dinner'] as const));
+    set('attend', bool(o.attend));
+    set('billAction', oneOf(o.bill_action ?? o.billAction, ['remind', 'paid'] as const));
+    const due = num(o.due_day ?? o.dueDay);
+    set('dueDay', due != null && Number.isInteger(due) && due >= 1 && due <= 31 ? due : null);
+    set('topic', oneOf(o.topic, LIFE_TOPICS));
+    set('contact', str(o.contact));
+    set('channel', oneOf(o.channel, ['call', 'line', 'sms'] as const));
+    set('target', oneOf(o.target, NAV_KEYS));
+    set('circle', str(o.circle));
+    set('direction', oneOf(o.direction, ['lend', 'borrow'] as const));
+    set('tool', oneOf(o.tool, ['timer', 'dinner'] as const));
+    const min = num(o.minutes);
+    set('minutes', min != null && min > 0 && min <= 1440 ? min : null);
+  }
+  const missing = missingField(r);
   if (missing) return { ok: false, reason: `缺少必要欄位 ${missing}` };
   if (r.date && !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return { ok: false, reason: `日期格式錯誤：${r.date}` };
-  if ((r.amount ?? 0) < 0 || (r.quantity ?? 0) < 0) return { ok: false, reason: '數值不可為負' };
+  if ((r.amount ?? 0) < 0 || (r.quantity ?? 0) < 0 || (r.odometer ?? 0) < 0) return { ok: false, reason: '數值不可為負' };
   return { ok: true, intent: r };
 }
 
 const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
-/** 系統指令（刻意寫短：Gemini Nano 輸入上限約 4000 tokens） */
+/** 系統指令（刻意寫短：Gemini Nano 輸入上限約 4000 tokens；線上模型用同一份） */
 export function intentSystemPrompt(today: string): string {
   const wd = WEEK[new Date(`${today}T00:00:00Z`).getUTCDay()];
   return `你是${APP_NAME} App（一家人的居家管理）的指令解析器。把使用者的一句話轉成 JSON，只輸出 JSON，不要任何說明或 Markdown。
-今天是 ${today}（${wd}）。相對日期（昨天、上週六）請換算成 YYYY-MM-DD。
+今天是 ${today}（${wd}）。日期換算成 YYYY-MM-DD（過去的事用過去日期，行程與提醒用未來日期）。
 
-JSON 欄位：
-{"intent":"query_stock|purchase|consume|discard|asset_event|needs_cloud|unknown",
- "item":字串或null,"quantity":數字或null,"unit":字串或null,
- "amount":數字或null,"store":字串或null,"date":"YYYY-MM-DD"或null,
- "asset":字串或null,"event_type":"maintenance|repair"或null}
+JSON 欄位（沒提到的填 null，不要猜）：
+{"intent":"${INTENTS.join('|')}",
+ "item","quantity","unit","amount","store","date","asset","event_type":"maintenance|repair",
+ "title","category","entry_type":"Expense|Income","personal":布林,
+ "vehicle","record_type":"Fuel|Charge|Service|Repair|Parking","odometer","liters",
+ "time":"HH:MM","repeat":"None|Weekly|Monthly|Yearly",
+ "meal":"breakfast|lunch|dinner","attend":布林,"bill_action":"remind|paid","due_day",
+ "topic":"${LIFE_TOPICS.join('|')}",
+ "contact","channel":"call|line|sms","target":"${NAV_KEYS.join('|')}",
+ "circle","direction":"lend|borrow","tool":"timer|dinner","minutes"}
 
 規則：
-- query_stock：問某物品還有多少、在哪裡、夠不夠。
-- purchase：買了東西。amount 是金額（元），quantity/unit 是數量與單位（包、瓶、串、箱、盒、罐、支）。
-- consume：用掉、拿走、吃掉物品。
-- discard：丟掉、過期、壞掉的耗材。
-- asset_event：家電或設備的保養、清洗、更換濾心（maintenance）或維修（repair）。asset 填設備名稱，花費填 amount。
-- needs_cloud：需要分析、比較、原因、建議、跨月份統計的問題。
-- unknown：和居家物品、採購、設備無關。
-- 沒提到的欄位填 null，不要猜。`;
+- query_stock：問物品還有多少、在哪、夠不夠。
+- purchase：買了東西（item、amount 元、quantity/unit、store）。
+- consume：用掉、拿走、吃掉物品；discard：丟掉、過期、壞掉的耗材。
+- asset_event：家電設備保養清洗（maintenance）或維修（repair），asset 填設備。
+- ledger_entry：記一筆收支，沒有買物品（「午餐 120」「薪水入帳 52000」「電費 1350」）。category：dining/daily/home/transport/utility/fun/other/salary/sell/otherInc；說「個人帳」personal=true。
+- vehicle_event：加油（Fuel）、充電、保養換機油（Service）、維修、停車費；里程填 odometer。
+- plan_event：未來的行程或紀念日（title、date、time；生日紀念日 repeat=Yearly）。
+- meal_rsvp：今天或明天回不回家吃飯（attend）。
+- bill：帳單提醒（「管理費 2000 每月 10 號」→remind、due_day）或已繳（「繳了電話費」→paid）。只說「電費 1350」是 ledger_entry。
+- life_query：問天氣、下雨、空氣、油價、停班停課、發票對獎、匯率、金價、火車、公車、放假。
+- contact_action：打電話或傳訊息給某人（contact）。
+- navigate：打開某個畫面（target）。
+- circle_lend：把物品借給親友（direction=lend）或向親友借（borrow）。
+- tool：計時（timer、minutes）或今天吃什麼（dinner）。
+- needs_cloud：分析、比較、原因、建議、跨月份統計。
+- unknown：以上都不是。`;
 }
 
 // ── 內建規則解析：沒有 Gemini 的裝置（網頁、iPhone、不支援的 Android）或本機失敗時使用 ──
 
-const CN: Record<string, number> = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
-const UNITS = '包|瓶|串|箱|盒|罐|支|個|條|顆|袋|卷|捲|片|組|台|件|打|公斤|公升|斤';
 const STORES = ['全聯', '好市多', 'Costco', '家樂福', '大潤發', '愛買', '7-11', '7-ELEVEN', '小七', '全家', '萊爾富', 'OK', '屈臣氏', '康是美', '寶雅', 'IKEA', '宜家', 'momo', '蝦皮', '美廉社', '頂好', '楓康', '日藥本舖', '大樹', '藥局', '菜市場', '市場'];
 
-function cnNumber(s: string): number | null {
-  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
-  if (s === '十') return 10;
-  const m = s.match(/^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/);
-  if (m) return (m[1] ? CN[m[1]] : 1) * 10 + (m[2] ? CN[m[2]] : 0);
-  return s.length === 1 && s in CN ? CN[s] : null;
-}
+export interface RuleContext { today: string; items?: string[]; assets?: string[]; vehicles?: string[]; circles?: string[] }
 
-function normalize(text: string) {
-  return text
-    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[，、]/g, ',')
-    .replace(/[？]/g, '?')
-    .replace(/(\d),(\d{3})/g, '$1$2')
-    .trim();
-}
-
-function relDate(t: string, today: string): string | null {
-  if (/今天|剛剛|剛才/.test(t)) return today;
-  if (/(上|前一)(週|周|禮拜|星期)(?![一二三四五六日天])/.test(t)) return addDays(today, -7);
-  if (/前天/.test(t)) return addDays(today, -2);
-  if (/昨天|昨晚/.test(t)) return addDays(today, -1);
-  const w = t.match(/(上|這|本)(?:週|周|禮拜|星期)([一二三四五六日天])/);
-  if (w) {
-    const target = '日一二三四五六'.indexOf(w[2] === '天' ? '日' : w[2]);
-    const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-    if (w[1] === '上') {
-      // 上週六＝今天之前最近的週六（與測試集一致）
-      let back = (dow - target + 7) % 7;
-      if (back === 0) back = 7;
-      return addDays(today, -back);
-    }
-    const mondayBased = (d: number) => (d + 6) % 7;
-    return addDays(today, mondayBased(target) - mondayBased(dow));
-  }
-  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
-  if (md) {
-    const y = Number(today.slice(0, 4));
-    let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
-    if (iso > today) iso = `${y - 1}${iso.slice(4)}`;
-    return iso;
-  }
-  return null;
-}
-
-const pick = (t: string, names: string[]) => [...names].sort((a, b) => b.length - a.length).find((n) => n && t.includes(n)) ?? null;
-const clean = (s: string) => s.replace(/^[的了在把,\s]+|[的了,\s?!。]+$/g, '').replace(/^(一些|一點|幾)/, '').trim() || null;
-
-export interface RuleContext { today: string; items?: string[]; assets?: string[] }
-
-/** 內建規則解析（離線、無模型也能用；準確度以 18 題測試集驗證） */
+/** 內建規則解析（離線、無模型也能用；準確度以測試集與 INTENT_DEFS 例句驗證） */
 export function ruleParse(input: string, ctx: RuleContext): Intent {
   const t = normalize(input);
   const r = emptyIntent('unknown');
@@ -159,6 +161,9 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   r.date = relDate(t, ctx.today);
 
   if (/為什麼|為何|比較|建議|怎麼(抓|規劃|省|分配)|分析|趨勢|統計|平均|哪個月|超支/.test(t) && !/買|用了|丟/.test(t)) return { ...emptyIntent('needs_cloud') };
+  // #108：家計簿、車輛、行程、生活資訊…（在倉管規則之前，分開易混淆的句子）
+  const early = earlyRules(t, { today: ctx.today, items, assets, vehicles: ctx.vehicles ?? [], circles: ctx.circles ?? [] });
+  if (early) return early;
 
   // 數量＋單位（阿拉伯或中文數字）
   const qm = t.match(new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})`));
@@ -216,7 +221,7 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     r.quantity = null; r.unit = null; r.amount = null;
     return r;
   }
-  return r.date ? { ...emptyIntent('unknown') } : r;
+  return planRule(t, ctx.today) ?? (r.date ? { ...emptyIntent('unknown') } : r);
 }
 
 /**
@@ -226,6 +231,7 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
  * - 記使用：品項＋數量（或「用完了」全部用完）
  * - 記丟棄：品項＋數量
  * - 記設備：設備＋保養或維修
+ * - #108：記一筆要金額；車輛要種類；行程要標題＋日期；用餐要回不回；繳費要名稱＋動作；生活資訊要主題；聯絡要對象；開畫面要目標；借用要物品＋對象；小工具要種類
  */
 export function ruleConfident(r: Intent): boolean {
   const has = (v: string | null) => v != null && v.trim() !== '';
@@ -235,11 +241,21 @@ export function ruleConfident(r: Intent): boolean {
     case 'consume': return has(r.item) && ((r.quantity != null && r.quantity > 0) || r.allUsed === true);
     case 'discard': return has(r.item) && r.quantity != null && r.quantity > 0;
     case 'asset_event': return has(r.asset) && r.eventType != null;
+    case 'ledger_entry': return r.amount != null && r.amount > 0;
+    case 'vehicle_event': return r.recordType != null;
+    case 'plan_event': return has(r.title ?? null) && !!r.date;
+    case 'meal_rsvp': return r.attend != null;
+    case 'bill': return has(r.title ?? null) && r.billAction != null;
+    case 'life_query': return r.topic != null;
+    case 'contact_action': return has(r.contact ?? null);
+    case 'navigate': return r.target != null;
+    case 'circle_lend': return has(r.item) && has(r.circle ?? null);
+    case 'tool': return r.tool != null;
     default: return false;
   }
 }
 
-/** 18 題中文測試集（與 poc/gemini-nano TestCases.kt 相同；日期依當天計算） */
+/** 18 題中文測試集（與 poc/gemini-nano TestCases.kt 相同；日期依當天計算；#108 起「今天天氣如何」是 life_query） */
 export function benchmarkCases(today: string): Array<{ input: string } & Partial<Intent> & { intent: IntentKind }> {
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
   const lastSat = addDays(today, -(((dow - 6 + 7) % 7) || 7));
@@ -260,7 +276,7 @@ export function benchmarkCases(today: string): Array<{ input: string } & Partial
     { input: '這個月日用品為什麼超支？', intent: 'needs_cloud' },
     { input: '幫我比較這三個月的餐飲花費', intent: 'needs_cloud' },
     { input: '下個月預算怎麼抓比較好', intent: 'needs_cloud' },
-    { input: '今天天氣如何', intent: 'unknown' },
+    { input: '今天天氣如何', intent: 'life_query' },
     { input: '講個笑話', intent: 'unknown' },
   ];
 }

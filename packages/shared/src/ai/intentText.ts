@@ -1,0 +1,119 @@
+/**
+ * 內建規則共用的文字處理（全形數字、中文數字、相對日期、時間）。
+ * 純函式、不依賴裝置，供 ai/intent 與 ai/intentRules 使用。
+ */
+import { addDays } from '../stock';
+
+export const CN: Record<string, number> = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
+export const UNITS = '包|瓶|串|箱|盒|罐|支|個|條|顆|袋|卷|捲|片|組|台|件|打|公斤|公升|斤';
+
+export function cnNumber(s: string): number | null {
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (s === '十') return 10;
+  const m = s.match(/^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/);
+  if (m) return (m[1] ? CN[m[1]] : 1) * 10 + (m[2] ? CN[m[2]] : 0);
+  return s.length === 1 && s in CN ? CN[s] : null;
+}
+
+export function normalize(text: string) {
+  return text
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[，、]/g, ',')
+    .replace(/[？]/g, '?')
+    .replace(/[：]/g, ':')
+    .replace(/(\d),(\d{3})/g, '$1$2')
+    .trim();
+}
+
+const dowOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+const WD = '日一二三四五六';
+
+/** 過去的相對日期（記帳、採購、使用）：今天、昨天、上週六、11/10（比今天晚就算去年） */
+export function relDate(t: string, today: string): string | null {
+  if (/今天|剛剛|剛才/.test(t)) return today;
+  if (/(上|前一)(週|周|禮拜|星期)(?![一二三四五六日天])/.test(t)) return addDays(today, -7);
+  if (/前天/.test(t)) return addDays(today, -2);
+  if (/昨天|昨晚/.test(t)) return addDays(today, -1);
+  const w = t.match(/(上|這|本)(?:週|周|禮拜|星期)([一二三四五六日天])/);
+  if (w) {
+    const target = WD.indexOf(w[2] === '天' ? '日' : w[2]);
+    const dow = dowOf(today);
+    if (w[1] === '上') {
+      // 上週六＝今天之前最近的週六（與測試集一致）
+      let back = (dow - target + 7) % 7;
+      if (back === 0) back = 7;
+      return addDays(today, -back);
+    }
+    const mondayBased = (d: number) => (d + 6) % 7;
+    return addDays(today, mondayBased(target) - mondayBased(dow));
+  }
+  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
+  if (md) {
+    const y = Number(today.slice(0, 4));
+    let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
+    if (iso > today) iso = `${y - 1}${iso.slice(4)}`;
+    return iso;
+  }
+  return null;
+}
+
+/** 日期詞（排除後剩下的才是標題） */
+export const FUTURE_DATE_RE = /(今天|今晚|今早|明天|明晚|明早|後天|大後天|(下下|下|這|本)?(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}[月/]\d{1,2}[日號]?|(每個?月|每月)?\s*\d{1,2}\s*[號日])/g;
+
+/** 未來的日期（行程、提醒）：明天、週六、下週三、3/5（比今天早就算明年）、10 號 */
+export function futureDate(t: string, today: string): string | null {
+  if (/大後天/.test(t)) return addDays(today, 3);
+  if (/後天/.test(t)) return addDays(today, 2);
+  if (/明天|明晚|明早/.test(t)) return addDays(today, 1);
+  if (/今天|今晚|今早|晚上|中午|傍晚/.test(t) && !/(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}[月/]\d/.test(t)) return today;
+  const w = t.match(/(下下|下|這|本)?(?:週|周|禮拜|星期)([一二三四五六日天])/);
+  if (w) {
+    const target = WD.indexOf(w[2] === '天' ? '日' : w[2]);
+    const mondayBased = (d: number) => (d + 6) % 7;
+    const dow = dowOf(today);
+    if (w[1] === '下' || w[1] === '下下') {
+      // 下週X＝下週一開始的那一週
+      const nextMonday = addDays(today, 7 - mondayBased(dow));
+      return addDays(nextMonday, mondayBased(target) + (w[1] === '下下' ? 7 : 0));
+    }
+    const ahead = (target - dow + 7) % 7;
+    return addDays(today, ahead);
+  }
+  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
+  if (md) {
+    const y = Number(today.slice(0, 4));
+    let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
+    if (iso < today) iso = `${y + 1}${iso.slice(4)}`;
+    return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(iso) ? iso : null;
+  }
+  const d = t.match(/(\d{1,2})\s*[號日]/);
+  if (d) {
+    const day = Number(d[1]);
+    if (day < 1 || day > 31) return null;
+    const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+    let iso = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (iso < today) iso = m === 12 ? `${y + 1}-01-${String(day).padStart(2, '0')}` : `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return iso;
+  }
+  return null;
+}
+
+export const TIME_RE = /(早上|上午|中午|下午|晚上|傍晚|凌晨)?\s*(\d{1,2}|[一二兩三四五六七八九十]{1,3})\s*(?:點|:|時)\s*(半|\d{1,2}\s*分?)?/;
+
+/** 「10 點」「下午三點半」「19:30」→ HH:MM；沒有時間回傳 null */
+export function timeOf(t: string): string | null {
+  const m = t.match(TIME_RE);
+  if (!m) return null;
+  let h = cnNumber(m[2]);
+  if (h == null || h > 24) return null;
+  const min = m[3] === '半' ? 30 : m[3] ? Number(m[3].replace(/\D/g, '')) : 0;
+  if (min > 59) return null;
+  if ((m[1] === '下午' || m[1] === '晚上' || m[1] === '傍晚') && h < 12) h += 12;
+  if (m[1] === '中午' && h < 6) h += 12;
+  if (h === 24) h = 0;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+export const pick = (t: string, names: string[]) => [...names].sort((a, b) => b.length - a.length).find((n) => n && t.includes(n)) ?? null;
+export const clean = (s: string) => s.replace(/^[的了在把,\s]+|[的了,\s?!。]+$/g, '').replace(/^(一些|一點|幾)/, '').trim() || null;

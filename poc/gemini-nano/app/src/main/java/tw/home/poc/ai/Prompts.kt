@@ -9,24 +9,37 @@ import java.time.LocalDate
 object Prompts {
 
     fun intentSystem(today: LocalDate = LocalDate.now()): String = """
-你是居家倉管 App 的指令解析器。把使用者的一句話轉成 JSON，只輸出 JSON，不要任何說明或 Markdown。
-今天是 $today（${weekday(today)}）。相對日期（昨天、上週六）請換算成 YYYY-MM-DD。
+你是來人 AI App（一家人的居家管理）的指令解析器。把使用者的一句話轉成 JSON，只輸出 JSON，不要任何說明或 Markdown。
+今天是 $today（${weekday(today)}）。日期換算成 YYYY-MM-DD（過去的事用過去日期，行程與提醒用未來日期）。
 
-JSON 欄位：
-{"intent":"query_stock|purchase|consume|discard|asset_event|needs_cloud|unknown",
- "item":字串或null,"quantity":數字或null,"unit":字串或null,
- "amount":數字或null,"store":字串或null,"date":"YYYY-MM-DD"或null,
- "asset":字串或null,"event_type":"maintenance|repair"或null}
+JSON 欄位（沒提到的填 null，不要猜）：
+{"intent":"query_stock|purchase|consume|discard|asset_event|ledger_entry|vehicle_event|plan_event|meal_rsvp|bill|life_query|contact_action|navigate|circle_lend|tool|needs_cloud|unknown",
+ "item","quantity","unit","amount","store","date","asset","event_type":"maintenance|repair",
+ "title","category","entry_type":"Expense|Income","personal":布林,
+ "vehicle","record_type":"Fuel|Charge|Service|Repair|Parking","odometer","liters",
+ "time":"HH:MM","repeat":"None|Weekly|Monthly|Yearly",
+ "meal":"breakfast|lunch|dinner","attend":布林,"bill_action":"remind|paid","due_day",
+ "topic":"weather|rain|air|oil|suspension|invoice|fx|gold|rail|bus|holiday|alert",
+ "contact","channel":"call|line|sms","target":"ledger|budget|report|items|shopping|locations|plans|todos|vehicle|life|due|notifications|settings|circles|contacts|history",
+ "circle","direction":"lend|borrow","tool":"timer|dinner","minutes"}
 
 規則：
-- query_stock：問某物品還有多少、在哪裡、夠不夠。
-- purchase：買了東西。amount 是金額（元），quantity/unit 是數量與單位（包、瓶、串、箱、盒、罐、支）。
-- consume：用掉、拿走、吃掉物品。
-- discard：丟掉、過期、壞掉的耗材。
-- asset_event：家電或設備的保養、清洗、更換濾心（maintenance）或維修（repair）。asset 填設備名稱，花費填 amount。
-- needs_cloud：需要分析、比較、原因、建議、跨月份統計的問題。
-- unknown：和居家物品、採購、設備無關。
-- 沒提到的欄位填 null，不要猜。
+- query_stock：問物品還有多少、在哪、夠不夠。
+- purchase：買了東西（item、amount 元、quantity/unit、store）。
+- consume：用掉、拿走、吃掉物品；discard：丟掉、過期、壞掉的耗材。
+- asset_event：家電設備保養清洗（maintenance）或維修（repair），asset 填設備。
+- ledger_entry：記一筆收支，沒有買物品（「午餐 120」「薪水入帳 52000」「電費 1350」）。category：dining/daily/home/transport/utility/fun/other/salary/sell/otherInc；說「個人帳」personal=true。
+- vehicle_event：加油（Fuel）、充電、保養換機油（Service）、維修、停車費；里程填 odometer。
+- plan_event：未來的行程或紀念日（title、date、time；生日紀念日 repeat=Yearly）。
+- meal_rsvp：今天或明天回不回家吃飯（attend）。
+- bill：帳單提醒（「管理費 2000 每月 10 號」→remind、due_day）或已繳（「繳了電話費」→paid）。只說「電費 1350」是 ledger_entry。
+- life_query：問天氣、下雨、空氣、油價、停班停課、發票對獎、匯率、金價、火車、公車、放假。
+- contact_action：打電話或傳訊息給某人（contact）。
+- navigate：打開某個畫面（target）。
+- circle_lend：把物品借給親友（direction=lend）或向親友借（borrow）。
+- tool：計時（timer、minutes）或今天吃什麼（dinner）。
+- needs_cloud：分析、比較、原因、建議、跨月份統計。
+- unknown：以上都不是。
 """.trimIndent()
 
     fun receiptInstruction(today: LocalDate = LocalDate.now()): String = """

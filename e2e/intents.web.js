@@ -1,0 +1,168 @@
+// AI 助手新意圖 e2e（#108，網頁版、只用內建規則）：
+// 記一筆、車輛、行程、用餐確認、繳費提醒與已繳 → 各自的確認卡；確認後寫入、Toast 可復原；
+// 生活資訊沒有快取時引導更新；開畫面直接開啟；聯絡說明；小工具；上鎖模組（家計簿）先要求解鎖。
+// 執行：
+//   cd app && EXPO_OFFLINE=1 npx expo export --platform web
+//   node e2e/intents.web.js
+// 截圖（失敗時）寫到 E2E_SHOTS（預設系統暫存資料夾）；不要提交進 repo
+const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const DIST = process.env.E2E_DIST ?? path.join(__dirname, '../app/dist');
+const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
+const PORT = Number(process.env.E2E_PORT ?? 8081);
+const URL = `http://localhost:${PORT}`;
+const PIN = '2580';
+const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
+const server = http.createServer((req, res) => {
+  let f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));
+  if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html');
+  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+const checks = [];
+const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${ok ? '✓' : '✗'} ${label}`); };
+
+(async () => {
+  await new Promise((r) => server.listen(PORT, r));
+  const b = await chromium.launch();
+  const A = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })).newPage();
+  const errs = [];
+  A.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
+  const last = async () => (await A.getByTestId('ai-msg-assistant').last().textContent());
+  const say = async (q) => {
+    const n = await A.getByTestId('ai-msg-assistant').count();
+    await A.getByTestId('ai-input').fill(q);
+    await A.getByTestId('ai-send').click();
+    await A.waitForFunction((k) => document.querySelectorAll('[data-testid="ai-msg-assistant"]').length > k, n);
+    await A.waitForTimeout(200);
+  };
+  const cardTitle = async () => (await A.getByTestId('ai-card').last().textContent());
+  const confirmLast = async () => {
+    await A.getByTestId('ai-card-confirm').last().click();
+    await A.getByTestId('toast').waitFor();
+    return (await A.getByTestId('toast').textContent());
+  };
+
+  try {
+    await A.goto(`${URL}/`);
+    await acceptConsent(A);
+    await A.getByTestId('go-create').click();
+    await A.getByTestId('household-name').fill('甜蜜的家');
+    await A.getByTestId('display-name').fill('媽媽');
+    await A.getByTestId('name-next').click();
+    await A.getByTestId('module-vehicle').click();
+    await A.getByTestId('module-life').click();
+    await A.getByTestId('create-submit').click();
+    await A.getByTestId('access-next').click();
+    await A.getByTestId('spaces-next').click();
+    await A.getByTestId('items-skip').click();
+    await A.waitForTimeout(800);
+
+    // 一台車
+    await A.goto(`${URL}/vehicle`);
+    await A.getByTestId('vehicle-empty').getByRole('button').click();
+    await A.getByTestId('vehicle-name').fill('家用車');
+    await A.getByTestId('vehicle-odometer').fill('35000');
+    await A.getByTestId('vehicle-save').click();
+    await A.getByTestId('vehicle-odo').waitFor();
+
+    // 只用內建規則
+    await A.goto(`${URL}/assistant`);
+    await A.getByTestId('ai-empty').waitFor();
+    await A.getByTestId('ai-engine').click();
+    await A.getByTestId('ai-mode-rules').click();
+    await A.keyboard.press('Escape');
+    await A.waitForTimeout(400);
+
+    // 記一筆 → 確認 → 復原
+    await say('午餐 120');
+    check((await cardTitle()).includes('記一筆') && (await cardTitle()).includes('共用帳記一筆支出 NT$ 120（餐飲）'), '「午餐 120」→ 記一筆確認卡（共用帳、餐飲）');
+    const t1 = await confirmLast();
+    check(t1.includes('已記一筆 NT$ 120') && t1.includes('復原'), `確認後 Toast 完成式＋復原（${t1.trim()}）`);
+    await A.getByTestId('toast-undo').click();
+    await A.waitForTimeout(400);
+    check((await A.getByTestId('ai-card-state').last().textContent()).includes('已取消'), '復原後卡片改為已取消');
+
+    // 易混淆：電費 1350 記一筆、繳了電話費 → 繳費
+    await say('電費 1350');
+    check((await cardTitle()).includes('水電瓦斯'), '「電費 1350」→ 記一筆（水電瓦斯），不是繳費');
+    await A.getByTestId('ai-card-cancel').last().click();
+    await say('繳了電話費');
+    check((await cardTitle()).startsWith('記繳費'), '「繳了電話費」→ 記繳費卡');
+    await A.getByTestId('ai-card-confirm').last().click();
+    await A.getByTestId('ai-card-error').last().waitFor();
+    check((await A.getByTestId('ai-card-error').last().textContent()).includes('請輸入金額'), '已繳沒金額時擋下');
+    await A.getByTestId('ai-card-amount').last().fill('899');
+    check((await confirmLast()).includes('繳電話費'), '補金額後記進家計簿');
+
+    // 繳費提醒
+    await say('管理費 2000 每月 10 號');
+    check((await cardTitle()).includes('繳費提醒') && (await cardTitle()).includes('每月'), '「管理費 2000 每月 10 號」→ 繳費提醒（每月）');
+    check((await confirmLast()).includes('繳管理費 NT$ 2,000'), '繳費提醒寫進家庭計劃待辦');
+
+    // 車輛：一台車自動帶入
+    await say('加油 1200 里程 35210');
+    check((await cardTitle()).includes('記車輛・加油') && (await cardTitle()).includes('家用車'), '「加油 1200 里程 35210」→ 記車輛（自動帶入家用車）');
+    check((await confirmLast()).includes('已記錄家用車加油 NT$ 1,200'), '車輛紀錄寫入');
+
+    // 行程、用餐
+    await say('週六 10 點帶小明打疫苗');
+    check((await cardTitle()).includes('新增行程・帶小明打疫苗'), '行程確認卡');
+    check((await confirmLast()).includes('已加入「帶小明打疫苗」'), '行程寫入家庭計劃');
+    await say('今晚不回家吃飯');
+    check((await cardTitle()).includes('用餐確認・不回家吃晚餐'), '用餐確認卡');
+    check((await confirmLast()).includes('媽媽 不回家吃晚餐'), '用餐確認寫入家庭計劃（帶成員名稱）');
+
+    // 不寫入的意圖
+    await say('明天會下雨嗎');
+    check((await last()).includes('還沒有降雨的資料'), '生活資訊：沒有快取時引導更新（不發請求）');
+    await say('打給陳師傅');
+    check((await last()).includes('通訊錄還沒推出'), '聯絡：通訊錄推出前說明');
+    await say('計時 10 分鐘');
+    check(await A.getByTestId('ai-timer').last().isVisible(), '小工具：計時倒數');
+    await say('講個笑話');
+    check((await last()).includes('我可以幫你'), 'unknown：列出能做的事');
+    await say('開家計簿');
+    await A.waitForURL(/\/ledger/);
+    check(true, '「開家計簿」直接開啟家計簿');
+    await A.waitForTimeout(800);
+    await A.screenshot({ path: path.join(SHOTS, 'intents-ledger.png') });
+    check((await A.locator('body').innerText()).includes('899'), '家計簿看得到助手記的帳');
+
+    // 上鎖家計簿 → 助手先要求解鎖
+    await A.goto(`${URL}/security`);
+    await A.getByTestId('pin-open').click();
+    await A.getByTestId('pin-new').fill(PIN);
+    await A.getByTestId('pin-confirm').fill(PIN);
+    await A.getByTestId('pin-save').click();
+    await A.getByText('已設定 App 內 PIN').waitFor();
+    await A.getByTestId('module-lock-ledger').click();
+    await A.getByText('已將「家計簿」上鎖，進入時需要驗證').waitFor();
+    await A.goto(`${URL}/assistant`);
+    await A.getByTestId('ai-input').waitFor();
+    await say('晚餐 250');
+    check((await last()).includes('家計簿已上鎖'), '家計簿上鎖時「晚餐 250」先要求解鎖');
+    check((await A.getByTestId('ai-card').count()) === 0 || !(await cardTitle()).includes('250'), '上鎖時不產生確認卡');
+    const cards = await A.getByTestId('ai-card').count();
+    await A.getByTestId('ai-unlock').last().click();
+    await A.getByTestId('module-unlock-sheet-pin').fill(PIN);
+    await A.getByTestId('module-unlock-sheet-pin-submit').click();
+    await A.waitForFunction((k) => document.querySelectorAll('[data-testid="ai-card"]').length > k, cards);
+    check((await cardTitle()).includes('NT$ 250'), '解鎖後產生確認卡');
+  } catch (e) {
+    await A.screenshot({ path: path.join(SHOTS, 'intents-fail.png') }).catch(() => 0);
+    throw e;
+  } finally {
+    console.log('page errors:', errs.length, errs.slice(0, 3));
+    await b.close();
+    server.close();
+  }
+  const failed = checks.filter((c) => !c.ok);
+  if (failed.length || errs.length) { console.error('FAIL', failed.map((c) => c.label).join('；'), errs.join('；')); process.exit(1); }
+  console.log('intents OK');
+})().catch((e) => { console.error('FAIL', e.message.slice(0, 800)); process.exit(1); });

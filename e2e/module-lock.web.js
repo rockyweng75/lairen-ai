@@ -7,6 +7,7 @@
 // 截圖（失敗時）寫到 E2E_SHOTS（預設系統暫存資料夾）；不要提交進 repo
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
+const { acceptConsent } = require('./lib/consent');
 const { readLocal } = require('./lib/local');
 const { acceptConsent } = require('./lib/consent');
 const http = require('http');
