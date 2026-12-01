@@ -2,7 +2,7 @@
 
 開發時先看這裡，找到相關章節後只讀那一段（用章節標題搜尋），不要整份讀完。docs/archive/ 內是封存紀錄，平常不需要讀。
 
-## docs/data-model.md（89 KB，632 行）
+## docs/data-model.md（94 KB，649 行）
 
 - L3 開發原則
 - L12 技術
@@ -18,25 +18,26 @@
   - L207 模組關聯（#37）
 - L217 7. 車輛管理
 - L251 8. AI 助手
-- L323 9. 生活資訊（#46，選用模組）
-  - L397 生活資訊擴充（#49）
-- L433 10. 親友圈（#95，家庭之間共享物品）
-- L456 衍生規則
-- L464 靜態頁面清單（Phase 2，家計簿模組）
-- L469 靜態頁面清單（Phase 3，家庭計劃模組）
-- L474 靜態頁面清單（Phase 4，車輛管理模組）
-- L478 紀錄與總覽（由現有資料計算，不新增資料表）
-- L491 通知中心（全家共用）
-- L500 快速輸入
-- L524 桌面小工具（Android，issue #32）
-- L547 第一次使用（Onboarding）
-- L564 靜態頁面清單（Phase 1，Claude Design）
-  - L577 付費開放資料平台：自己的金鑰或訂閱線上平台
-  - L591 裝置上的機密資料（加密保存）
-- L606 回報問題與診斷日誌（#86）
-- L619 使用聲明與法律文件（#90）
+- L324 9. 生活資訊（#46，選用模組）
+  - L398 生活資訊擴充（#49）
+- L434 10. 親友圈（#95，家庭之間共享物品）
+- L457 11. 家庭通訊錄（#106）
+- L473 衍生規則
+- L481 靜態頁面清單（Phase 2，家計簿模組）
+- L486 靜態頁面清單（Phase 3，家庭計劃模組）
+- L491 靜態頁面清單（Phase 4，車輛管理模組）
+- L495 紀錄與總覽（由現有資料計算，不新增資料表）
+- L508 通知中心（全家共用）
+- L517 快速輸入
+- L541 桌面小工具（Android，issue #32）
+- L564 第一次使用（Onboarding）
+- L581 靜態頁面清單（Phase 1，Claude Design）
+  - L594 付費開放資料平台：自己的金鑰或訂閱線上平台
+  - L608 裝置上的機密資料（加密保存）
+- L623 回報問題與診斷日誌（#86）
+- L636 使用聲明與法律文件（#90）
 
-## docs/security.md（48 KB，378 行）
+## docs/security.md（48 KB，379 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -62,23 +63,23 @@
   - L207 8.2 App 鎖（`app/src/data/appLock.ts`、`app/src/features/AppLock.tsx`）
   - L213 8.3 畫面保護（FLAG_SECURE）
   - L217 8.4 自備金鑰主機白名單
-  - L224 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）
-  - L229 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
-  - L236 8.7 邀請碼與配對碼
-  - L243 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
-  - L250 8.9 語音喚醒（依 #57 補充）
-  - L255 8.10 新增的原生套件
-  - L264 8.11 Android 權限最小化（PR #78、#79）
-  - L269 8.12 模組上鎖（#94，`app/src/data/moduleLock.ts`、`app/src/data/pin.ts`、`@home/shared` `pinLock.ts`、`app/src/features/ModuleLock.tsx`）
-  - L287 8.13 位置（#92，天氣「目前位置」）
-- L297 9. 回報問題與診斷日誌（#86，需統籌確認）
-  - L301 9.1 資料流
-  - L312 9.2 不記與不送
-  - L319 9.3 已知限制
-- L326 10. 自備金鑰分享給家人（#93，需統籌確認）
-- L338 11. 親友圈（#95，需統籌確認）
-- L351 12. 線上模型送出範圍的最後過濾（#112）
-- L364 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
+  - L225 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）
+  - L230 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
+  - L237 8.7 邀請碼與配對碼
+  - L244 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
+  - L251 8.9 語音喚醒（依 #57 補充）
+  - L256 8.10 新增的原生套件
+  - L265 8.11 Android 權限最小化（PR #78、#79）
+  - L270 8.12 模組上鎖（#94，`app/src/data/moduleLock.ts`、`app/src/data/pin.ts`、`@home/shared` `pinLock.ts`、`app/src/features/ModuleLock.tsx`）
+  - L288 8.13 位置（#92，天氣「目前位置」）
+- L298 9. 回報問題與診斷日誌（#86，需統籌確認）
+  - L302 9.1 資料流
+  - L313 9.2 不記與不送
+  - L320 9.3 已知限制
+- L327 10. 自備金鑰分享給家人（#93，需統籌確認）
+- L339 11. 親友圈（#95，需統籌確認）
+- L352 12. 線上模型送出範圍的最後過濾（#112）
+- L365 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
 
 ## docs/sync-design.md（29 KB，241 行）
 
@@ -101,7 +102,7 @@
 - L227 8. 實作狀態（2026-11-13）
 - L238 9. 待確認
 
-## docs/handoff.md（26 KB，315 行）
+## docs/handoff.md（28 KB，338 行）
 
 - L6 1. 範圍與里程碑
 - L20 2. 專案結構
@@ -113,14 +114,16 @@
   - L219 家計簿
   - L235 家庭計劃
   - L254 車輛管理
-  - L271 Android 小工具（Widget）
-- L275 6. 測試重點
-- L282 7. CLAUDE.md 草稿
-- L289 必讀
-- L294 規則
-- L303 指令
-- L307 完成定義
-- L312 8. 給 Claude Code 的第一個任務（建議）
+  - L271 生活資訊
+  - L282 通訊錄（#106）
+  - L294 Android 小工具（Widget）
+- L298 6. 測試重點
+- L305 7. CLAUDE.md 草稿
+- L312 必讀
+- L317 規則
+- L326 指令
+- L330 完成定義
+- L335 8. 給 Claude Code 的第一個任務（建議）
 
 ## docs/feedback.md（11 KB，123 行）
 
@@ -140,7 +143,7 @@
   - L99 部署步驟（擁有者操作）
 - L117 6. 測試
 
-## docs/progress.md（37 KB，184 行）
+## docs/progress.md（41 KB，208 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -154,3 +157,5 @@
 - L138 連結指令：lairen:// 讓捷徑、Tasker、其他 App 呼叫來人（#110）
 - L154 來人啊的互動幽默：桌面名稱、招呼、管家語氣（#113）
 - L170 新功能整合補強（#112）
+- L185 生活資訊用圖示取代部分文字（#102）
+- L196 家庭通訊錄（#106）

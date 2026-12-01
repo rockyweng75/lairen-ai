@@ -37,3 +37,4 @@ export * from './planCalendar';
 export * from './feedback';
 export * from './pinLock';
 export * from './legal';
+export * from './contacts';

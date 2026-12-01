@@ -5,7 +5,7 @@
 
 // ── 1. redact ────────────────────────────────────────────
 
-export type RedactKind = 'apiKey' | 'token' | 'privateKey' | 'invite' | 'invoice' | 'email' | 'phone' | 'amount';
+export type RedactKind = 'apiKey' | 'token' | 'privateKey' | 'invite' | 'invoice' | 'email' | 'phone' | 'account' | 'amount';
 
 const RULES: Array<{ kind: RedactKind; re: RegExp; keep?: (m: string, ...g: string[]) => string }> = [
   // PEM 私鑰區塊（整段）
@@ -28,6 +28,9 @@ const RULES: Array<{ kind: RedactKind; re: RegExp; keep?: (m: string, ...g: stri
   { kind: 'token', re: /\b[A-Za-z0-9_-]{40,}={0,2}/g },
   // 20～39 字、同時有大寫、小寫與數字的 base64url（同步權杖 24 bytes＝32 字等隨機值；UUID、hex id 沒有大寫不會被遮，#86）
   { kind: 'token', re: /(^|[^A-Za-z0-9_-])((?=[A-Za-z0-9_-]{0,38}[A-Z])(?=[A-Za-z0-9_-]{0,38}[a-z])(?=[A-Za-z0-9_-]{0,38}\d)[A-Za-z0-9_-]{20,39})(?![A-Za-z0-9_=-])/g, keep: (_m, pre) => `${pre}[已遮蔽:token]` },
+  // #106 通訊錄的動作連結：tel:／sms:、LINE／WhatsApp／Telegram／Messenger 網址（含帳號或電話）
+  { kind: 'phone', re: /\b(?:tel|sms):[+\d][\d,;=+-]*(?:\?[^\s"']*)?/gi },
+  { kind: 'account', re: /\b(?:https?:\/\/)?(?:wa\.me|t\.me|telegram\.me|m\.me|lin\.ee|line\.me\/(?:R\/)?ti\/p)\/[^\s"'<>)]+/gi },
   // Email
   { kind: 'email', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
   // 電子發票號碼：兩個英文字母＋8 位數字（可有連字號）
@@ -35,6 +38,9 @@ const RULES: Array<{ kind: RedactKind; re: RegExp; keep?: (m: string, ...g: stri
   // 台灣電話：手機 09xx-xxx-xxx、+886、市話 (02)xxxx-xxxx、02-xxxx-xxxx
   { kind: 'phone', re: /(?:\+886[\s-]?9\d{2}|\b09\d{2})[\s-]?\d{3}[\s-]?\d{3}\b/g },
   { kind: 'phone', re: /(?:\(0\d{1,2}\)\s?|\b0\d{1,2}-)\d{3,4}-?\d{4}\b/g },
+  // #106 沒有分隔的市話、+886 市話、wa.me 格式的 8869xxxxxxxx
+  { kind: 'phone', re: /\+886[\s-]?[2-8][\s-]?\d{3,4}[\s-]?\d{4}\b/g },
+  { kind: 'phone', re: /\b(?:0[2-8]\d{7,8}|8869\d{8})\b/g },
   // 金額：NT$ 1,280、$1280、1,280 元
   { kind: 'amount', re: /(?:NT\$|NTD|\$)\s?\d[\d,]*(?:\.\d+)?/gi },
   { kind: 'amount', re: /\d[\d,]*(?:\.\d+)?\s?(?:元|塊)/g },

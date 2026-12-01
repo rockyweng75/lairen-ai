@@ -15,6 +15,7 @@ import { intentModule, lockName, type LockKey } from '../data/moduleLock';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
 import { collectOnlineForbidden, guardOnlineCall } from '../data/onlineScope';
+import { contactViews } from '../data/contacts';
 import { callOnline, DEFAULT_ONLINE, loadOnline, loadSharedOnline, onlineReady, photoForModel, type OnlineSettings } from '../data/onlineModel';
 import { persist } from '../data/persist';
 import { makePhotoCache } from '../data/photoCache';
@@ -39,7 +40,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
   const toast = opts.show ? { show: opts.show } : realToast;
   const router = useRouter();
   const go = (href: string) => (opts.onNavigate ? opts.onNavigate(href) : router.push(href as never));
-  const { sync, me, household, mutate, sealPersonal } = useSession();
+  const { sync, me, household, mutate, sealPersonal, openPrivate } = useSession();
   const ai = useLocalAi();
   // ＃113 管家語氣：回覆開頭一句（嚴肅情境不加）；記住上一句避免連續重複
   const [persona, , personaLoaded] = usePersona();
@@ -81,7 +82,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
   };
   const append = (m: Omit<ChatMessage, 'id' | 'at'>) => { const full = { id: Crypto.randomUUID(), at: new Date().toISOString(), ...m }; save([...msgsRef.current, full]); return full; };
   const patch = (id: string, p: Partial<ChatMessage>) => save(msgsRef.current.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: guardOnlineCall((c: OnlineConfig, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r), () => collectOnlineForbidden(sync, household?.id ?? null)) } : null;
+  const onlineModel: OnlineModel | null = onlineReady(effOnline) ? { config: effOnline, call: guardOnlineCall((c: OnlineConfig, r) => callOnline({ ...c, boundHost: effOnline.boundHost }, r), () => collectOnlineForbidden(sync, household?.id ?? null, { id: me?.id ?? null, open: openPrivate })) } : null;
   const providerName = onlineModel ? ONLINE_PROVIDERS[effOnline.provider].name : null;
   const setMode = (v: EngineMode) => { setModeState(v); void persist.write('assistant.mode', v); };
   const setAccess = (next: Partial<AccessChoices>) => { setAccessState(next); void persist.write(ACCESS_KEY, next); };
@@ -110,7 +111,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
       return;
     }
-    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m) });
+    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined });
     const it = u.intent.intent === 'query_stock' ? matchItem(sync, u.intent.item, 'Consumable') : null;
     const lowStock = it?.low ? { name: it.name, left: `${Math.round(it.stock * 100) / 100} ${it.baseUnit}` } : undefined;
     const text = withPersona(u.intent, { ...reply, external: extra.external, lowStock });

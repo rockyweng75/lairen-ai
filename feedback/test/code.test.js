@@ -50,6 +50,8 @@ test('遮罩規則與 @home/shared 同步（redact 與 scrub）', () => {
     '8.8.8.8 192.168.0.5 172.16.3.4 ::1 2001:db8::1 fe80:0:0:0:1:2:3:4 25.0330, 121.5654 12:34:56',
     '/data/user/0/tw.lairen.app/files /storage/emulated/0/DCIM /Users/rocky/x /home/claude/y C:\\Users\\rocky\\a file:///tmp/x',
     '一般中文訊息・同步完成・中繼・拉 3 推 1・820ms',
+    // issue 106 通訊錄
+    'tel:+886912345678 sms:+886912345678?body=hi 0223456789 +886 2 2345 6789 886912345678 https://wa.me/886912345678 https://line.me/ti/p/~chen_fix t.me/chen_fix https://m.me/chen.fix',
     '權杖 Xy3_kP9qLmN2vB7tR4wZ8cD1fG6hJ0aE 與 -Xy3kP9qLmN2vB7tR4wZ8cD1 與 ReferenceErrorHappened 與 abc123def456ghi789jkl0',
     '同步失敗 http://192.168.1.20:8787/h/abc/ops?token=[已遮蔽:token] [已遮蔽:amount] https://a.example.com/x[1]',
   ];

@@ -117,7 +117,7 @@ lairen-ai/
 - 需實機：「Hey Google，打開來人啊」、語音招呼播放（系統文字轉語音、台灣中文語音）、念完自動聆聽
 
 **連結指令**（#110，`lairen://`；設定 → 進階 → 連結指令）
-- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
+- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts（#106 起開啟通訊錄）>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
 - [x] 一律只帶入：寫入類產生確認卡並標示「來自其他 App 的指令」；惡意或不認得的參數整個拒絕，只顯示原因
 - [x] 長度上限、去除控制字元、不接受金鑰與同步設定類參數；上鎖模組先解鎖；個人帳不能由外部開啟
 - [x] 長按圖示捷徑：記一筆、加入採購、問來人、拍照記帳
@@ -278,6 +278,18 @@ lairen-ai/
 - [x] #102 每個圖示都有 accessibilityLabel（例「紫外線指數 7，高」）或標記為裝飾；數值與小字不重複唸
 - [x] #102 e2e `life-icons.web.js`：無障礙標籤、淺色／深色截圖比對（可給基準資料夾逐像素比對，截圖不提交）
 - [ ] #102 實機：TalkBack 唸法、小螢幕（≤ 360dp）四格指標換行、深色模式圖示清晰度；匯率、國道卡片尚未推出（之後沿用同一組 TileHeader）
+
+### 通訊錄（#106）
+
+**通訊錄**（contacts）→ Contact
+- [x] 分類篩選（全部＋有聯絡人的分類：家人、親戚、醫療、學校、維修、物業、緊急、其他）
+- [x] 點一下展開動作圖示列（撥號 tel:、簡訊 sms:、LINE、WhatsApp、Telegram、Messenger、Email，只顯示有填的）；地址、備註、連結、分享 vCard
+- [x] 左滑編輯／刪除（SwipeRow）；刪除可復原；新增、編輯用 BottomSheet
+- [x] 私人聯絡人只存在本人的個人帳（密文），家人看不到；家庭成員自動出現，聯絡方式本人填寫、預設不分享
+- [x] 從手機聯絡人匯入：貼上 vCard（不要求 READ_CONTACTS）；設備／車輛／行程可連結；緊急聯絡人在今天頁一鍵撥號
+- [x] 統一入口搜尋聯絡人、`lairen://open/contacts`、助手「打給陳師傅」「傳 LINE 給媽媽」；通訊錄獨立上鎖
+- [x] e2e `contacts.web.js`：新增 → 動作列連結 → 家人裝置看到（私人看不到）、成員卡分享
+- [ ] 實機：tel:／sms: 開撥號與簡訊 App、LINE／WhatsApp／Telegram／Messenger 已安裝與未安裝、Android 聯絡人 App 分享 vCard 文字、TalkBack 唸動作列
 
 ### Android 小工具（Widget）
 - [ ] 一鍵用掉、勾選採購清單不開 App；記帳與加油以小視窗輸入

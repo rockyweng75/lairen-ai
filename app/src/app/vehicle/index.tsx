@@ -1,3 +1,4 @@
+import { LinkedContacts } from '../../features/contacts/LinkedContacts';
 import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -237,6 +238,7 @@ export default function VehicleOverview() {
             })}
           </SwipeGroup>
         </Section>
+        {v ? <LinkedContacts type="vehicle" id={v.id} /> : null}
       </ScrollView>
 
       <VehicleSheet visible={!!vehicleSheet} editing={vehicleSheet?.editing ? v : null} onClose={() => setVehicleSheet(null)} onSaved={(m, id) => { toast.show({ message: m }); if (id) select(id); }} />

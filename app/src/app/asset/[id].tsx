@@ -1,3 +1,4 @@
+import { LinkedContacts } from '../../features/contacts/LinkedContacts';
 import {
   addDays, ASSET_EVENT_LABEL, ASSET_STATUS_LABEL, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, locationPath, todayTaipei, warrantyState,
   type AssetEventType, type DocumentType, type SourceRef,
@@ -247,6 +248,7 @@ export default function AssetDetail() {
             </View>
           ))}
         </Section>
+        {id ? <LinkedContacts type="item" id={id} /> : null}
       </ScrollView>
 
       <BottomSheet visible={!!eventSheet} onClose={() => setEventSheet(null)} title={eventSheet?.scheduleId ? '完成保養' : '新增紀錄'} footer={<Button label="記錄" block onPress={saveEvent} testID="event-save" />}>

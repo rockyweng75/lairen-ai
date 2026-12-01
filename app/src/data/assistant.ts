@@ -4,6 +4,8 @@ import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
 import type { EntryFields, ShoppingRow } from './ledger';
 import { vehicles } from './vehicle';
+import { actionFor, contactActions, matchContactName, type ContactAction, type ContactActionKind } from '@home/shared';
+import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
@@ -70,6 +72,8 @@ export interface ChatMessage {
   navigate?: string;
   /** ＃110 來自其他 App 的連結指令（確認卡標示來源） */
   external?: boolean;
+  /** issue 106 聯絡：動作圖示列（使用者點了才開撥號畫面或通訊軟體，不自動撥出） */
+  contact?: { name: string; actions: ContactAction[]; primary: ContactActionKind | null };
 }
 
 /** ＃110 lairen://add-shopping：加入採購確認卡（比對家裡的物品；沒有的用自由文字） */
@@ -147,6 +151,8 @@ export interface RespondOpts {
   summary?: string;
   /** ＃108：只列開啟的模組（unknown 說明、開畫面） */
   enabled?: (m: IntentModule) => boolean;
+  /** issue 106 這台看得到的聯絡人（含本人的私人聯絡人） */
+  contacts?: ContactView[];
   /** 隨機來源（今天吃什麼；測試用固定值） */
   random?: () => number;
   now?: number;
@@ -155,7 +161,7 @@ export interface RespondOpts {
 const DINNER = ['滷肉飯', '水餃', '咖哩飯', '牛肉麵', '炒飯', '義大利麵', '火鍋', '便當', '拉麵', '番茄炒蛋配白飯', '三杯雞', '鍋燒意麵'];
 
 /** 依意圖產生回覆：查詢直接回答；寫入類產生待確認卡片 */
-export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate'> {
+export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
   switch (intent.intent) {
@@ -185,11 +191,21 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
     case 'life_query':
       // 實際內容由畫面讀生活資訊快取回答（lifeAnswer）；這裡只是沒有快取時的退路
       return { text: '生活資訊在這裡看：', link: { label: '前往生活資訊', href: '/life' } };
-    case 'contact_action':
-      return { text: `通訊錄還沒推出，暫時不能直接${intent.channel === 'line' ? '傳 LINE' : intent.channel === 'sms' ? '傳訊息' : '打電話'}給「${intent.contact}」。通訊錄上線後就能用這句話撥號或開啟通訊軟體。` };
+    case 'contact_action': {
+      const verb = intent.channel === 'line' ? '傳 LINE' : intent.channel === 'sms' ? '傳簡訊' : '打電話';
+      const c = matchContactName(opts.contacts ?? [], intent.contact ?? '');
+      if (!c) return { text: `通訊錄裡沒有「${intent.contact}」。可以先到通訊錄新增，之後說「${verb === '打電話' ? '打給' : `${verb}給`}${intent.contact}」就能直接聯絡。`, link: { label: '前往通訊錄', href: '/contacts' } };
+      const actions = contactActions(c);
+      const want = actionFor(actions, intent.channel);
+      if (!actions.length) return { text: `「${c.name}」還沒有填聯絡方式${c.memberId && !c.mine ? '，或本人還沒分享給家人' : ''}。`, link: { label: '前往通訊錄', href: '/contacts' } };
+      return {
+        text: want ? `要${verb}給「${c.name}」嗎？點下方按鈕開啟${want.kind === 'call' ? '撥號畫面（不會直接撥出）' : want.label}。` : `「${c.name}」沒有填${verb === '傳 LINE' ? ' LINE' : verb === '傳簡訊' ? '手機' : '電話'}，可以改用下面的方式聯絡。`,
+        contact: { name: c.name, actions, primary: want?.kind ?? null },
+      };
+    }
     case 'navigate': {
       const nav = intent.target ? NAV_TARGETS[intent.target] : null;
-      if (!nav || nav.href === '/contacts') return { text: '這個畫面還沒有推出。' };
+      if (!nav) return { text: '這個畫面還沒有推出。' };
       if (nav.module && opts.enabled && !opts.enabled(nav.module)) return { text: `「${nav.label}」模組沒有開啟，可以到家庭與設定開啟。`, link: { label: '前往家庭與設定', href: '/household' } };
       return { text: `開啟「${nav.label}」。`, link: { label: `前往${nav.label}`, href: nav.href }, navigate: nav.href };
     }

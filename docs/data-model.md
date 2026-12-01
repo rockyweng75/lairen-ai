@@ -266,7 +266,7 @@
 - Message 記錄 Engine（Local / Online / Rules）與 Provider，畫面標示「線上模型（Google Gemini）・已傳送文字／照片／彙總數字」
 - 所有引擎共用同一套意圖 schema 與確認卡片，寫入前一律由使用者確認
 **意圖目錄（#108，`@home/shared` ai/intentCatalog、ai/intentRules；poc IntentSchema.kt 同步）**
-- 17 種意圖：倉管 `query_stock`／`purchase`／`consume`／`discard`／`asset_event`；`ledger_entry` 記一筆（家計簿）、`vehicle_event` 加油保養維修停車（車輛）、`plan_event` 行程與紀念日（家庭計劃）、`meal_rsvp` 用餐確認（家庭計劃）、`bill` 繳費提醒或已繳（家計簿）、`life_query` 生活資訊、`contact_action` 打電話／傳訊息（#106 推出前只說明）、`navigate` 開畫面、`circle_lend` 親友圈借用、`tool` 計時與今天吃什麼、`needs_cloud`、`unknown`
+- 17 種意圖：倉管 `query_stock`／`purchase`／`consume`／`discard`／`asset_event`；`ledger_entry` 記一筆（家計簿）、`vehicle_event` 加油保養維修停車（車輛）、`plan_event` 行程與紀念日（家庭計劃）、`meal_rsvp` 用餐確認（家庭計劃）、`bill` 繳費提醒或已繳（家計簿）、`life_query` 生活資訊、`contact_action` 打電話／傳訊息（#106：比對通訊錄，回覆動作圖示列，使用者點了才開撥號畫面或通訊軟體）、`navigate` 開畫面、`circle_lend` 親友圈借用、`tool` 計時與今天吃什麼、`needs_cloud`、`unknown`
 - 新欄位（全部選填，舊輸出照樣通過 `parseIntentJson`）：title、category、entry_type、personal、vehicle、record_type、odometer、liters、time、repeat、meal、attend、bill_action、due_day、topic、contact、channel、target、circle、direction、tool、minutes；各意圖的必要欄位不齊就退回下一個引擎
 - 內建規則判斷順序（分開易混淆句）：分析類 → 開畫面 → 聯絡 → 小工具 → 生活資訊 → 親友圈 → 用餐 → 繳費 → 車輛 → 記一筆 → 倉管規則 → 行程。例：「電費 1350」記一筆、「繳了電話費」「管理費 2000 每月 10 號」繳費；「加油 1200」車輛、「油價多少」生活資訊；「下週三看牙醫」行程、「看保固快到期」開畫面；「今晚不回家吃飯」用餐、「晚餐吃什麼」小工具；「明天要買牛奶」仍是採購；敘述句「今天天氣不錯」不算生活資訊
 - 每個意圖 ≥5 句正例＋易混淆反例放在 `INTENT_DEFS`，單元測試逐句驗證
@@ -282,10 +282,11 @@
 - unknown：依開啟的模組列出能做的事
 - 快速指令（`QUICK_COMMANDS`、`quickCommandsFor`）與 #107 統一入口共用：依目前畫面排序，上鎖或停用模組的不列
 - 線上模型送出範圍（#108 補充）：仍只送這句話＋物品名稱（倉管上鎖不送）＋車名（車輛上鎖不送、最多 20 個）；不送帳目、金額、行程、聯絡人、親友圈內容、個人帳；生活資訊問題規則看得懂就不送出
+- **通訊錄一律不送（#106）**：聯絡人名稱從 App 附加的內容移除（自家物品同名時保留）；電話（各種寫法）、通訊軟體帳號、Email 不管出現在使用者的話或附加內容都遮成 `[已移除:聯絡人]`（`@home/shared` `scrubOnlineRequest` 的 `contacts`／`contactInfo`，App `data/contacts.ts` `contactForbidden`，含本人的私人聯絡人）
 
 **「來人」統一入口（#107）**：所有入口開同一個半頁面板（`features/Lairen.tsx`），對話與 /assistant 全頁共用（`features/useAssistantChat.ts`）
 - 萬用輸入列：快速指令、搜尋結果、問來人、最近；分流與搜尋為純函式（`app/src/data/lairen.ts` `routeInput`、`searchAll`、`contextFromPath`、`visibleRecent`）
-- 搜尋只在裝置上的資料：物品（名稱、標籤）、設備、共用帳目（說明、分類）、行程標題、車輛（名稱、車牌）；上鎖或停用模組不出現；個人帳不解密、不搜尋
+- 搜尋只在裝置上的資料：物品（名稱、標籤）、設備、共用帳目（說明、分類）、行程標題、車輛（名稱、車牌）、聯絡人（#106：名稱、分類、電話各種寫法、帳號；含本人的私人聯絡人，通訊錄上鎖時不搜）；上鎖或停用模組不出現；個人帳不解密、不搜尋
 - 最近與釘選指令只存在裝置（`lairen.recent`，最近 8 筆、釘選 6 筆），不同步、不寫變更紀錄；用到上鎖模組的指令不列
 - 面板是 Modal：確認後的提示列在面板內顯示（完成式＋復原）；採購確認仍開「這次採購」
 
@@ -452,6 +453,22 @@
   - 沒有歸還日不提醒；key 帶歸還日（改日期是新的一則）；歸還或回覆後消失；點開到該親友圈
   - 倉管首頁（今天頁）「親友借用」區塊列出同樣內容；物品／設備頁上方顯示「借給 王家・12/5 到期」（逾期改警示色，`lentLabel`）
 - 後續：可送（贈送後物主端丟棄記錄原因「贈送」、對方一鍵新增需確認）、徵求、合購（連動家計簿各自確認後記帳）、照片、同家其他裝置共用圈（沿用 #93 逐裝置封裝轉交圈金鑰）
+
+## 11. 家庭通訊錄（#106）
+
+**Contact**（`@home/shared` contacts、App `data/contacts.ts`）：Name、Category（family 家人／relative 親戚／medical 醫療／school 學校／repair 維修／property 物業／emergency 緊急／other 其他）、Phones[]（Label?、Number）、Line?、WhatsApp?、Telegram?、Messenger?、Email?、Address?、Note?、Emergency?、Links[]（Type＝item／vehicle／plan、Id）、OwnerUserId?、Sealed?、MemberId?、Shared?
+- 一般聯絡人：明文欄位，經 mutations（`saveContact`／`deleteContact`／`restoreContact`）寫進變更紀錄、同步給家人；刪除為軟刪除＋Toast 復原
+- **私人**：OwnerUserId＝本人，整包內容用個人帳金鑰加密成 Sealed（同個人帳、`sealPrivate`）；變更紀錄只有 OwnerUserId 與 Sealed；家人裝置解不開、不顯示、搜尋不到；只有本人能改、刪。一般改成私人時明文欄位一律清成 null（之前已同步的明文無法收回）
+- **家庭成員卡**（id＝`member:<成員>`）：每位成員自動出現（名稱用成員名稱、分類家人）；聯絡方式由本人填寫（`saveMemberContact`，別人不能改，成員卡不能刪）；**預設不分享**＝存成本人的 Sealed；本人打開「分享給家人」才以明文同步（Shared＝true）；關閉分享時明文清成 null。只採用本人建立的成員卡
+- 驗證在 mutations 內（`validateContact`）：電話看得懂（台灣手機、市話含區碼與分機、+／00／886 國際碼、110／119 等短碼）、LINE ID 4–20 字或 @官方帳號或 line.me／lin.ee 網址、WhatsApp 手機號碼或 wa.me、Telegram 5–32 字、Messenger 使用者名稱或 m.me、Email；緊急聯絡人要有電話；電話最多 5 支
+- 動作（不需要電話、簡訊、通訊錄權限）：撥號 `tel:+886…`（只開撥號畫面，分機用逗號）、簡訊 `sms:`（一般簡訊，可帶內容；市話不顯示；**不做 RCS**，擁有者決定）、LINE `https://line.me/ti/p/~ID`（官方帳號 `R/ti/p/%40…`）、WhatsApp `https://wa.me/<數字>`、Telegram `https://t.me/<名稱>`、Messenger `https://m.me/<名稱>`、Email `mailto:`；通訊軟體用 https 連結，沒安裝時開網頁版；只列有填且格式正確的
+- 匯入：從手機聯絡人「挑一位」——Expo 的系統挑選器（expo-contacts）在 Android 需要 READ_CONTACTS 且外掛會加入讀寫通訊錄權限，所以不用；改為手動輸入＋貼上 vCard（手機聯絡人 App 分享→複製文字，`parseVCard` 支援 2.1／3.0／4.0、折行、多張時帶入第一位）。匯出：`toVCard` 分享或複製
+- 連結：聯絡人記錄連到的設備、車輛、行程（Links）；設備頁、車輛頁、行程編輯面板顯示「聯絡人」區塊與動作列
+- 緊急聯絡人：生活資訊今天頁頂端一鍵撥號（最多 4 位）
+- 上鎖（#94）：通訊錄是**獨立的上鎖範圍**（LockKey `contacts`，不屬於任何模組、模組停用時照樣可用）；上鎖未解鎖時通訊錄畫面被解鎖面板蓋住、統一入口不搜聯絡人、今天頁不顯示緊急撥號、設備／車輛頁不顯示聯絡人、助手「打給…」先要求解鎖
+- 入口：家庭與設定「通訊錄」、`/contacts`（`?open=<id>` 展開某位）、連結指令 `lairen://open/contacts`、統一入口搜尋、助手「開通訊錄」
+- 助手 `contact_action`：比對名字（完全＞開頭＞包含＞去掉師傅／醫師等稱謂），回覆動作圖示列並強調指定管道（打給→撥號、傳 LINE→LINE、傳簡訊→簡訊）；沒有該管道時說明並列出其他方式；找不到時引導新增
+- 不送線上模型（§8）；回報日誌遮蔽電話（含沒有分隔的市話、+886 市話、886 開頭）、tel:／sms: 連結、LINE／WhatsApp／Telegram／Messenger 連結與 Email（`redact`，Apps Script 同步）
 
 ## 衍生規則
 - 庫存量 = Σ StockTransaction.QuantityBase（依 Item / Batch / Location 彙總）

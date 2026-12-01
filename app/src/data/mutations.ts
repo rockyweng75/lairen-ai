@@ -14,6 +14,8 @@ import { isShareableService, keyShareGrantId } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
+import { cleanContact, validateContact, type ContactFields } from '@home/shared';
+import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 
 /**
  * 寫入一律產生變更紀錄（OpDraft）；由 store 補上裝置、流水號、HLC 後套用並保存。
@@ -1153,6 +1155,54 @@ export const mutations = {
   personalKeyProof(p: PersonalKeyProof): Mutation {
     return { label: '登記裝置金鑰證明', ops: [create('personalKeyProof', `${p.member}:${p.deviceId}`, { member: p.member, deviceId: p.deviceId, publicKey: p.publicKey, version: p.version, proof: p.proof, ...(p.name ? { name: p.name } : {}) })] };
   },
+  // ── 通訊錄（issue 106）：一般聯絡人明文同步；私人與沒分享的成員卡用個人金鑰加密（家人裝置只看到密文） ──
+  saveContact(s: SyncState, editingId: string | null, input: Partial<ContactFields> & { private?: boolean }, me: string | null, seal: ((v: ContactFields) => string) | null): Mutation | string {
+    const f = cleanContact(input);
+    const err = validateContact(f);
+    if (err) return err;
+    if (input.private && (!me || !seal)) return '這台裝置還沒有個人金鑰，不能存私人聯絡人';
+    const prev = editingId ? getRow<ContactRow>(s, 'contact', editingId) : undefined;
+    if (editingId && (!prev || prev.isDeleted)) return '找不到這位聯絡人';
+    if (prev?.memberId) return '家人的聯絡方式由本人填寫';
+    if (prev?.ownerUserId && prev.ownerUserId !== me) return '這是別人的私人聯絡人';
+    const id = editingId ?? uuid();
+    const label = editingId ? `編輯聯絡人「${f.name}」` : `新增聯絡人「${f.name}」`;
+    // 私人：只存密文；明文欄位一律清空（從一般改成私人時把舊明文蓋掉）
+    const fields: Record<string, unknown> = input.private
+      ? { ownerUserId: me, sealed: seal!(f), ...Object.fromEntries(CONTACT_FIELDS.map((k) => [k, null])) }
+      : { ownerUserId: null, sealed: null, ...Object.fromEntries(CONTACT_FIELDS.map((k) => [k, f[k] ?? null])) };
+    if (!editingId) {
+      // 新增時不寫多餘的 null 欄位
+      for (const k of Object.keys(fields)) if (fields[k] === null) delete fields[k];
+      return { label, ops: [create('contact', id, fields)], ids: { id } };
+    }
+    return { label, ops: [patch('contact', id, fields)], ids: { id } };
+  },
+  deleteContact(s: SyncState, id: string, me: string | null): Mutation | string {
+    const r = getRow<ContactRow>(s, 'contact', id);
+    if (!r || r.isDeleted) return '找不到這位聯絡人';
+    if (r.memberId) return '家人的資料卡不能刪除';
+    if (r.ownerUserId && r.ownerUserId !== me) return '這是別人的私人聯絡人';
+    return { label: '刪除聯絡人', ops: [del('contact', id)] };
+  },
+  restoreContact(id: string): Mutation {
+    return { label: '復原聯絡人', ops: [restore('contact', id)] };
+  },
+  /** 自己的成員卡：聯絡方式由本人填寫、本人決定是否分享給家人（預設不分享＝存密文） */
+  saveMemberContact(s: SyncState, memberId: string, me: string | null, input: Partial<ContactFields>, share: boolean, seal: ((v: ContactFields) => string) | null): Mutation | string {
+    if (!me || memberId !== me) return '只有本人可以修改自己的聯絡方式';
+    const name = getRow<{ displayName: string }>(s, 'member', me)?.displayName ?? '我';
+    const f = cleanContact({ ...input, name, category: 'family', emergency: false, links: [] });
+    const err = validateContact(f);
+    if (err) return err;
+    if (!share && !seal) return '這台裝置還沒有個人金鑰，不能只存在自己這裡';
+    const id = memberContactId(me);
+    const info: Record<string, unknown> = Object.fromEntries(CONTACT_FIELDS.filter((k) => k !== 'name' && k !== 'category').map((k) => [k, share ? f[k] ?? null : null]));
+    const fields: Record<string, unknown> = { memberId: me, shared: share, ownerUserId: share ? null : me, sealed: share ? null : seal!(f), ...info };
+    const prev = getRow<ContactRow>(s, 'contact', id);
+    return { label: share ? '更新我的聯絡方式（分享給家人）' : '更新我的聯絡方式（只有我看得到）', ops: [prev ? patch('contact', id, fields) : create('contact', id, fields)], ids: { id } };
+  },
+
   // ── 親友圈（#95）：只記自家的標記與物主端借出狀態；對方家庭的內容不寫進紀錄 ──
   /** 把自家物品標記到親友圈（只發布名稱、狀態、備註；不含位置、價格） */
   markForCircle(s: SyncState, itemId: string, input: { mode: CircleMode; circles: string[]; note?: string | null }): Mutation | string {

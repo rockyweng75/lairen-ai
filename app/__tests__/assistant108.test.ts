@@ -102,7 +102,7 @@ describe('#108 新意圖 → 確認卡 → 確認後才寫入', () => {
     const d = device();
     expect(respond(d.s, parse('開家計簿', d), today)).toMatchObject({ navigate: '/ledger' });
     expect(respond(d.s, parse('開家計簿', d), today, { enabled: (m) => m !== 'ledger' }).navigate).toBeUndefined();
-    expect(respond(d.s, parse('打給陳師傅', d), today).text).toContain('通訊錄還沒推出');
+    expect(respond(d.s, parse('打給陳師傅', d), today).text).toContain('通訊錄裡沒有「陳師傅」');
     expect(respond(d.s, parse('把電鑽借給王家', d), today).link?.href).toBe('/circles');
     expect(respond(d.s, parse('計時 10 分鐘', d), today, { now: 0 }).timer).toEqual({ endsAt: new Date(600_000).toISOString(), minutes: 10 });
     expect(respond(d.s, parse('今天吃什麼', d), today, { random: () => 0 }).text).toContain('滷肉飯');

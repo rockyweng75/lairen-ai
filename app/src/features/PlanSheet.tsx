@@ -1,3 +1,4 @@
+import { LinkedContacts } from './contacts/LinkedContacts';
 import { parsePrep, REMIND_LABEL, REMIND_MINUTES, REPEAT_LABEL, type PlanEventLike, type PlanKind, type Remind, type Repeat } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
@@ -85,6 +86,7 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
           <Chip key={m.id} label={m.displayName} selected={f.assignees.includes(m.id)} onPress={() => set({ assignees: f.assignees.includes(m.id) ? f.assignees.filter((x) => x !== m.id) : [...f.assignees, m.id] })} testID={`plan-assignee-${m.displayName}`} />
         ))}
       </View>
+      {editing && (editing as { id?: string }).id ? <LinkedContacts type="plan" id={(editing as { id: string }).id} /> : null}
     </BottomSheet>
   );
 }

@@ -122,7 +122,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await say('明天會下雨嗎');
     check((await last()).includes('還沒有降雨的資料'), '生活資訊：沒有快取時引導更新（不發請求）');
     await say('打給陳師傅');
-    check((await last()).includes('通訊錄還沒推出'), '聯絡：通訊錄推出前說明');
+    check((await last()).includes('通訊錄裡沒有「陳師傅」'), '聯絡：通訊錄沒有這個人時引導新增');
     await say('計時 10 分鐘');
     check(await A.getByTestId('ai-timer').last().isVisible(), '小工具：計時倒數');
     await say('講個笑話');

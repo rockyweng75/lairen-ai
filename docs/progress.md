@@ -192,3 +192,16 @@
 - 測試：shared `lifeLevels.test.ts`（7）；app `lifeIcons.test.tsx`（6：圖示對應、四種狀態色淡底對比 ≥ 4.5、天氣卡對比、HeroStat 標籤、等級文字、TileHeader）
 - e2e：新增 `e2e/life-icons.web.js`（無障礙標籤、每個 svg 有標籤或隱藏、油價標籤、停班課圖示、淺色／深色截圖比對、可選基準比對）
 - 需實機：TalkBack 唸法、小螢幕四格指標、深色模式圖示清晰度
+
+## 家庭通訊錄（#106）
+
+- 規格：issue #106；擁有者決定：不使用 RCS，簡訊只用一般 `sms:`；匯入預設「挑一位」
+- `@home/shared` `contacts.ts`：`normalizePhone`（台灣手機、市話含區碼與分機、+／00／002／886 國際碼、短碼）、`telUrl`／`smsUrl`／`lineUrl`／`whatsappUrl`／`telegramUrl`／`messengerUrl`／`mailtoUrl`、`contactActions`、`actionFor`、`cleanContact`／`validateContact`、`contactSearchText`、`matchContactName`、`toVCard`／`parseVCard`
+- 安全：`scrubOnlineRequest` 新增 `contacts`（名稱從附加內容移除）、`contactInfo`（電話、帳號、Email 兩邊都遮）；`redact` 補 tel:／sms: 連結、通訊軟體連結、沒有分隔的市話、+886 市話、886 開頭（feedback Apps Script 同步）
+- App：`data/contacts.ts`（`contactViews`：成員卡、一般、私人；`filterContacts`、`emergencyContacts`、`linkedContacts`、`searchContacts`、`contactForbidden`）；mutations `saveContact`／`deleteContact`／`restoreContact`／`saveMemberContact`；畫面 `app/contacts/index.tsx`（分類篩選、展開動作列、SwipeRow、BottomSheet、貼上 vCard、分享 vCard）；`features/contacts/ContactActions.tsx`、`LinkedContacts.tsx`（設備頁、車輛頁、行程編輯面板、今天頁緊急撥號）；家庭與設定「通訊錄」按鈕；READY_AREAS 加 `contacts`
+- 整合：統一入口 `searchAll` 搜聯絡人；`lairen://open/contacts` 開啟通訊錄；助手 `contact_action` 比對聯絡人回覆動作列；通訊錄獨立上鎖（LockKey `contacts`）；線上模型送出前過濾含聯絡人（`collectOnlineForbidden` 帶入本人的私人聯絡人）
+- 隱私權政策 1.2.1：3.3 一律不送加通訊錄、新增 3.10 通訊錄資料、3.8 上鎖範圍加通訊錄（小版號，不重新同意）
+- 假設（issue 留言）：Expo 系統聯絡人挑選器需要 READ_CONTACTS，改為手動輸入＋貼上 vCard；私人聯絡人與個人帳一樣以密文在本人裝置間同步；通訊錄獨立上鎖
+- 測試：shared `contacts.test.ts`（17）；app `contacts.test.ts`（10）、`legal.test.ts`＋1、`moduleLock.test.ts`、`assistant108.test.ts` 更新
+- e2e：新增 `e2e/contacts.web.js`（需中繼）；`intents.web.js` 聯絡改為通訊錄找不到時引導新增；`module-lock.web.js` 原本重複宣告 `acceptConsent`（main 上同樣無法執行），刪掉重複那行
+- 需實機：tel:／sms: 開撥號與簡訊 App、各通訊軟體已安裝／未安裝、聯絡人 App 分享 vCard 文字、TalkBack

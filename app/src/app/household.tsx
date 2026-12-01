@@ -220,6 +220,7 @@ export default function HouseholdSettings() {
         <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
         <Button icon="key" label="家人共用金鑰" variant="outline" size="md" onPress={() => router.push('/key-share' as never)} testID="key-share-open" />
         <Button icon="family" label="親友圈" variant="outline" size="md" onPress={() => router.push('/circles' as never)} testID="circles-open" />
+        <Button icon="contacts" label="通訊錄" variant="outline" size="md" onPress={() => router.push('/contacts' as never)} testID="contacts-open" />
       </Section>
 
       <Section title="進階">
