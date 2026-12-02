@@ -1,5 +1,5 @@
 import {
-  History, ArrowLeftRight, Barcode, SlidersHorizontal,
+  History, ArrowLeftRight, Barcode, SlidersHorizontal, Vote, Cake, CalendarSync, Gift,
   ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronUp, Delete, ChevronLeft, ChevronRight,
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
@@ -16,7 +16,7 @@ import { useTheme } from '../theme';
 const ICONS = {
   // 導覽
   home: House, items: Package, shopping: ShoppingCart, locations: MapPin, family: Users, assistant: Sparkles,
-  calendar: CalendarDays, todo: ListChecks, goal: Target, overview: LayoutDashboard, report: ChartColumn, budget: ChartPie, stats: ChartColumn,
+  calendar: CalendarDays, todo: ListChecks, goal: Target, poll: Vote, anniversary: Cake, calendarSync: CalendarSync, gift: Gift, overview: LayoutDashboard, report: ChartColumn, budget: ChartPie, stats: ChartColumn,
   // 動作
   add: Plus, minus: Minus, swipe: ArrowLeft, open: ExternalLink, edit: Pencil, pencil: Pencil, delete: Trash2, postpone: ArrowRight, settings: Settings, back: ChevronLeft, forward: ChevronRight,
   chevronDown: ChevronDown, chevronUp: ChevronUp, backspace: Delete, close: X, check: Check, bell: Bell, scan: ScanBarcode, camera: Camera, search: Search, undo: Undo2, sync: RefreshCw,

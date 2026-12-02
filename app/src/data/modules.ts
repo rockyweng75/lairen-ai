@@ -17,6 +17,8 @@ export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/h
 const AREA_MODULE: Record<string, ModuleKey> = {
   '(tabs)': 'inventory', item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory', circles: 'inventory',
   ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life',
+  // #80 家庭計劃的出席調查：家庭計劃上鎖或停用時一起擋
+  polls: 'plans', anniversaries: 'plans', 'calendar-sync': 'plans',
 };
 export const areaModule = (area: string | undefined): ModuleKey | null => (area ? AREA_MODULE[area] ?? null : null);
 

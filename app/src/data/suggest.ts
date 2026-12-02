@@ -11,6 +11,33 @@ import { persist } from './persist';
 import { liveRows, type SyncState } from './sync';
 import type { LockKey } from './moduleLock';
 import type { PrivateOpener } from './bills';
+import { MEAL_TONIGHT, mealCutoffAt, type MealAsk } from '@home/shared';
+import { mealSettingsOf, mealView } from './meals';
+import { daysLeftLabel, nthLabel } from '@home/shared';
+import { anniversaryViews } from './anniversaries';
+
+/** 紀念日快到（#80）：7 天內（含當天）；一鍵開紀念日頁準備（加採購、記帳要再確認） */
+export function anniversaryFacts(s: SyncState, today: string): SuggestFact[] {
+  return anniversaryViews(s, today).filter((a) => a.next && a.next.daysLeft <= 7).map((a) => ({
+    source: `anniv:${a.id}`, kind: 'plan' as const, title: `${a.name}${daysLeftLabel(a.next!.daysLeft) === '今天' ? '就是今天' : daysLeftLabel(a.next!.daysLeft)}`,
+    body: [nthLabel(a.kind, a.next!.nth), a.giftBudget ? `禮物預算 NT$ ${a.giftBudget.toLocaleString('en-US')}` : null, '可加採購蛋糕、禮物'].filter(Boolean).join('・'),
+    due: a.next!.date, day: a.next!.date, href: `/anniversaries?open=${a.id}`, actionLabel: '準備',
+  }));
+}
+
+/** 用餐確認未回（#80）：今天還沒截止、我還沒回覆（也沒有可依的習慣）的餐 */
+export function mealAsks(s: SyncState, memberId: string, nowMs: number): MealAsk[] {
+  const today = todayTaipei(new Date(nowMs));
+  const st = mealSettingsOf(s);
+  const out: MealAsk[] = [];
+  for (const meal of st.meals) {
+    if (nowMs >= mealCutoffAt(today, st.cutoff)) continue;
+    const row = mealView(s, today, meal).rows.find((r) => r.memberId === memberId);
+    if (!row || row.source !== 'none') continue;
+    out.push({ key: `meal:${today}:${meal}:${memberId}`, date: today, meal, title: `${MEAL_TONIGHT[meal]}在家吃嗎？`, body: `${st.cutoff} 截止・掌廚要知道準備幾人份` });
+  }
+  return out;
+}
 
 /**
  * 主動提醒（＃109）App 端：把這台裝置看得到的資料整理成快照交給 @home/shared 的建議引擎，
@@ -112,6 +139,7 @@ export function suggestionsFor(s: SyncState, me: { id: string; role: Role }, now
     shoppingItemIds: shoppingItemIds(s),
     plansOn: isModuleOn(s, 'plans') && plansVisible,
     lifeTips: life.tips,
-    facts: [...(inv ? warrantyFacts(s, today) : []), ...life.facts],
+    facts: [...(inv ? warrantyFacts(s, today) : []), ...life.facts, ...(isModuleOn(s, 'plans') && plansVisible ? anniversaryFacts(s, today) : [])],
+    mealAsks: isModuleOn(s, 'plans') && plansVisible ? mealAsks(s, me.id, nowMs) : [],
   });
 }

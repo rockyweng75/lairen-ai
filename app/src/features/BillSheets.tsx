@@ -1,5 +1,5 @@
 import {
-  BILL_FREQUENCY_LABEL, BILL_GROUP_LABEL, licenseTaxPlan, BILL_TEMPLATES, billMonths, billPeriodLabel, DEFAULT_REMIND_DAYS, formatNtd, LEDGER_CATEGORIES, monthsFrom, PAYMENT_METHODS, todayTaipei,
+  BILL_FREQUENCY_LABEL, BILL_GROUP_LABEL, licenseTaxPlan, BILL_TEMPLATES, billMonths, billPeriodLabel, BILL_REMIND_DAYS, formatNtd, LEDGER_CATEGORIES, monthsFrom, PAYMENT_METHODS, todayTaipei,
   type BillDue, type BillFrequency, type BillStatus, BILL_STATUS_LABEL, type BillGroup, type BillLike, type BillTemplate,
 } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
@@ -94,10 +94,10 @@ interface Form {
   name: string; kind: BillLike['kind']; category: string; frequency: BillFrequency; months: number[]; dueDay: string; windowStart: string; dueOffset: number;
   amount: string; estimate: boolean; remindDays: number[]; vehicleId: string | null; taxKey: BillLike['taxKey']; personal: boolean; paymentMethod: string;
 }
-const blank = (): Form => ({ template: null, name: '', kind: 'Other', category: 'other', frequency: 'Monthly', months: [], dueDay: '10', windowStart: '', dueOffset: 0, amount: '', estimate: false, remindDays: [...DEFAULT_REMIND_DAYS], vehicleId: null, taxKey: null, personal: false, paymentMethod: 'Cash' });
+const blank = (): Form => ({ template: null, name: '', kind: 'Other', category: 'other', frequency: 'Monthly', months: [], dueDay: '10', windowStart: '', dueOffset: 0, amount: '', estimate: false, remindDays: [...BILL_REMIND_DAYS], vehicleId: null, taxKey: null, personal: false, paymentMethod: 'Cash' });
 const fromTemplate = (tp: BillTemplate, personal: boolean): Form => ({
   template: tp.key, name: tp.name, kind: tp.kind, category: tp.category, frequency: tp.frequency, months: tp.months, dueDay: String(tp.dueDay), windowStart: tp.windowStart ? String(tp.windowStart) : '', dueOffset: tp.dueOffset ?? 0,
-  amount: '', estimate: tp.estimate, remindDays: [...DEFAULT_REMIND_DAYS], vehicleId: null, taxKey: tp.taxKey ?? null, personal, paymentMethod: 'Cash',
+  amount: '', estimate: tp.estimate, remindDays: [...BILL_REMIND_DAYS], vehicleId: null, taxKey: tp.taxKey ?? null, personal, paymentMethod: 'Cash',
 });
 const GROUPS: BillGroup[] = ['life', 'insurance', 'tax', 'business'];
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];

@@ -59,6 +59,9 @@ export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | 
       router.push((n.url ?? '/circles') as never);
       return { message: '', done: false };
     case 'openPlan':
+    case 'openMeal':
+    case 'openPoll':
+    case 'openAnniversary':
       router.push((n.url ?? '/plans') as never);
       return { message: '', done: false };
     default:

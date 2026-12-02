@@ -21,7 +21,7 @@ export const SUGGEST_KIND_MODULE: Record<SuggestKind, ModuleKey> = {
   stock: 'inventory', expiry: 'inventory', care: 'inventory', budget: 'ledger', bill: 'ledger', vehicle: 'vehicle', plan: 'plans', life: 'life', loan: 'inventory',
 };
 
-export type SuggestActionType = 'addShopping' | 'useUp' | 'discard' | 'logMaintenance' | 'completeTodo' | 'vehicleTodo' | 'payBill' | 'lifeTip' | 'open';
+export type SuggestActionType = 'addShopping' | 'useUp' | 'discard' | 'logMaintenance' | 'completeTodo' | 'vehicleTodo' | 'payBill' | 'lifeTip' | 'open' | 'mealEat' | 'mealSkip';
 export interface SuggestAction { type: SuggestActionType; label: string; href?: string }
 
 export interface Suggestion {
@@ -76,7 +76,12 @@ export interface SuggestSnapshot {
   plansOn?: boolean;
   lifeTips?: LifeTip[];
   facts?: SuggestFact[];
+  /** 用餐確認（#80）：我還沒回覆、還沒截止的餐（今天） */
+  mealAsks?: MealAsk[];
 }
+
+/** 用餐確認未回（#80）：key 與通知中心的用餐提醒相同（`meal:<日期>:<餐>:<成員>`） */
+export interface MealAsk { key: string; date: string; meal: string; title: string; body: string }
 
 export interface SuggestPrefs {
   /** 「不要再提醒這類」 */
@@ -157,6 +162,10 @@ function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | nul
       actions = [{ type: 'logMaintenance', label: '記保養' }];
       break;
     case 'Todo':
+      // 用餐提醒（#80）：和 mealAsks 同一張卡（同一個來源），一鍵回覆吃／不吃
+      if (n.action === 'openMeal' && !n.key.startsWith('meal:chg:')) return fromMealAsk({ key: n.key, date: n.ref.date, meal: n.ref.meal, title: n.title, body: n.body }, snap.today);
+      // 紀念日提醒（#80）：和「紀念日快到」建議同一個來源，只留一張
+      if (n.action === 'openAnniversary') { source = `anniv:${n.ref.anniversaryId}`; actions = [{ type: 'open', label: '準備', href: n.url ?? '/anniversaries' }]; break; }
       if (n.action === 'completeTodo') { source = `todo:${n.ref.eventId}:${n.ref.date}`; actions = [{ type: 'completeTodo', label: '完成' }]; }
       else actions = [{ type: 'open', label: n.actionLabel ?? '查看', href: n.url ?? '/plans' }];
       break;
@@ -205,6 +214,14 @@ function fromFact(f: SuggestFact, today: string): Suggestion {
   };
 }
 
+function fromMealAsk(a: MealAsk, today: string): Suggestion {
+  return {
+    key: a.key, source: `meal:${a.date}:${a.meal}`, notice: a.key, kind: 'plan', module: 'plans', title: a.title, body: a.body,
+    urgency: urgencyOf('plan', a.date, today), due: a.date, ref: { date: a.date, meal: a.meal }, owners: [],
+    actions: [{ type: 'mealEat', label: '回來吃' }, { type: 'mealSkip', label: '不吃' }],
+  };
+}
+
 const order = (a: Suggestion, b: Suggestion) => b.urgency - a.urgency || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.key.localeCompare(b.key);
 
 /** 由快照產生所有建議（同一個來源只留最急的一張），依急迫度排序 */
@@ -213,6 +230,7 @@ export function buildSuggestions(snap: SuggestSnapshot): Suggestion[] {
   for (const n of snap.notices) { const s = fromNotice(n, snap); if (s) all.push(s); }
   for (const t of snap.lifeTips ?? []) all.push(fromTip(t, snap.today));
   for (const f of snap.facts ?? []) all.push(fromFact(f, snap.today));
+  for (const a of snap.mealAsks ?? []) all.push(fromMealAsk(a, snap.today));
   const best = new Map<string, Suggestion>();
   for (const s of all) {
     const prev = best.get(s.source);

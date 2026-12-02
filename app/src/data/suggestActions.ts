@@ -1,4 +1,4 @@
-import type { NotifyView, Suggestion, SuggestAction } from '@home/shared';
+import { MEAL_STATUS_LABEL, MEAL_TONIGHT, type Meal, type NotifyView, type Suggestion, type SuggestAction } from '@home/shared';
 import { runNotifyAction } from '../features/notifyActions';
 import { getRow, type SyncState } from './sync';
 import { mutations, type Mutation } from './mutations';
@@ -24,6 +24,15 @@ export function runSuggestAction(s: SyncState, sg: Suggestion, a: SuggestAction,
       return { kind: 'open', href: a.href ?? '/notifications' };
     case 'lifeTip':
       return { kind: 'tip' };
+    case 'mealEat':
+    case 'mealSkip': {
+      if (!memberId) return '找不到你的成員資料';
+      const status = a.type === 'mealEat' ? 'Eat' : 'Skip';
+      const m = mutations.replyMeal(s, { date: sg.ref.date, meal: sg.ref.meal as Meal, memberId, status }, Date.now(), today, memberId);
+      if (typeof m === 'string') return m;
+      mutate(m);
+      return { kind: 'write', message: `已回覆${MEAL_TONIGHT[sg.ref.meal as Meal] ?? ''}${MEAL_STATUS_LABEL[status]}`, undo: m.undo };
+    }
     case 'discard': {
       const item = getRow<ItemRow>(s, 'item', sg.ref.itemId);
       if (!item) return '找不到這個物品';

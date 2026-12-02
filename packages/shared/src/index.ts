@@ -40,3 +40,8 @@ export * from './feedback';
 export * from './pinLock';
 export * from './legal';
 export * from './contacts';
+export * from './meals';
+export * from './polls';
+export * from './lunar';
+export * from './anniversary';
+export * from './calendarSync';

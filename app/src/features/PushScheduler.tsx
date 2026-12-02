@@ -1,6 +1,8 @@
 import { afterQuiet, CATEGORY_MODULE, planDeliveries, planSuggestionPushes, pruneSuggestMemory, suggestPushId, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Meal } from '@home/shared';
+import { mutations } from '../data/mutations';
 import { lifePushes, lifePushes49, onLifeChange } from '../data/life';
 import { isModuleOn } from '../data/modules';
 import { myNotifications, myUpcomingReminders, prefsOf } from '../data/notifications';
@@ -30,7 +32,21 @@ export function PushScheduler() {
   // issue 112 親友圈借用到期與申請（圈資料只在這台裝置）
   const { circles, cache } = useCircles();
   const router = useRouter();
-  useEffect(() => onPushOpen((url) => router.push((url ?? '/notifications') as never)), [router]);
+  // #80 推播內直接回答用餐（吃／不吃）：不開 App，寫入自己的回覆
+  const { mutate } = useSession();
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const meRef = useRef(me);
+  meRef.current = me;
+  useEffect(() => onPushOpen((url, answer) => {
+    if (answer) {
+      const [, date, meal, memberId] = answer.id.split(':');
+      const m = mutations.replyMeal(syncRef.current, { date, meal: meal as Meal, memberId, status: answer.action === 'eat' ? 'Eat' : 'Skip' }, Date.now(), todayTaipei(), meRef.current?.id ?? null);
+      if (typeof m !== 'string') mutate(m);
+      return;
+    }
+    router.push((url ?? '/notifications') as never);
+  }), [router, mutate]);
   // 生活資訊快取更新（天氣）後重排
   const [lifeTick, setLifeTick] = useState(0);
   useEffect(() => onLifeChange(() => setLifeTick((n) => n + 1)), []);

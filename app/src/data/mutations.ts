@@ -18,6 +18,10 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
+import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
+import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
+import { validateAnniversary, type AnniversaryLike } from '@home/shared';
+import { adoptedEvent, canNudge, pollDeadlineAt, pollState, pollVoteId, validatePoll, validateVote, type PollAnswer, type PollLike, type PollVoteLike } from '@home/shared';
 
 /**
  * 寫入一律產生變更紀錄（OpDraft）；由 store 補上裝置、流水號、HLC 後套用並保存。
@@ -43,6 +47,18 @@ const PURCHASE_ENTITIES = ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', '
 
 /** 個人帳金鑰封裝：配對轉交（版本 1）id＝成員:裝置；輪換的另加版本，舊版不會被蓋掉 */
 const grantOp = (g: PersonalKeyGrant): OpDraft => create('personalKeyGrant', g.version && g.version > 1 ? `${g.member}:${g.recipient}:v${g.version}` : `${g.member}:${g.recipient}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed, ...(g.version && g.version > 1 ? { version: g.version } : {}) });
+
+/**
+ * 調查的管理動作（延長、結束、採用、提醒、刪除）只有發起人或管理者能做（#80 ②）：
+ * 發起人看 poll 紀錄的作者（createdBy），管理者看成員紀錄；沒有伺服器可擋，驗證在這裡。
+ */
+function pollManagerError(s: SyncState, pollId: string, me: string | null): string | null {
+  const row = getRow<{ createdBy?: string | null }>(s, 'poll', pollId);
+  if (!row) return '找不到這個調查';
+  if (!me) return '只有發起人或管理者可以操作';
+  if (row.createdBy === me || getRow<{ role?: string }>(s, 'member', me)?.role === 'Admin') return null;
+  return '只有發起人或管理者可以操作';
+}
 
 export const mutations = {
   // ── 家庭 ──
@@ -726,6 +742,156 @@ export const mutations = {
         create('planEvent', uuid(), { kind: 'Todo', title: e.title, startDate: tomorrow, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: e.remind, assignees: e.assignees }),
       ],
     };
+  },
+  // ── 用餐確認（#80 ①）──
+  /**
+   * 回覆用餐：每人每餐一筆（id＝日期:餐:成員），只覆寫自己的；截止後當天仍可改（記 afterCutoff，通知掌廚者），過了那天不能回覆。
+   * me＝目前這台裝置的成員，只能回覆自己的。回傳 undo：還原成之前的回覆，或刪除（原本沒回覆）。
+   */
+  replyMeal(s: SyncState, input: { date: string; meal: Meal; memberId: string; status: MealStatus; arriveAt?: string | null; note?: string | null }, nowMs: number, today: string, me: string | null): (Mutation & { undo: Mutation }) | string {
+    // 每人只回覆自己的（沒有伺服器可擋，驗證在這裡）
+    if (!me || input.memberId !== me) return '只能回覆自己的用餐';
+    const settings = mealSettingsOf(s);
+    const state = mealReplyState(input.date, settings, nowMs, today);
+    if (state === 'closed') return '已經過了那一餐，不能再回覆';
+    const err = validateMealReply({ status: input.status, arriveAt: input.arriveAt ?? null });
+    if (err) return err;
+    const id = mealCheckId(input.date, input.meal, input.memberId);
+    const prev = getRow<MealCheckLike>(s, 'mealCheck', id);
+    const fields = { date: input.date, meal: input.meal, memberId: input.memberId, status: input.status, arriveAt: input.status === 'Late' ? input.arriveAt ?? null : null, note: input.note?.trim() || null, afterCutoff: state === 'afterCutoff' && (!prev || prev.status !== input.status || prev.arriveAt !== (input.arriveAt ?? null)), repliedAt: nowMs };
+    const undo: Mutation = prev
+      ? { label: '復原用餐回覆', ops: [create('mealCheck', id, { date: prev.date, meal: prev.meal, memberId: prev.memberId, status: prev.status, arriveAt: prev.arriveAt ?? null, note: prev.note ?? null, afterCutoff: prev.afterCutoff ?? false, repliedAt: prev.repliedAt ?? nowMs })] }
+      : { label: '復原用餐回覆', ops: [del('mealCheck', id)] };
+    return { label: `${MEAL_LABEL[input.meal]}${MEAL_STATUS_LABEL[input.status]}`, ops: [create('mealCheck', id, fields)], undo };
+  },
+  saveMealSettings(s: SyncState, fields: Partial<MealSettings>): (Mutation & { undo: Mutation }) | string {
+    const prev = mealSettingsOf(s);
+    const next = normalizeMealSettings({ ...prev, ...fields });
+    const err = validateMealSettings(next);
+    if (err) return err;
+    return { label: '更新用餐設定', ops: [create('mealSettings', MEAL_SETTINGS_ID, { ...next })], undo: { label: '復原用餐設定', ops: [create('mealSettings', MEAL_SETTINGS_ID, { ...prev })] } };
+  },
+  /** 每人的用餐習慣（依星期幾）；只能改自己的（管理者可改別人） */
+  saveMealHabit(s: SyncState, memberId: string, rules: MealHabitRule[]): (Mutation & { undo: Mutation }) | string {
+    const err = validateHabit(rules);
+    if (err) return err;
+    const prev = getRow<MealHabitLike>(s, 'mealHabit', memberId);
+    const clean = rules.map((r) => ({ weekday: r.weekday, meal: r.meal, status: r.status, arriveAt: r.status === 'Late' ? r.arriveAt ?? null : null })).sort((a, b) => a.weekday - b.weekday || (a.meal < b.meal ? -1 : 1));
+    return {
+      label: '更新用餐習慣', ops: [create('mealHabit', memberId, { memberId, rules: clean })],
+      undo: { label: '復原用餐習慣', ops: [prev ? create('mealHabit', memberId, { memberId, rules: prev.rules }) : del('mealHabit', memberId)] },
+    };
+  },
+  // ── 出席意願調查（#80 ②）──
+  /** 發起調查（建立後只能延長、結束、採用；選項不再修改，避免已投的票對不上）；發起人＝建立紀錄的作者 */
+  createPoll(input: { title: string; options: Array<{ label: string; date?: string | null; time?: string | null }>; multi: boolean; allowMaybe: boolean; allowGuests: boolean; deadline: string; note?: string | null }, nowMs: number): Mutation | string {
+    const options = input.options.filter((o) => o.label.trim() || o.date).map((o, i) => ({ id: `o${i + 1}`, label: o.label.trim(), date: o.date || null, time: o.time || null }));
+    const fields = { title: input.title.trim(), options, multi: input.multi, allowMaybe: input.allowMaybe, allowGuests: input.allowGuests, deadline: input.deadline, status: 'Open' as const, note: input.note?.trim() || null };
+    // 發起人＝建立紀錄的作者（row.createdBy）
+    const err = validatePoll(fields, nowMs);
+    if (err) return err;
+    const id = uuid();
+    return { label: `發起調查「${fields.title}」`, ops: [create('poll', id, fields)], ids: { id } };
+  },
+  /** 回覆（每人一筆，只改自己的）；截止後不能改 */
+  votePoll(s: SyncState, poll: PollLike, input: { memberId: string; answer: PollAnswer; choices: string[]; guests: number; note?: string | null }, nowMs: number): (Mutation & { undo: Mutation }) | string {
+    const v = { answer: input.answer, choices: input.answer === 'No' ? [] : input.choices, guests: input.answer === 'No' ? 0 : input.guests };
+    const err = validateVote(poll, v, nowMs);
+    if (err) return err;
+    const id = pollVoteId(poll.id, input.memberId);
+    const prev = getRow<PollVoteLike>(s, 'pollVote', id);
+    return {
+      label: `回覆「${poll.title}」`, ops: [create('pollVote', id, { pollId: poll.id, memberId: input.memberId, ...v, note: input.note?.trim() || null })],
+      undo: { label: '復原回覆', ops: [prev ? create('pollVote', id, { pollId: prev.pollId, memberId: prev.memberId, answer: prev.answer, choices: prev.choices, guests: prev.guests, note: prev.note ?? null }) : del('pollVote', id)] },
+    };
+  },
+  /** 延長截止（已結束的也可以重新開放）；只有發起人或管理者 */
+  extendPoll(s: SyncState, poll: PollLike, deadline: string, nowMs: number, me: string | null): (Mutation & { undo: Mutation }) | string {
+    const deny = pollManagerError(s, poll.id, me);
+    if (deny) return deny;
+    if (poll.status === 'Adopted') return '已採用的調查不能延長';
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(deadline)) return '請選擇截止時間';
+    if (pollDeadlineAt(deadline) <= nowMs) return '截止時間要晚於現在';
+    return { label: '延長截止', ops: [patch('poll', poll.id, { deadline, status: 'Open' })], undo: { label: '復原截止時間', ops: [patch('poll', poll.id, { deadline: poll.deadline, status: poll.status })] } };
+  },
+  /** 提前結束；只有發起人或管理者 */
+  closePoll(s: SyncState, poll: PollLike, me: string | null): (Mutation & { undo: Mutation }) | string {
+    const deny = pollManagerError(s, poll.id, me);
+    if (deny) return deny;
+    if (poll.status !== 'Open') return '調查已結束';
+    return { label: '結束調查', ops: [patch('poll', poll.id, { status: 'Closed' })], undo: { label: '復原結束', ops: [patch('poll', poll.id, { status: 'Open' })] } };
+  },
+  /**
+   * 採用一個選項：建立行程（參加者＝選這個選項參加的成員）並把調查標成已採用；同一個 Mutation、同一個 operationId，
+   * 復原時一起撤銷。參加者會收到通知（pollNotices）。
+   */
+  adoptPoll(s: SyncState, poll: PollLike, optionId: string, pick: { date?: string | null; time?: string | null }, nowMs: number, me: string | null): (Mutation & { undo: Mutation }) | string {
+    const deny = pollManagerError(s, poll.id, me);
+    if (deny) return deny;
+    if (poll.status === 'Adopted') return '這個調查已經採用了';
+    const ev = adoptedEvent(poll, optionId, liveRows<PollVoteLike>(s, 'pollVote').filter((v) => v.pollId === poll.id), liveRows<{ id: string }>(s, 'member').map((m) => m.id), pick);
+    if (typeof ev === 'string') return ev;
+    const eventId = uuid();
+    const operationId = uuid();
+    return {
+      label: `採用「${poll.title}」`,
+      ops: [create('planEvent', eventId, { ...ev, operationId }), patch('poll', poll.id, { status: 'Adopted', adoptedOption: optionId, planEventId: eventId, adoptedAt: nowMs, adoptedDate: ev.startDate, operationId })],
+      ids: { eventId, operationId },
+      undo: { label: '復原採用', ops: [del('planEvent', eventId), patch('poll', poll.id, { status: poll.status, adoptedOption: null, planEventId: null, adoptedAt: null, adoptedDate: null })] },
+    };
+  },
+  /** 提醒未回覆（每天最多一次）：未回覆的人會收到新的一則通知與推播；只有發起人或管理者 */
+  nudgePoll(s: SyncState, poll: PollLike, today: string, nowMs: number, me: string | null): (Mutation & { undo: Mutation }) | string {
+    const deny = pollManagerError(s, poll.id, me);
+    if (deny) return deny;
+    if (pollState(poll, nowMs) !== 'Open') return '調查已截止';
+    if (!canNudge(poll, today)) return '今天已經提醒過了，明天再提醒';
+    return { label: '提醒未回覆', ops: [patch('poll', poll.id, { nudgedOn: today, nudgedAt: nowMs })], undo: { label: '復原提醒', ops: [patch('poll', poll.id, { nudgedOn: poll.nudgedOn ?? null, nudgedAt: poll.nudgedAt ?? null })] } };
+  },
+  /** 刪除（軟刪除）；只有發起人或管理者 */
+  deletePoll(s: SyncState, id: string, me: string | null): Mutation | string {
+    const deny = pollManagerError(s, id, me);
+    if (deny) return deny;
+    return { label: '刪除調查', ops: [del('poll', id)] };
+  },
+  restorePoll(id: string): Mutation {
+    return { label: '復原調查', ops: [restore('poll', id)] };
+  },
+  // ── 紀念日（#80 ③）──
+  saveAnniversary(existing: { id: string } | null, fields: Omit<AnniversaryLike, 'id'>, thisYear: number): Mutation | string {
+    const f = { ...fields, name: fields.name.trim(), leap: fields.lunar ? !!fields.leap : false, year: fields.year ?? null, memberId: fields.memberId ?? null, giftBudget: fields.giftBudget ?? null, note: fields.note?.trim() || null, remindDays: [...new Set(fields.remindDays)].sort((a, b) => b - a) };
+    const err = validateAnniversary(f, thisYear);
+    if (err) return err;
+    if (existing) return { label: `更新「${f.name}」`, ops: [patch('anniversary', existing.id, f)] };
+    const id = uuid();
+    return { label: `新增「${f.name}」`, ops: [create('anniversary', id, f)], ids: { id } };
+  },
+  deleteAnniversary(id: string): Mutation {
+    return { label: '刪除紀念日', ops: [del('anniversary', id)] };
+  },
+  restoreAnniversary(id: string): Mutation {
+    return { label: '復原紀念日', ops: [restore('anniversary', id)] };
+  },
+  /** 紀念日加採購（使用者在確認面板勾選後才呼叫）：已在採購清單的略過；來源記成這個紀念日；可復原 */
+  anniversaryShopping(s: SyncState, a: Pick<AnniversaryLike, 'id' | 'name'>, names: string[]): (Mutation & { undo: Mutation }) | string {
+    const pending = liveRows<ShoppingRow>(s, 'shopping').filter((r) => r.status === 'Pending');
+    const items = liveRows<ItemRow>(s, 'item');
+    const ops: OpDraft[] = [];
+    for (const raw of names) {
+      const name = raw.trim();
+      if (!name) continue;
+      const item = items.find((i) => i.name === name);
+      if (pending.some((r) => (item ? r.itemId === item.id : r.name === name))) continue;
+      ops.push(create('shopping', uuid(), { itemId: item?.id ?? null, name, quantity: 1, unit: item?.baseUnit ?? '個', source: 'Manual', status: 'Pending', checked: false, sourceRef: { module: 'plans', kind: 'anniversary', id: a.id, label: a.name } }));
+    }
+    if (!ops.length) return names.length ? '都已在採購清單上' : '請選擇要買的東西';
+    return { label: `加入採購清單 ${ops.length} 項`, ops, undo: { label: '復原加入採購清單', ops: ops.map((o) => del('shopping', o.entityId)) } };
+  },
+  /** 紀念日記帳（使用者在確認面板確認金額後才呼叫）：共用帳支出，帶入禮物預算 */
+  anniversaryEntry(a: Pick<AnniversaryLike, 'id' | 'name'>, input: { amount: number; date: string; note: string; paymentMethod: string }): Mutation | string {
+    const m = mutations.addEntry({ type: 'Expense', amount: input.amount, date: input.date, category: 'other', paymentMethod: input.paymentMethod, note: input.note.trim() || `${a.name}禮物`, source: 'Manual', sourceRefId: a.id }, null);
+    if (typeof m === 'string') return m;
+    return { ...m, label: `記帳「${input.note.trim() || `${a.name}禮物`}」` };
   },
   saveGoal(existing: { id: string } | null, fields: { name: string; targetAmount: number; targetDate: string; color: string; startDate: string }): Mutation | string {
     if (!fields.name.trim()) return '請輸入目標名稱';

@@ -221,6 +221,46 @@
 - e2e：新增 `e2e/suggest.web.js`（低庫存 → 今天頁建議 → 加入採購 → 復原；來人面板；稍後；關閉某類後重新整理仍不出現、設定恢復）；跑過 lairen、persona、quick-record、usedup、module-lock
 - 需實機：建議推播（每日上限、勿擾延後、稍後提醒到時間推播、上鎖模組通用文字）、今天頁與面板在小螢幕的版面、TalkBack 唸建議卡
 
+## 家庭計劃：用餐確認（#80 ①）
+
+- 規格：issue #80 第 1 段；堆疊在 #127（主動提醒）之上，後續 ② 出席調查、③ 紀念日、④ 手機月曆
+- `@home/shared` `meals.ts`：`mealSummary`（回覆＞習慣＞未回覆）、`cookLine`、`mealReplyState`（截止前／截止後當天／已過）、`currentMeal`、`mealReminders`（截止前 30 分鐘、只給未回覆本人）、`mealChangeNotices`（截止後改變通知掌廚、不通知本人）、`normalizeMealSettings`、驗證
+- `suggest.ts`：`SuggestSnapshot.mealAsks`、動作 `mealEat`／`mealSkip`；用餐提醒通知轉建議卡時同一來源
+- App：`data/meals.ts`；mutations `replyMeal`／`saveMealSettings`／`saveMealHabit`（皆回傳 undo）；通知中心加用餐提醒與掌廚通知（`meal:` 只給本人／掌廚）；推播 `meal` 類別「吃」「不吃」按鈕（`notifyPush.native.ts`、`PushScheduler` 寫入回覆）；家庭計劃「吃飯」分頁 `app/plans/meals.tsx`；今天頁 `features/MealTodayCard.tsx`；`features/MealReply.tsx`（晚到時間面板、回覆按鈕）；建議卡一鍵回覆
+- 晚餐轉盤（#65）尚未實作：份量連動略過，先留 `portionsFor`
+- 測試：shared `meals.test.ts`（8）；app `meals.test.ts`（5：兩人回覆＋習慣、截止後通知掌廚、提醒只給本人、建議卡一鍵回覆與復原、設定復原）
+- e2e：新增 `e2e/meal.web.js`（需中繼；兩位成員回覆 → 掌廚份量、今天頁卡片、復原、習慣）與共用 `e2e/lib/family.js`；跑過 suggest
+- 需實機：推播內直接回答「吃／不吃」（Android 通知按鈕）、截止前提醒準時、截止後改變通知掌廚者推播
+
+## 家庭計劃：出席意願調查（#80 ②）
+
+- 規格：issue #80 第 2 段；堆疊在 ① 用餐確認之上
+- `@home/shared` `polls.ts`：`validatePoll`、`validateVote`（截止後不能改、單選、待定、帶人）、`pollState`、`tallyPoll`（複選、帶人數、已移除成員不算）、`adoptedEvent`（採用 → 行程欄位，參加者）、`canNudge`（每天一次）、`pollNotices`（未回覆、提醒、採用通知）、`optionLabel`；`SourceRef.kind` 加 `poll`（③ 用的 `anniversary` 一起加）
+- App：`data/polls.ts`；mutations `createPoll`／`votePoll`／`extendPoll`／`closePoll`／`adoptPoll`（行程＋調查同一 operationId）／`nudgePoll`／`deletePoll`／`restorePoll`；通知中心 `poll:` 只給 owners；畫面 `app/polls/index.tsx`、`app/polls/[id].tsx`；月曆頁首捷徑 `features/PlanShortcuts.tsx`；行程來源連結可點回調查；路由 `polls` 歸家庭計劃（READY_AREAS、AREA_MODULE）；Icon 加 poll、anniversary、calendarSync、gift
+- 測試：shared `polls.test.ts`（5）；app `polls.test.ts`（4：投票→採用→行程與復原、截止／延長／結束、提醒未回覆、驗證）
+- e2e：新增 `e2e/poll.web.js`（需中繼；發起 → B 收到通知並投票 → A 複選帶人 → 統計 → 採用 → 行程 → B 收到採用通知）
+- 需實機：調查通知與採用通知推播
+
+## 家庭計劃：紀念日（#80 ③）
+
+- 規格：issue #80 第 3 段；堆疊在 ② 出席調查之上
+- 農曆：雲端環境無法安裝新套件，改為零相依的查表換算 `@home/shared` `lunar.ts`＋`lunarData.ts`（1901–2099，2 KB），由 `scripts/gen-lunar-table.js` 以 Node 內建 ICU 產生；`lunar.test.ts` 逐日抽樣與 ICU 比對（24,000+ 天）。#64 可直接共用（`solarToLunar`、`lunarToSolar`、`leapMonthOf`、`lunarLabel`）
+- `@home/shared` `anniversary.ts`：`validateAnniversary`、`occurrenceIn`（2/29 平年取 2/28；農曆閏月規則）、`nextAnniversary`、`nthLabel`、`sortAnniversaries`、`anniversariesInRange`、`anniversaryReminders`；`suggest.ts` 紀念日提醒與建議同一來源
+- App：`data/anniversaries.ts`；mutations `saveAnniversary`／`deleteAnniversary`／`restoreAnniversary`／`anniversaryShopping`／`anniversaryEntry`；畫面 `app/anniversaries/index.tsx`（加採購、記帳確認面板）；家庭計劃月曆格子與清單標示（`AnnivRow`）；通知中心與預排推播；建議卡 `anniversaryFacts`；路由 `anniversaries` 歸家庭計劃
+- 測試：shared `lunar.test.ts`（3）、`anniversary.test.ts`（5：國曆、2/29、農曆閏月、排序與區間、提醒）；app `anniversaries.test.ts`（4）
+- e2e：新增 `e2e/anniversary.web.js`（新增農曆生日 → 清單還有 5 天、80 歲 → 月曆清單標示 → 左滑加採購 → 記帳帶入預算）
+- 需實機：提醒推播時間、農曆生日跨年
+
+## 家庭計劃：同步到手機月曆（#80 ④）
+
+- 規格：issue #80 第 4 段；堆疊在 ③ 紀念日之上
+- 新套件：`expo-calendar` ~58.0.8（Expo 官方）；app.json plugin 加月曆權限說明；`READ_CALENDAR`／`WRITE_CALENDAR` 只在開啟時請求；security.md 8.10 補上；`docs/legal/dependency-licenses.md` 重新產生
+- `@home/shared` `calendarSync.ts`：`toRRule`、`simpleRecurrence`、`calendarItems`（行程我的＋全家、紀念日下兩次、預約採購、自己的車輛預約；複雜重複展開）、`diffCalendar`、`toIcs`／`icsItems`、`normalizeCalSync`
+- App：`data/deviceCalendar.ts`（網頁版：不支援）／`deviceCalendar.native.ts`（`expo-calendar/legacy`：權限、可寫入月曆、建立／更新／刪除事件、讀取行程）；`data/calendarSync.ts`（設定與對照表只存裝置、`runCalendarSync`、`stopCalendarSync`、`exportIcsText`）；`features/CalendarSyncer.tsx`（根畫面，資料變動 3 秒後同步）；畫面 `app/calendar-sync.tsx`；`features/useExternalEvents.ts`＋家庭計劃月曆只讀列；路由 `calendar-sync` 歸家庭計劃
+- 測試：shared `calendarSync.test.ts`（7：RRULE、簡單重複、項目、對照新增／修改／刪除、設定、.ics）；app `calendarSync.test.ts`（3：模擬手機月曆的新增／修改／重建／刪除、關閉時刪除或保留、.ics）、`permissions.test.ts`＋1
+- e2e：新增 `e2e/calendar-sync.web.js`（網頁版說明＋匯出 .ics，檢查 VCALENDAR、紀念日日期與第幾年）
+- 需實機：月曆權限、寫入 Google 月曆後雲端出現、修改與刪除同步、關閉時刪除、顯示手機月曆行程
+
 
 ## 固定支出與繳費提醒（#81）
 

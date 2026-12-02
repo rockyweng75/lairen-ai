@@ -9,6 +9,14 @@ import { getRow, liveRows, type SyncState } from './sync';
 import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
 import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from './bills';
+import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices } from '@home/shared';
+import { anniversaries } from './anniversaries';
+import { polls, pollVotes } from './polls';
+import { mealChecks, mealHabits, mealSettingsOf, memberIds, memberNames } from './meals';
+
+/** 用餐確認（#80）：截止前提醒未回覆者（今天與明天） */
+export const mealReminderList = (s: SyncState, today: string, nowMs: number) => mealReminders({ today, settings: mealSettingsOf(s), memberIds: memberIds(s), checks: mealChecks(s), habits: mealHabits(s), nowMs });
+
 
 /** 家庭規則（管理者設定，未設定用預設） */
 export function rulesOf(s: SyncState): Record<NotifyCategory, NotifyRule> {
@@ -123,6 +131,20 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     if (r.at > nowMs) continue;
     out.push(fromReminder(r, 'openPlan', '查看行程'));
   }
+  // 用餐確認（#80）：截止前 30 分鐘提醒未回覆者（截止後消失）；截止後改變回覆通知掌廚者
+  for (const r of mealReminderList(s, today, nowMs)) {
+    if (r.at > nowMs || (r.until != null && r.until <= nowMs)) continue;
+    out.push(fromReminder(r, 'openMeal', '回覆'));
+  }
+  const mealNames = memberNames(s);
+  out.push(...mealChangeNotices({ today, settings: mealSettingsOf(s), checks: mealChecks(s), name: (id) => mealNames.get(id) ?? '家人' }));
+  // 出席意願調查（#80 ②）：未回覆的人（發起人提醒時再推一次）、採用後通知參加者
+  out.push(...pollNotices(polls(s), pollVotes(s), memberIds(s), nowMs, today));
+  // 紀念日（#80 ③）：提前 N 天與當天（摘要時間），全家；當天結束後消失
+  for (const r of anniversaryReminders(anniversaries(s), settings, nowMs, 0)) {
+    if (r.at > nowMs || (r.until != null && r.until <= nowMs)) continue;
+    out.push(fromReminder(r, 'openAnniversary', '準備'));
+  }
 
   // 預算（只看共用帳）
   const month = today.slice(0, 7);
@@ -192,7 +214,7 @@ export function myNotifications(s: SyncState, me: { id: string; role: Role }, to
     .filter((n) => !(ownersOnly(n.key) || n.ref.personal === '1') || n.owners.includes(me.id));
 }
 
-const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.startsWith('veh:booking:');
+const ownersOnly = (key: string) => key.startsWith('veh:overdue:') || key.startsWith('veh:booking:') || key.startsWith('meal:') || key.startsWith('poll:');
 
 /**
  * 還沒到時間的家庭計劃提醒與車輛預約（給推播預排）：只留這個人收得到的
@@ -209,6 +231,8 @@ export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }
     ...(on('plans') ? planReminders(liveRows<PlanRow>(s, 'planEvent'), planSets(s), settings, nowMs, { tripCount: (e) => tripShoppingList(s, e, today).length }) : []),
     ...(on('vehicle') ? bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
     ...(on('ledger') ? billReminders(billViews(s, me.id, open), paymentViews(s, me.id, open), nowMs, settings) : []),
+    ...(on('plans') ? mealReminderList(s, today, nowMs) : []),
+    ...(on('plans') ? anniversaryReminders(anniversaries(s), settings, nowMs) : []),
   ];
   const states = statesOf(s, me.id);
   return list.filter((r) => {

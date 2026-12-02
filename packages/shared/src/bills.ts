@@ -60,7 +60,7 @@ export interface BillPaymentLike {
   skipped?: boolean;
 }
 
-export const DEFAULT_REMIND_DAYS = [7, 1];
+export const BILL_REMIND_DAYS = [7, 1];
 
 // ── 期別與截止日 ──
 

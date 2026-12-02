@@ -190,6 +190,51 @@
 - 刪除重複項時可選「只刪這一次」或「刪除所有重複」；編輯重複項套用到全部
 - 成員篩選：選某人時顯示他的與全家的項目
 - 待辦：完成重複待辦時自動排下一次；可「延到明天」；倉管的低庫存、保養提醒可轉成待辦（SourceRef）
+### 用餐確認（#80 ①，`@home/shared` meals）
+**MealCheck**（`mealCheck`，id＝`日期:餐:成員`）：Date、Meal（Lunch／Dinner）、MemberId、Status（Eat 吃／Late 晚到／Skip 不吃）、ArriveAt?（晚到時間 HH:MM，晚到必填）、Note?、AfterCutoff（截止後才改變）、RepliedAt（毫秒）
+- 每人每餐一筆，只能回覆自己的（`replyMeal` 傳入目前成員，在 mutation 內驗證；同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
+- 截止後回覆規則（`mealReplyState`）：截止前自由回覆；截止後當天仍可改，狀態或晚到時間有變就記 AfterCutoff 並通知掌廚者；過了那天不能回覆
+**MealHabit**（`mealHabit`，id＝成員）：Rules[]＝{ Weekday 0–6、Meal、Status、ArriveAt? }；同一天同一餐只能一個習慣（`saveMealHabit`，只改自己的）
+**MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（要確認的餐別，預設只有晚餐）、Cutoff（截止時間，預設 16:00）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）
+- 人數（`mealSummary`）：回覆優先 → 沒回覆時依習慣（UseHabits 關閉則不看）→ 都沒有＝未回覆（不計入）；準備份數＝吃＋晚到；「M 份留到幾點」＝晚到人數與最晚的晚到時間；掌廚者看到 `cookLine`「準備 4 人份、1 份留到 20:30、1 人未回覆」
+- 畫面：家庭計劃「吃飯」分頁（今天／明天、餐別、三格人數、每人回覆、掌廚卡、我的習慣、用餐設定）；今天頁（#63 之前＝倉管首頁）卡片：現在這一餐的人數＋自己一鍵回覆，掌廚另見份量；家庭計劃停用或上鎖時不顯示
+- 推播：截止前 30 分鐘提醒未回覆者（key `meal:<日期>:<餐>:<成員>`，只給本人，依習慣的不提醒，截止後消失，今天與明天預排）；推播內「吃」「不吃」按鈕直接寫入回覆（不開 App）；截止後有人改變回覆通知掌廚者（`meal:chg:…`，不通知本人）
+- 主動提醒（#109）：今天還沒截止、自己沒回覆（也沒有習慣）→ 建議卡「今晚在家吃嗎？」一鍵「回來吃／不吃」，可復原
+- 連動：晚餐轉盤（#65）尚未實作，先提供 `portionsFor(s, 日期)` 給之後帶入份量
+
+### 出席意願調查（#80 ②，`@home/shared` polls）
+**Poll**（`poll`）：Title、Options[]＝{ Id（o1、o2…）、Label、Date?、Time? }（日期時段或自由文字，2–10 個）、Multi（單／複選）、AllowMaybe、AllowGuests（帶人數 0–20）、Deadline（台北 YYYY-MM-DDTHH:MM）、Status（Open／Closed／Adopted）、AdoptedOption?、PlanEventId?、AdoptedDate?、AdoptedAt?、Note?、NudgedOn?／NudgedAt?（提醒未回覆）；發起人＝建立紀錄的作者（createdBy）
+**PollVote**（`pollVote`，id＝`調查:成員`）：PollId、MemberId、Answer（Yes 參加／No 不參加／Maybe 待定）、Choices（選項 id；不參加為空）、Guests、Note；每人一筆、只改自己的
+- 結果全家可見；**不提供匿名**（同步紀錄有作者，清單頁說明）
+- 回覆規則（`validateVote`）：截止後、已結束、已採用不能改；單選只能一個；待定、帶人數依發起人設定
+- 統計（`tallyPoll`）：複選每個選項都算；參加人數＝參加成員＋帶的人；待定另計；已移除的成員不算；最多人的選項為建議採用
+- 發起人或管理者：延長截止（已結束的可重新開放）、提前結束、採用、提醒未回覆、刪除（軟刪除，可復原）；mutation 內以 poll 紀錄作者（createdBy）與成員角色驗證（`pollManagerError`）；建立後選項不可改（避免已投的票對不上）
+- 採用（`mutations.adoptPoll`）：選一個選項 → 建立 PlanEvent（行程；日期＝選項日期或採用時指定、時間空白＝整天；Assignees＝選這個選項「參加」的成員；Source＝`poll`）並把調查標成 Adopted，同一個 Mutation、同一個 operationId，復原一起撤銷
+- 通知（`pollNotices`，只給 owners）：進行中、還沒回覆 →「新的調查」（不含發起人）；發起人「提醒未回覆」每天最多一次，換新 key 再推一次；採用後 7 天內通知參加者（不含採用的人）
+- 畫面：家庭計劃月曆頁首「出席調查」→ `/polls` 清單（進行中在前）→ `/polls/<id>`（統計長條、大家的回覆、我的回覆、發起人動作）；路由 `polls` 歸家庭計劃（上鎖、停用一起擋）
+
+### 紀念日（#80 ③，`@home/shared` anniversary、lunar）
+**Anniversary**（`anniversary`）：Name、Kind（Birthday 生日／Wedding 結婚紀念日／Memorial 紀念日／Other）、Month、Day（農曆時為農曆月日）、Year?（起始年；算幾歲／第幾年，農曆時為農曆年）、Lunar、Leap（農曆閏月）、MemberId?、RemindDays（預設 [7, 0]，0＝當天，0–60）、GiftBudget?、Note?；全家共用、軟刪除可復原
+- 每年重複（`nextAnniversary`）：含今天往後找；2/29 平年取 2/28；農曆依農曆年往後找，**閏月規則：指定閏月但那年沒有該閏月時用一般月份**；農曆 30 日遇小月用該月最後一天
+- 顯示（`nthLabel`）：生日「80 歲」、結婚「第 15 年」、其他「N 週年」；日期「農曆閏六月初一」「12/24」；還有幾天（今天／明天／還有 N 天）
+- 農曆換算（`lunar.ts`）：查表 `lunarData.ts`（農曆 1901–2099 年月份大小與閏月，2 KB），由 `node scripts/gen-lunar-table.js` 用 Node 內建 ICU 農曆（UTC+8，與台灣相同）產生；測試逐日（每 3 天抽樣）與 ICU 比對；不需網路、不需套件，#64 生活資訊可共用
+- 畫面：家庭計劃月曆頁首「紀念日」→ `/anniversaries`（依下一次日期排序、左滑加採購／記帳／刪除、點一下編輯）；家庭計劃月曆格子與清單標示（caution 色，點了開紀念日頁）；路由 `anniversaries` 歸家庭計劃
+- 動作（都要在面板確認後才寫入）：加採購（依類型建議蛋糕、禮物、卡片…可勾選與補充；已在採購清單的略過；SourceRef `anniversary`；可復原）、記帳（共用帳支出「其他」、帶入禮物預算、今天、現金；可復原）；倉管或家計簿停用／上鎖時不顯示該動作
+- 推播：提前 N 天與當天，時間＝個人摘要時間，全家（依通知規則「誰收到」），key `anniv:<id>:<日期>:<提前天數>`，當天結束後消失；未來 14 天內預排
+- 主動提醒（#109）：7 天內（含當天）→ 建議卡「奶奶生日還有 5 天」（準備 → 開紀念日頁）；和紀念日提醒同一個來源，只留一張
+
+### 同步到手機月曆（#80 ④，`@home/shared` calendarSync）
+不需 Google 登入：透過 `expo-calendar`（Android Calendar Provider）寫入使用者選的手機月曆（例：Google 帳號的「家庭」月曆），由手機的帳號同步到雲端。
+- **單向寫入**：可選行程（我的＋全家；不含待辦）、紀念日（寫下兩次）、預約採購（目前這一次）、車輛預約（只寫自己的）；App 新增、修改、刪除時 `CalendarSyncer` 3 秒後重算差異（`calendarItems` → `diffCalendar`：新增／內容雜湊不同就更新／App 已刪或不再同步就刪除）；事件被使用者在月曆刪掉時，下次修改會重建
+- 重複規則轉成 RRULE（`toRRule`，與 App 規則一致：每月 29 日以後用 `BYMONTHDAY=28..d;BYSETPOS=-1` 取月底、2/29 用 `BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1`）；寫手機月曆時能用簡單規則（每週、每月 ≤28 日、每年）就用，有單次刪除、月底、2/29 的展開成之前 7 天到之後 180 天的單次事件
+- **只存在這台手機**：設定 `calsync.prefs`（enabled、calendarId、calendarTitle、plans、anniversaries、trips、bookings、showExternal）、對照表 `calsync.map.<家庭>`（App 項目 key ↔ 月曆事件 id＋雜湊）；不寫變更紀錄、不同步；每台各自開啟
+- 權限：只在開啟同步（或開啟「顯示手機月曆行程」）時請求 `READ_CALENDAR`／`WRITE_CALENDAR`
+- 關閉同步時詢問：刪除已寫入的事件，或保留（只清對照表，之後不再更新）
+- 選用：在家庭計劃月曆顯示手機月曆的行程（只讀、不存進 App、不含 App 自己寫入的事件）
+- 設定頁說明：標題會存進使用者選的月曆帳號（例如 Google 帳號）
+- 網頁版：改為「匯出 .ics」（`icsItems`＋`toIcs`，RFC 5545：整天 VALUE=DATE、有時間轉 UTC、重複行程 RRULE＋EXDATE、文字跳脫、75 位元組折行）
+- 入口：家庭計劃月曆頁首「同步到手機月曆」→ `/calendar-sync`（路由歸家庭計劃）
+
 ### 家庭計劃月曆（#83，`@home/shared` planCalendar）
 - 頁首切換「月曆」與「清單」；成員篩選兩者共用
 - 月曆格子：日期、標示列（停班課＞假日名稱＞補班）、最多 2 條項目（單行截斷）＋「+N」
@@ -547,6 +592,10 @@
   | 家庭計劃 plan | 待辦（只給負責人）、行程提醒 | 完成、查看行程 |
   | 生活資訊 life | 降雨、大雨強風、油價調漲、空品、連假、停班停課、發票中獎 | 開啟詳情（生活提醒的加入待辦／採購經確認面板） |
   | 親友借用 loan | 借出／借入到期、別家申請 | 提醒歸還（開親友圈）／查看 |
+- 用餐確認未回（#80）：見「用餐確認」；一鍵動作 `mealEat`／`mealSkip`（同一餐的通知與建議同一個來源，只留一張）
+- 紀念日快到（#80）：見「紀念日」
+- 不做的來源：繳費（#81 固定支出尚未實作）、防詐（#103 已決定不做）
+
 - 繳費（#81）：固定支出的通知（類別 Bill）→ 類別 bill，一鍵「標記已繳」（帶入固定或上期金額記帳＋繳費紀錄，沒有金額時開輸入面板）；個人帳的標記 personal（家計簿上鎖時遮蔽）
 - 不做的來源：生日與用餐確認（#80 未實作，家庭計劃目前沒有生日資料）、防詐（#103 已決定不做）
 - 排序：急迫度＝類別基準＋到期遠近（逾期 > 今天 > 明天 > 之後；大雨強風、停班停課最前面）

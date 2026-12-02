@@ -9,6 +9,34 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { MemberFilter } from '../../features/MemberFilter';
+import { PlanShortcuts } from '../../features/PlanShortcuts';
+import { anniversaryDays } from '../../data/anniversaries';
+import { useExternalEvents } from '../../features/useExternalEvents';
+
+/** 手機月曆的行程（#80 ④）：只讀 */
+function ExternalRow({ title, time }: { title: string; time: string }) {
+  const t = useTheme();
+  return (
+    <View testID={`cal-ext-${title}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.lifeTint, borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
+      <Icon name="calendarSync" size={16} color={t.c.life} />
+      <Text style={[t.type.control, { color: t.c.ink, flex: 1 }]} numberOfLines={1}>{title}</Text>
+      <Text style={[t.type.caption, { color: t.c.muted }]}>{time}・手機月曆</Text>
+    </View>
+  );
+}
+import { useRouter } from 'expo-router';
+
+/** 月曆上的紀念日列（#80 ③）：點了開紀念日頁 */
+function AnnivRow({ name }: { name: string }) {
+  const t = useTheme();
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/anniversaries' as never)} testID={`cal-anniv-${name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.cautionTint, borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
+      <Icon name="anniversary" size={16} color={t.c.cautionStrong} />
+      <Text style={[t.type.control, { color: t.c.cautionStrong, flex: 1 }]}>{name}</Text>
+    </Pressable>
+  );
+}
 import { PlanSheet } from '../../features/PlanSheet';
 import { TripDetailSheet } from '../../features/TripDetailSheet';
 import { PlanMonthGrid, toneColors } from '../../features/PlanMonthGrid';
@@ -80,7 +108,13 @@ export default function PlansCalendar() {
   const from = view === 'month' ? gridFrom : range.from;
   const to = view === 'month' ? gridTo : range.to;
   const items = useMemo(() => itemsInRange(sync, from, to, member), [sync, from, to, member]);
-  const entries = useMemo(() => calEntries(items), [items]);
+  // #80 ④ 選用：手機月曆的行程（只讀）
+  const external = useExternalEvents(from, to);
+  const externalOn = (d: string) => external.filter((x) => x.start.slice(0, 10) <= d && x.end.slice(0, 10) >= d);
+  // #80 紀念日：月曆與清單一起標示（點了開紀念日頁）
+  const annivs = useMemo(() => anniversaryDays(sync, from, to), [sync, from, to]);
+  const entries = useMemo(() => [...calEntries(items), ...annivs.map((x) => ({ key: `anniv:${x.item.id}@${x.date}`, title: x.item.name, start: x.date, end: x.date, allDay: true, time: null, done: false, tone: 'caution' })), ...external.map((x) => ({ key: `ext:${x.id}@${x.start}`, title: x.title, start: x.start.slice(0, 10), end: x.end.slice(0, 10), allDay: x.allDay, time: x.allDay ? null : x.start.slice(11, 16), done: false, tone: 'life' }))], [items, annivs, external]);
+  const annivOn = (d: string) => annivs.filter((x) => x.date === d);
   const byDate = new Map<string, DayItem[]>();
   for (const it of items) (byDate.get(it.date) ?? byDate.set(it.date, []).get(it.date)!).push(it);
   const dayList = byDate.get(selected) ?? [];
@@ -100,8 +134,9 @@ export default function PlansCalendar() {
       seen.add(k);
       (groups.get(it.date) ?? groups.set(it.date, []).get(it.date)!).push(it);
     }
-    return [...groups.entries()];
-  }, [items, view]);
+    for (const x of annivs) if (!groups.has(x.date)) groups.set(x.date, []);
+    return [...groups.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  }, [items, view, annivs]);
 
   const remove = (it: DayItem) => {
     if (it.event.repeat !== 'None') return setConfirm(it);
@@ -143,7 +178,7 @@ export default function PlansCalendar() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
-        <ModuleHeader title="家庭計劃" testID="plans-switch" />
+        <ModuleHeader title="家庭計劃" testID="plans-switch" right={<PlanShortcuts />} />
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'month', label: '月曆' }, { value: 'list', label: '清單' }]} testID="plans-view" />
         <MemberFilter value={member} onChange={setMember} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -178,6 +213,8 @@ export default function PlansCalendar() {
             <Text style={[t.type.caption, { color: t.c.muted }]}>長按日期可直接新增那天的行程</Text>
 
             <Text style={[t.type.bodyStrong, { color: selInfo.off ? t.c.plansHoliday : t.c.ink }]} testID="day-title">{formatDate(selected)}{dayTag(selected) ? `・${dayTag(selected)}` : ''}・{dayList.length} 項</Text>
+            {annivOn(selected).map((x) => <AnnivRow key={x.item.id} name={x.item.name} />)}
+            {externalOn(selected).map((x) => <ExternalRow key={x.id} title={x.title} time={x.allDay ? '整天' : x.start.slice(11, 16)} />)}
             {susDates.has(selected) && office.suspension ? (
               <Pressable accessibilityRole="button" onPress={() => setSusOpen(true)} testID="day-suspension" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.dangerTint, borderRadius: t.radius.md, padding: t.space[3] }}>
                 <Icon name="alert" size={18} color={t.c.danger} />
@@ -185,7 +222,7 @@ export default function PlansCalendar() {
                 <Icon name="forward" size={18} color={t.c.danger} />
               </Pressable>
             ) : null}
-            {!dayList.length ? <EmptyState icon="calendar" text="這天沒有安排。長按日期或按右下 ＋ 新增行程或待辦。" /> : null}
+            {!dayList.length && !annivOn(selected).length ? <EmptyState icon="calendar" text="這天沒有安排。長按日期或按右下 ＋ 新增行程或待辦。" /> : null}
             <SwipeGroup>
               {dayList.map((it) => renderRow(it))}
             </SwipeGroup>
@@ -198,7 +235,8 @@ export default function PlansCalendar() {
               const tag = [dayTag(d), susDates.has(d) ? '停班課' : null].filter(Boolean).join('・');
               return (
                 <View key={d} style={{ gap: t.space[2] }}>
-                  <DayHeader label={`${d === today ? '今天・' : ''}${formatDate(d)}${tag ? `・${tag}` : ''}`} count={list.length} color={i.off ? t.c.plansHoliday : undefined} testID={`list-day-${d}`} />
+                  <DayHeader label={`${d === today ? '今天・' : ''}${formatDate(d)}${tag ? `・${tag}` : ''}`} count={list.length + annivOn(d).length} color={i.off ? t.c.plansHoliday : undefined} testID={`list-day-${d}`} />
+                  {annivOn(d).map((x) => <AnnivRow key={x.item.id} name={x.item.name} />)}
                   <SwipeGroup>
                     {list.map((it) => renderRow(it))}
                   </SwipeGroup>
