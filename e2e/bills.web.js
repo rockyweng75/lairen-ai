@@ -61,27 +61,31 @@ const due = (offset) => { const d = taipei(offset); return { month: Number(d.sli
   console.log('PASS 從範本加入電費與地價稅');
 
   // ── 今天頁顯示待繳費用 ──
+  // #63：今天頁的待處理與建議卡（＃109）不重複；已顯示成建議卡的帳單不再列在待處理
   await A.goto(`${URL}/home`);
-  const sec = A.getByTestId('home-bills');
-  await sec.waitFor();
-  const text = await sec.innerText();
+  await A.getByTestId('today-pending').or(A.getByTestId('suggest-cards')).first().waitFor();
+  await A.getByText('地價稅').first().waitFor();
+  const part = async (id) => ((await A.getByTestId(id).count()) ? await A.getByTestId(id).innerText() : '');
+  const text = `${await part('suggest-cards')}\n${await part('today-pending')}`;
   console.log('今天頁：', text.replace(/\n+/g, ' | '));
   if (!/電費/.test(text) || !/地價稅/.test(text)) throw new Error('今天頁沒有電費或地價稅');
-  if (!/金額待輸入/.test(text)) throw new Error('電費沒有上期金額，應標示待輸入');
-  console.log('PASS 今天頁顯示');
+  const inPending = (await A.getByTestId('home-bill-pay-電費').count()) > 0;
+  if (inPending && !/金額待輸入/.test(text)) throw new Error('電費沒有上期金額，應標示待輸入');
+  console.log('PASS 今天頁顯示（電費在', inPending ? '待處理' : '建議卡', '）');
 
   // ── 已繳：電費沒有上期 → 要輸入金額 → 記入家計簿 ──
-  await A.getByTestId('home-bill-pay-電費').click();
+  if (inPending) await A.getByTestId('home-bill-pay-電費').click();
+  else await A.getByTestId('suggest-cards').locator('[data-testid="suggest-bill"]').filter({ hasText: '電費' }).getByTestId('suggest-action-payBill').click();
   await A.getByTestId('bill-pay-save').click();
   await A.getByText('沒有上期金額，請輸入這期金額').waitFor();
   await A.getByTestId('bill-pay-amount').fill('1350');
   await A.getByTestId('bill-pay-save').click();
   await toast(/已繳「電費」NT\$ 1,350，已記入家計簿/);
-  await gone(A.getByTestId('home-bill-pay-電費'), '已繳後今天頁的電費');
+  if (inPending) await gone(A.getByTestId('home-bill-pay-電費'), '已繳後今天頁的電費');
   console.log('PASS 已繳');
 
   // ── 家計簿出現支出（用模組切換，不重新載入，提示列還在） ──
-  await A.getByTestId('module-switch').click();
+  await A.getByTestId(inPending ? 'module-switch' : 'bills-switch').click();
   await A.getByTestId('module-open-ledger').click();
   const entry = A.locator('[data-testid^="entry-電費"]');
   await entry.first().waitFor();
@@ -95,7 +99,7 @@ const due = (offset) => { const d = taipei(offset); return { month: Number(d.sli
   await A.getByTestId('toast-undo').click();
   await gone(entry, '復原後的電費帳目');
   await A.goto(`${URL}/home`);
-  await A.getByTestId('home-bill-pay-電費').waitFor();
+  await A.getByTestId('home-bill-pay-電費').or(A.locator('[data-testid="suggest-bill"]').filter({ hasText: '電費' })).first().waitFor();
   console.log('PASS 復原');
 
   if (errs.length) throw new Error(`頁面錯誤：${errs.join('；')}`);

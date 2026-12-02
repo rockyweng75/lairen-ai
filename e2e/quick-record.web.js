@@ -121,8 +121,14 @@ const TARGET = { use: 1, entry: 3, shopping: 1, expiry: 4 };
   await A.screenshot({ path: path.join(SHOTS, 'quick-shopping.png') });
 
   // ── 加採購（今天頁待處理）：首頁「庫存不足」列的「加採購」一步 ──
+  // #63：已顯示成建議卡（＃109）的來源不重複列在待處理，兩處都是一步
   await A.getByTestId('tab-home').click();
-  await measure('shopping', async () => { await tap('low-add-衛生紙'); });
+  const pendingBtn = A.getByTestId('low-add-衛生紙');
+  const suggestBtn = A.getByTestId('suggest-stock').filter({ hasText: '衛生紙' }).getByTestId('suggest-action-addShopping');
+  await pendingBtn.or(suggestBtn).first().waitFor();
+  const viaPending = await pendingBtn.count();
+  console.log('衛生紙加採購位置：', viaPending ? '待處理' : '建議卡');
+  await measure('shopping', async () => { steps += 1; await (viaPending ? pendingBtn : suggestBtn).click(); });
   await toast(/已把「衛生紙」加入採購清單/);
   await A.getByTestId('tab-shopping').click();
   await A.getByTestId('shop-衛生紙').waitFor();
