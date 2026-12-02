@@ -104,6 +104,8 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await A.getByTestId('module-open-ledger').click();
     await A.getByTestId('module-locked').waitFor();
     check((await A.getByTestId('module-locked-title').textContent()).includes('家計簿已上鎖'), '進家計簿顯示「家計簿已上鎖」');
+    // #63：今天頁在底部分頁裡保持掛載，模組選單有關閉動畫，等它收起再看
+    await A.getByTestId('module-sheet').waitFor({ state: 'hidden' }).catch(() => {});
     check(await coveredByLock(), '帳目畫面被解鎖面板蓋住');
     await A.screenshot({ path: path.join(SHOTS, 'm94-locked.png') });
     await A.getByTestId('module-pin').fill('1111');

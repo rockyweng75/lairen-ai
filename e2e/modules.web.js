@@ -25,7 +25,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('items-skip').click();
   await A.getByTestId('home-scan').waitFor();
 
-  // ── 底部選單：首頁、物品、採購、位置＋助手（沒有「家庭」）──
+  // ── 底部選單（#63）：今天、物品、來人、採購、家計簿（沒有「位置」「家庭」）──
   const tabs = await A.locator('[data-testid^="tab-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   console.log('tabs:', tabs.join(','));
   console.log('header household:', await A.getByTestId('header-household').textContent());
@@ -43,9 +43,13 @@ const SHOTS = process.argv[2] ?? '.';
   // ── 停用居家倉管：家計簿與家庭計劃仍可用 ──
   await A.getByTestId('module-toggle-inventory').click();
   await A.getByText('已停用居家倉管（資料保留）').waitFor();
-  await A.goto('http://localhost:8081/home'); // 倉管畫面導回起始模組
-  await A.waitForURL((u) => !u.pathname.startsWith('/home'), { timeout: 10000 });
-  console.log('after disable, /home →', new URL(A.url()).pathname);
+  // #63：今天是跨模組首頁，停用倉管仍可進；倉管畫面（物品）導回今天
+  await A.goto('http://localhost:8081/items');
+  await A.waitForURL((u) => u.pathname === '/home', { timeout: 10000 });
+  console.log('after disable, /items →', new URL(A.url()).pathname);
+  const tabsNoInv = await A.locator('[role="tablist"]:visible:has([data-testid="tab-lairen"]) [data-testid^="tab-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  console.log('tabs without inventory:', tabsNoInv.join(','));
+  if (tabsNoInv.includes('tab-items') || !tabsNoInv.includes('tab-ledger')) throw new Error('停用倉管後底部分頁沒有補位');
   await A.goto('http://localhost:8081/ledger');
   await A.getByTestId('ledger-switch').waitFor();
   await A.getByTestId('ledger-switch').click();
@@ -53,9 +57,9 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('module-open-plans').click();
   await A.getByTestId('plans-switch').waitFor();
   await shot('md3-plans-without-inventory');
-  // 重新整理：回到上次使用的模組（家庭計劃）
+  // 重新整理：#63 起一律回到「今天」
   await A.goto('http://localhost:8081/');
-  await A.getByTestId('plans-switch').waitFor({ timeout: 10000 });
+  await A.waitForURL((u) => u.pathname === '/home', { timeout: 10000 });
   console.log('reopen →', new URL(A.url()).pathname);
 
   // 只剩兩個模組時，停用到剩一個後不能再停用

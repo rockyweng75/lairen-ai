@@ -281,3 +281,15 @@
 - 測試：shared `today.test.ts`（11：急迫等級、跨模組排序、同來源與建議卡去重、效期待補合併、最多 5 筆、上鎖遮蔽、快速動作補位 3 種、家計簿卡不含他人個人帳）；app `todayPage.test.ts`（5：跨模組收集與排序、模組未開與建議卡去重、上鎖家計簿只算筆數、摘要卡個人帳、家庭計劃卡）
 - e2e：新增 `e2e/today.web.js`（標題日期、快速動作、效期待補合併、摘要卡、點卡片進模組、停用家計簿補位）；`quick-record`、`bills` 改為接受項目出現在建議卡或待處理（兩處都一步）；`suggest`、`usedup`、`meal` 通過；`m1`（`register-name` 已不存在）、`m2`（採購頁）在 main 上已失效，與本次無關
 - 需實機：今天頁捲動與卡片點擊手感
+
+## 底部分頁統一（#63 第 2 部分）
+
+- 規格：issue #63 第 2 段；堆疊在第 1 部分（今天頁）之上
+- 路由：`ledger`、`plans`、`vehicle`、`life` 移進 `app/(tabs)/`（網址不變）；`life/(tabs)` 拆掉；各模組 `_layout` 改為 Stack（保留模組主色、車輛選擇）
+- `@home/shared` `bottomTabs`：今天／物品／採購／家計簿，未開啟由家庭計劃 → 車輛 → 生活資訊補位；`ModuleTabBar` 只畫 slots，正中間「來人」；Tabs `backBehavior="history"`
+- 子頁：`data/modules.ts` `MODULE_SECTIONS`／`sectionsFor`，`ModuleHeader` 在模組子頁下方顯示分段切換（testID `tab-<子頁>`，沿用舊 e2e 名稱；只在聚焦的畫面顯示）
+- 物品頁：頂部「全部／依位置／快用完」；`app/(tabs)/locations.tsx` 改為 `features/LocationTree.tsx`（依位置檢視，物品列在位置底下）；`app/locations.tsx` 導到 `/items?view=locations`
+- 區域：`areaOf(segments)` 略過路由群組；`AREA_MODULE` 改列 items、shopping、locations；今天（home）是全家共用，倉管停用或上鎖時照常（倉管項目遮蔽）；`startRoute` 一律今天（移除 `ui.lastModule`／`useRememberModule`）；倉管模組入口改 `/items`；「來人」在今天頁不帶模組情境
+- 測試：shared `today.test.ts`＋3（底部分頁補位）；app `modules.test.ts`（起始路由、倉管停用的區域、`areaOf`、`sectionsFor`）、`moduleLock.test.ts`、`lairen.test.ts` 更新
+- e2e：新增 `e2e/nav.web.js`（底部 5 格、分頁切換、家計簿分段、依位置與位置管理、快用完、`/locations` 導向、停用家計簿補位、29＋4 個深層連結）；`modules`、`lairen`、`module-lock`、`circle` 依新導覽更新；`life`、`life-more`、`vehicle`、`deeplink`、`onboarding`、`plan-push`、`quick-record`、`contacts`、`calendar`、`anniversary`、`poll`、`usedup`、`suggest`、`bills`、`today`、`meal`、`records`、`m4`、`m5`、`relay`、`invoice-match`、`intents`、`gps-weather`、`due` 通過；`m1`、`m2`、`m3`、`m6` 在 main 上已失效（m6 以 main 建置驗證同樣失敗）
+- 需實機：分頁切換手感、Android 返回鍵、桌面小工具與推播點開

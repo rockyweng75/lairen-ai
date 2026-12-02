@@ -1,26 +1,29 @@
-import { availableModules, startModule, todayTaipei, type ModuleKey } from '@home/shared';
+import { availableModules, todayTaipei, type ModuleKey } from '@home/shared';
 import { homeSummary } from './inventory';
 import { itemsInRange } from './plans';
 import { liveRows, type SyncState } from './sync';
 import { shoppingViews } from './ledger';
 
-/** 上次使用的模組（只存在這台裝置） */
-export const LAST_MODULE_KEY = 'ui.lastModule';
-
-/** 各模組的首頁路由 */
-export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/home', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle', life: '/life' };
+/** 各模組的入口路由（#63：倉管入口改為物品頁，首頁是跨模組的「今天」） */
+export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/items', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle', life: '/life' };
 
 /**
- * 路由第一段屬於哪個模組（不在表內的是全家共用：家庭與設定、通知、助手…）。
+ * 路由第一段屬於哪個模組（不在表內的是全家共用：今天、家庭與設定、通知、助手…）。
  * 親友圈（#95）分享的是倉管物品與借用狀態，歸在倉管（issue 112）：倉管上鎖時親友圈也要驗證、倉管停用時不能進。
  */
 const AREA_MODULE: Record<string, ModuleKey> = {
-  '(tabs)': 'inventory', item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory', circles: 'inventory',
+  items: 'inventory', shopping: 'inventory', locations: 'inventory',
+  item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory', circles: 'inventory',
   ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life',
   // #80 家庭計劃的出席調查：家庭計劃上鎖或停用時一起擋
   polls: 'plans', anniversaries: 'plans', 'calendar-sync': 'plans',
 };
 export const areaModule = (area: string | undefined): ModuleKey | null => (area ? AREA_MODULE[area] ?? null : null);
+
+/** 路由區域：略過路由群組（#63 底部分頁群組 `(tabs)` 內含今天、物品、採購與各模組），例 ['(tabs)', 'ledger', 'bills'] → 'ledger' */
+export function areaOf(segments: readonly string[]): string | undefined {
+  return segments.find((x) => !/^\(.*\)$/.test(x));
+}
 
 /** 已啟用的模組（排除尚未開放），依 registry 順序 */
 export function enabledModuleKeys(s: SyncState): ModuleKey[] {
@@ -30,10 +33,9 @@ export function enabledModuleKeys(s: SyncState): ModuleKey[] {
 
 export const isModuleOn = (s: SyncState, key: ModuleKey) => enabledModuleKeys(s).includes(key);
 
-/** 開 App 的起始路由：上次使用的模組，否則第一個啟用的模組；都停用時到「家庭與設定」 */
-export function startRoute(s: SyncState, last: string | null | undefined): string {
-  const key = startModule(enabledModuleKeys(s), last);
-  return (key && MODULE_ROUTE[key]) ?? '/household';
+/** 開 App 的起始路由（#63）：跨模組的「今天」；模組都停用時到「家庭與設定」 */
+export function startRoute(s: SyncState): string {
+  return enabledModuleKeys(s).length ? '/home' : '/household';
 }
 
 /** 這個路由區域在目前的模組設定下能不能進（模組停用時導回起始路由） */
@@ -66,4 +68,21 @@ export function moduleSummaries(s: SyncState, today = todayTaipei()): Partial<Re
   }
   if (on.includes('life')) out.life = '天氣・車班・油價';
   return out;
+}
+
+/** 模組內的子頁（#63：原本各模組自己的底部分頁，改為頁首分段切換） */
+export const MODULE_SECTIONS: Record<string, Array<{ key: string; label: string; href: string }>> = {
+  ledger: [{ key: 'index', label: '總覽', href: '/ledger' }, { key: 'bills', label: '固定支出', href: '/ledger/bills' }, { key: 'report', label: '報表', href: '/ledger/report' }, { key: 'budget', label: '預算', href: '/ledger/budget' }],
+  plans: [{ key: 'index', label: '月曆', href: '/plans' }, { key: 'todos', label: '待辦', href: '/plans/todos' }, { key: 'meals', label: '吃飯', href: '/plans/meals' }, { key: 'goals', label: '目標', href: '/plans/goals' }],
+  vehicle: [{ key: 'index', label: '總覽', href: '/vehicle' }, { key: 'insurance', label: '保險', href: '/vehicle/insurance' }, { key: 'booking', label: '調配', href: '/vehicle/booking' }, { key: 'stats', label: '統計', href: '/vehicle/stats' }],
+  life: [{ key: 'index', label: '今天', href: '/life' }, { key: 'transit', label: '車班', href: '/life/transit' }, { key: 'settings', label: '設定', href: '/life/settings' }],
+};
+
+/** 目前網址是哪個模組的哪個子頁（不是子頁的，例如 /life/oil，回傳 null） */
+export function sectionsFor(pathname: string): { module: string; value: string; options: Array<{ key: string; label: string; href: string }> } | null {
+  const path = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+  const module = path.split('/')[1] ?? '';
+  const options = MODULE_SECTIONS[module];
+  const hit = options?.find((o) => o.href === path);
+  return options && hit ? { module, value: hit.key, options } : null;
 }

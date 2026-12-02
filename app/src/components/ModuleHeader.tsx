@@ -1,11 +1,11 @@
 import { availableModules, type ModuleKey } from '@home/shared';
-import { useRouter } from 'expo-router';
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { useIsFocused, usePathname, useRouter } from 'expo-router';
+import { ReactNode, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { enabledModuleKeys, LAST_MODULE_KEY, MODULE_ROUTE, moduleSummaries } from '../data/modules';
+import { enabledModuleKeys, MODULE_ROUTE, moduleSummaries, sectionsFor } from '../data/modules';
+import { SegmentedControl } from './SegmentedControl';
 import { maskSummaries } from '../data/moduleLock';
 import { useModuleLocks } from '../features/AppLock';
-import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { MODULE_ICON } from '../features/icons';
 import { useTheme } from '../theme';
@@ -16,22 +16,22 @@ import { SyncStatus } from './SyncStatus';
 type Accent = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life';
 const ACCENT: Partial<Record<ModuleKey, Accent>> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life' };
 
-/** 記住上次使用的模組（只存在這台裝置），開 App 時回到這裡 */
-export function useRememberModule(key: ModuleKey) {
-  useEffect(() => {
-    void persist.write(LAST_MODULE_KEY, key).catch(() => 0);
-  }, [key]);
-}
-
 /**
  * 模組頁首（所有模組共用，#37）：模組名稱 ▾，右側小字顯示家庭名稱；
- * 點名稱打開模組選單（BottomSheet）。
+ * 點名稱打開模組選單（BottomSheet）；模組子頁時下方顯示分段切換（#63）。
  */
 export function ModuleHeader({ title, testID, right, subtitle }: { title: string; testID?: string; right?: ReactNode; subtitle?: string }) {
   const t = useTheme();
   const { household } = useSession();
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  // #63：模組的子頁（報表、預算…）改為頁首分段切換；底部分頁全 App 統一
+  // 背景分頁（例：切到家計簿時仍掛著的今天頁）不跟著目前網址顯示分段
+  const pathname = usePathname();
+  const focused = useIsFocused();
+  const sections = focused ? sectionsFor(pathname) : null;
   return (
+    <View style={{ gap: t.space[2] }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${title}，切換模組`} onPress={() => setOpen(true)} testID={testID} style={{ flex: 1, minHeight: t.size.touch, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -44,6 +44,11 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
       <SyncStatus />
       {right}
       <ModuleSwitcher visible={open} onClose={() => setOpen(false)} />
+    </View>
+    {sections ? (
+      <SegmentedControl value={sections.value} options={sections.options.map((o) => ({ value: o.key, label: o.label }))} testID="tab"
+        onChange={(v) => { const o = sections.options.find((x) => x.key === v); if (o && v !== sections.value) router.replace(o.href as never); }} />
+    ) : null}
     </View>
   );
 }

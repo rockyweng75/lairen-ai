@@ -32,7 +32,7 @@ import { MealTodayCard } from '../../features/MealTodayCard';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
 
-const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
+const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/items?view=locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
 const WEEK = '日一二三四五六';
 const dateLabel = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}（${WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()]}）`;

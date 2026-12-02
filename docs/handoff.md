@@ -96,6 +96,14 @@ lairen-ai/
 - [x] 「開始使用」全部完成後自動收起
 - 需實機：今天頁捲動與卡片點擊手感
 
+**底部分頁與導覽**（#63，`app/(tabs)/_layout.tsx`、`components/ModuleTabBar.tsx`、`ModuleHeader` 分段）
+- [x] 底部固定 5 格：今天／物品／來人（正中間）／採購／家計簿；未開啟的模組由家庭計劃 → 車輛 → 生活資訊補位（沒開倉管時物品、採購也由其他模組補位）
+- [x] 原「位置」分頁移除；物品頁頂部「全部／依位置／快用完」，位置管理（新增、子位置、編輯、刪除、快速加入空間）在依位置檢視，物品列在所在位置底下、未指定位置另列
+- [x] 家計簿、家庭計劃、車輛、生活資訊的子頁改為頁首分段切換，不再各自一組底部分頁；模組選單（標題下拉）保留，作為進其他模組與「家庭與設定、通知」的入口
+- [x] 開 App 進「今天」；停用模組的畫面導回今天；倉管停用時今天頁照常
+- [x] 深層連結全部可開（網址不變）：`/home`、`/due?filter=…`、`/shopping?action=…`、`/scan`、`/used-up`、`/ledger`、`/ledger/bills?pay=…`、`/ledger/budget`、`/ledger/report`、`/plans`、`/plans/todos`、`/plans/meals`、`/plans/goals`、`/vehicle?action=…`、`/vehicle/booking`、`/vehicle/insurance`、`/vehicle/stats`、`/life`、`/life/transit`、`/life/settings`、`/life/suspension`、`/life/invoice`、`/life/oil`、`/anniversaries`、`/polls`、`/notifications`、`/circles`、`/contacts`、`/history`；舊 `/locations` 導到依位置
+- 需實機：分頁切換手感、Android 返回鍵（底部分頁依瀏覽紀錄返回）、桌面小工具與推播點開
+
 **主動提醒**（#109，今天頁頂端與「來人」面板）→ 建議只在手機上產生，設定只存裝置
 - [x] 今天頁頂端「建議」最多 3 張、依急迫度排序；「來人」面板空白時顯示
 - [x] 低庫存 → 「加入採購」一鍵加入，提示列「已把「牛奶」加入採購清單・復原」，復原後建議回來
@@ -144,7 +152,7 @@ lairen-ai/
 - 需實機：`adb shell am start -d "lairen://ask?text=衛生紙還剩幾包"`、各指令、長按圖示捷徑、`lairen://ask?voice=1`
 
 **「來人」統一入口**（#107，`features/Lairen.tsx`、`data/lairen.ts`；取代助手分頁與重複入口）
-- [x] 所有分頁列（居家倉管 (tabs) 與各模組 ModuleTabBar）正中間「來人」按鈕：點一下開半頁面板、按住直接說話；物品頁與設備頁頁首「問來人」
+- [x] 底部分頁（#63 全 App 統一）正中間「來人」按鈕：點一下開半頁面板、按住直接說話；物品頁與設備頁頁首「問來人」
 - [x] 萬用輸入列即時分區：快速指令（`QUICK_COMMANDS`，與 #108 共用）、搜尋結果（物品、設備、共用帳目、行程、車輛；本機搜尋）、問來人（本機 Gemini → 線上模型 → 內建規則）、最近（本機，長按釘選）
 - [x] 輸入分流：看得懂的指令「問來人」排第一；有搜尋結果時搜尋排第一
 - [x] 情境感知：家計簿 → 記一筆、車輛 → 加油、物品頁 → 問這個物品；情境標籤可移除
@@ -210,7 +218,7 @@ lairen-ai/
 - [ ] 必要憑證缺漏時顯示「缺 N 項」；照片僅家庭成員可存取
 - [ ] 保固到期前 30 天通知並附憑證
 
-**位置**（Locations）→ locations → Location
+**位置**（Locations）→ locations → Location；#63 起在物品頁「依位置」檢視（`features/LocationTree.tsx`），`/locations` 導到該檢視
 - [ ] 最多 4 層；搬移時排除自己與子孫；同層名稱不重複
 - [ ] 有子位置不能刪；有物品需選搬移目標；可復原
 

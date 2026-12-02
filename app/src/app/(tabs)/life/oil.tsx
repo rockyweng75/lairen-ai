@@ -1,17 +1,17 @@
 import { FUEL_KEYS, FUEL_LABEL, oilView, trendOf, type FuelKey } from '@home/shared';
-import { Icon } from '../../components/Icon';
-import { TREND_ICON } from '../../features/icons';
-import { OilTrend } from '../../features/OilTrend';
+import { Icon } from '../../../components/Icon';
+import { TREND_ICON } from '../../../features/icons';
+import { OilTrend } from '../../../features/OilTrend';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Card, Chip, EmptyState, Section } from '../../components';
-import { useLife } from '../../features/useLife';
-import { vehicleFuels } from '../../data/life';
-import { isModuleOn } from '../../data/modules';
-import { useSession } from '../../data/session';
-import { useTheme } from '../../theme';
-import { useToday } from '../../data/today';
+import { BackHeader, Card, Chip, EmptyState, Section } from '../../../components';
+import { useLife } from '../../../features/useLife';
+import { vehicleFuels } from '../../../data/life';
+import { isModuleOn } from '../../../data/modules';
+import { useSession } from '../../../data/session';
+import { useTheme } from '../../../theme';
+import { useToday } from '../../../data/today';
 
 /** 油價：本週牌價、下週調幅、近 8 週走勢（只用每週抓到的結果累積，不另外抓歷史）；依家裡車輛顯示油品 */
 export default function LifeOil() {

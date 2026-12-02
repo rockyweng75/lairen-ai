@@ -2,16 +2,16 @@ import { CLAIM_STATUS_LABEL, formatNtd, POLICY_KIND_LABEL, policyStatus } from '
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, Chip, EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
-import { formatDate } from '../../components/DateField';
-import { Icon } from '../../components/Icon';
-import { useSelectedVehicle } from '../../features/VehicleContext';
-import { ClaimSheet, PolicySheet } from '../../features/VehicleCareSheets';
-import { mutations, type Mutation } from '../../data/mutations';
-import { useSession } from '../../data/session';
-import { claimsOf, currentPoliciesOf, policiesOf, type ClaimRow, type PolicyRow } from '../../data/vehicle';
-import { useTheme } from '../../theme';
-import { useToday } from '../../data/today';
+import { Badge, Button, Card, Chip, EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { formatDate } from '../../../components/DateField';
+import { Icon } from '../../../components/Icon';
+import { useSelectedVehicle } from '../../../features/VehicleContext';
+import { ClaimSheet, PolicySheet } from '../../../features/VehicleCareSheets';
+import { mutations, type Mutation } from '../../../data/mutations';
+import { useSession } from '../../../data/session';
+import { claimsOf, currentPoliciesOf, policiesOf, type ClaimRow, type PolicyRow } from '../../../data/vehicle';
+import { useTheme } from '../../../theme';
+import { useToday } from '../../../data/today';
 
 /** 保險：目前有效的保單（到期狀態、續保）、理賠紀錄、歷年保單 */
 export default function VehicleInsurance() {

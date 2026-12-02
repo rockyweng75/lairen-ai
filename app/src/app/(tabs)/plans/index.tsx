@@ -6,12 +6,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../components';
-import { formatDate } from '../../components/DateField';
-import { MemberFilter } from '../../features/MemberFilter';
-import { PlanShortcuts } from '../../features/PlanShortcuts';
-import { anniversaryDays } from '../../data/anniversaries';
-import { useExternalEvents } from '../../features/useExternalEvents';
+import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { formatDate } from '../../../components/DateField';
+import { MemberFilter } from '../../../features/MemberFilter';
+import { PlanShortcuts } from '../../../features/PlanShortcuts';
+import { anniversaryDays } from '../../../data/anniversaries';
+import { useExternalEvents } from '../../../features/useExternalEvents';
 
 /** 手機月曆的行程（#80 ④）：只讀 */
 function ExternalRow({ title, time }: { title: string; time: string }) {
@@ -37,18 +37,18 @@ function AnnivRow({ name }: { name: string }) {
     </Pressable>
   );
 }
-import { PlanSheet } from '../../features/PlanSheet';
-import { TripDetailSheet } from '../../features/TripDetailSheet';
-import { PlanMonthGrid, toneColors } from '../../features/PlanMonthGrid';
-import { calEntries, readOfficeData, toneOf, type OfficeData } from '../../data/planCalendar';
-import { lifeFetcher, onLifeChange } from '../../data/life';
-import { whenLifeReady } from '../../data/lifeRefresh';
-import { itemsInRange, type DayItem, type PlanRow } from '../../data/plans';
-import { mutations } from '../../data/mutations';
-import { useSession } from '../../data/session';
-import { useTheme } from '../../theme';
-import { Icon } from '../../components/Icon';
-import { useFollowToday, useToday } from '../../data/today';
+import { PlanSheet } from '../../../features/PlanSheet';
+import { TripDetailSheet } from '../../../features/TripDetailSheet';
+import { PlanMonthGrid, toneColors } from '../../../features/PlanMonthGrid';
+import { calEntries, readOfficeData, toneOf, type OfficeData } from '../../../data/planCalendar';
+import { lifeFetcher, onLifeChange } from '../../../data/life';
+import { whenLifeReady } from '../../../data/lifeRefresh';
+import { itemsInRange, type DayItem, type PlanRow } from '../../../data/plans';
+import { mutations } from '../../../data/mutations';
+import { useSession } from '../../../data/session';
+import { useTheme } from '../../../theme';
+import { Icon } from '../../../components/Icon';
+import { useFollowToday, useToday } from '../../../data/today';
 
 /** 辦公日曆與停班課（只讀快取）；開畫面與回到前景時補抓辦公日曆（一年最多 2 次，不論生活資訊是否開啟） */
 function useOfficeData(): OfficeData {

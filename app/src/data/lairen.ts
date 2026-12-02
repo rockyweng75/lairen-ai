@@ -89,7 +89,8 @@ export function contextFromPath(path: string): { ctx: QuickContext; label: strin
   if (path.startsWith('/life')) return { ctx: 'life', label: '生活資訊' };
   const item = path.match(/^\/item\/([^/?]+)/);
   if (item) return { ctx: 'item', label: '這個物品', itemId: item[1] };
-  if (/^\/(home|items|shopping|locations|due|used-up|asset)/.test(path) || path === '/') return { ctx: 'inventory', label: '居家倉管' };
+  // #63：今天（/home）是跨模組首頁，不帶模組情境
+  if (/^\/(items|shopping|locations|due|used-up|asset)/.test(path)) return { ctx: 'inventory', label: '居家倉管' };
   return null;
 }
 

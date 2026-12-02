@@ -1,6 +1,6 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
@@ -20,7 +20,7 @@ import { RestoreNotice } from '../features/RestoreNotice';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
-import { areaAllowed, LAST_MODULE_KEY, startRoute } from '../data/modules';
+import { areaAllowed, areaOf, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
 import { afterInteractions, markLifeReady } from '../data/lifeRefresh';
 import { SessionProvider, useSession } from '../data/session';
@@ -30,11 +30,11 @@ import { ThemeProvider, useTheme } from '../theme';
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['(tabs)', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask', 'link-commands', 'contacts', 'polls', 'anniversaries', 'calendar-sync'];
+const READY_AREAS = ['home', 'items', 'shopping', 'locations', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask', 'link-commands', 'contacts', 'polls', 'anniversaries', 'calendar-sync'];
 
 /**
  * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。
- * 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 上次使用的模組，否則第一個啟用的模組（不需要帳號）。
+ * 依家庭狀態導向：沒有家庭 → 開始設定；有家庭 → 跨模組的「今天」（#63；模組都停用時到家庭與設定，不需要帳號）。
  * 模組停用時，停在該模組畫面的會被導回起始模組。
  */
 function Gate() {
@@ -42,12 +42,8 @@ function Gate() {
   const segments = useSegments();
   const router = useRouter();
   const t = useTheme();
-  // 上次使用的模組（只存在這台裝置）；undefined＝還在讀
-  const [last, setLast] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    persist.read<string>(LAST_MODULE_KEY).then((v) => setLast(v ?? null), () => setLast(null));
-  }, []);
-  const area = segments[0];
+  // #63：底部分頁群組 (tabs) 內含今天、物品、採購與各模組，區域取第一個非群組的段落
+  const area = areaOf(segments);
   // #94：所在模組還沒解鎖時，底下的畫面對輔助工具隱藏（只看得到解鎖面板）
   const { hidden } = useModuleLocks();
   const lockKey = areaLockKey(area);
@@ -55,18 +51,18 @@ function Gate() {
   const consent = useConsent();
 
   useEffect(() => {
-    if (status === 'loading' || last === undefined || consent.loading) return;
+    if (status === 'loading' || consent.loading) return;
     const target =
       consentRedirect(consent.needed, area)
       ?? (consent.needed ? null
       : status === 'noHousehold' && area !== 'onboarding' && area !== 'feedback' && area !== 'legal' ? '/onboarding'
-      : status === 'ready' && (!READY_AREAS.includes(area ?? '') || !areaAllowed(sync, area)) ? startRoute(sync, last)
+      : status === 'ready' && (!READY_AREAS.includes(area ?? '') || !areaAllowed(sync, area)) ? startRoute(sync)
       : null);
     if (!target) return;
     // 換區域時清掉舊的堆疊，避免返回鍵回到上一個區域
     if (router.canDismiss()) router.dismissAll();
     router.replace(target as never);
-  }, [status, area, sync, last, router, consent.loading, consent.needed]);
+  }, [status, area, sync, router, consent.loading, consent.needed]);
 
   // 首次設定選了雲端硬碟或自架服務：進到模組後帶到同步設定（只帶一次）
   const pendingChecked = useRef(false);
@@ -89,7 +85,7 @@ function Gate() {
     return afterInteractions(() => markLifeReady(true));
   }, [status, onModuleScreen]);
 
-  if (status === 'loading' || last === undefined || consent.loading) {
+  if (status === 'loading' || consent.loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.bg }}>
         <ActivityIndicator color={t.accent} />
