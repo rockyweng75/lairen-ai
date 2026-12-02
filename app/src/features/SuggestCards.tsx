@@ -91,16 +91,24 @@ export function useSuggestions() {
  * 主要動作一鍵處理（mutations，提示列「已…・復原」）；「稍後」開面板：今晚、明天、不要再提醒這類、不用了。
  * 上鎖模組只寫「家計簿有 1 則建議」，解鎖後才顯示內容。
  */
-export function SuggestCards({ show, onNavigate, max = SUGGEST_MAX_CARDS, testID = 'suggest-cards', title = true }: { show: (o: ToastOptions) => void; onNavigate?: (href: string) => void; max?: number; testID?: string; title?: boolean }) {
+type SuggestCardsProps = { show: (o: ToastOptions) => void; onNavigate?: (href: string) => void; max?: number; testID?: string; title?: boolean; skip?: (s: Suggestion) => boolean };
+export type SuggestionsState = ReturnType<typeof useSuggestions>;
+
+export function SuggestCards(props: SuggestCardsProps) {
+  const sg = useSuggestions();
+  return <SuggestCardsView {...props} sg={sg} />;
+}
+
+/** #63 今天頁：與待處理共用同一份建議（待處理不重複列出已顯示成建議卡的來源） */
+export function SuggestCardsView({ sg, show, onNavigate, max = SUGGEST_MAX_CARDS, testID = 'suggest-cards', title = true, skip }: SuggestCardsProps & { sg: SuggestionsState }) {
   const t = useTheme();
   const router = useRouter();
   const { sync, me, mutate, openPrivate, sealPrivate } = useSession();
-  const sg = useSuggestions();
   const [menu, setMenu] = useState<Suggestion | null>(null);
   const [tip, setTip] = useState<LifeTip | null>(null);
   const [unlock, setUnlock] = useState<LockKey | null>(null);
   const go = onNavigate ?? ((href: string) => router.push(href as never));
-  const cards = sg.shown.slice(0, max);
+  const cards = (skip ? sg.shown.filter((x) => !skip(x)) : sg.shown).slice(0, max);
   if (!cards.length && !sg.locked.length) return null;
 
   const act = (s: Suggestion, a: SuggestAction) => {

@@ -5,13 +5,13 @@ import { useTheme } from '../../theme';
 import type { IconName } from '../../components/Icon';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
-  home: { label: '首頁', icon: 'home' },
+  home: { label: '今天', icon: 'home' },
   items: { label: '物品', icon: 'items' },
   shopping: { label: '採購', icon: 'shopping' },
   locations: { label: '位置', icon: 'locations' },
 };
 
-/** 居家倉管底部選單：首頁、物品、＃107「來人」（正中間）、採購、位置（家庭與設定移到模組選單） */
+/** 底部選單：今天（#63 跨模組）、物品、＃107「來人」（正中間）、採購、位置（家庭與設定移到模組選單） */
 export default function TabsLayout() {
   useRememberModule('inventory');
   const t = useTheme();

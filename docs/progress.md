@@ -273,3 +273,12 @@
 - 假設（issue 留言）：稅費日期與金額表依已知官方規定整理（燃料費機車、營業用、小規模營業稅日期需確認）；國民年金依「次次月底」；EV 牌照稅免徵至 2030 年底
 - 需實機：推播時間（前 7 天、前 1 天、逾期）、逾期顯示、TalkBack
 - 2026-12-02 依擁有者同意的查證結果修正：公路養管費自用小客車費額（4,200cc 以下）、更名「公路養管費（原汽車燃料使用費）」、營業用車牌照稅分 4 月／10 月兩期（範本與車輛提醒）、健保自付截止日依繳款單為準、出處與查證日期；補級距邊界與兩期測試
+
+## 首頁改為跨模組「今天」（#63 第 1 部分）
+
+- 規格：issue #63 第 1 段；第 2 段（底部分頁統一）另開堆疊 PR
+- `@home/shared` `today.ts`：`buildTodayPending`（同來源留最急一筆 → 去掉已顯示成建議卡的來源 → 效期待補合併 → 依急迫排序）、`pendingBucket`／`sortTodayPending`、`mergeExpiryMissing`、`maskTodayPending`（上鎖只算筆數）、`pendingPage`（最多 5 筆＋全部）、`quickActions`（補位順序：用掉、記帳、加採購、掃描、入庫、加待辦、記保養）、`ledgerCard`（共用＋自己的個人帳，排除他人個人帳；預算只算共用帳）
+- App：`data/todayPage.ts`（`collectTodayPending` 從倉管、家計簿、家庭計劃、親友借用、繳費、停班停課整理；來源 id 與主動提醒同格式；`ledgerCardOf`／`plansCardOf`／`vehicleCardOf`）；`features/TodaySummaryCards.tsx`（生活資訊只讀快取）；`app/(tabs)/home.tsx` 改寫為今天頁；`SuggestCardsView`（今天頁與待處理共用同一份建議，用餐卡顯示時略過用餐詢問建議）；`ModuleHeader` 加 `subtitle`（日期）；底部分頁「首頁」改名「今天」
+- 測試：shared `today.test.ts`（11：急迫等級、跨模組排序、同來源與建議卡去重、效期待補合併、最多 5 筆、上鎖遮蔽、快速動作補位 3 種、家計簿卡不含他人個人帳）；app `todayPage.test.ts`（5：跨模組收集與排序、模組未開與建議卡去重、上鎖家計簿只算筆數、摘要卡個人帳、家庭計劃卡）
+- e2e：新增 `e2e/today.web.js`（標題日期、快速動作、效期待補合併、摘要卡、點卡片進模組、停用家計簿補位）；`quick-record`、`bills` 改為接受項目出現在建議卡或待處理（兩處都一步）；`suggest`、`usedup`、`meal` 通過；`m1`（`register-name` 已不存在）、`m2`（採購頁）在 main 上已失效，與本次無關
+- 需實機：今天頁捲動與卡片點擊手感

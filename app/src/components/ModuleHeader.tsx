@@ -27,7 +27,7 @@ export function useRememberModule(key: ModuleKey) {
  * 模組頁首（所有模組共用，#37）：模組名稱 ▾，右側小字顯示家庭名稱；
  * 點名稱打開模組選單（BottomSheet）。
  */
-export function ModuleHeader({ title, testID, right }: { title: string; testID?: string; right?: ReactNode }) {
+export function ModuleHeader({ title, testID, right, subtitle }: { title: string; testID?: string; right?: ReactNode; subtitle?: string }) {
   const t = useTheme();
   const { household } = useSession();
   const [open, setOpen] = useState(false);
@@ -37,6 +37,7 @@ export function ModuleHeader({ title, testID, right }: { title: string; testID?:
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={[t.type.title, { color: t.c.ink, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
           <Icon name="chevronDown" size={20} color={t.accent} />
+          {subtitle ? <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1} testID="header-subtitle">{subtitle}</Text> : null}
         </View>
       </Pressable>
       {household ? <Text style={[t.type.caption, { color: t.c.muted, maxWidth: 120 }]} numberOfLines={1} testID="header-household">{household.name}</Text> : null}
