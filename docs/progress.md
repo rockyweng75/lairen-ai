@@ -205,3 +205,19 @@
 - 測試：shared `contacts.test.ts`（17）；app `contacts.test.ts`（10）、`legal.test.ts`＋1、`moduleLock.test.ts`、`assistant108.test.ts` 更新
 - e2e：新增 `e2e/contacts.web.js`（需中繼）；`intents.web.js` 聯絡改為通訊錄找不到時引導新增；`module-lock.web.js` 原本重複宣告 `acceptConsent`（main 上同樣無法執行），刪掉重複那行
 - 需實機：tel:／sms: 開撥號與簡訊 App、各通訊軟體已安裝／未安裝、聯絡人 App 分享 vCard 文字、TalkBack
+
+## 主動提醒（#109）
+
+- 規格：issue #109；擁有者決定：防詐（#103）來源不做
+- `@home/shared` `suggest.ts`：`buildSuggestions`（通知 NotifyCandidate＋LifeTip＋SuggestFact → 建議，同來源去重、急迫度排序）、`visibleSuggestions`、`maskSuggestions`、`snoozeUntil`／`snoozeChoices`、`markHandled`、`muteKind`、`pruneSuggestMemory`、`planSuggestionPushes`（每類開關、每日上限、勿擾、只推負責人、不和通知重複）、`normalizeSuggestPrefs`；`NotifyCandidate` 新增選填 `due`
+- App
+  - `data/notifications.ts`：各類通知帶 `due`；車輛通知 ref 帶項目（新增保養行程用）；庫存不足還沒在採購清單時動作改「加入採購清單」（原本文字寫「已加入採購清單」但其實沒有）
+  - `data/suggest.ts`（快照、保固、生活資訊只讀快取：提醒、停班課、發票中獎；設定與紀錄只存裝置）、`data/suggestActions.ts`（沿用 `runNotifyAction`，另加丟棄、車輛待辦）
+  - `features/SuggestCards.tsx`（`useSuggestions`、建議卡、「稍後」面板、上鎖列）：今天頁頂端、「來人」面板空白時
+  - `features/SuggestSettings.tsx`：通知設定「主動建議」卡片
+  - `PushScheduler`：建議推播（預設關），上鎖模組以 `maskPush` 遮蔽
+- 沒做的來源（PR 說明）：繳費（#81 未實作）、生日與用餐確認（#80 未實作）；桌面小工具不顯示建議
+- 測試：shared `suggest.test.ts`（15：各來源規則、排序、去重、已處理與復原、稍後提醒、不要再提醒、上鎖遮蔽、推播上限／勿擾／負責人／不重複）；app `suggest.test.ts`（6：低庫存加入採購與復原、丟棄與復原、負責人、保固、模組停用、上鎖推播遮蔽）；`notifications.test.ts` 配合庫存動作調整
+- e2e：新增 `e2e/suggest.web.js`（低庫存 → 今天頁建議 → 加入採購 → 復原；來人面板；稍後；關閉某類後重新整理仍不出現、設定恢復）；跑過 lairen、persona、quick-record、usedup、module-lock
+- 需實機：建議推播（每日上限、勿擾延後、稍後提醒到時間推播、上鎖模組通用文字）、今天頁與面板在小螢幕的版面、TalkBack 唸建議卡
+

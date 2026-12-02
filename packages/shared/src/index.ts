@@ -17,6 +17,7 @@ export * from './plans';
 export * from './planRemind';
 export * from './vehicle';
 export * from './notifications';
+export * from './suggest';
 export * from './ai/intent';
 export * from './deeplink';
 export * from './itemIcon';

@@ -117,6 +117,10 @@ describe('通知中心', () => {
   it('導頁類動作不寫資料', () => {
     const d = home();
     const push = jest.fn();
+    // 已在採購清單的庫存不足：開清單（#109 還沒加入的改為「加入採購清單」）
+    const tissue = itemViews(d.s).find((i) => i.name === '衛生紙')!;
+    expect(myNotifications(d.s, dad, today, now).find((x) => x.category === 'Stock')!.action).toBe('addShopping');
+    d.run(mutations.addShopping({ itemId: tissue.id, name: '衛生紙', quantity: 4, unit: '包' }));
     const n = myNotifications(d.s, dad, today, now).find((x) => x.category === 'Stock')!;
     expect(runNotifyAction(d.s, n, 'dad', () => { throw new Error('不應寫入'); }, { push })).toMatchObject({ done: false });
     expect(push).toHaveBeenCalledWith('/shopping');

@@ -1,4 +1,4 @@
-import { afterQuiet, CATEGORY_MODULE, planDeliveries, todayTaipei, upcomingPushes } from '@home/shared';
+import { afterQuiet, CATEGORY_MODULE, planDeliveries, planSuggestionPushes, pruneSuggestMemory, suggestPushId, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { lifePushes, lifePushes49, onLifeChange } from '../data/life';
@@ -11,6 +11,7 @@ import { lifePushModule, maskPush, type LockKey } from '../data/moduleLock';
 import { useModuleLocks } from './AppLock';
 import { loanSources } from '../data/circles';
 import { useCircles } from './circles/useCircles';
+import { loadLifeSuggestInput, loadSuggestMemory, loadSuggestPrefs, onSuggestPrefs, saveSuggestMemory, suggestionsFor } from '../data/suggest';
 
 type Sent = Record<string, number>;
 
@@ -32,6 +33,8 @@ export function PushScheduler() {
   // 生活資訊快取更新（天氣）後重排
   const [lifeTick, setLifeTick] = useState(0);
   useEffect(() => onLifeChange(() => setLifeTick((n) => n + 1)), []);
+  // ＃109 建議設定改變（開關推播、類別）後重排
+  useEffect(() => onSuggestPrefs(() => setLifeTick((n) => n + 1)), []);
   useEffect(() => {
     if (!pushSupported || !me || !household) return;
     const id = setTimeout(async () => {
@@ -50,7 +53,19 @@ export function PushScheduler() {
       const moduleByKey = new Map<string, LockKey>([...list.map((n) => [n.key, n.module] as const), ...reminders.map((r) => [r.key, CATEGORY_MODULE[r.category]] as const)]);
       const moduleOf = (k: string) => moduleByKey.get(k) ?? lifePushModule(k);
       const locked = new Set((lockSettings?.modules ?? []) as LockKey[]);
-      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
+      // ＃109 主動建議（選用，預設關）：通知中心已排或已送的不重複；每類開關、每日上限、勿擾時段在 shared 計算
+      const sPrefs = await loadSuggestPrefs();
+      const sMem = await loadSuggestMemory(household.id, me.id);
+      const sAll = sPrefs.push ? suggestionsFor(sync, me, now, loanSources(sync, circles, cache), await loadLifeSuggestInput(sync, me.id, (k) => !locked.has(k), now)) : [];
+      const sugPlan = planSuggestionPushes(sAll, sPrefs, sMem, now, { me: me.id, exclude: new Set([...taken, ...current.flatMap((p) => p.keys)]) });
+      for (const sg of sAll) moduleByKey.set(suggestPushId(sg.key), sg.module);
+      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life, ...sugPlan].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
+      // 建議推播的紀錄只存在裝置（每日上限依已送出的計算）
+      if (sPrefs.push) {
+        const pushed = Object.fromEntries(Object.entries(sMem.pushed).filter(([, at]) => at <= now));
+        for (const p of sugPlan) pushed[p.id] = p.at;
+        await saveSuggestMemory(household.id, me.id, pruneSuggestMemory({ ...sMem, pushed }, new Set(sAll.map((x) => x.key)), todayTaipei(d), now));
+      }
       await schedulePushes(plan);
       // 只記已送出且通知還在的（還沒到的預排推播下次重算，不先記成已送出）
       const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000))));

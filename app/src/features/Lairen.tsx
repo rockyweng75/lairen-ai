@@ -20,6 +20,7 @@ import { useAssistantChat } from './useAssistantChat';
 import { greeting } from '@home/shared';
 import { speakThen } from '../data/speech';
 import { useVoiceStatus, voice } from './voice';
+import { SuggestCards } from './SuggestCards';
 
 /**
  * ＃107「來人」統一入口：底部中間按鈕、喚醒詞、分享進來、掃描與補登頁的照片、桌面小工具都開同一個半頁面板。
@@ -290,6 +291,8 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
         {convo.map((m) => <ChatMessageView key={m.id} m={m} chat={chat} go={go} />)}
         {chat.busy ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="lairen-busy">思考中…</Text> : null}
         {dictating ? <Text style={[t.type.caption, { color: t.accent }]} testID="lairen-listening">在聽，請說…（說完會自動送出）</Text> : null}
+        {/* ＃109 面板空白（沒輸入、這次還沒對話）時顯示建議 */}
+        {!q && !convo.length && !chat.busy && !request.external ? <SuggestCards show={(o) => setToast({ ...o, key: Date.now() })} onNavigate={go} testID="lairen-suggest" /> : null}
         {sections.map((s) => block[s])}
         {toast ? <ToastView key={toast.key} message={toast.message} onUndo={toast.onUndo} action={toast.action} onDone={() => setToast(null)} onRestored={() => setToast({ message: '已復原', key: Date.now() })} /> : null}
       </BottomSheet>

@@ -9,6 +9,7 @@ import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { NOTIFY_ICON } from '../features/icons';
 import { Icon } from '../components/Icon';
+import { SuggestSettings } from '../features/SuggestSettings';
 
 const LEAD_HINT: Partial<Record<NotifyCategory, string>> = { Expiry: '到期前幾天', Maintenance: '保養日前幾天', Todo: '到期前幾天（0＝當天）', Vehicle: '稅費、保險、驗車前幾天', Loan: '親友借用歸還日前幾天' };
 
@@ -72,6 +73,8 @@ export default function NotificationSettings() {
           <FormField label="前一天晚上提醒時間" value={evening} onChangeText={setEvening} placeholder={DEFAULT_EVENING} maxLength={5} hint="待辦、行程選「前一天晚上」提醒時，在這個時間推播" testID="ns-evening" />
           <Button label="儲存時間" variant="outline" onPress={saveTimes} testID="ns-save" />
         </Card>
+
+        <SuggestSettings />
 
         <Text style={[t.type.caption, { color: t.c.muted }]}>{admin ? '你是管理者，可以設定每類通知「誰收到」與提前天數（全家適用）。' : '「誰收到」與提前天數由管理者設定。'}</Text>
         {NOTIFY_CATEGORIES.map((c) => (

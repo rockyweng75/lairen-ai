@@ -27,6 +27,7 @@ import type { IconName } from '../../components/Icon';
 import { loanSources } from '../../data/circles';
 import { rulesOf } from '../../data/notifications';
 import { useCircles } from '../../features/circles/useCircles';
+import { SuggestCards } from '../../features/SuggestCards';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -104,6 +105,8 @@ export default function Home() {
           <Text style={[t.type.control, { color: t.accent }]}>查看</Text>
         </Pressable>
       ) : null}
+      {/* ＃109 主動提醒：最多 3 張，依急迫度；一鍵處理、稍後、不要再提醒這類 */}
+      {me ? <SuggestCards show={(o) => toast.show({ aboveNav: true, ...o })} /> : null}
       {me && deviceRevoked ? <Notice testID="device-revoked-home" text="這台裝置已被移除，已停止同步。本機資料保留；要清除，請到「家庭」選「離開家庭」。" /> : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {showTasks ? (
