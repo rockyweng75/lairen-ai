@@ -1,0 +1,21 @@
+import { mealSummary, normalizeMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealSettings, type MealSummary } from '@home/shared';
+import { getRow, liveRows, type SyncState } from './sync';
+
+/**
+ * 用餐確認（#80 ①）：回覆 mealCheck（id＝日期:餐:成員，每人一筆、只改自己的）、
+ * 習慣 mealHabit（id＝成員）、家庭設定 mealSettings（id＝household）。
+ */
+export const MEAL_SETTINGS_ID = 'household';
+
+export const mealSettingsOf = (s: SyncState): MealSettings => normalizeMealSettings(getRow<Partial<MealSettings>>(s, 'mealSettings', MEAL_SETTINGS_ID));
+export const mealChecks = (s: SyncState): MealCheckLike[] => liveRows<MealCheckLike>(s, 'mealCheck');
+export const mealHabits = (s: SyncState): MealHabitLike[] => liveRows<MealHabitLike & { id: string }>(s, 'mealHabit').map((h) => ({ memberId: h.memberId ?? h.id, rules: Array.isArray(h.rules) ? h.rules : [] }));
+export const memberIds = (s: SyncState): string[] => liveRows<{ id: string }>(s, 'member').map((m) => m.id);
+export const memberNames = (s: SyncState) => new Map(liveRows<{ id: string; displayName: string }>(s, 'member').map((m) => [m.id, m.displayName]));
+
+export function mealView(s: SyncState, date: string, meal: Meal): MealSummary {
+  return mealSummary(date, meal, memberIds(s), mealChecks(s), mealHabits(s), mealSettingsOf(s));
+}
+
+/** 晚餐轉盤（#65）連動：當晚預計用餐人數（#65 尚未實作，先提供給之後接） */
+export const portionsFor = (s: SyncState, date: string, meal: Meal = 'Dinner') => mealView(s, date, meal).portions;
