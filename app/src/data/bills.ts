@@ -1,5 +1,5 @@
 import {
-  billPeriodLabel, dateAt, estimateAmount, formatNtd, fuelFeeFor, licenseTaxFor, monthBills, openDues, remindDates, remindStage, billDueText,
+  billPeriodLabel, dateAt, estimateAmount, formatNtd, fuelFeeFor, licenseTaxPlan, monthBills, openDues, remindDates, remindStage, billDueText,
   type BillDue, type BillLike, type BillPaymentLike, type NotifyCandidate, type NotifySettings, type OfficeCalendar, type PlanReminder, type VehicleUse,
 } from '@home/shared';
 import { liveRows, type SyncState } from './sync';
@@ -87,7 +87,8 @@ export function billMonth(bills: readonly BillLike[], payments: readonly BillPay
 /** 依車輛排氣量估算牌照稅、燃料費（車輛加填「排氣量 cc」與用途）；不知道時 null */
 export function vehicleFeeEstimate(v: Pick<VehicleRow, 'kind'> & { displacement?: number | null; use?: VehicleUse | null }, taxKey: string | null | undefined): number | null {
   const input = { kind: v.kind, cc: v.displacement ?? null, use: v.use ?? 'private' };
-  if (taxKey === 'licenseTax') return licenseTaxFor(input);
+  // 營業用牌照稅分兩期：回每期金額
+  if (taxKey === 'licenseTax') return licenseTaxPlan(input).amount;
   if (taxKey === 'fuelFee') return fuelFeeFor(input);
   return null;
 }

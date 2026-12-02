@@ -278,7 +278,7 @@ export function validateBill(b: Pick<BillLike, 'name' | 'frequency' | 'months' |
 // ── 稅費、國民年金、營業稅日期（常數，註明出處與查詢日期） ──
 
 /** 查詢日期：以下日期與金額表在這天整理，法規修正時要更新 */
-export const BILL_RULES_CHECKED_AT = '2026-12-01';
+export const BILL_RULES_CHECKED_AT = '2026-12-02';
 
 export interface TaxSchedule {
   key: TaxKey;
@@ -293,18 +293,19 @@ export interface TaxSchedule {
 
 /**
  * 稅費、規費繳納期間（自用）。截止日遇假日順延（稅捐稽徵法第 12 條之 1：期間末日為假日以次日代之，依辦公日曆計算）。
- * 出處：財政部稅務入口網「繳稅期間」、交通部公路局「汽車燃料使用費」、衛生福利部中央健康保險署、勞動部勞工保險局國民年金。
+ * 出處：財政部稅務入口網「繳稅期間」與牌照稅稅額表、交通部公路局「公路養管費（原汽車燃料使用費）」費額表、衛生福利部中央健康保險署、衛福部／勞動部勞工保險局國民年金說明。
+ * 查證日期 2026-12-02（公路養管費經 TVBS、Money101 等交叉比對；電動車免稅延長見 2025-12-23 立法院三讀）。
  */
 export const TAX_SCHEDULE: Record<TaxKey, TaxSchedule> = {
-  licenseTax: { key: 'licenseTax', name: '使用牌照稅', frequency: 'Yearly', months: [4], windowStart: 1, dueDay: 30, source: '財政部稅務入口網：使用牌照稅每年 4/1–4/30 開徵（自用）' },
+  licenseTax: { key: 'licenseTax', name: '使用牌照稅', frequency: 'Yearly', months: [4], windowStart: 1, dueDay: 30, source: '財政部稅務入口網：自用車使用牌照稅每年 4/1–4/30 一次開徵；營業用車分兩期 4/1–4/30、10/1–10/31（見 licenseTaxPlan）' },
   incomeTax: { key: 'incomeTax', name: '綜合所得稅', frequency: 'Yearly', months: [5], windowStart: 1, dueDay: 31, source: '財政部稅務入口網：綜合所得稅結算申報 5/1–5/31' },
   houseTax: { key: 'houseTax', name: '房屋稅', frequency: 'Yearly', months: [5], windowStart: 1, dueDay: 31, source: '財政部稅務入口網：房屋稅每年 5/1–5/31 開徵' },
-  fuelFee: { key: 'fuelFee', name: '汽車燃料使用費', frequency: 'Yearly', months: [7], windowStart: 1, dueDay: 31, source: '交通部公路局：自用車汽車燃料使用費每年 7/1–7/31（2025 年立法院三讀更名「公路使用養護安全管理費」）' },
+  fuelFee: { key: 'fuelFee', name: '公路養管費（原汽車燃料使用費）', frequency: 'Yearly', months: [7], windowStart: 1, dueDay: 31, source: '交通部公路局：自用車每年 7/1–7/31 繳納；2025 年立法院三讀「汽車燃料使用費」更名「公路使用養護安全管理費」，115 年（2026）起帳單改用新名稱' },
   landTax: { key: 'landTax', name: '地價稅', frequency: 'Yearly', months: [11], windowStart: 1, dueDay: 30, source: '財政部稅務入口網：地價稅每年 11/1–11/30 開徵' },
   businessTax: { key: 'businessTax', name: '營業稅（使用統一發票）', frequency: 'BiMonthly', months: [1, 3, 5, 7, 9, 11], windowStart: 1, dueDay: 15, source: '加值型及非加值型營業稅法第 35 條：每兩個月為一期，次期開始 15 日內申報繳納（1/15、3/15、5/15、7/15、9/15、11/15）' },
   smallBusinessTax: { key: 'smallBusinessTax', name: '營業稅（小規模營業人，查定課徵）', frequency: 'Quarterly', months: [2, 5, 8, 11], windowStart: 1, dueDay: 10, source: '財政部：查定課徵營業人每季發單，繳納期間 2/1–2/10、5/1–5/10、8/1–8/10、11/1–11/10（依繳款書為準）' },
   nationalPension: { key: 'nationalPension', name: '國民年金', frequency: 'BiMonthly', months: [1, 3, 5, 7, 9, 11], windowStart: null, dueDay: 31, dueOffset: 3, source: '勞動部勞工保險局：國民年金保險費每 2 個月為 1 期，單月月底寄發繳款單，繳費期限為次次月底（例：1–2 月保費 4/30 前繳；依繳款單為準）' },
-  healthInsurance: { key: 'healthInsurance', name: '健保（自付）', frequency: 'Monthly', months: [], windowStart: null, dueDay: 31, dueOffset: 1, source: '衛生福利部中央健康保險署：第 6 類保險對象每月寄發繳款單，繳納期限為次月底' },
+  healthInsurance: { key: 'healthInsurance', name: '健保（自付）', frequency: 'Monthly', months: [], windowStart: null, dueDay: 31, dueOffset: 1, source: '衛生福利部中央健康保險署：第 6 類保險對象每月寄發繳款單；查無明確官方期限，預設次月底，截止日依繳款單為準' },
 };
 
 // ── 牌照稅、燃料費估算（常數，註明出處） ──
@@ -319,14 +320,18 @@ const LICENSE_CAR_PRIVATE: readonly Bracket[] = [[500, 1620], [600, 2160], [1200
 const LICENSE_CAR_BUSINESS: readonly Bracket[] = [[500, 900], [600, 1260], [1200, 2160], [1800, 3060], [2400, 6480], [3000, 9900], [4200, 16380], [5400, 24300], [6600, 33660], [7800, 44460], [Infinity, 56700]];
 /** 使用牌照稅法第 6 條附表：機車（150cc 以下免徵，第 7 條） */
 const LICENSE_MOTO: readonly Bracket[] = [[150, 0], [250, 800], [500, 1620], [600, 2160], [1200, 4320], [1800, 7120], [Infinity, 11230]];
-/** 汽車燃料使用費徵收及分配辦法附表：自用小客車（汽油，年費額） */
-const FUEL_CAR_PRIVATE: readonly Bracket[] = [[600, 2160], [1200, 2880], [1800, 4800], [2400, 6210], [3000, 7200], [3600, 8640], [4200, 9810], [4800, 11220], [5400, 12180], [6000, 13080], [Infinity, 13950]];
-/** 汽車燃料使用費徵收及分配辦法附表：機車（年費額） */
+/**
+ * 公路養管費（原汽車燃料使用費）費額表：自用小客車（汽油，年費額）。
+ * 4,200cc 以下經 2026-12-02 查證（公路局費額表，TVBS、Money101 交叉比對）；
+ * 4,201cc 以上沿用舊值，未查證，以公路局費額表為準。
+ */
+const FUEL_CAR_PRIVATE: readonly Bracket[] = [[500, 2160], [600, 2880], [1200, 4320], [1800, 4800], [2400, 6180], [3000, 7200], [3600, 8640], [4200, 9810], [4800, 11220], [5400, 12180], [6000, 13080], [Infinity, 13950]];
+/** 公路養管費（原汽車燃料使用費）費額表：機車（年費額；未完整查證，以公路局費額表為準） */
 const FUEL_MOTO: readonly Bracket[] = [[50, 300], [125, 450], [250, 600], [500, 900], [600, 1200], [1200, 1800], [Infinity, 2010]];
 
 export const VEHICLE_FEE_SOURCES = {
-  licenseTax: '使用牌照稅法第 6 條附表（財政部）；電動車依第 7 條由地方政府免徵，2025-12 三讀延長至 2030-12-31',
-  fuelFee: '汽車燃料使用費徵收及分配辦法附表（交通部公路局）；電動車目前不徵收，2025 年更名「公路使用養護安全管理費」後預計 2030 年起徵收',
+  licenseTax: '使用牌照稅法第 6 條附表（財政部稅務入口網牌照稅稅額表）；營業用車分 4 月、10 月兩期各繳半年；電動車：2025-12-23 立法院三讀延長至 2030-12-31，地方政府得免徵',
+  fuelFee: '公路養管費（原汽車燃料使用費）費額表（交通部公路局，經 TVBS、Money101 交叉比對）；電動車目前不徵收，預計 2030 年起徵收',
   checkedAt: BILL_RULES_CHECKED_AT,
 } as const;
 
@@ -340,7 +345,17 @@ export function licenseTaxFor(v: VehicleFeeInput): number | null {
   return pick(v.use === 'business' ? LICENSE_CAR_BUSINESS : LICENSE_CAR_PRIVATE, v.cc);
 }
 
-/** 汽車燃料使用費估算（年，自用）；營業用與不知道排氣量回 null；電動車回 0 */
+/**
+ * 牌照稅的繳納期別：自用 4 月一期（全年）；營業用分 4/1–4/30、10/1–10/31 兩期，每期半年稅額。
+ * 回傳範本與提醒用的週期、月份、截止日與每期金額（不知道排氣量時 amount＝null）。
+ */
+export function licenseTaxPlan(v: VehicleFeeInput): { frequency: BillFrequency; months: number[]; dueDay: number; windowStart: number; amount: number | null } {
+  const year = licenseTaxFor(v);
+  if (v.use === 'business' && v.kind !== 'EV') return { frequency: 'HalfYear', months: [4, 10], dueDay: 31, windowStart: 1, amount: year == null ? null : Math.round(year / 2) };
+  return { frequency: 'Yearly', months: [4], dueDay: 30, windowStart: 1, amount: year };
+}
+
+/** 公路養管費（原汽車燃料使用費）估算（年，自用）；營業用與不知道排氣量回 null；電動車回 0 */
 export function fuelFeeFor(v: VehicleFeeInput): number | null {
   if (v.kind === 'EV') return 0;
   if (!v.cc || !(v.cc > 0) || v.use === 'business') return null;
@@ -388,15 +403,15 @@ export const BILL_TEMPLATES: readonly BillTemplate[] = [
   { key: 'rent', name: '房租／房貸', group: 'life', kind: 'Rent', category: 'housing', frequency: 'Monthly', months: [], dueDay: 5, estimate: false },
   { key: 'tuition', name: '學費補習', group: 'life', kind: 'Tuition', category: 'education', frequency: 'Monthly', months: [], dueDay: 10, estimate: false, choose: 'frequency', frequencies: ['Monthly', 'HalfYear', 'Custom'] },
   { key: 'subscription', name: '訂閱服務', group: 'life', kind: 'Subscription', category: 'fun', frequency: 'Monthly', months: [], dueDay: 1, estimate: false, choose: 'frequency', frequencies: ['Monthly', 'Yearly'] },
-  fromTax('healthInsurance', { key: 'healthInsurance', group: 'life', kind: 'HealthInsurance', category: 'insurance', estimate: false, hint: '自付者（第 6 類）適用；有投保單位的不用設' }),
+  fromTax('healthInsurance', { key: 'healthInsurance', group: 'life', kind: 'HealthInsurance', category: 'insurance', estimate: false, hint: '自付者（第 6 類）適用；預設次月底，截止日依繳款單為準' }),
   { key: 'lifeInsurance', name: '壽險', group: 'insurance', kind: 'Insurance', category: 'insurance', frequency: 'Yearly', months: [1], dueDay: 1, estimate: false, choose: 'frequency', frequencies: ['Yearly', 'HalfYear', 'Quarterly', 'Monthly'] },
   { key: 'medicalInsurance', name: '醫療險', group: 'insurance', kind: 'Insurance', category: 'insurance', frequency: 'Yearly', months: [1], dueDay: 1, estimate: false, choose: 'frequency', frequencies: ['Yearly', 'HalfYear', 'Quarterly', 'Monthly'] },
   { key: 'fireInsurance', name: '房屋火險地震險', group: 'insurance', kind: 'Insurance', category: 'insurance', frequency: 'Yearly', months: [1], dueDay: 1, estimate: false, choose: 'frequency', frequencies: ['Yearly', 'HalfYear', 'Quarterly', 'Monthly'] },
   fromTax('nationalPension', { key: 'nationalPension', group: 'insurance', kind: 'NationalPension', category: 'insurance', estimate: true, hint: '每 2 個月一期，次次月底前繳（依勞保局繳款單）' }),
-  fromTax('licenseTax', { key: 'licenseTax', group: 'tax', kind: 'Tax', category: 'tax', needsVehicle: true, hint: '依車輛排氣量估算' }),
+  fromTax('licenseTax', { key: 'licenseTax', group: 'tax', kind: 'Tax', category: 'tax', needsVehicle: true, hint: '依車輛排氣量估算；營業用車分 4 月、10 月兩期' }),
   fromTax('incomeTax', { key: 'incomeTax', group: 'tax', kind: 'Tax', category: 'tax' }),
   fromTax('houseTax', { key: 'houseTax', group: 'tax', kind: 'Tax', category: 'tax' }),
-  fromTax('fuelFee', { key: 'fuelFee', group: 'tax', kind: 'Tax', category: 'tax', needsVehicle: true, hint: '依車輛排氣量估算（電動車不用繳）' }),
+  fromTax('fuelFee', { key: 'fuelFee', group: 'tax', kind: 'Tax', category: 'tax', needsVehicle: true, hint: '依車輛排氣量估算；115 年起帳單名稱為「公路養管費」（電動車目前不用繳）' }),
   fromTax('landTax', { key: 'landTax', group: 'tax', kind: 'Tax', category: 'tax' }),
   fromTax('businessTax', { key: 'businessTax', group: 'business', kind: 'Tax', category: 'tax' }),
   fromTax('smallBusinessTax', { key: 'smallBusinessTax', group: 'business', kind: 'Tax', category: 'tax' }),

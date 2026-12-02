@@ -1,5 +1,5 @@
 import {
-  BILL_FREQUENCY_LABEL, BILL_GROUP_LABEL, BILL_TEMPLATES, billMonths, billPeriodLabel, DEFAULT_REMIND_DAYS, formatNtd, LEDGER_CATEGORIES, monthsFrom, PAYMENT_METHODS, todayTaipei,
+  BILL_FREQUENCY_LABEL, BILL_GROUP_LABEL, licenseTaxPlan, BILL_TEMPLATES, billMonths, billPeriodLabel, DEFAULT_REMIND_DAYS, formatNtd, LEDGER_CATEGORIES, monthsFrom, PAYMENT_METHODS, todayTaipei,
   type BillDue, type BillFrequency, type BillStatus, BILL_STATUS_LABEL, type BillGroup, type BillLike, type BillTemplate,
 } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
@@ -125,7 +125,12 @@ export function BillSheet({ visible, editing, defaultPersonal, onClose, show }: 
   const pickCar = (id: string) => {
     const v = cars.find((c) => c.id === id);
     const est = v ? vehicleFeeEstimate(v, f.taxKey) : null;
-    set({ vehicleId: id, name: v ? `${v.name}${tp?.name ?? (f.taxKey === 'fuelFee' ? '燃料費' : '牌照稅')}` : f.name, ...(est != null && est > 0 ? { amount: String(est) } : {}) });
+    // 營業用車牌照稅分 4 月、10 月兩期（每期半年稅額）；自用 4 月一期
+    const plan = v && f.taxKey === 'licenseTax' ? licenseTaxPlan({ kind: v.kind, cc: v.displacement ?? null, use: v.use ?? 'private' }) : null;
+    set({
+      vehicleId: id, name: v ? `${v.name}${f.taxKey === 'fuelFee' ? '公路養管費' : '牌照稅'}` : f.name, ...(est != null && est > 0 ? { amount: String(est) } : {}),
+      ...(plan ? { frequency: plan.frequency, months: plan.months, dueDay: String(plan.dueDay), windowStart: String(plan.windowStart) } : {}),
+    });
   };
   const setFreq = (freq: BillFrequency) => {
     const start = f.months[0] ?? Number(todayTaipei().slice(5, 7));
@@ -172,7 +177,7 @@ export function BillSheet({ visible, editing, defaultPersonal, onClose, show }: 
               {cars.map((c) => <Chip key={c.id} role="radio" label={c.name} selected={f.vehicleId === c.id} onPress={() => pickCar(c.id)} testID={`bill-car-${c.name}`} />)}
             </View>
           ) : <Text style={[t.type.caption, { color: t.c.muted }]}>還沒有車輛；請輸入金額，或先到車輛管理新增車輛與排氣量。</Text>}
-          {f.vehicleId ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="bill-car-estimate">{carEstimate == null ? '這台車沒填排氣量（或營業用燃料費），請輸入金額；可到車輛管理補上排氣量。' : carEstimate === 0 ? '依規定免繳（電動車／150cc 以下機車）。' : `依排氣量估算 ${formatNtd(carEstimate)}（依稅單為準）`}</Text> : null}
+          {f.vehicleId ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="bill-car-estimate">{carEstimate == null ? '這台車沒填排氣量（或營業用的公路養管費），請輸入金額；可到車輛管理補上排氣量。' : carEstimate === 0 ? '依規定免繳（電動車／150cc 以下機車）。' : `依排氣量估算${f.frequency === 'HalfYear' ? '每期（營業用分 4 月、10 月兩期）' : ''} ${formatNtd(carEstimate)}（依稅單為準）`}</Text> : null}
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }} accessibilityRole="radiogroup">

@@ -31,6 +31,8 @@ export interface VehicleLike {
   schema?: number;
   /** 家裡共用的車：才出現在「調配」 */
   shared?: boolean;
+  /** #81 用途：營業用車牌照稅分 4 月、10 月兩期 */
+  use?: 'private' | 'business' | null;
 }
 export interface RecordLike {
   id: string;
@@ -116,16 +118,19 @@ export function nextService(v: VehicleLike, today: string) {
 
 export interface Reminder { key: string; label: string; date: string; daysLeft: number; window?: string }
 
-/** 固定提醒：牌照稅 4/1–4/30、燃料費 7/1–7/31（有油箱的車）、強制險到期、驗車 */
+/** 固定提醒：牌照稅 4/1–4/30（營業用另有 10/1–10/31）、公路養管費 7/1–7/31（有油箱的車）、強制險到期、驗車 */
 export function fixedReminders(v: VehicleLike, today: string): Reminder[] {
   const y = Number(today.slice(0, 4));
   const yearly = (mmdd: string) => (today <= `${y}-${mmdd}` ? `${y}-${mmdd}` : `${y + 1}-${mmdd}`);
   const out: Reminder[] = [];
-  const tax = yearly('04-30');
-  out.push({ key: 'licenseTax', label: '使用牌照稅', date: tax, daysLeft: days(today, tax), window: '4/1–4/30' });
+  // 營業用車分兩期：取比較近的那一期
+  const apr = yearly('04-30');
+  const oct = v.use === 'business' && v.kind !== 'EV' ? yearly('10-31') : null;
+  const tax = oct && oct < apr ? oct : apr;
+  out.push({ key: 'licenseTax', label: '使用牌照稅', date: tax, daysLeft: days(today, tax), window: tax === oct ? '10/1–10/31' : '4/1–4/30' });
   if (v.kind !== 'EV') {
     const fee = yearly('07-31');
-    out.push({ key: 'fuelFee', label: '汽車燃料使用費', date: fee, daysLeft: days(today, fee), window: '7/1–7/31' });
+    out.push({ key: 'fuelFee', label: '公路養管費', date: fee, daysLeft: days(today, fee), window: '7/1–7/31' });
   }
   if (v.insuranceExpiry) out.push({ key: 'insurance', label: '強制險到期', date: v.insuranceExpiry, daysLeft: days(today, v.insuranceExpiry) });
   if (v.inspectionDue) out.push({ key: 'inspection', label: '驗車', date: v.inspectionDue, daysLeft: days(today, v.inspectionDue) });

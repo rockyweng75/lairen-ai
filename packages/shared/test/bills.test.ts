@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BILL_TEMPLATES, billDueText, billMonths, billStatus, buildSuggestions, estimateAmount, fuelFeeFor, licenseTaxFor, monthBills, monthBillSummary, monthsFrom, nextOccurrence,
+  BILL_TEMPLATES, billDueText, fixedReminders, licenseTaxPlan, billMonths, billStatus, buildSuggestions, estimateAmount, fuelFeeFor, licenseTaxFor, monthBills, monthBillSummary, monthsFrom, nextOccurrence,
   occurrenceOf, occurrencesBetween, officeCalendar, openDues, remindDates, remindStage, shiftDue, TAX_SCHEDULE, validateBill, type BillLike, type BillPaymentLike, type NotifyCandidate,
 } from '../src';
 
@@ -140,7 +140,7 @@ describe('牌照稅與燃料費估算', () => {
     expect(licenseTaxFor({ kind: 'Gasoline', cc: 1798 })).toBe(7120);
     expect(licenseTaxFor({ kind: 'Hybrid', cc: 2000 })).toBe(11230);
     expect(fuelFeeFor({ kind: 'Gasoline', cc: 1798 })).toBe(4800);
-    expect(fuelFeeFor({ kind: 'Gasoline', cc: 2400 })).toBe(6210);
+    expect(fuelFeeFor({ kind: 'Gasoline', cc: 2400 })).toBe(6180);
   });
   it('營業用、機車、電動車、沒填排氣量', () => {
     expect(licenseTaxFor({ kind: 'Gasoline', cc: 1798, use: 'business' })).toBe(3060);
@@ -151,6 +151,35 @@ describe('牌照稅與燃料費估算', () => {
     expect(licenseTaxFor({ kind: 'EV', cc: null })).toBe(0);
     expect(fuelFeeFor({ kind: 'EV', cc: null })).toBe(0);
     expect(licenseTaxFor({ kind: 'Gasoline', cc: null })).toBeNull();
+  });
+});
+
+describe('公路養管費（原燃料費）級距邊界（2026-12-02 查證）', () => {
+  it.each([
+    [500, 2160], [501, 2880], [600, 2880], [601, 4320], [1200, 4320], [1201, 4800], [1800, 4800], [1801, 6180], [2400, 6180],
+    [2401, 7200], [3000, 7200], [3001, 8640], [3600, 8640], [3601, 9810], [4200, 9810],
+  ])('%i cc → %i 元', (cc, fee) => expect(fuelFeeFor({ kind: 'Gasoline', cc })).toBe(fee));
+  it('名稱改公路養管費並保留原名', () => {
+    expect(TAX_SCHEDULE.fuelFee.name).toBe('公路養管費（原汽車燃料使用費）');
+    expect(TAX_SCHEDULE.healthInsurance.source).toMatch(/依繳款單為準/);
+  });
+});
+
+describe('牌照稅邊界與營業用兩期', () => {
+  it.each([[1200, 4320], [1201, 7120], [1800, 7120], [1801, 11230], [2400, 11230], [2401, 15210]])('自用 %i cc → %i 元', (cc, tax) => expect(licenseTaxFor({ kind: 'Gasoline', cc })).toBe(tax));
+  it('自用 4 月一期全年；營業用 4/1–4/30、10/1–10/31 兩期各半年', () => {
+    expect(licenseTaxPlan({ kind: 'Gasoline', cc: 1798 })).toEqual({ frequency: 'Yearly', months: [4], dueDay: 30, windowStart: 1, amount: 7120 });
+    const biz = licenseTaxPlan({ kind: 'Gasoline', cc: 1798, use: 'business' });
+    expect(biz).toEqual({ frequency: 'HalfYear', months: [4, 10], dueDay: 31, windowStart: 1, amount: 1530 });
+    const b = bill({ ...biz, startDate: '2026-01-01' });
+    expect(occurrencesBetween(b, '2026-01-01', '2026-12-31').map((o) => [o.from, o.rawDue])).toEqual([['2026-04-01', '2026-04-30'], ['2026-10-01', '2026-10-31']]);
+    expect(licenseTaxPlan({ kind: 'Gasoline', cc: null, use: 'business' }).amount).toBeNull();
+  });
+  it('車輛固定提醒：營業用車 10 月也提醒', () => {
+    const v = { id: 'v', name: '貨車', kind: 'Gasoline' as const, odometer: 0, odometerAt: '2026-01-01', serviceEveryKm: null, serviceEveryMonths: null, lastServiceKm: null, lastServiceDate: null, insuranceExpiry: null, inspectionDue: null };
+    expect(fixedReminders({ ...v, use: 'business' }, '2026-06-01').find((r) => r.key === 'licenseTax')).toMatchObject({ date: '2026-10-31', window: '10/1–10/31' });
+    expect(fixedReminders(v, '2026-06-01').find((r) => r.key === 'licenseTax')).toMatchObject({ date: '2027-04-30', window: '4/1–4/30' });
+    expect(fixedReminders({ ...v, use: 'business' }, '2026-11-01').find((r) => r.key === 'licenseTax')!.date).toBe('2027-04-30');
   });
 });
 
