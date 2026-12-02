@@ -1,4 +1,4 @@
-import { budgetState, formatNtd, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, type EntryType } from '@home/shared';
+import { budgetState, formatNtd, monthBillSummary, LEDGER_CATEGORIES, ledgerCategory, PAYMENT_METHODS, paymentName, type EntryType } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,6 +13,8 @@ import { Icon, IconTile } from '../../components/Icon';
 import { useFollowToday, useToday } from '../../data/today';
 import { SensitiveGate, useSensitiveScreen } from '../../features/AppLock';
 import { QuickEntrySheet } from '../../features/QuickEntrySheet';
+import { useBills } from '../../features/BillSheets';
+import { billMonth } from '../../data/bills';
 
 const shiftMonth = (m: string, d: number) => {
   const [y, mo] = m.split('-').map(Number);
@@ -41,6 +43,9 @@ export default function LedgerOverview() {
   const list = entries.filter((e) => e.date.startsWith(month));
   const [form, setForm] = useState<{ editing: EntryView | null; type: EntryType; amount: string; category: string; date: string; pay: string; note: string; personal: boolean } | null>(null);
   const [formError, setFormError] = useState<string>();
+  // #81 固定支出：本月合計與待繳數（共用／個人分開）
+  const billData = useBills(today);
+  const billSum = monthBillSummary(billMonth(billData.bills.filter((b) => (scope === 'personal' ? !!b.ownerUserId : !b.ownerUserId)), billData.payments, month, today, billData.cal));
 
   // 新增走快速記帳（#62，與今天頁「記帳」共用）；編輯仍用完整表單
   const [quick, setQuick] = useState(false);
@@ -105,6 +110,15 @@ export default function LedgerOverview() {
             <View><Text style={[t.type.caption, { color: t.c.ledgerHeroMuted }]}>結餘</Text><Text style={[t.type.bodyStrong, { color: t.c.ledgerOnHero }]}>{formatNtd(summary.balance)}</Text></View>
           </View>
         </View>
+
+        <Pressable accessibilityRole="button" onPress={() => router.push('/ledger/bills')} testID="ledger-bills" style={{ backgroundColor: t.c.surface, borderColor: t.c.ledgerBorder, borderWidth: 1, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <Icon name="tax" size={20} color={t.c.ledgerStrong} />
+          <View style={{ flex: 1 }}>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>固定支出・{formatNtd(billSum.total)}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]} testID="ledger-bills-pending">{billData.bills.length ? `本月待繳 ${billSum.pending} 筆` : '電費、管理費、保險、稅費…截止前提醒'}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={[t.type.control, { color: t.accent }]}>{billData.bills.length ? '查看' : '設定'}</Text><Icon name="forward" size={16} color={t.accent} /></View>
+        </Pressable>
 
         {summary.pending.length ? (
           <Pressable accessibilityRole="button" onPress={() => openEdit(summary.pending[0])} testID="ledger-pending" style={{ backgroundColor: t.c.ledgerTint, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center' }}>

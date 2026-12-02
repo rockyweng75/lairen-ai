@@ -28,6 +28,8 @@ import { loanSources } from '../../data/circles';
 import { rulesOf } from '../../data/notifications';
 import { useCircles } from '../../features/circles/useCircles';
 import { SuggestCards } from '../../features/SuggestCards';
+import { BILL_TONE, dueBadge, PayBillSheet, useBills } from '../../features/BillSheets';
+import { billDueText, type BillDue } from '@home/shared';
 import { MealTodayCard } from '../../features/MealTodayCard';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/locations', itemQty: '/quantities', invite: '/household' };
@@ -66,6 +68,10 @@ export default function Home() {
   // issue 112 親友圈：別家的借用申請（待處理）、借出／借入快到期或逾期（圈資料只在這台裝置）
   const { circles, cache } = useCircles();
   const loans = useMemo(() => loanCandidates(loanSources(sync, circles, cache), today, rulesOf(sync).Loan.leadDays ?? 1), [sync, circles, cache, today]);
+  // #81 繳費：快到期與逾期（逾期持續顯示直到標記已繳或略過這期）；家計簿上鎖時只顯示筆數
+  const billData = useBills(today);
+  const bills = ledgerOn ? billData.urgent : [];
+  const [paying, setPaying] = useState<BillDue | null>(null);
   const [expiryFor, setExpiryFor] = useState<{ batchId: string; name: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const [expiryError, setExpiryError] = useState<string>();
@@ -88,7 +94,7 @@ export default function Home() {
     setExpiryFor(null);
   };
 
-  const nothing = !loans.length && !pendingEntries.length && !restock.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
+  const nothing = !bills.length && !loans.length && !pendingEntries.length && !restock.length && !summary.stockIssues.length && !summary.low.length && !summary.expiryMissing.length && !summary.expiringSoon.length && !summary.maintenanceDue.length && !summary.missingDocs.length;
 
   return (
     <Screen>
@@ -135,6 +141,17 @@ export default function Home() {
 
       {nothing ? (
         <EmptyState icon="done" testID="home-empty" text="目前沒有需要處理的事。低於安全存量、效期快到或待補資料的物品會出現在這裡。" actionLabel="新增物品（例：衛生紙）" onAction={() => router.push('/items?add=1')} />
+      ) : null}
+
+      {bills.length && ledgerHidden ? (
+        <Card testID="home-bills-locked"><Text style={[t.type.body, { color: t.c.ink2 }]}>家計簿有 {bills.length} 筆待繳費用・已上鎖</Text></Card>
+      ) : bills.length ? (
+        <Section icon="tax" title={`待繳費用・${bills.length}`} testID="home-bills" right={<Pressable accessibilityRole="button" onPress={() => router.push('/ledger/bills')} hitSlop={8}><Text style={[t.type.control, { color: t.accent }]}>全部</Text></Pressable>}>
+          {bills.map((d) => (
+            <Row key={`${d.bill.id}:${d.period}`} title={d.bill.name} detail={`${billDueText(d)}・${d.amount != null ? formatNtd(d.amount) : '金額待輸入'}${d.bill.ownerUserId ? '・個人' : ''}`} badge={<Badge label={dueBadge(d)} tone={BILL_TONE[d.status]} />}
+              action="已繳" onAction={() => setPaying(d)} actionTestID={`home-bill-pay-${d.bill.name}`} onPress={() => router.push(`/ledger/bills?pay=${d.bill.id}:${d.period}` as never)} />
+          ))}
+        </Section>
       ) : null}
 
       {loans.length ? (
@@ -229,6 +246,7 @@ export default function Home() {
         </Section>
       ) : null}
 
+      <PayBillSheet due={paying} onClose={() => setPaying(null)} show={toast.show} aboveNav />
       <QuickUseSheet visible={quickSheet === 'use'} onClose={() => setQuickSheet(null)} aboveNav />
       <QuickEntrySheet visible={quickSheet === 'entry'} onClose={() => setQuickSheet(null)} aboveNav />
       <BatchExpirySheet visible={quickSheet === 'expiry'} onClose={() => setQuickSheet(null)} aboveNav />
