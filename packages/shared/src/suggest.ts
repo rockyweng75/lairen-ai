@@ -164,6 +164,8 @@ function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | nul
     case 'Todo':
       // 用餐提醒（#80）：和 mealAsks 同一張卡（同一個來源），一鍵回覆吃／不吃
       if (n.action === 'openMeal' && !n.key.startsWith('meal:chg:')) return fromMealAsk({ key: n.key, date: n.ref.date, meal: n.ref.meal, title: n.title, body: n.body }, snap.today);
+      // 紀念日提醒（#80）：和「紀念日快到」建議同一個來源，只留一張
+      if (n.action === 'openAnniversary') { source = `anniv:${n.ref.anniversaryId}`; actions = [{ type: 'open', label: '準備', href: n.url ?? '/anniversaries' }]; break; }
       if (n.action === 'completeTodo') { source = `todo:${n.ref.eventId}:${n.ref.date}`; actions = [{ type: 'completeTodo', label: '完成' }]; }
       else actions = [{ type: 'open', label: n.actionLabel ?? '查看', href: n.url ?? '/plans' }];
       break;

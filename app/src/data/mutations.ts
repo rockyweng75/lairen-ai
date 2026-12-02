@@ -18,6 +18,7 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
+import { validateAnniversary, type AnniversaryLike } from '@home/shared';
 import { adoptedEvent, canNudge, pollDeadlineAt, pollState, pollVoteId, validatePoll, validateVote, type PollAnswer, type PollLike, type PollVoteLike } from '@home/shared';
 
 /**
@@ -853,6 +854,42 @@ export const mutations = {
   },
   restorePoll(id: string): Mutation {
     return { label: '復原調查', ops: [restore('poll', id)] };
+  },
+  // ── 紀念日（#80 ③）──
+  saveAnniversary(existing: { id: string } | null, fields: Omit<AnniversaryLike, 'id'>, thisYear: number): Mutation | string {
+    const f = { ...fields, name: fields.name.trim(), leap: fields.lunar ? !!fields.leap : false, year: fields.year ?? null, memberId: fields.memberId ?? null, giftBudget: fields.giftBudget ?? null, note: fields.note?.trim() || null, remindDays: [...new Set(fields.remindDays)].sort((a, b) => b - a) };
+    const err = validateAnniversary(f, thisYear);
+    if (err) return err;
+    if (existing) return { label: `更新「${f.name}」`, ops: [patch('anniversary', existing.id, f)] };
+    const id = uuid();
+    return { label: `新增「${f.name}」`, ops: [create('anniversary', id, f)], ids: { id } };
+  },
+  deleteAnniversary(id: string): Mutation {
+    return { label: '刪除紀念日', ops: [del('anniversary', id)] };
+  },
+  restoreAnniversary(id: string): Mutation {
+    return { label: '復原紀念日', ops: [restore('anniversary', id)] };
+  },
+  /** 紀念日加採購（使用者在確認面板勾選後才呼叫）：已在採購清單的略過；來源記成這個紀念日；可復原 */
+  anniversaryShopping(s: SyncState, a: Pick<AnniversaryLike, 'id' | 'name'>, names: string[]): (Mutation & { undo: Mutation }) | string {
+    const pending = liveRows<ShoppingRow>(s, 'shopping').filter((r) => r.status === 'Pending');
+    const items = liveRows<ItemRow>(s, 'item');
+    const ops: OpDraft[] = [];
+    for (const raw of names) {
+      const name = raw.trim();
+      if (!name) continue;
+      const item = items.find((i) => i.name === name);
+      if (pending.some((r) => (item ? r.itemId === item.id : r.name === name))) continue;
+      ops.push(create('shopping', uuid(), { itemId: item?.id ?? null, name, quantity: 1, unit: item?.baseUnit ?? '個', source: 'Manual', status: 'Pending', checked: false, sourceRef: { module: 'plans', kind: 'anniversary', id: a.id, label: a.name } }));
+    }
+    if (!ops.length) return names.length ? '都已在採購清單上' : '請選擇要買的東西';
+    return { label: `加入採購清單 ${ops.length} 項`, ops, undo: { label: '復原加入採購清單', ops: ops.map((o) => del('shopping', o.entityId)) } };
+  },
+  /** 紀念日記帳（使用者在確認面板確認金額後才呼叫）：共用帳支出，帶入禮物預算 */
+  anniversaryEntry(a: Pick<AnniversaryLike, 'id' | 'name'>, input: { amount: number; date: string; note: string; paymentMethod: string }): Mutation | string {
+    const m = mutations.addEntry({ type: 'Expense', amount: input.amount, date: input.date, category: 'other', paymentMethod: input.paymentMethod, note: input.note.trim() || `${a.name}禮物`, source: 'Manual', sourceRefId: a.id }, null);
+    if (typeof m === 'string') return m;
+    return { ...m, label: `記帳「${input.note.trim() || `${a.name}禮物`}」` };
   },
   saveGoal(existing: { id: string } | null, fields: { name: string; targetAmount: number; targetDate: string; color: string; startDate: string }): Mutation | string {
     if (!fields.name.trim()) return '請輸入目標名稱';

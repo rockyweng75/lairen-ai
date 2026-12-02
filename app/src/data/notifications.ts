@@ -8,7 +8,8 @@ import { planSets, todoViews, tripShoppingList, type PlanRow } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
 import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
-import { mealChangeNotices, mealReminders, pollNotices } from '@home/shared';
+import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices } from '@home/shared';
+import { anniversaries } from './anniversaries';
 import { polls, pollVotes } from './polls';
 import { mealChecks, mealHabits, mealSettingsOf, memberIds, memberNames } from './meals';
 
@@ -138,6 +139,11 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   out.push(...mealChangeNotices({ today, settings: mealSettingsOf(s), checks: mealChecks(s), name: (id) => mealNames.get(id) ?? '家人' }));
   // 出席意願調查（#80 ②）：未回覆的人（發起人提醒時再推一次）、採用後通知參加者
   out.push(...pollNotices(polls(s), pollVotes(s), memberIds(s), nowMs, today));
+  // 紀念日（#80 ③）：提前 N 天與當天（摘要時間），全家；當天結束後消失
+  for (const r of anniversaryReminders(anniversaries(s), settings, nowMs, 0)) {
+    if (r.at > nowMs || (r.until != null && r.until <= nowMs)) continue;
+    out.push(fromReminder(r, 'openAnniversary', '準備'));
+  }
 
   // 預算（只看共用帳）
   const month = today.slice(0, 7);
@@ -215,6 +221,7 @@ export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }
     ...(on('plans') ? planReminders(liveRows<PlanRow>(s, 'planEvent'), planSets(s), settings, nowMs, { tripCount: (e) => tripShoppingList(s, e, today).length }) : []),
     ...(on('vehicle') ? bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
     ...(on('plans') ? mealReminderList(s, today, nowMs) : []),
+    ...(on('plans') ? anniversaryReminders(anniversaries(s), settings, nowMs) : []),
   ];
   const states = statesOf(s, me.id);
   return list.filter((r) => {
