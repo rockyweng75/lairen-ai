@@ -67,7 +67,8 @@ describe('＃107 情境建議', () => {
   it('依畫面推測情境與快速指令排序', () => {
     expect(contextFromPath('/ledger/budget')).toMatchObject({ ctx: 'ledger', label: '家計簿' });
     expect(contextFromPath('/vehicle')?.ctx).toBe('vehicle');
-    expect(contextFromPath('/home')?.ctx).toBe('inventory');
+    expect(contextFromPath('/items')?.ctx).toBe('inventory');
+    expect(contextFromPath('/home')).toBeNull();
     expect(contextFromPath('/item/abc')).toMatchObject({ ctx: 'item', itemId: 'abc' });
     expect(contextFromPath('/household')).toBeNull();
     expect(quickCommandsFor('ledger', all)[0].key).toBe('entry');

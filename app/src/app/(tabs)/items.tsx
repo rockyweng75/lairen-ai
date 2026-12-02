@@ -17,15 +17,18 @@ import { usageText } from '@home/shared';
 import { usageViews } from '../../data/usage';
 import { dueViews } from '../../data/history';
 import { UsedUpSheet } from '../../features/UsedUpSheet';
+import { LocationTree } from '../../features/LocationTree';
 import { useToday } from '../../data/today';
 
 type Filter = 'Consumable' | 'Asset';
+type View3 = 'all' | 'locations' | 'low';
+const isView = (v: unknown): v is View3 => v === 'all' || v === 'locations' || v === 'low';
 
 export default function Items() {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
-  const params = useLocalSearchParams<{ add?: string }>();
+  const params = useLocalSearchParams<{ add?: string; view?: string }>();
   const { sync, mutate } = useSession();
   const [filter, setFilter] = useState<Filter>('Consumable');
   const [q, setQ] = useState('');
@@ -38,6 +41,9 @@ export default function Items() {
   useEffect(() => {
     if (params.add) setSheet({ open: true, editing: null });
   }, [params.add]);
+  // #63 頂部切換：全部／依位置（含位置管理，原「位置」分頁）／快用完
+  const [view, setView] = useState<View3>(isView(params.view) ? params.view : 'all');
+  useEffect(() => { if (isView(params.view)) setView(params.view); }, [params.view]);
 
   const nodes = useMemo(() => locationNodes(sync), [sync]);
   const everything = useMemo(() => itemViews(sync), [sync]);
@@ -45,9 +51,12 @@ export default function Items() {
   const retired = everything.filter((i) => i.asset && (i.asset.status === 'Disposed' || i.asset.status === 'Sold'));
   const all = useMemo(() => everything.filter((i) => !(i.asset && (i.asset.status === 'Disposed' || i.asset.status === 'Sold'))), [everything]);
   const term = q.trim().toLowerCase().replace(/^#/, '');
-  const list = all.filter((i) => i.trackingType === filter && (!term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term))));
   const today = useToday();
   const usage = useMemo(() => new Map(usageViews(sync, today).map((u) => [u.item.id, u.usage])), [sync, today]);
+  const lowList = all.filter((i) => i.trackingType === 'Consumable' && (i.low || i.stock <= 0 || usage.get(i.id)?.state === 'soon'));
+  const matches = (i: ItemView) => !term || i.name.toLowerCase().includes(term) || i.tags.some((g) => g.toLowerCase().includes(term));
+  const list = view === 'low' ? lowList.filter(matches) : all.filter((i) => i.trackingType === filter && matches(i));
+  const placeOf = (i: ItemView) => i.asset?.locationId ?? i.defaultLocationId ?? null;
   // 到期總覽：效期、保養、保固（保固快到期時首頁沒有卡片，這裡是入口）
   const dueCount = useMemo(() => dueViews(sync, today).length, [sync, today]);
 
@@ -55,6 +64,56 @@ export default function Items() {
     mutate(mutations.deleteItem(i));
     toast.show({ aboveNav: true, message: `已刪除「${i.name}」`, onUndo: async () => mutate(mutations.restoreItem(i)) });
   };
+
+  const renderRow = (i: ItemView) => (
+    <SwipeRow
+      key={i.id}
+      id={i.id}
+      testID={`item-${i.name}`}
+      onPress={() => router.push(i.trackingType === 'Asset' ? `/asset/${i.id}` : `/item/${i.id}`)}
+      actions={i.trackingType === 'Consumable' ? [
+        { label: '加採購', icon: 'shopping', color: t.accent, onPress: () => quick.addShopping(i) },
+        { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
+        { label: '刪除', icon: 'delete', onPress: () => removeConsumable(i) },
+      ] : [
+        { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
+        { label: '刪除', icon: 'delete', onPress: () => setConfirm(i) },
+      ]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+        <ItemIcon item={i} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{i.name}</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>
+            {[locationPath(nodes, i.asset?.locationId ?? i.defaultLocationId), ...i.tags.map((g) => `#${g}`)].filter(Boolean).join('・') || '未指定位置'}
+          </Text>
+          {i.trackingType === 'Consumable' && usage.get(i.id) && usage.get(i.id)!.state !== 'unknown' && usage.get(i.id)!.reports > 0 ? (
+            <Text style={[t.type.caption, { color: usage.get(i.id)!.state === 'ok' ? t.c.ink2 : usage.get(i.id)!.state === 'soon' ? t.c.warning : t.c.danger }]} numberOfLines={1} testID={`usage-${i.name}`}>
+              {usageText(usage.get(i.id)!, i.baseUnit).replace(/^剩 [^・]+・/, '')}
+            </Text>
+          ) : null}
+        </View>
+        {i.trackingType === 'Consumable' ? (
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <QuickStepper label={formatQuantity(i.stock, i.baseUnit, i.conversions)} name={i.name} minusDisabled={i.stock <= 0} onMinus={() => quick.step(i, 'use')} onPlus={() => quick.step(i, 'in')} testID={`quick-${i.name}`} />
+            {i.low ? <Badge label="低庫存" tone="warning" /> : usage.get(i.id)?.state === 'soon' ? <Badge label="快用完" tone="warning" /> : null}
+            {i.stock > 0 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${i.name}用完了`} onPress={() => setUsedUp(i)} hitSlop={6} testID={`usedup-open-${i.name}`}
+                style={{ borderWidth: 1, borderColor: t.c.fieldBorder, borderRadius: t.radius.sm, paddingHorizontal: 8, paddingVertical: 2 }}>
+                <Text style={[t.type.caption, { color: t.c.ink2 }]}>用完了</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : (
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            {i.asset && i.asset.status !== 'InUse' ? <Badge label={ASSET_STATUS_LABEL[i.asset.status]} /> : null}
+            {i.nextDueAt && i.nextDueAt <= today ? <Badge label="該保養了" tone="info" /> : null}
+            {i.missingDocs.length ? <Badge label={`憑證缺 ${i.missingDocs.length} 項`} tone="pending" /> : <Badge label="憑證齊全" tone="ok" />}
+          </View>
+        )}
+      </View>
+    </SwipeRow>
+  );
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.bg }}>
@@ -74,10 +133,32 @@ export default function Items() {
           </Pressable>
           <SyncStatus />
         </View>
+        <SegmentedControl value={view} onChange={setView} options={[{ value: 'all', label: '全部' }, { value: 'locations', label: '依位置' }, { value: 'low', label: lowList.length ? `快用完・${lowList.length}` : '快用完' }]} testID="items-view" />
+        {view === 'locations' ? (
+          <LocationTree renderItems={(loc) => {
+            const here = all.filter((i) => placeOf(i) === loc);
+            if (!here.length) return null;
+            return (
+              <View style={{ gap: t.space[2], marginLeft: loc ? t.space[4] : 0 }} testID={loc ? undefined : 'loc-unplaced'}>
+                {!loc ? <Text style={[t.type.label, { color: t.c.muted }]}>未指定位置・{here.length}</Text> : null}
+                {here.map((i) => (
+                  <Pressable key={i.id} accessibilityRole="button" onPress={() => router.push(i.trackingType === 'Asset' ? `/asset/${i.id}` : `/item/${i.id}`)} testID={`loc-item-${i.name}`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size.touch, paddingHorizontal: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }}>
+                    <ItemIcon item={i} size={24} />
+                    <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]} numberOfLines={1}>{i.name}</Text>
+                    <Text style={[t.type.caption, { color: t.c.muted }]}>{i.trackingType === 'Consumable' ? formatQuantity(i.stock, i.baseUnit, i.conversions) : '設備'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            );
+          }} />
+        ) : (<>
         <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋名稱或 #標籤" testID="items-search" />
-        <SegmentedControl value={filter} onChange={setFilter} options={[{ value: 'Consumable', label: `耗材・${all.filter((i) => i.trackingType === 'Consumable').length}` }, { value: 'Asset', label: `設備・${all.filter((i) => i.trackingType === 'Asset').length}` }]} testID="items-filter" />
-        {list.length ? <SwipeHint text={filter === 'Consumable' ? '「−」用掉 1 個、「＋」入庫 1 個；向左滑可加採購、編輯或刪除' : '向左滑可編輯或刪除'} /> : null}
-        {!list.length ? (
+        {view === 'all' ? <SegmentedControl value={filter} onChange={setFilter} options={[{ value: 'Consumable', label: `耗材・${all.filter((i) => i.trackingType === 'Consumable').length}` }, { value: 'Asset', label: `設備・${all.filter((i) => i.trackingType === 'Asset').length}` }]} testID="items-filter" /> : null}
+        {list.length ? <SwipeHint text={view === 'low' || filter === 'Consumable' ? '「−」用掉 1 個、「＋」入庫 1 個；向左滑可加採購、編輯或刪除' : '向左滑可編輯或刪除'} /> : null}
+        {!list.length && view === 'low' ? (
+          <EmptyState icon="done" testID="items-low-empty" text="沒有快用完的耗材。低於安全存量或推估快用完的會列在這裡。" />
+        ) : !list.length ? (
           term ? (
             <EmptyState icon="search" text="沒有符合的物品，試試其他關鍵字或切換耗材／設備。" />
           ) : (
@@ -90,62 +171,15 @@ export default function Items() {
           )
         ) : null}
         <SwipeGroup>
-          {list.map((i) => (
-            <SwipeRow
-              key={i.id}
-              id={i.id}
-              testID={`item-${i.name}`}
-              onPress={() => router.push(i.trackingType === 'Asset' ? `/asset/${i.id}` : `/item/${i.id}`)}
-              actions={i.trackingType === 'Consumable' ? [
-                { label: '加採購', icon: 'shopping', color: t.accent, onPress: () => quick.addShopping(i) },
-                { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
-                { label: '刪除', icon: 'delete', onPress: () => removeConsumable(i) },
-              ] : [
-                { label: '編輯', icon: 'edit', onPress: () => setSheet({ open: true, editing: i }) },
-                { label: '刪除', icon: 'delete', onPress: () => setConfirm(i) },
-              ]}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-                <ItemIcon item={i} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{i.name}</Text>
-                  <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1}>
-                    {[locationPath(nodes, i.asset?.locationId ?? i.defaultLocationId), ...i.tags.map((g) => `#${g}`)].filter(Boolean).join('・') || '未指定位置'}
-                  </Text>
-                  {i.trackingType === 'Consumable' && usage.get(i.id) && usage.get(i.id)!.state !== 'unknown' && usage.get(i.id)!.reports > 0 ? (
-                    <Text style={[t.type.caption, { color: usage.get(i.id)!.state === 'ok' ? t.c.ink2 : usage.get(i.id)!.state === 'soon' ? t.c.warning : t.c.danger }]} numberOfLines={1} testID={`usage-${i.name}`}>
-                      {usageText(usage.get(i.id)!, i.baseUnit).replace(/^剩 [^・]+・/, '')}
-                    </Text>
-                  ) : null}
-                </View>
-                {i.trackingType === 'Consumable' ? (
-                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    <QuickStepper label={formatQuantity(i.stock, i.baseUnit, i.conversions)} name={i.name} minusDisabled={i.stock <= 0} onMinus={() => quick.step(i, 'use')} onPlus={() => quick.step(i, 'in')} testID={`quick-${i.name}`} />
-                    {i.low ? <Badge label="低庫存" tone="warning" /> : usage.get(i.id)?.state === 'soon' ? <Badge label="快用完" tone="warning" /> : null}
-                    {i.stock > 0 ? (
-                      <Pressable accessibilityRole="button" accessibilityLabel={`${i.name}用完了`} onPress={() => setUsedUp(i)} hitSlop={6} testID={`usedup-open-${i.name}`}
-                        style={{ borderWidth: 1, borderColor: t.c.fieldBorder, borderRadius: t.radius.sm, paddingHorizontal: 8, paddingVertical: 2 }}>
-                        <Text style={[t.type.caption, { color: t.c.ink2 }]}>用完了</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                ) : (
-                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                    {i.asset && i.asset.status !== 'InUse' ? <Badge label={ASSET_STATUS_LABEL[i.asset.status]} /> : null}
-                    {i.nextDueAt && i.nextDueAt <= today ? <Badge label="該保養了" tone="info" /> : null}
-                    {i.missingDocs.length ? <Badge label={`憑證缺 ${i.missingDocs.length} 項`} tone="pending" /> : <Badge label="憑證齊全" tone="ok" />}
-                  </View>
-                )}
-              </View>
-            </SwipeRow>
-          ))}
+          {list.map(renderRow)}
         </SwipeGroup>
-        {filter === 'Asset' && retired.length && !term ? (
+        {view === 'all' && filter === 'Asset' && retired.length && !term ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/history?tab=disposal')} testID="items-retired" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: t.space[2] }}>
             <Text style={[t.type.control, { color: t.c.ink2 }]}>已丟棄或轉賣 {retired.length} 項</Text>
             <Icon name="forward" size={16} color={t.c.ink2} />
           </Pressable>
         ) : null}
+        </>)}
       </ScrollView>
       <Fab label="新增物品" onPress={() => setSheet({ open: true, editing: null })} testID="items-add" />
       <ItemSheet visible={sheet.open} editing={sheet.editing} onClose={() => setSheet({ open: false, editing: null })} onSaved={(m) => toast.show({ aboveNav: true, message: m })} />

@@ -79,7 +79,7 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
   report: { label: '報表', href: '/ledger/report', module: 'ledger', words: ['報表', '收支報表'] },
   items: { label: '物品', href: '/items', module: 'inventory', words: ['物品清單', '物品', '庫存清單', '倉管'] },
   shopping: { label: '採購清單', href: '/shopping', module: 'inventory', words: ['採購清單', '購物清單', '待買清單', '採購'] },
-  locations: { label: '位置', href: '/locations', module: 'inventory', words: ['位置', '收納位置'] },
+  locations: { label: '位置', href: '/items?view=locations', module: 'inventory', words: ['位置', '收納位置'] },
   plans: { label: '家庭計劃', href: '/plans', module: 'plans', words: ['家庭計劃', '行事曆', '月曆', '行程', '計劃'] },
   todos: { label: '待辦', href: '/plans/todos', module: 'plans', words: ['待辦清單', '待辦'] },
   vehicle: { label: '車輛', href: '/vehicle', module: 'vehicle', words: ['車輛管理', '車輛', '車子', '愛車'] },

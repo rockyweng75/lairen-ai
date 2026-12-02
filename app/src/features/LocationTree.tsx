@@ -1,19 +1,21 @@
 import { checkLocationPlacement, depthOf, descendantIds, locationPath, MAX_LOCATION_DEPTH, moveTargets, SPACE_TEMPLATES } from '@home/shared';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, Button, Chip, ConfirmDialog, EmptyState, Fab, FormField, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
-import { LocationPicker } from '../../features/LocationPicker';
-import { LocationRow, locationItemCounts, locationNodes } from '../../data/inventory';
-import { mutations } from '../../data/mutations';
-import { useSession } from '../../data/session';
-import { useTheme } from '../../theme';
-import { Icon } from '../../components/Icon';
+import { type ReactNode, useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, ConfirmDialog, EmptyState, FormField, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
+import { LocationPicker } from './LocationPicker';
+import { LocationRow, locationItemCounts, locationNodes } from '../data/inventory';
+import { mutations } from '../data/mutations';
+import { useSession } from '../data/session';
+import { useTheme } from '../theme';
+import { Icon } from '../components/Icon';
 
 type SheetState = { mode: 'add'; parentId: string | null } | { mode: 'edit'; node: LocationRow };
 
-/** 位置樹：最多 4 層；搬移排除自己與子孫；有子位置不能刪；有物品需選搬移目標；可復原 */
-export default function Locations() {
+/**
+ * 位置樹（#63：原「位置」分頁移到物品頁「依位置」檢視）：最多 4 層；搬移排除自己與子孫；有子位置不能刪；有物品需選搬移目標；可復原。
+ * renderItems：每個位置底下列出的物品（null＝未指定位置）。
+ */
+export function LocationTree({ renderItems }: { renderItems?: (locationId: string | null) => ReactNode }) {
   const t = useTheme();
   const toast = useToast();
   const { sync, mutate } = useSession();
@@ -83,19 +85,18 @@ export default function Locations() {
   const unusedTemplates = SPACE_TEMPLATES.filter((s) => !nodes.some((n) => !n.parentId && n.name === s));
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>位置</Text>
-          <SyncStatus />
+    <View style={{ gap: t.space[3] }} testID="loc-tree">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <Text style={[t.type.caption, { color: t.c.muted, flex: 1 }]}>例：客廳 › 電視櫃 › 左抽屜，最多 {MAX_LOCATION_DEPTH} 層</Text>
+          <Button label="新增位置" icon="add" size="sm" variant="outline" onPress={() => openAdd(null)} testID="loc-add" />
         </View>
-        <Text style={[t.type.caption, { color: t.c.muted }]}>例：客廳 › 電視櫃 › 左抽屜，最多 {MAX_LOCATION_DEPTH} 層</Text>
-        {ordered.length ? <SwipeHint /> : <EmptyState icon="locations" text="還沒有位置。先建立家裡的空間，物品就知道放在哪。" actionLabel="新增空間（例：主臥室）" onAction={() => openAdd(null)} />}
+        {ordered.length ? <SwipeHint text="向左滑可編輯或刪除位置" /> : <EmptyState icon="locations" text="還沒有位置。先建立家裡的空間，物品就知道放在哪。" actionLabel="新增空間（例：主臥室）" onAction={() => openAdd(null)} />}
         <SwipeGroup>
           {ordered.map((n) => (
-            <View key={n.id} style={{ marginLeft: (n.depth - 1) * 16 }}>
+            <View key={n.id} style={{ marginLeft: (n.depth - 1) * 16, gap: t.space[2] }}>
               <SwipeRow id={n.id} testID={`loc-${n.name}`} onPress={() => openEdit(n)} actions={[{ label: '編輯', icon: 'edit', onPress: () => openEdit(n) }, { label: '刪除', icon: 'delete', onPress: () => remove(n) }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                  <Icon name="locations" size={18} color={t.c.ink2} />
                   <View style={{ flex: 1 }}>
                     <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{n.name}</Text>
                     <Text style={[t.type.caption, { color: t.c.muted }]}>{counts.get(n.id) ? `${counts.get(n.id)} 項物品` : '沒有物品'}</Text>
@@ -107,9 +108,11 @@ export default function Locations() {
                   ) : null}
                 </View>
               </SwipeRow>
+              {renderItems ? renderItems(n.id) : null}
             </View>
           ))}
         </SwipeGroup>
+        {renderItems ? renderItems(null) : null}
         {ordered.length && unusedTemplates.length ? (
           <View style={{ gap: t.space[2] }}>
             <Text style={[t.type.label, { color: t.c.muted }]}>快速加入空間</Text>
@@ -120,8 +123,6 @@ export default function Locations() {
             </View>
           </View>
         ) : null}
-      </ScrollView>
-      <Fab label="新增位置" onPress={() => openAdd(null)} testID="loc-add" />
 
       <BottomSheet visible={!!sheet} onClose={() => setSheet(null)} title={sheet?.mode === 'edit' ? `編輯「${sheet.node.name}」` : '新增位置'} footer={<Button label={sheet?.mode === 'edit' ? '儲存' : '新增位置'} block onPress={save} testID="loc-save" />} testID="loc-sheet">
         <FormField label="名稱" value={name} onChangeText={(v) => { setName(v); setError(undefined); }} maxLength={20} placeholder="例：電視櫃" error={error} testID="loc-name" />
@@ -141,6 +142,6 @@ export default function Locations() {
       </BottomSheet>
 
       <ConfirmDialog visible={!!blocked} blocked title={`不能刪除「${blocked?.name ?? ''}」`} message="這個位置底下還有其他位置，請先把它們搬走或刪除。" confirmLabel="" onConfirm={() => {}} onCancel={() => setBlocked(null)} />
-    </SafeAreaView>
+    </View>
   );
 }

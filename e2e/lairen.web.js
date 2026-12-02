@@ -62,14 +62,15 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await A.getByTestId('home-scan').waitFor();
 
     // 各模組分頁列正中間都有「來人」
-    for (const [route, label] of [['/home', '居家倉管'], ['/ledger', '家計簿'], ['/plans', '家庭計劃'], ['/vehicle', '車輛']]) {
+    // #63：今天（/home）是跨模組首頁不帶情境；倉管情境從物品頁開
+    for (const [route, label] of [['/items', '居家倉管'], ['/ledger', '家計簿'], ['/plans', '家庭計劃'], ['/vehicle', '車輛']]) {
       await A.goto(`${URL}${route}`);
       await openPanel();
       const ctxText = await A.getByTestId('lairen-context').textContent().catch(() => '');
       check(ctxText.includes(label), `${route} 中間按鈕開面板，情境「${label}」`);
       await closePanel();
     }
-    const tabs = await A.locator('[role="tablist"] > *').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    const tabs = await A.locator('[role="tablist"]:visible:has([data-testid="tab-lairen"]) > *').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
     check(tabs.indexOf('tab-lairen') === Math.ceil((tabs.length - 1) / 2), `「來人」在分頁列正中間（${tabs.join(',')}）`);
 
     // 搜尋物品 → 開物品頁

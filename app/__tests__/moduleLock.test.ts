@@ -15,7 +15,8 @@ describe('模組上鎖（#94）：每個模組各自的鎖狀態', () => {
     const keys = lockableModules().map((m) => m.key);
     expect(keys).toEqual(['inventory', 'ledger', 'plans', 'vehicle', 'life', 'contacts', 'assistant']);
     expect(areaLockKey('ledger')).toBe('ledger');
-    expect(areaLockKey('(tabs)')).toBe('inventory');
+    expect(areaLockKey('items')).toBe('inventory');
+    expect(areaLockKey('home')).toBeNull();
     expect(areaLockKey('assistant')).toBe('assistant');
     expect(areaLockKey('household')).toBeNull();
   });

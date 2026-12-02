@@ -146,3 +146,23 @@ export function ledgerCard(entries: readonly LedgerCardEntry[], meId: string | n
   const remaining = budget - used;
   return { expense, budget, remaining, remainingPct: Math.round((remaining / budget) * 100) };
 }
+
+// ── 底部分頁（#63：全 App 統一 4 格＋正中間「來人」） ─────────────────
+export type BottomTabKey = 'home' | 'items' | 'shopping' | 'ledger' | 'plans' | 'vehicle' | 'life';
+const TAB_ORDER: ReadonlyArray<{ key: BottomTabKey; module: ModuleKey | null }> = [
+  { key: 'home', module: null },
+  { key: 'items', module: 'inventory' },
+  { key: 'shopping', module: 'inventory' },
+  { key: 'ledger', module: 'ledger' },
+  { key: 'plans', module: 'plans' },
+  { key: 'vehicle', module: 'vehicle' },
+  { key: 'life', module: 'life' },
+];
+
+/**
+ * 固定「今天／物品／採購／家計簿」＋正中間「來人」（助手）；未開啟的模組由下一個常用模組補位
+ * （家庭計劃 → 車輛 → 生活資訊）。例：沒開家計簿 → 今天／物品／採購／家庭計劃。
+ */
+export function bottomTabs(enabled: readonly string[], n = 4): BottomTabKey[] {
+  return TAB_ORDER.filter((x) => !x.module || enabled.includes(x.module)).slice(0, n).map((x) => x.key);
+}

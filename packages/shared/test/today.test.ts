@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTodayPending, ledgerCard, maskTodayPending, mergeExpiryMissing, pendingBucket, pendingPage, quickActions, type TodayPending } from '../src/today';
+import { bottomTabs, buildTodayPending, ledgerCard, maskTodayPending, mergeExpiryMissing, pendingBucket, pendingPage, quickActions, type TodayPending } from '../src/today';
 
 const today = '2026-12-04';
 const p = (x: Partial<TodayPending> & Pick<TodayPending, 'key' | 'kind'>): TodayPending => ({ source: x.key, module: 'inventory', title: x.key, detail: '', due: null, ...x });
@@ -97,5 +97,20 @@ describe('家計簿摘要卡不含他人個人帳（#63）', () => {
   });
   it('沒有預算時只有支出', () => {
     expect(ledgerCard([e(1, null)], null, '2026-12', {})).toEqual({ expense: 1, budget: null, remaining: null, remainingPct: null });
+  });
+});
+
+describe('底部分頁補位（#63）', () => {
+  it('全部開啟：今天、物品、採購、家計簿', () => {
+    expect(bottomTabs(['inventory', 'ledger', 'plans', 'vehicle', 'life'])).toEqual(['home', 'items', 'shopping', 'ledger']);
+  });
+  it('沒開家計簿 → 家庭計劃補位；再沒開家庭計劃 → 車輛 → 生活資訊', () => {
+    expect(bottomTabs(['inventory', 'plans', 'vehicle'])).toEqual(['home', 'items', 'shopping', 'plans']);
+    expect(bottomTabs(['inventory', 'vehicle', 'life'])).toEqual(['home', 'items', 'shopping', 'vehicle']);
+    expect(bottomTabs(['inventory', 'life'])).toEqual(['home', 'items', 'shopping', 'life']);
+  });
+  it('沒開倉管 → 物品與採購由其他模組補位', () => {
+    expect(bottomTabs(['ledger', 'plans', 'life'])).toEqual(['home', 'ledger', 'plans', 'life']);
+    expect(bottomTabs([])).toEqual(['home']);
   });
 });

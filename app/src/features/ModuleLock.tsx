@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { BottomSheet, Button, ConfirmDialog, FormField, ModuleSwitcher, Notice, useToast } from '../components';
 import { authenticate, lockAvailable } from '../data/appLock';
 import { areaLockKey, isLockOn, lockName, type LockKey } from '../data/moduleLock';
+import { areaOf } from '../data/modules';
 import { clearPin } from '../data/pin';
 import { useTheme } from '../theme';
 import { useModuleLocks, useSecureScreen } from './AppLock';
@@ -16,7 +17,7 @@ import { useModuleLocks, useSecureScreen } from './AppLock';
 export function ModuleGate() {
   const segments = useSegments();
   const locks = useModuleLocks();
-  const key = areaLockKey(segments[0]);
+  const key = areaLockKey(areaOf(segments));
   useSecureScreen(!!key && isLockOn(locks.settings, key));
   if (!key || !locks.hidden.has(key)) return null;
   return <ModuleLockScreen lockKey={key} />;

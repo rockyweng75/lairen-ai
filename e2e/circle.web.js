@@ -118,10 +118,11 @@ const tomorrow = new Date(Date.now() + 8 * 3600000 + 86400000).toISOString().sli
   // A 讀到申請 → 同意 → 借出
   check(await until(A, async () => (await A.getByTestId(`circle-in-${ITEM}`).count()) > 0), 'A 看到李家的借用申請');
   check((await A.getByTestId(`circle-in-${ITEM}`).textContent()).includes('週六下午去拿'), 'A 看到申請留言');
-  // #112：今天頁（倉管首頁）待處理列出借用申請
+  // #112：今天頁列出借用申請（#63：已顯示成建議卡的不重複列在待處理，兩處擇一）
   await A.goto(`${APP}/home`);
-  await A.getByTestId('home-loans').waitFor({ timeout: 15000 });
-  check((await A.getByTestId('home-loans').textContent()).includes(`李家想借「${ITEM}」`), 'A 的今天頁待處理顯示李家的借用申請');
+  const loanRow = A.getByTestId('home-loans').or(A.getByTestId('suggest-loan')).first();
+  await loanRow.waitFor({ timeout: 15000 });
+  check((await loanRow.textContent()).includes(`李家想借「${ITEM}」`), 'A 的今天頁顯示李家的借用申請');
   await circlePath(A);
   await A.getByTestId(`circle-approve-${ITEM}`).click();
   await A.getByText(new RegExp(`已同意 李家 借「${ITEM}」`)).waitFor();

@@ -1,6 +1,6 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { areaAllowed, enabledModuleKeys, moduleSummaries, startRoute } from '../src/data/modules';
+import { areaAllowed, areaOf, enabledModuleKeys, moduleSummaries, sectionsFor, startRoute } from '../src/data/modules';
 import { dueTrips, nextTrip, todoViews, tripShoppingList } from '../src/data/plans';
 import { shoppingViews } from '../src/data/ledger';
 import type { SyncState } from '../src/data/sync';
@@ -46,22 +46,37 @@ describe('模組切換與停用居家倉管', () => {
     expect(enabledModuleKeys(household([]).s)).toEqual(['inventory']);
   });
 
-  it('起始路由：上次使用的模組，否則第一個啟用的模組', () => {
+  it('起始路由（#63）：跨模組的「今天」；沒有可用模組時到家庭與設定', () => {
     const d = household(['inventory', 'ledger', 'plans']);
-    expect(startRoute(d.s, 'plans')).toBe('/plans');
-    expect(startRoute(d.s, null)).toBe('/home');
+    expect(startRoute(d.s)).toBe('/home');
     d.run(mutations.toggleModule(d.s, 'inventory', false));
-    expect(startRoute(d.s, 'inventory')).toBe('/ledger');
-    expect(startRoute(d.s, null)).toBe('/ledger');
+    expect(startRoute(d.s)).toBe('/home');
+    expect(startRoute({ entities: {} } as never)).toBe('/household');
   });
 
-  it('停用居家倉管後，倉管的畫面（首頁、掃描、物品）不能進，共用畫面可以', () => {
+  it('停用居家倉管後，倉管的畫面（物品、採購、位置、掃描）不能進；今天與共用畫面可以', () => {
     const d = household(['inventory', 'plans']);
-    expect(areaAllowed(d.s, '(tabs)')).toBe(true);
+    expect(areaAllowed(d.s, 'items')).toBe(true);
     d.run(mutations.toggleModule(d.s, 'inventory', false));
-    for (const a of ['(tabs)', 'scan', 'item', 'purchase']) expect(areaAllowed(d.s, a)).toBe(false);
-    for (const a of ['plans', 'household', 'notifications', 'assistant']) expect(areaAllowed(d.s, a)).toBe(true);
+    for (const a of ['items', 'shopping', 'locations', 'scan', 'item', 'purchase']) expect(areaAllowed(d.s, a)).toBe(false);
+    for (const a of ['home', 'plans', 'household', 'notifications', 'assistant']) expect(areaAllowed(d.s, a)).toBe(true);
     expect(areaAllowed(d.s, 'ledger')).toBe(false);
+  });
+
+  it('路由區域略過群組（#63）：(tabs) 內的今天、物品與各模組', () => {
+    expect(areaOf(['(tabs)', 'home'])).toBe('home');
+    expect(areaOf(['(tabs)', 'ledger', 'bills'])).toBe('ledger');
+    expect(areaOf(['item', '[id]'])).toBe('item');
+    expect(areaOf([])).toBeUndefined();
+  });
+
+  it('模組子頁改為頁首分段切換（#63）', () => {
+    expect(sectionsFor('/ledger')).toMatchObject({ module: 'ledger', value: 'index' });
+    expect(sectionsFor('/ledger/bills')?.value).toBe('bills');
+    expect(sectionsFor('/plans/todos')?.options.map((o) => o.label)).toEqual(['月曆', '待辦', '吃飯', '目標']);
+    expect(sectionsFor('/life/transit')?.value).toBe('transit');
+    expect(sectionsFor('/life/oil')).toBeNull();
+    expect(sectionsFor('/home')).toBeNull();
   });
 
   it('模組選單的今日摘要', () => {
