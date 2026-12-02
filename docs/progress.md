@@ -232,3 +232,12 @@
 - e2e：新增 `e2e/meal.web.js`（需中繼；兩位成員回覆 → 掌廚份量、今天頁卡片、復原、習慣）與共用 `e2e/lib/family.js`；跑過 suggest
 - 需實機：推播內直接回答「吃／不吃」（Android 通知按鈕）、截止前提醒準時、截止後改變通知掌廚者推播
 
+## 家庭計劃：出席意願調查（#80 ②）
+
+- 規格：issue #80 第 2 段；堆疊在 ① 用餐確認之上
+- `@home/shared` `polls.ts`：`validatePoll`、`validateVote`（截止後不能改、單選、待定、帶人）、`pollState`、`tallyPoll`（複選、帶人數、已移除成員不算）、`adoptedEvent`（採用 → 行程欄位，參加者）、`canNudge`（每天一次）、`pollNotices`（未回覆、提醒、採用通知）、`optionLabel`；`SourceRef.kind` 加 `poll`（③ 用的 `anniversary` 一起加）
+- App：`data/polls.ts`；mutations `createPoll`／`votePoll`／`extendPoll`／`closePoll`／`adoptPoll`（行程＋調查同一 operationId）／`nudgePoll`／`deletePoll`／`restorePoll`；通知中心 `poll:` 只給 owners；畫面 `app/polls/index.tsx`、`app/polls/[id].tsx`；月曆頁首捷徑 `features/PlanShortcuts.tsx`；行程來源連結可點回調查；路由 `polls` 歸家庭計劃（READY_AREAS、AREA_MODULE）；Icon 加 poll、anniversary、calendarSync、gift
+- 測試：shared `polls.test.ts`（5）；app `polls.test.ts`（4：投票→採用→行程與復原、截止／延長／結束、提醒未回覆、驗證）
+- e2e：新增 `e2e/poll.web.js`（需中繼；發起 → B 收到通知並投票 → A 複選帶人 → 統計 → 採用 → 行程 → B 收到採用通知）
+- 需實機：調查通知與採用通知推播
+

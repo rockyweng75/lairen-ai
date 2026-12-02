@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { MemberFilter } from '../../features/MemberFilter';
+import { PlanShortcuts } from '../../features/PlanShortcuts';
 import { PlanSheet } from '../../features/PlanSheet';
 import { TripDetailSheet } from '../../features/TripDetailSheet';
 import { PlanMonthGrid, toneColors } from '../../features/PlanMonthGrid';
@@ -143,7 +144,7 @@ export default function PlansCalendar() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
-        <ModuleHeader title="家庭計劃" testID="plans-switch" />
+        <ModuleHeader title="家庭計劃" testID="plans-switch" right={<PlanShortcuts />} />
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'month', label: '月曆' }, { value: 'list', label: '清單' }]} testID="plans-view" />
         <MemberFilter value={member} onChange={setMember} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

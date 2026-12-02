@@ -185,6 +185,17 @@
 - 主動提醒（#109）：今天還沒截止、自己沒回覆（也沒有習慣）→ 建議卡「今晚在家吃嗎？」一鍵「回來吃／不吃」，可復原
 - 連動：晚餐轉盤（#65）尚未實作，先提供 `portionsFor(s, 日期)` 給之後帶入份量
 
+### 出席意願調查（#80 ②，`@home/shared` polls）
+**Poll**（`poll`）：Title、Options[]＝{ Id（o1、o2…）、Label、Date?、Time? }（日期時段或自由文字，2–10 個）、Multi（單／複選）、AllowMaybe、AllowGuests（帶人數 0–20）、Deadline（台北 YYYY-MM-DDTHH:MM）、Status（Open／Closed／Adopted）、AdoptedOption?、PlanEventId?、AdoptedDate?、AdoptedAt?、Note?、NudgedOn?／NudgedAt?（提醒未回覆）；發起人＝建立紀錄的作者（createdBy）
+**PollVote**（`pollVote`，id＝`調查:成員`）：PollId、MemberId、Answer（Yes 參加／No 不參加／Maybe 待定）、Choices（選項 id；不參加為空）、Guests、Note；每人一筆、只改自己的
+- 結果全家可見；**不提供匿名**（同步紀錄有作者，清單頁說明）
+- 回覆規則（`validateVote`）：截止後、已結束、已採用不能改；單選只能一個；待定、帶人數依發起人設定
+- 統計（`tallyPoll`）：複選每個選項都算；參加人數＝參加成員＋帶的人；待定另計；已移除的成員不算；最多人的選項為建議採用
+- 發起人或管理者：延長截止（已結束的可重新開放）、提前結束、採用、提醒未回覆、刪除（軟刪除，可復原）；mutation 內以 poll 紀錄作者（createdBy）與成員角色驗證（`pollManagerError`）；建立後選項不可改（避免已投的票對不上）
+- 採用（`mutations.adoptPoll`）：選一個選項 → 建立 PlanEvent（行程；日期＝選項日期或採用時指定、時間空白＝整天；Assignees＝選這個選項「參加」的成員；Source＝`poll`）並把調查標成 Adopted，同一個 Mutation、同一個 operationId，復原一起撤銷
+- 通知（`pollNotices`，只給 owners）：進行中、還沒回覆 →「新的調查」（不含發起人）；發起人「提醒未回覆」每天最多一次，換新 key 再推一次；採用後 7 天內通知參加者（不含採用的人）
+- 畫面：家庭計劃月曆頁首「出席調查」→ `/polls` 清單（進行中在前）→ `/polls/<id>`（統計長條、大家的回覆、我的回覆、發起人動作）；路由 `polls` 歸家庭計劃（上鎖、停用一起擋）
+
 ### 家庭計劃月曆（#83，`@home/shared` planCalendar）
 - 頁首切換「月曆」與「清單」；成員篩選兩者共用
 - 月曆格子：日期、標示列（停班課＞假日名稱＞補班）、最多 2 條項目（單行截斷）＋「+N」
