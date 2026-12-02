@@ -43,3 +43,4 @@ export * from './meals';
 export * from './polls';
 export * from './lunar';
 export * from './anniversary';
+export * from './calendarSync';
