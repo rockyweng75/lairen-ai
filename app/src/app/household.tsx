@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, countdownText, PAIRING_TTL_MS, type Role } from '@home/shared';
+import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,7 +25,9 @@ export default function HouseholdSettings() {
   const t = useTheme();
   const consent = useConsent();
   const toast = useToast();
-  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, canInvite, newInviteCode, removeMember, deviceInviteCode, deviceRevoked } = useSession();
+  const { me, household, sync, mutate, leaveHousehold, secret, syncStatus, syncNow, configureRelay, disableSync, canInvite, newInviteCode, removeMember, deviceInviteCode, deviceRevoked, householdSecurity } = useSession();
+  // #59 信任的自架環境：邀請碼可延長
+  const [inviteTtl, setInviteTtl] = useState<number>(INVITE_TTL_CHOICES[0]);
   const [deviceCode, setDeviceCode] = useState<string | null>(null);
   const [deviceExp, setDeviceExp] = useState(0);
   // #57：家人邀請 15 分鐘有效、一次性；打開時產生，逾時或被用過就自動換新
@@ -57,7 +59,7 @@ export default function HouseholdSettings() {
     if (!inviteOpen) return;
     if (!invite || inviteUsed || Date.parse(invite.exp) <= nowMs) {
       if (invite && inviteUsed) toast.show({ message: '邀請碼已經用過，已產生新的一組' });
-      setInvite(newInviteCode());
+      setInvite(newInviteCode(inviteTtl));
     }
   }, [inviteOpen, invite, inviteUsed, nowMs]); // eslint-disable-line react-hooks/exhaustive-deps
   const inviteCode = invite?.code ?? null;
@@ -272,7 +274,7 @@ export default function HouseholdSettings() {
         <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼（見 relay/README.md），輸入它的網址。</Text>
         <FormField label="網址" value={relayUrl} onChangeText={setRelayUrl} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8787" testID="relay-url" />
         <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
-        {relayPolicy && relayPolicy.ok && relayPolicy.plaintext ? <Notice text={relayPolicy.warning} testID="relay-plaintext" /> : null}
+        {relayPolicy && relayPolicy.ok && relayPolicy.plaintext && !householdSecurity.trustedActive ? <Notice text={relayPolicy.warning} testID="relay-plaintext" /> : null}
         {relayPolicy && !relayPolicy.ok ? <Text style={[t.type.caption, { color: t.c.muted }]}>{relayPolicy.reason}</Text> : null}
         <Text style={[t.type.caption, { color: t.c.muted }]}>建議用 HTTPS（自架 TLS 或 Tailscale）。http:// 只能用在家裡的網路（192.168.x.x、10.x.x.x 等），連線前會提示；外部網址一律需要 https://。</Text>
         {relayError ? <Notice text={relayError} /> : null}
@@ -286,7 +288,15 @@ export default function HouseholdSettings() {
             <Text style={[t.type.body, { color: t.c.ink2 }]}>請家人打開 App，選「加入家人的家」掃描這個 QR Code。</Text>
             {inviteCode ? <QrCode value={inviteCode} testID="invite-qr" /> : null}
             <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'center' }]} testID="invite-countdown">{invite ? `${countdownText(Date.parse(invite.exp) - nowMs)} 後失效・只能用一次` : ''}</Text>
-            <Notice tone="info" text="QR Code 內含家庭金鑰，只給家人看。15 分鐘內有效、用過就失效，會自動換新的一組。" />
+            {householdSecurity.trustedActive ? (
+              <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', alignItems: 'center' }} accessibilityRole="radiogroup">
+                <Text style={[t.type.control, { color: t.c.ink2 }]}>有效期限</Text>
+                {INVITE_TTL_CHOICES.map((ms) => (
+                  <Chip key={ms} role="radio" label={ms < 3600_000 ? '15 分鐘' : `${ms / 3600_000} 小時`} selected={inviteTtl === ms} onPress={() => { setInviteTtl(ms); setInvite(newInviteCode(ms)); }} testID={`invite-ttl-${ms / 60_000}`} />
+                ))}
+              </View>
+            ) : null}
+            <Notice tone="info" text={`QR Code 內含家庭金鑰，只給家人看。${householdSecurity.trustedActive && inviteTtl > INVITE_TTL_CHOICES[0] ? '信任的自架環境：可延長有效期限' : '15 分鐘內有效'}、用過就失效，會自動換新的一組。`} />
             <Button label="改用文字傳送" variant="outline" size="md" onPress={() => inviteCode && Share.share({ message: inviteCode }).catch(() => {})} />
             <Text selectable numberOfLines={2} style={[t.type.caption, { color: t.c.muted }]} testID="invite-text">{inviteCode}</Text>
           </>

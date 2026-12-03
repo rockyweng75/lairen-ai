@@ -7,6 +7,8 @@ import {
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
 import { APP_NAME, decryptBackup, encryptBackup, checkUrlPolicy, INVITE_QR_TTL_MS, inviteFreshness, todayTaipei, type BackupPart, type HouseholdBackup, type InvitePayload } from '@home/shared';
+import { attestationExclusions, basicLevelAllowed, INVITE_LONG_TTL_MS, selfHostEligible, trustedSelfHostActive, type DeviceTrust, type HouseholdSecurityRule } from '@home/shared';
+import { attestationRevocations, householdDeviceTrust, householdRuleOf, readSelfHostMark, writeSelfHostMark } from './householdRules';
 import { AppState, Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,7 +16,7 @@ import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
-import { clearHouseholdLocal, prepareSecurity, readLevel, readModuleLock, readSecret, writeSecret, type IdentityHooks } from './secrets';
+import { clearHouseholdLocal, prepareSecurity, readLevel, readModuleLock, readSecret, setSecurityLevel, writeSecret, type IdentityHooks } from './secrets';
 import { createHardwareIdentity, loadIdentitySigner, readStoredIdentity, removeIdentity } from './identity';
 import { approveDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, setSignedOnly, type RelaySignState } from './relayAuth';
 import { attachDiagStorage } from './diagLog';
@@ -69,8 +71,8 @@ interface Session {
   disableSync: () => Promise<void>;
   /** 能不能出示邀請（已設定同步） */
   canInvite: boolean;
-  /** 產生新的邀請碼（QR Code 內容，#57：15 分鐘有效、一次性）；尚未設定同步時為 null */
-  newInviteCode: () => { code: string; exp: string; nonce: string } | null;
+  /** 產生新的邀請碼（QR Code 內容，#57：15 分鐘有效、一次性；#59 信任的自架環境可延長到 24 小時）；尚未設定同步時為 null */
+  newInviteCode: (ttlMs?: number) => { code: string; exp: string; nonce: string } | null;
   /** 「加入我的另一台裝置」的 QR Code 內容（附 10 分鐘有效的一次性配對碼）；尚未設定同步時為 null */
   deviceInviteCode: () => Promise<string | null>;
   /** 用邀請碼加入家庭 */
@@ -105,6 +107,24 @@ interface Session {
   identityHooks: IdentityHooks | undefined;
   /** #59 同步中繼的裝置簽章：狀態、「只接受簽章」、核准新裝置（只有自架中繼） */
   relaySign: { state: () => Promise<RelaySignState>; setSignedOnly: (on: boolean) => Promise<void>; approve: (deviceId: string) => Promise<void> } | null;
+  /** #59 全家共用的安全規則與這台的自架判斷 */
+  householdSecurity: {
+    rule: HouseholdSecurityRule;
+    /** 這台的同步目的地算自架（私有網段或標記為自架） */
+    selfHost: boolean;
+    /** 信任的自架環境在這台生效 */
+    trustedActive: boolean;
+    /** 這台標記為自架（主機名稱網址） */
+    marked: boolean;
+    setMarked: (on: boolean) => Promise<void>;
+    /** 回傳錯誤訊息或 null */
+    setRule: (patch: Partial<HouseholdSecurityRule>) => string | null;
+    /** 全家裝置的硬體證明狀態（有網路時一併查撤銷清單） */
+    trust: () => Promise<DeviceTrust[]>;
+    /** 自動調整的通知（網址改成公網時關閉信任的自架環境、基本等級回到標準） */
+    notice: string | null;
+    clearNotice: () => void;
+  };
 }
 
 /** 換家庭金鑰的結果：收到新金鑰的裝置（給使用者核對）、沒有公鑰的成員、是否還在等連線完成 */
@@ -142,6 +162,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const syncing = useRef<Promise<void> | null>(null);
   /** #59 目前同步用的裝置簽章（已在中繼登記才有） */
   const relaySignRef = useRef<RelaySigner | null>(null);
+  /** #59 這台把同步目的地標記為自架 */
+  const [selfHostMark, setSelfHostMark] = useState(false);
+  const selfHostMarkRef = useRef(false);
+  selfHostMarkRef.current = selfHostMark;
   const again = useRef(false);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -486,7 +510,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!displayName.trim() && !(inv.member && inv.pair) && !restore) throw new Error('請輸入你的稱呼');
     // #57：邀請碼 15 分鐘有效（舊版 App 產生的沒有期限，先接受）
     // 沒有 exp 的舊版邀請（legacy）1.0 前先接受；TODO(1.0)：1.0 起拒收（見 @home/shared inviteFreshness）
-    if (!restore && inviteFreshness(inv.exp, Date.now()) === 'expired') throw new Error('這組邀請碼已過期，請家人重新產生');
+    if (!restore && inviteFreshness(inv.exp, Date.now(), inv.long ? INVITE_LONG_TTL_MS : undefined) === 'expired') throw new Error('這組邀請碼已過期，請家人重新產生');
     const p0 = profileRef.current!;
     // 從備份還原：沿用原本裝置自己的個人帳金鑰作為解密備援（這台是新安裝，自己的金鑰還沒用過）
     const p: Profile = restore?.ownPersonalKey ? { ...p0, personalKey: restore.ownPersonalKey } : p0;
@@ -648,7 +672,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if ((sec.pairing ?? []).length !== tokens.length) void saveSecret(p.householdId, { ...sec, pairing: tokens });
       return;
     }
-    const claims = liveRows<DeviceClaim & { id: string }>(s, 'deviceClaim');
+    // #59 家庭規則：未通過硬體證明的新裝置不轉交個人帳金鑰（有人標記仍然信任除外）
+    const excluded = new Set(exclusionsNow(s, p.householdId));
+    const claims = liveRows<DeviceClaim & { id: string }>(s, 'deviceClaim').filter((c) => !excluded.has(c.deviceId));
     const plan = planPersonalKeyGrants({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, personalKey: key, claims, grants, tokens, now, agree: hardwareAgree(s, p.householdId), random });
     if (plan.grants.length) commit(mutations.personalKeyGrants(plan.grants));
     if (plan.used.length || tokens.length !== (sec.pairing ?? []).length) void saveSecret(p.householdId, { ...sec, pairing: tokens.filter((x) => !plan.used.includes(x.token)) });
@@ -729,7 +755,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const revoked = new Set(liveRows<{ deviceId: string }>(s, 'deviceRevoke').map((r) => r.deviceId));
       if (latest.some((r) => r.recipients.some((d) => revoked.has(d))) && p.keys && sec.sync) {
         const tr = trustState(s);
-        const again = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), sync: sec.sync, random });
+        const again = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), exclude: exclusionsNow(s, hid), sync: sec.sync, random });
         if (typeof again === 'string') throw new Error(again);
         const m2 = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: again.epoch, rotation: again.rotation, grants: again.grants });
         if (typeof m2 === 'string') throw new Error(m2);
@@ -772,7 +798,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return { missing: plan.missing, ...NO_ROTATION };
     }
     const tr = trustState(s);
-    const hp = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), revoke: [deviceId], sync: sec.sync, random });
+    const hp = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), exclude: exclusionsNow(s, hid), revoke: [deviceId], sync: sec.sync, random });
     if (typeof hp === 'string') throw new Error(hp);
     const m = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: hp.epoch, rotation: hp.rotation, grants: hp.grants, revoke: { deviceId, upToSeq, personalVersion: plan.version, personalGrants: plan.grants } });
     if (typeof m === 'string') throw new Error(m);
@@ -804,14 +830,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [saveSecret]);
 
   /** 家人邀請（#57）：每次產生新的 nonce 與 15 分鐘期限；不寫進紀錄 */
-  const newInviteCode = useCallback(() => {
+  const newInviteCode = useCallback((ttlMs?: number) => {
     const sec = secretRef.current;
     const hh = liveRows<{ id: string; name: string }>({ entities: mat.current.entities }, 'household')[0];
     if (!sec?.sync || !hh) return null;
-    const exp = new Date(Date.now() + INVITE_QR_TTL_MS).toISOString();
+    // #59：只有信任的自架環境生效時可以延長（最長 24 小時）
+    const trusted = trustedSelfHostActive(householdRuleOf({ entities: mat.current.entities }), sec.sync, selfHostMark);
+    const ttl = trusted && ttlMs ? Math.min(ttlMs, INVITE_LONG_TTL_MS) : INVITE_QR_TTL_MS;
+    const exp = new Date(Date.now() + ttl).toISOString();
     const nonce = toBase64Url(random(12));
-    return { code: encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: sec.key, epoch: sec.epoch, keys: sec.keys, sync: sec.sync, exp, nonce }), exp, nonce };
-  }, []);
+    return { code: encodeInvite({ v: 1, householdId: hh.id, name: hh.name, key: sec.key, epoch: sec.epoch, keys: sec.keys, sync: sec.sync, exp, nonce, ...(ttl > INVITE_QR_TTL_MS ? { long: true as const } : {}) }), exp, nonce };
+  }, [selfHostMark]);
 
   const removeMember = useCallback(async (memberId: string) => {
     const p = profileRef.current!;
@@ -828,7 +857,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const hid = p.householdId;
     // 新金鑰、新權杖，封裝給其餘成員的每台有效裝置（#52）
     const tr = trustState(s);
-    const plan = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), removeMember: memberId, sync: sec.sync, random });
+    const plan = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), exclude: exclusionsNow(s, hid), removeMember: memberId, sync: sec.sync, random });
     if (typeof plan === 'string') throw new Error(plan);
     const target = members.find((m) => m.id === memberId);
     const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
@@ -859,6 +888,79 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * #59「最高」等級的身分金鑰：在安全晶片產生（challenge 綁家庭、裝置、X25519 公鑰）→ 發布身分紀錄（只有公鑰與憑證鏈）。
    * 家人裝置之後換家庭金鑰、轉交個人帳金鑰時改用 v3 封裝。降級時刪除晶片內的金鑰與身分紀錄。
    */
+  // ── #59 家庭規則與信任的自架環境 ──
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const revokedRef = useRef<Set<string> | undefined>(undefined);
+  useEffect(() => {
+    const hid = profile?.householdId;
+    if (!hid) { setSelfHostMark(false); return; }
+    void readSelfHostMark(hid).then(setSelfHostMark);
+  }, [profile?.householdId]);
+  const ruleNow = (): HouseholdSecurityRule => householdRuleOf({ entities: mat.current.entities });
+  const selfHostNow = () => selfHostEligible(secretRef.current?.sync, selfHostMarkRef.current);
+  /** 換金鑰時排除的裝置（規則開啟、未驗證、沒有人標記仍然信任；信任的自架環境生效時不排除） */
+  const exclusionsNow = (s: SyncState, hid: string) => {
+    const rule = householdRuleOf(s);
+    if (!rule.requireAttestation) return [];
+    return attestationExclusions(householdDeviceTrust(s, hid, revokedRef.current), rule, trustedSelfHostActive(rule, secretRef.current?.sync, selfHostMarkRef.current));
+  };
+  // 規則開啟時（有網路）查 Google 撤銷清單，快取 24 小時
+  const ruleOn = status === 'ready' && householdRuleOf({ entities: mat.current.entities }).requireAttestation;
+  useEffect(() => {
+    if (!ruleOn) return;
+    void attestationRevocations().then((r) => { revokedRef.current = r; }).catch(() => undefined);
+  }, [ruleOn]);
+  // 網址改成公網：自動關閉信任的自架環境、基本等級回到標準（並重新加密本機資料）
+  useEffect(() => {
+    const p = profileRef.current;
+    const sync = secret?.sync;
+    if (status !== 'ready' || !p?.householdId || !sync) return;
+    const eligible = selfHostEligible(sync, selfHostMark);
+    if (!eligible && ruleNow().trustedSelfHost) {
+      const m = mutations.setHouseholdRule({ entities: mat.current.entities }, { trustedSelfHost: false }, p.memberId, { selfHost: false, reason: '同步網址不是私有網段，自動關閉「信任的自架環境」' });
+      if (typeof m !== 'string') commit(m);
+      setSecurityNotice('同步網址不是家裡的私有網段，已自動關閉「信任的自架環境」，並通知全家。');
+    }
+    if (!basicLevelAllowed(sync, selfHostMark)) {
+      void readLevel().then(async (lv) => {
+        if (lv !== 'basic') return;
+        await setSecurityLevel('standard', { sync: sync.kind, selfHost: false });
+        setSecurityNotice('同步網址不是家裡的私有網段，這台已自動回到「標準」並重新加密本機資料。');
+      }).catch(() => undefined);
+    }
+  }, [status, version, secret?.sync, selfHostMark, commit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const householdSecurity = useMemo<Session['householdSecurity']>(() => {
+    const s: SyncState = { entities: mat.current.entities };
+    const rule = householdRuleOf(s);
+    const selfHost = selfHostEligible(secret?.sync, selfHostMark);
+    return {
+      rule, selfHost, marked: selfHostMark, trustedActive: rule.trustedSelfHost && selfHost,
+      setMarked: async (on) => {
+        const hid = profileRef.current?.householdId;
+        if (!hid) return;
+        await writeSelfHostMark(hid, on);
+        setSelfHostMark(on);
+      },
+      setRule: (patch) => {
+        const p = profileRef.current;
+        const m = mutations.setHouseholdRule({ entities: mat.current.entities }, patch, p?.memberId ?? null, { selfHost: selfHostNow() });
+        if (typeof m === 'string') return m;
+        commit(m);
+        return null;
+      },
+      trust: async () => {
+        const hid = profileRef.current?.householdId;
+        if (!hid) return [];
+        if (rule.requireAttestation) revokedRef.current = await attestationRevocations().catch(() => revokedRef.current);
+        return householdDeviceTrust({ entities: mat.current.entities }, hid, revokedRef.current);
+      },
+      notice: securityNotice,
+      clearNotice: () => setSecurityNotice(null),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, secret?.sync, selfHostMark, securityNotice, commit]);
+
   /** #59 換身分金鑰時由舊金鑰替新金鑰在中繼背書（只接受簽章的家庭不用再等核准） */
   const endorseRelay = useCallback(async (old: IdentitySigner, pub: string) => {
     const p = profileRef.current;
@@ -942,13 +1044,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         return null;
       },
-      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign,
+      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign, householdSecurity,
       deviceRevoked: !!profile?.householdId && isRevoked(sync, profile.deviceId),
       canInvite: !!(hh && secret?.sync), newInviteCode,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign, householdSecurity]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

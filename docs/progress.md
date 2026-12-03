@@ -313,3 +313,13 @@
 - 測試：relay `sign.test.ts`（9：格式一致、自行登記、竄改 body／路徑、時間差、重放、只接受簽章、待核准與核准、WebSocket、移除與關閉）；app `relaySign59.test.ts`（6）
 - e2e：新增 `e2e/relay-sign.web.js`（自動登記、開啟只接受簽章、只有權杖被拒、待核准→核准→加入）；`relay.web.js` 通過（兩台網頁版自動登記並簽章同步）
 - 需實機：安全晶片簽章的同步速度（每個請求一次 ECDSA）、手機時間不準時的提示
+
+## 硬體證明家庭規則與信任的自架環境（#59 第 3 部分）
+
+- 堆疊在第 2 部分（relay 簽章）之上
+- `@home/shared` `sync/attestation.ts`：DER／X.509 解析、ECDSA（P-256／384／521）與 RSA PKCS#1 驗章、KeyDescription、`verifyAttestationChain`／`verifyIdentityAttestation`、Google 根公鑰釘選、`revokedSerials`；`sync/householdSecurity.ts`：規則正規化、`selfHostEligible`、`basicLevelAllowed`、`deviceTrust`、`attestationExclusions`、`effectiveProtections`、延長邀請碼；`countdownText` 一小時以上顯示小時
+- App：`data/householdRules.ts`（規則、變更者、標記為自架、撤銷清單快取）；mutations `setHouseholdRule`；session 換金鑰與個人帳轉交排除未驗證裝置、網址改公網時自動關閉信任的自架環境與「基本」回標準、延長邀請碼；`levelProblem` 基本限私有網段；安全性頁「家庭規則」「目前實際生效的保護」、邀請面板有效期限、信任時不再提示 http
+- 隱私權政策 1.2.3（小版號）：3.12 裝置身分金鑰與硬體證明、同步簽章公鑰、家庭規則、Google 撤銷清單
+- 測試：shared `attestation.test.ts`（6：TEE／StrongBox 通過、軟體／challenge／匯入／公鑰不符拒絕、竄改與過期與預設根、真的 Google 根自簽、身分兩條鏈、撤銷清單）、`householdSecurity.test.ts`（8）；app `householdRules59.test.ts`（5）
+- e2e：新增 `e2e/security59.web.js`（網頁版只能標準、規則與 ConfirmDialog、信任的自架環境、保護清單、24 小時邀請碼）；`security57`、`relay-sign`、`relay`、`household-key-rotate` 通過
+- 需實機：真實 StrongBox／TEE 憑證鏈、撤銷清單下載、NAS 主機名稱標記為自架

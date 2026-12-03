@@ -170,5 +170,7 @@ export function inviteFreshness(exp: string | undefined, now: number, ttl = INVI
 export function countdownText(msLeft: number): string {
   if (msLeft <= 0) return '已過期';
   const s = Math.ceil(msLeft / 1000);
+  // #59 延長的邀請碼（最長 24 小時）：一小時以上改成「23 小時 59 分」
+  if (s >= 3600) return `${Math.floor(s / 3600)} 小時 ${Math.floor((s % 3600) / 60)} 分`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
