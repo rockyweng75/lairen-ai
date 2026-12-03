@@ -11,3 +11,4 @@ export * from './keyShare';
 export * from './circle';
 export * from './circleChannel';
 export * from './identity';
+export * from './relaySign';

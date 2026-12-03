@@ -2,7 +2,7 @@ import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
   openJson, DriveError, gdriveClient, generatePairingToken, pairingProof, planPersonalKeyGrants, prepareDriveFolder, receivePersonalKey, RelayError, rotateRelayToken, sealJson, toBase64Url,
   parseHlc, planPersonalKeyRotation, possessionProof, receiveRotatedKeys, planHouseholdKeyRotation, receiveHouseholdKeys, relayRotations,
-  householdV3Ephemerals, personalP256Ephemerals, precomputeP256,
+  householdV3Ephemerals, personalP256Ephemerals, precomputeP256, registerRelayDevice, type IdentitySigner, type RelaySigner,
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
@@ -16,6 +16,7 @@ import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
 import { clearHouseholdLocal, prepareSecurity, readLevel, readModuleLock, readSecret, writeSecret, type IdentityHooks } from './secrets';
 import { createHardwareIdentity, loadIdentitySigner, readStoredIdentity, removeIdentity } from './identity';
+import { approveDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, setSignedOnly, type RelaySignState } from './relayAuth';
 import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
@@ -102,6 +103,8 @@ interface Session {
   setKeyShareOptOut: (optOut: boolean) => Promise<void>;
   /** #59「最高」等級：在安全晶片產生並發布身分金鑰、降級時刪除；沒有家庭時為 undefined */
   identityHooks: IdentityHooks | undefined;
+  /** #59 同步中繼的裝置簽章：狀態、「只接受簽章」、核准新裝置（只有自架中繼） */
+  relaySign: { state: () => Promise<RelaySignState>; setSignedOnly: (on: boolean) => Promise<void>; approve: (deviceId: string) => Promise<void> } | null;
 }
 
 /** 換家庭金鑰的結果：收到新金鑰的裝置（給使用者核對）、沒有公鑰的成員、是否還在等連線完成 */
@@ -137,6 +140,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   const syncing = useRef<Promise<void> | null>(null);
+  /** #59 目前同步用的裝置簽章（已在中繼登記才有） */
+  const relaySignRef = useRef<RelaySigner | null>(null);
   const again = useRef(false);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -308,7 +313,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const fresh = grants.filter((g) => g.recipient === p.deviceId && g.epoch >= sec.epoch && sec.rotations?.[g.epoch] !== g.rotation && !arbitrated.current.has(`${g.epoch}:${g.rotation}`));
     if (fresh.length && sec.sync?.kind === 'relay') {
       try {
-        winners = await relayRotations({ url: sec.sync.url, token: sec.sync.token, householdId: p.householdId });
+        winners = await relayRotations({ url: sec.sync.url, token: sec.sync.token, householdId: p.householdId, sign: relaySignRef.current });
         for (const g of fresh) arbitrated.current.add(`${g.epoch}:${g.rotation}`);
       } catch {
         return false; // 問不到中繼：下次再試，避免選錯
@@ -336,7 +341,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!sec || !pend) return false;
     if (sec.sync?.kind === 'relay' && pend.sync?.kind === 'relay') {
       try {
-        await rotateRelayToken({ url: sec.sync.url, token: sec.sync.token, householdId: hid }, pend.sync.token, fetch, { epoch: pend.epoch, rotation: pend.rotation });
+        await rotateRelayToken({ url: sec.sync.url, token: sec.sync.token, householdId: hid, sign: relaySignRef.current }, pend.sync.token, fetch, { epoch: pend.epoch, rotation: pend.rotation });
       } catch (e) {
         if (e instanceof RelayError && (e.status === 409 || e.status === 403)) {
           rotationConflict.current = true;
@@ -368,8 +373,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // 被移除的裝置：停止同步（本機資料保留）
           if (removedHere({ entities: mat.current.entities }, p.memberId, p.deviceId)) break;
           try {
+            const cur = secretRef.current ?? sec;
+            // #59 裝置簽章：已登記才簽；舊版中繼照舊只用權杖
+            relaySignRef.current = cur.sync?.kind === 'relay' ? await relaySignForSync({ url: cur.sync.url, token: cur.sync.token, householdId: hid }, p.deviceId) : null;
             await runSync({
-              hid, secret: secretRef.current ?? sec, device: p.deviceId, localOps: () => opStore.load(hid), receive: receiveOps,
+              hid, secret: cur, device: p.deviceId, sign: relaySignRef.current, localOps: () => opStore.load(hid), receive: receiveOps,
               photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
               materialized: () => mat.current, loadSnapshot,
             });
@@ -427,7 +435,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const unsub = subscribe(hid, cfg, () => scheduleSync(200), (live) => {
       setSyncStatus((x) => ({ ...x, live }));
       if (live) scheduleSync(200);
-    });
+    }, () => relaySignRef.current);
     const timer = setInterval(() => doSync().catch(() => {}), 30_000);
     const app = AppState.addEventListener('change', (st) => st === 'active' && doSync().catch(() => {}));
     const w = globalThis as unknown as { addEventListener?: (e: string, f: () => void) => void; removeEventListener?: (e: string, f: () => void) => void };
@@ -489,11 +497,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const epoch = inv.epoch ?? 1;
     const base: HouseholdSecret = { key: inv.key, epoch, keys: { ...(inv.keys ?? {}), [epoch]: inv.key }, sync: inv.sync };
     const sec: HouseholdSecret = restore ? restorePlan(restore).secret : base;
+    // #59 自架中繼：先登記這台的簽章公鑰；家庭只接受簽章時要等家人核准
+    let joinSign: RelaySigner | null = null;
+    if (sec.sync?.kind === 'relay') {
+      joinSign = await relaySignForSync({ url: sec.sync.url, token: sec.sync.token, householdId: inv.householdId }, p.deviceId);
+      if (joinSign && (await ensureRelayDevice({ url: sec.sync.url, token: sec.sync.token, householdId: inv.householdId }, joinSign)) === 'pending') {
+        throw new Error('家裡的伺服器只接受已核准的裝置。已送出這台的加入要求，請家人到「安全性 → 同步簽章」核准後，再按一次加入。');
+      }
+    }
     await persist.write(snapshotKey(inv.householdId), null);
     mat.current = emptyMaterialized();
     clock.current = new HlcClock(p.deviceId);
     const result = await runSync({
-      hid: inv.householdId, secret: sec, device: p.deviceId,
+      hid: inv.householdId, secret: sec, device: p.deviceId, sign: joinSign,
       localOps: () => opStore.load(inv.householdId),
       receive: async (ops) => {
         const known = new Set((await opStore.load(inv.householdId)).map((o) => o.id));
@@ -761,6 +777,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const m = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: hp.epoch, rotation: hp.rotation, grants: hp.grants, revoke: { deviceId, upToSeq, personalVersion: plan.version, personalGrants: plan.grants } });
     if (typeof m === 'string') throw new Error(m);
     const r = await runRotation(hp, m, (cur) => withRing(cur, newRing));
+    // #59 中繼上它的簽章公鑰一併刪掉（盡力而為）
+    const sy = secretRef.current?.sync;
+    if (sy?.kind === 'relay') void forgetRelayDevices({ url: sy.url, token: sy.token, householdId: hid }, p.deviceId, [deviceId]);
     return { missing: plan.missing, ...r };
   }, [commit, doSync, saveSecret, runRotation]);
 
@@ -817,6 +836,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const m = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: plan.epoch, rotation: plan.rotation, grants: plan.grants, removeMember: { memberId, upToSeq } });
     if (typeof m === 'string') throw new Error(m);
     const r = await runRotation(plan, m);
+    const sy = secretRef.current?.sync;
+    if (sy?.kind === 'relay') void forgetRelayDevices({ url: sy.url, token: sy.token, householdId: hid }, p.deviceId, Object.keys(target?.devices ?? {}));
     return { rotated: true, missingDevices: r.missingMembers, ...r };
   }, [commit, runRotation]);
 
@@ -838,24 +859,44 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * #59「最高」等級的身分金鑰：在安全晶片產生（challenge 綁家庭、裝置、X25519 公鑰）→ 發布身分紀錄（只有公鑰與憑證鏈）。
    * 家人裝置之後換家庭金鑰、轉交個人帳金鑰時改用 v3 封裝。降級時刪除晶片內的金鑰與身分紀錄。
    */
+  /** #59 換身分金鑰時由舊金鑰替新金鑰在中繼背書（只接受簽章的家庭不用再等核准） */
+  const endorseRelay = useCallback(async (old: IdentitySigner, pub: string) => {
+    const p = profileRef.current;
+    const sync = secretRef.current?.sync;
+    if (!p?.householdId || sync?.kind !== 'relay') return;
+    await registerRelayDevice({ url: sync.url, token: sync.token, householdId: p.householdId, sign: { deviceId: p.deviceId, signer: old } }, { deviceId: p.deviceId, pub });
+  }, []);
+
+  const relaySign = useMemo<Session['relaySign']>(() => {
+    const sync = secret?.sync;
+    const p = profile;
+    if (!p?.householdId || sync?.kind !== 'relay') return null;
+    const cfg = { url: sync.url, token: sync.token, householdId: p.householdId };
+    return {
+      state: () => relaySignState(cfg, p.deviceId),
+      setSignedOnly: (on) => setSignedOnly(cfg, p.deviceId, on),
+      approve: (target) => approveDevice(cfg, p.deviceId, target),
+    };
+  }, [secret?.sync, profile]);
+
   const identityHooks = useMemo<IdentityHooks | undefined>(() => {
     if (!profile?.householdId || !profile.keys) return undefined;
     return {
       async publish() {
         const p = profileRef.current;
         if (!p?.householdId || !p.keys) throw new Error('加入家庭後才能選');
-        const rec = await createHardwareIdentity({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, devicePub: p.keys.publicKey });
+        const rec = await createHardwareIdentity({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, devicePub: p.keys.publicKey }, new Date(), endorseRelay);
         const m = mutations.deviceIdentity(rec, { memberId: p.memberId, deviceId: p.deviceId });
         if (typeof m === 'string') throw new Error(m);
         commit(m);
       },
       async unpublish() {
         const p = profileRef.current;
-        await removeIdentity();
+        await removeIdentity(endorseRelay);
         if (p && getRow({ entities: mat.current.entities }, 'deviceIdentity', p.deviceId)) commit(mutations.removeDeviceIdentity(p.deviceId));
       },
     };
-  }, [profile?.householdId, profile?.keys, commit]);
+  }, [profile?.householdId, profile?.keys, commit, endorseRelay]);
 
   // 離開「最高」時中斷（等級已改、身分還在）：補刪
   useEffect(() => {
@@ -901,13 +942,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         return null;
       },
-      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks,
+      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign,
       deviceRevoked: !!profile?.householdId && isRevoked(sync, profile.deviceId),
       canInvite: !!(hh && secret?.sync), newInviteCode,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

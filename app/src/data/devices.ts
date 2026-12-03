@@ -34,3 +34,11 @@ export function myDevices(s: SyncState, memberId: string, myDeviceId: string | n
 
 /** 這台裝置是否已被本人的其他裝置移除 */
 export const isRevoked = (s: SyncState, deviceId: string | null) => !!deviceId && liveRows<DeviceRevoke & { id: string }>(s, 'deviceRevoke').some((r) => r.deviceId === deviceId);
+
+/** 裝置顯示名稱（#59 同步簽章核准）：成員稱呼・裝置名稱・代號；不認得的裝置只顯示代號 */
+export function deviceLabel(s: SyncState, deviceId: string): string {
+  const owner = liveRows<{ id: string; displayName?: string; devices?: Record<string, string> }>(s, 'member').find((m) => m.devices?.[deviceId]);
+  const proof = owner ? getRow<PersonalKeyProof>(s, 'personalKeyProof', `${owner.id}:${deviceId}`) : undefined;
+  const code = deviceId.slice(0, 4).toUpperCase();
+  return owner ? `${owner.displayName ?? '成員'}的${proof?.name ?? '裝置'}・${code}` : `未知的裝置・${code}`;
+}

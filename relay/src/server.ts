@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'crypto';
+import { createHash, createPublicKey, timingSafeEqual, verify as cryptoVerify } from 'crypto';
 import { promises as fs } from 'fs';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 import * as path from 'path';
@@ -10,6 +10,8 @@ import { WebSocket, WebSocketServer } from 'ws';
  * - 內容全部是 App 端用家庭金鑰加密過的密文；中繼只依裝置與流水號存放、列出
  * - 寫入後以 WebSocket 通知同家庭的其他裝置
  * - 親友圈（#95）：circles/<圈>/feed.json（圈金鑰加密的發布內容）、meta.json（唯讀權杖雜湊）
+ * - 裝置簽章（#59）：meta.json 記各裝置的簽章公鑰（只有公鑰）；請求帶 X-Lairen-Device/Ts/Nonce/Sig 時驗證，
+ *   家庭開啟「只接受簽章」後沒有簽章的請求一律 401（偷到權杖也用不了）
  */
 export interface RelayOptions {
   dataDir: string;
@@ -59,6 +61,40 @@ export function makeRateLimiter(limit: number, now: () => number = Date.now, win
 
 interface Envelope { device: string; fromSeq: number; toSeq: number; data: string }
 
+/** #59 簽章的時間差上限與 nonce 保存時間 */
+export const SIG_SKEW_MS = 5 * 60 * 1000;
+const SIG_HEADERS = ['x-lairen-device', 'x-lairen-ts', 'x-lairen-nonce', 'x-lairen-sig'] as const;
+const B64URL = /^[A-Za-z0-9_-]+$/;
+
+/** 簽章字串（與 @home/shared canonicalRelayRequest 相同） */
+export const canonical = (r: { method: string; path: string; bodyHash: string; ts: string; nonce: string; device: string }) =>
+  `lairen-relay-v1\n${r.method.toUpperCase()}\n${r.path}\n${r.bodyHash}\n${r.ts}\n${r.nonce}\n${r.device}`;
+
+/** P-256 未壓縮公鑰（base64url 65 bytes）；格式不對回傳 null */
+function p256Key(pub: string) {
+  try {
+    if (!B64URL.test(pub)) return null;
+    const b = Buffer.from(pub, 'base64url');
+    if (b.length !== 65 || b[0] !== 4) return null;
+    return createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b.subarray(1, 33).toString('base64url'), y: b.subarray(33).toString('base64url') }, format: 'jwk' });
+  } catch {
+    return null;
+  }
+}
+
+/** ECDSA P-256 SHA-256，簽章為 r‖s 64 bytes（接受 high-S） */
+export function verifyP256Sig(pub: string, msg: string, sig: string): boolean {
+  const key = p256Key(pub);
+  if (!key || !B64URL.test(sig)) return false;
+  const s = Buffer.from(sig, 'base64url');
+  if (s.length !== 64) return false;
+  try {
+    return cryptoVerify('sha256', Buffer.from(msg, 'utf8'), { key, dsaEncoding: 'ieee-p1363' }, s);
+  } catch {
+    return false;
+  }
+}
+
 const ID = /^[A-Za-z0-9-]{8,64}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -101,7 +137,14 @@ export function createRelay(opts: RelayOptions): Server {
     res.end(body === undefined ? '' : JSON.stringify(body));
   };
 
-  const readBody = (req: IncomingMessage) =>
+  const bodies = new WeakMap<IncomingMessage, Promise<Buffer>>();
+  /** 同一個請求只讀一次 body（簽章驗證與處理共用） */
+  const readBody = (req: IncomingMessage) => {
+    let b = bodies.get(req);
+    if (!b) bodies.set(req, (b = readBodyRaw(req)));
+    return b;
+  };
+  const readBodyRaw = (req: IncomingMessage) =>
     new Promise<Buffer>((resolve, reject) => {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -126,6 +169,42 @@ export function createRelay(opts: RelayOptions): Server {
     readOnly?: Array<{ hash: string; until: string; vector?: Record<string, number> }>;
     rotations?: Array<{ epoch: number; rotation: string; at: string }>;
     createdAt: string;
+    /** #59 已登記的裝置簽章公鑰（裝置 id → 公鑰） */
+    devices?: Record<string, { pub: string; at: string }>;
+    /** #59 只接受簽章時自行登記、等家人核准的裝置 */
+    pending?: Record<string, { pub: string; at: string }>;
+    /** #59 只接受裝置簽章的請求 */
+    signedOnly?: boolean;
+  }
+  const writeMeta = (hid: string, meta: Meta) => fs.writeFile(metaFile(hid), JSON.stringify(meta));
+
+  /** 用過的 nonce（家庭 → nonce → 到期時間）；只放記憶體，重啟後靠時間差擋重放 */
+  const nonces = new Map<string, Map<string, number>>();
+  const useNonce = (hid: string, nonce: string): boolean => {
+    const t = now();
+    let m = nonces.get(hid);
+    if (!m) nonces.set(hid, (m = new Map()));
+    if (m.size > 5000) for (const [k, exp] of m) if (exp < t) m.delete(k);
+    const exp = m.get(nonce);
+    if (exp != null && exp >= t) return false;
+    m.set(nonce, t + SIG_SKEW_MS * 2);
+    return true;
+  };
+
+  type SigFields = { device: string; ts: string; nonce: string; sig: string };
+  type SigResult = { kind: 'none' } | { kind: 'ok'; device: string } | { kind: 'unknown'; f: SigFields; msg: string } | { kind: 'fail'; error: string };
+  /** 讀簽章標頭（或 WebSocket 查詢字串）並驗證；未登記的裝置回 unknown（交給登記端點用 body 內的公鑰驗證） */
+  function checkSig(hid: string, meta: Meta, method: string, pathWithQuery: string, body: Buffer | null, given: Partial<SigFields>): SigResult {
+    if (!given.device && !given.sig && !given.ts && !given.nonce) return { kind: 'none' };
+    const f = given as SigFields;
+    if (!f.device || !f.ts || !f.nonce || !f.sig || !ID.test(f.device) || !/^\d{1,16}$/.test(f.ts) || !/^[A-Za-z0-9_-]{16,64}$/.test(f.nonce)) return { kind: 'fail', error: 'bad signature' };
+    if (Math.abs(now() - Number(f.ts)) > SIG_SKEW_MS) return { kind: 'fail', error: 'clock skew' };
+    const msg = canonical({ method, path: pathWithQuery, bodyHash: createHash('sha256').update(body ?? Buffer.alloc(0)).digest('hex'), ts: f.ts, nonce: f.nonce, device: f.device });
+    const reg = meta.devices?.[f.device];
+    if (!reg) return { kind: 'unknown', f, msg };
+    if (!verifyP256Sig(reg.pub, msg, f.sig)) return { kind: 'fail', error: 'bad signature' };
+    if (!useNonce(hid, f.nonce)) return { kind: 'fail', error: 'replayed' };
+    return { kind: 'ok', device: f.device };
   }
   const metaFile = (hid: string) => dir(hid, 'meta.json');
   async function readMeta(hid: string): Promise<Meta | null> {
@@ -204,7 +283,7 @@ export function createRelay(opts: RelayOptions): Server {
   const server = createServer(async (req, res) => {
     try {
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, HEAD, OPTIONS' });
+        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret, X-Lairen-Device, X-Lairen-Ts, X-Lairen-Nonce, X-Lairen-Sig', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, HEAD, OPTIONS' });
         return res.end();
       }
       const ip = clientIp(req);
@@ -272,7 +351,9 @@ export function createRelay(opts: RelayOptions): Server {
         }
         return json(res, 405, { error: 'method not allowed' });
       }
-      const m = url.pathname.match(/^\/h\/([^/]+)\/(register|rotate|rotation|vector|batches|photos|snapshot)(?:\/([^/]+))?$/);
+      // #59 核准待登記的裝置：POST /h/<家庭>/devices/<裝置>/approve（要由已登記的裝置簽章）
+      const ap = url.pathname.match(/^\/h\/([^/]+)\/devices\/([^/]+)\/approve$/);
+      const m = ap ? [ap[0], ap[1], 'approve', ap[2]] : url.pathname.match(/^\/h\/([^/]+)\/(register|rotate|rotation|vector|batches|photos|snapshot|devices|policy)(?:\/([^/]+))?$/);
       if (!m) return json(res, 404, { error: 'not found' });
       const [, hid, action, arg] = m;
       if (!ID.test(hid)) return json(res, 400, { error: 'bad household id' });
@@ -302,10 +383,95 @@ export function createRelay(opts: RelayOptions): Server {
         return json(res, 401, { error: 'unauthorized' });
       }
       const writes = req.method !== 'GET' && req.method !== 'HEAD';
+      // #59 裝置簽章：有帶就驗證（錯了直接拒絕，不退回只用權杖）；家庭只接受簽章時一定要有
+      const meta0 = (await readMeta(hid))!;
+      const rawBody = writes ? await readBody(req) : null;
+      const sigIn = Object.fromEntries(SIG_HEADERS.map((h) => [h.slice(9), typeof req.headers[h] === 'string' ? (req.headers[h] as string) : undefined])) as Partial<SigFields>;
+      const sig = checkSig(hid, meta0, req.method ?? 'GET', req.url ?? url.pathname, rawBody, sigIn);
+      if (sig.kind === 'fail') {
+        authLimit.hit(ip);
+        return json(res, 401, { error: sig.error });
+      }
+      const selfRegister = action === 'devices' && !arg && req.method === 'POST' && sig.kind === 'unknown';
+      if (sig.kind === 'unknown' && !selfRegister) {
+        authLimit.hit(ip);
+        return json(res, 401, { error: meta0.pending?.[sig.f.device] ? 'device pending' : 'unknown device' });
+      }
+      if (meta0.signedOnly && sig.kind !== 'ok' && !selfRegister) return json(res, 401, { error: 'signature required' });
       // 舊權杖不能寫入（換權杖另外處理：只接受重送同一次輪換）
       if (writes && who.kind !== 'full' && action !== 'rotate') return json(res, 403, { error: 'read-only token' });
       // 舊權杖只能讀批次、版本向量與輪換紀錄；快照與照片可能是新金鑰加密的，一律拒絕
       if (who.kind === 'read' && !['vector', 'batches', 'rotation', 'rotate'].includes(action)) return json(res, 403, { error: 'read-only token' });
+
+      if (action === 'approve' && req.method === 'POST') {
+        if (sig.kind !== 'ok') return json(res, 401, { error: 'signature required' });
+        const r = await withLock(hid, async () => {
+          const meta = (await readMeta(hid))!;
+          const p = meta.pending?.[arg!];
+          if (!p) return false;
+          const pending = { ...(meta.pending ?? {}) };
+          delete pending[arg!];
+          await writeMeta(hid, { ...meta, devices: { ...(meta.devices ?? {}), [arg!]: { pub: p.pub, at: new Date(now()).toISOString() } }, pending });
+          return true;
+        });
+        return r ? json(res, 200, { ok: true }) : json(res, 404, { error: 'not pending' });
+      }
+
+      // ── #59 裝置公鑰登記與「只接受簽章」 ──
+      if (action === 'devices' || action === 'policy') {
+        const signed = sig.kind === 'ok';
+        const r = await withLock(hid, async (): Promise<[number, unknown]> => {
+          const meta = (await readMeta(hid))!;
+          const devices = { ...(meta.devices ?? {}) };
+          const pending = { ...(meta.pending ?? {}) };
+          const at = new Date(now()).toISOString();
+          if (action === 'policy' && req.method === 'PUT') {
+            // 要由已登記的裝置簽章才能改：只有權杖的人關不掉，也開不了（開了會把自己鎖在外面）
+            if (!signed) return [401, { error: 'signature required' }];
+            const body = JSON.parse(rawBody!.toString('utf8') || '{}') as { signedOnly?: unknown };
+            if (typeof body.signedOnly !== 'boolean') return [400, { error: 'signedOnly required' }];
+            await writeMeta(hid, { ...meta, signedOnly: body.signedOnly });
+            return [200, { ok: true, signedOnly: body.signedOnly }];
+          }
+          if (action === 'devices' && !arg && req.method === 'GET') {
+            const list = (o: Record<string, { pub: string; at: string }>) => Object.entries(o).map(([deviceId, v]) => ({ deviceId, pub: v.pub, at: v.at }));
+            return [200, { signedOnly: !!meta.signedOnly, devices: list(devices), pending: list(pending) }];
+          }
+          if (action === 'devices' && !arg && req.method === 'POST') {
+            const body = JSON.parse(rawBody!.toString('utf8') || '{}') as { deviceId?: string; pub?: string };
+            if (typeof body.deviceId !== 'string' || !ID.test(body.deviceId) || typeof body.pub !== 'string' || !p256Key(body.pub)) return [400, { error: 'bad device' }];
+            if (signed) {
+              // 已登記的裝置代為登記（核准）：直接生效
+              devices[body.deviceId] = { pub: body.pub, at };
+              delete pending[body.deviceId];
+              await writeMeta(hid, { ...meta, devices, pending });
+              return [200, { ok: true, status: 'registered' }];
+            }
+            // 自行登記：請求要由這把公鑰自己簽，而且是同一台裝置
+            if (sig.kind !== 'unknown' || sig.f.device !== body.deviceId || !verifyP256Sig(body.pub, sig.msg, sig.f.sig)) return [401, { error: 'bad signature' }];
+            if (!useNonce(hid, sig.f.nonce)) return [401, { error: 'replayed' }];
+            if (meta.signedOnly) {
+              if (devices[body.deviceId]?.pub === body.pub) return [200, { ok: true, status: 'registered' }];
+              pending[body.deviceId] = { pub: body.pub, at };
+              await writeMeta(hid, { ...meta, pending });
+              return [202, { ok: true, status: 'pending' }];
+            }
+            devices[body.deviceId] = { pub: body.pub, at };
+            delete pending[body.deviceId];
+            await writeMeta(hid, { ...meta, devices, pending });
+            return [200, { ok: true, status: 'registered' }];
+          }
+          const am = arg ? /^([A-Za-z0-9-]{8,64})$/.exec(arg) : null;
+          if (action === 'devices' && am && req.method === 'DELETE') {
+            delete devices[am[1]];
+            delete pending[am[1]];
+            await writeMeta(hid, { ...meta, devices, pending });
+            return [200, { ok: true }];
+          }
+          return [405, { error: 'method not allowed' }];
+        });
+        return json(res, r[0], r[1]);
+      }
 
       if (action === 'rotation' && req.method === 'GET') {
         const meta = (await readMeta(hid))!;
@@ -437,7 +603,12 @@ export function createRelay(opts: RelayOptions): Server {
       return socket.destroy();
     }
     const m = url.pathname.match(/^\/h\/([^/]+)\/ws$/);
-    if (!m || !(await authorized(m[1], url.searchParams.get('token')))) {
+    const meta = m && ID.test(m[1]) ? await readMeta(m[1]) : null;
+    // #59 簽章放在查詢字串（簽的路徑是 /h/<家庭>/ws，不含查詢字串）
+    const q = (k: string) => url.searchParams.get(k) ?? undefined;
+    const sig = m && meta ? checkSig(m[1], meta, 'GET', url.pathname, null, { device: q('device'), ts: q('ts'), nonce: q('nonce'), sig: q('sig') }) : { kind: 'fail' as const, error: 'unauthorized' };
+    const sigOk = sig.kind === 'ok' || (sig.kind === 'none' && !meta?.signedOnly);
+    if (!m || !sigOk || !(await authorized(m[1], url.searchParams.get('token')))) {
       authLimit.hit(ip);
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();

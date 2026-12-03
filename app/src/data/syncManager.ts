@@ -1,4 +1,4 @@
-import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, syncDiagMessage, type Materialized, type Op, type SyncConfig, type SyncResult, type Transport, type PairingToken, type PersonalKeyRing } from '@home/shared';
+import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, syncDiagMessage, type Materialized, type Op, type RelaySigner, type SyncConfig, type SyncResult, type Transport, type PairingToken, type PersonalKeyRing } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { getDriveToken } from './gdriveAuth';
 import { persist } from './persist';
@@ -67,8 +67,8 @@ export const snapshotKey = (hid: string) => `snapshot.${hid}`;
 export const secretKey = (hid: string) => `household.${hid}`;
 export const random = (n: number) => Crypto.getRandomBytes(n);
 
-export function transportFor(hid: string, cfg: SyncConfig): Transport | null {
-  if (cfg.kind === 'relay') return relayTransport({ url: cfg.url, token: cfg.token, householdId: hid });
+export function transportFor(hid: string, cfg: SyncConfig, sign?: RelaySigner | null): Transport | null {
+  if (cfg.kind === 'relay') return relayTransport({ url: cfg.url, token: cfg.token, householdId: hid, sign });
   if (cfg.kind === 'gdrive') return gdriveTransport({ folderId: cfg.folderId, householdId: hid, getToken: getDriveToken });
   return null; // 同網路直連：後續階段
 }
@@ -88,6 +88,8 @@ export async function runSync(opts: {
   hid: string;
   secret: HouseholdSecret;
   device: string;
+  /** #59 自架中繼的裝置簽章（已登記才有） */
+  sign?: RelaySigner | null;
   localOps: () => Promise<Op[]>;
   receive: (ops: Op[]) => Promise<number>;
   photoHashes: () => string[];
@@ -97,7 +99,7 @@ export async function runSync(opts: {
   loadSnapshot: (snap: SnapshotStore) => Promise<void>;
 }): Promise<SyncResult> {
   const cfg = opts.secret.sync;
-  const transport = cfg ? transportFor(opts.hid, cfg) : null;
+  const transport = cfg ? transportFor(opts.hid, cfg, opts.sign) : null;
   if (!transport || !cfg) return { pulled: 0, pushed: 0, photosUp: 0, photosDown: 0 };
   // #86 診斷日誌：只記管道、筆數、耗時、HTTP 狀態與主機（不記網址路徑、權杖、內容）
   const t0 = Date.now();
@@ -142,14 +144,18 @@ function syncCore(opts: Parameters<typeof runSync>[0], transport: Transport): Pr
 }
 
 /** 即時通知：中繼寫入後推送 changed；斷線自動重連 */
-export function subscribe(hid: string, cfg: SyncConfig, onChanged: () => void, onLive: (live: boolean) => void): () => void {
+export function subscribe(hid: string, cfg: SyncConfig, onChanged: () => void, onLive: (live: boolean) => void, sign?: () => RelaySigner | null): () => void {
   if (cfg.kind !== 'relay' || typeof WebSocket === 'undefined') return () => {};
   let ws: WebSocket | null = null;
   let closed = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
-  const connect = () => {
+  const connect = async () => {
     if (closed) return;
-    ws = new WebSocket(relayWsUrl({ url: cfg.url, token: cfg.token, householdId: hid }));
+    // #59 每次連線重新簽（nonce 只能用一次）
+    const u = await relayWsUrl({ url: cfg.url, token: cfg.token, householdId: hid, sign: sign?.() ?? null }).catch(() => null);
+    if (closed) return;
+    if (!u) { retry = setTimeout(() => void connect(), 5000); return; }
+    ws = new WebSocket(u);
     ws.onmessage = (e) => {
       try {
         const m = JSON.parse(String(e.data)) as { type: string };
@@ -161,11 +167,11 @@ export function subscribe(hid: string, cfg: SyncConfig, onChanged: () => void, o
     };
     ws.onclose = () => {
       onLive(false);
-      if (!closed) retry = setTimeout(connect, 5000);
+      if (!closed) retry = setTimeout(() => void connect(), 5000);
     };
     ws.onerror = () => ws?.close();
   };
-  connect();
+  void connect();
   return () => {
     closed = true;
     if (retry) clearTimeout(retry);

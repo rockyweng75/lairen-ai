@@ -92,12 +92,15 @@ export async function hardwareIdentityLost(): Promise<boolean> {
  * 在安全晶片內產生身分金鑰並簽好身分紀錄（含 Key Attestation 憑證鏈，challenge 綁家庭、裝置與 X25519 公鑰）。
  * 寫入加密區並讀回確認後才回傳；失敗時刪掉剛產生的金鑰。
  */
-export async function createHardwareIdentity(ctx: { householdId: string; member: string; deviceId: string; devicePub: string }, now = new Date()): Promise<DeviceIdentity> {
+export async function createHardwareIdentity(ctx: { householdId: string; member: string; deviceId: string; devicePub: string }, now = new Date(), endorse?: (old: IdentitySigner, newSignPub: string) => Promise<void>): Promise<DeviceIdentity> {
   const b = backend;
   const sup = identitySupport();
   if (!b || !sup.supported) throw new Error(sup.reason ?? '這支手機不能使用「最高」');
+  const old = await loadIdentitySigner();
   const keys = await b.generate(IDENTITY_ALIAS, attestationChallenge(ctx.householdId, ctx.deviceId, ctx.devicePub));
   try {
+    // 舊金鑰（軟體）先替新金鑰在中繼背書（只接受簽章的家庭不用再等家人核准）；失敗不影響
+    if (old && endorse) await endorse(old, keys.sign).catch(() => undefined);
     const stored: StoredIdentity = { v: 1, kind: 'hardware', alias: IDENTITY_ALIAS, sign: keys.sign, agree: keys.agree, strongBox: keys.strongBox };
     await secure.write(DEVICE_IDENTITY, stored);
     const back = await secure.read<StoredIdentity>(DEVICE_IDENTITY);
@@ -117,22 +120,29 @@ export async function createHardwareIdentity(ctx: { householdId: string; member:
   }
 }
 
-/** 軟體身分金鑰（之後的同步請求簽章；不是「最高」）：沒有才建立 */
+/** 軟體身分金鑰（同步請求簽章；不是「最高」）：沒有才建立。硬體金鑰不見時不覆蓋（讓設定頁提示重新產生） */
 export async function ensureSoftwareIdentity(): Promise<IdentitySigner> {
   const cur = await loadIdentitySigner();
   if (cur) return cur;
+  if ((await readStoredIdentity())?.kind === 'hardware') throw new Error('安全晶片的身分金鑰不見了');
   const stored: StoredIdentity = { v: 1, kind: 'software', ...generateSoftwareIdentity() };
   await secure.write(DEVICE_IDENTITY, stored);
   cached = null;
   return (await loadIdentitySigner())!;
 }
 
-/** 刪除身分金鑰（降級離開「最高」）：安全晶片與加密區都刪 */
-export async function removeIdentity(): Promise<void> {
+/**
+ * 刪除身分金鑰（降級離開「最高」）：安全晶片與加密區都刪。
+ * endorse：刪之前先產生軟體金鑰並由晶片金鑰在中繼背書（同步簽章不中斷）；之後存成軟體身分
+ */
+export async function removeIdentity(endorse?: (old: IdentitySigner, newSignPub: string) => Promise<void>): Promise<void> {
+  const old = endorse ? await loadIdentitySigner() : null;
+  const next = endorse ? generateSoftwareIdentity() : null;
+  if (old && next) await endorse!(old, next.sign).catch(() => undefined);
   const s = await readStoredIdentity();
   if (s?.kind === 'hardware') {
     try { backend?.remove(s.alias); } catch { /* 已不在 */ }
   }
-  await secure.write(DEVICE_IDENTITY, null);
+  await secure.write(DEVICE_IDENTITY, next ? ({ v: 1, kind: 'software', ...next } satisfies StoredIdentity) : null);
   cached = null;
 }
