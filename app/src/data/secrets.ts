@@ -90,13 +90,14 @@ export const LEVEL_RANK: Record<SecurityLevel, number> = { basic: 0, standard: 1
 export const isDowngrade = (from: SecurityLevel, to: SecurityLevel) => LEVEL_RANK[to] < LEVEL_RANK[from];
 
 /** 這台裝置能不能選這個等級；不能時回傳原因 */
-export function levelProblem(level: SecurityLevel, ctx: { platform: 'web' | 'native'; sync: SyncConfig['kind'] | null; biometric?: boolean; identity?: IdentitySupport; household?: boolean }): string | null {
+export function levelProblem(level: SecurityLevel, ctx: { platform: 'web' | 'native'; sync: SyncConfig['kind'] | null; biometric?: boolean; identity?: IdentitySupport; household?: boolean; selfHost?: boolean }): string | null {
   if (!LEVEL_INFO[level].available) return '之後開放';
   if (ctx.platform === 'web' && level !== 'standard') return '網頁版只能使用「標準」';
   if (level === 'highest' && ctx.identity && !ctx.identity.supported) return ctx.identity.reason ?? '這支手機不能使用「最高」';
   if (level === 'highest' && ctx.household === false) return '加入家庭後才能選';
   if (isAuthLevel(level) && ctx.biometric === false) return '這支手機還沒設定指紋或臉部辨識';
   if (level === 'basic' && ctx.sync === 'gdrive') return '使用 Google 雲端硬碟同步時不能選「基本」';
+  if (level === 'basic' && ctx.sync === 'relay' && ctx.selfHost === false) return '同步網址是家裡的私有網段（或標記為自架）才能選「基本」';
   return null;
 }
 
@@ -156,9 +157,9 @@ export interface IdentityHooks {
  * 往加強／最高：先確保資料都已加密再綁生物辨識；離開：先把金鑰搬回標準再改資料模式。
  * 往下切的 App 鎖驗證由畫面先做（isDowngrade）。
  */
-export async function setSecurityLevel(level: SecurityLevel, ctx: { sync: SyncConfig['kind'] | null; identity?: IdentityHooks }, onProgress?: (text: string) => void) {
+export async function setSecurityLevel(level: SecurityLevel, ctx: { sync: SyncConfig['kind'] | null; identity?: IdentityHooks; selfHost?: boolean }, onProgress?: (text: string) => void) {
   const problem = levelProblem(level, {
-    platform, sync: ctx.sync,
+    platform, sync: ctx.sync, selfHost: ctx.selfHost,
     biometric: isAuthLevel(level) ? await canUseAuthLevel() : undefined,
     identity: level === 'highest' ? identitySupport() : undefined,
     household: level === 'highest' ? !!ctx.identity : undefined,

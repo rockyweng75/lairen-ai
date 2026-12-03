@@ -10,7 +10,7 @@ import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, vali
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
 import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
 import type { DeviceClaim, DeviceIdentity, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
-import { isShareableService, keyShareGrantId } from '@home/shared';
+import { isShareableService, keyShareGrantId, HOUSEHOLD_RULE_ID, normalizeHouseholdRule, type HouseholdSecurityRule } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
 import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
@@ -37,6 +37,7 @@ export interface Mutation {
 const uuid = () => Crypto.randomUUID();
 const create = (entity: string, entityId: string, fields: Record<string, unknown>): OpDraft => ({ entity, entityId, kind: 'create', fields });
 const patch = (entity: string, entityId: string, fields: Record<string, unknown>): OpDraft => ({ entity, entityId, kind: 'patch', fields });
+const patch_ = patch;
 const del = (entity: string, entityId: string): OpDraft => ({ entity, entityId, kind: 'delete' });
 const restore = (entity: string, entityId: string): OpDraft => ({ entity, entityId, kind: 'restore' });
 
@@ -1390,6 +1391,23 @@ export const mutations = {
     if (r.member !== me.memberId || r.deviceId !== me.deviceId) return '只能登記這台裝置的身分金鑰';
     const fields: Record<string, unknown> = { member: r.member, deviceId: r.deviceId, devicePub: r.devicePub, sign: r.sign, agree: r.agree, hw: r.hw, at: r.at, sig: r.sig, strongBox: r.strongBox ?? null, attest: r.attest ?? null };
     return { label: r.hw ? '登記安全晶片身分金鑰' : '登記裝置身分金鑰', ops: [create('deviceIdentity', r.deviceId, fields)] };
+  },
+  /**
+   * 全家共用的安全規則（#59）：新裝置需要硬體證明、信任的自架環境、仍然信任的未驗證裝置。任一成員可設，寫進變更紀錄同步給全家。
+   * 信任的自架環境只有這台的同步目的地是自架（私有網段或標記為自架）時才能開啟；關閉隨時可以。
+   */
+  setHouseholdRule(s: SyncState, patch: Partial<HouseholdSecurityRule>, me: string | null, ctx: { selfHost: boolean; reason?: string }): Mutation | string {
+    if (!me) return '加入家庭後才能設定';
+    if (patch.trustedSelfHost === true && !ctx.selfHost) return '同步網址是家裡的私有網段（或標記為自架）才能開啟';
+    const cur = normalizeHouseholdRule(getRow(s, 'householdRule', HOUSEHOLD_RULE_ID));
+    const next = normalizeHouseholdRule({ ...cur, ...patch });
+    const label = ctx.reason
+      ?? (patch.requireAttestation !== undefined ? (next.requireAttestation ? '開啟「新裝置需要硬體證明」' : '關閉「新裝置需要硬體證明」')
+        : patch.trustedSelfHost !== undefined ? (next.trustedSelfHost ? '開啟「信任的自架環境」' : '關閉「信任的自架環境」')
+          : '更新仍然信任的裝置');
+    const fields = { ...next, changedBy: me };
+    const exists = !!getRow(s, 'householdRule', HOUSEHOLD_RULE_ID);
+    return { label, ops: [exists ? patch_('householdRule', HOUSEHOLD_RULE_ID, fields) : create('householdRule', HOUSEHOLD_RULE_ID, fields)] };
   },
   /** 刪除這台的身分（離開「最高」）：之後家人改回 v2 封裝 */
   removeDeviceIdentity(deviceId: string): Mutation {

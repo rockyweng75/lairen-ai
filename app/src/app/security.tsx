@@ -16,6 +16,8 @@ import { BACKUP_QR_MAX } from '../data/householdBackup';
 import { useTheme } from '../theme';
 import type { RelaySignState } from '../data/relayAuth';
 import { deviceLabel, unknownRelayDevices } from '../data/devices';
+import { householdRuleChange } from '../data/householdRules';
+import { effectiveProtections, selfHostEligible, type DeviceTrust } from '@home/shared';
 
 const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 
@@ -26,7 +28,23 @@ const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 export default function SecuritySettings() {
   const t = useTheme();
   const toast = useToast();
-  const { secret, exportBackup, household, identityHooks, relaySign, sync: data, deviceId: myDeviceId } = useSession();
+  const { secret, exportBackup, household, identityHooks, relaySign, householdSecurity: hs, sync: data, deviceId: myDeviceId } = useSession();
+  // #59 家庭規則：全家裝置的硬體證明狀態
+  const [trust, setTrust] = useState<DeviceTrust[] | null>(null);
+  const [ruleConfirm, setRuleConfirm] = useState<'attest-on' | 'selfhost-on' | null>(null);
+  const loadTrust = useCallback(() => { if (household) void hs.trust().then(setTrust, () => setTrust([])); }, [household, hs]);
+  useEffect(() => { loadTrust(); }, [loadTrust]);
+  const unverified = (trust ?? []).filter((d) => d.status === 'unverified');
+  const changeRule = async (patch: Parameters<typeof hs.setRule>[0], msg: string, lower = false) => {
+    setRuleConfirm(null);
+    // 降低保護（關閉硬體證明、開啟信任的自架環境、仍然信任）先驗證 App 鎖
+    if (lower && lockOk?.ok && !(await authenticate('驗證以變更家庭安全規則')).ok) return;
+    const err = hs.setRule(patch);
+    if (err) return setError(err);
+    toast.show({ message: msg });
+    loadTrust();
+  };
+  const ruleChange = householdRuleChange(data);
   // #59 同步簽章（只有自架中繼）
   const [relayState, setRelayState] = useState<RelaySignState | null>(null);
   const [relayNote, setRelayNote] = useState<string | null>(null);
@@ -213,7 +231,7 @@ export default function SecuritySettings() {
     }
     setProgress('準備中');
     try {
-      const r = await setSecurityLevel(level, { sync, identity: identityHooks }, setProgress);
+      const r = await setSecurityLevel(level, { sync, identity: identityHooks, selfHost: hs.selfHost }, setProgress);
       toast.show({ message: `已改成「${LEVEL_INFO[level].label}」` });
       if (r.failed) setError(`有 ${r.failed} 筆資料解不開（可能是舊手機的資料），已保留原樣，同步時會從家人那邊再取得。`);
     } catch (e) {
@@ -248,6 +266,7 @@ export default function SecuritySettings() {
     }
   };
 
+  const protections = state ? effectiveProtections({ platform: state.platform, level: state.level, rule: hs.rule, sync: secret?.sync ?? null, marked: hs.marked, signedOnly: relayState?.me === 'registered' ? relayState.signedOnly : null }) : [];
   const web = state?.platform === 'web';
   const dataLine = !state ? '讀取中' : state.dataMode === 'encrypted' ? (state.done ? '已加密（AES-256-GCM）' : '加密中，下次開啟會繼續') : state.done ? '未加密（基本等級）' : '解除加密中，下次開啟會繼續';
 
@@ -257,13 +276,14 @@ export default function SecuritySettings() {
       {web ? <Notice tone="info" text="網頁版較不安全，建議只在自己的電腦使用。加密金鑰鎖在這個瀏覽器裡，但同一個網站上的惡意程式或擴充功能仍可能讀到資料。" testID="security-web-notice" /> : null}
       {state?.weak ? <Notice text={`加密較弱：${state.weak}`} testID="security-weak" /> : null}
       {error ? <Notice text={error} testID="security-error" /> : null}
+      {hs.notice ? <Notice text={hs.notice} testID="security-auto-notice" /> : null}
       {state?.identityLost ? <Notice text="這台手機安全晶片內的身分金鑰不見了（可能重設過手機或清除過資料），之後家人寄來的金鑰會解不開。請再選一次「最高」重新產生，或改回其他等級。" testID="security-identity-lost" /> : null}
 
       <Section title="安全等級" testID="security-levels">
         <Text style={[t.type.caption, { color: t.c.muted }]}>每台裝置各自設定。金鑰、權杖與自備金鑰在每個等級都加密保存。</Text>
         {LEVELS.map((lv) => {
           const info = LEVEL_INFO[lv];
-          const problem = state ? levelProblem(lv, { platform: state.platform, sync, biometric: state.biometric, identity: state.identity, household: !!identityHooks }) : '讀取中';
+          const problem = state ? levelProblem(lv, { platform: state.platform, sync, biometric: state.biometric, identity: state.identity, household: !!identityHooks, selfHost: hs.selfHost }) : '讀取中';
           const selected = state?.level === lv;
           const disabled = !!problem || !!progress;
           return (
@@ -288,6 +308,75 @@ export default function SecuritySettings() {
           );
         })}
         <Text style={[t.type.caption, { color: t.c.muted }]} testID="security-data-state">本機資料：{progress ? `轉換中（${progress}）` : dataLine}</Text>
+      </Section>
+
+      {household ? (
+        <Section title="家庭規則" testID="security-household-rules">
+          <Text style={[t.type.caption, { color: t.c.muted }]}>全家共用，任何成員都可以設定，變更會同步給全家。{ruleChange ? `最近一次：${ruleChange.by ?? '家人'}・${ruleChange.at.slice(0, 10)}` : ''}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[t.type.body, { color: t.c.ink }]}>新裝置加入需要硬體證明</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>用 Android 的硬體證明確認身分金鑰在安全晶片內（手機上離線驗證）。沒通過的裝置換金鑰時拿不到新金鑰。</Text>
+            </View>
+            <Switch
+              value={hs.rule.requireAttestation}
+              onValueChange={(v) => (v ? setRuleConfirm('attest-on') : void changeRule({ requireAttestation: false }, '已關閉「新裝置需要硬體證明」', true))}
+              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
+              accessibilityLabel="新裝置加入需要硬體證明"
+              testID="rule-attestation"
+            />
+          </View>
+          {hs.rule.requireAttestation && hs.trustedActive ? <Text style={[t.type.caption, { color: t.c.muted }]}>信任的自架環境已開啟：目前不要求硬體證明。</Text> : null}
+          {(trust ?? []).map((d) => (
+            <View key={d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }} testID={`trust-${d.status}`}>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.type.control, { color: t.c.ink }]}>{deviceLabel(data, d.deviceId)}</Text>
+                <Text style={[t.type.caption, { color: d.status === 'verified' ? t.c.muted : t.c.danger }]}>
+                  {d.status === 'verified' ? `已驗證・${d.level === 'strongbox' ? '獨立安全晶片' : '手機安全區'}` : `未驗證裝置・${d.reason ?? ''}`}
+                </Text>
+              </View>
+              {d.status === 'unverified' && hs.rule.requireAttestation ? (
+                <Chip
+                  label="仍然信任"
+                  selected={d.allowed}
+                  onPress={() => void changeRule({ allowUnverified: d.allowed ? hs.rule.allowUnverified.filter((x) => x !== d.deviceId) : [...hs.rule.allowUnverified, d.deviceId] }, d.allowed ? '已取消信任這台裝置' : '已標記仍然信任這台裝置', !d.allowed)}
+                  testID={`trust-allow-${d.deviceId}`}
+                />
+              ) : null}
+            </View>
+          ))}
+          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[t.type.body, { color: t.c.ink }]}>信任的自架環境</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]} testID="rule-selfhost-hint">
+                {hs.selfHost ? '同步目的地是家裡的伺服器：可放寬傳輸與驗證，資料加密不變。' : '同步網址是家裡的私有網段（或下面標記為自架）才能開啟。'}
+              </Text>
+            </View>
+            <Switch
+              value={hs.rule.trustedSelfHost}
+              disabled={!hs.selfHost && !hs.rule.trustedSelfHost}
+              onValueChange={(v) => (v ? setRuleConfirm('selfhost-on') : void changeRule({ trustedSelfHost: false }, '已關閉「信任的自架環境」'))}
+              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
+              accessibilityLabel="信任的自架環境"
+              testID="rule-selfhost"
+            />
+          </View>
+          {secret?.sync?.kind === 'relay' && !selfHostEligible(secret.sync) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+              <Text style={[t.type.control, { color: t.c.ink2, flex: 1 }]}>這台把同步網址標記為自架（例如 nas.local）</Text>
+              <Switch value={hs.marked} onValueChange={(v) => void hs.setMarked(v)} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="標記為自架" testID="rule-selfhost-mark" />
+            </View>
+          ) : null}
+        </Section>
+      ) : null}
+
+      <Section title="目前實際生效的保護" testID="security-effective">
+        {protections.map((p) => (
+          <View key={p.key} style={{ gap: t.space[1] }} testID={`protect-${p.key}`}>
+            <Text style={[t.type.control, { color: t.c.ink }]}>{p.on ? '開啟' : '未開啟'}・{p.label}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>{p.detail}</Text>
+          </View>
+        ))}
       </Section>
 
       {relaySign ? (
@@ -445,6 +534,24 @@ export default function SecuritySettings() {
         confirmLabel="切換"
         onConfirm={() => confirm && void apply(confirm)}
         onCancel={() => setConfirm(null)}
+      />
+
+      <ConfirmDialog
+        visible={ruleConfirm === 'attest-on'}
+        title="新裝置加入需要硬體證明？"
+        message={`全家共用。之後換家庭金鑰、轉交個人帳金鑰時，沒通過硬體證明的裝置拿不到新金鑰（可以逐台標記「仍然信任」）。\n\n目前未驗證的裝置：${unverified.length ? unverified.map((d) => deviceLabel(data, d.deviceId)).join('、') : '沒有'}\n\n代價：沒有安全晶片或沒選「最高」的裝置，下次換金鑰後無法同步，要改成「最高」或請家人標記仍然信任。\n不可復原的情況：被排除的裝置錯過的那一版金鑰，只能請家人重新邀請。`}
+        confirmLabel="開啟"
+        onConfirm={() => void changeRule({ requireAttestation: true }, '已開啟「新裝置需要硬體證明」')}
+        onCancel={() => setRuleConfirm(null)}
+      />
+
+      <ConfirmDialog
+        visible={ruleConfirm === 'selfhost-on'}
+        title="信任的自架環境？"
+        message={'全家共用，只影響傳輸與驗證，不影響資料加密。\n\n會放寬：私有網段的 http:// 不再每次提示（仍禁止公網 http）、不要求同步請求裝置簽章與新裝置硬體證明、邀請碼可延長到 24 小時。\n\n維持不變：手機本機加密、同步資料端對端加密、自備金鑰主機白名單、記錄遮罩。\n\n代價：家裡網路上的其他裝置、拿到邀請碼的人比較容易連進家裡的伺服器。同步網址改成公網時會自動關閉並通知全家。'}
+        confirmLabel="開啟"
+        onConfirm={() => void changeRule({ trustedSelfHost: true }, '已開啟「信任的自架環境」', true)}
+        onCancel={() => setRuleConfirm(null)}
       />
 
       <ConfirmDialog

@@ -24,6 +24,8 @@ export interface InvitePayload {
   exp?: string;
   /** #57：一次性識別（加入時寫在新成員資料；同一個 nonce 已有人用過就拒絕） */
   nonce?: string;
+  /** #59：信任的自架環境延長的邀請（最長 24 小時）；沒有＝15 分鐘 */
+  long?: true;
 }
 
 const PREFIX = 'homeinv1:';

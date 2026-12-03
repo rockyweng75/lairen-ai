@@ -164,6 +164,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 - 換家庭金鑰（§4.3）、轉交與輪換個人帳金鑰（§4.1、§4.2）時，收件裝置有**硬體**身分就用 v3／p256 封裝（多一個 P-256 ECDH，要收件晶片才解得開）；其他裝置維持 v2，舊版 App 不受影響
 - 收件端：先列出 v3 臨時公鑰給晶片算 ECDH（`householdV3Ephemerals`／`personalP256Ephemerals` → `precomputeP256`），再走原本的同步解封裝；收件 agree 公鑰與這台目前的不同就不收
 - 細節與威脅分析：docs/security.md §14.1
+- 家庭規則（`householdRule/security`，變更紀錄同步）：「新裝置需要硬體證明」開啟時，換金鑰與轉交個人帳金鑰排除未通過 Key Attestation 的裝置（可逐台標記仍然信任）；「信任的自架環境」只在同步網址是私有網段（或這台標記為自架）時生效。docs/security.md §14.3、§14.4
 
 ## 5. 三種管道
 
@@ -243,6 +244,7 @@ AI 助手：本機 Gemini 優先；雲端備援改為使用者自行填寫 Claud
 - 2026-11-26：親友圈（§4.6，分支 issue-95-circle，待統籌確認）
 - 2026-12-03：安全等級「最高」、v3 封裝（§4.7，分支 issue-59-highest，待統籌確認）
 - 2026-12-03：同步中繼裝置簽章（§5.B，分支 issue-59-relay-sign，待統籌確認）
+- 2026-12-03：硬體證明家庭規則、信任的自架環境（§4.7，分支 issue-59-attest-selfhost，待統籌確認）
 - 待做：M1.5e 同網路直連
 
 ## 9. 待確認
