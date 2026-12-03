@@ -10,7 +10,6 @@ on:
         default: release
   push:
     tags: ['v*']
-    branches: [ci/android-apk] # TEMP-VERIFY
 
 permissions:
   contents: read
@@ -26,7 +25,7 @@ jobs:
     permissions:
       contents: write # 推 v* tag 時把 APK 附到 Release
     env:
-      BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.buildType || (startsWith(github.ref, 'refs/tags/') && 'release' || 'debug') }} # TEMP-VERIFY
+      BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.buildType || 'release' }}
     steps:
       - uses: actions/checkout@v4
         with:
