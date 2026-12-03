@@ -33,6 +33,12 @@
 - Google Drive 同步：用開發者帳號建立 Android OAuth 用戶端（tw.lairen.app＋簽署 SHA-1）
 - Apps Script 回報問題：部署後把網址填入 app.json `extra.feedbackUrl`
 - 新套件名稱：`npx expo prebuild --clean` 重建 APK；安裝前先加密備份
+- 線上打包 APK（`.github/workflows/android-apk.yml`）：
+  1. 把 keystore 轉 base64：`base64 -w0 your.keystore`
+  2. repo Settings → Secrets and variables → Actions 新增四個 secret：`ANDROID_KEYSTORE_BASE64`（上一步輸出）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
+  3. 到 Actions → Android APK → Run workflow（選 release／debug），APK 在該次執行的 Artifacts（保留 14 天）；推 `v*` tag（例 `v1.0.1`）則附到 GitHub Release
+  4. **簽章必須與手機上現有版本同一把金鑰**才能覆蓋安裝，否則要先解除安裝（本機資料會消失，先備份）
+  - release 缺任何 secret 會直接失敗並提示，不會用 debug 金鑰簽；debug 不需要 secret。簽署由 `app/plugins/withReleaseSigning.js` 讀環境變數，本機打包沒設環境變數時行為不變
 
 ## 實機測試（重點）
 - #59：「最高」等級（有／無 StrongBox、無硬體金鑰庫的手機）、Key Attestation 驗證、更換指紋後的復原、中繼「只接受簽章」與新裝置核准、陌生裝置移除

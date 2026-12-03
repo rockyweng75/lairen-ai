@@ -323,3 +323,10 @@
 - 測試：shared `attestation.test.ts`（6：TEE／StrongBox 通過、軟體／challenge／匯入／公鑰不符拒絕、竄改與過期與預設根、真的 Google 根自簽、身分兩條鏈、撤銷清單）、`householdSecurity.test.ts`（8）；app `householdRules59.test.ts`（5）
 - e2e：新增 `e2e/security59.web.js`（網頁版只能標準、規則與 ConfirmDialog、信任的自架環境、保護清單、24 小時邀請碼）；`security57`、`relay-sign`、`relay`、`household-key-rotate` 通過
 - 需實機：真實 StrongBox／TEE 憑證鏈、撤銷清單下載、NAS 主機名稱標記為自架
+
+## 線上打包 Android APK（GitHub Actions）
+
+- 新增 `.github/workflows/android-apk.yml`：`workflow_dispatch`（release／debug）或推 `v*` tag；Node 22、Java 17、setup-android、npm／Gradle 快取；`npm ci` → 建置 @home/shared → `expo prebuild -p android --clean --no-install` → `assembleRelease`／`assembleDebug`；tag 附到 GitHub Release，其餘上傳 artifact（14 天）
+- 新增 `app/plugins/withReleaseSigning.js`（已在 app.json 註冊）：prebuild 後在 app/build.gradle 附加 release 簽署，讀 `ANDROID_KEYSTORE_PATH／PASSWORD、ANDROID_KEY_ALIAS／PASSWORD`；沒設環境變數維持原行為，部分缺少或 CI 要求簽署卻缺金鑰則建置失敗，不退回 debug 金鑰
+- 測試：app `releaseSigning.test.ts`（4）
+- 擁有者需設定四個 secret，步驟見 NEXT.md「擁有者待辦」

@@ -61,6 +61,8 @@ jobs:
           java-version: 17
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: '' # 預設的 tools 套件已不存在；其餘由 Gradle 自動下載
 
       - uses: gradle/actions/setup-gradle@v4
 
