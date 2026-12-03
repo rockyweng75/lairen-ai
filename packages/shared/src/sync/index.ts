@@ -10,3 +10,4 @@ export * from './backup';
 export * from './keyShare';
 export * from './circle';
 export * from './circleChannel';
+export * from './identity';

@@ -38,7 +38,7 @@ describe('App 鎖判斷', () => {
     expect(levelProblem('enhanced', { platform: 'native', sync: null, biometric: true })).toBeNull();
     expect(levelProblem('enhanced', { platform: 'native', sync: null, biometric: false })).toMatch('指紋或臉部');
     expect(levelProblem('enhanced', { platform: 'web', sync: null })).toMatch('網頁版');
-    expect(levelProblem('highest', { platform: 'native', sync: null })).toBe('之後開放');
+    expect(levelProblem('highest', { platform: 'native', sync: null, identity: { supported: false, strongBox: false, reason: '需要 Android 12 以上' } })).toBe('需要 Android 12 以上');
   });
 });
 

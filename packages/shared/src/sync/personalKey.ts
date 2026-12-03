@@ -5,6 +5,7 @@ import { sha256 } from '@noble/hashes/sha256';
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
 import { gcm } from '@noble/ciphers/aes';
 import { defaultRandom, fromBase64Url, toBase64Url, type RandomBytes } from './crypto';
+import { ephemeralP256, p256SharedX } from './identity';
 
 /**
  * 個人帳金鑰轉交給本人的其他裝置（#26）。
@@ -32,6 +33,10 @@ export interface PersonalKeyGrant {
   publicKey: string;
   sealed: string;
   version?: number;
+  /** #59：收件裝置有硬體身分金鑰時另加 P-256 ECDH（'p256'）；沒有＝X25519 sealed box。兩種並存 */
+  alg?: 'p256';
+  /** alg＝p256：收件裝置的 P-256 金鑰協商公鑰 */
+  agree?: string;
 }
 
 /** 舊裝置上待用的配對碼（只存在裝置） */
@@ -43,21 +48,48 @@ export interface PairingToken {
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 
 const INFO = utf8ToBytes('homeinv-personal-key-v1');
+const INFO_P256 = utf8ToBytes('homeinv-personal-key-p256');
 
 const aadOf = (householdId: string, member: string, recipient: string) => utf8ToBytes(`${householdId}|${member}|${recipient}`);
 
-/** sealed box：回傳 臨時公鑰(32)＋nonce(12)＋密文 */
-export function sealForDevice(recipientPub: string, plaintext: string, ctx: { householdId: string; member: string; recipient: string }, random: RandomBytes = defaultRandom): string {
+/**
+ * sealed box：回傳 臨時公鑰(32)＋nonce(12)＋密文。
+ * agree（#59）：收件裝置的 P-256 金鑰協商公鑰；有的話改成 臨時 X25519(32)＋臨時 P-256(65)＋nonce＋密文，
+ * 金鑰＝HKDF(X25519 ‖ P-256)，收件端要安全晶片才算得出來。
+ */
+export function sealForDevice(recipientPub: string, plaintext: string, ctx: { householdId: string; member: string; recipient: string }, random: RandomBytes = defaultRandom, agree?: string): string {
   const eph = random(32);
   const ephPub = x25519.getPublicKey(eph);
   const rPub = fromBase64Url(recipientPub);
   const shared = x25519.getSharedSecret(eph, rPub);
+  const ad = aadOf(ctx.householdId, ctx.member, ctx.recipient);
+  if (agree) {
+    const ephP = ephemeralP256(random);
+    const rAgree = fromBase64Url(agree);
+    const ikm = new Uint8Array(64);
+    ikm.set(shared, 0);
+    ikm.set(p256SharedX(ephP.priv, rAgree), 32);
+    const salt = new Uint8Array(32 + 32 + 65 + 65);
+    salt.set(ephPub, 0);
+    salt.set(rPub, 32);
+    salt.set(ephP.pub, 64);
+    salt.set(rAgree, 129);
+    const k = hkdf(sha256, ikm, salt, INFO_P256, 32);
+    const nonce = random(12);
+    const ct = gcm(k, nonce, utf8ToBytes(`p256|${bytesToUtf8(ad)}`)).encrypt(utf8ToBytes(plaintext));
+    const out = new Uint8Array(32 + 65 + 12 + ct.length);
+    out.set(ephPub, 0);
+    out.set(ephP.pub, 32);
+    out.set(nonce, 97);
+    out.set(ct, 109);
+    return toBase64Url(out);
+  }
   const salt = new Uint8Array(64);
   salt.set(ephPub, 0);
   salt.set(rPub, 32);
   const k = hkdf(sha256, shared, salt, INFO, 32);
   const nonce = random(12);
-  const ct = gcm(k, nonce, aadOf(ctx.householdId, ctx.member, ctx.recipient)).encrypt(utf8ToBytes(plaintext));
+  const ct = gcm(k, nonce, ad).encrypt(utf8ToBytes(plaintext));
   const out = new Uint8Array(32 + 12 + ct.length);
   out.set(ephPub, 0);
   out.set(nonce, 32);
@@ -65,19 +97,63 @@ export function sealForDevice(recipientPub: string, plaintext: string, ctx: { ho
   return toBase64Url(out);
 }
 
-export function openForDevice(recipientPriv: string, sealed: string, ctx: { householdId: string; member: string; recipient: string }): string {
+/** p256 封裝的臨時 P-256 公鑰（收件端先交給安全晶片算 ECDH） */
+export function personalP256Ephemerals(grants: PersonalKeyGrant[], deviceId: string): string[] {
+  const out: string[] = [];
+  for (const g of grants) {
+    if (g.alg !== 'p256' || g.recipient !== deviceId) continue;
+    try {
+      const b = fromBase64Url(g.sealed);
+      if (b.length >= 109 + 16) out.push(toBase64Url(b.slice(32, 97)));
+    } catch {
+      /* 格式錯誤 */
+    }
+  }
+  return out;
+}
+
+/** p256＝安全晶片算好的共享秘密（臨時公鑰 → 32 bytes）；agree＝這台的金鑰協商公鑰 */
+export function openForDevice(recipientPriv: string, sealed: string, ctx: { householdId: string; member: string; recipient: string }, p256?: { shared?: Record<string, Uint8Array>; agree?: string }): string {
   const b = fromBase64Url(sealed);
-  if (b.length < 32 + 12 + 16) throw new Error('密文長度不正確');
-  const ephPub = b.slice(0, 32);
   const priv = fromBase64Url(recipientPriv);
   const rPub = x25519.getPublicKey(priv);
+  const ad = aadOf(ctx.householdId, ctx.member, ctx.recipient);
+  if (p256) {
+    if (b.length < 109 + 16 || !p256.agree) throw new Error('密文長度不正確');
+    const ephPub = b.slice(0, 32);
+    const ephP = b.slice(32, 97);
+    const s2 = p256.shared?.[toBase64Url(ephP)];
+    if (!s2) throw new Error('需要這台裝置的安全晶片');
+    const ikm = new Uint8Array(64);
+    ikm.set(x25519.getSharedSecret(priv, ephPub), 0);
+    ikm.set(s2, 32);
+    const salt = new Uint8Array(32 + 32 + 65 + 65);
+    salt.set(ephPub, 0);
+    salt.set(rPub, 32);
+    salt.set(ephP, 64);
+    salt.set(fromBase64Url(p256.agree), 129);
+    const k = hkdf(sha256, ikm, salt, INFO_P256, 32);
+    return bytesToUtf8(gcm(k, b.slice(97, 109), utf8ToBytes(`p256|${bytesToUtf8(ad)}`)).decrypt(b.slice(109)));
+  }
+  if (b.length < 32 + 12 + 16) throw new Error('密文長度不正確');
+  const ephPub = b.slice(0, 32);
   const shared = x25519.getSharedSecret(priv, ephPub);
   const salt = new Uint8Array(64);
   salt.set(ephPub, 0);
   salt.set(rPub, 32);
   const k = hkdf(sha256, shared, salt, INFO, 32);
-  return bytesToUtf8(gcm(k, b.slice(32, 44), aadOf(ctx.householdId, ctx.member, ctx.recipient)).decrypt(b.slice(44)));
+  return bytesToUtf8(gcm(k, b.slice(32, 44), ad).decrypt(b.slice(44)));
 }
+
+/** 解開一筆個人帳金鑰封裝（依 alg）；agree 與封裝上的不一致時當作不是給這台的 */
+const openGrant = (priv: string, g: PersonalKeyGrant, ctx: { householdId: string; member: string; recipient: string }, me: { agree?: string; p256?: Record<string, Uint8Array> }) => {
+  if (g.alg === 'p256') {
+    if (!me.agree || g.agree !== me.agree) throw new Error('不是給這把金鑰的封裝');
+    return openForDevice(priv, g.sealed, ctx, { shared: me.p256, agree: me.agree });
+  }
+  if (g.alg != null) throw new Error('不支援的封裝版本');
+  return openForDevice(priv, g.sealed, ctx);
+};
 
 export function generatePairingToken(now: number, random: RandomBytes = defaultRandom): PairingToken {
   return { token: toBase64Url(random(32)), expiresAt: new Date(now + PAIRING_TTL_MS).toISOString() };
@@ -116,6 +192,8 @@ export function planPersonalKeyGrants(input: {
   grants: PersonalKeyGrant[];
   tokens: PairingToken[];
   now: number;
+  /** 有硬體身分金鑰的裝置（裝置 id → P-256 金鑰協商公鑰），#59 */
+  agree?: Record<string, string>;
   random?: RandomBytes;
 }): { grants: PersonalKeyGrant[]; used: string[] } {
   const out: PersonalKeyGrant[] = [];
@@ -126,17 +204,18 @@ export function planPersonalKeyGrants(input: {
     const t = verifyClaim(input.householdId, c, input.tokens.filter((x) => !used.has(x.token)), input.now);
     if (!t) continue;
     used.add(t.token);
-    out.push({ member: c.member, recipient: c.deviceId, publicKey: c.publicKey, sealed: sealForDevice(c.publicKey, input.personalKey, { householdId: input.householdId, member: c.member, recipient: c.deviceId }, input.random) });
+    const agree = input.agree?.[c.deviceId];
+    out.push({ member: c.member, recipient: c.deviceId, publicKey: c.publicKey, sealed: sealForDevice(c.publicKey, input.personalKey, { householdId: input.householdId, member: c.member, recipient: c.deviceId }, input.random, agree), ...(agree ? { alg: 'p256' as const, agree } : {}) });
   }
   return { grants: out, used: [...used] };
 }
 
 /** 新裝置：找給自己的封裝並解開；沒有或解不開回傳 null */
-export function receivePersonalKey(input: { householdId: string; member: string; deviceId: string; privateKey: string; grants: PersonalKeyGrant[] }): string | null {
+export function receivePersonalKey(input: { householdId: string; member: string; deviceId: string; privateKey: string; grants: PersonalKeyGrant[]; agree?: string; p256?: Record<string, Uint8Array> }): string | null {
   for (const g of input.grants) {
     if (g.recipient !== input.deviceId || g.member !== input.member || (g.version ?? 1) > 1) continue;
     try {
-      return openForDevice(input.privateKey, g.sealed, { householdId: input.householdId, member: g.member, recipient: g.recipient });
+      return openGrant(input.privateKey, g, { householdId: input.householdId, member: g.member, recipient: g.recipient }, input);
     } catch {
       /* 不是用我的公鑰封裝的 */
     }
@@ -212,6 +291,8 @@ export function planPersonalKeyRotation(input: {
   ring: PersonalKeyRing;
   devices: Record<string, string>;
   proofs: PersonalKeyProof[];
+  /** 有硬體身分金鑰的裝置（裝置 id → P-256 金鑰協商公鑰），#59 */
+  agree?: Record<string, string>;
   random?: RandomBytes;
 }): { version: number; key: string; grants: PersonalKeyGrant[]; missing: string[] } | string {
   if (input.revoke === input.myDeviceId) return '不能移除目前這台裝置';
@@ -227,7 +308,8 @@ export function planPersonalKeyRotation(input: {
     const ok = input.proofs.some((p) => p.member === input.member && p.deviceId === deviceId && p.publicKey === publicKey && p.version === input.ring.version && verifyPossession(input.householdId, input.ring, p));
     if (!ok) { missing.push(deviceId); continue; }
     const auth = rotateAuth(prev, { householdId: input.householdId, member: input.member, recipient: deviceId, version, key });
-    grants.push({ member: input.member, recipient: deviceId, publicKey, version, sealed: sealForDevice(publicKey, JSON.stringify({ key, version, auth }), { householdId: input.householdId, member: input.member, recipient: versioned(deviceId, version) }, input.random) });
+    const agree = input.agree?.[deviceId];
+    grants.push({ member: input.member, recipient: deviceId, publicKey, version, sealed: sealForDevice(publicKey, JSON.stringify({ key, version, auth }), { householdId: input.householdId, member: input.member, recipient: versioned(deviceId, version) }, input.random, agree), ...(agree ? { alg: 'p256' as const, agree } : {}) });
   }
   return { version, key, grants, missing };
 }
@@ -236,14 +318,14 @@ export function planPersonalKeyRotation(input: {
  * 收下給這台的新版金鑰：依版本由小到大，用前一版驗證 auth 才加入。
  * 沒有新版本時回傳原本的 ring（同一個物件）。
  */
-export function receiveRotatedKeys(input: { householdId: string; member: string; deviceId: string; privateKey: string; grants: PersonalKeyGrant[]; ring: PersonalKeyRing }): PersonalKeyRing {
+export function receiveRotatedKeys(input: { householdId: string; member: string; deviceId: string; privateKey: string; grants: PersonalKeyGrant[]; ring: PersonalKeyRing; agree?: string; p256?: Record<string, Uint8Array> }): PersonalKeyRing {
   const mine = input.grants.filter((g) => g.version != null && g.version > 1 && g.recipient === input.deviceId && g.member === input.member && !input.ring.keys[g.version]).sort((a, b) => a.version! - b.version!);
   let ring = input.ring;
   for (const g of mine) {
     const prev = ring.keys[g.version! - 1];
     if (!prev || ring.keys[g.version!]) continue;
     try {
-      const body = JSON.parse(openForDevice(input.privateKey, g.sealed, { householdId: input.householdId, member: g.member, recipient: versioned(g.recipient, g.version!) })) as { key: string; version: number; auth: string };
+      const body = JSON.parse(openGrant(input.privateKey, g, { householdId: input.householdId, member: g.member, recipient: versioned(g.recipient, g.version!) }, input)) as { key: string; version: number; auth: string };
       if (body.version !== g.version || !sameBytes(rotateAuth(prev, { householdId: input.householdId, member: g.member, recipient: g.recipient, version: g.version!, key: body.key }), body.auth)) continue;
       ring = { version: Math.max(ring.version, g.version!), keys: { ...ring.keys, [g.version!]: body.key } };
     } catch {

@@ -294,3 +294,12 @@
 - 測試：shared `today.test.ts`＋3（底部分頁補位）；app `modules.test.ts`（起始路由、倉管停用的區域、`areaOf`、`sectionsFor`）、`moduleLock.test.ts`、`lairen.test.ts` 更新
 - e2e：新增 `e2e/nav.web.js`（底部 5 格、分頁切換、家計簿分段、依位置與位置管理、快用完、`/locations` 導向、停用家計簿補位、29＋4 個深層連結）；`modules`、`lairen`、`module-lock`、`circle` 依新導覽更新；`life`、`life-more`、`vehicle`、`deeplink`、`onboarding`、`plan-push`、`quick-record`、`contacts`、`calendar`、`anniversary`、`poll`、`usedup`、`suggest`、`bills`、`today`、`meal`、`records`、`m4`、`m5`、`relay`、`invoice-match`、`intents`、`gps-weather`、`due` 通過；`m1`、`m2`、`m3`、`m6` 在 main 上已失效（m6 以 main 建置驗證同樣失敗）
 - 需實機：分頁切換手感、Android 返回鍵、桌面小工具與推播點開
+
+## 安全等級「最高」與 v3 封裝（#59 第 1 部分）
+
+- 規格：issue #59（含擁有者留言）；已有：基本／標準（#56、#61）、加強與 App 鎖（#57）；本 PR 做「最高」，relay 簽章、硬體證明家庭規則、信任的自架環境另開堆疊 PR
+- `@home/shared` `sync/identity.ts`：P-256 身分（`signIdentity`／`verifyIdentity`／`identityMap`、軟體金鑰 `softwareSigner`、`derToCompact`、`verifyP256` 接受 high-S、`precomputeP256`）；`householdKey.ts` v3、`personalKey.ts` `alg:'p256'`（兩種並存，既有密文不改）；`planHouseholdKeyRotation` 加 `agree`／`exclude`
+- 原生模組 `app/modules/expo-device-identity`（Kotlin）：support／generate（兩把金鑰、challenge、憑證鏈、StrongBox 退 TEE、拒絕軟體金鑰庫）／sign／ecdh／has／remove
+- App：`data/identity.ts`（可注入的晶片介面）；`secrets.ts` 最高等級切換、`LEVEL_RANK`／`isDowngrade`、每級「不可復原的情況」；session 發布／刪除身分、v3 收件與換金鑰；安全性頁開放「最高」、往下切先驗證 App 鎖、身分金鑰失效提示
+- 測試：shared `identity.test.ts`（9：身分自簽與綁定、high-S、v2／v3 並存、沒有晶片解不開、竄改、exclude、個人帳 p256 轉交與輪換）；app `security59.test.ts`（9：晶片替身產生／失效／失敗、切換最高↔加強↔標準、不能選的情況、降級驗證）
+- 需實機：StrongBox／TEE 手機、Android 11 以下與無硬體金鑰庫手機、v3 封裝在兩台手機間收發、更換指紋後的復原

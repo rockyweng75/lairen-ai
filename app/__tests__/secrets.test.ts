@@ -237,15 +237,16 @@ describe('一般快取與機密區', () => {
   });
 });
 
-describe('安全等級規則（#59 預留）', () => {
-  it('開放基本、標準、加強（#57）；網頁只能標準；雲端硬碟同步不能選基本', () => {
+describe('安全等級規則（#59）', () => {
+  it('開放基本、標準、加強（#57）、最高；網頁只能標準；雲端硬碟同步不能選基本', () => {
     expect(levelProblem('standard', { platform: 'native', sync: 'gdrive' })).toBeNull();
     expect(levelProblem('basic', { platform: 'native', sync: 'relay' })).toBeNull();
     expect(levelProblem('basic', { platform: 'native', sync: null })).toBeNull();
     expect(levelProblem('basic', { platform: 'native', sync: 'gdrive' })).toMatch('雲端硬碟');
     expect(levelProblem('basic', { platform: 'web', sync: null })).toMatch('網頁版');
     expect(levelProblem('enhanced', { platform: 'native', sync: null })).toBeNull();
-    expect(levelProblem('highest', { platform: 'native', sync: null })).toBe('之後開放');
+    expect(levelProblem('highest', { platform: 'native', sync: null })).toBeNull();
+    expect(levelProblem('highest', { platform: 'web', sync: null })).toMatch('網頁版');
   });
 });
 

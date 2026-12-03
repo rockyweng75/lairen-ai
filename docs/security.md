@@ -156,11 +156,11 @@
 3. profile 內的明文金鑰：搬進 `device.keys`／`device.personalKey` 並讀回確認後，才改寫 profile
 4. 資料：背景就地轉換（kv 逐筆 compare-and-swap，App 同時寫入的新值不會被蓋掉；ops 每 200 筆一個 SQLite 交易），完成才標記 `done`
 
-### 7.4 安全等級（#59 預留）
+### 7.4 安全等級（#59）
 - `basic` 基本：資料不加密、機密仍加密；只限手機，且同步方式是自架中繼或未設定（Google 雲端硬碟不能選）
 - `standard` 標準（預設）
-- `enhanced` 加強（#57，§8.1）：DEK 綁生物辨識；`highest` 最高：介面列出但「之後開放」（#59 硬體身分金鑰）
-- 切換：先改寫入模式，再就地轉換既有資料，可中斷；畫面用 ConfirmDialog 列出代價
+- `enhanced` 加強（#57，§8.1）：DEK 綁生物辨識；`highest` 最高（#59，§14.1）：加強＋安全晶片內的裝置身分金鑰
+- 切換：先改寫入模式，再就地轉換既有資料，可中斷；畫面用 ConfirmDialog 列出代價與「不可復原的情況」；往下切先驗證 App 鎖（沒有生物辨識或螢幕鎖的手機照舊切換）
 
 ### 7.5 備份排除
 - `android.allowBackup: false`＋自訂 plugin `plugins/withBackupRules.js` 寫 `dataExtractionRules`（雲端備份與**裝置對裝置轉移**都排除全部網域）與 `fullBackupContent`
@@ -377,3 +377,18 @@
 - **長按圖示捷徑**（`app/plugins/withAppShortcuts.js`）：記一筆、加入採購、問來人、拍照記帳，使用 App 內路由（不是外部指令），仍經各畫面的確認流程
 - 已知限制：自訂 scheme 任何 App 都能呼叫（Android 不驗證來源）；所以設計上不讓連結有任何不經確認的寫入。日後有網域時可改用驗證過的 App Links
 
+
+
+## 14. 安全等級（#59，需統籌確認）
+
+### 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
+- 兩把 P-256，在 Android Keystore 產生（StrongBox 優先，StrongBox 不支援時兩把都改 TEE；軟體金鑰庫一律拒絕）：`lairen.identity.sign`（ECDSA SHA-256）、`lairen.identity.agree`（ECDH，`PURPOSE_AGREE_KEY` 需 Android 12 以上）；私鑰不可匯出，JS 只拿到公鑰、DER 簽章、ECDH 的 x 座標
+- 產生時帶 attestationChallenge＝SHA-256(`attest|v1|家庭|裝置|X25519 公鑰`)，回傳 Key Attestation 憑證鏈（家庭規則驗證用，§14.3）
+- 不設 user-authentication-required（背景同步要簽章）；資料加密金鑰照「加強」綁生物辨識，App 鎖一律開 App 時
+- 加密區 `device.identity`：硬體只存別名與公鑰；`deviceIdentity` 紀錄（id＝裝置）只有公鑰、自簽（綁家庭、成員、裝置、X25519 公鑰、時間）、StrongBox 與憑證鏈
+- 封裝格式（家庭金鑰 `HouseholdKeyGrant.v=3`、個人帳金鑰 `PersonalKeyGrant.alg='p256'`）：收件裝置有**硬體**身分時，金鑰＝HKDF(原本的 X25519 ‖ P-256(寄件端臨時金鑰, 收件晶片的 agree 金鑰))，AAD 加上收件 agree 公鑰。沒有安全晶片算不出來（只偷到加密區的 X25519 私鑰也解不開）。寄件端不需要晶片；寄件裝置驗證沿用 v2 的 X25519 static-static
+- v2／v3 並存：沒有硬體身分的裝置照舊 v2，既有密文不改；收件端依版本處理（v3 先把臨時公鑰交給晶片算 ECDH，再同步解封裝）；個人帳 p256 封裝另存一筆（id 加 `:p256`），不蓋掉 X25519 那筆
+- 切換：往上＝先在晶片產生並發布身分（失敗就不動任何設定）→ 照加強流程；往下＝驗證 App 鎖 → 搬回 DEK → 最後刪身分（中斷時下次開 App 補刪）。家人裝置之後換家庭金鑰、轉交或輪換個人帳金鑰時自動用 v3（目前這版家庭金鑰這台本來就有，不另外重新封裝）
+- 失效：晶片內的金鑰不見（重設、清除資料）時設定頁提示，可再選一次「最高」重新產生；之後寄來的 v3 封裝在重新產生前解不開，要用備份碼或家人邀請
+- 已知限制：假的 `deviceIdentity`（持有家庭金鑰的人可寫）頂多讓寄給那台的 v3 解不開（DoS），寫的人也沒有那台的 X25519 私鑰；目前 v2 期間已收到的金鑰不受晶片保護；`#93` 金鑰分享維持 X25519
+- 需實機：StrongBox／TEE 手機產生與 ECDH、Android 11 以下與無硬體金鑰庫手機（應不能選）、更換指紋後的復原流程

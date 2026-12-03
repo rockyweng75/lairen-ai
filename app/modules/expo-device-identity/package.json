@@ -1,0 +1,7 @@
+{
+  "name": "expo-device-identity",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "description": "Android Keystore 安全晶片內的裝置身分金鑰（P-256 ECDSA／ECDH、Key Attestation），#59「最高」安全等級"
+}

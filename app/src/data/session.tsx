@@ -2,6 +2,7 @@ import {
   applyOp, checkAdminRetention, decodeInvite, emptyMaterialized, encodeInvite, generateDeviceKeyPair, generateKey, HlcClock, materialize, registerHousehold,
   openJson, DriveError, gdriveClient, generatePairingToken, pairingProof, planPersonalKeyGrants, prepareDriveFolder, receivePersonalKey, RelayError, rotateRelayToken, sealJson, toBase64Url,
   parseHlc, planPersonalKeyRotation, possessionProof, receiveRotatedKeys, planHouseholdKeyRotation, receiveHouseholdKeys, relayRotations,
+  householdV3Ephemerals, personalP256Ephemerals, precomputeP256,
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
@@ -13,7 +14,8 @@ import { mutations, type Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
-import { clearHouseholdLocal, prepareSecurity, readModuleLock, readSecret, writeSecret } from './secrets';
+import { clearHouseholdLocal, prepareSecurity, readLevel, readModuleLock, readSecret, writeSecret, type IdentityHooks } from './secrets';
+import { createHardwareIdentity, loadIdentitySigner, readStoredIdentity, removeIdentity } from './identity';
 import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
@@ -26,7 +28,7 @@ import { isRevoked } from './devices';
 import { loadKeyShare, loadOwnSecrets, onOwnKeyChange, reconcileKeyShares, saveKeyShare, toggleKeyShare } from './keyShare';
 import type { KeyShareService } from '@home/shared';
 import { resetCirclesCache } from './circles';
-import { abandonRotation, applyReceived, finishRotation, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
+import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 type Status = 'loading' | 'noHousehold' | 'ready';
@@ -98,6 +100,8 @@ interface Session {
   setKeyShare: (service: KeyShareService, on: boolean) => Promise<void>;
   /** #93 這台使用／不使用家人分享的金鑰 */
   setKeyShareOptOut: (optOut: boolean) => Promise<void>;
+  /** #59「最高」等級：在安全晶片產生並發布身分金鑰、降級時刪除；沒有家庭時為 undefined */
+  identityHooks: IdentityHooks | undefined;
 }
 
 /** 換家庭金鑰的結果：收到新金鑰的裝置（給使用者核對）、沒有公鑰的成員、是否還在等連線完成 */
@@ -310,7 +314,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return false; // 問不到中繼：下次再試，避免選錯
       }
     }
-    const got = receiveHouseholdKeys({ householdId: p.householdId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey, grants, legacy: legacyGrants(s), ...trustState(s), ring, winners });
+    // #59 v3 封裝：先請安全晶片算 ECDH
+    const signer = await loadIdentitySigner();
+    const v3 = signer?.hw ? householdV3Ephemerals(fresh, p.deviceId) : [];
+    const p256 = v3.length && signer ? await precomputeP256(v3, signer) : undefined;
+    const got = receiveHouseholdKeys({ householdId: p.householdId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey, grants, legacy: legacyGrants(s), ...trustState(s), ring, winners, ...(signer?.hw ? { agree: signer.agree, p256 } : {}) });
     if (got.ring === ring) return false;
     const next = applyReceived(sec, got);
     if (sec.pendingRotation && !next.pendingRotation) rotationConflict.current = true;
@@ -578,6 +586,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return ring.keys[ring.version] ?? null;
   };
 
+  // #59 個人帳金鑰 p256 封裝：安全晶片的 ECDH 是非同步的，先算好放快取，再觸發下面的轉交處理
+  const p256Ref = useRef<{ agree?: string; shared: Record<string, Uint8Array> }>({ shared: {} });
+  const [p256Tick, setP256Tick] = useState(0);
+  useEffect(() => {
+    const p = profileRef.current;
+    if (status !== 'ready' || !p?.householdId) return;
+    const need = personalP256Ephemerals(liveRows<PersonalKeyGrant & { id: string }>({ entities: mat.current.entities }, 'personalKeyGrant'), p.deviceId).filter((e) => !p256Ref.current.shared[e]);
+    void loadIdentitySigner().then(async (signer) => {
+      if (!signer?.hw) return;
+      const fresh = need.length ? await precomputeP256(need, signer) : {};
+      const changed = p256Ref.current.agree !== signer.agree || Object.keys(fresh).length > 0;
+      p256Ref.current = { agree: signer.agree, shared: { ...p256Ref.current.shared, ...fresh } };
+      if (changed) setP256Tick((t) => t + 1);
+    }).catch(() => undefined);
+  }, [status, version]);
+
   // 個人帳金鑰轉交：收下給這台的封裝（配對轉交與輪換的新版）；有待用配對碼時，為通過驗證的本人新裝置封裝；
   // 發布「持有目前版本」的證明（輪換時只封裝給有證明的本人裝置）。被移除的裝置都不做。
   useEffect(() => {
@@ -588,11 +612,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (isRevoked(s, p.deviceId)) return;
     const grants = liveRows<PersonalKeyGrant & { id: string }>(s, 'personalKeyGrant');
     if (!sec.personalKey) {
-      const got = receivePersonalKey({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants });
+      const got = receivePersonalKey({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants, agree: p256Ref.current.agree, p256: p256Ref.current.shared });
       if (got) { void saveSecret(p.householdId, { ...sec, personalKey: got }); return; }
     }
     const ring = personalRing(sec, p.personalKey);
-    const next = receiveRotatedKeys({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants, ring });
+    const next = receiveRotatedKeys({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, grants, ring, agree: p256Ref.current.agree, p256: p256Ref.current.shared });
     if (next !== ring) { void saveSecret(p.householdId, withRing(sec, next)); return; }
     const cur = ring.keys[ring.version];
     if (cur) {
@@ -609,10 +633,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     const claims = liveRows<DeviceClaim & { id: string }>(s, 'deviceClaim');
-    const plan = planPersonalKeyGrants({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, personalKey: key, claims, grants, tokens, now, random });
+    const plan = planPersonalKeyGrants({ householdId: p.householdId, member: p.memberId, myDeviceId: p.deviceId, personalKey: key, claims, grants, tokens, now, agree: hardwareAgree(s, p.householdId), random });
     if (plan.grants.length) commit(mutations.personalKeyGrants(plan.grants));
     if (plan.used.length || tokens.length !== (sec.pairing ?? []).length) void saveSecret(p.householdId, { ...sec, pairing: tokens.filter((x) => !plan.used.includes(x.token)) });
-  }, [status, version, secret, commit, saveSecret]);
+  }, [status, version, secret, commit, saveSecret, p256Tick]);
 
   /**
    * #93 金鑰分享：每次資料有變（同步、寫入）或自己的金鑰改了，整理一次——
@@ -689,7 +713,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const revoked = new Set(liveRows<{ deviceId: string }>(s, 'deviceRevoke').map((r) => r.deviceId));
       if (latest.some((r) => r.recipients.some((d) => revoked.has(d))) && p.keys && sec.sync) {
         const tr = trustState(s);
-        const again = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, sync: sec.sync, random });
+        const again = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), sync: sec.sync, random });
         if (typeof again === 'string') throw new Error(again);
         const m2 = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: again.epoch, rotation: again.rotation, grants: again.grants });
         if (typeof m2 === 'string') throw new Error(m2);
@@ -719,7 +743,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const s: SyncState = { entities: mat.current.entities };
     const me = getRow<{ devices?: Record<string, string> }>(s, 'member', p.memberId);
     const ring = personalRing(sec, p.personalKey);
-    const plan = planPersonalKeyRotation({ householdId: hid, member: p.memberId, myDeviceId: p.deviceId, revoke: deviceId, ring, devices: me?.devices ?? {}, proofs: liveRows<PersonalKeyProof & { id: string }>(s, 'personalKeyProof'), random });
+    const plan = planPersonalKeyRotation({ householdId: hid, member: p.memberId, myDeviceId: p.deviceId, revoke: deviceId, ring, devices: me?.devices ?? {}, proofs: liveRows<PersonalKeyProof & { id: string }>(s, 'personalKeyProof'), agree: hardwareAgree(s, hid), random });
     if (typeof plan === 'string') throw new Error(plan);
     const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
     const upToSeq = seenUpTo(await opStore.load(hid), snap?.vector, [deviceId])[deviceId];
@@ -732,7 +756,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return { missing: plan.missing, ...NO_ROTATION };
     }
     const tr = trustState(s);
-    const hp = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, revoke: [deviceId], sync: sec.sync, random });
+    const hp = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), revoke: [deviceId], sync: sec.sync, random });
     if (typeof hp === 'string') throw new Error(hp);
     const m = mutations.rotateHouseholdKey(s, { memberId: p.memberId, myDeviceId: p.deviceId, epoch: hp.epoch, rotation: hp.rotation, grants: hp.grants, revoke: { deviceId, upToSeq, personalVersion: plan.version, personalGrants: plan.grants } });
     if (typeof m === 'string') throw new Error(m);
@@ -785,7 +809,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const hid = p.householdId;
     // 新金鑰、新權杖，封裝給其餘成員的每台有效裝置（#52）
     const tr = trustState(s);
-    const plan = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, removeMember: memberId, sync: sec.sync, random });
+    const plan = planHouseholdKeyRotation({ householdId: hid, me: { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, epoch: sec.epoch, ...tr, agree: hardwareAgree(s, hid), removeMember: memberId, sync: sec.sync, random });
     if (typeof plan === 'string') throw new Error(plan);
     const target = members.find((m) => m.id === memberId);
     const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
@@ -809,6 +833,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }, 400);
     return () => clearTimeout(timer);
   }, [status, version]);
+
+  /**
+   * #59「最高」等級的身分金鑰：在安全晶片產生（challenge 綁家庭、裝置、X25519 公鑰）→ 發布身分紀錄（只有公鑰與憑證鏈）。
+   * 家人裝置之後換家庭金鑰、轉交個人帳金鑰時改用 v3 封裝。降級時刪除晶片內的金鑰與身分紀錄。
+   */
+  const identityHooks = useMemo<IdentityHooks | undefined>(() => {
+    if (!profile?.householdId || !profile.keys) return undefined;
+    return {
+      async publish() {
+        const p = profileRef.current;
+        if (!p?.householdId || !p.keys) throw new Error('加入家庭後才能選');
+        const rec = await createHardwareIdentity({ householdId: p.householdId, member: p.memberId, deviceId: p.deviceId, devicePub: p.keys.publicKey });
+        const m = mutations.deviceIdentity(rec, { memberId: p.memberId, deviceId: p.deviceId });
+        if (typeof m === 'string') throw new Error(m);
+        commit(m);
+      },
+      async unpublish() {
+        const p = profileRef.current;
+        await removeIdentity();
+        if (p && getRow({ entities: mat.current.entities }, 'deviceIdentity', p.deviceId)) commit(mutations.removeDeviceIdentity(p.deviceId));
+      },
+    };
+  }, [profile?.householdId, profile?.keys, commit]);
+
+  // 離開「最高」時中斷（等級已改、身分還在）：補刪
+  useEffect(() => {
+    if (status !== 'ready' || !identityHooks) return;
+    void (async () => {
+      if ((await readStoredIdentity())?.kind === 'hardware' && (await readLevel()) !== 'highest') await identityHooks.unpublish();
+    })().catch(() => undefined);
+  }, [status, identityHooks]);
 
   const value = useMemo<Session>(() => {
     const sync: SyncState = { entities: mat.current.entities };
@@ -846,13 +901,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         return null;
       },
-      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut,
+      deviceInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks,
       deviceRevoked: !!profile?.householdId && isRevoked(sync, profile.deviceId),
       canInvite: !!(hh && secret?.sync), newInviteCode,
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
