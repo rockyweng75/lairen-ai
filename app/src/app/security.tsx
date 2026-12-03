@@ -14,6 +14,8 @@ import { readModuleLock } from '../data/secrets';
 import { useSession } from '../data/session';
 import { BACKUP_QR_MAX } from '../data/householdBackup';
 import { useTheme } from '../theme';
+import type { RelaySignState } from '../data/relayAuth';
+import { deviceLabel, unknownRelayDevices } from '../data/devices';
 
 const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 
@@ -24,7 +26,50 @@ const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 export default function SecuritySettings() {
   const t = useTheme();
   const toast = useToast();
-  const { secret, exportBackup, household, identityHooks } = useSession();
+  const { secret, exportBackup, household, identityHooks, relaySign, sync: data, deviceId: myDeviceId } = useSession();
+  // #59 同步簽章（只有自架中繼）
+  const [relayState, setRelayState] = useState<RelaySignState | null>(null);
+  const [relayNote, setRelayNote] = useState<string | null>(null);
+  const [confirmSigned, setConfirmSigned] = useState<boolean | null>(null);
+  const loadRelay = useCallback(() => {
+    if (!relaySign) { setRelayState(null); return; }
+    setRelayNote(null);
+    void relaySign.state().then(setRelayState, (e) => setRelayNote(e instanceof Error ? e.message : '連不上同步伺服器'));
+  }, [relaySign]);
+  useEffect(() => { loadRelay(); }, [loadRelay]);
+  const applySigned = async (on: boolean) => {
+    setConfirmSigned(null);
+    if (!relaySign) return;
+    try {
+      // 關閉＝降低保護：先驗證 App 鎖
+      if (!on && lockOk?.ok && !(await authenticate('驗證以關閉「只接受裝置簽章」')).ok) return;
+      await relaySign.setSignedOnly(on);
+      toast.show({ message: on ? '已改成只接受裝置簽章的同步請求' : '已關閉「只接受裝置簽章」' });
+    } catch (e) {
+      setRelayNote(e instanceof Error ? e.message : '設定失敗');
+    }
+    loadRelay();
+  };
+  const removeUnknown = async (deviceId: string) => {
+    if (!relaySign) return;
+    try {
+      await relaySign.remove(deviceId);
+      toast.show({ message: `已移除 ${deviceLabel(data, deviceId)}` });
+    } catch (e) {
+      setRelayNote(e instanceof Error ? e.message : '移除失敗');
+    }
+    loadRelay();
+  };
+  const approve = async (deviceId: string) => {
+    if (!relaySign) return;
+    try {
+      await relaySign.approve(deviceId);
+      toast.show({ message: `已核准 ${deviceLabel(data, deviceId)}` });
+    } catch (e) {
+      setRelayNote(e instanceof Error ? e.message : '核准失敗');
+    }
+    loadRelay();
+  };
   const [state, setState] = useState<SecurityState | null>(null);
   const [confirm, setConfirm] = useState<SecurityLevel | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -245,6 +290,46 @@ export default function SecuritySettings() {
         <Text style={[t.type.caption, { color: t.c.muted }]} testID="security-data-state">本機資料：{progress ? `轉換中（${progress}）` : dataLine}</Text>
       </Section>
 
+      {relaySign ? (
+        <Section title="同步簽章" testID="security-relay-sign">
+          <Text style={[t.type.caption, { color: t.c.muted }]}>每個同步請求都由這台裝置的金鑰簽章（「最高」等級在安全晶片內），家裡的伺服器只存公鑰。開啟「只接受裝置簽章」後，只有權杖、沒有裝置金鑰的請求一律拒絕，偷到邀請碼或權杖也用不了。</Text>
+          {relayNote ? <Text style={[t.type.caption, { color: t.c.danger }]} testID="relay-sign-note">{relayNote}</Text> : null}
+          <Text style={[t.type.control, { color: t.c.ink2 }]} testID="relay-sign-me">
+            這台裝置：{!relayState ? '確認中' : relayState.me === 'registered' ? '已登記' : relayState.me === 'pending' ? '等待家人核准' : '伺服器版本較舊，不支援簽章（照舊用權杖）'}
+          </Text>
+          {relayState?.me === 'registered' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.type.body, { color: t.c.ink }]}>只接受裝置簽章</Text>
+                <Text style={[t.type.caption, { color: t.c.muted }]}>全家共用。已登記 {relayState.devices.length} 台裝置。</Text>
+              </View>
+              <Switch
+                value={relayState.signedOnly}
+                onValueChange={(v) => setConfirmSigned(v)}
+                trackColor={{ true: t.accent, false: t.c.fieldBorder }}
+                accessibilityLabel="只接受裝置簽章"
+                testID="relay-signed-only"
+              />
+            </View>
+          ) : null}
+          {relayState?.me === 'registered' ? unknownRelayDevices(data, relayState.devices, myDeviceId).map((d) => (
+            <View key={d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }} testID={`relay-unknown-${d.deviceId}`}>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.type.body, { color: t.c.ink }]}>{deviceLabel(data, d.deviceId)}</Text>
+                <Text style={[t.type.caption, { color: t.c.danger }]}>已登記但不是家人的裝置，不認得就移除</Text>
+              </View>
+              <Button label="移除" size="sm" variant="outline" onPress={() => void removeUnknown(d.deviceId)} testID={`relay-remove-${d.deviceId}`} />
+            </View>
+          )) : null}
+          {relayState?.pending.map((d) => (
+            <View key={d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }}>
+              <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{deviceLabel(data, d.deviceId)} 要求同步</Text>
+              <Button label="核准" size="sm" variant="outline" onPress={() => void approve(d.deviceId)} testID={`relay-approve-${d.deviceId}`} />
+            </View>
+          ))}
+        </Section>
+      ) : null}
+
       {web ? (
         <Section title="自備金鑰">
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
@@ -360,6 +445,17 @@ export default function SecuritySettings() {
         confirmLabel="切換"
         onConfirm={() => confirm && void apply(confirm)}
         onCancel={() => setConfirm(null)}
+      />
+
+      <ConfirmDialog
+        visible={confirmSigned !== null}
+        title={confirmSigned ? '只接受裝置簽章？' : '關閉「只接受裝置簽章」？'}
+        message={confirmSigned
+          ? '全家共用：開啟後，還沒更新 App 的裝置、沒登記的裝置都無法同步；新裝置加入時要由家人在這裡核准。\n\n不可復原的情況：所有已登記的裝置都遺失或重設時，只能由伺服器管理者手動關閉。'
+          : '關閉後，只有權杖（例如被偷走的邀請碼）也能同步。需要先驗證 App 鎖。'}
+        confirmLabel={confirmSigned ? '開啟' : '關閉'}
+        onConfirm={() => confirmSigned !== null && void applySigned(confirmSigned)}
+        onCancel={() => setConfirmSigned(null)}
       />
 
       <BottomSheet

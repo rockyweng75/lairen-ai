@@ -44,7 +44,7 @@
 - L727 回報問題與診斷日誌（#86）
 - L740 使用聲明與法律文件（#90）
 
-## docs/security.md（52 KB，395 行）
+## docs/security.md（54 KB，405 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -89,8 +89,9 @@
 - L366 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
 - L382 14. 安全等級（#59，需統籌確認）
   - L384 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
+  - L396 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
 
-## docs/sync-design.md（30 KB，248 行）
+## docs/sync-design.md（30 KB，251 行）
 
 - L6 1. 核心原則
 - L13 2. 變更紀錄（Op）
@@ -106,11 +107,11 @@
 - L168 5. 三種管道
   - L170 A. 共用雲端資料夾（Google 雲端硬碟）
   - L198 B. 家裡自架（同步中繼）
-  - L206 C. 同網路直連
-- L213 6. 對既有程式的影響
-- L223 7. 實作順序（取代原 M2 之前插入）
-- L233 8. 實作狀態（2026-11-13）
-- L245 9. 待確認
+  - L208 C. 同網路直連
+- L215 6. 對既有程式的影響
+- L225 7. 實作順序（取代原 M2 之前插入）
+- L235 8. 實作狀態（2026-11-13）
+- L248 9. 待確認
 
 ## docs/handoff.md（36 KB，409 行）
 
@@ -153,7 +154,7 @@
   - L99 部署步驟（擁有者操作）
 - L117 6. 測試
 
-## docs/progress.md（58 KB，306 行）
+## docs/progress.md（59 KB，316 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -178,3 +179,4 @@
 - L277 首頁改為跨模組「今天」（#63 第 1 部分）
 - L286 底部分頁統一（#63 第 2 部分）
 - L298 安全等級「最高」與 v3 封裝（#59 第 1 部分）
+- L307 同步中繼的裝置簽章請求（#59 第 2 部分）

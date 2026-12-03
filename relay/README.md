@@ -25,6 +25,13 @@ docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET
 
 限流只記在記憶體，重啟後歸零。安全設計見 `docs/security.md`。
 
+## 裝置簽章（#59）
+
+- App 第一次同步時自動登記這台的簽章公鑰（`meta.json` 的 `devices`，只有公鑰）；之後每個請求帶 `X-Lairen-Device`、`X-Lairen-Ts`、`X-Lairen-Nonce`、`X-Lairen-Sig`
+- 家人可在 App「安全性 → 同步簽章」開啟「只接受裝置簽章」（`meta.json` 的 `signedOnly`）：只有權杖的請求一律 401；新裝置自行登記後進入 `pending`，由已登記的裝置核准
+- 所有已登記的裝置都遺失時：管理者停掉中繼、把該家庭 `meta.json` 的 `"signedOnly": true` 改成 `false` 再啟動
+- 中繼需要大致正確的時間（與手機相差 5 分鐘內）
+
 ## 自架 TLS（建議）
 
 同步內容本來就是家庭金鑰加密的密文，但**同步權杖**是放在 HTTP 標頭裡的；用 `http://` 時同一個 Wi-Fi 上的人可能看到它（拿到權杖可以塞垃圾批次，但看不懂內容）。三種做法擇一：

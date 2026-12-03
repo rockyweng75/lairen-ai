@@ -197,6 +197,8 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 
 ### B. 家裡自架（同步中繼）
 
+- #59 裝置簽章：每個請求由裝置的 P-256 金鑰簽（method、路徑、body 雜湊、時間戳、nonce），中繼只存公鑰；家庭可開「只接受簽章」，新裝置要家人核准。細節：docs/security.md §14.2
+
 - 一個很小的 Docker 服務：只負責儲存和轉發加密的變更紀錄與照片（`POST /ops`、`GET /ops?vector=`、WebSocket 通知），**不理解資料內容**。
 - 取代現在的 NestJS 業務 API；業務規則全部移到 App。
 - 有即時通知；在外面需要透過 Tailscale 等方式連回家。
@@ -240,6 +242,7 @@ AI 助手：本機 Gemini 優先；雲端備援改為使用者自行填寫 Claud
 - 2026-11-26：自備金鑰分享給家人（§4.5，分支 issue-93-key-share，待統籌確認）
 - 2026-11-26：親友圈（§4.6，分支 issue-95-circle，待統籌確認）
 - 2026-12-03：安全等級「最高」、v3 封裝（§4.7，分支 issue-59-highest，待統籌確認）
+- 2026-12-03：同步中繼裝置簽章（§5.B，分支 issue-59-relay-sign，待統籌確認）
 - 待做：M1.5e 同網路直連
 
 ## 9. 待確認

@@ -303,3 +303,13 @@
 - App：`data/identity.ts`（可注入的晶片介面）；`secrets.ts` 最高等級切換、`LEVEL_RANK`／`isDowngrade`、每級「不可復原的情況」；session 發布／刪除身分、v3 收件與換金鑰；安全性頁開放「最高」、往下切先驗證 App 鎖、身分金鑰失效提示
 - 測試：shared `identity.test.ts`（9：身分自簽與綁定、high-S、v2／v3 並存、沒有晶片解不開、竄改、exclude、個人帳 p256 轉交與輪換）；app `security59.test.ts`（9：晶片替身產生／失效／失敗、切換最高↔加強↔標準、不能選的情況、降級驗證）
 - 需實機：StrongBox／TEE 手機、Android 11 以下與無硬體金鑰庫手機、v3 封裝在兩台手機間收發、更換指紋後的復原
+
+## 同步中繼的裝置簽章請求（#59 第 2 部分）
+
+- 堆疊在第 1 部分（最高等級）之上
+- `@home/shared` `sync/relaySign.ts`（簽章字串、`signRelayRequest`、`verifyRelayRequest`）；`relayTransport` 加 `sign`（所有請求、換權杖、輪換查詢、WebSocket 網址），新增 `relayDevices`／`registerRelayDevice`／`approveRelayDevice`／`removeRelayDevice`／`setRelaySignedOnly`
+- relay：裝置公鑰登記（自簽或已登記裝置背書）、待核准、`/policy` 只接受簽章（要簽章才能改）、時間差 5 分鐘、nonce 防重放、WebSocket 查詢字串簽章、CORS 標頭
+- App：`data/relayAuth.ts`（自動登記、舊版中繼不簽）、同步／換權杖／WebSocket 帶簽章、加入時待核准提示、移除裝置刪中繼公鑰、升降「最高」時舊金鑰背書新金鑰；安全性頁「同步簽章」（狀態、只接受簽章＋ConfirmDialog、核准新裝置）
+- 測試：relay `sign.test.ts`（9：格式一致、自行登記、竄改 body／路徑、時間差、重放、只接受簽章、待核准與核准、WebSocket、移除與關閉）；app `relaySign59.test.ts`（6）
+- e2e：新增 `e2e/relay-sign.web.js`（自動登記、開啟只接受簽章、只有權杖被拒、待核准→核准→加入）；`relay.web.js` 通過（兩台網頁版自動登記並簽章同步）
+- 需實機：安全晶片簽章的同步速度（每個請求一次 ECDSA）、手機時間不準時的提示

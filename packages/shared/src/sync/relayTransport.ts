@@ -1,4 +1,5 @@
 import type { Envelope, SnapshotEnvelope, Transport } from './engine';
+import { signRelayRequest, type RelaySigner } from './relaySign';
 
 /**
  * 管道 B：家裡自架的同步中繼。中繼只存加密批次與照片，不理解內容。
@@ -10,17 +11,42 @@ export class RelayError extends Error {
   }
 }
 
-export function relayTransport(cfg: { url: string; token: string; householdId: string }, f: typeof fetch = fetch): Transport {
-  const base = `${cfg.url.replace(/\/+$/, '')}/h/${encodeURIComponent(cfg.householdId)}`;
-  const headers = { Authorization: `Bearer ${cfg.token}` };
+export interface RelayCfg {
+  url: string;
+  token: string;
+  householdId: string;
+  /** #59 裝置簽章：有的話每個請求都簽 */
+  sign?: RelaySigner | null;
+}
+
+const relayPath = (cfg: RelayCfg, path: string) => `/h/${encodeURIComponent(cfg.householdId)}${path}`;
+const relayBase = (cfg: RelayCfg) => cfg.url.replace(/\/+$/, '');
+
+/** 送出（有簽章設定就簽：路徑從 /h/ 開始，反向代理去掉前綴後中繼看到的一樣） */
+async function relayFetch(f: typeof fetch, cfg: RelayCfg, path: string, init: RequestInit = {}): Promise<Response> {
+  const full = relayPath(cfg, path);
+  const sig = cfg.sign ? await signRelayRequest(cfg.sign, init.method ?? 'GET', full, (init.body as Uint8Array | string | undefined) ?? null) : {};
+  try {
+    return await f(relayBase(cfg) + full, { ...init, headers: { Authorization: `Bearer ${cfg.token}`, ...sig, ...((init.headers as Record<string, string>) ?? {}) } });
+  } catch {
+    throw new RelayError('連不上同步伺服器', 0);
+  }
+}
+
+/** 中繼回 401 的原因：signature required＝家庭只接受簽章、unknown device／pending＝這台還沒登記或等家人核准 */
+async function authError(res: Response): Promise<RelayError> {
+  let code = '';
+  try { code = String(((await res.clone().json()) as { error?: string }).error ?? ''); } catch { /* 不是 JSON */ }
+  if (code === 'signature required') return new RelayError('家裡的伺服器只接受裝置簽章，請更新 App 或請家人核准這台裝置', res.status);
+  if (code === 'device pending') return new RelayError('這台裝置等待家人核准後才能同步', res.status);
+  if (code === 'unknown device' || code === 'bad signature' || code === 'clock skew' || code === 'replayed') return new RelayError(code === 'clock skew' ? '手機時間和伺服器差太多，請校正時間' : '同步伺服器不認得這台裝置的簽章', res.status);
+  return new RelayError('同步伺服器拒絕存取，請確認邀請碼', res.status);
+}
+
+export function relayTransport(cfg: RelayCfg, f: typeof fetch = fetch): Transport {
   const call = async (path: string, init: RequestInit = {}) => {
-    let res: Response;
-    try {
-      res = await f(base + path, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
-    } catch {
-      throw new RelayError('連不上同步伺服器', 0);
-    }
-    if (res.status === 401 || res.status === 403) throw new RelayError('同步伺服器拒絕存取，請確認邀請碼', res.status);
+    const res = await relayFetch(f, cfg, path, init);
+    if (res.status === 401 || res.status === 403) throw await authError(res);
     if (res.status === 429) throw new RelayError('同步太頻繁，請稍後再試', 429);
     return res;
   };
@@ -71,29 +97,15 @@ export function relayTransport(cfg: { url: string; token: string; householdId: s
  * 舊權杖之後不能寫入，30 天內只能讀換權杖當下已有的批次（讓還沒換的家人拿到新金鑰封裝）。
  * 帶 epoch／rotation 時，中繼記下採用的輪換；同一版本已被別台換過會回 409。
  */
-export async function rotateRelayToken(cfg: { url: string; token: string; householdId: string }, newToken: string, f: typeof fetch = fetch, meta?: { epoch: number; rotation: string }) {
-  let res: Response;
-  try {
-    res = await f(`${cfg.url.replace(/\/+$/, '')}/h/${encodeURIComponent(cfg.householdId)}/rotate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify({ token: newToken, ...(meta ?? {}) }),
-    });
-  } catch {
-    throw new RelayError('連不上同步伺服器', 0);
-  }
+export async function rotateRelayToken(cfg: RelayCfg, newToken: string, f: typeof fetch = fetch, meta?: { epoch: number; rotation: string }) {
+  const res = await relayFetch(f, cfg, '/rotate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: newToken, ...(meta ?? {}) }) });
   if (res.status === 409) throw new RelayError('另一台裝置剛好也在換金鑰', 409);
   if (!res.ok) throw new RelayError(res.status === 401 || res.status === 403 ? '沒有權限更換權杖' : '更換權杖失敗', res.status);
 }
 
 /** 中繼採用的輪換紀錄（版本 → rotation）；舊權杖也讀得到 */
-export async function relayRotations(cfg: { url: string; token: string; householdId: string }, f: typeof fetch = fetch): Promise<Record<number, string>> {
-  let res: Response;
-  try {
-    res = await f(`${cfg.url.replace(/\/+$/, '')}/h/${encodeURIComponent(cfg.householdId)}/rotation`, { headers: { Authorization: `Bearer ${cfg.token}` } });
-  } catch {
-    throw new RelayError('連不上同步伺服器', 0);
-  }
+export async function relayRotations(cfg: RelayCfg, f: typeof fetch = fetch): Promise<Record<number, string>> {
+  const res = await relayFetch(f, cfg, '/rotation');
   if (!res.ok) throw new RelayError('同步伺服器錯誤', res.status);
   const body = (await res.json()) as { rotations?: Array<{ epoch: number; rotation: string }> };
   return Object.fromEntries((body.rotations ?? []).map((r) => [r.epoch, r.rotation]));
@@ -117,7 +129,53 @@ export async function registerHousehold(url: string, householdId: string, token:
   if (!res.ok) throw new RelayError('登記失敗', res.status);
 }
 
-/** 即時通知網址（WebSocket） */
-export function relayWsUrl(cfg: { url: string; token: string; householdId: string }) {
-  return `${cfg.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/h/${encodeURIComponent(cfg.householdId)}/ws?token=${encodeURIComponent(cfg.token)}`;
+/** 即時通知網址（WebSocket）；有簽章設定時把簽章放在查詢字串（簽的路徑是 /h/<家庭>/ws） */
+export async function relayWsUrl(cfg: RelayCfg): Promise<string> {
+  const base = `${relayBase(cfg).replace(/^http/, 'ws')}${relayPath(cfg, '/ws')}?token=${encodeURIComponent(cfg.token)}`;
+  if (!cfg.sign) return base;
+  const h = await signRelayRequest(cfg.sign, 'GET', relayPath(cfg, '/ws'), null);
+  return `${base}&${Object.entries(h).map(([k, v]) => `${k.replace('x-lairen-', '')}=${encodeURIComponent(v)}`).join('&')}`;
+}
+
+// ── #59 裝置簽章：中繼上的裝置公鑰與「只接受簽章」 ─────────────────
+export interface RelayDeviceList {
+  signedOnly: boolean;
+  devices: Array<{ deviceId: string; pub: string; at: string }>;
+  /** 只接受簽章時，自行登記、等家人核准的裝置 */
+  pending: Array<{ deviceId: string; pub: string; at: string }>;
+}
+
+async function relayJson<T>(f: typeof fetch, cfg: RelayCfg, path: string, init: RequestInit = {}): Promise<{ status: number; body: T }> {
+  const res = await relayFetch(f, cfg, path, init);
+  if (res.status === 401 || res.status === 403) throw await authError(res);
+  if (res.status === 409) throw new RelayError('這台裝置已用另一把金鑰登記，請家人在已核准的裝置上移除後再試', 409);
+  if (!res.ok) throw new RelayError('同步伺服器錯誤', res.status);
+  return { status: res.status, body: (await res.json().catch(() => ({}))) as T };
+}
+
+export async function relayDevices(cfg: RelayCfg, f: typeof fetch = fetch): Promise<RelayDeviceList> {
+  const r = await relayJson<Partial<RelayDeviceList>>(f, cfg, '/devices');
+  return { signedOnly: !!r.body.signedOnly, devices: r.body.devices ?? [], pending: r.body.pending ?? [] };
+}
+
+/**
+ * 登記裝置簽章公鑰：請求由要登記的那把金鑰自己簽（證明持有私鑰）→ 未開「只接受簽章」時直接生效；
+ * 已開啟時進入待核准（pending）。由已登記的裝置代為登記（例：核准）則直接生效。
+ */
+export async function registerRelayDevice(cfg: RelayCfg, device: { deviceId: string; pub: string }, f: typeof fetch = fetch): Promise<'registered' | 'pending'> {
+  const r = await relayJson<{ status?: string }>(f, cfg, '/devices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(device) });
+  return r.status === 202 ? 'pending' : 'registered';
+}
+
+export async function approveRelayDevice(cfg: RelayCfg, deviceId: string, f: typeof fetch = fetch): Promise<void> {
+  await relayJson(f, cfg, `/devices/${encodeURIComponent(deviceId)}/approve`, { method: 'POST' });
+}
+
+export async function removeRelayDevice(cfg: RelayCfg, deviceId: string, f: typeof fetch = fetch): Promise<void> {
+  await relayJson(f, cfg, `/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+}
+
+/** 家庭的「只接受簽章」（要由已登記的裝置簽章才能改，偷到權杖也關不掉） */
+export async function setRelaySignedOnly(cfg: RelayCfg, signedOnly: boolean, f: typeof fetch = fetch): Promise<void> {
+  await relayJson(f, cfg, '/policy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signedOnly }) });
 }
