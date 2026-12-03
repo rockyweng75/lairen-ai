@@ -50,6 +50,11 @@ jobs:
             exit 1
           fi
 
+      - name: 釋放磁碟空間（原生建置很吃空間）
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/node_modules/.cache "$AGENT_TOOLSDIRECTORY/CodeQL" /usr/local/.ghcup /usr/local/share/powershell
+          df -h / | tail -1
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -93,8 +98,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ "$BUILD_TYPE" = "release" ]; then task=assembleRelease; else task=assembleDebug; fi
-          ./gradlew "$task" --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" -Dkotlin.daemon.jvm.options="-Xmx2g"
+          # debug 只建 arm64-v8a（省空間與時間）；release 建全部架構
+          if [ "$BUILD_TYPE" = "release" ]; then task=assembleRelease; arch=armeabi-v7a,arm64-v8a,x86,x86_64; else task=assembleDebug; arch=arm64-v8a; fi
+          ./gradlew "$task" "-PreactNativeArchitectures=$arch" --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" -Dkotlin.daemon.jvm.options="-Xmx2g"
 
       - name: 整理 APK
         id: apk
