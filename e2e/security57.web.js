@@ -97,6 +97,9 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
   check(/crash with/.test(preview), '未處理的錯誤也有記下');
   check(await A.getByTestId('security-lock-unavailable').isVisible(), '網頁版顯示不支援 App 鎖');
   check(await A.getByTestId('security-level-enhanced').isDisabled(), '網頁版不能選「加強」');
+  // #59：網頁版只能選標準（最高也不能選）
+  check(await A.getByTestId('security-level-highest').isDisabled(), '網頁版不能選「最高」');
+  check((await A.getByTestId('security-level-highest').innerText()).includes('網頁版只能使用「標準」'), '「最高」顯示網頁版只能用標準');
   await A.screenshot({ path: path.join(SHOTS, 's57-security.png'), fullPage: true });
 
   console.log('page errors（預期有 1 筆刻意丟出的錯誤）:', errs.length);

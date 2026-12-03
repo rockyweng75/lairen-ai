@@ -6,6 +6,7 @@ import { gcm } from '@noble/ciphers/aes';
 import { defaultRandom, fromBase64Url, toBase64Url, type RandomBytes } from './crypto';
 import type { SyncConfig } from './invite';
 import { unwrapGrant } from './keys';
+import { ephemeralP256, p256SharedX } from './identity';
 
 /**
  * 換家庭金鑰與同步權杖（#52）。
@@ -28,6 +29,13 @@ export interface HouseholdKeyGrant {
   from: string;
   fromPub: string;
   sealed: string;
+  /**
+   * 封裝格式版本（#59）：沒有＝v2（X25519）；3＝收件裝置有硬體身分金鑰，另加 P-256 ECDH（安全晶片內運算）。
+   * 兩種並存，收件端依版本處理；既有密文不改。
+   */
+  v?: 3;
+  /** v3：收件裝置的 P-256 金鑰協商公鑰 */
+  recipientAgree?: string;
 }
 
 /** 封裝內容（只有收件裝置解得開） */
@@ -77,9 +85,42 @@ export interface HouseholdKeyRing {
 }
 
 const INFO = utf8ToBytes('homeinv-household-key-v2');
+const INFO_V3 = utf8ToBytes('homeinv-household-key-v3');
 
 const aad = (householdId: string, g: Omit<HouseholdKeyGrant, 'sealed'>) =>
-  utf8ToBytes(`${householdId}|${g.epoch}|${g.rotation}|${g.recipient}|${g.recipientPub}|${g.from}|${g.fromPub}`);
+  utf8ToBytes(g.v === 3
+    ? `v3|${householdId}|${g.epoch}|${g.rotation}|${g.recipient}|${g.recipientPub}|${g.recipientAgree}|${g.from}|${g.fromPub}`
+    : `${householdId}|${g.epoch}|${g.rotation}|${g.recipient}|${g.recipientPub}|${g.from}|${g.fromPub}`);
+
+/** v3：ikm 再加上 P-256(臨時, 收件裝置晶片內的金鑰協商金鑰)；沒有安全晶片算不出來 */
+function deriveKeyV3(ephShared: Uint8Array, staticShared: Uint8Array, p256Shared: Uint8Array, ephPub: Uint8Array, rPub: Uint8Array, sPub: Uint8Array, ephP: Uint8Array, rAgree: Uint8Array) {
+  const ikm = new Uint8Array(96);
+  ikm.set(ephShared, 0);
+  ikm.set(staticShared, 32);
+  ikm.set(p256Shared, 64);
+  const salt = new Uint8Array(96 + 65 + 65);
+  salt.set(ephPub, 0);
+  salt.set(rPub, 32);
+  salt.set(sPub, 64);
+  salt.set(ephP, 96);
+  salt.set(rAgree, 161);
+  return hkdf(sha256, ikm, salt, INFO_V3, 32);
+}
+
+/** v3 封裝的臨時 P-256 公鑰（base64url）；收件端先交給安全晶片算 ECDH */
+export function householdV3Ephemerals(grants: HouseholdKeyGrant[], deviceId: string): string[] {
+  const out: string[] = [];
+  for (const g of grants) {
+    if (g.v !== 3 || g.recipient !== deviceId) continue;
+    try {
+      const b = fromBase64Url(g.sealed);
+      if (b.length >= 32 + 65 + 12 + 16) out.push(toBase64Url(b.slice(32, 97)));
+    } catch {
+      /* 格式錯誤 */
+    }
+  }
+  return out;
+}
 
 function deriveKey(ephShared: Uint8Array, staticShared: Uint8Array, ephPub: Uint8Array, rPub: Uint8Array, sPub: Uint8Array) {
   const ikm = new Uint8Array(64);
@@ -96,7 +137,7 @@ function deriveKey(ephShared: Uint8Array, staticShared: Uint8Array, ephPub: Uint
 export function sealHouseholdKey(
   householdId: string,
   sender: { deviceId: string; privateKey: string; publicKey: string },
-  recipient: { deviceId: string; publicKey: string },
+  recipient: { deviceId: string; publicKey: string; agree?: string },
   payload: HouseholdKeyPayload,
   random: RandomBytes = defaultRandom,
 ): HouseholdKeyGrant {
@@ -104,6 +145,20 @@ export function sealHouseholdKey(
   const eph = random(32);
   const ephPub = x25519.getPublicKey(eph);
   const rPub = fromBase64Url(recipient.publicKey);
+  if (recipient.agree) {
+    const h3 = { ...head, v: 3 as const, recipientAgree: recipient.agree };
+    const ephP = ephemeralP256(random);
+    const rAgree = fromBase64Url(recipient.agree);
+    const k = deriveKeyV3(x25519.getSharedSecret(eph, rPub), x25519.getSharedSecret(fromBase64Url(sender.privateKey), rPub), p256SharedX(ephP.priv, rAgree), ephPub, rPub, fromBase64Url(sender.publicKey), ephP.pub, rAgree);
+    const nonce = random(12);
+    const ct = gcm(k, nonce, aad(householdId, h3)).encrypt(utf8ToBytes(JSON.stringify(payload)));
+    const out = new Uint8Array(32 + 65 + 12 + ct.length);
+    out.set(ephPub, 0);
+    out.set(ephP.pub, 32);
+    out.set(nonce, 97);
+    out.set(ct, 109);
+    return { ...h3, sealed: toBase64Url(out) };
+  }
   const k = deriveKey(x25519.getSharedSecret(eph, rPub), x25519.getSharedSecret(fromBase64Url(sender.privateKey), rPub), ephPub, rPub, fromBase64Url(sender.publicKey));
   const nonce = random(12);
   const ct = gcm(k, nonce, aad(householdId, head)).encrypt(utf8ToBytes(JSON.stringify(payload)));
@@ -114,17 +169,37 @@ export function sealHouseholdKey(
   return { ...head, sealed: toBase64Url(out) };
 }
 
-/** 解開給這台的封裝；內容與紀錄欄位不一致或被竄改時丟出錯誤 */
-export function openHouseholdKey(householdId: string, recipientPriv: string, g: HouseholdKeyGrant): HouseholdKeyPayload {
+/**
+ * 解開給這台的封裝；內容與紀錄欄位不一致或被竄改時丟出錯誤。
+ * v3 需要 p256（臨時公鑰 → 安全晶片算出的共享秘密，見 householdV3Ephemerals／precomputeP256）。
+ */
+export function openHouseholdKey(householdId: string, recipientPriv: string, g: HouseholdKeyGrant, p256?: Record<string, Uint8Array>): HouseholdKeyPayload {
   const b = fromBase64Url(g.sealed);
-  if (b.length < 44 + 16) throw new Error('密文長度不正確');
+  const v3 = g.v === 3;
+  if (g.v != null && !v3) throw new Error('不支援的封裝版本');
+  if (b.length < (v3 ? 109 : 44) + 16) throw new Error('密文長度不正確');
   const priv = fromBase64Url(recipientPriv);
   const rPub = x25519.getPublicKey(priv);
   if (toBase64Url(rPub) !== g.recipientPub) throw new Error('不是給這台裝置的封裝');
   const ephPub = b.slice(0, 32);
-  const k = deriveKey(x25519.getSharedSecret(priv, ephPub), x25519.getSharedSecret(priv, fromBase64Url(g.fromPub)), ephPub, rPub, fromBase64Url(g.fromPub));
   const { sealed: _s, ...head } = g;
-  const p = JSON.parse(bytesToUtf8(gcm(k, b.slice(32, 44), aad(householdId, head)).decrypt(b.slice(44)))) as HouseholdKeyPayload;
+  let k: Uint8Array;
+  let body: Uint8Array;
+  let nonce: Uint8Array;
+  if (v3) {
+    if (!g.recipientAgree) throw new Error('封裝缺少收件金鑰');
+    const ephP = b.slice(32, 97);
+    const shared = p256?.[toBase64Url(ephP)];
+    if (!shared) throw new Error('需要這台裝置的安全晶片');
+    k = deriveKeyV3(x25519.getSharedSecret(priv, ephPub), x25519.getSharedSecret(priv, fromBase64Url(g.fromPub)), shared, ephPub, rPub, fromBase64Url(g.fromPub), ephP, fromBase64Url(g.recipientAgree));
+    nonce = b.slice(97, 109);
+    body = b.slice(109);
+  } else {
+    k = deriveKey(x25519.getSharedSecret(priv, ephPub), x25519.getSharedSecret(priv, fromBase64Url(g.fromPub)), ephPub, rPub, fromBase64Url(g.fromPub));
+    nonce = b.slice(32, 44);
+    body = b.slice(44);
+  }
+  const p = JSON.parse(bytesToUtf8(gcm(k, nonce, aad(householdId, head)).decrypt(body))) as HouseholdKeyPayload;
   if (p.epoch !== g.epoch || p.rotation !== g.rotation || typeof p.key !== 'string') throw new Error('封裝內容不一致');
   return p;
 }
@@ -170,6 +245,10 @@ export function planHouseholdKeyRotation(input: {
   revoke?: string[];
   removeMember?: string | null;
   sync: SyncConfig | null;
+  /** 有硬體身分金鑰的裝置（裝置 id → P-256 金鑰協商公鑰）：用 v3 封裝（#59） */
+  agree?: Record<string, string>;
+  /** 不封裝給這些裝置（#59 家庭規則：未通過硬體證明、使用者決定排除） */
+  exclude?: string[];
   random?: RandomBytes;
 }): RotationPlan | string {
   const random = input.random ?? defaultRandom;
@@ -187,13 +266,13 @@ export function planHouseholdKeyRotation(input: {
   const missingMembers: string[] = [];
   for (const m of input.members) {
     if (m.isDeleted || m.id === input.removeMember) continue;
-    const devs = Object.entries(m.devices ?? {}).filter(([id, pub]) => !!pub && !revokeNow.has(id) && !isRevokedDevice(input.revokes, id));
+    const devs = Object.entries(m.devices ?? {}).filter(([id, pub]) => !!pub && !revokeNow.has(id) && !isRevokedDevice(input.revokes, id) && (id === input.me.deviceId || !input.exclude?.includes(id)));
     if (!devs.length) {
       if (m.id !== input.me.member) missingMembers.push(m.id);
       continue;
     }
     for (const [deviceId, publicKey] of devs) {
-      grants.push(sealHouseholdKey(input.householdId, input.me, { deviceId, publicKey }, payload, random));
+      grants.push(sealHouseholdKey(input.householdId, input.me, { deviceId, publicKey, agree: input.agree?.[deviceId] }, payload, random));
       // 也封裝給自己：換權杖後若來不及存檔（App 被關掉），重開時仍能從紀錄取回
       if (deviceId !== input.me.deviceId) recipients.push({ member: m.id, deviceId });
     }
@@ -227,6 +306,10 @@ export function receiveHouseholdKeys(input: {
   ring: HouseholdKeyRing;
   /** 中繼採用的輪換（版本 → rotation） */
   winners?: Record<number, string>;
+  /** 這台的硬體金鑰協商公鑰（v3 封裝的收件金鑰需一致） */
+  agree?: string;
+  /** v3：安全晶片算好的共享秘密（臨時公鑰 → 32 bytes） */
+  p256?: Record<string, Uint8Array>;
 }): ReceivedKeys {
   const { ring } = input;
   const found = new Map<number, Array<{ rotation: string; from: string; payload: HouseholdKeyPayload }>>();
@@ -234,9 +317,10 @@ export function receiveHouseholdKeys(input: {
   for (const g of input.grants) {
     if (g.recipient !== input.deviceId || g.recipientPub !== input.publicKey) continue;
     if (ring.rotations?.[g.epoch] === g.rotation) continue; // 已收過這次輪換
+    if (g.v === 3 && (!input.agree || g.recipientAgree !== input.agree)) continue;
     if (!trustedSender(input.members, input.revokes, g.from, g.fromPub, g.epoch)) continue;
     try {
-      add(g.epoch, { rotation: g.rotation, from: g.from, payload: openHouseholdKey(input.householdId, input.privateKey, g) });
+      add(g.epoch, { rotation: g.rotation, from: g.from, payload: openHouseholdKey(input.householdId, input.privateKey, g, input.p256) });
     } catch {
       /* 被竄改或不是給我的 */
     }

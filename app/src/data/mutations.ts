@@ -9,7 +9,7 @@ import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
 import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
-import type { DeviceClaim, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
+import type { DeviceClaim, DeviceIdentity, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import { isShareableService, keyShareGrantId } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
 import { getRow, liveRows, SyncState } from './sync';
@@ -46,7 +46,8 @@ const VERB: Record<TxType, string> = { In: '入庫', Use: '用掉', Discard: '�
 const PURCHASE_ENTITIES = ['purchase', 'purchaseLine', 'ledgerEntry', 'batch', 'transaction', 'asset', 'invoice', 'productAlias', 'itemBarcode', 'planCompletion'];
 
 /** 個人帳金鑰封裝：配對轉交（版本 1）id＝成員:裝置；輪換的另加版本，舊版不會被蓋掉 */
-const grantOp = (g: PersonalKeyGrant): OpDraft => create('personalKeyGrant', g.version && g.version > 1 ? `${g.member}:${g.recipient}:v${g.version}` : `${g.member}:${g.recipient}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed, ...(g.version && g.version > 1 ? { version: g.version } : {}) });
+// #59：p256 封裝（收件裝置有硬體身分金鑰）另加 :p256，不蓋掉同一台的 X25519 封裝
+const grantOp = (g: PersonalKeyGrant): OpDraft => create('personalKeyGrant', `${g.version && g.version > 1 ? `${g.member}:${g.recipient}:v${g.version}` : `${g.member}:${g.recipient}`}${g.alg === 'p256' ? ':p256' : ''}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed, ...(g.version && g.version > 1 ? { version: g.version } : {}), ...(g.alg === 'p256' ? { alg: g.alg, agree: g.agree } : {}) });
 
 /**
  * 調查的管理動作（延長、結束、採用、提醒、刪除）只有發起人或管理者能做（#80 ②）：
@@ -1380,6 +1381,19 @@ export const mutations = {
   /** 同一成員的新裝置登記（附配對碼證明；以 deviceId 為 id，多台裝置不互相覆蓋） */
   deviceClaim(claim: DeviceClaim): Mutation {
     return { label: '登記我的另一台裝置', ops: [create('deviceClaim', claim.deviceId, { ...claim })] };
+  },
+  /**
+   * 裝置身分（#59，id＝裝置 id）：只有公鑰、自簽與硬體證明憑證鏈；私鑰在安全晶片或加密區，不寫進紀錄。
+   * 只能登記這台自己的身分（成員與裝置要一致）。
+   */
+  deviceIdentity(r: DeviceIdentity, me: { memberId: string; deviceId: string }): Mutation | string {
+    if (r.member !== me.memberId || r.deviceId !== me.deviceId) return '只能登記這台裝置的身分金鑰';
+    const fields: Record<string, unknown> = { member: r.member, deviceId: r.deviceId, devicePub: r.devicePub, sign: r.sign, agree: r.agree, hw: r.hw, at: r.at, sig: r.sig, strongBox: r.strongBox ?? null, attest: r.attest ?? null };
+    return { label: r.hw ? '登記安全晶片身分金鑰' : '登記裝置身分金鑰', ops: [create('deviceIdentity', r.deviceId, fields)] };
+  },
+  /** 刪除這台的身分（離開「最高」）：之後家人改回 v2 封裝 */
+  removeDeviceIdentity(deviceId: string): Mutation {
+    return { label: '刪除裝置身分金鑰', ops: [del('deviceIdentity', deviceId)] };
   },
   /** 個人帳金鑰封裝給同一成員的其他裝置：只含收件裝置 id、公鑰與密文 */
   personalKeyGrants(grants: PersonalKeyGrant[]): Mutation {

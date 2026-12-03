@@ -2,7 +2,7 @@ import { BACKUP_PART_LABEL, BACKUP_PARTS, passphraseProblem, pinCheckText, pinPr
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { BackHeader, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, SegmentedControl, Section, useToast } from '../components';
-import { getSecurityState, LEVEL_INFO, levelProblem, setAppLock, setLockTimeout, setModuleLock, setRememberByok, setSecurityLevel, type AppLockSettings, type LockTimeout, type SecurityLevel, type SecurityState } from '../data/secrets';
+import { getSecurityState, isDowngrade, LEVEL_INFO, levelProblem, setAppLock, setLockTimeout, setModuleLock, setRememberByok, setSecurityLevel, type AppLockSettings, type LockTimeout, type SecurityLevel, type SecurityState } from '../data/secrets';
 import { authenticate, lockAvailable, TIMEOUT_OPTIONS, timeoutLabel } from '../data/appLock';
 import { effectiveTimeout, isLockOn, lockableModules, lockMethodProblem, toggleModuleLock, type LockKey } from '../data/moduleLock';
 import { clearPin, setPin as savePin, verifyPin } from '../data/pin';
@@ -18,13 +18,13 @@ import { useTheme } from '../theme';
 const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 
 /**
- * 安全性（#56、#57；與 #59 共用）：安全等級（基本／標準／加強，最高之後開放）、本機資料加密狀態、App 鎖、
+ * 安全性（#56、#57、#59）：安全等級（基本／標準／加強／最高）、本機資料加密狀態、App 鎖、
  * 網頁版提醒與「記住自備金鑰」、加密匯出家庭金鑰（換手機用）、錯誤紀錄（已遮蔽）。
  */
 export default function SecuritySettings() {
   const t = useTheme();
   const toast = useToast();
-  const { secret, exportBackup, household } = useSession();
+  const { secret, exportBackup, household, identityHooks } = useSession();
   const [state, setState] = useState<SecurityState | null>(null);
   const [confirm, setConfirm] = useState<SecurityLevel | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -161,9 +161,14 @@ export default function SecuritySettings() {
   const apply = async (level: SecurityLevel) => {
     setConfirm(null);
     setError(null);
+    // #59：往下切先驗證 App 鎖（沒有生物辨識或螢幕鎖的手機無法驗證，照舊切換）
+    if (state && isDowngrade(state.level, level) && lockOk?.ok) {
+      const v = await authenticate(`驗證以改成「${LEVEL_INFO[level].label}」`);
+      if (!v.ok) return setError(v.reason ?? '驗證沒有通過，等級沒有改變');
+    }
     setProgress('準備中');
     try {
-      const r = await setSecurityLevel(level, { sync }, setProgress);
+      const r = await setSecurityLevel(level, { sync, identity: identityHooks }, setProgress);
       toast.show({ message: `已改成「${LEVEL_INFO[level].label}」` });
       if (r.failed) setError(`有 ${r.failed} 筆資料解不開（可能是舊手機的資料），已保留原樣，同步時會從家人那邊再取得。`);
     } catch (e) {
@@ -207,12 +212,13 @@ export default function SecuritySettings() {
       {web ? <Notice tone="info" text="網頁版較不安全，建議只在自己的電腦使用。加密金鑰鎖在這個瀏覽器裡，但同一個網站上的惡意程式或擴充功能仍可能讀到資料。" testID="security-web-notice" /> : null}
       {state?.weak ? <Notice text={`加密較弱：${state.weak}`} testID="security-weak" /> : null}
       {error ? <Notice text={error} testID="security-error" /> : null}
+      {state?.identityLost ? <Notice text="這台手機安全晶片內的身分金鑰不見了（可能重設過手機或清除過資料），之後家人寄來的金鑰會解不開。請再選一次「最高」重新產生，或改回其他等級。" testID="security-identity-lost" /> : null}
 
       <Section title="安全等級" testID="security-levels">
         <Text style={[t.type.caption, { color: t.c.muted }]}>每台裝置各自設定。金鑰、權杖與自備金鑰在每個等級都加密保存。</Text>
         {LEVELS.map((lv) => {
           const info = LEVEL_INFO[lv];
-          const problem = state ? levelProblem(lv, { platform: state.platform, sync, biometric: state.biometric }) : '讀取中';
+          const problem = state ? levelProblem(lv, { platform: state.platform, sync, biometric: state.biometric, identity: state.identity, household: !!identityHooks }) : '讀取中';
           const selected = state?.level === lv;
           const disabled = !!problem || !!progress;
           return (
@@ -220,7 +226,7 @@ export default function SecuritySettings() {
               key={lv}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled }}
-              disabled={disabled || selected}
+              disabled={disabled || (selected && !(lv === 'highest' && state?.identityLost))}
               onPress={() => setConfirm(lv)}
               testID={`security-level-${lv}`}
             >
@@ -231,6 +237,7 @@ export default function SecuritySettings() {
                 </View>
                 <Text style={[t.type.control, { color: t.c.ink2 }]}>{info.summary}</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>代價：{info.cost}</Text>
+                {lv === 'highest' && selected && state?.identityKind === 'hardware' ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="security-identity-state">身分金鑰：{state.identity.strongBox ? '獨立安全晶片（StrongBox）' : '手機安全區（TEE）'}</Text> : null}
               </Card>
             </Pressable>
           );
@@ -264,7 +271,7 @@ export default function SecuritySettings() {
               <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>使用 App 鎖</Text>
               <Switch
                 value={!!state?.appLock}
-                disabled={!lockOk?.ok || state?.level === 'enhanced'}
+                disabled={!lockOk?.ok || state?.level === 'enhanced' || state?.level === 'highest'}
                 onValueChange={(v) => void changeLock(v ? { mode: 'app', timeoutMin: 5 } : null)}
                 trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel="使用 App 鎖"
@@ -281,7 +288,7 @@ export default function SecuritySettings() {
                 />
                 <Text style={[t.type.caption, { color: t.c.muted }]}>
                   {state.appLock.mode === 'app' ? '每次開 App 都要解鎖。' : '看個人帳、家庭金鑰匯出、邀請碼與自備金鑰時才要解鎖。'}
-                  {state.level === 'enhanced' ? '「加強」等級一律開 App 時解鎖。' : ''}
+                  {state.level === 'enhanced' || state.level === 'highest' ? `「${LEVEL_INFO[state.level].label}」等級一律開 App 時解鎖。` : ''}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }} accessibilityRole="radiogroup">
                   <Text style={[t.type.control, { color: t.c.ink2 }]}>背景超過</Text>
@@ -349,7 +356,7 @@ export default function SecuritySettings() {
       <ConfirmDialog
         visible={!!confirm}
         title={confirm ? `改成「${LEVEL_INFO[confirm].label}」？` : ''}
-        message={confirm ? `${LEVEL_INFO[confirm].summary}\n\n代價：${LEVEL_INFO[confirm].cost}\n\n會在這台裝置就地轉換現有資料，過程中可以關閉 App，下次開啟會繼續。` : ''}
+        message={confirm ? `${LEVEL_INFO[confirm].summary}\n\n代價：${LEVEL_INFO[confirm].cost}\n\n不可復原的情況：${LEVEL_INFO[confirm].irreversible}\n\n${state && isDowngrade(state.level, confirm) ? '往下切換前要先驗證 App 鎖。' : '建議先「加密匯出家庭金鑰」。'}會在這台裝置就地轉換現有資料，過程中可以關閉 App，下次開啟會繼續。` : ''}
         confirmLabel="切換"
         onConfirm={() => confirm && void apply(confirm)}
         onCancel={() => setConfirm(null)}

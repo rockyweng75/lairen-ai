@@ -1,4 +1,4 @@
-import { localVector, revokedOpFilter, type HouseholdKeyGrant, type LegacyKeyGrant, type MemberDevices, type Op, type ReceivedKeys, type RevokeMark } from '@home/shared';
+import { hardwareAgreeKeys, identityMap, localVector, revokedOpFilter, type DeviceIdentity, type HouseholdKeyGrant, type LegacyKeyGrant, type MemberDevices, type Op, type ReceivedKeys, type RevokeMark } from '@home/shared';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { HouseholdSecret } from './syncManager';
 
@@ -15,6 +15,14 @@ export function trustState(s: SyncState): { members: MemberDevices[]; revokes: R
   const members = Object.values(s.entities.member ?? {}).map((m) => ({ id: m.id as string, isDeleted: !!m.isDeleted, devices: (m.devices as Record<string, string> | undefined) ?? {} }));
   return { members, revokes: allRevokes(s) };
 }
+
+/** 可用的裝置身分（#59：自簽有效、綁定目前的 X25519 公鑰）；建立時 null 欄位視為沒有 */
+export function deviceIdentities(s: SyncState, householdId: string): Record<string, DeviceIdentity> {
+  const rows = liveRows<DeviceIdentity & { strongBox?: boolean | null; attest?: DeviceIdentity['attest'] | null }>(s, 'deviceIdentity').map(({ strongBox, attest, ...r }) => ({ ...r, ...(strongBox ? { strongBox } : {}), ...(attest ? { attest } : {}) }));
+  return identityMap(householdId, rows, trustState(s).members);
+}
+/** 有硬體身分的裝置 → P-256 金鑰協商公鑰（封裝用 v3） */
+export const hardwareAgree = (s: SyncState, householdId: string) => hardwareAgreeKeys(deviceIdentities(s, householdId));
 
 export const householdGrants = (s: SyncState) => liveRows<HouseholdKeyGrant>(s, 'householdKeyGrant');
 export const legacyGrants = (s: SyncState) => liveRows<LegacyKeyGrant>(s, 'keyring');
