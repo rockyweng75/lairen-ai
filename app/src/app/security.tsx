@@ -15,7 +15,7 @@ import { useSession } from '../data/session';
 import { BACKUP_QR_MAX } from '../data/householdBackup';
 import { useTheme } from '../theme';
 import type { RelaySignState } from '../data/relayAuth';
-import { deviceLabel } from '../data/devices';
+import { deviceLabel, unknownRelayDevices } from '../data/devices';
 import { householdRuleChange } from '../data/householdRules';
 import { effectiveProtections, selfHostEligible, type DeviceTrust } from '@home/shared';
 
@@ -28,7 +28,7 @@ const LEVELS: SecurityLevel[] = ['basic', 'standard', 'enhanced', 'highest'];
 export default function SecuritySettings() {
   const t = useTheme();
   const toast = useToast();
-  const { secret, exportBackup, household, identityHooks, relaySign, householdSecurity: hs, sync: data } = useSession();
+  const { secret, exportBackup, household, identityHooks, relaySign, householdSecurity: hs, sync: data, deviceId: myDeviceId } = useSession();
   // #59 家庭規則：全家裝置的硬體證明狀態
   const [trust, setTrust] = useState<DeviceTrust[] | null>(null);
   const [ruleConfirm, setRuleConfirm] = useState<'attest-on' | 'selfhost-on' | null>(null);
@@ -65,6 +65,16 @@ export default function SecuritySettings() {
       toast.show({ message: on ? '已改成只接受裝置簽章的同步請求' : '已關閉「只接受裝置簽章」' });
     } catch (e) {
       setRelayNote(e instanceof Error ? e.message : '設定失敗');
+    }
+    loadRelay();
+  };
+  const removeUnknown = async (deviceId: string) => {
+    if (!relaySign) return;
+    try {
+      await relaySign.remove(deviceId);
+      toast.show({ message: `已移除 ${deviceLabel(data, deviceId)}` });
+    } catch (e) {
+      setRelayNote(e instanceof Error ? e.message : '移除失敗');
     }
     loadRelay();
   };
@@ -391,6 +401,15 @@ export default function SecuritySettings() {
               />
             </View>
           ) : null}
+          {relayState?.me === 'registered' ? unknownRelayDevices(data, relayState.devices, myDeviceId).map((d) => (
+            <View key={d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }} testID={`relay-unknown-${d.deviceId}`}>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.type.body, { color: t.c.ink }]}>{deviceLabel(data, d.deviceId)}</Text>
+                <Text style={[t.type.caption, { color: t.c.danger }]}>已登記但不是家人的裝置，不認得就移除</Text>
+              </View>
+              <Button label="移除" size="sm" variant="outline" onPress={() => void removeUnknown(d.deviceId)} testID={`relay-remove-${d.deviceId}`} />
+            </View>
+          )) : null}
           {relayState?.pending.map((d) => (
             <View key={d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }}>
               <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{deviceLabel(data, d.deviceId)} 要求同步</Text>

@@ -2,7 +2,7 @@ import { generateSoftwareIdentity, softwareSigner, verifyRelayRequest, bodyHash 
 import { ensureRelayDevice, relaySignForSync, relaySignState, resetRelayAuthCache } from '../src/data/relayAuth';
 import { ensureSoftwareIdentity, readStoredIdentity, removeIdentity, setIdentityBackend } from '../src/data/identity';
 import { secure } from '../src/data/secure';
-import { deviceLabel } from '../src/data/devices';
+import { deviceLabel, unknownRelayDevices } from '../src/data/devices';
 
 const cfg = { url: 'http://192.168.1.10:8787', token: 'tok-xxxxxxxxxxxxxxxxxx', householdId: 'h-0001' };
 
@@ -84,5 +84,11 @@ describe('同步中繼裝置簽章（#59，App 端）', () => {
     const s = { entities: { member: { m1: { id: 'm1', isDeleted: false, displayName: '媽媽', devices: { 'dev-abcd': 'pub' } } }, personalKeyProof: { 'm1:dev-abcd': { id: 'm1:dev-abcd', isDeleted: false, name: 'Android' } } } } as never;
     expect(deviceLabel(s, 'dev-abcd')).toBe('媽媽的Android・DEV-');
     expect(deviceLabel(s, 'zzzz-0001')).toBe('未知的裝置・ZZZZ');
+  });
+
+  it('中繼上不是家人的已登記裝置要列出來（權杖外流時被搶先登記），自己這台不列', () => {
+    const s = { entities: { member: { m1: { id: 'm1', isDeleted: false, displayName: '媽媽', devices: { 'dev-abcd': 'pub' } } } } } as never;
+    const reg = [{ deviceId: 'dev-abcd' }, { deviceId: 'me-00001' }, { deviceId: 'zzzz-0001' }];
+    expect(unknownRelayDevices(s, reg, 'me-00001').map((d) => d.deviceId)).toEqual(['zzzz-0001']);
   });
 });

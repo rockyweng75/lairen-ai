@@ -18,7 +18,7 @@ import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
 import { clearHouseholdLocal, prepareSecurity, readLevel, readModuleLock, readSecret, setSecurityLevel, writeSecret, type IdentityHooks } from './secrets';
 import { createHardwareIdentity, loadIdentitySigner, readStoredIdentity, removeIdentity } from './identity';
-import { approveDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, setSignedOnly, type RelaySignState } from './relayAuth';
+import { approveDevice, removeDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, setSignedOnly, type RelaySignState } from './relayAuth';
 import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from './ledger';
@@ -106,7 +106,7 @@ interface Session {
   /** #59「最高」等級：在安全晶片產生並發布身分金鑰、降級時刪除；沒有家庭時為 undefined */
   identityHooks: IdentityHooks | undefined;
   /** #59 同步中繼的裝置簽章：狀態、「只接受簽章」、核准新裝置（只有自架中繼） */
-  relaySign: { state: () => Promise<RelaySignState>; setSignedOnly: (on: boolean) => Promise<void>; approve: (deviceId: string) => Promise<void> } | null;
+  relaySign: { state: () => Promise<RelaySignState>; setSignedOnly: (on: boolean) => Promise<void>; approve: (deviceId: string) => Promise<void>; remove: (deviceId: string) => Promise<void> } | null;
   /** #59 全家共用的安全規則與這台的自架判斷 */
   householdSecurity: {
     rule: HouseholdSecurityRule;
@@ -978,6 +978,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state: () => relaySignState(cfg, p.deviceId),
       setSignedOnly: (on) => setSignedOnly(cfg, p.deviceId, on),
       approve: (target) => approveDevice(cfg, p.deviceId, target),
+      remove: (target) => removeDevice(cfg, p.deviceId, target),
     };
   }, [secret?.sync, profile]);
 

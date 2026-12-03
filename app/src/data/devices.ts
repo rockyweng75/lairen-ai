@@ -35,6 +35,18 @@ export function myDevices(s: SyncState, memberId: string, myDeviceId: string | n
 /** 這台裝置是否已被本人的其他裝置移除 */
 export const isRevoked = (s: SyncState, deviceId: string | null) => !!deviceId && liveRows<DeviceRevoke & { id: string }>(s, 'deviceRevoke').some((r) => r.deviceId === deviceId);
 
+/** 是不是家人登記過的裝置（成員 devices 內有這台） */
+export const isFamilyDevice = (s: SyncState, deviceId: string) =>
+  liveRows<{ devices?: Record<string, string> }>(s, 'member').some((m) => !!m.devices?.[deviceId]);
+
+/**
+ * #59 中繼上已登記、但不是家人裝置的簽章公鑰（例：權杖外流時被搶先登記的裝置）；
+ * 開啟「只接受裝置簽章」前要能看到並移除，否則它會一直留在名單上。
+ */
+export function unknownRelayDevices<T extends { deviceId: string }>(s: SyncState, registered: readonly T[], myDeviceId: string | null): T[] {
+  return registered.filter((d) => d.deviceId !== myDeviceId && !isFamilyDevice(s, d.deviceId));
+}
+
 /** 裝置顯示名稱（#59 同步簽章核准）：成員稱呼・裝置名稱・代號；不認得的裝置只顯示代號 */
 export function deviceLabel(s: SyncState, deviceId: string): string {
   const owner = liveRows<{ id: string; displayName?: string; devices?: Record<string, string> }>(s, 'member').find((m) => m.devices?.[deviceId]);

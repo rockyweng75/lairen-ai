@@ -67,6 +67,11 @@ export async function approveDevice(cfg: Cfg, deviceId: string, target: string, 
   await approveRelayDevice({ ...cfg, sign: await relaySignerFor(deviceId) }, target, f);
 }
 
+/** 移除中繼上某台裝置的簽章公鑰（由這台簽章；失敗會丟錯） */
+export async function removeDevice(cfg: Cfg, deviceId: string, target: string, f: typeof fetch = fetch) {
+  await removeRelayDevice({ ...cfg, sign: await relaySignerFor(deviceId) }, target, f);
+}
+
 /** 移除裝置時一併刪掉它在中繼的公鑰（盡力而為；換權杖本來就會讓它失去存取） */
 export async function forgetRelayDevices(cfg: Cfg, deviceId: string, targets: string[], f: typeof fetch = fetch) {
   const sign = await relaySignForSync(cfg, deviceId, f).catch(() => null);

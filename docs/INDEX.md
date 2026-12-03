@@ -44,7 +44,7 @@
 - L727 回報問題與診斷日誌（#86）
 - L740 使用聲明與法律文件（#90）
 
-## docs/security.md（58 KB，421 行）
+## docs/security.md（58 KB，422 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -90,8 +90,8 @@
 - L382 14. 安全等級（#59，需統籌確認）
   - L384 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
   - L396 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
-  - L405 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
-  - L414 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
+  - L406 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
+  - L415 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
 
 ## docs/sync-design.md（31 KB，253 行）
 
