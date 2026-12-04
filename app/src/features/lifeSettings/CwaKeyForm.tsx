@@ -2,6 +2,7 @@ import { fetchCwaAlerts, type LifeKeys } from '@home/shared';
 import { useSecureScreen } from '../AppLock';
 import { useState } from 'react';
 import { Text } from 'react-native';
+import { GuideLink } from '../GuideSheet';
 import { Button, FormField, Notice, useToast } from '../../components';
 import { lifeFetcher, saveLifeKeys } from '../../data/life';
 import { useTheme } from '../../theme';
@@ -32,6 +33,7 @@ export function CwaKeyForm({ keys }: { keys: LifeKeys }) {
     <>
       <Text style={[t.type.caption, { color: t.c.muted }]}>沒填時改用天氣預報的雨量與陣風門檻提醒。授權碼加密存在這支手機，不同步給家人。</Text>
       <FormField label="授權碼" value={value} onChangeText={setValue} placeholder={keys.cwa ? 'CWA-••••••••（已儲存）' : 'CWA-'} autoCapitalize="none" testID="cwa-key" />
+      <GuideLink id="cwa" />
       <Button label="測試連線並儲存" size="md" variant="outline" loading={busy} onPress={() => void test()} testID="cwa-test" />
       {msg ? <Notice text={msg.text} tone={msg.ok ? 'info' : 'danger'} testID="cwa-msg" /> : null}
       {keys.cwa ? <Button label="清除授權碼" size="sm" variant="danger-outline" testID="cwa-clear"

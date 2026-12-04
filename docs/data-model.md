@@ -679,6 +679,7 @@
   - 畫面：搜尋框（名稱與關鍵字，忽略全半形、大小寫、空白）、每組「全選／取消全選」
 - 物品與邀請步驟可略過；加入家庭者略過設定步驟
 **OnboardingTask**（每位使用者）：Household、Spaces、ItemQty、Carrier、Invite 完成狀態；首頁「開始使用」清單依此顯示進度，全部完成或手動隱藏後不再出現
+- 「設定 AI 助手」（#144）：首頁清單第 5 項，完成狀態在每台裝置判斷、不寫進 OnboardingTask（`onboardingTasksPatchSchema` 不接受 `ai`）：這台自己有線上模型、或收到家人分享的線上模型（#93，未關閉使用分享）、或本機 Gemini 可用且未關閉，任一成立即完成；等待家人分享時顯示「等待 ○○ 分享 AI 金鑰」並連到家人共用金鑰；其餘連到 Gemini 教學（`@home/shared` `aiTaskState`）
 - 填數量：以 +／− 快速填寫，儲存時建立入庫批次；安全存量預設為目前數量的一半
 - 空狀態文案：說明「為什麼空」與「怎麼會有資料」（例：清單是空的・物品低於安全存量會自動加入）
 
@@ -723,6 +724,14 @@
   - 還原：v2 勾選的項目寫回加密區（這台已有的自備金鑰不覆蓋、親友圈依 id 合併）；v1（舊版 App）照常還原；比這版新的內容版本提示「請先更新 App」
   - 還原後顯示一次「需要重新設定」：沒放入的自備金鑰／親友圈、App 鎖與模組上鎖與 PIN、分享給家人的金鑰（`restoreGaps`，存 `backup.restoreNotice`，按「知道了」清除）
   - 備份碼超過 2,000 字（QR 放不下）時不顯示 QR Code，改用分享或複製文字
+
+## 使用教學（#144）
+- 內容（`@home/shared` `guides.ts`，純資料、離線可看，不連開發者伺服器）：13 篇，分 AI 助手（Gemini、Claude、OpenAI、相容格式）、生活資訊（氣象署、TDX、Open-Meteo、手機條碼載具）、同步與家人（Google 雲端硬碟、家裡的伺服器、邀請家人、家人共用金鑰、親友圈）
+- `Guide`：`id、group、title、summary、cost（free／freeTier／paid／depends）、minutes、needs、sendsTo?、steps（text、button?、code?）、links（https）、notes、verifiedAt（最後整理日期）、settingsHref、module?`
+- 網址單一來源：線上模型用 `ONLINE_PROVIDERS.keyUrl`，生活資訊用 `PAID_PLATFORMS.signupUrl`／`KEY_SHARE_CONSOLE`；官網步驟由擁有者實機對照後修正並更新 `verifiedAt`
+- 需要模組的教學（生活資訊、載具、親友圈）只在模組開啟時列出
+- 設定狀態（`guideState`）只看「有沒有設定」：自己的 ＞ 家人分享的（顯示「已設定（○○分享）」）＞ 等待分享 ＞ 未設定；上鎖且未解鎖的模組只顯示「已上鎖」，不為了顯示狀態而解鎖；金鑰在 `features/useGuides.ts` 讀取，交給畫面的只有布林值與分享者
+- 教學不送出任何網路請求；外部連結只在使用者點按時用瀏覽器開啟
 
 ## 回報問題與診斷日誌（#86）
 

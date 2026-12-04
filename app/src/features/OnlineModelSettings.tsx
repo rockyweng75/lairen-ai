@@ -1,4 +1,4 @@
-import { checkUrlPolicy, maskSecret, ONLINE_PROVIDERS, redact, validateOnlineConfig, type OnlineProvider } from '@home/shared';
+import { checkUrlPolicy, guideForProvider, maskSecret, ONLINE_PROVIDERS, redact, validateOnlineConfig, type OnlineProvider } from '@home/shared';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { Button, Chip, ConfirmDialog, FormField, Notice } from '../components';
@@ -6,6 +6,7 @@ import { authenticate } from '../data/appLock';
 import { callOnline, keyStillBound, saveOnline, type OnlineSettings } from '../data/onlineModel';
 import { useTheme } from '../theme';
 import { useAppLock, useSecureScreen } from './AppLock';
+import { GuideLink } from './GuideSheet';
 
 const ORDER: OnlineProvider[] = ['gemini', 'claude', 'openai', 'compatible'];
 
@@ -116,6 +117,7 @@ export function OnlineModelSettings({ value, onChange }: { value: OnlineSettings
       ) : (
         <FormField label={draft.provider === 'compatible' ? 'API 金鑰（本機服務可留空）' : 'API 金鑰'} value={draft.apiKey} onChangeText={(v) => set({ apiKey: v.trim() })} secureTextEntry autoCapitalize="none" placeholder={info.keyHint} hint={info.keyUrl ? `申請：${info.keyUrl}` : undefined} testID="online-key" />
       )}
+      <GuideLink id={guideForProvider(draft.provider)} label={draft.provider === 'compatible' ? '怎麼設定？' : '怎麼申請？'} testID="online-guide" />
       <FormField label="模型" value={draft.model} onChangeText={(v) => set({ model: v.trim() })} autoCapitalize="none" placeholder={info.defaultModel || '例：deepseek-chat、qwen3:8b'} hint={info.defaultModel ? `預設 ${info.defaultModel}，可改成服務列出的其他模型` : '填服務提供的模型名稱'} testID="online-model" />
       <View style={{ flexDirection: 'row', gap: t.space[2] }}>
         <View style={{ flex: 1 }}><Button label="測試並開啟" icon="sync" onPress={test} loading={busy} block testID="online-test" /></View>

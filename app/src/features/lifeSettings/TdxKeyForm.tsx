@@ -2,6 +2,7 @@ import { PAID_PLATFORMS, testTdxKeys, type LifeKeys } from '@home/shared';
 import { useSecureScreen } from '../AppLock';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
+import { GuideLink } from '../GuideSheet';
 import { Button, FormField, Notice, useToast } from '../../components';
 import { lifeFetcher, saveLifeKeys } from '../../data/life';
 import { useTheme } from '../../theme';
@@ -39,6 +40,7 @@ export function TdxKeyForm({ keys }: { keys: LifeKeys }) {
         <Button label="前往申請" icon="open" size="md" variant="outline" onPress={() => void Linking.openURL(PAID_PLATFORMS.tdx.signupUrl)} testID="tdx-signup" />
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>到 TDX 官網免費註冊會員，在會員中心取得 Client ID／Secret。</Text>
+      <GuideLink id="tdx" />
       {msg ? <Notice text={msg.text} tone={msg.ok ? 'info' : 'danger'} testID="tdx-msg" /> : null}
       {keys.tdx ? <Button label="清除 TDX 金鑰" size="sm" variant="danger-outline" testID="tdx-clear"
         onPress={() => { const prev = keys; void saveLifeKeys({ ...prev, tdx: null }); toast.show({ message: '已清除 TDX 金鑰', onUndo: async () => { await saveLifeKeys(prev); } }); }} /> : null}

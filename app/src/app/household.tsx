@@ -1,6 +1,7 @@
 import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
+import { GuideLink } from '../features/GuideSheet';
 import { useEffect, useMemo, useState } from 'react';
 import { Share, Switch, Text, View } from 'react-native';
 import { removalKeyShareHint } from '../data/keyShare';
@@ -230,6 +231,7 @@ export default function HouseholdSettings() {
       </Section>
 
       <Section title="關於">
+        <Button icon="tip" label="使用教學" variant="outline" size="md" onPress={() => router.push('/guides' as never)} testID="guides-open" />
         <Text style={[t.type.caption, { color: t.c.muted }]}>遇到問題可以回報給開發者。日誌只存在這台裝置，送出前會讓你看過；名稱換成代號，金鑰與金額都會遮蔽。</Text>
         <Button icon="send" label="回報問題" variant="outline" size="md" onPress={() => router.push('/feedback' as never)} testID="feedback-open" />
         <Button icon="document" label="服務條款" variant="outline" size="md" onPress={() => router.push('/legal/terms' as never)} testID="about-terms" />
@@ -272,6 +274,7 @@ export default function HouseholdSettings() {
         }
       >
         <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼（見 relay/README.md），輸入它的網址。</Text>
+        <GuideLink id="relay" label="怎麼架設？" />
         <FormField label="網址" value={relayUrl} onChangeText={setRelayUrl} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8787" testID="relay-url" />
         <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
         {relayPolicy && relayPolicy.ok && relayPolicy.plaintext && !householdSecurity.trustedActive ? <Notice text={relayPolicy.warning} testID="relay-plaintext" /> : null}

@@ -1,4 +1,4 @@
-import { buildTodayPending, formatNtd, loanCandidates, maskTodayPending, ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, pendingPage, quickActions, SUGGEST_MAX_CARDS, type ModuleKey, type QuickActionKey, type TodayPending } from '@home/shared';
+import { aiTaskLabel, aiTaskRoute, buildTodayPending, formatNtd, loanCandidates, maskTodayPending, ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, pendingPage, quickActions, SUGGEST_MAX_CARDS, type ModuleKey, type QuickActionKey, type TodayPending } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -31,6 +31,7 @@ import { type BillDue } from '@home/shared';
 import { MealTodayCard } from '../../features/MealTodayCard';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
+import { useAiTask } from '../../features/useGuides';
 
 const TASK_ROUTE: Partial<Record<string, string>> = { spaces: '/items?view=locations', itemQty: '/quantities', invite: '/household' };
 const TASKS = ONBOARDING_TASK_KEYS.filter((k) => k !== 'carrier');
@@ -71,6 +72,7 @@ export default function Today() {
   const on = (m: ModuleKey) => isModuleOn(sync, m);
   const usable = (m: ModuleKey) => on(m) && visible(m as LockKey);
   const quick = useQuickRecord({ aboveNav: true });
+  const aiTask = useAiTask();
   const [quickSheet, setQuickSheet] = useState<'use' | 'entry' | 'expiry' | null>(null);
   const [amountFor, setAmountFor] = useState<EntryView | null>(null);
   const [amount, setAmount] = useState('');
@@ -156,8 +158,11 @@ export default function Today() {
   done.add('household');
   if (liveRows(sync, 'location').length) done.add('spaces');
   if (liveRows(sync, 'member').length > 1) done.add('invite');
-  const doneCount = TASKS.filter((k) => done.has(k)).length;
-  const showTasks = on('inventory') && !task?.hidden && doneCount < TASKS.length;
+  // issue 144「設定 AI 助手」：在這台判斷（自己的、家人分享的、本機 AI），不寫進同步的 onboarding；載入中先當完成，避免閃一下
+  const aiDone = !aiTask || aiTask.kind === 'done';
+  const taskTotal = TASKS.length + 1;
+  const doneCount = TASKS.filter((k) => done.has(k)).length + (aiDone ? 1 : 0);
+  const showTasks = on('inventory') && !task?.hidden && doneCount < taskTotal;
 
   const saveExpiry = () => {
     if (!expiryFor) return;
@@ -195,7 +200,7 @@ export default function Today() {
       {showTasks ? (
         <Card testID="onboarding-card">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>開始使用・{doneCount}/{TASKS.length}</Text>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>開始使用・{doneCount}/{taskTotal}</Text>
             <Pressable accessibilityRole="button" hitSlop={8} onPress={() => me && mutate(mutations.onboarding(sync, me.id, { hidden: true }))}>
               <Text style={[t.type.label, { color: t.c.muted }]}>隱藏</Text>
             </Pressable>
@@ -210,6 +215,11 @@ export default function Today() {
               </Pressable>
             );
           })}
+          <Pressable accessibilityRole="button" disabled={aiDone} onPress={() => aiTask && router.push(aiTaskRoute(aiTask) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size.touch }} testID="onboarding-ai">
+            <Icon name={aiDone ? 'done' : 'pending'} size={20} color={aiDone ? t.accent : t.c.muted} />
+            <Text style={[t.type.body, { color: aiDone ? t.c.muted : t.c.ink, flex: 1, textDecorationLine: aiDone ? 'line-through' : 'none' }]}>{aiTask ? aiTaskLabel(aiTask) : '設定 AI 助手'}</Text>
+            {!aiDone ? <Text style={[t.type.label, { color: t.accent }]}>{aiTask?.kind === 'waiting' ? '查看' : '前往'}</Text> : null}
+          </Pressable>
         </Card>
       ) : null}
 

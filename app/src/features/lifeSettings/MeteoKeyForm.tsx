@@ -2,6 +2,7 @@ import { forecastUrl, meteoRequest, PAID_PLATFORMS, parseForecast, type LifeKeys
 import { useSecureScreen } from '../AppLock';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
+import { GuideLink } from '../GuideSheet';
 import { Button, FormField, Notice, useToast } from '../../components';
 import { lifeFetcher, saveLifeKeys } from '../../data/life';
 import { useTheme } from '../../theme';
@@ -38,6 +39,7 @@ export function MeteoKeyForm({ keys }: { keys: LifeKeys }) {
         <Button label="查看方案" icon="open" size="md" variant="outline" onPress={() => void Linking.openURL(PAID_PLATFORMS.openMeteo.signupUrl)} testID="meteo-signup" />
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>在 Open-Meteo 訂閱商用方案後取得 API key。金鑰加密存在這支手機，不同步給家人。</Text>
+      <GuideLink id="openMeteo" />
       {msg ? <Notice text={msg.text} tone={msg.ok ? 'info' : 'danger'} testID="meteo-msg" /> : null}
       {keys.openMeteo ? <Button label="清除 API key" size="sm" variant="danger-outline" testID="meteo-clear"
         onPress={() => { const prev = keys; void saveLifeKeys({ ...prev, openMeteo: null }); toast.show({ message: '已清除 Open-Meteo 金鑰', onUndo: async () => { await saveLifeKeys(prev); } }); }} /> : null}

@@ -72,6 +72,7 @@ export default function Assistant() {
       const t0 = setTimeout(() => input.current?.focus(), 300);
       return () => clearTimeout(t0);
     }
+    if (action === 'settings') { setSettings(true); return; }
     if (action === 'photo') {
       const t0 = setTimeout(() => void choosePhoto('camera'), 300);
       return () => clearTimeout(t0);
