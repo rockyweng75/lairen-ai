@@ -2,6 +2,7 @@ import { isValidCarrier } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { GuideLink } from './GuideSheet';
 import { Barcode39, BottomSheet, Button, FormField, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
@@ -52,6 +53,7 @@ export function CarrierSheet({ visible, onClose }: { visible: boolean; onClose: 
       {editing ? (
         <>
           <Text style={[t.type.body, { color: t.c.ink2 }]}>在財政部電子發票 App 可以找到你的手機條碼。</Text>
+          <GuideLink id="carrier" label="還沒有手機條碼？" />
           <FormField label="手機條碼" value={value} onChangeText={(v) => { setValue(v.toUpperCase()); setError(undefined); }} autoCapitalize="characters" maxLength={8} error={error} testID="carrier-input" />
         </>
       ) : carrier ? (

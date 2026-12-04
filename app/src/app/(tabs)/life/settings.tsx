@@ -1,5 +1,6 @@
 import { accessModeOf, FUEL_KEYS, FUEL_LABEL, PAID_PLATFORM_IDS, stationName, todayTaipei, type FuelKey, type LifeLocation, type LifeSettings } from '@home/shared';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Chip, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
@@ -33,6 +34,9 @@ export default function LifeSettingsScreen() {
   const [railSheet, setRailSheet] = useState(false);
   const [busSheet, setBusSheet] = useState(false);
   const [source, setSource] = useState<string | null>(null);
+  // issue 144 教學的「前往設定」帶 ?source= 直接打開該資料來源
+  const { source: sourceParam } = useLocalSearchParams<{ source?: string }>();
+  useEffect(() => { if (sourceParam) setSource(sourceParam); }, [sourceParam]);
   const [cardsSheet, setCardsSheet] = useState(false);
   const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei(), sharedBy: life.sharedBy }) : []), [s, life.keys, life.sharedBy, life.entitlement, life.usage, life.paused]);
   const openRow: SourceRow | null = rows.find((r) => r.id === source) ?? null;

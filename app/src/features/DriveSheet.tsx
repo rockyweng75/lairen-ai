@@ -1,6 +1,7 @@
 import { APP_NAME, parseFolderId } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { GuideLink } from './GuideSheet';
 import { BottomSheet, Button, FormField, Notice, SegmentedControl } from '../components';
 import { driveAccount, signOutDrive, useGoogleSignIn } from '../data/gdriveAuth';
 import { useSession } from '../data/session';
@@ -52,6 +53,7 @@ export function DriveSheet({ visible, onClose, onDone }: { visible: boolean; onC
     <BottomSheet visible={visible} onClose={onClose} title="Google 雲端硬碟" testID="drive-sheet"
       footer={email != null ? <Button label={mode === 'create' ? '建立資料夾並開始同步' : '連結並開始同步'} block loading={busy} onPress={save} testID="drive-save" /> : undefined}>
       <Text style={[t.type.body, { color: t.c.ink2 }]}>家人共用一個雲端硬碟資料夾，每台裝置只放自己的加密檔案。延遲約數秒到一分鐘。</Text>
+      <GuideLink id="drive" label="怎麼設定？" />
       {!google.configured ? (
         <Notice text="這個版本尚未設定 Google 用戶端 ID，無法登入。請在 app.json 的 extra.google 填入後重新建置（步驟見 docs/sync-design.md）。" testID="drive-unconfigured" />
       ) : email == null ? (

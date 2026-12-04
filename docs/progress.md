@@ -330,3 +330,12 @@
 - 新增 `app/plugins/withReleaseSigning.js`（已在 app.json 註冊）：prebuild 後在 app/build.gradle 附加 release 簽署，讀 `ANDROID_KEYSTORE_PATH／PASSWORD、ANDROID_KEY_ALIAS／PASSWORD`；沒設環境變數維持原行為，部分缺少或 CI 要求簽署卻缺金鑰則建置失敗，不退回 debug 金鑰
 - 測試：app `releaseSigning.test.ts`（4）
 - 擁有者需設定四個 secret，步驟見 NEXT.md「擁有者待辦」
+
+## App 內使用教學（#144）
+
+- `@home/shared` `guides.ts`：13 篇教學（內容、費用、步驟、注意事項、最後整理日期、前往設定路徑）、`guideState`（設定狀態）、`aiTaskState`（首頁任務）
+- App：`/guides` 總覽、`/guides/[id]` 教學頁、`GuideSheet`／`GuideLink`（欄位旁「怎麼申請？」）、`useGuides`（只回布林與分享者）；家庭與設定加入口；首頁「開始使用」加「設定 AI 助手」（本機判斷、不同步）；助手 `?action=settings`、生活資訊設定 `?source=` 直接開到欄位
+- 決定：欄位旁的面板直接顯示完整步驟，不提供「看完整教學」換頁（巢狀 BottomSheet 換頁會被原面板蓋住）
+- 測試：shared `guides.test.ts`（14）、app `guides.test.ts`（4：路由都存在、狀態不含金鑰、關閉使用分享、不寫 onboarding）
+- e2e：新增 `e2e/guides.web.js`（17 項通過）
+- 需實機：見 handoff「使用教學」；官網步驟（最低儲值、TDX 審核、載具申請）請擁有者對照官網修正
