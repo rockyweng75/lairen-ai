@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write # 推 v* tag 時把 APK 附到 Release
+      contents: write # 推 v* tag 附到 Release；手動打包發布到測試版 Release
     env:
       BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.buildType || 'release' }}
     steps:
@@ -121,6 +121,28 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 14
           if-no-files-found: error
+
+      # 手動打包：放到固定的測試版 Release（debug-latest／release-latest），每次覆蓋成最新版
+      # 載點固定：https://github.com/<repo>/releases/download/<類型>-latest/lairen-ai-<類型>.apk（直接是 .apk，不用解壓）
+      - name: 發布到測試版 Release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SRC: ${{ steps.apk.outputs.path }}
+        run: |
+          tag="${BUILD_TYPE}-latest"
+          asset="lairen-ai-${BUILD_TYPE}.apk"
+          cp "$SRC" "$asset"
+          now=$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')
+          notes="自動打包的${BUILD_TYPE}版（每次手動打包都會覆蓋）。
+          - 分支：${GITHUB_REF_NAME}
+          - commit：${GITHUB_SHA::7}
+          - 打包時間：${now}（台灣時間）
+          - 執行紀錄：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "測試版（${BUILD_TYPE}）${now}" --notes "$notes" --prerelease --latest=false
+          echo "載點：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}/${asset}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 附到 GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
