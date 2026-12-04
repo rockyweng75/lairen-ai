@@ -1,8 +1,11 @@
 # 打包 APK 與安裝教學
 
 ## 1. 擁有者：下載與安裝
-1. 用**已登入 GitHub 的瀏覽器**開啟載點（repo 私人，未登入會顯示 404；公開後不用登入）
-   - **固定載點（直接是 .apk）**：每次手動打包都覆蓋成最新版，可存成書籤
+1. 開啟固定載點（直接是 .apk）：每次手動打包都覆蓋成最新版，可存成書籤
+   - **設定了公開的下載專用 repo（見 §3）**：不用登入
+     - debug：https://github.com/rockyweng75/lairen-ai-releases/releases/download/debug-latest/lairen-ai-debug.apk
+     - release：https://github.com/rockyweng75/lairen-ai-releases/releases/download/release-latest/lairen-ai-release.apk
+   - **還沒設定**：發布在本 repo，要用已登入 GitHub 的瀏覽器開（未登入顯示 404）
      - debug：https://github.com/rockyweng75/lairen-ai/releases/download/debug-latest/lairen-ai-debug.apk
      - release：https://github.com/rockyweng75/lairen-ai/releases/download/release-latest/lairen-ai-release.apk
    - 同一次打包也會留一份 Artifact（zip，解壓後才是 .apk，保留 14 天）
@@ -48,3 +51,17 @@
 - 推 `v*` tag 會推到開發分支以外，每次先問擁有者（`debug-latest`／`release-latest` 由 workflow 自動更新，不用問）
 - 雲端下載不到 Artifact 與 Release 檔案（儲存主機被代理擋），無法在雲端檢查 APK 內容
 - 雲端讀不到 secrets 清單（代理禁止），無法事先確認是否設好
+
+## 3. 擁有者：設定公開的下載專用 repo（不用登入就能下載）
+原始碼維持私人，只把 APK 放到一個公開 repo 的 Release。
+1. 建立公開 repo：GitHub 右上「＋」→ New repository → 名稱 `lairen-ai-releases`、選 **Public**、勾選「Add a README file」（Release 需要至少一個 commit）
+2. 建立只能寫入該 repo 的權杖：頭像 → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+   - Repository access：Only select repositories → 只選 `lairen-ai-releases`
+   - Permissions → Repository permissions → **Contents：Read and write**（其他都不用）
+   - 到期日依需要設定，到期後重建並更新 secret
+3. 到 `lairen-ai` repo → Settings → Secrets and variables → Actions：
+   - **Secrets** 分頁新增 `RELEASES_TOKEN`＝上一步的權杖
+   - **Variables** 分頁新增 `RELEASES_REPO`＝`rockyweng75/lairen-ai-releases`
+4. 之後每次手動打包，APK 都發布到 `lairen-ai-releases`；兩個沒設齊時自動改發布到本 repo（打包紀錄會出現警告）
+- 公開 Release 只放 APK 與 commit 編號、打包時間，不含原始碼或執行紀錄連結
+- 雲端 session 回報載點前先確認：`gh api repos/rockyweng75/lairen-ai-releases/releases/tags/debug-latest`（公開 repo 不需權限）
