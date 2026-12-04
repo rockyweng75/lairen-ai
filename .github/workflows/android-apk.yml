@@ -150,9 +150,17 @@ jobs:
           notes="自動打包的${BUILD_TYPE}版（每次手動打包都會覆蓋）。
           - commit：${GITHUB_SHA::7}（${GITHUB_REF_NAME}）
           - 打包時間：${now}（台灣時間）"
-          gh release delete "$tag" --repo "$repo" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "$tag" "$asset" --repo "$repo" "${target[@]}" \
-            --title "測試版（${BUILD_TYPE}）${now}" --notes "$notes" --prerelease --latest=false
+          title="測試版（${BUILD_TYPE}）${now}"
+          # 不刪除重建（剛刪掉的 tag 立刻重建會失敗）：已存在就覆蓋檔案、更新說明；本 repo 另把 tag 移到這次的 commit
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            if [ ${#target[@]} -gt 0 ]; then
+              gh api -X PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            fi
+            gh release upload "$tag" "$asset" --repo "$repo" --clobber
+            gh release edit "$tag" --repo "$repo" --title "$title" --notes "$notes" --prerelease --latest=false
+          else
+            gh release create "$tag" "$asset" --repo "$repo" "${target[@]}" --title "$title" --notes "$notes" --prerelease --latest=false
+          fi
           echo "載點：${GITHUB_SERVER_URL}/${repo}/releases/download/${tag}/${asset}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 附到 GitHub Release
