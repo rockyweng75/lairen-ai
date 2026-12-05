@@ -68,7 +68,7 @@ button{font:inherit;color:inherit}
           <defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs>
           <g id="bg"></g><g id="props"></g><g id="night"></g><g id="amb"></g>
           <g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" fill="#000" opacity=".16"/><g id="pa"></g></g>
-          <g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" fill="#000" opacity=".15"/><g id="bfb"><circle r="12" fill="#fff"/><path d="M-12,0A12,12 0 0 1 12,0Z" fill="#e2475a"/><path d="M-12,0H12" stroke="#c23246" stroke-width="1.8"/><circle r="3.6" fill="#fff" stroke="#c23246" stroke-width="1.8"/><circle r="12" fill="none" stroke="#c23246" stroke-width="1.8"/><ellipse cx="-4" cy="-6" rx="3" ry="1.8" fill="#fff" opacity=".6"/></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g>
+          <g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" fill="#000" opacity=".15"/><g id="bfb"></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g>
         </svg>
         <div class="hud"><span>飽足</span><i><b id="hf"></b></i><span>心情</span><i><b id="hm"></b></i><span>乾淨</span><i><b id="hc"></b></i></div>
         <div class="badge" id="badge">Lv.3</div>
@@ -95,6 +95,7 @@ button{font:inherit;color:inherit}
         <button class="btn" id="aSleep">睡覺</button>
       </div>
       <div class="grp"><span>要餵的食物（★＝這隻寵物的最愛）</span><div class="chips" id="foods"></div></div>
+      <div class="grp"><span>球種</span><div class="chips" id="balls"></div></div>
       <div class="grp"><span>手的膚色</span><div class="chips" id="skins"></div></div>
       <p class="note">也可以直接點寵物：點頭部＝摸頭、點肚子＝搔癢。互動只是好玩，不影響狀態。</p>
       <div class="grp"><span>播放動作</span><div class="chips" id="motions"></div></div>
@@ -245,7 +246,7 @@ function drawProps(){
   if(B.props.bed){h+=`<g transform="translate(78,252)"><ellipse rx="44" ry="15" fill="#c96f5a"/><ellipse cy="-3" rx="34" ry="9" fill="#f2c9a0"/><path d="M-30,-4q30,8 60,0" fill="none" stroke="#e4b386" stroke-width="2"/>`;if(S.clean<40)h+=`<path d="M-26,-6q6,-6 12,0t12,0M6,-4q5,-7 10,0" fill="none" stroke="#8a5a44" stroke-width="2"/><rect x="18" y="-12" width="12" height="7" rx="3" fill="#7da7d9" transform="rotate(-20 24 -8)"/>`;h+=`</g>`}
   if(B.props.bowl){h+=`<g transform="translate(330,254)">`;if(S.full>=50)h+=`<circle cx="-8" cy="-12" r="6" fill="#b5713d"/><circle cx="2" cy="-14" r="7" fill="#c98345"/><circle cx="10" cy="-11" r="5" fill="#b5713d"/><circle cx="-1" cy="-17" r="2" fill="#e6a76a"/>`;else if(S.full>=25)h+=`<circle cx="4" cy="-11" r="4" fill="#b5713d"/>`;h+=`<path d="M-20,-10H20L14,4H-14Z" fill="#4a90c2"/><path d="M-20,-10H20" stroke="#6fb0de" stroke-width="3"/><path d="M-6,-3h12" stroke="#fff" stroke-width="2" opacity=".6"/></g>`}
   if(B.props.plant)h+=`<g transform="translate(374,246)"><path d="M0,-18C-18,-40 -14,-56 0,-40C14,-58 20,-38 0,-18Z" fill="#4fa64c"/><path d="M0,-20C-22,-26 -24,-14 -2,-14Z" fill="#6cc46a"/><path d="M-12,-16H12L9,6H-9Z" fill="#d8784f"/><path d="M-12,-16H12" stroke="#b85f3a" stroke-width="3"/></g>`;
-  if(B.props.ball)h+=`<g id="ballg" transform="translate(${r(ballX)},250) scale(1.2)"><g id="ballr"><circle r="10" fill="#fff"/><path d="M-10,0A10,10 0 0 1 10,0Z" fill="#e2475a"/><path d="M-10,0H10" stroke="#c23246" stroke-width="1.5"/><circle r="3" fill="#fff" stroke="#c23246" stroke-width="1.5"/><circle r="10" fill="none" stroke="#c23246" stroke-width="1.5"/></g></g>`;
+  if(B.props.ball)h+=`<g id="ballg" transform="translate(${r(ballX)},250) "><g id="ballr">${BALL(ballK)}</g></g>`;
   if(S.clean<30)for(const [x,y] of [[140,280],[230,290],[300,276],[180,268]])h+=`<circle cx="${x}" cy="${y}" r="3" fill="#7d5d3f" opacity=".45"/>`;
   $('props').innerHTML=h;
 }
@@ -305,15 +306,22 @@ function spawn(type,x,y,txt){
 }
 /* 手部與食物 */
 const SKIN=[['#f6d2b8','#c9937a'],['#d9a27a','#a9714c'],['#8d5a3b','#5e3a24']];let skin=0;
+const BALLS=[['tennis','網球',1],['soccer','足球',.8],['yarn','毛線球',.25],['beach','沙灘球',1.3],['basket','籃球',1.05]];let ballK='tennis';
+function BALL(k){const o='stroke-width="1.6"';
+  if(k==='tennis')return `<circle r="12" fill="#d6e64a" stroke="#a9b82a" ${o}/><path d="M-11,-5C-4,-3 -4,3 -11,5M11,-5C4,-3 4,3 11,5" fill="none" stroke="#fff" stroke-width="2"/><ellipse cx="-4" cy="-6" rx="3" ry="1.8" fill="#fff" opacity=".5"/>`;
+  if(k==='soccer')return `<circle r="12" fill="#fff" stroke="#333" ${o}/><path d="M0,-4.5L4.3,-1.4L2.6,3.6L-2.6,3.6L-4.3,-1.4Z" fill="#333"/><path d="M0,-4.5V-11M4.3,-1.4L10.5,-3.5M2.6,3.6L6.5,9.5M-2.6,3.6L-6.5,9.5M-4.3,-1.4L-10.5,-3.5" stroke="#333" stroke-width="1.2"/><path d="M-4,-11.3L4,-11.3L0,-12Z M10.8,-5L12,0L11,1Z M-10.8,-5L-12,0L-11,1Z" fill="#333"/>`;
+  if(k==='yarn')return `<circle r="12" fill="#f39bb5" stroke="#d46d8e" ${o}/><path d="M-10,-6Q0,-14 10,-6M-12,0Q0,-9 12,0M-10,6Q0,-3 10,6M-6,-10Q-12,0 -6,10M2,-12Q-4,0 2,12" fill="none" stroke="#d46d8e" stroke-width="1.2"/><path d="M10,7q8,4 6,10t6,8" fill="none" stroke="#d46d8e" stroke-width="1.6"/>`;
+  if(k==='beach')return `<circle r="12" fill="#fff"/><path d="M0,0L0,-12A12,12 0 0 1 10.4,-6Z" fill="#e2475a"/><path d="M0,0L10.4,6A12,12 0 0 1 0,12Z" fill="#f7c948"/><path d="M0,0L-10.4,6A12,12 0 0 1 -10.4,-6Z" fill="#4a90c2"/><circle r="3" fill="#fff" stroke="#ccc"/><circle r="12" fill="none" stroke="#c9c9c9" ${o}/>`;
+  return `<circle r="12" fill="#f08a3c" stroke="#9a4f1c" ${o}/><path d="M-12,0H12M0,-12V12M-8.5,-8.5Q-3,0 -8.5,8.5M8.5,-8.5Q3,0 8.5,8.5" fill="none" stroke="#5a2f12" stroke-width="1.3"/>`}
 const FOODS=[['onigiri','飯糰'],['fish','小魚'],['apple','蘋果'],['cookie','餅乾'],['milk','牛奶']];let food='fish';
 const favIdx=()=>(P.color+['round','drop','square'].indexOf(P.body))%FOODS.length;
 const SLV='#6fb3a2';
 function HAND(tp){const [S_,O]=SKIN[skin],f=`fill="${S_}" stroke="${O}" stroke-width="2"`;
-  if(tp==='pat')return `<path d="M18,-14L150,-170L190,-140L40,6Z" ${f}/><path d="M95,-100L170,-190L235,-140L140,-50Z" fill="${SLV}"/><path d="M95,-100L140,-50" stroke="#e9f3f0" stroke-width="7" stroke-linecap="round"/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="22" cy="-14" rx="8" ry="3" fill="#fff" opacity=".35" transform="rotate(-18 22 -14)"/>`;
-  if(tp==='poke')return `<rect x="40" y="-12" width="140" height="26" rx="6" fill="${SLV}"/><rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
-  if(tp==='open')return `<rect x="-13" y="14" width="26" height="140" rx="6" fill="${SLV}"/>${[-13,-5,3,11].map((x,i)=>`<rect x="${x}" y="${-40+Math.abs(i-1.5)*3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
+  if(tp==='pat')return `<path d="M30,-24C46,-28 52,-8 40,4C32,10 22,10 16,8Z" ${f}/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="20" cy="-14" rx="8" ry="3" fill="#fff" opacity=".35" transform="rotate(-18 20 -14)"/>`;
+  if(tp==='poke')return `<rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
+  if(tp==='open')return `<path d="M-12,12Q0,26 12,12" ${f}/>${[-13,-5,3,11].map((x,i)=>`<rect x="${x}" y="${-40+Math.abs(i-1.5)*3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
   const fingers=`<ellipse cx="22" cy="2" rx="16" ry="13" ${f}/><ellipse cx="7" cy="-6" rx="8" ry="5" ${f}/><ellipse cx="8" cy="5" rx="8" ry="5" ${f}/>`;
-  const sl=`<rect x="34" y="-12" width="140" height="26" rx="6" fill="${SLV}"/>`;
+  const sl=`<path d="M34,-6Q44,2 34,12" ${f}/>`;
   if(tp==='sponge')return sl+`<rect x="-16" y="-11" width="28" height="22" rx="6" fill="#ffd34d" stroke="#d9a820" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="#e8b828"/><circle cx="-2" cy="4" r="1.6" fill="#e8b828"/><circle cx="-11" cy="5" r="1.4" fill="#e8b828"/>`+fingers;
   return sl+fingers}
 function FOOD(f,b,id){
@@ -325,9 +333,9 @@ function FOOD(f,b,id){
   const bites=[[11,-9],[12,2],[3,-14]].slice(0,b).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#000"/>`).join('');
   return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="#fff"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`}
 let handOn=false,heldOn=false,handKey='',heldKey='';
-function hand(tp,x,y,rt,fl){handOn=true;const k=tp+skin;if(k!==handKey){$('hand').innerHTML=HAND(tp);handKey=k}$('hand').setAttribute('transform',`translate(${r(x)},${r(y)}) rotate(${r(rt||0)}) scale(${fl||1},1)`)}
+function hand(tp,x,y,rt,fl,op){handOn=true;const far=Math.max(0,Math.abs(x-walkX)-120)/50;$('hand').setAttribute('opacity',r(Math.max(0,Math.min(1,(op??1)-far))*100)/100);const k=tp+skin;if(k!==handKey){$('hand').innerHTML=HAND(tp);handKey=k}$('hand').setAttribute('transform',`translate(${r(x)},${r(y)}) rotate(${r(rt||0)}) scale(${fl||1},1)`)}
 function held(f,b,x,y){heldOn=true;const k=f+b;if(k!==heldKey){$('held').innerHTML=FOOD(f,b,'fm'+b);heldKey=k}$('held').setAttribute('transform',`translate(${r(x)},${r(y)}) scale(1.15)`)}
-function renderFood(){const fi=favIdx();$('foods').innerHTML=FOODS.map(([k,n],i)=>`<button class="chip" data-f="${k}" aria-pressed="${food===k}">${i===fi?'★ ':''}${n}</button>`).join('');
+function renderFood(){$('balls').innerHTML=BALLS.map(([k,n])=>`<button class="chip" data-b="${k}" aria-pressed="${ballK===k}">${n}</button>`).join('');$('bfb').innerHTML=BALL(ballK);const fi=favIdx();$('foods').innerHTML=FOODS.map(([k,n],i)=>`<button class="chip" data-f="${k}" aria-pressed="${food===k}">${i===fi?'★ ':''}${n}</button>`).join('');
   $('skins').innerHTML=SKIN.map((c,i)=>`<button class="sw" data-s="${i}" aria-label="膚色 ${i+1}" style="background:${c[0]};width:30px;height:30px" aria-pressed="${skin===i}"></button>`).join('')}
 /* 真實動物習性：各自的待機動作、叫聲與反應 */
 const HAB={cat:[['knead','踩踩',2.2,'踩踩～（貓咪放鬆時會踩奶）'],['groom','舔毛洗臉',2.2,'舔舔手、洗洗臉，保持乾淨'],['slowblink','慢眨眼',1.8,'慢慢眨眼＝貓咪說「我信任你」'],['loaf','母雞蹲',2.4,'把手收起來蹲成一顆吐司']],
@@ -396,12 +404,12 @@ function frame(now){
       case 'dance':walkX=act.from+Math.sin(p*Math.PI*4)*18;y=-Math.abs(Math.sin(p*Math.PI*8))*8;aL=70+Math.sin(t*10)*40;aR=-70-Math.sin(t*10)*40;em='happy';mopen=true;wag=true;rot=Math.sin(p*Math.PI*8)*6;flap=Math.sin(t*25)*20;if(Math.random()<.05)spawn('note',walkX+(Math.random()-.5)*60,195);break;
       case 'rumble':sy*=1-.05*Math.abs(Math.sin(p*Math.PI*6));em='open';rot=Math.sin(p*Math.PI*6)*2;if(Math.random()<.03)spawn('sweat',walkX+26,205);break;
       case 'shake':rot=Math.sin(t*40)*8;em='closed';if(Math.random()<.3)spawn('dust',walkX+(Math.random()-.5)*50,225);break;
-      case 'pat':{const T=t-act.t0,d=act.d,K=META.k*1.35,top=255+META.top*K-4;let hx,hy,hr=0,curl=1;
-        if(T<.5){const q=ease(T/.5);hx=walkX+150+(12-150)*q;hy=-30+(top+30)*q;hr=-25*(1-q);em=T<.3?'open':'happy';look=4*(1-q);y=-3*Math.sin(Math.PI*T/.5)}
-        else if(T<d-.6){const s=(T-.5)/(d-1.1)*3,ph=s%1,fw=ph<.7?ease(ph/.7):1-ease((ph-.7)/.3);hx=walkX+14-34*fw;hy=top+(ph<.7?Math.sin(ph/.7*Math.PI)*3:-7*Math.sin((ph-.7)/.3*Math.PI));hr=-(hx-walkX)*.5;curl=ph<.7?.88:1;
+      case 'pat':{const T=t-act.t0,d=act.d,K=META.k*1.35,top=255+META.top*K-4;let hx=walkX+14,hy=top,hr=0,curl=1,op=1;
+        if(T<.4){op=ease(T/.4);em=T<.25?'open':'happy';y=-2*Math.sin(Math.PI*T/.4)}
+        else if(T<d-.5){const s=(T-.4)/(d-.9)*3,ph=s%1,fw=ph<.7?ease(ph/.7):1-ease((ph-.7)/.3);hx=walkX+14-34*fw;hy=top+(ph<.7?Math.sin(ph/.7*Math.PI)*3:-5*Math.sin((ph-.7)/.3*Math.PI));hr=-(hx-walkX)*.5;curl=ph<.7?.88:1;
           em='happy';sy*=ph<.7?1-.07*Math.sin(ph/.7*Math.PI):1;rot=(hx-walkX)*.28;wag=true;aL=18;aR=-18;if(ph>.68&&ph<.72&&!act['h'+Math.floor(s)]){act['h'+Math.floor(s)]=1;spawn('heart',walkX+(Math.random()-.5)*30,top-10)}}
-        else{const q=ease((T-(d-.6))/.6);hx=walkX+12+150*q;hy=top-(top+40)*q;hr=-25*q;y=-8*Math.sin(Math.PI*Math.min(1,q*1.6));sy*=1+.06*Math.sin(Math.PI*q);em='love';wag=true;aL=50*Math.sin(Math.PI*q);aR=-aL;if(!act.burst){act.burst=1;for(let i=0;i<3;i++)spawn('heart',walkX+(i-1)*18,top)}}
-        hand('pat',hx,hy,hr);const hf=$('hf');if(hf)hf.setAttribute('transform',`scale(1,${curl})`)}break;
+        else{const q=ease((T-(d-.5))/.5);op=1-q;hx=walkX+14;y=-7*Math.sin(Math.PI*Math.min(1,q*1.4));sy*=1+.05*Math.sin(Math.PI*q);em='love';wag=true;aL=45*Math.sin(Math.PI*q);aR=-aL;if(!act.burst){act.burst=1;for(let i=0;i<3;i++)spawn('heart',walkX+(i-1)*18,top)}}
+        hand('pat',hx,hy,hr,1,op);const hf=$('hf');if(hf)hf.setAttribute('transform',`scale(1,${curl})`)}break;
       case 'tickle':{const T=t-act.t0,K=META.k*1.35,by=255-26*K,bx=walkX+META.hw*K*.35,poke=Math.max(0,Math.sin(T*Math.PI*3.5)),inn=T<.3?ease(T/.3):T>act.d-.3?1-ease((T-(act.d-.3))/.3):1;
         hand('poke',bx+70*(1-inn)+10*(1-poke),by+30*(1-inn));rot=Math.sin(T*28)*7;em='happy';mopen=true;aL=-30+Math.sin(T*20)*15;aR=55;y=-Math.abs(Math.sin(T*14))*3;if(!act.said&&T>.4){act.said=1;spawn('text',walkX-44,205,'嘻嘻')}}break;
       case 'five':{const T=t-act.t0,K=META.k*1.35,hy=255+(META.fy-6)*K,tg=walkX+META.hw*K+16,inn=T<.5?ease(T/.5):T>1.2?1-ease(Math.min(1,(T-1.2)/.5)):1;
@@ -420,8 +428,8 @@ function frame(now){
         if(T<1){const q=ease(Math.min(1,T/.45));const hX=hx-dir*(1-q)*160,hY=hyy+Math.sin(T*10)*7*(T>.45?1:0);hand('hold',hX,hY,0,dir>0?-1:1);bx=hX;by=hY;
           em=T<.35?'wow':'happy';wag=true;y=-Math.abs(Math.sin(T*12))*5;look=-dir*5;aL=40;aR=-40}
         else if(T<1.5){const u=(T-1)/.5;if(T<1.4){const v=Math.min(1,u*1.3);hand('hold',hx+dir*(28*Math.sin(Math.PI*Math.min(1,u*2))-150*Math.max(0,u-.4)),hyy-14*Math.sin(Math.PI*v),dir*(-25*Math.sin(Math.PI*v)),dir>0?-1:1)}bx=hx+(act.land-hx)*u;by=hyy+(G-hyy)*u-Math.sin(Math.PI*u)*80;em='wow';look=Math.max(-5,Math.min(5,(bx-walkX)/12));act.br=(act.br||0)+dir*12}
-        else if(T<2.8){const u=(T-1.5)/1.3;bx=act.land+dir*55*ease(u);by=G-Math.abs(Math.sin(u*Math.PI*2.5))*30*(1-u);act.br+=dir*14*(1-u);
-          if(Math.abs(Math.sin(u*Math.PI*2.5))<.06&&u<.8&&!act['b'+Math.round(u*5)]){act['b'+Math.round(u*5)]=1;SND.bounce()}
+        else if(T<2.8){const u=(T-1.5)/1.3;bx=act.land+dir*55*ease(u);const bf=BALLS.find(x=>x[0]===ballK)[2];by=G-Math.abs(Math.sin(u*Math.PI*2.5))*30*bf*(1-u);act.br+=dir*14*(1-u);
+          if(Math.abs(Math.sin(u*Math.PI*2.5))<.06&&u<.8&&!act['b'+Math.round(u*5)]){act['b'+Math.round(u*5)]=1;if(bf>.5)SND.bounce()}
           walkX+=((bx-dir*36)-walkX)*.07;y=-Math.abs(Math.sin(T*16))*7;rot=dir*8;em='happy';wag=true;look=dir*5;aL=Math.sin(T*16)*30;aR=aL}
         else if(T<3.3){const u=(T-2.8)/.5;if(act.px==null){act.px=walkX;act.bxr=act.land+dir*55}bx=act.bxr;by=G;walkX=act.px+(bx-dir*16-act.px)*ease(u);y=-Math.sin(Math.PI*u)*30;aL=-60;aR=60;em=u<.5?'wow':'happy';rot=dir*12*Math.sin(Math.PI*u)}
         else{const u=(T-3.3)/(d-3.3),h=P.habit,my=255+(META.fy+16)*K;
@@ -492,6 +500,7 @@ $('aPat').onclick=pat;$('aTickle').onclick=tickle;
 $('pp').addEventListener('click',e=>{const b=$('pa').getBoundingClientRect();(e.clientY<b.top+b.height*.55)?pat():tickle()});
 $('aFive').onclick=()=>{if(busy())return;wake();play('five',1.8);say('耶！擊掌！')};
 $('aFeed').onclick=()=>{if(busy())return;wake();play('feed',5);const n=FOODS.find(f=>f[0]===food)[1],fav=FOODS[favIdx()][0]===food;say(fav?`是${n}！最喜歡了！`:S.full<50?`謝謝你的${n}！不過家裡庫存有點少，記得看看快用完的東西喔。`:`${n}好好吃，謝謝你～`)};
+$('balls').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;ballK=b.dataset.b;renderFood();drawProps()};
 $('foods').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;food=b.dataset.f;renderFood()};
 $('skins').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;skin=+b.dataset.s;handKey='';renderFood()};
 $('aBall').onclick=()=>{if(busy())return;if(!B.props.ball){B.props.ball=1;renderTabs();drawProps()}wake();play('ball',5);say('接球！再一次再一次！')};
