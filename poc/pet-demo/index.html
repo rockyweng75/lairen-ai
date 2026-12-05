@@ -123,9 +123,9 @@ const r=n=>Math.round(n*10)/10;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease=p=>p<.5?2*p*p:1-(-2*p+2)**2/2;
 const dk=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.substr(i,2),16)*(1-f)).toString(16).padStart(2,'0')).join('');
-const PAL=[['薄荷','#86d6bd','#5bb89d','#d8f5ec','#f7c1c9'],['奶茶','#ecc8a2','#d2a275','#fbeedf','#f4b3a6'],['粉桃','#f7b6c2','#e48a9c','#fde3e8','#f08aa0'],['天空','#a3cdf2','#73ade0','#e2f0fc','#f4b8c8'],['灰灰','#cfd3d8','#a6adb5','#f0f2f4','#f2b7c2'],['檸檬','#f5df7f','#ddc152','#fdf6d6','#f4b39a'],['葡萄','#c3b1ec','#9d86d8','#eee8fb','#f5b8d0']];
+const PAL=[['薄荷','#86d6bd','#5bb89d','#d8f5ec','#f7c1c9'],['奶茶','#ecc8a2','#d2a275','#fbeedf','#f4b3a6'],['粉桃','#f7b6c2','#e48a9c','#fde3e8','#f08aa0'],['天空','#a3cdf2','#73ade0','#e2f0fc','#f4b8c8'],['灰灰','#cfd3d8','#a6adb5','#f0f2f4','#f2b7c2'],['檸檬','#f5df7f','#ddc152','#fdf6d6','#f4b39a'],['葡萄','#c3b1ec','#9d86d8','#eee8fb','#f5b8d0'],['墨黑','#4d4d56','#303038','#80808c','#d9a0a8'],['藍鵲藍','#5a97dc','#336fbd','#b4d3f5','#f4b8c8'],['栗棕','#b88a60','#93673f','#e3c9ab','#f0b0a0']];
 const INK='#2b2a2a';
-const PARTS=[['habit','習性（參考真實動物，影響叫聲與動作）',[['cat','貓'],['dog','狗'],['rabbit','兔'],['hamster','倉鼠'],['bird','鳥']]],['body','身體',[['round','圓糰'],['drop','水滴'],['square','方糰']]],['fur','毛髮',[['tuft','呆毛'],['fluffy','蓬鬆'],['smooth','光滑']]],['ears','耳朵',[['cat','貓耳'],['bunny','兔耳'],['bear','熊耳'],['none','沒有']]],['extra','特徵',[['none','沒有'],['wings','小翅膀'],['horns','小角'],['antenna','觸角']]],['eyes','眼睛',[['round','圓眼'],['bean','豆豆眼'],['sparkle','亮晶晶']]],['mouth','嘴巴',[['cat','貓嘴＋鬍鬚'],['smile','微笑'],['beak','小嘴喙']]],['tail','尾巴',[['curl','捲尾'],['long','長尾'],['puff','毛球'],['none','沒有']]],['pattern','花紋',[['belly','白肚'],['spots','斑點'],['stripes','條紋'],['none','沒有']]],['acc','配件',[['none','沒有'],['sprout','小芽'],['bow','領結'],['scarf','圍巾'],['hat','派對帽'],['flower','小花']]]];
+const PARTS=[['habit','習性（參考真實動物，含台灣原生動物；影響叫聲與動作）',[['cat','貓'],['dog','狗'],['rabbit','兔'],['hamster','倉鼠'],['bird','鳥'],['twbear','台灣黑熊'],['leopardcat','石虎'],['pangolin','穿山甲'],['magpie','台灣藍鵲'],['macaque','台灣獼猴'],['deer','梅花鹿']]],['body','身體',[['round','圓糰'],['drop','水滴'],['square','方糰']]],['fur','毛髮',[['tuft','呆毛'],['fluffy','蓬鬆'],['smooth','光滑']]],['ears','耳朵',[['cat','貓耳'],['bunny','兔耳'],['bear','熊耳'],['none','沒有']]],['extra','特徵',[['none','沒有'],['wings','小翅膀'],['horns','小角'],['antenna','觸角'],['antlers','鹿角']]],['eyes','眼睛',[['round','圓眼'],['bean','豆豆眼'],['sparkle','亮晶晶']]],['mouth','嘴巴',[['cat','貓嘴＋鬍鬚'],['smile','微笑'],['beak','小嘴喙']]],['tail','尾巴',[['curl','捲尾'],['long','長尾'],['puff','毛球'],['none','沒有']]],['pattern','花紋',[['belly','白肚'],['spots','斑點'],['stripes','條紋'],['vmark','胸前白 V'],['scales','鱗片'],['none','沒有']]],['acc','配件',[['none','沒有'],['sprout','小芽'],['bow','領結'],['scarf','圍巾'],['hat','派對帽'],['flower','小花']]]];
 const BGS=[['time','時段',[['auto','依現在時間'],['day','白天'],['dusk','黃昏'],['night','夜晚']]],['season','季節',[['spring','春'],['summer','夏'],['autumn','秋'],['winter','冬']]],['weather','天氣',[['sunny','晴'],['cloudy','多雲'],['rain','下雨'],['snow','下雪']]],['far','遠景',[['hill','山丘'],['city','城市'],['window','窗邊']]],['ground','地面',[['grass','草地'],['wood','木地板'],['carpet','地毯']]]];
 const PROPS=[['bed','窩'],['bowl','碗'],['ball','球'],['plant','盆栽'],['tree','樹'],['fence','圍籬'],['flowers','花圃'],['lamp','路燈']];
 const DEF_P={habit:'cat',body:'round',fur:'tuft',ears:'cat',extra:'none',eyes:'round',mouth:'cat',tail:'curl',pattern:'belly',acc:'sprout',color:0};
@@ -144,9 +144,10 @@ function petSVG(p,s,id,em){
   else if(p.body==='drop'){const w=hw=56*f;sh=`<path d="M0,-102C${r(w*.55)},-80 ${r(w)},-54 ${r(w)},-30C${r(w)},-8 ${r(w*.55)},0 0,0C${r(-w*.55)},0 ${r(-w)},-8 ${r(-w)},-30C${r(-w)},-54 ${r(-w*.55)},-80 0,-102Z"/>`;top=-102;fy=-44;eb=-74}
   else{hw=48*f;sh=`<rect x="${r(-hw)}" y="-84" width="${r(2*hw)}" height="84" rx="30"/>`;top=-84;fy=-48;eb=-82}
   const droop=[30,10,0][g],ex=Math.min(28,hw*.55),stk=`stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
-  let back='',ears='';
+  let back='',ears='',antl='';
   if(p.extra==='wings')back=[-1,1].map(sd=>`<g transform="translate(${r(sd*hw*.7)},-56)"><g id="${id}w${sd<0?'l':'r'}"><path d="M0,0C${sd*20},-24 ${sd*40},-12 ${sd*36},6C${sd*28},2 ${sd*22},10 ${sd*13},6C${sd*8},11 ${sd*2},8 0,0Z" fill="#fff" stroke="#aab8e0" stroke-width="2"/><path d="M${sd*10},-4Q${sd*20},-8 ${sd*28},0" fill="none" stroke="#c9d4f0" stroke-width="1.5"/></g></g>`).join('');
   if(p.extra==='horns')back=[-1,1].map(sd=>`<path transform="translate(${sd*16},${eb-2}) rotate(${sd*15})" d="M-5,6L0,-14L5,6Z" fill="#ffe3a3" ${stk}/>`).join('');
+  if(p.extra==='antlers')antl=[-1,1].map(sd=>`<path d="M${sd*10},${eb+2}L${sd*22},${eb-26}M${sd*17},${eb-14}L${sd*34},${eb-22}M${sd*22},${eb-26}L${sd*16},${eb-40}M${sd*22},${eb-26}L${sd*32},${eb-40}" fill="none" stroke="#6e4a2a" stroke-width="4.5" stroke-linecap="round"/>`).join('');
   if(p.extra==='antenna')back=`<path d="M0,${top+4}q-6,-16 6,-26" fill="none" stroke="${OL}" stroke-width="2.5" stroke-linecap="round"/><circle cx="6" cy="${top-22}" r="5.5" fill="#ff9ab0" ${stk}/><circle cx="4.5" cy="${top-24}" r="1.8" fill="#fff"/>`;
   for(const sd of [-1,1]){
     if(p.ears==='cat')ears+=`<g transform="translate(${r(sd*ex)},${eb}) rotate(${sd*(droop+6)}) scale(${sd},1)"><path d="M-14,8L-2,-26L14,6Z" fill="${c[1]}" ${stk}/><path d="M-7,4L-2,-15L6,3Z" fill="${c[4]}"/></g>`;
@@ -160,6 +161,8 @@ function petSVG(p,s,id,em){
   let pat='';
   if(p.pattern==='belly')pat=`<ellipse cx="0" cy="-8" rx="${r(hw*.62)}" ry="30" fill="#fff" opacity=".7"/>`;
   else if(p.pattern==='spots')pat=[[-.78,.55,9],[.72,.35,11],[.5,.8,7],[-.4,.88,6]].map(([a,b,rr])=>`<circle cx="${r(a*hw)}" cy="${r(b*top)}" r="${rr}" fill="${c[2]}" opacity=".6"/>`).join('');
+  else if(p.pattern==='vmark')pat=`<path d="M${r(-hw*.5)},${fy+20}L0,${fy+38}L${r(hw*.5)},${fy+20}L${r(hw*.32)},${fy+20}L0,${fy+29}L${r(-hw*.32)},${fy+20}Z" fill="#f3efe2"/>`;
+  else if(p.pattern==='scales'){for(let yy=top+16,row=0;yy<-6;yy+=11,row++)for(let xx=-hw+(row%2)*7;xx<hw;xx+=14)pat+=`<path d="M${r(xx-7)},${yy}q7,9 14,0" fill="${c[3]}" fill-opacity=".35" stroke="${c[2]}" stroke-width="1.6"/>`}
   else if(p.pattern==='stripes')pat=[-14,0,14].map(x=>`<path d="M${x},${top-2}q5,14 0,24" fill="none" stroke="${c[2]}" stroke-width="5" stroke-linecap="round" opacity=".6"/>`).join('');
   let dirt='';
   if(s.clean<60){const n=Math.ceil((60-s.clean)/12);[[-.6,.3],[.5,.2],[.2,.62],[-.3,.12],[.7,.55]].slice(0,n).forEach(([a,b],i)=>dirt+=`<circle cx="${r(a*hw)}" cy="${r(b*top)}" r="${3+i%3}" fill="#7d5d3f" opacity=".5"/>`);
@@ -205,7 +208,7 @@ function petSVG(p,s,id,em){
   else if(p.acc==='flower')acc=`<g transform="translate(${r(ex+2)},${eb+6})">${[0,72,144,216,288].map(a=>`<circle cx="${r(6*Math.cos(a*Math.PI/180))}" cy="${r(6*Math.sin(a*Math.PI/180))}" r="5" fill="#fff" stroke="#f3c2cf"/>`).join('')}<circle r="4" fill="#f7c948"/></g>`;
   if(em==='anim')META={k,fy,top,hw};
   const defs=`<defs><clipPath id="${id}c">${sh}</clipPath><radialGradient id="${id}g" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="${c[3]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>`;
-  return `<g transform="scale(${k})">${defs}${back}${tail}${ears}${feet}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${dirt}</g>${fur}${cheeks}${whisk}<g id="${id}eyes">${eyes}</g>${brows}<g id="${id}mn">${mouth}</g><g id="${id}mo" style="display:none">${mopen}</g>${acc}${arms}</g>`;
+  return `<g transform="scale(${k})">${defs}${back}${tail}${ears}${antl}${feet}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${dirt}</g>${fur}${cheeks}${whisk}<g id="${id}eyes">${eyes}</g>${brows}<g id="${id}mn">${mouth}</g><g id="${id}mo" style="display:none">${mopen}</g>${acc}${arms}</g>`;
 }
 
 /* 背景 */
@@ -288,20 +291,20 @@ let AC;
 function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(AC.state==='suspended')AC.resume();return AC}
 function tone(f1,f2,d,type,v,at){const a=ac();if(!a||muted)return;const t=a.currentTime+(at||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v||.15,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
 const pitch=()=>({round:660,drop:820,square:520}[P.body])*[1.25,1.1,1][S.stage];
-const VOICE={cat(){const b=pitch();tone(b*.85,b*1.3,.16,'sawtooth',.05);tone(b*1.3,b*.75,.28,'triangle',.13,.12)},dog(){const b=pitch()*.5;tone(b,b*.7,.09,'square',.09);tone(b*1.05,b*.7,.09,'square',.09,.16)},rabbit(){const b=pitch()*1.6;tone(b,b*1.2,.05,'sine',.06);tone(b*1.1,b*1.3,.05,'sine',.06,.09)},hamster(){const b=pitch()*2;[0,1,2].forEach(i=>tone(b,b*1.25,.05,'triangle',.08,i*.08))},bird(){const b=pitch()*1.5;[0,1,2,3,4,5].forEach(i=>tone(b*(i%2?1.25:1),b*(i%2?1.3:1.05),.05,'sine',.1,i*.06))}};
+const VOICE={cat(){const b=pitch();tone(b*.85,b*1.3,.16,'sawtooth',.05);tone(b*1.3,b*.75,.28,'triangle',.13,.12)},dog(){const b=pitch()*.5;tone(b,b*.7,.09,'square',.09);tone(b*1.05,b*.7,.09,'square',.09,.16)},rabbit(){const b=pitch()*1.6;tone(b,b*1.2,.05,'sine',.06);tone(b*1.1,b*1.3,.05,'sine',.06,.09)},hamster(){const b=pitch()*2;[0,1,2].forEach(i=>tone(b,b*1.25,.05,'triangle',.08,i*.08))},bird(){const b=pitch()*1.5;[0,1,2,3,4,5].forEach(i=>tone(b*(i%2?1.25:1),b*(i%2?1.3:1.05),.05,'sine',.1,i*.06))},twbear(){const b=pitch();tone(b*.25,b*.17,.45,'sawtooth',.06);tone(b*.2,b*.15,.3,'sine',.08,.1)},leopardcat(){const b=pitch();tone(b*1.1,b*1.5,.1,'sawtooth',.04);tone(b*1.5,b,.18,'triangle',.1,.1)},pangolin(){const b=pitch();[0,1,2].forEach(i=>tone(b*.5,b*.4,.04,'sine',.05,i*.12))},magpie(){const b=pitch();[0,1,2].forEach(i=>tone(b*.9,b*.65,.09,'square',.07,i*.14))},macaque(){const b=pitch();[0,1,2,3].forEach(i=>tone(b*1.4,b*1.05,.06,'sawtooth',.05,i*.09))},deer(){const b=pitch();tone(b*1.8,b*2.5,.28,'sine',.1)}};;
 const SND={chirp(){VOICE[P.habit]()},purr(){for(let i=0;i<6;i++)tone(62,52,.22,'sawtooth',.035,i*.2)},pant(){for(let i=0;i<6;i++)tone(320,180,.08,'square',.025,i*.18)},thump(at){tone(130,45,.16,'sine',.3,at)},pat(){tone(500,760,.18,'sine',.14);tone(620,900,.2,'sine',.12,.2)},chew(){for(let i=0;i<5;i++)tone(240,150,.07,'square',.05,.6+i*.22)},chore(){tone(880,1320,.12,'triangle',.14);tone(1320,1760,.16,'triangle',.12,.1)},level(){[523,659,784,1047].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.16,i*.11))},evolve(){tone(300,1400,1.1,'sine',.12);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.22,'triangle',.14,1+i*.12))},snore(){tone(140,95,1.2,'sine',.08)},hop(){const b=pitch();tone(b*.6,b*1.2,.15,'sine',.1)},yawn(){const b=pitch();tone(b*.9,b*.45,.6,'sine',.1)},bubble(){for(let i=0;i<8;i++){const f=900+Math.random()*700;tone(f,f*1.6,.06,'sine',.06,i*.14)}},melody(){[659,784,880,784,659,523,587,659].forEach((f,i)=>tone(f,f*1.01,.14,'triangle',.1,i*.18))},rumble(){tone(95,60,.45,'sawtooth',.05);tone(85,55,.4,'sawtooth',.04,.5)},bounce(at){tone(240,90,.12,'sine',.15,at)},shake(){for(let i=0;i<7;i++)tone(420,210,.05,'square',.03,i*.07)},giggle(){const b=pitch();[0,1,2,3,4].forEach(i=>tone(b*1.3+i*40,b*1.6+i*40,.07,'triangle',.1,i*.11))},chomp(at){tone(320,110,.09,'square',.07,at);tone(180,90,.06,'sine',.08,(at||0)+.05)},clap(){tone(1600,500,.06,'square',.12);tone(2200,800,.09,'triangle',.1,.02)},splash(){for(let i=0;i<10;i++){const f=1400+Math.random()*900;tone(f,f*.5,.05,'sine',.05,i*.05)}},lick(){tone(500,950,.12,'sine',.08)}};
 
 /* 動作與特效 */
 let act=null,walkX=200,idleNext=2,blinkT=1,blinkOn=0,lastZ=0,stageSwapped=false;
 const fx=[];
 const say=t=>{$('say').textContent=t};
-const FXS={heart:'<path d="M0,4C-8,-2 -8,-9 -3,-9C-1,-9 0,-7 0,-6C0,-7 1,-9 3,-9C8,-9 8,-2 0,4Z" fill="#ff6b81"/>',star:'<path d="M0,-8L2.4,-2.4L8,-2.4L3.5,1.2L5,7L0,3.6L-5,7L-3.5,1.2L-8,-2.4L-2.4,-2.4Z" fill="#ffd34d" stroke="#e8a920" stroke-width=".8"/>',sparkle:'<path d="M0,-7L1.5,-1.5L7,0L1.5,1.5L0,7L-1.5,1.5L-7,0L-1.5,-1.5Z" fill="#fff"/>',z:'<text font-size="14" font-weight="700" fill="#fff" stroke="#33427a" stroke-width="3" paint-order="stroke">Z</text>',crumb:'<circle r="2.5" fill="#b5713d"/>',glow:'<circle r="20" fill="#fff"/>',bubble:'<circle r="5" fill="#e6f6ff" fill-opacity=".5" stroke="#8fd0f5" stroke-width="1.2"/><circle cx="-1.5" cy="-1.5" r="1.2" fill="#fff"/>',note:'<text font-size="15" font-weight="700" fill="#5a4fcf" stroke="#fff" stroke-width="3" paint-order="stroke">♪</text>',dust:'<circle r="3" fill="#a08566" opacity=".7"/>',drop:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#8fd0f5"/>',feather:'<path d="M0,-7C4,-3 4,3 0,7C-3,3 -3,-3 0,-7Z" fill="#fff" stroke="#c9d4f0"/>',seed:'<ellipse rx="2.5" ry="1.6" fill="#e0b35c"/>',sweat:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#7cc4f2"/>'};
+const FXS={heart:'<path d="M0,4C-8,-2 -8,-9 -3,-9C-1,-9 0,-7 0,-6C0,-7 1,-9 3,-9C8,-9 8,-2 0,4Z" fill="#ff6b81"/>',star:'<path d="M0,-8L2.4,-2.4L8,-2.4L3.5,1.2L5,7L0,3.6L-5,7L-3.5,1.2L-8,-2.4L-2.4,-2.4Z" fill="#ffd34d" stroke="#e8a920" stroke-width=".8"/>',sparkle:'<path d="M0,-7L1.5,-1.5L7,0L1.5,1.5L0,7L-1.5,1.5L-7,0L-1.5,-1.5Z" fill="#fff"/>',z:'<text font-size="14" font-weight="700" fill="#fff" stroke="#33427a" stroke-width="3" paint-order="stroke">Z</text>',crumb:'<circle r="2.5" fill="#b5713d"/>',glow:'<circle r="20" fill="#fff"/>',bubble:'<circle r="5" fill="#e6f6ff" fill-opacity=".5" stroke="#8fd0f5" stroke-width="1.2"/><circle cx="-1.5" cy="-1.5" r="1.2" fill="#fff"/>',note:'<text font-size="15" font-weight="700" fill="#5a4fcf" stroke="#fff" stroke-width="3" paint-order="stroke">♪</text>',dust:'<circle r="3" fill="#a08566" opacity=".7"/>',drop:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#8fd0f5"/>',feather:'<path d="M0,-7C4,-3 4,3 0,7C-3,3 -3,-3 0,-7Z" fill="#fff" stroke="#c9d4f0"/>',seed:'<ellipse rx="2.5" ry="1.6" fill="#e0b35c"/>',tongue:'<path d="M0,0q14,10 34,6" fill="none" stroke="#ff8fa3" stroke-width="4" stroke-linecap="round"/>',sweat:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#7cc4f2"/>'};
 function spawn(type,x,y,txt){
   if(RM&&type!=='glow')return;
   const el=document.createElementNS('http://www.w3.org/2000/svg','g');
   el.innerHTML=type==='text'?`<text font-size="13" font-weight="700" fill="#5b4636" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle">${txt}</text>`:FXS[type];$('fx').appendChild(el);
-  const life={glow:1.2,z:2.2,bubble:1.8,note:1.6,text:1.4,dust:.9}[type]||1.3;
-  const vx=(Math.random()-.5)*(type==='crumb'||type==='dust'?70:type==='drop'?160:20),vy={drop:-70,crumb:-40,dust:-30,bubble:-35,note:-28,text:-18}[type]??-30;
+  const life={tongue:1.1,glow:1.2,z:2.2,bubble:1.8,note:1.6,text:1.4,dust:.9}[type]||1.3;
+  const vx=type==='tongue'?0:(Math.random()-.5)*(type==='crumb'||type==='dust'?70:type==='drop'?160:20),vy={tongue:0,drop:-70,crumb:-40,dust:-30,bubble:-35,note:-28,text:-18}[type]??-30;
   fx.push({el,type,x,y,vx,vy,t0:performance.now()/1000,life,ph:Math.random()*6});
 }
 /* 手部與食物 */
@@ -317,11 +320,11 @@ const FOODS=[['onigiri','飯糰'],['fish','小魚'],['apple','蘋果'],['cookie'
 const favIdx=()=>(P.color+['round','drop','square'].indexOf(P.body))%FOODS.length;
 const SLV='#6fb3a2';
 function HAND(tp){const [S_,O]=SKIN[skin],f=`fill="${S_}" stroke="${O}" stroke-width="2"`;
-  if(tp==='pat')return `<path d="M30,-24C46,-28 52,-8 40,4C32,10 22,10 16,8Z" ${f}/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="20" cy="-14" rx="8" ry="3" fill="#fff" opacity=".35" transform="rotate(-18 20 -14)"/>`;
-  if(tp==='poke')return `<rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
-  if(tp==='open')return `<path d="M-12,12Q0,26 12,12" ${f}/>${[-13,-5,3,11].map((x,i)=>`<rect x="${x}" y="${-40+Math.abs(i-1.5)*3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
+  if(tp==='pat')return `<path d="M26,-22L44,-38Q53,-35 51,-25L36,-8Z" ${f}/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="20" cy="-14" rx="8" ry="3" fill="#fff" opacity=".35" transform="rotate(-18 20 -14)"/>`;
+  if(tp==='poke')return `<rect x="38" y="-8" width="20" height="20" rx="8" ${f}/><rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
+  if(tp==='open')return `<rect x="-10" y="8" width="20" height="22" rx="8" ${f}/>${[-13,-5,3,11].map((x,i)=>`<rect x="${x}" y="${-40+Math.abs(i-1.5)*3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
   const fingers=`<ellipse cx="22" cy="2" rx="16" ry="13" ${f}/><ellipse cx="7" cy="-6" rx="8" ry="5" ${f}/><ellipse cx="8" cy="5" rx="8" ry="5" ${f}/>`;
-  const sl=`<path d="M34,-6Q44,2 34,12" ${f}/>`;
+  const sl=`<rect x="30" y="-6" width="22" height="18" rx="8" ${f}/>`;
   if(tp==='sponge')return sl+`<rect x="-16" y="-11" width="28" height="22" rx="6" fill="#ffd34d" stroke="#d9a820" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="#e8b828"/><circle cx="-2" cy="4" r="1.6" fill="#e8b828"/><circle cx="-11" cy="5" r="1.4" fill="#e8b828"/>`+fingers;
   return sl+fingers}
 function FOOD(f,b,id){
@@ -343,9 +346,16 @@ const HAB={cat:[['knead','踩踩',2.2,'踩踩～（貓咪放鬆時會踩奶）']
  rabbit:[['binky','空中扭身跳',1,'開心到在空中扭身（兔子的 binky）'],['nose','動鼻子',1.8,'鼻子動個不停，正在聞味道'],['thump','跺腳',1.4,'跺腳提醒大家注意'],['flop','側躺放鬆',2.6,'突然倒下＝非常放鬆']],
  hamster:[['stuff','塞頰囊',2,'把食物塞進臉頰，存起來慢慢吃'],['wash','洗臉',2,'用小手搓搓臉'],['freeze','定格',1.4,'！（聽到聲音先定住）']],
  bird:[['preen','理羽毛',2.2,'整理羽毛中'],['bob','點頭',1.6,'點點頭，心情不錯'],['sing','唱歌',2.2,'啾啾～唱首歌給你聽'],['flutter','拍翅膀',1.4,'拍拍翅膀伸展一下']]};
-const HABN={cat:'貓',dog:'狗',rabbit:'兔',hamster:'倉鼠',bird:'鳥'};
+Object.assign(HAB,{twbear:[['standup','站起來張望',2,'台灣黑熊會站起來，看得更遠'],['backscratch','磨背抓癢',2.2,'在樹幹上磨背抓癢，好舒服'],['sniff','聞聞味道',1.8,'黑熊嗅覺很好；胸前的白色 V 字叫「月牙」']],
+ leopardcat:[['stalk','伏低潛行',2.4,'石虎是台灣僅存的原生貓科動物，耳後有白斑'],['pounce','撲擊',1.2,'看準了…撲！'],['groom','舔毛洗臉',2.2,'石虎也很愛乾淨']],
+ pangolin:[['curl','捲成球',2.4,'穿山甲遇到危險會捲成一顆球'],['dig','挖土',2,'用前腳挖土找螞蟻'],['tongue','伸舌頭吃螞蟻',1.6,'舌頭比身體還長，專吃螞蟻和白蟻']],
+ magpie:[['tailflick','甩長尾巴',1.6,'台灣藍鵲是台灣特有種，尾巴又長又漂亮'],['callout','嘎嘎叫',1.4,'藍鵲會全家一起照顧幼鳥，跟你們家一樣'],['hopping','跳跳走',2,'在地上跳著走']],
+ macaque:[['scratchhead','抓頭',1.8,'嗯…想一想'],['swing','盪來盪去',2.2,'台灣獼猴是台灣唯一的原生猴子'],['pick','幫忙理毛',2.2,'互相理毛是獼猴表達感情的方式']],
+ deer:[['graze','低頭吃草',2.4,'梅花鹿夏天身上的白點像梅花'],['prance','彈跳',1.4,'四隻腳一起彈起來'],['earflick','動耳朵',1.4,'耳朵轉來轉去聽聲音']]});
+const PRESET={twbear:{ears:'bear',color:7,pattern:'vmark',extra:'none',tail:'puff',mouth:'smile',eyes:'round'},leopardcat:{ears:'cat',color:1,pattern:'spots',extra:'none',tail:'long',mouth:'cat',eyes:'round'},pangolin:{ears:'none',color:9,pattern:'scales',extra:'none',tail:'long',mouth:'smile',eyes:'bean'},magpie:{ears:'none',color:8,pattern:'belly',extra:'wings',tail:'long',mouth:'beak',eyes:'sparkle'},macaque:{ears:'bear',color:4,pattern:'belly',extra:'none',tail:'puff',mouth:'smile',eyes:'round'},deer:{ears:'none',color:9,pattern:'spots',extra:'antlers',tail:'puff',mouth:'smile',eyes:'round'}};
+const HABN={cat:'貓',dog:'狗',rabbit:'兔',hamster:'倉鼠',bird:'鳥',twbear:'台灣黑熊',leopardcat:'石虎',pangolin:'穿山甲',magpie:'台灣藍鵲',macaque:'台灣獼猴',deer:'梅花鹿'};
 const motOf=n=>MOT.find(x=>x[0]===n)||Object.values(HAB).flat().find(x=>x[0]===n);
-function renderHab(){$('habLbl').textContent=`習性動作（${HABN[P.habit]}）`;$('habits').innerHTML=HAB[P.habit].map(([k,n])=>`<button class="chip" data-m="${k}">${n}</button>`).join('')}
+function renderHab(){$('habLbl').textContent=`習性動作（${HABN[P.habit]}）`;$('habits').innerHTML=HAB[P.habit].map(([k,n])=>`<button class="chip" data-m="${k}">${n}</button>`).join('')+(PRESET[P.habit]?`<button class="chip" data-preset="1" style="border-color:var(--pri);color:var(--pri)">套用${HABN[P.habit]}外型</button>`:'')}
 const MOT=[['look','看看四周',1.6],['wag','搖尾巴',1.6],['walk','走動',2.4],['hop','跳一下',.7],['wave','揮手',1.6],['dance','跳舞',3],['stretch','伸懶腰',1.6],['spin','開心轉圈',1],['yawn','打哈欠',1.8],['rumble','肚子咕嚕',1.6],['shake','抖灰塵',1.2]];
 function play(n,d){const now=performance.now()/1000;act={n,t0:now,d,from:walkX};stageSwapped=false;
   if(n==='walk')act.to=Math.max(110,Math.min(270,walkX+(Math.random()<.5?-1:1)*(50+Math.random()*80)));
@@ -354,13 +364,13 @@ function play(n,d){const now=performance.now()/1000;act={n,t0:now,d,from:walkX};
   ({hop:SND.hop,yawn:SND.yawn,stretch:SND.yawn,look:SND.chirp,wag:SND.chirp,wave:SND.chirp,dance:SND.melody,rumble:SND.rumble,shake:SND.shake,bath:SND.bubble}[n]||(()=>{}))();
   if(n==='rumble')spawn('text',walkX+30,195,'咕嚕～');
   if(n==='feed'){act.food=food;act.fav=FOODS[favIdx()][0]===food;act.lastBite=0;[1.6,2.4,3.2].forEach(a=>SND.chomp(a));setTimeout(SND.lick,3700)}
-  ({knead:SND.purr,slowblink:SND.purr,groom:SND.lick,playbow:SND.chirp,rollover:SND.chirp,pant:SND.pant,headtilt:SND.chirp,binky:SND.hop,stuff:SND.chew,freeze:()=>{},sing:SND.chirp,flutter:SND.hop}[n]||(()=>{}))();
+  ({standup:SND.chirp,callout:()=>{SND.chirp();setTimeout(SND.chirp,600)},dig:SND.shake,tongue:SND.lick,curl:SND.hop,pounce:SND.hop,prance:SND.hop,hopping:SND.hop,swing:SND.chirp,graze:SND.chew,knead:SND.purr,slowblink:SND.purr,groom:SND.lick,playbow:SND.chirp,rollover:SND.chirp,pant:SND.pant,headtilt:SND.chirp,binky:SND.hop,stuff:SND.chew,freeze:()=>{},sing:SND.chirp,flutter:SND.hop}[n]||(()=>{}))();
   if(n==='sing')setTimeout(SND.chirp,700),setTimeout(SND.chirp,1400);if(n==='thump')[0,.45,.9].forEach(a=>SND.thump(a));act.once=0;
   if(n==='pat')({cat:SND.purr,dog:SND.pant}[P.habit]||SND.chirp)();
   if(n==='tickle')SND.giggle();if(n==='five')act.hit=0;if(n==='bath'){setTimeout(SND.splash,act.d*700)}
 }
 $('motions').innerHTML=MOT.map(([k,n])=>`<button class="chip" data-m="${k}">${n}</button>`).join('');
-$('motions').onclick=$('habits').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;wake();const m=motOf(b.dataset.m);play(m[0],m[2]);if(m[3])say(m[3])};
+$('motions').onclick=$('habits').onclick=e=>{if(e.target.closest('[data-preset]')){Object.assign(P,PRESET[P.habit]);renderTabs();renderFood();drawPet();SND.chirp();say(`換上${HABN[P.habit]}的樣子了！`);return}const b=e.target.closest('[data-m]');if(!b)return;wake();const m=motOf(b.dataset.m);play(m[0],m[2]);if(m[3])say(m[3])};
 
 function frame(now){
   const t=now/1000,g=grade(S),night=tod()==='night';
@@ -394,6 +404,23 @@ function frame(now){
       case 'bob':y=-Math.abs(Math.sin(t*12))*5;rot=Math.sin(t*12)*4;em='happy';break;
       case 'sing':mopen=Math.sin(t*10)>0;em='happy';rot=Math.sin(t*4)*5;if(Math.random()<.06)spawn('note',walkX+(Math.random()-.5)*60,195);break;
       case 'flutter':aL=90+Math.sin(t*30)*50;aR=-aL;y=-Math.abs(Math.sin(p*Math.PI*2))*14;flap=Math.sin(t*40)*30;wag=true;em='happy';break;
+      case 'standup':{const q=Math.sin(Math.PI*Math.min(1,p*1.1));sy*=1+.16*q;sx*=1-.05*q;aL=70*q;aR=-70*q;look=Math.sin(t*2.5)*5;y=-4*q;em='open'}break;
+      case 'backscratch':rot=Math.sin(t*6)*9;y=-Math.abs(Math.sin(t*6))*3;em='closed';mopen=true;aL=30;aR=-30;break;
+      case 'sniff':look=Math.sin(t*8)*2;rot=7;em='open';break;
+      case 'stalk':{const q=Math.min(1,p*4)*(p>.85?1-(p-.85)/.15:1);sy*=1-.18*q;sx*=1+.08*q;if(act.to==null)act.to=Math.max(110,Math.min(270,walkX+(walkX>200?-60:60)));walkX=act.from+(act.to-act.from)*ease(p);em='open';look=(act.to>act.from?1:-1)*4;aL=-20*q;aR=20*q}break;
+      case 'pounce':if(p<.4){sy*=1-.15*Math.sin(p/.4*Math.PI/2);em='wow'}else{const u=(p-.4)/.6;y=-Math.sin(Math.PI*u)*32;sx*=1+.08*Math.sin(Math.PI*u);aL=-70;aR=70;em='happy'}break;
+      case 'curl':{piv=true;const q=p<.25?ease(p/.25):p>.85?1-ease((p-.85)/.15):1;sy*=1-.25*q;sx*=1-.08*q;aL=-80*q;aR=80*q;em='closed';rot=p>.3&&p<.8?(p-.3)/.5*360:0}break;
+      case 'dig':aL=-40+Math.sin(t*18)*40;aR=40+Math.sin(t*18+Math.PI)*40;rot=10;y=2;em='closed';if(Math.random()<.3)spawn('dust',walkX+(Math.random()-.5)*40,250);break;
+      case 'tongue':mopen=true;em='happy';rot=-4;if(p>.15&&!act.once){act.once=1;const K=META.k*1.35;spawn('tongue',walkX+4,255+(META.fy+20)*K)}break;
+      case 'tailflick':wag=true;rot=Math.sin(t*12)*3;em='happy';flap=Math.sin(t*20)*15;break;
+      case 'callout':mopen=Math.sin(t*16)>0;rot=-6;em='open';flap=Math.sin(t*25)*20;break;
+      case 'hopping':if(act.to==null)act.to=Math.max(110,Math.min(270,walkX+(Math.random()<.5?-70:70)));walkX=act.from+(act.to-act.from)*p;y=-Math.abs(Math.sin(p*Math.PI*5))*12;em='happy';break;
+      case 'scratchhead':aR=-150+Math.sin(t*20)*15;rot=-6;em='open';if(!act.once){act.once=1;spawn('text',walkX-40,195,'？')}break;
+      case 'swing':rot=Math.sin(p*Math.PI*4)*20*(1-p*.3);y=-Math.abs(Math.sin(p*Math.PI*4))*6;aL=140;aR=-140;em='happy';mopen=true;break;
+      case 'pick':aL=-60+Math.sin(t*14)*20;aR=60-Math.sin(t*14+1)*20;em='closed';rot=Math.sin(t*3)*3;break;
+      case 'graze':{const q=Math.sin(Math.PI*Math.min(1,p*1.05));rot=16*q;y=4*q;mopen=q>.5&&Math.floor(t*6)%2===0;em='closed'}break;
+      case 'prance':y=-Math.abs(Math.sin(p*Math.PI*3))*22;sy*=1+.06*Math.abs(Math.sin(p*Math.PI*3));em='happy';break;
+      case 'earflick':look=Math.sin(t*10)*3;rot=Math.sin(t*10)*3;em='open';break;
       case 'look':look=Math.sin(p*Math.PI*2)*5;rot=Math.sin(p*Math.PI*2)*4;break;
       case 'wag':wag=true;em='happy';break;
       case 'walk':walkX=act.from+(act.to-act.from)*e;y=-Math.abs(Math.sin(p*Math.PI*6))*4;rot=Math.sin(p*Math.PI*6)*3;aL=Math.sin(p*Math.PI*6)*20;aR=aL;break;
@@ -446,7 +473,7 @@ function frame(now){
       case 'spin':sx*=Math.cos(p*Math.PI*2);y=-Math.sin(Math.PI*p)*18;em='happy';aL=90;aR=-90;break;
       case 'jump':y=-Math.abs(Math.sin(p*Math.PI*2))*38;em='star';mopen=true;aL=130;aR=-130;flap=Math.sin(t*30)*25;if(Math.random()<.12)spawn('star',walkX+(Math.random()-.5)*70,190);break;
       case 'evolve':{const q=Math.sin(p*Math.PI*8);sx*=1+.08*q;sy*=1-.08*q;em=p<.35?'wow':'happy';if(p>.5&&!stageSwapped){stageSwapped=true;drawPet();spawn('glow',walkX,215)}if(Math.random()<.15)spawn('sparkle',walkX+(Math.random()-.5)*90,170+Math.random()*60);if(Math.random()<.08)spawn('star',walkX+(Math.random()-.5)*90,180)}break;
-    }else{em={knead:'closed',groom:'closed',slowblink:'closed',flop:'closed',wash:'closed',preen:'closed',freeze:'wow',headtilt:'wow',feed:'happy',tickle:'happy',five:'happy',pat:'love',wag:'happy',spin:'happy',dance:'happy',jump:'star',evolve:'happy',bath:'closed'}[n]||'open';if(n==='evolve'&&p>.5&&!stageSwapped){stageSwapped=true;drawPet()}}
+    }else{em={backscratch:'closed',curl:'closed',dig:'closed',pick:'closed',graze:'closed',knead:'closed',groom:'closed',slowblink:'closed',flop:'closed',wash:'closed',preen:'closed',freeze:'wow',headtilt:'wow',feed:'happy',tickle:'happy',five:'happy',pat:'love',wag:'happy',spin:'happy',dance:'happy',jump:'star',evolve:'happy',bath:'closed'}[n]||'open';if(n==='evolve'&&p>.5&&!stageSwapped){stageSwapped=true;drawPet()}}
     if(p>=1&&n==='ball'){ballX=Math.max(30,Math.min(370,act.fin??walkX+20));$('ballfx').style.display='none';drawProps()}
     if(p>=1){if(n==='evolve')say(`進化成「${STAGES[S.stage]}」了！外型變了，你選的部位都還在。`);if(n==='bath')say('洗香香了！（互動不影響狀態；乾淨度要靠待辦清空喔）');act=null;idleNext=t+3}
   }
@@ -459,7 +486,7 @@ function frame(now){
   $('shadow').setAttribute('opacity',r(Math.max(.05,.16*(1+y/60))*100)/100);
   if(R.open){EMS.forEach(m=>R[m].style.display=m===em?'':'none');const fy=META.fy;
     R.open.setAttribute('transform',t<blinkOn?`translate(${r(look)},${fy}) scale(1,.1) translate(0,${-fy})`:`translate(${r(look)},0)`);
-    R.mn.style.display=mopen?'none':'';R.mo.style.display=mopen?'':'none';R.mn.setAttribute('transform',act&&act.n==='nose'&&!RM?`translate(0,${r(Math.sin(t*45)*1.2)}) scale(1,${r((1+Math.sin(t*45)*.15)*100)/100})`:'')}
+    R.mn.style.display=mopen?'none':'';R.mo.style.display=mopen?'':'none';R.mn.setAttribute('transform',act&&(act.n==='nose'||act.n==='sniff')&&!RM?`translate(0,${r(Math.sin(t*45)*1.2)}) scale(1,${r((1+Math.sin(t*45)*.15)*100)/100})`:'')}
   if(!RM){if(R.tw)R.tw.setAttribute('transform',`rotate(${r(wag?Math.sin(t*16)*28:Math.sin(t*2)*6)})`);
     if(R.al)R.al.setAttribute('transform',`rotate(${r(aL)})`);if(R.ar)R.ar.setAttribute('transform',`rotate(${r(aR)})`);
     if(R.wl){R.wl.setAttribute('transform',`rotate(${r(-flap)})`);R.wr.setAttribute('transform',`rotate(${r(flap)})`)}
