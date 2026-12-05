@@ -12,6 +12,8 @@ export interface PetStageInit {
   sound: boolean;
   skin: number;
   reduced?: boolean;
+  /** 帶寵物出門：只畫寵物、背景透明（疊在相機畫面上） */
+  ar?: boolean;
 }
 
 export type PetStageCmd =

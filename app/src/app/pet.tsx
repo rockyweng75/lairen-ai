@@ -2,14 +2,14 @@ import {
   DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_BALLS, PET_EXP_LABEL, PET_FOODS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_STAGE_NAMES, petFavoriteFood, petInteractLine, petLine, petLook,
   type PetBall, type PetChoreKind, type PetFood,
 } from '@home/shared';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Button, Card, Chip, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
-import { familyPetStatus, memberPetLevel, petViews } from '../data/pet';
+import { familyPetStatus, memberPetLevel, petViews, petWalks } from '../data/pet';
 import { isModuleOn } from '../data/modules';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
@@ -17,6 +17,7 @@ import { useModuleLocks } from '../features/AppLock';
 import { PetThumb } from '../features/pet/PetCard';
 import { PetCustomizeSheet, type PetDraft } from '../features/pet/PetCustomizeSheet';
 import { PetStage } from '../features/pet/PetStage';
+import { loadPlaces, placeCount, type PetPlace } from '../features/pet/places';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, type PetPrefs } from '../features/pet/prefs';
 import type { PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
@@ -52,6 +53,9 @@ export default function PetScreen() {
   const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const favorite = mine ? petFavoriteFood(mine.id) : 'fish';
+  const [places, setPlaces] = useState<PetPlace[]>([]);
+  useFocusEffect(useCallback(() => { void loadPlaces().then(setPlaces); }, []));
+  const walks = useMemo(() => (me ? petWalks(sync, 50).filter((w) => w.memberId === me.id).slice(0, 5) : []), [sync, me]);
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
@@ -183,6 +187,24 @@ export default function PetScreen() {
                 {mine.exp.weekCount ? `這週一起做了 ${mine.exp.weekCount} 件家事：${(Object.entries(mine.exp.week) as Array<[PetChoreKind, number]>).map(([k, n]) => `${PET_EXP_LABEL[k]} ${n}`).join('、')}` : '這週還沒有家事紀錄；完成待辦、整理庫存、記帳都能得到經驗值'}
                 {mine.exp.streak > 1 ? `。連續 ${mine.exp.streak} 天，經驗值加成 ${Math.min(mine.exp.streak, 7) * 5}%` : ''}
               </Text>
+            </Card>
+
+            <Card testID="pet-outing">
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>帶{mine.name}出門</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>打開相機，{mine.name}會出現在眼前的畫面裡：可以合照、散步記步數（每 1000 步經驗值 +10）、記下去過的地方。</Text>
+              <Button label="帶出門" icon="camera" onPress={() => router.push('/pet-ar' as never)} block testID="pet-ar-open" />
+              {walks.length ? (
+                <View style={{ gap: t.space[1] }}>
+                  <Text style={[t.type.label, { color: t.c.ink2 }]}>最近散步</Text>
+                  {walks.map((w) => <Text key={w.id} style={[t.type.caption, { color: t.c.ink2 }]} testID={`pet-walk-${w.id}`}>{w.date.slice(5).replace('-', '/')}・{w.steps.toLocaleString('en-US')} 步・{w.minutes} 分鐘</Text>)}
+                </View>
+              ) : null}
+              {places.length ? (
+                <View style={{ gap: t.space[1] }} testID="pet-places">
+                  <Text style={[t.type.label, { color: t.c.ink2 }]}>出門紀念・去過 {placeCount(places)} 個地方（只存在這台手機）</Text>
+                  {places.slice(0, 5).map((p) => <Text key={`${p.date}${p.county}${p.district}`} style={[t.type.caption, { color: t.c.ink2 }]}>{p.date.slice(5).replace('-', '/')}・{p.county}{p.district}{p.steps ? `・${p.steps.toLocaleString('en-US')} 步` : ''}</Text>)}
+                </View>
+              ) : null}
             </Card>
 
             <Card testID="pet-interact">

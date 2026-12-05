@@ -21,7 +21,7 @@ import { pickBillFields, type BillFields, type PaymentFields } from './bills';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
-import { checkPet, type PetParts, type PetScene } from '@home/shared';
+import { checkPet, checkPetWalk, type PetParts, type PetScene } from '@home/shared';
 import { adoptedEvent, canNudge, pollDeadlineAt, pollState, pollVoteId, validatePoll, validateVote, type PollAnswer, type PollLike, type PollVoteLike } from '@home/shared';
 
 /**
@@ -1488,6 +1488,20 @@ export const mutations = {
     if (!Object.keys(changed).length) return '沒有變更';
     const label = changed.name && Object.keys(changed).length === 1 ? `改名為「${fields.name}」` : changed.scene && !changed.parts && !changed.name ? '更換背景' : `更新「${fields.name}」的外型`;
     return { label, ops: [patch('pet', me, changed)], ids: { id: me } };
+  },
+  /** 帶寵物散步（issue 147）：只記步數與分鐘（不含位置），只能記自己的 */
+  recordPetWalk(s: SyncState, me: string | null, input: { steps: number; minutes: number; date: string }, today: string): Mutation | string {
+    if (!me || !getRow(s, 'member', me)) return '請先加入家庭';
+    if (!getRow(s, 'pet', me)) return '先領養寵物才能帶出門';
+    const steps = Math.round(input.steps);
+    const minutes = Math.max(1, Math.round(input.minutes));
+    const err = checkPetWalk({ steps, minutes, date: input.date }, today);
+    if (err) return err;
+    const id = uuid();
+    return { label: `散步 ${steps.toLocaleString('en-US')} 步`, ops: [create('petWalk', id, { memberId: me, date: input.date, steps, minutes })], ids: { id } };
+  },
+  deletePetWalk(id: string): Mutation {
+    return { label: '刪除散步紀錄', ops: [del('petWalk', id)] };
   },
   /** 復原寵物的變更：prev＝修改前（null＝剛領養，復原就是刪除） */
   undoPet(me: string, prev: { name: string; parts: PetParts; scene: PetScene } | null): Mutation {

@@ -556,6 +556,12 @@
 - **互動**（摸頭、搔癢、擊掌、餵食、洗澡、玩球、動作、睡覺）只在這台裝置播放，不影響狀態、不同步；最愛的食物由寵物 id 推算
 - 裝置設定（不同步）：`pet.prefs`（音效、手的膚色）、`pet.local`（看過的等級，升級慶祝只播一次）
 - 作圖：全部程式產生 SVG（`petArt.ts`），顏色在 design/tokens.json `pet` 區段；舞台是 WebView（網頁版 iframe sandbox）跑 `app/pet-stage/engine.js`，`npm run gen:pet-stage -w app` 產生內嵌 HTML；不連網、不推播
+- **帶寵物出門**（`/pet-ar`，屬於 pet 模組）：相機畫面疊上寵物（不用 ARCore；舞台 `ar` 模式只畫寵物、背景透明），手機轉動（DeviceMotion，鏡頭方向向量算方位與仰角）時寵物留在點下的位置；相機畫面不上傳
+  - **PetWalk**：Id、MemberId、Date（台北）、Steps（整數 0–50000）、Minutes（1–600）；`recordPetWalk`（要先領養；日期不可在未來；Toast 復原 `deletePetWalk`）
+  - 散步經驗值：每 1000 步 10 點、每天最多 30 點（不受每日 200 上限以外的規則影響，連續加成照算）；**只信任作者本人**（MemberId＝建立者才算）
+  - 只在畫面開著、按「開始散步」後計步（Pedometer.watchStepCount）；離開畫面自動結束並記錄，不到 1 分鐘不記
+  - 合照：拍照後疊上靜態寵物（`petFrameSvg`，與舞台同座標），按「存到相簿」才以 view-shot 合成存到手機相簿（只寫入）；網頁版不支援
+  - 出門紀念：本機 `pet.places`（不同步、不寫變更紀錄），只存 {日期、縣市、鄉鎮區、步數?}，由概略位置換算後不保留座標；同天同區合併，最多 100 筆
 - 不送線上模型（§8）
 
 ## 衍生規則

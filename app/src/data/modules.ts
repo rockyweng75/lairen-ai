@@ -14,7 +14,7 @@ export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/i
 const AREA_MODULE: Record<string, ModuleKey> = {
   items: 'inventory', shopping: 'inventory', locations: 'inventory',
   item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory', circles: 'inventory',
-  ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life', pet: 'pet',
+  ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life', pet: 'pet', 'pet-ar': 'pet',
   // #80 家庭計劃的出席調查：家庭計劃上鎖或停用時一起擋
   polls: 'plans', anniversaries: 'plans', 'calendar-sync': 'plans',
 };

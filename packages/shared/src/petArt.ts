@@ -261,3 +261,9 @@ export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: Pet
 export function petThumbSvg(p: PetParts, s: PetLookState, C: PetArtColors, id = 't', em: PetEyeMode = 'open'): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -170 200 185"><ellipse cx="0" cy="2" rx="40" ry="6" fill="${C.art.black}" opacity=".12"/>${petSvg(p, s, id, em, C).svg}</svg>`;
 }
+
+/** 只有寵物、透明背景，與舞台同一個 400×300 座標（帶寵物出門的合照用；寵物腳底在 (x, 255)） */
+export function petFrameSvg(p: PetParts, s: PetLookState, C: PetArtColors, em: PetEyeMode = 'happy', x = 200, id = 'f'): string {
+  const { svg, meta } = petSvg(p, s, id, em, C);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><g transform="translate(${r(x)},255)"><ellipse cx="0" cy="2" rx="${r(56 * meta.k)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${svg}</g></g></svg>`;
+}

@@ -350,3 +350,14 @@
 - 測試：shared `pet.test.ts`（17）、`petArt.test.ts`（6，所有選項組合都畫得出來）；app `pet.test.ts`（8，含舞台檔是否最新）
 - e2e：新增 `e2e/pet.web.js`（6 項通過）
 - 需實機：見 handoff「電子寵物」
+
+## 帶寵物出門（#147 延伸，相機疊圖 AR）
+
+- 擁有者決定：相機疊圖（不用 ARCore）；合照、出門地點紀念、寵物互動、散步記步數四項都做
+- shared：`PetChoreKind` 加 `walk`、`checkPetWalk`、`petWalkExp`（1000 步 10 點、每天最多 30）；`petArt.petFrameSvg`（合照用，透明背景）
+- App：`/pet-ar`（CameraView＋透明舞台 `ar` 模式＋DeviceMotion 錨定；合照 view-shot 合成存相簿；Pedometer 計步；概略定位→鄉鎮區）；`features/pet/ar.ts`（姿態→方位仰角、位置、照片座標）、`places.ts`（本機 `pet.places`）；mutations `recordPetWalk`／`deletePetWalk`；`/pet` 加「帶出門」卡（最近散步、出門紀念）
+- 新增原生套件 expo-sensors、expo-media-library、react-native-view-shot（**需 `npx expo prebuild --clean` 重建 APK**）；app.json 加 motionPermission、擋 `READ_MEDIA_VISUAL_USER_SELECTED`／`ACCESS_MEDIA_LOCATION`
+- 隱私權政策 1.2.4（小版號，不需重新同意）：新增 3.13、權限表加體能活動與存相簿
+- 測試：shared pet 19 項；app pet 11 項（散步驗證與作者檢查、每日上限、地點、疊圖數學）；e2e `pet.web.js` 10 項通過
+- 需實機：見 handoff「電子寵物」最後兩項
+

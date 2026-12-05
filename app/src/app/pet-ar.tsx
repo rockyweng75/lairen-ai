@@ -1,0 +1,308 @@
+import { petFavoriteFood, petFrameSvg, petInteractLine, petLook, petWalkExp, PET_WALK_DAILY_CAP } from '@home/shared';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useRouter } from 'expo-router';
+import { DeviceMotion, Pedometer } from 'expo-sensors';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, Animated, Image, Modal, Platform, Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { SvgXml } from 'react-native-svg';
+import { BackHeader, Button, Chip, EmptyState, useToast } from '../components';
+import { expoLocator } from '../data/gps';
+import { mutations } from '../data/mutations';
+import { familyPetStatus, petViews } from '../data/pet';
+import { useSession } from '../data/session';
+import { useToday } from '../data/today';
+import { useModuleLocks } from '../features/AppLock';
+import { arAngles, arFoot, arPhotoRect, wrapAngle, type ArAngles } from '../features/pet/ar';
+import { PetStage } from '../features/pet/PetStage';
+import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
+import { DEFAULT_PET_PREFS, loadPetPrefs, type PetPrefs } from '../features/pet/prefs';
+import type { PetStageEvent, PetStageHandle } from '../features/pet/stage';
+import { useTheme } from '../theme';
+import { petColors } from '../theme/tokens';
+
+const SIZES: Array<[string, number]> = [['小', 0.55], ['中', 0.8], ['大', 1.05]];
+/** 舞台 400×300 裡寵物腳底的位置（比例） */
+const FOOT = { x: 0.5, y: 0.85 };
+
+/**
+ * 帶寵物出門（issue 147）：相機畫面疊上寵物（不用 ARCore），點畫面放下寵物、轉動手機時寵物留在原地。
+ * 可合照存到相簿、記下去過的鄉鎮區（只存這台裝置）、散步記步數換經驗值。
+ * 相機畫面不上傳；散步只同步步數與分鐘。
+ */
+export default function PetArScreen() {
+  const t = useTheme();
+  const router = useRouter();
+  const toast = useToast();
+  const { width: winW } = useWindowDimensions();
+  const { sync, mutate, me } = useSession();
+  const today = useToday();
+  const { hidden } = useModuleLocks();
+  const status = useMemo(() => familyPetStatus(sync, today, hidden), [sync, today, hidden]);
+  const look = petLook(status);
+  const mine = useMemo(() => petViews(sync, today).find((p) => p.id === me?.id) ?? null, [sync, today, me?.id]);
+  const [perm, requestPerm] = useCameraPermissions();
+  const camera = useRef<CameraView>(null);
+  const stage = useRef<PetStageHandle>(null);
+  const [prefs, setPrefs] = useState<PetPrefs | null>(null);
+  const [reduced, setReduced] = useState(false);
+  const [line, setLine] = useState('點畫面空白處把寵物放下，轉動手機寵物會留在原地');
+  const [size, setSize] = useState(1);
+  const [cam, setCam] = useState({ w: 0, h: 0 });
+  const [motionOn, setMotionOn] = useState(false);
+
+  // 位置：腳底在相機畫面的座標＝錨點＋手機轉動量
+  const pos = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const angles = useRef<ArAngles | null>(null);
+  const anchor = useRef<{ x: number; y: number; a: ArAngles | null } | null>(null);
+  const foot = useRef({ x: 0, y: 0 });
+  const box = useMemo(() => { const w = cam.w * SIZES[size][1]; return { w, h: w * 0.75 }; }, [cam.w, size]);
+
+  const place = useCallback(() => {
+    if (!cam.w) return;
+    const a = anchor.current ?? { x: cam.w / 2, y: cam.h * 0.82, a: null };
+    const f = arFoot(a, angles.current, cam.w);
+    foot.current = f;
+    pos.setValue({ x: f.x - box.w * FOOT.x, y: f.y - box.h * FOOT.y });
+  }, [cam.w, cam.h, box.w, box.h, pos]);
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  useEffect(() => { place(); }, [place]);
+
+  useEffect(() => { void loadPetPrefs().then(setPrefs).catch(() => setPrefs(DEFAULT_PET_PREFS)); }, []);
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
+
+  // 手機轉動（只在這個畫面開著時訂閱）
+  useEffect(() => {
+    let sub: { remove(): void } | null = null;
+    let alive = true;
+    void (async () => {
+      try {
+        if (!(await DeviceMotion.isAvailableAsync())) return;
+        const p = await DeviceMotion.requestPermissionsAsync().catch(() => null);
+        if (!alive || (p && !p.granted)) return;
+        DeviceMotion.setUpdateInterval(50);
+        sub = DeviceMotion.addListener((e) => {
+          if (!e.rotation) return;
+          const raw = arAngles(e.rotation);
+          const prev = angles.current;
+          angles.current = prev ? { yaw: prev.yaw + wrapAngle(raw.yaw - prev.yaw) * 0.3, pitch: prev.pitch + (raw.pitch - prev.pitch) * 0.3 } : raw;
+          if (anchor.current && !anchor.current.a) anchor.current = { ...anchor.current, a: angles.current };
+          placeRef.current();
+        });
+        setMotionOn(true);
+      } catch { /* 沒有感測器：寵物固定在畫面上 */ }
+    })();
+    return () => { alive = false; sub?.remove(); };
+  }, []);
+
+  const onCamLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setCam({ w: width, h: height });
+  };
+  const putDown = (x: number, y: number) => {
+    anchor.current = { x, y, a: angles.current };
+    placeRef.current();
+    stage.current?.send({ type: 'motion', name: 'hop' });
+  };
+
+  const onEvent = useCallback((e: PetStageEvent) => { if (e.type === 'say') setLine(e.text); }, []);
+  const interact = (kind: 'pat' | 'five' | 'feed' | 'ball') => {
+    if (!mine) return;
+    const food = petFavoriteFood(mine.id);
+    stage.current?.send({ type: 'interact', kind, food, ball: 'tennis' });
+    setLine(petInteractLine(kind, { food, favorite: true, full: status.full }));
+  };
+
+  // ── 散步 ──
+  const [walk, setWalk] = useState<{ start: number } | null>(null);
+  const [steps, setSteps] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const stepSub = useRef<{ remove(): void } | null>(null);
+  const minutes = walk ? Math.floor((now - walk.start) / 60_000) : 0;
+  useEffect(() => {
+    if (!walk) return;
+    const id = setInterval(() => setNow(Date.now()), 10_000);
+    return () => clearInterval(id);
+  }, [walk]);
+  const startWalk = async () => {
+    try {
+      if (!(await Pedometer.isAvailableAsync())) { toast.show({ message: '這台裝置不支援計步；可以在手機上使用' }); return; }
+      const p = await Pedometer.requestPermissionsAsync();
+      if (!p.granted) { toast.show({ message: '沒有「體能活動」權限，無法計步；可到系統設定開啟' }); return; }
+      setSteps(0);
+      stepSub.current = Pedometer.watchStepCount((r) => setSteps(r.steps));
+      setWalk({ start: Date.now() });
+      setNow(Date.now());
+      setLine('出發囉！走 1000 步可以得到 10 點經驗值');
+      stage.current?.send({ type: 'motion', name: 'hop' });
+    } catch {
+      toast.show({ message: '無法開始計步，請稍後再試' });
+    }
+  };
+  const finishWalk = (leaving = false) => {
+    if (!walk) return;
+    stepSub.current?.remove();
+    stepSub.current = null;
+    setWalk(null);
+    const mins = (Date.now() - walk.start) / 60_000;
+    if (mins < 1 || !me) { if (!leaving) toast.show({ message: '散步不到 1 分鐘，這次沒有記錄' }); return; }
+    const m = mutations.recordPetWalk(sync, me.id, { steps, minutes: mins, date: today }, today);
+    if (typeof m === 'string') { toast.show({ message: m }); return; }
+    mutate(m);
+    const exp = petWalkExp(steps);
+    toast.show({
+      message: `已記錄散步 ${steps.toLocaleString('en-US')} 步${exp ? `，經驗值 +${Math.min(exp, PET_WALK_DAILY_CAP)}` : ''}`,
+      onUndo: async () => mutate(mutations.deletePetWalk(m.ids!.id)),
+    });
+    if (!leaving) stage.current?.send({ type: 'celebrate', kind: 'level' });
+  };
+  const finishRef = useRef(finishWalk);
+  finishRef.current = finishWalk;
+  useEffect(() => () => finishRef.current(true), []); // 離開畫面時自動結束並記錄
+
+  // ── 地點紀念 ──
+  const [places, setPlaces] = useState<PetPlace[]>([]);
+  const [locating, setLocating] = useState(false);
+  useEffect(() => { void loadPlaces().then(setPlaces); }, []);
+  const rememberHere = async () => {
+    setLocating(true);
+    try {
+      let p = await expoLocator.permission();
+      if (p !== 'granted') p = await expoLocator.request();
+      if (p !== 'granted') { toast.show({ message: '沒有位置權限，無法記下地點' }); return; }
+      const pt = await Promise.race([expoLocator.current(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 10_000))]);
+      const prev = places;
+      const next = addPlace(prev, placeFromPoint(pt, today, walk ? steps : undefined));
+      setPlaces(next);
+      void savePlaces(next);
+      toast.show({ message: `已記下：${next[0].county}${next[0].district}`, onUndo: async () => { setPlaces(prev); await savePlaces(prev); } });
+      setLine(`和${mine?.name ?? '寵物'}一起來過${next[0].district}了！`);
+    } catch {
+      toast.show({ message: '定位失敗，請到戶外或稍後再試' });
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  // ── 合照 ──
+  const shot = useRef<ComponentRef<typeof View>>(null);
+  const [photo, setPhoto] = useState<{ uri: string; w: number; h: number; rect: { x: number; y: number; w: number; h: number } } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const takePhoto = async () => {
+    try {
+      const pic = await camera.current?.takePictureAsync({ quality: 0.85 });
+      if (!pic) return;
+      const rect = arPhotoRect({ x: foot.current.x - box.w * FOOT.x, y: foot.current.y - box.h * FOOT.y, w: box.w, h: box.h }, cam, { w: pic.width, h: pic.height });
+      setPhoto({ uri: pic.uri, w: pic.width, h: pic.height, rect });
+    } catch {
+      toast.show({ message: '拍照失敗，請再試一次' });
+    }
+  };
+  const savePhoto = async () => {
+    if (Platform.OS === 'web') { toast.show({ message: '網頁版無法存到相簿；請在手機上使用' }); return; }
+    setSaving(true);
+    try {
+      const [{ captureRef }, ML] = await Promise.all([import('react-native-view-shot'), import('expo-media-library')]);
+      const uri = await captureRef(shot, { format: 'jpg', quality: 0.92, result: 'tmpfile' });
+      const p = await ML.requestPermissionsAsync(true);
+      if (!p.granted) { toast.show({ message: '沒有相簿權限，無法儲存' }); return; }
+      await ML.saveToLibraryAsync(uri);
+      setPhoto(null);
+      toast.show({ message: '已存到相簿' });
+    } catch {
+      toast.show({ message: '儲存失敗，請再試一次' });
+    } finally {
+      setSaving(false);
+    }
+  };
+  const frameXml = useMemo(() => (mine ? petFrameSvg(mine.parts, { ...look, stage: mine.level.stage }, petColors, 'happy') : ''), [mine, look]);
+
+  if (!mine) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], gap: t.space[3] }}>
+        <BackHeader title="帶寵物出門" />
+        <EmptyState text="先領養寵物，才能帶牠出門" icon="pet" />
+        <Button label="去領養" onPress={() => router.replace('/pet' as never)} testID="pet-ar-adopt" />
+      </SafeAreaView>
+    );
+  }
+
+  const previewH = photo ? Math.min(winW * (photo.h / photo.w), winW * 1.6) : 0;
+  const previewW = photo ? previewH * (photo.w / photo.h) : 0;
+  const ps = photo ? previewW / photo.w : 1;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <View style={{ paddingHorizontal: t.space[4] }}>
+        <BackHeader title={`帶${mine.name}出門`} />
+      </View>
+      <View style={{ flex: 1, backgroundColor: t.c.ink, overflow: 'hidden' }} onLayout={onCamLayout} testID="pet-ar-camera">
+        {!perm ? null : !perm.granted ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: t.space[3], padding: t.space[4], backgroundColor: t.c.surfaceSubtle }}>
+            <Text style={[t.type.body, { color: t.c.ink2, textAlign: 'center' }]}>需要相機權限，才能讓{mine.name}出現在眼前的畫面裡。相機畫面只在這台手機上顯示，不會上傳。</Text>
+            <Button label="允許使用相機" onPress={requestPerm} testID="pet-ar-allow" />
+          </View>
+        ) : (
+          <>
+            <CameraView ref={camera} style={{ flex: 1 }} facing="back" />
+            <Pressable style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} accessibilityLabel="把寵物放在這裡" onPress={(e) => putDown(e.nativeEvent.locationX, e.nativeEvent.locationY)} testID="pet-ar-place" />
+          </>
+        )}
+        {cam.w && prefs ? (
+          <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: box.w, height: box.h, transform: pos.getTranslateTransform() }} testID="pet-ar-pet">
+            <PetStage ref={stage} onEvent={onEvent}
+              init={{ petId: mine.id, parts: mine.parts, scene: mine.scene, look, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced, ar: true }} />
+          </Animated.View>
+        ) : null}
+        <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], right: t.space[3], top: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], opacity: 0.94 }} accessibilityLiveRegion="polite" testID="pet-ar-say">
+          <Text style={[t.type.body, { color: t.c.ink }]}><Text style={[t.type.bodyStrong, { color: t.accent }]}>{mine.name}　</Text>{line}</Text>
+        </View>
+        {walk ? (
+          <View pointerEvents="none" style={{ position: 'absolute', right: t.space[3], bottom: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], alignItems: 'flex-end' }} testID="pet-ar-walk-live">
+            <Text style={[t.type.title, { color: t.c.ink }]}>{steps.toLocaleString('en-US')} 步</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>散步 {minutes} 分鐘</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={{ padding: t.space[3], gap: t.space[2] }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], alignItems: 'center' }}>
+          <Button label="摸頭" size="sm" variant="secondary" onPress={() => interact('pat')} testID="pet-ar-pat" />
+          <Button label="擊掌" size="sm" variant="secondary" onPress={() => interact('five')} testID="pet-ar-five" />
+          <Button label="餵食" size="sm" variant="secondary" icon="dining" onPress={() => interact('feed')} testID="pet-ar-feed" />
+          <Button label="丟球" size="sm" variant="secondary" onPress={() => interact('ball')} testID="pet-ar-ball" />
+          {SIZES.map(([n], i) => <Chip key={n} role="radio" label={n} selected={size === i} onPress={() => setSize(i)} testID={`pet-ar-size-${i}`} />)}
+        </View>
+        <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+          <View style={{ flex: 1 }}><Button label="合照" icon="camera" onPress={takePhoto} disabled={!perm?.granted} block testID="pet-ar-shoot" /></View>
+          <View style={{ flex: 1 }}>
+            {walk ? <Button label="結束散步" icon="walk" variant="outline" onPress={() => finishWalk()} block testID="pet-ar-walk-stop" />
+              : <Button label="開始散步" icon="walk" variant="outline" onPress={startWalk} block testID="pet-ar-walk" />}
+          </View>
+          <View style={{ flex: 1 }}><Button label="記下這裡" icon="place" variant="outline" onPress={rememberHere} loading={locating} block testID="pet-ar-here" /></View>
+        </View>
+        <Text style={[t.type.caption, { color: t.c.muted }]}>
+          {motionOn ? '點畫面空白處放下寵物；' : '這台裝置沒有轉動感測，寵物會固定在畫面上；'}散步每 1000 步經驗值 +10（每天最多 {PET_WALK_DAILY_CAP}）。地點只記鄉鎮區、只存在這台手機。
+        </Text>
+      </View>
+
+      <Modal visible={!!photo} animationType="fade" onRequestClose={() => setPhoto(null)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: t.c.ink, alignItems: 'center', justifyContent: 'center', gap: t.space[4] }}>
+          {photo ? (
+            <View ref={shot} collapsable={false} style={{ width: previewW, height: previewH, overflow: 'hidden' }} testID="pet-ar-photo">
+              <Image source={{ uri: photo.uri }} style={{ width: previewW, height: previewH }} accessibilityLabel={`和${mine.name}的合照`} />
+              <View style={{ position: 'absolute', left: photo.rect.x * ps, top: photo.rect.y * ps, width: photo.rect.w * ps, height: photo.rect.h * ps }}>
+                <SvgXml xml={frameXml} width="100%" height="100%" />
+              </View>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: t.space[3], paddingHorizontal: t.space[4], alignSelf: 'stretch' }}>
+            <View style={{ flex: 1 }}><Button label="重拍" variant="secondary" onPress={() => setPhoto(null)} block testID="pet-ar-retake" /></View>
+            <View style={{ flex: 1 }}><Button label="存到相簿" onPress={savePhoto} loading={saving} block testID="pet-ar-save" /></View>
+          </View>
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
+  );
+}

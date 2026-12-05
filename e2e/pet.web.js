@@ -1,12 +1,12 @@
-// 電子寵物（issue 147）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 舞台互動、自訂背景、復原
+// 電子寵物（issue 147）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 舞台互動、自訂背景、復原 → 帶寵物出門（相機疊圖）
 // 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
 const APP = process.env.APP ?? 'http://localhost:8081';
 
 (async () => {
-  const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['camera'] });
   for (const host of ['https://api.open-meteo.com/**', 'https://air-quality-api.open-meteo.com/**', 'https://vipmbr.cpc.com.tw/**', 'https://data.gov.tw/**', 'https://www.dgpa.gov.tw/**']) {
     await ctx.route(host, (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '' }));
   }
@@ -65,6 +65,20 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('today-pet').waitFor();
     check((await p.getByTestId('today-pet').textContent()).includes('小藍'), '今天頁卡片顯示自己的寵物');
     await p.getByTestId('today-pet').screenshot({ path: 'e2e/pet-today.png' });
+    // 帶寵物出門：相機畫面疊上寵物（背景透明）、互動、網頁版不支援計步
+    await p.goto(`${APP}/pet`);
+    await p.getByTestId('pet-ar-open').click();
+    await p.getByTestId('pet-ar-camera').waitFor();
+    await p.waitForTimeout(1500);
+    const arFrame = p.frameLocator('[data-testid="pet-ar-pet"] iframe');
+    check(await arFrame.locator('#pa g').count() > 5, 'AR：相機畫面上畫出寵物');
+    check(await arFrame.locator('#bg *').count() === 0, 'AR：不畫背景與擺設');
+    await p.getByTestId('pet-ar-pat').click();
+    check((await p.getByTestId('pet-ar-say').textContent()).includes('摸頭'), 'AR：摸頭有台詞');
+    await p.getByTestId('pet-ar-size-2').click();
+    await p.getByTestId('pet-ar-walk').click();
+    check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');
+    await p.screenshot({ path: 'e2e/pet-ar.png' });
   } catch (e) {
     fails.push(String(e).slice(0, 300));
     await p.screenshot({ path: 'e2e/pet-fail.png' }).catch(() => {});

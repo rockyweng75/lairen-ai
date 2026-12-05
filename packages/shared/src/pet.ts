@@ -172,10 +172,23 @@ export const petLook = (s: PetStatus) => ({ full: s.full ?? PET_NEUTRAL, mood: s
 
 // ── 經驗值與等級 ──────────────────────────────────
 
-export type PetChoreKind = 'todo' | 'purchase' | 'stock' | 'care' | 'reply' | 'ledger';
-export const PET_EXP: Record<PetChoreKind, number> = { todo: 20, purchase: 20, care: 15, stock: 10, reply: 5, ledger: 5 };
-export const PET_EXP_LABEL: Record<PetChoreKind, string> = { todo: '完成待辦', purchase: '完成採購', care: '記保養', stock: '整理庫存', reply: '回覆家人', ledger: '記帳' };
+export type PetChoreKind = 'todo' | 'purchase' | 'stock' | 'care' | 'reply' | 'ledger' | 'walk';
+export const PET_EXP: Record<PetChoreKind, number> = { todo: 20, purchase: 20, care: 15, stock: 10, reply: 5, ledger: 5, walk: 0 };
+export const PET_EXP_LABEL: Record<PetChoreKind, string> = { todo: '完成待辦', purchase: '完成採購', care: '記保養', stock: '整理庫存', reply: '回覆家人', ledger: '記帳', walk: '帶寵物散步' };
 export const PET_DAILY_CAP = 200;
+/** 散步：每 1,000 步 10 點，每天散步最多 30 點（算在每天 200 的上限內） */
+export const PET_WALK_EXP_PER_1000 = 10;
+export const PET_WALK_DAILY_CAP = 30;
+export const PET_WALK_MAX_STEPS = 50000;
+export const petWalkExp = (steps: number) => Math.floor(Math.max(0, steps) / 1000) * PET_WALK_EXP_PER_1000;
+
+/** 散步紀錄的驗證（步數由手機計步器取得；只能記自己的） */
+export function checkPetWalk(w: { steps: number; minutes: number; date: string }, today: string): string | null {
+  if (!Number.isInteger(w.steps) || w.steps < 0 || w.steps > PET_WALK_MAX_STEPS) return '步數不正確';
+  if (!Number.isFinite(w.minutes) || w.minutes < 1 || w.minutes > 600) return '散步至少要 1 分鐘';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date > today) return '日期不正確';
+  return null;
+}
 export const PET_WEEK_BONUS = 50;
 
 export interface PetChore {
@@ -186,6 +199,8 @@ export interface PetChore {
   members: string[];
   /** 防刷：同一個 key 同一天同一類只算一次（例：物品 id） */
   key: string;
+  /** 指定經驗值（散步依步數）；未指定用 PET_EXP */
+  exp?: number;
 }
 
 export interface PetWeek {
@@ -216,6 +231,7 @@ export interface PetExp {
  */
 export function petExp(chores: readonly PetChore[], member: string, weeks: readonly PetWeek[], today: string): PetExp {
   const byDay = new Map<string, number>();
+  const walkDay = new Map<string, number>();
   const seen = new Set<string>();
   const thisWeek = weekStartOf(today);
   const week: Partial<Record<PetChoreKind, number>> = {};
@@ -225,7 +241,13 @@ export function petExp(chores: readonly PetChore[], member: string, weeks: reado
     const k = `${c.date}|${c.kind}|${c.key}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    byDay.set(c.date, (byDay.get(c.date) ?? 0) + PET_EXP[c.kind]);
+    let pts = c.exp ?? PET_EXP[c.kind];
+    if (c.kind === 'walk') {
+      const used = walkDay.get(c.date) ?? 0;
+      pts = Math.max(0, Math.min(pts, PET_WALK_DAILY_CAP - used));
+      walkDay.set(c.date, used + pts);
+    }
+    byDay.set(c.date, (byDay.get(c.date) ?? 0) + pts);
     if (c.date >= thisWeek) { week[c.kind] = (week[c.kind] ?? 0) + 1; weekCount++; }
   }
   let total = 0;

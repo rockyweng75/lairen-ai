@@ -113,3 +113,26 @@ describe('其他', () => {
     expect(petTimeOfDay({ time: 'night' })).toBe('night');
   });
 });
+
+describe('帶寵物散步', () => {
+  const today = '2026-12-05';
+  it('每 1,000 步 10 點，每天散步最多 30 點', async () => {
+    const { petWalkExp, petExp: exp } = await import('../src/pet');
+    expect(petWalkExp(999)).toBe(0);
+    expect(petWalkExp(2500)).toBe(20);
+    const walks: PetChore[] = [
+      { kind: 'walk', date: today, members: ['a'], key: 'w1', exp: petWalkExp(2500) },
+      { kind: 'walk', date: today, members: ['a'], key: 'w2', exp: petWalkExp(4000) },
+    ];
+    expect(exp(walks, 'a', [], today).total).toBe(32); // 30 × 1.05
+    expect(exp(walks, 'a', [], today).week.walk).toBe(2);
+  });
+  it('驗證步數、時間、日期', async () => {
+    const { checkPetWalk } = await import('../src/pet');
+    expect(checkPetWalk({ steps: 3000, minutes: 20, date: today }, today)).toBeNull();
+    expect(checkPetWalk({ steps: -1, minutes: 20, date: today }, today)).toBe('步數不正確');
+    expect(checkPetWalk({ steps: 60000, minutes: 20, date: today }, today)).toBe('步數不正確');
+    expect(checkPetWalk({ steps: 10, minutes: 0, date: today }, today)).toBe('散步至少要 1 分鐘');
+    expect(checkPetWalk({ steps: 10, minutes: 5, date: '2026-12-06' }, today)).toBe('日期不正確');
+  });
+});

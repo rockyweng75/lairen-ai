@@ -1,9 +1,12 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { familyPetStatus, petChores, petViews, taipeiDate } from '../src/data/pet';
+import { familyPetStatus, petChores, petViews, petWalks, taipeiDate } from '../src/data/pet';
+import { arAngles, arFoot, arPhotoRect, wrapAngle } from '../src/features/pet/ar';
+import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/features/pet/places';
 import { areaModule, MODULE_ROUTE } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
 
+jest.mock('../src/data/persist', () => ({ persist: { read: async () => null, write: async () => {} } }));
 jest.mock('expo-crypto', () => {
   let n = 0;
   return { randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
@@ -127,5 +130,64 @@ describe('寵物舞台', () => {
     expect(html).not.toContain('__PET_');
     expect(html).toContain('"habit":"cat"');
     expect(html).toContain('"knead"');
+  });
+});
+
+describe('帶寵物出門（issue 147）', () => {
+  it('散步：要先領養，驗證在 mutations；只算本人，1000 步 10 點、每天最多 30 點，可刪除', () => {
+    const d = home();
+    expect(mutations.recordPetWalk(d.s, 'mom', { steps: 3000, minutes: 20, date: TODAY }, TODAY)).toBe('先領養寵物才能帶出門');
+    d.run(mutations.savePet(d.s, 'mom', pet, 1));
+    expect(mutations.recordPetWalk(d.s, null, { steps: 3000, minutes: 20, date: TODAY }, TODAY)).toBe('請先加入家庭');
+    expect(mutations.recordPetWalk(d.s, 'mom', { steps: -1, minutes: 20, date: TODAY }, TODAY)).toBe('步數不正確');
+    expect(mutations.recordPetWalk(d.s, 'mom', { steps: 60000, minutes: 20, date: TODAY }, TODAY)).toBe('步數不正確');
+    expect(mutations.recordPetWalk(d.s, 'mom', { steps: 100, minutes: 20, date: '2026-12-06' }, TODAY)).toBe('日期不正確');
+    const w = d.run(mutations.recordPetWalk(d.s, 'mom', { steps: 2600, minutes: 18.4, date: TODAY }, TODAY));
+    expect(w.label).toBe('散步 2,600 步');
+    expect(petWalks(d.s)[0]).toMatchObject({ memberId: 'mom', steps: 2600, minutes: 18 });
+    const walkExp = () => petChores(d.s).filter((c) => c.kind === 'walk' && c.members.includes('mom')).reduce((a, c) => a + (c.exp ?? 0), 0);
+    expect(walkExp()).toBe(20);
+    // 別人寫的散步紀錄不算（只信任作者本人）
+    d.run({ label: 'x', ops: [{ entity: 'petWalk', entityId: 'fake', kind: 'create', fields: { memberId: 'mom', date: TODAY, steps: 9000, minutes: 60 } }] } as Mutation, 'dad');
+    expect(walkExp()).toBe(20);
+    d.run(mutations.recordPetWalk(d.s, 'mom', { steps: 5000, minutes: 40, date: TODAY }, TODAY));
+    const before = petViews(d.s, TODAY).find((p) => p.id === 'mom')!.exp.total;
+    d.run(mutations.recordPetWalk(d.s, 'mom', { steps: 5000, minutes: 40, date: TODAY }, TODAY));
+    expect(petViews(d.s, TODAY).find((p) => p.id === 'mom')!.exp.total).toBe(before); // 已達每天上限
+    d.run(mutations.deletePetWalk(w.ids!.id));
+    expect(petWalks(d.s).some((x) => x.id === w.ids!.id)).toBe(false);
+  });
+
+  it('地點紀念：只記鄉鎮區、同天同區合併、最多 100 筆、壞資料略過', () => {
+    const p = placeFromPoint({ lat: 25.033, lon: 121.543 }, TODAY, 1200);
+    expect(p).toEqual({ date: TODAY, county: '臺北市', district: '大安區', steps: 1200 });
+    expect(Object.keys(p)).not.toContain('lat');
+    let l = addPlace([], p);
+    l = addPlace(l, { ...p, steps: 800 });
+    expect(l).toHaveLength(1);
+    expect(l[0].steps).toBe(1200);
+    l = addPlace(l, { date: TODAY, county: '臺北市', district: '信義區' });
+    expect(l[0].district).toBe('信義區');
+    expect(placeCount(l)).toBe(2);
+    expect(normalizePlaces([{ date: 'x', county: 'a', district: 'b' }, l[0], null])).toEqual([l[0]]);
+    const many = Array.from({ length: 120 }, (_, i) => ({ date: TODAY, county: 'c', district: `d${i}` }));
+    expect(many.reduce((a, x) => addPlace(a, x), [] as typeof l)).toHaveLength(PET_PLACES_MAX);
+  });
+
+  it('相機疊圖：手機直立朝北為水平；往右轉寵物往左、往上看寵物往下；照片座標換算', () => {
+    const up = arAngles({ alpha: 0, beta: Math.PI / 2, gamma: 0 });
+    expect(up.yaw).toBeCloseTo(0);
+    expect(up.pitch).toBeCloseTo(0);
+    const lookUp = arAngles({ alpha: 0, beta: Math.PI / 2 + 0.2, gamma: 0 });
+    expect(lookUp.pitch).toBeCloseTo(0.2);
+    expect(wrapAngle(3 * Math.PI / 2)).toBeCloseTo(-Math.PI / 2);
+    const anchor = { x: 200, y: 400, a: { yaw: 0, pitch: 0 } };
+    expect(arFoot(anchor, { yaw: 0.1, pitch: 0 }, 420).x).toBeLessThan(200);
+    expect(arFoot(anchor, { yaw: 0, pitch: 0.1 }, 420).y).toBeGreaterThan(400);
+    expect(arFoot({ ...anchor, a: null }, { yaw: 1, pitch: 1 }, 420)).toEqual({ x: 200, y: 400 });
+    // 預覽 400×600、照片 3000×4000（cover：寬度裁切）
+    const r = arPhotoRect({ x: 100, y: 300, w: 200, h: 150 }, { w: 400, h: 600 }, { w: 3000, h: 4000 });
+    expect(r.w).toBeCloseTo(200 / 0.15);
+    expect(r.y).toBeCloseTo(2000);
   });
 });

@@ -1,4 +1,4 @@
-import { addDays, normalizePet, petExp, petLevel, petStatus, weekStartOf, type PetChore, type PetExp, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
+import { addDays, normalizePet, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetChore, type PetExp, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
 import { itemViews, remainingByBatch, type BatchRow } from './inventory';
 import type { LockKey } from './moduleLock';
 import { enabledModuleKeys } from './modules';
@@ -71,8 +71,18 @@ export function petChores(s: SyncState): PetChore[] {
   for (const m of liveRows<Who & { id: string; memberId: string }>(s, 'mealCheck')) add('reply', m, m.id, [m.memberId]);
   for (const v of liveRows<Who & { id: string; memberId: string }>(s, 'pollVote')) add('reply', v, v.id, [v.memberId]);
   for (const l of liveRows<Who & { id: string; ownerUserId: string | null; source?: string | null }>(s, 'ledgerEntry')) if (!l.ownerUserId && (!l.source || l.source === 'Manual')) add('ledger', l, l.id, [l.createdBy]);
+  // issue 147 帶寵物出門：散步依步數給經驗值（紀錄只有步數、分鐘，不含位置）
+  for (const w of liveRows<Who & { id: string; memberId: string; date: string; steps: number }>(s, 'petWalk')) {
+    if (w.memberId && w.memberId === w.createdBy) out.push({ kind: 'walk', date: w.date, members: [w.memberId], key: w.id, exp: petWalkExp(w.steps) });
+  }
   return out;
 }
+
+export interface PetWalkRow { id: string; memberId: string; date: string; steps: number; minutes: number; isDeleted: boolean; createdAt: string; createdBy: string | null }
+
+/** 最近的散步紀錄（全家，新的在前） */
+export const petWalks = (s: SyncState, limit = 20): PetWalkRow[] =>
+  liveRows<PetWalkRow>(s, 'petWalk').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit);
 
 /** 每週全家完成率（只到今天為止、最多回推 52 週） */
 export function petWeeks(s: SyncState, today: string): PetWeek[] {

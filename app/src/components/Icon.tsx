@@ -2,7 +2,7 @@ import {
   History, ArrowLeftRight, Barcode, SlidersHorizontal, Vote, Cake, CalendarSync, Gift,
   ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronUp, Delete, ChevronLeft, ChevronRight,
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
-  Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PawPrint, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
+  Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PawPrint, Footprints, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
   Search, SendHorizontal, Server, Settings, ShieldCheck, ShoppingBasket, ShoppingCart, Smartphone, Sparkles, Square, SquareCheck, SquareParking, Star,
   Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, CloudFog, CloudDrizzle, CloudSnow, CloudLightning, CloudRainWind, SunMedium, Leaf, CalendarOff, Phone, PhoneCall, MessageSquare, MessageCircle, Mail, BookUser, Share2, Link, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
 } from 'lucide-react-native';
@@ -33,7 +33,7 @@ const ICONS = {
   wallet: Wallet, piggy: PiggyBank, dining: Utensils, daily: ShoppingBasket, utility: Zap, fun: Gamepad2, other: CircleDot, salary: Banknote, sell: Coins,
   cash: Banknote, card: CreditCard, mobilePay: Smartphone, bank: Landmark, more: Ellipsis,
   // 電子寵物（issue 147）
-  pet: PawPrint,
+  pet: PawPrint, walk: Footprints,
   // 同步與成員
   cloud: Cloud, server: Server, wifi: Wifi, network: Network, user: User, admin: ShieldCheck,
   // 生活資訊

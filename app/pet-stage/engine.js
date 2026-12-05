@@ -15,7 +15,9 @@
   let P = INIT.parts, B = INIT.scene, S = { ...INIT.look, stage: INIT.stage };
   let MOT = INIT.motions, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
-  const hasProp = (k) => B.props.includes(k);
+  /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
+  const AR = !!INIT.ar;
+  const hasProp = (k) => !AR && B.props.includes(k);
   const grade = (s) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
   const gloomy = () => B.weather === 'rain' || B.weather === 'snow';
@@ -23,13 +25,14 @@
 
   /* 背景 */
   function drawBg() {
+    if (AR) { $('bg').innerHTML = ''; $('night').innerHTML = ''; $('props').innerHTML = ''; $('amb').innerHTML = ''; amb = []; return; }
     const t = tod();
     const { bg, night } = petSceneSvg(B, t, C);
     $('bg').innerHTML = bg;
     $('night').innerHTML = night;
     drawProps(); buildAmb();
   }
-  function drawProps() { $('props').innerHTML = petPropsSvg(B, S, tod(), ballX, ballK, C); }
+  function drawProps() { if (AR) return; $('props').innerHTML = petPropsSvg(B, S, tod(), ballX, ballK, C); }
   let amb = [];
   function buildAmb() {
     const g = $('amb'); g.innerHTML = ''; amb = []; const t = tod(), wt = B.weather, rr = seed(19);
@@ -140,7 +143,7 @@
 
   function frame(now) {
     const t = now / 1000, g = grade(S), night = tod() === 'night';
-    const sleeping = manualSleep || (night && !act);
+    const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
@@ -360,7 +363,7 @@
   // 點寵物：上半身摸頭、下半身搔癢
   $('pp').addEventListener('click', (e) => { const b = $('pa').getBoundingClientRect(); const k = e.clientY < b.top + b.height * 0.55 ? 'pat' : 'tickle'; if (interact(k)) post({ type: 'interacted', kind: k }); });
 
-  document.body.style.background = C.art.stage;
+  document.body.style.background = AR ? 'transparent' : C.art.stage;
   $('bfb').innerHTML = petBallSvg(ballK, C);
   drawBg(); drawPet();
   setInterval(() => { if (B.time === 'auto') drawBg(); }, 60000);
