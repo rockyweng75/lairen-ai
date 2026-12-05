@@ -47,3 +47,5 @@ export * from './anniversary';
 export * from './calendarSync';
 export * from './today';
 export * from './guides';
+export * from './pet';
+export * from './petArt';

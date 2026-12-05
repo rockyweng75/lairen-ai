@@ -1,0 +1,263 @@
+/**
+ * 電子寵物作圖（#147）：寵物、背景、擺設、手、食物、球、特效都由程式產生 SVG 字串。
+ * 純函式、不 import 任何執行期模組：App 用 SvgXml 顯示靜態圖（今天頁卡片、家人的寵物），
+ * scripts/gen-pet-stage.js 也把本檔轉成 JS 嵌進動畫舞台（WebView）。
+ * 顏色一律由呼叫端傳入（design/tokens.json 的 pet 區段 → app/src/theme/tokens.ts petColors）。
+ */
+import type { PetParts, PetScene } from './pet';
+
+export interface PetArtColors {
+  /** 10 組身體配色：[底色, 深色, 亮色, 腮紅]（順序同 PET_COLOR_NAMES） */
+  palettes: readonly (readonly string[])[];
+  /** 其餘插圖用色 */
+  art: Readonly<Record<string, string>>;
+}
+
+export interface PetLookState { full: number; mood: number; clean: number; stage: number }
+export type PetEyeMode = 'open' | 'happy' | 'closed' | 'love' | 'star' | 'wow' | 'anim';
+export const PET_EYE_MODES = ['open', 'happy', 'closed', 'love', 'star', 'wow'] as const;
+export interface PetMeta { k: number; fy: number; top: number; hw: number }
+
+const r = (n: number) => Math.round(n * 10) / 10;
+/** 依比例調暗色碼 */
+export const petDarken = (h: string, f: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.substr(i, 2), 16) * (1 - f)).toString(16).padStart(2, '0')).join('');
+const gradeOf = (s: PetLookState) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
+const seed = (n: number) => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+/** 寵物本體；em='anim' 時輸出所有表情（舞台切換用），其餘輸出單一表情 */
+export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode, C: PetArtColors): { svg: string; meta: PetMeta } {
+  const dk = petDarken;
+  const INK = C.art.ink;
+  const pal = C.palettes[p.color] ?? C.palettes[0];
+  const c = ['', pal[0], pal[1], pal[2], pal[3]];
+  const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
+  let sh: string, top: number, fy: number, hw: number, eb: number;
+  if (p.body === 'round') { hw = 50 * f; sh = `<ellipse cx="0" cy="-44" rx="${r(hw)}" ry="44"/>`; top = -88; fy = -50; eb = -80; }
+  else if (p.body === 'drop') { const w = hw = 56 * f; sh = `<path d="M0,-102C${r(w * 0.55)},-80 ${r(w)},-54 ${r(w)},-30C${r(w)},-8 ${r(w * 0.55)},0 0,0C${r(-w * 0.55)},0 ${r(-w)},-8 ${r(-w)},-30C${r(-w)},-54 ${r(-w * 0.55)},-80 0,-102Z"/>`; top = -102; fy = -44; eb = -74; }
+  else { hw = 48 * f; sh = `<rect x="${r(-hw)}" y="-84" width="${r(2 * hw)}" height="84" rx="30"/>`; top = -84; fy = -48; eb = -82; }
+  const droop = [30, 10, 0][g], ex = Math.min(28, hw * 0.55), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
+  let back = '', ears = '', antl = '';
+  if (p.extra === 'wings') back = [-1, 1].map((sd) => `<g transform="translate(${r(sd * hw * 0.7)},-56)"><g id="${id}w${sd < 0 ? 'l' : 'r'}"><path d="M0,0C${sd * 20},-24 ${sd * 40},-12 ${sd * 36},6C${sd * 28},2 ${sd * 22},10 ${sd * 13},6C${sd * 8},11 ${sd * 2},8 0,0Z" fill="${C.art.white}" stroke="${C.art.pet1}" stroke-width="2"/><path d="M${sd * 10},-4Q${sd * 20},-8 ${sd * 28},0" fill="none" stroke="${C.art.pet2}" stroke-width="1.5"/></g></g>`).join('');
+  if (p.extra === 'horns') back = [-1, 1].map((sd) => `<path transform="translate(${sd * 16},${eb - 2}) rotate(${sd * 15})" d="M-5,6L0,-14L5,6Z" fill="${C.art.pet3}" ${stk}/>`).join('');
+  if (p.extra === 'antlers') antl = [-1, 1].map((sd) => `<path d="M${sd * 10},${eb + 2}L${sd * 22},${eb - 26}M${sd * 17},${eb - 14}L${sd * 34},${eb - 22}M${sd * 22},${eb - 26}L${sd * 16},${eb - 40}M${sd * 22},${eb - 26}L${sd * 32},${eb - 40}" fill="none" stroke="${C.art.pet4}" stroke-width="4.5" stroke-linecap="round"/>`).join('');
+  if (p.extra === 'antenna') back = `<path d="M0,${top + 4}q-6,-16 6,-26" fill="none" stroke="${OL}" stroke-width="2.5" stroke-linecap="round"/><circle cx="6" cy="${top - 22}" r="5.5" fill="${C.art.pet5}" ${stk}/><circle cx="4.5" cy="${top - 24}" r="1.8" fill="${C.art.white}"/>`;
+  for (const sd of [-1, 1]) {
+    if (p.ears === 'cat') ears += `<g transform="translate(${r(sd * ex)},${eb}) rotate(${sd * (droop + 6)}) scale(${sd},1)"><path d="M-14,8L-2,-26L14,6Z" fill="${c[1]}" ${stk}/><path d="M-7,4L-2,-15L6,3Z" fill="${c[4]}"/></g>`;
+    else if (p.ears === 'bunny') ears += `<g transform="translate(${r(sd * ex * 0.7)},${eb}) rotate(${sd * (droop * 2 + 8)})"><ellipse cx="0" cy="-26" rx="9" ry="28" fill="${c[1]}" ${stk}/><ellipse cx="0" cy="-24" rx="4.5" ry="19" fill="${c[4]}"/></g>`;
+    else if (p.ears === 'bear') ears += `<g transform="translate(${r(sd * (ex + 6))},${eb + 6}) rotate(${sd * droop})"><circle r="15" fill="${c[1]}" ${stk}/><circle r="8" fill="${c[4]}"/></g>`;
+  }
+  const tx = r(hw * 0.82), ty = -26;
+  const tails: Record<string, string> = {
+    curl: `<path d="M0,0C18,-2 30,-18 22,-32C16,-42 4,-36 10,-26" fill="none" stroke="${OL}" stroke-width="13" stroke-linecap="round"/><path d="M0,0C18,-2 30,-18 22,-32C16,-42 4,-36 10,-26" fill="none" stroke="${c[2]}" stroke-width="9" stroke-linecap="round"/>`,
+    long: `<path d="M0,0Q26,-4 36,-34" fill="none" stroke="${OL}" stroke-width="12" stroke-linecap="round"/><path d="M0,0Q26,-4 36,-34" fill="none" stroke="${c[2]}" stroke-width="8" stroke-linecap="round"/><circle cx="36" cy="-36" r="7" fill="${c[3]}" ${stk}/>`,
+    puff: `<circle cx="8" cy="-4" r="13" fill="${c[3]}" ${stk}/><path d="M2,-8q4,-4 8,0M4,0q4,-3 8,0" fill="none" stroke="${c[2]}" stroke-width="1.5"/>`,
+    none: '',
+  };
+  const tail = `<g transform="translate(${tx},${ty})"><g id="${id}tw">${tails[p.tail]}</g></g>`;
+  const feet = [-1, 1].map((sd) => `<ellipse cx="${sd * 22}" cy="-3" rx="13" ry="7" fill="${c[2]}" ${stk}/><path d="M${sd * 22 - 4},-6v4M${sd * 22 + 4},-6v4" stroke="${OL}" stroke-width="1.2" opacity=".6"/>`).join('');
+  let pat = '';
+  if (p.pattern === 'belly') pat = `<ellipse cx="0" cy="-8" rx="${r(hw * 0.62)}" ry="30" fill="${C.art.white}" opacity=".7"/>`;
+  else if (p.pattern === 'spots') pat = [[-0.78, 0.55, 9], [0.72, 0.35, 11], [0.5, 0.8, 7], [-0.4, 0.88, 6]].map(([a, b, rr]) => `<circle cx="${r(a * hw)}" cy="${r(b * top)}" r="${rr}" fill="${c[2]}" opacity=".6"/>`).join('');
+  else if (p.pattern === 'vmark') pat = `<path d="M${r(-hw * 0.5)},${fy + 20}L0,${fy + 38}L${r(hw * 0.5)},${fy + 20}L${r(hw * 0.32)},${fy + 20}L0,${fy + 29}L${r(-hw * 0.32)},${fy + 20}Z" fill="${C.art.pet6}"/>`;
+  else if (p.pattern === 'scales') { for (let yy = top + 16, row = 0; yy < -6; yy += 11, row++) for (let xx = -hw + (row % 2) * 7; xx < hw; xx += 14) pat += `<path d="M${r(xx - 7)},${yy}q7,9 14,0" fill="${c[3]}" fill-opacity=".35" stroke="${c[2]}" stroke-width="1.6"/>`; }
+  else if (p.pattern === 'stripes') pat = [-14, 0, 14].map((x) => `<path d="M${x},${top - 2}q5,14 0,24" fill="none" stroke="${c[2]}" stroke-width="5" stroke-linecap="round" opacity=".6"/>`).join('');
+  let dirt = '';
+  if (s.clean < 60) {
+    const n = Math.ceil((60 - s.clean) / 12);
+    [[-0.6, 0.3], [0.5, 0.2], [0.2, 0.62], [-0.3, 0.12], [0.7, 0.55]].slice(0, n).forEach(([a, b], i) => (dirt += `<circle cx="${r(a * hw)}" cy="${r(b * top)}" r="${3 + (i % 3)}" fill="${C.art.pet7}" opacity=".5"/>`));
+    if (s.clean < 30) dirt += `<ellipse cx="${r(-hw * 0.35)}" cy="-14" rx="12" ry="6" fill="${C.art.pet7}" opacity=".3"/>`;
+  }
+  const hl = `<ellipse cx="${r(hw * 0.35)}" cy="-4" rx="${r(hw)}" ry="20" fill="${c[2]}" opacity=".3"/>` + (p.fur === 'smooth' ? `<ellipse cx="${r(-hw * 0.38)}" cy="${r(top * 0.72)}" rx="10" ry="6" fill="${C.art.white}" opacity=".8" transform="rotate(-25 ${r(-hw * 0.38)} ${r(top * 0.72)})"/>` : '');
+  let fur = '';
+  if (p.fur === 'tuft') fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
+  if (p.fur === 'fluffy') fur = [-1, 1].map((sd) => `<path d="M${r(sd * (hw - 4))},-52l${sd * 10},5l${-sd * 6},5l${sd * 9},5l${-sd * 11},5" fill="${c[1]}" ${stk}/>`).join('') + `<path d="M-10,${top + 3}l4,-9l4,7l4,-9l4,7l4,-8l2,10" fill="${c[1]}" ${stk}/>`;
+  const cheeks = [-1, 1].map((sd) => `<ellipse cx="${r(sd * hw * 0.62)}" cy="${fy + 12}" rx="7" ry="4.5" fill="${C.art.pet8}" opacity="${r(0.12 + 0.6 * s.mood / 100)}"/>`).join('');
+  const exx = Math.min(18, hw * 0.36);
+  const one = (x: number, mode: string) => {
+    const arc = (d: string) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+    if (mode === 'happy') return arc(`M${r(x - 7 * es)},${fy + 2}Q${x},${r(fy - 7 * es)} ${r(x + 7 * es)},${fy + 2}`);
+    if (mode === 'closed') return arc(`M${r(x - 7 * es)},${fy}Q${x},${r(fy + 5 * es)} ${r(x + 7 * es)},${fy}`);
+    if (mode === 'love') return `<path transform="translate(${x},${fy}) scale(${r(es * 1.1)})" d="M0,6C-10,-1 -10,-10 -4,-10C-1.5,-10 0,-8 0,-7C0,-8 1.5,-10 4,-10C10,-10 10,-1 0,6Z" fill="${C.art.pet9}" stroke="${INK}" stroke-width="1"/>`;
+    if (mode === 'star') return `<path transform="translate(${x},${fy}) scale(${r(es * 1.15)})" d="M0,-9L2.6,-2.8L9,-2.8L3.8,1.3L5.6,8L0,4L-5.6,8L-3.8,1.3L-9,-2.8L-2.6,-2.8Z" fill="${C.art.pet10}" stroke="${INK}" stroke-width="1"/>`;
+    if (mode === 'wow') return `<circle cx="${x}" cy="${fy}" r="${r(10 * es)}" fill="${C.art.white}" stroke="${INK}" stroke-width="2"/><circle cx="${x}" cy="${fy}" r="${r(3 * es)}" fill="${INK}"/>`;
+    let e: string;
+    if (p.eyes === 'round') e = `<circle cx="${x}" cy="${fy}" r="${r(9 * es)}" fill="${C.art.white}" stroke="${INK}" stroke-width="1"/><circle cx="${x}" cy="${fy + 1}" r="${r(6.4 * es)}" fill="${dk(c[2], 0.55)}"/><circle cx="${x}" cy="${fy + 1.5}" r="${r(4 * es)}" fill="${INK}"/><circle cx="${r(x + 2.2 * es)}" cy="${r(fy - 2.2 * es)}" r="${r(2.2 * es)}" fill="${C.art.white}"/><circle cx="${r(x - 2 * es)}" cy="${r(fy + 3 * es)}" r="${r(1 * es)}" fill="${C.art.white}"/>`;
+    else if (p.eyes === 'bean') e = `<ellipse cx="${x}" cy="${fy}" rx="${r(4.5 * es)}" ry="${r(6.5 * es)}" fill="${INK}"/><circle cx="${r(x + 1.5 * es)}" cy="${r(fy - 2.5 * es)}" r="${r(1.4 * es)}" fill="${C.art.white}"/>`;
+    else e = `<circle cx="${x}" cy="${fy}" r="${r(7.5 * es)}" fill="${INK}"/><circle cx="${r(x + 2.5 * es)}" cy="${r(fy - 2.5 * es)}" r="${r(2.6 * es)}" fill="${C.art.white}"/><circle cx="${r(x - 2.5 * es)}" cy="${r(fy + 3 * es)}" r="${r(1.3 * es)}" fill="${C.art.white}"/><path d="M${r(x + 6 * es)},${r(fy - 9 * es)}l1.2,2.4l2.4,1.2l-2.4,1.2l-1.2,2.4l-1.2,-2.4l-2.4,-1.2l2.4,-1.2Z" fill="${C.art.pet11}"/>`;
+    if (g === 0) e += `<path d="M${r(x - 11 * es)},${r(fy - 12 * es)}H${r(x + 11 * es)}V${fy - 1}H${r(x - 11 * es)}Z" fill="${c[1]}"/><path d="M${r(x - 8 * es)},${fy - 1}H${r(x + 8 * es)}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
+    if (s.mood < 20) e += `<path d="M${r(x + 5 * es)},${r(fy + 6 * es)}q-3,5 0,7q3,-2 0,-7Z" fill="${C.art.pet12}" stroke="${C.art.pet13}" stroke-width=".8"/>`;
+    return e;
+  };
+  const eyesOf = (m: string) => one(-exx, m) + one(exx, m);
+  const eyes = em === 'anim' ? PET_EYE_MODES.map((m) => `<g id="${id}e_${m}"${m === 'open' ? '' : ' style="display:none"'}>${eyesOf(m)}</g>`).join('') : eyesOf(em);
+  let brows = '';
+  if (s.mood < 34) brows = [-1, 1].map((sd) => { const x = sd * exx; return `<path d="M${r(x + sd * 8)},${r(fy - 12 * es)}L${r(x - sd * 5)},${r(fy - 16 * es)}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`; }).join('');
+  const my = r(fy + 15 * es * 0.85);
+  let mouth: string;
+  if (s.full < 30) mouth = `<ellipse cx="0" cy="${my}" rx="3.5" ry="4.5" fill="${INK}"/>`;
+  else {
+    const cv = s.mood >= 67 ? 6 : s.mood >= 34 ? 3 : -4;
+    if (p.mouth === 'cat') mouth = `<path d="M-8,${my}q4,${cv} 8,0q4,${cv} 8,0" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
+    else if (p.mouth === 'smile') mouth = s.mood >= 67 ? `<path d="M-8,${my}Q0,${my + 13} 8,${my}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 6}" rx="3.5" ry="2.5" fill="${C.art.pet15}"/>` : `<path d="M-7,${my}Q0,${my + cv} 7,${my}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
+    else mouth = `<path d="M-6,${my - 2}L6,${my - 2}L0,${my + 6}Z" fill="${C.art.pet16}" stroke="${dk(C.art.pet16, 0.3)}" stroke-width="1"/>`;
+  }
+  const mopen = p.mouth === 'beak' ? `<path d="M-6,${my - 4}L6,${my - 4}L0,${my}Z M-5,${my + 2}L5,${my + 2}L0,${my + 8}Z" fill="${C.art.pet16}"/>` : `<path d="M-7,${my - 1}Q0,${my + 15} 7,${my - 1}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 7}" rx="4" ry="3" fill="${C.art.pet15}"/>`;
+  const whisk = p.mouth === 'cat' ? [-1, 1].map((sd) => `<path d="M${r(sd * hw * 0.55)},${my - 3}l${sd * 16},-4M${r(sd * hw * 0.55)},${my + 1}l${sd * 17},1" stroke="${OL}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`).join('') : '';
+  const arms = [-1, 1].map((sd) => `<g transform="translate(${r(sd * hw * 0.74)},-42)"><g id="${id}a${sd < 0 ? 'l' : 'r'}"><ellipse cx="${sd * -1}" cy="12" rx="8" ry="11" fill="${c[1]}" ${stk}/><path d="M${sd * -1 - 3},20v2M${sd * -1 + 3},20v2" stroke="${OL}" stroke-width="1.2"/></g></g>`).join('');
+  let acc = '';
+  if (p.acc === 'sprout') acc = `<g transform="translate(${p.fur === 'tuft' ? -8 : 0},${top + 2})"><path d="M0,0V-14" stroke="${C.art.pet17}" stroke-width="3"/><path d="M0,-12C-12,-22 -16,-12 -2,-10Z" fill="${C.art.pet18}"/><path d="M0,-14C12,-26 18,-14 2,-12Z" fill="${C.art.pet19}"/></g>`;
+  else if (p.acc === 'bow') acc = `<g transform="translate(0,${fy + 30})"><path d="M0,0L-14,-8L-14,8ZM0,0L14,-8L14,8Z" fill="${C.art.pet20}" stroke="${C.art.pet21}" stroke-width="1.2"/><circle r="4" fill="${C.art.pet22}"/></g>`;
+  else if (p.acc === 'scarf') acc = `<path d="M${r(-hw * 0.8)},${fy + 26}Q0,${fy + 38} ${r(hw * 0.8)},${fy + 26}L${r(hw * 0.78)},${fy + 33}Q0,${fy + 46} ${r(-hw * 0.78)},${fy + 33}Z" fill="${C.art.pet20}"/><path d="M${r(hw * 0.35)},${fy + 36}l6,22l9,-3l-5,-20Z" fill="${C.art.pet22}"/><path d="M${r(-hw * 0.6)},${fy + 30}H${r(hw * 0.6)}" stroke="${C.art.white}" stroke-width="2" stroke-dasharray="4 5" opacity=".7"/>`;
+  else if (p.acc === 'hat') acc = `<g transform="translate(6,${top + 4}) rotate(12)"><path d="M-14,2L0,-30L14,2Z" fill="${C.art.pet23}" stroke="${C.art.pet24}" stroke-width="1.2"/><path d="M-9,-8L9,-12M-5,-19L5,-21" stroke="${C.art.pet20}" stroke-width="3"/><circle cx="0" cy="-30" r="4" fill="${C.art.pet20}"/></g>`;
+  else if (p.acc === 'flower') acc = `<g transform="translate(${r(ex + 2)},${eb + 6})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(6 * Math.cos(a * Math.PI / 180))}" cy="${r(6 * Math.sin(a * Math.PI / 180))}" r="5" fill="${C.art.white}" stroke="${C.art.pet25}"/>`).join('')}<circle r="4" fill="${C.art.pet23}"/></g>`;
+  const defs = `<defs><clipPath id="${id}c">${sh}</clipPath><radialGradient id="${id}g" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="${c[3]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>`;
+  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${ears}${antl}${feet}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${dirt}</g>${fur}${cheeks}${whisk}<g id="${id}eyes">${eyes}</g>${brows}<g id="${id}mn">${mouth}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${mopen}</g>${acc}${arms}</g>`;
+  return { svg, meta: { k, fy, top, hw } };
+}
+
+const cloud = (w: number, col: string) => `<g fill="${col}"><ellipse cx="0" cy="0" rx="${w}" ry="${w * 0.45}"/><circle cx="${-w * 0.35}" cy="${-w * 0.25}" r="${w * 0.38}"/><circle cx="${w * 0.2}" cy="${-w * 0.38}" r="${w * 0.48}"/></g>`;
+export const petCloudSvg = cloud;
+
+const season = (C: PetArtColors, se: string) => {
+  const S: Record<string, { g: string[]; h: string[]; leaf: string[] }> = {
+    spring: { g: [C.art.season1, C.art.season2], h: [C.art.season3, C.art.season4], leaf: [C.art.season5, C.art.season6] },
+    summer: { g: [C.art.season7, C.art.season8], h: [C.art.season9, C.art.season10], leaf: [C.art.season11, C.art.season12] },
+    autumn: { g: [C.art.season13, C.art.season14], h: [C.art.season15, C.art.season16], leaf: [C.art.season17, C.art.season18] },
+    winter: { g: [C.art.season19, C.art.season20], h: [C.art.season21, C.art.season22], leaf: [C.art.white, C.art.season23] },
+  };
+  return S[se];
+};
+
+export type PetTime = 'day' | 'dusk' | 'night';
+
+/** 背景（天空、遠景、地面、樹、圍籬）與夜晚／黃昏濾色；400×300 */
+export function petSceneSvg(B: PetScene, t: PetTime, C: PetArtColors): { bg: string; night: string } {
+  const dk = petDarken;
+  const has = (k: string) => (B.props as readonly string[]).includes(k);
+  const wt = B.weather, se = season(C, B.season), gloom = wt === 'rain' || wt === 'snow' || wt === 'cloudy';
+  let SK = ({ day: [C.art.scene1, C.art.scene2], dusk: [C.art.scene3, C.art.scene4], night: [C.art.scene5, C.art.scene6] } as Record<string, string[]>)[t];
+  if (gloom && t === 'day') SK = wt === 'rain' ? [C.art.scene7, C.art.scene8] : [C.art.scene9, C.art.scene10];
+  let h = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SK[0]}"/><stop offset="1" stop-color="${SK[1]}"/></linearGradient><radialGradient id="lampg"><stop offset="0" stop-color="${C.art.scene11}" stop-opacity=".85"/><stop offset="1" stop-color="${C.art.scene11}" stop-opacity="0"/></radialGradient></defs><rect width="400" height="300" fill="url(#sky)"/>`;
+  const rnd = seed(7);
+  if (t === 'night') { for (let i = 0; i < 34; i++) h += `<circle cx="${r(rnd() * 400)}" cy="${r(rnd() * 150)}" r="${r(0.6 + rnd() * 1.2)}" fill="${C.art.white}" opacity="${r(gloom ? 0.15 : 0.4 + rnd() * 0.6)}"/>`; h += `<circle cx="320" cy="55" r="18" fill="${C.art.scene12}"/><circle cx="328" cy="49" r="16" fill="${SK[0]}"/>`; }
+  else if (!gloom) { if (t === 'day') h += `<circle cx="330" cy="58" r="34" fill="${C.art.scene13}" opacity=".3"/><circle cx="330" cy="58" r="22" fill="${C.art.scene13}"/>`; else h += `<circle cx="300" cy="150" r="28" fill="${C.art.scene14}"/>`; }
+  if (B.far === 'hill') { h += `<path d="M0,190Q90,120 190,175T400,160V240H0Z" fill="${se.h[0]}"/><path d="M0,215Q120,170 240,205T400,200V240H0Z" fill="${se.h[1]}"/>`; if (wt === 'snow') h += `<path d="M0,190Q90,120 190,175T400,160V172Q300,164 190,186Q90,140 0,200Z" fill="${C.art.white}" opacity=".85"/>`; }
+  else if (B.far === 'city') {
+    const BC = ({ day: C.art.scene15, dusk: C.art.scene16, night: C.art.scene17 } as Record<string, string>)[t];
+    let x = 0; const rr = seed(3);
+    while (x < 400) {
+      const w = 24 + rr() * 30, hh = 40 + rr() * 90;
+      h += `<rect x="${r(x)}" y="${r(232 - hh)}" width="${r(w - 3)}" height="${r(hh)}" fill="${BC}"/>`;
+      if (wt === 'snow') h += `<rect x="${r(x)}" y="${r(232 - hh)}" width="${r(w - 3)}" height="4" fill="${C.art.white}"/>`;
+      if (t !== 'day') for (let wy = 232 - hh + 8; wy < 222; wy += 12) for (let wx = x + 5; wx < x + w - 9; wx += 9) if (rr() > 0.55) h += `<rect x="${r(wx)}" y="${r(wy)}" width="4" height="5" fill="${C.art.scene18}"/>`;
+      x += w;
+    }
+  }
+  if (has('tree') && B.far !== 'window') {
+    h += `<g transform="translate(46,232)"><path d="M-6,0L-4,-50L4,-50L6,0Z" fill="${C.art.scene19}"/><path d="M0,-40L-16,-62M2,-46L16,-66" stroke="${C.art.scene19}" stroke-width="4" stroke-linecap="round"/>`;
+    if (B.season !== 'winter') h += [[-18, -66, 20], [14, -70, 22], [0, -86, 24], [-4, -62, 18]].map(([x, y, rr], i) => `<circle cx="${x}" cy="${y}" r="${rr}" fill="${se.leaf[i % 2]}"/>`).join('');
+    else h += `<path d="M-18,-64l-6,-8M16,-68l6,-8" stroke="${C.art.scene19}" stroke-width="3"/><path d="M-20,-63h8M12,-67h8" stroke="${C.art.white}" stroke-width="3" stroke-linecap="round"/>`;
+    h += `</g>`;
+  }
+  if (B.far === 'window') { const W = ({ day: C.art.scene20, dusk: C.art.scene21, night: C.art.scene22 } as Record<string, string>)[t]; h += `<path d="M0,0H400V232H0ZM120,40H280V170H120Z" fill="${W}" fill-rule="evenodd"/><path d="M0,120H400" stroke="${dk(W, 0.06)}" stroke-width="2"/><rect x="120" y="40" width="160" height="130" fill="none" stroke="${C.art.white}" stroke-width="7"/><path d="M200,40V170M120,105H280" stroke="${C.art.white}" stroke-width="5"/><path d="M104,30Q118,110 100,182H86V30Z" fill="${C.art.scene23}"/><path d="M296,30Q282,110 300,182H314V30Z" fill="${C.art.scene23}"/><rect x="80" y="24" width="240" height="7" rx="3" fill="${C.art.scene24}"/><rect x="330" y="70" width="44" height="34" fill="${C.art.white}" stroke="${C.art.scene24}" stroke-width="4"/><path d="M336,98l10,-14l8,9l6,-6l8,11Z" fill="${C.art.season2}"/><circle cx="362" cy="80" r="4" fill="${C.art.pet23}"/>`; }
+  const GC = ({ grass: B.season === 'winter' || wt === 'snow' ? season(C, 'winter').g : se.g, wood: [C.art.scene25, C.art.scene26], carpet: [C.art.scene25, C.art.scene26] } as Record<string, string[]>)[B.ground];
+  h += `<rect y="228" width="400" height="72" fill="${GC[0]}"/>`;
+  if (B.ground === 'grass') {
+    const g2 = seed(11);
+    for (let i = 0; i < 30; i++) { const x = g2() * 400, y = 236 + g2() * 60; h += `<path d="M${r(x)},${r(y)}l3,-8l3,8" fill="none" stroke="${GC[1]}" stroke-width="2"/>`; }
+    if (wt === 'rain') h += `<ellipse cx="150" cy="282" rx="30" ry="5" fill="${C.art.scene27}" opacity=".7"/><ellipse cx="300" cy="290" rx="22" ry="4" fill="${C.art.scene27}" opacity=".7"/>`;
+  } else {
+    for (let y = 244; y < 300; y += 16) h += `<path d="M0,${y}H400" stroke="${GC[1]}" stroke-width="2"/>`;
+    for (let y = 228, i = 0; y < 300; y += 16, i++) for (let x = (i % 2) * 60; x < 400; x += 120) h += `<path d="M${x},${y}v16" stroke="${GC[1]}" stroke-width="1.5"/>`;
+    if (B.ground === 'carpet') h += `<ellipse cx="200" cy="262" rx="150" ry="30" fill="${C.art.scene28}"/><ellipse cx="200" cy="262" rx="130" ry="22" fill="none" stroke="${C.art.scene29}" stroke-width="3" stroke-dasharray="6 6"/>`;
+  }
+  if (has('fence')) for (let x = 8; x < 400; x += 22) h += `<path d="M${x},232v-26l5,-6l5,6v26Z" fill="${C.art.white}" stroke="${C.art.scene30}" stroke-width="1.2"/>` + (x < 390 ? `<path d="M${x + 8},212h22M${x + 8},224h22" stroke="${C.art.white}" stroke-width="3"/>` : '');
+  let night = t === 'night' ? `<rect width="400" height="300" fill="${C.art.scene31}" opacity=".3"/>` : t === 'dusk' ? `<rect width="400" height="300" fill="${C.art.scene32}" opacity=".08"/>` : wt === 'rain' ? `<rect width="400" height="300" fill="${C.art.scene33}" opacity=".08"/>` : '';
+  if (has('lamp') && t === 'night') night += `<circle cx="128" cy="168" r="60" fill="url(#lampg)"/>`;
+  return { bg: h, night };
+}
+
+/** 擺設：碗反映飽足、窩反映乾淨、夜晚路燈會亮；球在 ballX */
+export function petPropsSvg(B: PetScene, look: { full: number; clean: number }, t: PetTime, ballX: number, ballK: string, C: PetArtColors): string {
+  const has = (k: string) => (B.props as readonly string[]).includes(k);
+  let h = '';
+  if (has('lamp')) h += `<g transform="translate(128,236)"><rect x="-2.5" y="-66" width="5" height="66" fill="${C.art.props1}"/><path d="M-10,-66h20l-4,-10h-12Z" fill="${C.art.props1}"/><circle cy="-62" r="5" fill="${t === 'night' ? C.art.scene11 : C.art.props2}"/><rect x="-7" y="-3" width="14" height="5" rx="2" fill="${C.art.props1}"/></g>`;
+  if (has('flowers')) { const fr = seed(5); for (let i = 0; i < 9; i++) { const x = 170 + fr() * 80, y = 268 + fr() * 20, col = [C.art.pet15, C.art.props3, C.art.white, C.art.props4][i % 4]; h += `<path d="M${r(x)},${r(y)}v-9" stroke="${C.art.pet17}" stroke-width="2"/><circle cx="${r(x)}" cy="${r(y - 10)}" r="4.5" fill="${col}"/><circle cx="${r(x)}" cy="${r(y - 10)}" r="1.6" fill="${C.art.props5}"/>`; } }
+  if (has('bed')) { h += `<g transform="translate(78,252)"><ellipse rx="44" ry="15" fill="${C.art.props6}"/><ellipse cy="-3" rx="34" ry="9" fill="${C.art.props7}"/><path d="M-30,-4q30,8 60,0" fill="none" stroke="${C.art.props8}" stroke-width="2"/>`; if (look.clean < 40) h += `<path d="M-26,-6q6,-6 12,0t12,0M6,-4q5,-7 10,0" fill="none" stroke="${C.art.props9}" stroke-width="2"/><rect x="18" y="-12" width="12" height="7" rx="3" fill="${C.art.props10}" transform="rotate(-20 24 -8)"/>`; h += `</g>`; }
+  if (has('bowl')) { h += `<g transform="translate(330,254)">`; if (look.full >= 50) h += `<circle cx="-8" cy="-12" r="6" fill="${C.art.props11}"/><circle cx="2" cy="-14" r="7" fill="${C.art.props12}"/><circle cx="10" cy="-11" r="5" fill="${C.art.props11}"/><circle cx="-1" cy="-17" r="2" fill="${C.art.props13}"/>`; else if (look.full >= 25) h += `<circle cx="4" cy="-11" r="4" fill="${C.art.props11}"/>`; h += `<path d="M-20,-10H20L14,4H-14Z" fill="${C.art.props14}"/><path d="M-20,-10H20" stroke="${C.art.props15}" stroke-width="3"/><path d="M-6,-3h12" stroke="${C.art.white}" stroke-width="2" opacity=".6"/></g>`; }
+  if (has('plant')) h += `<g transform="translate(374,246)"><path d="M0,-18C-18,-40 -14,-56 0,-40C14,-58 20,-38 0,-18Z" fill="${C.art.season11}"/><path d="M0,-20C-22,-26 -24,-14 -2,-14Z" fill="${C.art.pet18}"/><path d="M-12,-16H12L9,6H-9Z" fill="${C.art.props16}"/><path d="M-12,-16H12" stroke="${C.art.props17}" stroke-width="3"/></g>`;
+  if (has('ball')) h += `<g id="ballg" transform="translate(${r(ballX)},250)"><g id="ballr">${petBallSvg(ballK, C)}</g></g>`;
+  if (look.clean < 30) for (const [x, y] of [[140, 280], [230, 290], [300, 276], [180, 268]]) h += `<circle cx="${x}" cy="${y}" r="3" fill="${C.art.pet7}" opacity=".45"/>`;
+  return h;
+}
+
+/** 五種球 */
+export function petBallSvg(k: string, C: PetArtColors): string {
+  const o = 'stroke-width="1.6"';
+  if (k === 'tennis') return `<circle r="12" fill="${C.art.ball1}" stroke="${C.art.ball2}" ${o}/><path d="M-11,-5C-4,-3 -4,3 -11,5M11,-5C4,-3 4,3 11,5" fill="none" stroke="${C.art.white}" stroke-width="2"/><ellipse cx="-4" cy="-6" rx="3" ry="1.8" fill="${C.art.white}" opacity=".5"/>`;
+  if (k === 'soccer') return `<circle r="12" fill="${C.art.white}" stroke="${C.art.ball3}" ${o}/><path d="M0,-4.5L4.3,-1.4L2.6,3.6L-2.6,3.6L-4.3,-1.4Z" fill="${C.art.ball3}"/><path d="M0,-4.5V-11M4.3,-1.4L10.5,-3.5M2.6,3.6L6.5,9.5M-2.6,3.6L-6.5,9.5M-4.3,-1.4L-10.5,-3.5" stroke="${C.art.ball3}" stroke-width="1.2"/><path d="M-4,-11.3L4,-11.3L0,-12Z M10.8,-5L12,0L11,1Z M-10.8,-5L-12,0L-11,1Z" fill="${C.art.ball3}"/>`;
+  if (k === 'yarn') return `<circle r="12" fill="${C.art.ball4}" stroke="${C.art.ball5}" ${o}/><path d="M-10,-6Q0,-14 10,-6M-12,0Q0,-9 12,0M-10,6Q0,-3 10,6M-6,-10Q-12,0 -6,10M2,-12Q-4,0 2,12" fill="none" stroke="${C.art.ball5}" stroke-width="1.2"/><path d="M10,7q8,4 6,10t6,8" fill="none" stroke="${C.art.ball5}" stroke-width="1.6"/>`;
+  if (k === 'beach') return `<circle r="12" fill="${C.art.white}"/><path d="M0,0L0,-12A12,12 0 0 1 10.4,-6Z" fill="${C.art.pet20}"/><path d="M0,0L10.4,6A12,12 0 0 1 0,12Z" fill="${C.art.pet23}"/><path d="M0,0L-10.4,6A12,12 0 0 1 -10.4,-6Z" fill="${C.art.props14}"/><circle r="3" fill="${C.art.white}" stroke="${C.art.ball6}"/><circle r="12" fill="none" stroke="${C.art.ball7}" ${o}/>`;
+  return `<circle r="12" fill="${C.art.season17}" stroke="${C.art.ball8}" ${o}/><path d="M-12,0H12M0,-12V12M-8.5,-8.5Q-3,0 -8.5,8.5M8.5,-8.5Q3,0 8.5,8.5" fill="none" stroke="${C.art.ball9}" stroke-width="1.3"/>`;
+}
+
+/** 五種食物；b＝被咬了幾口（0–3） */
+export function petFoodSvg(f: string, b: number, id: string, C: PetArtColors): string {
+  const sh = ({
+    onigiri: `<path d="M0,-14C6,-14 14,4 12,8C10,12 -10,12 -12,8C-14,4 -6,-14 0,-14Z" fill="${C.art.white}" stroke="${C.art.ball7}" stroke-width="1.2"/><rect x="-7" y="2" width="14" height="10" rx="2" fill="${C.art.food1}"/><circle cx="-3" cy="-6" r="1" fill="${C.art.pet20}"/>`,
+    fish: `<path d="M10,0L19,-8L19,8Z" fill="${C.art.food2}" stroke="${C.art.food3}" stroke-width="1.2"/><path d="M-13,0C-6,-10 6,-10 11,0C6,10 -6,10 -13,0Z" fill="${C.art.food2}" stroke="${C.art.food3}" stroke-width="1.2"/><circle cx="-6" cy="-2" r="1.8" fill="${C.art.ball3}"/><path d="M-1,-5q3,5 0,10M4,-5q3,5 0,10" fill="none" stroke="${C.art.food3}" stroke-width="1"/>`,
+    apple: `<circle r="11" fill="${C.art.pet20}" stroke="${C.art.food4}" stroke-width="1.2"/><path d="M0,-11q1,-5 3,-7" stroke="${C.art.food5}" stroke-width="2" fill="none"/><path d="M2,-13c4,-5 9,-3 9,-1c-4,2 -7,2 -9,1Z" fill="${C.art.pet18}"/><ellipse cx="-4" cy="-4" rx="3" ry="2" fill="${C.art.white}" opacity=".5"/>`,
+    cookie: `<circle r="11" fill="${C.art.scene25}" stroke="${C.art.food6}" stroke-width="1.2"/><circle cx="-4" cy="-3" r="2" fill="${C.art.food7}"/><circle cx="4" cy="2" r="2" fill="${C.art.food7}"/><circle cx="-2" cy="5" r="1.6" fill="${C.art.food7}"/><circle cx="5" cy="-5" r="1.4" fill="${C.art.food7}"/>`,
+    milk: `<rect x="-7" y="-10" width="14" height="22" rx="4" fill="${C.art.white}" stroke="${C.art.food8}" stroke-width="1.2"/><rect x="-4" y="-15" width="8" height="6" rx="2" fill="${C.art.food9}"/><rect x="-7" y="1" width="14" height="6" fill="${C.art.food9}"/>`,
+  } as Record<string, string>)[f] ?? '';
+  const bites = [[11, -9], [12, 2], [3, -14]].slice(0, b).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="${C.art.black}"/>`).join('');
+  return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="${C.art.white}"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`;
+}
+
+/** 手（只有手形＋一點手腕）：pat 摸頭、poke 搔癢、open 擊掌、hold 拿著、sponge 洗澡；skin＝膚色 0–2 */
+export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
+  const SKIN = [[C.art.hand1, C.art.hand2], [C.art.hand3, C.art.hand4], [C.art.hand5, C.art.hand6]];
+  const [S_, O] = SKIN[skin] ?? SKIN[0], f = `fill="${S_}" stroke="${O}" stroke-width="2"`;
+  if (tp === 'pat') return `<path d="M26,-22L44,-38Q53,-35 51,-25L36,-8Z" ${f}/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="20" cy="-14" rx="8" ry="3" fill="${C.art.white}" opacity=".35" transform="rotate(-18 20 -14)"/>`;
+  if (tp === 'poke') return `<rect x="38" y="-8" width="20" height="20" rx="8" ${f}/><rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
+  if (tp === 'open') return `<rect x="-10" y="8" width="20" height="22" rx="8" ${f}/>${[-13, -5, 3, 11].map((x, i) => `<rect x="${x}" y="${-40 + Math.abs(i - 1.5) * 3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
+  const fingers = `<ellipse cx="22" cy="2" rx="16" ry="13" ${f}/><ellipse cx="7" cy="-6" rx="8" ry="5" ${f}/><ellipse cx="8" cy="5" rx="8" ry="5" ${f}/>`;
+  const sl = `<rect x="30" y="-6" width="22" height="18" rx="8" ${f}/>`;
+  if (tp === 'sponge') return sl + `<rect x="-16" y="-11" width="28" height="22" rx="6" fill="${C.art.props3}" stroke="${C.art.hand7}" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="${C.art.hand8}"/><circle cx="-2" cy="4" r="1.6" fill="${C.art.hand8}"/><circle cx="-11" cy="5" r="1.4" fill="${C.art.hand8}"/>` + fingers;
+  return sl + fingers;
+}
+
+/** 特效粒子 */
+export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
+  if (type === 'text') return `<text font-size="13" font-weight="700" fill="${C.art.fx1}" stroke="${C.art.white}" stroke-width="3" paint-order="stroke" text-anchor="middle">${txt}</text>`;
+  const FXS: Record<string, string> = {
+    heart: `<path d="M0,4C-8,-2 -8,-9 -3,-9C-1,-9 0,-7 0,-6C0,-7 1,-9 3,-9C8,-9 8,-2 0,4Z" fill="${C.art.fx2}"/>`,
+    star: `<path d="M0,-8L2.4,-2.4L8,-2.4L3.5,1.2L5,7L0,3.6L-5,7L-3.5,1.2L-8,-2.4L-2.4,-2.4Z" fill="${C.art.props3}" stroke="${C.art.fx3}" stroke-width=".8"/>`,
+    sparkle: `<path d="M0,-7L1.5,-1.5L7,0L1.5,1.5L0,7L-1.5,1.5L-7,0L-1.5,-1.5Z" fill="${C.art.white}"/>`,
+    z: `<text font-size="14" font-weight="700" fill="${C.art.white}" stroke="${C.art.scene6}" stroke-width="3" paint-order="stroke">Z</text>`,
+    crumb: `<circle r="2.5" fill="${C.art.props11}"/>`,
+    glow: `<circle r="20" fill="${C.art.white}"/>`,
+    bubble: `<circle r="5" fill="${C.art.fx4}" fill-opacity=".5" stroke="${C.art.fx5}" stroke-width="1.2"/><circle cx="-1.5" cy="-1.5" r="1.2" fill="${C.art.white}"/>`,
+    note: `<text font-size="15" font-weight="700" fill="${C.art.fx6}" stroke="${C.art.white}" stroke-width="3" paint-order="stroke">♪</text>`,
+    dust: `<circle r="3" fill="${C.art.fx7}" opacity=".7"/>`,
+    drop: `<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.fx5}"/>`,
+    feather: `<path d="M0,-7C4,-3 4,3 0,7C-3,3 -3,-3 0,-7Z" fill="${C.art.white}" stroke="${C.art.pet2}"/>`,
+    seed: `<ellipse rx="2.5" ry="1.6" fill="${C.art.fx8}"/>`,
+    tongue: `<path d="M0,0q14,10 34,6" fill="none" stroke="${C.art.pet15}" stroke-width="4" stroke-linecap="round"/>`,
+    sweat: `<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.pet12}"/>`,
+  };
+  return FXS[type] ?? '';
+}
+
+/** 靜態卡片：背景＋擺設＋寵物（今天頁、家人的寵物）；viewBox 0 0 400 300 */
+export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: PetTime, C: PetArtColors, id = 'c'): string {
+  const { bg, night } = petSceneSvg(scene, t, C);
+  const pet = petSvg(p, s, id, t === 'night' ? 'closed' : gradeOf(s) === 2 ? 'happy' : 'open', C).svg;
+  const x = t === 'night' && (scene.props as readonly string[]).includes('bed') ? 80 : 200;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * [0.62, 0.82, 1][s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${pet}</g></g></svg>`;
+}
+
+/** 只有寵物（縮圖、選項預覽）；viewBox -100 -170 200 185 */
+export function petThumbSvg(p: PetParts, s: PetLookState, C: PetArtColors, id = 't', em: PetEyeMode = 'open'): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -170 200 185"><ellipse cx="0" cy="2" rx="40" ry="6" fill="${C.art.black}" opacity=".12"/>${petSvg(p, s, id, em, C).svg}</svg>`;
+}
