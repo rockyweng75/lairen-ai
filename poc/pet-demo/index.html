@@ -68,7 +68,7 @@ button{font:inherit;color:inherit}
           <defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs>
           <g id="bg"></g><g id="props"></g><g id="night"></g><g id="amb"></g>
           <g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" fill="#000" opacity=".16"/><g id="pa"></g></g>
-          <g id="fx"></g>
+          <g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g>
         </svg>
         <div class="hud"><span>飽足</span><i><b id="hf"></b></i><span>心情</span><i><b id="hm"></b></i><span>乾淨</span><i><b id="hc"></b></i></div>
         <div class="badge" id="badge">Lv.3</div>
@@ -86,12 +86,17 @@ button{font:inherit;color:inherit}
       <h3>互動</h3>
       <div class="acts">
         <button class="btn" id="aPat">摸頭</button>
+        <button class="btn" id="aTickle">搔癢</button>
+        <button class="btn" id="aFive">擊掌</button>
         <button class="btn" id="aFeed">餵食</button>
         <button class="btn" id="aBall">玩球</button>
         <button class="btn" id="aBath">洗澡</button>
         <button class="btn pri" id="aChore">完成一件家事</button>
         <button class="btn" id="aSleep">睡覺</button>
       </div>
+      <div class="grp"><span>要餵的食物（★＝這隻寵物的最愛）</span><div class="chips" id="foods"></div></div>
+      <div class="grp"><span>手的膚色</span><div class="chips" id="skins"></div></div>
+      <p class="note">也可以直接點寵物：點頭部＝摸頭、點肚子＝搔癢。互動只是好玩，不影響狀態。</p>
       <div class="grp"><span>播放動作</span><div class="chips" id="motions"></div></div>
       <div class="row"><span class="note" style="margin:0">音效由程式即時合成</span><button class="chip" id="mute" aria-pressed="false">音效：開</button></div>
 
@@ -281,21 +286,47 @@ let AC;
 function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(AC.state==='suspended')AC.resume();return AC}
 function tone(f1,f2,d,type,v,at){const a=ac();if(!a||muted)return;const t=a.currentTime+(at||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v||.15,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
 const pitch=()=>({round:660,drop:820,square:520}[P.body])*[1.25,1.1,1][S.stage];
-const SND={chirp(){const b=pitch();tone(b,b*1.5,.12,'triangle',.18);tone(b*1.2,b*1.8,.14,'triangle',.16,.14)},pat(){tone(500,760,.18,'sine',.14);tone(620,900,.2,'sine',.12,.2)},chew(){for(let i=0;i<5;i++)tone(240,150,.07,'square',.05,.6+i*.22)},chore(){tone(880,1320,.12,'triangle',.14);tone(1320,1760,.16,'triangle',.12,.1)},level(){[523,659,784,1047].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.16,i*.11))},evolve(){tone(300,1400,1.1,'sine',.12);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.22,'triangle',.14,1+i*.12))},snore(){tone(140,95,1.2,'sine',.08)},hop(){const b=pitch();tone(b*.6,b*1.2,.15,'sine',.1)},yawn(){const b=pitch();tone(b*.9,b*.45,.6,'sine',.1)},bubble(){for(let i=0;i<8;i++){const f=900+Math.random()*700;tone(f,f*1.6,.06,'sine',.06,i*.14)}},melody(){[659,784,880,784,659,523,587,659].forEach((f,i)=>tone(f,f*1.01,.14,'triangle',.1,i*.18))},rumble(){tone(95,60,.45,'sawtooth',.05);tone(85,55,.4,'sawtooth',.04,.5)},bounce(at){tone(240,90,.12,'sine',.15,at)},shake(){for(let i=0;i<7;i++)tone(420,210,.05,'square',.03,i*.07)}};
+const SND={chirp(){const b=pitch();tone(b,b*1.5,.12,'triangle',.18);tone(b*1.2,b*1.8,.14,'triangle',.16,.14)},pat(){tone(500,760,.18,'sine',.14);tone(620,900,.2,'sine',.12,.2)},chew(){for(let i=0;i<5;i++)tone(240,150,.07,'square',.05,.6+i*.22)},chore(){tone(880,1320,.12,'triangle',.14);tone(1320,1760,.16,'triangle',.12,.1)},level(){[523,659,784,1047].forEach((f,i)=>tone(f,f*1.01,.16,'triangle',.16,i*.11))},evolve(){tone(300,1400,1.1,'sine',.12);[784,988,1175,1568].forEach((f,i)=>tone(f,f*1.01,.22,'triangle',.14,1+i*.12))},snore(){tone(140,95,1.2,'sine',.08)},hop(){const b=pitch();tone(b*.6,b*1.2,.15,'sine',.1)},yawn(){const b=pitch();tone(b*.9,b*.45,.6,'sine',.1)},bubble(){for(let i=0;i<8;i++){const f=900+Math.random()*700;tone(f,f*1.6,.06,'sine',.06,i*.14)}},melody(){[659,784,880,784,659,523,587,659].forEach((f,i)=>tone(f,f*1.01,.14,'triangle',.1,i*.18))},rumble(){tone(95,60,.45,'sawtooth',.05);tone(85,55,.4,'sawtooth',.04,.5)},bounce(at){tone(240,90,.12,'sine',.15,at)},shake(){for(let i=0;i<7;i++)tone(420,210,.05,'square',.03,i*.07)},giggle(){const b=pitch();[0,1,2,3,4].forEach(i=>tone(b*1.3+i*40,b*1.6+i*40,.07,'triangle',.1,i*.11))},chomp(at){tone(320,110,.09,'square',.07,at);tone(180,90,.06,'sine',.08,(at||0)+.05)},clap(){tone(1600,500,.06,'square',.12);tone(2200,800,.09,'triangle',.1,.02)},splash(){for(let i=0;i<10;i++){const f=1400+Math.random()*900;tone(f,f*.5,.05,'sine',.05,i*.05)}},lick(){tone(500,950,.12,'sine',.08)}};
 
 /* 動作與特效 */
 let act=null,walkX=200,idleNext=2,blinkT=1,blinkOn=0,lastZ=0,stageSwapped=false;
 const fx=[];
 const say=t=>{$('say').textContent=t};
-const FXS={heart:'<path d="M0,4C-8,-2 -8,-9 -3,-9C-1,-9 0,-7 0,-6C0,-7 1,-9 3,-9C8,-9 8,-2 0,4Z" fill="#ff6b81"/>',star:'<path d="M0,-8L2.4,-2.4L8,-2.4L3.5,1.2L5,7L0,3.6L-5,7L-3.5,1.2L-8,-2.4L-2.4,-2.4Z" fill="#ffd34d" stroke="#e8a920" stroke-width=".8"/>',sparkle:'<path d="M0,-7L1.5,-1.5L7,0L1.5,1.5L0,7L-1.5,1.5L-7,0L-1.5,-1.5Z" fill="#fff"/>',z:'<text font-size="14" font-weight="700" fill="#fff" stroke="#33427a" stroke-width="3" paint-order="stroke">Z</text>',crumb:'<circle r="2.5" fill="#b5713d"/>',glow:'<circle r="20" fill="#fff"/>',bubble:'<circle r="5" fill="#e6f6ff" fill-opacity=".5" stroke="#8fd0f5" stroke-width="1.2"/><circle cx="-1.5" cy="-1.5" r="1.2" fill="#fff"/>',note:'<text font-size="15" font-weight="700" fill="#5a4fcf" stroke="#fff" stroke-width="3" paint-order="stroke">♪</text>',dust:'<circle r="3" fill="#a08566" opacity=".7"/>',sweat:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#7cc4f2"/>'};
+const FXS={heart:'<path d="M0,4C-8,-2 -8,-9 -3,-9C-1,-9 0,-7 0,-6C0,-7 1,-9 3,-9C8,-9 8,-2 0,4Z" fill="#ff6b81"/>',star:'<path d="M0,-8L2.4,-2.4L8,-2.4L3.5,1.2L5,7L0,3.6L-5,7L-3.5,1.2L-8,-2.4L-2.4,-2.4Z" fill="#ffd34d" stroke="#e8a920" stroke-width=".8"/>',sparkle:'<path d="M0,-7L1.5,-1.5L7,0L1.5,1.5L0,7L-1.5,1.5L-7,0L-1.5,-1.5Z" fill="#fff"/>',z:'<text font-size="14" font-weight="700" fill="#fff" stroke="#33427a" stroke-width="3" paint-order="stroke">Z</text>',crumb:'<circle r="2.5" fill="#b5713d"/>',glow:'<circle r="20" fill="#fff"/>',bubble:'<circle r="5" fill="#e6f6ff" fill-opacity=".5" stroke="#8fd0f5" stroke-width="1.2"/><circle cx="-1.5" cy="-1.5" r="1.2" fill="#fff"/>',note:'<text font-size="15" font-weight="700" fill="#5a4fcf" stroke="#fff" stroke-width="3" paint-order="stroke">♪</text>',dust:'<circle r="3" fill="#a08566" opacity=".7"/>',drop:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#8fd0f5"/>',sweat:'<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="#7cc4f2"/>'};
 function spawn(type,x,y,txt){
   if(RM&&type!=='glow')return;
   const el=document.createElementNS('http://www.w3.org/2000/svg','g');
   el.innerHTML=type==='text'?`<text font-size="13" font-weight="700" fill="#5b4636" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle">${txt}</text>`:FXS[type];$('fx').appendChild(el);
   const life={glow:1.2,z:2.2,bubble:1.8,note:1.6,text:1.4,dust:.9}[type]||1.3;
-  const vx=(Math.random()-.5)*(type==='crumb'||type==='dust'?70:20),vy={crumb:-40,dust:-30,bubble:-35,note:-28,text:-18}[type]??-30;
+  const vx=(Math.random()-.5)*(type==='crumb'||type==='dust'?70:type==='drop'?160:20),vy={drop:-70,crumb:-40,dust:-30,bubble:-35,note:-28,text:-18}[type]??-30;
   fx.push({el,type,x,y,vx,vy,t0:performance.now()/1000,life,ph:Math.random()*6});
 }
+/* 手部與食物 */
+const SKIN=[['#f6d2b8','#c9937a'],['#d9a27a','#a9714c'],['#8d5a3b','#5e3a24']];let skin=0;
+const FOODS=[['onigiri','飯糰'],['fish','小魚'],['apple','蘋果'],['cookie','餅乾'],['milk','牛奶']];let food='fish';
+const favIdx=()=>(P.color+['round','drop','square'].indexOf(P.body))%FOODS.length;
+const SLV='#6fb3a2';
+function HAND(tp){const [S_,O]=SKIN[skin],f=`fill="${S_}" stroke="${O}" stroke-width="2"`;
+  if(tp==='pat')return `<rect x="-13" y="-160" width="26" height="118" rx="6" fill="${SLV}"/><rect x="-15" y="-50" width="30" height="9" rx="4" fill="#e9f3f0" stroke="${SLV}" stroke-width="1.5"/>${[-15,-5,5,15].map(x=>`<ellipse cx="${x}" cy="-7" rx="5.5" ry="10" ${f}/>`).join('')}<ellipse cx="0" cy="-26" rx="22" ry="17" ${f}/><ellipse cx="21" cy="-28" rx="6" ry="10" transform="rotate(-35 21 -28)" ${f}/>`;
+  if(tp==='poke')return `<rect x="40" y="-12" width="140" height="26" rx="6" fill="${SLV}"/><rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
+  if(tp==='open')return `<rect x="-13" y="14" width="26" height="140" rx="6" fill="${SLV}"/>${[-13,-5,3,11].map((x,i)=>`<rect x="${x}" y="${-40+Math.abs(i-1.5)*3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
+  const fingers=`<ellipse cx="22" cy="2" rx="16" ry="13" ${f}/><ellipse cx="7" cy="-6" rx="8" ry="5" ${f}/><ellipse cx="8" cy="5" rx="8" ry="5" ${f}/>`;
+  const sl=`<rect x="34" y="-12" width="140" height="26" rx="6" fill="${SLV}"/>`;
+  if(tp==='sponge')return sl+`<rect x="-16" y="-11" width="28" height="22" rx="6" fill="#ffd34d" stroke="#d9a820" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="#e8b828"/><circle cx="-2" cy="4" r="1.6" fill="#e8b828"/><circle cx="-11" cy="5" r="1.4" fill="#e8b828"/>`+fingers;
+  return sl+fingers}
+function FOOD(f,b,id){
+  const sh={onigiri:'<path d="M0,-14C6,-14 14,4 12,8C10,12 -10,12 -12,8C-14,4 -6,-14 0,-14Z" fill="#fff" stroke="#c9c9c9" stroke-width="1.2"/><rect x="-7" y="2" width="14" height="10" rx="2" fill="#24332b"/><circle cx="-3" cy="-6" r="1" fill="#e2475a"/>',
+    fish:'<path d="M10,0L19,-8L19,8Z" fill="#f29a52" stroke="#c8723a" stroke-width="1.2"/><path d="M-13,0C-6,-10 6,-10 11,0C6,10 -6,10 -13,0Z" fill="#f29a52" stroke="#c8723a" stroke-width="1.2"/><circle cx="-6" cy="-2" r="1.8" fill="#333"/><path d="M-1,-5q3,5 0,10M4,-5q3,5 0,10" fill="none" stroke="#c8723a" stroke-width="1"/>',
+    apple:'<circle r="11" fill="#e2475a" stroke="#b5303f" stroke-width="1.2"/><path d="M0,-11q1,-5 3,-7" stroke="#7a4a2a" stroke-width="2" fill="none"/><path d="M2,-13c4,-5 9,-3 9,-1c-4,2 -7,2 -9,1Z" fill="#6cc46a"/><ellipse cx="-4" cy="-4" rx="3" ry="2" fill="#fff" opacity=".5"/>',
+    cookie:'<circle r="11" fill="#d9a066" stroke="#b07a42" stroke-width="1.2"/><circle cx="-4" cy="-3" r="2" fill="#5a3a24"/><circle cx="4" cy="2" r="2" fill="#5a3a24"/><circle cx="-2" cy="5" r="1.6" fill="#5a3a24"/><circle cx="5" cy="-5" r="1.4" fill="#5a3a24"/>',
+    milk:'<rect x="-7" y="-10" width="14" height="22" rx="4" fill="#fff" stroke="#a9c3d6" stroke-width="1.2"/><rect x="-4" y="-15" width="8" height="6" rx="2" fill="#7fb6e0"/><rect x="-7" y="1" width="14" height="6" fill="#7fb6e0"/>'}[f];
+  const bites=[[11,-9],[12,2],[3,-14]].slice(0,b).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#000"/>`).join('');
+  return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="#fff"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`}
+let handOn=false,heldOn=false,handKey='',heldKey='';
+function hand(tp,x,y,rt){handOn=true;const k=tp+skin;if(k!==handKey){$('hand').innerHTML=HAND(tp);handKey=k}$('hand').setAttribute('transform',`translate(${r(x)},${r(y)}) rotate(${r(rt||0)})`)}
+function held(f,b,x,y){heldOn=true;const k=f+b;if(k!==heldKey){$('held').innerHTML=FOOD(f,b,'fm'+b);heldKey=k}$('held').setAttribute('transform',`translate(${r(x)},${r(y)}) scale(1.15)`)}
+function renderFood(){const fi=favIdx();$('foods').innerHTML=FOODS.map(([k,n],i)=>`<button class="chip" data-f="${k}" aria-pressed="${food===k}">${i===fi?'★ ':''}${n}</button>`).join('');
+  $('skins').innerHTML=SKIN.map((c,i)=>`<button class="sw" data-s="${i}" aria-label="膚色 ${i+1}" style="background:${c[0]};width:30px;height:30px" aria-pressed="${skin===i}"></button>`).join('')}
 const MOT=[['look','看看四周',1.6],['wag','搖尾巴',1.6],['walk','走動',2.4],['hop','跳一下',.7],['wave','揮手',1.6],['dance','跳舞',3],['stretch','伸懶腰',1.6],['spin','開心轉圈',1],['yawn','打哈欠',1.8],['rumble','肚子咕嚕',1.6],['shake','抖灰塵',1.2]];
 function play(n,d){const now=performance.now()/1000;act={n,t0:now,d,from:walkX};stageSwapped=false;
   if(n==='walk')act.to=Math.max(110,Math.min(270,walkX+(Math.random()<.5?-1:1)*(50+Math.random()*80)));
@@ -303,6 +334,8 @@ function play(n,d){const now=performance.now()/1000;act={n,t0:now,d,from:walkX};
   if(n==='ball'){act.bx0=ballX;act.bx1=ballX>200?120+Math.random()*60:240+Math.random()*60;act.to=ballX+(ballX>200?28:-28);for(let i=0;i<3;i++)SND.bounce(.7+i*.35)}
   ({hop:SND.hop,yawn:SND.yawn,stretch:SND.yawn,look:SND.chirp,wag:SND.chirp,wave:SND.chirp,dance:SND.melody,rumble:SND.rumble,shake:SND.shake,bath:SND.bubble}[n]||(()=>{}))();
   if(n==='rumble')spawn('text',walkX+30,195,'咕嚕～');
+  if(n==='feed'){act.food=food;act.fav=FOODS[favIdx()][0]===food;act.lastBite=0;[1.6,2.4,3.2].forEach(a=>SND.chomp(a));setTimeout(SND.lick,3700)}
+  if(n==='tickle')SND.giggle();if(n==='five')act.hit=0;if(n==='bath'){setTimeout(SND.splash,act.d*700)}
 }
 $('motions').innerHTML=MOT.map(([k,n])=>`<button class="chip" data-m="${k}">${n}</button>`).join('');
 $('motions').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;wake();const m=MOT.find(x=>x[0]===b.dataset.m);play(m[0],m[2])};
@@ -310,6 +343,7 @@ $('motions').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;wake(
 function frame(now){
   const t=now/1000,g=grade(S),night=tod()==='night';
   const sleeping=manualSleep||(night&&!act);
+  handOn=false;heldOn=false;
   let y=0,sx=1,sy=1,rot=0,em='open',wag=false,look=0,mopen=false,aL=Math.sin(t*2)*4,aR=-Math.sin(t*2)*4,flap=Math.sin(t*3)*8;
   const per=sleeping?3.6:g===0?2.8:1.8;
   if(!RM){sy*=1+.03*Math.sin(t*2*Math.PI/per);sx*=1-.012*Math.sin(t*2*Math.PI/per)}
@@ -329,21 +363,41 @@ function frame(now){
       case 'dance':walkX=act.from+Math.sin(p*Math.PI*4)*18;y=-Math.abs(Math.sin(p*Math.PI*8))*8;aL=70+Math.sin(t*10)*40;aR=-70-Math.sin(t*10)*40;em='happy';mopen=true;wag=true;rot=Math.sin(p*Math.PI*8)*6;flap=Math.sin(t*25)*20;if(Math.random()<.05)spawn('note',walkX+(Math.random()-.5)*60,195);break;
       case 'rumble':sy*=1-.05*Math.abs(Math.sin(p*Math.PI*6));em='open';rot=Math.sin(p*Math.PI*6)*2;if(Math.random()<.03)spawn('sweat',walkX+26,205);break;
       case 'shake':rot=Math.sin(t*40)*8;em='closed';if(Math.random()<.3)spawn('dust',walkX+(Math.random()-.5)*50,225);break;
-      case 'pat':em='love';wag=true;sy*=1-.07*Math.abs(Math.sin(p*Math.PI*4));rot=Math.sin(p*Math.PI*4)*4;aL=30;aR=-30;if(Math.random()<.06)spawn('heart',walkX+(Math.random()-.5)*30,195);break;
+      case 'pat':{const T=t-act.t0,d=act.d,K=META.k*1.35,hy=255+META.top*K-2;let hx=walkX,hY;
+        if(T<.45)hY=-40+(hy+40)*ease(T/.45);else if(T>d-.45)hY=hy-(hy+40)*ease((T-(d-.45))/.45);else{const u=T-.45;hY=hy+Math.abs(Math.sin(u*6))*3;hx=walkX+Math.sin(u*6)*16}
+        hand('pat',hx,hY,(hx-walkX)*.6);const pr=T>.4&&T<d-.4;em=pr?'love':T<.4?'wow':'happy';wag=pr;if(pr){sy*=.95+.02*Math.cos((T-.45)*12);rot=(hx-walkX)*.3;aL=25;aR=-25}if(pr&&Math.random()<.05)spawn('heart',walkX+(Math.random()-.5)*40,hy+10)}break;
+      case 'tickle':{const T=t-act.t0,K=META.k*1.35,by=255-26*K,bx=walkX+META.hw*K*.35,poke=Math.max(0,Math.sin(T*Math.PI*3.5)),inn=T<.3?ease(T/.3):T>act.d-.3?1-ease((T-(act.d-.3))/.3):1;
+        hand('poke',bx+70*(1-inn)+10*(1-poke),by+30*(1-inn));rot=Math.sin(T*28)*7;em='happy';mopen=true;aL=-30+Math.sin(T*20)*15;aR=55;y=-Math.abs(Math.sin(T*14))*3;if(!act.said&&T>.4){act.said=1;spawn('text',walkX-44,205,'嘻嘻')}}break;
+      case 'five':{const T=t-act.t0,K=META.k*1.35,hy=255+(META.fy-6)*K,tg=walkX+META.hw*K+16,inn=T<.5?ease(T/.5):T>1.2?1-ease(Math.min(1,(T-1.2)/.5)):1;
+        hand('open',430+(tg-430)*inn,hy);aR=T<.5?-130*ease(T/.5):T<1.2?-135:-130*(1-ease(Math.min(1,(T-1.2)/.4)));em=T>.55?'happy':'open';mopen=T>.55&&T<1.1;rot=-4;
+        if(T>.55&&!act.hit){act.hit=1;SND.clap();for(let i=0;i<6;i++)spawn('star',tg-8,hy)}}break;
+      case 'feed':{const T=t-act.t0,K=META.k*1.35,my=255+(META.fy+14)*K,fx0=walkX+META.hw*K*.55+14,fh=walkX,fy2=my+10;
+        if(T<.8){const q=ease(T/.8);hand('hold',430+(fx0-430)*q,my);held(act.food,0,430+(fx0-430)*q,my);em=T>.35?'wow':'open';aR=-70*q}
+        else if(T<1.2){const q=ease((T-.8)/.4);hand('hold',fx0,my);held(act.food,0,fx0+(fh-fx0)*q,my+(fy2-my)*q);aL=-50*q;aR=-70+120*q;em='happy'}
+        else if(T<3.4){if(T<1.9)hand('open',fx0+(430-fx0)*ease((T-1.2)/.7),my);const b=T>3.2?3:T>2.4?2:T>1.6?1:0;if(b>act.lastBite){act.lastBite=b;for(let i=0;i<4;i++)spawn('crumb',fh+8,fy2-4)}
+          const since=T-[0,1.6,2.4,3.2][b];const chomp=b>0&&since<.25;if(b<3||since<.1)held(act.food,b,fh,fy2-(chomp?4:0));aL=-50;aR=50;mopen=chomp;rot=chomp?7:0;em=chomp?'happy':'open';y=chomp?2:0}
+        else if(T<4.1){mopen=true;em='happy';aL=0;aR=0}
+        else{aR=25+Math.sin(T*12)*18;aL=-10;em=act.fav?'love':'happy';wag=true;if(act.fav&&Math.random()<.08)spawn('heart',walkX+(Math.random()-.5)*40,200)}}break;
       case 'eat':if(p<.3){walkX=act.from+(act.to-act.from)*ease(p/.3);y=-Math.abs(Math.sin(p*Math.PI*10))*3}else{y=4;rot=8;mopen=Math.floor(t*7)%2===0;aL=-25;aR=25;em=p>.85?'happy':'open';if(Math.random()<.08)spawn('crumb',walkX+22,238)}break;
       case 'ball':{if(p<.3){walkX=act.from+(act.to-act.from)*ease(p/.3);y=-Math.abs(Math.sin(p*Math.PI*8))*3}else{const q=(p-.3)/.7;ballX=act.bx0+(act.bx1-act.bx0)*ease(q);const by=-Math.abs(Math.sin(q*Math.PI*3))*40*(1-q*.7);const bg=$('ballg'),br=$('ballr');if(bg){bg.setAttribute('transform',`translate(${r(ballX)},${r(252+by)})`);br.setAttribute('transform',`rotate(${r(q*720*(act.bx1>act.bx0?1:-1))})`)}
+        if(q<.15){const dir=act.bx1>act.bx0?1:-1;hand('open',ballX-dir*18,236,dir*-60)}
         walkX+=((ballX+(act.bx1>act.bx0?-30:30))-walkX)*.06;y=-Math.abs(Math.sin(q*Math.PI*5))*14;em='happy';wag=true;aL=50;aR=-50}}break;
-      case 'bath':rot=p>.15&&p<.8?Math.sin(t*30)*6:0;em=p<.8?'closed':'happy';aL=aR=0;if(p<.8&&Math.random()<.25)spawn('bubble',walkX+(Math.random()-.5)*70,215+Math.random()*30);if(p>.8&&Math.random()<.2)spawn('sparkle',walkX+(Math.random()-.5)*60,190+Math.random()*50);break;
+      case 'bath':{const T=t-act.t0,d=act.d,K=META.k*1.35,cy=255-48*K;aL=aR=0;
+        if(p<.65){const e1=d*.65,inn=T<.4?ease(T/.4):T>e1-.4?1-ease(Math.min(1,(T-(e1-.4))/.4)):1,a=T*7;hand('sponge',walkX+Math.cos(a)*24*K+130*(1-inn),cy+Math.sin(a)*20*K-70*(1-inn),Math.sin(a)*15);em='closed';rot=Math.sin(T*10)*3;sy*=1-.03*Math.abs(Math.sin(a));if(Math.random()<.35)spawn('bubble',walkX+(Math.random()-.5)*80*K,cy+(Math.random()-.3)*60*K)}
+        else if(p<.85){rot=Math.sin(t*42)*10;em='closed';if(Math.random()<.6)spawn('drop',walkX,cy)}
+        else{em='happy';if(Math.random()<.25)spawn('sparkle',walkX+(Math.random()-.5)*70,190+Math.random()*50)}}break;
       case 'spin':sx*=Math.cos(p*Math.PI*2);y=-Math.sin(Math.PI*p)*18;em='happy';aL=90;aR=-90;break;
       case 'jump':y=-Math.abs(Math.sin(p*Math.PI*2))*38;em='star';mopen=true;aL=130;aR=-130;flap=Math.sin(t*30)*25;if(Math.random()<.12)spawn('star',walkX+(Math.random()-.5)*70,190);break;
       case 'evolve':{const q=Math.sin(p*Math.PI*8);sx*=1+.08*q;sy*=1-.08*q;em=p<.35?'wow':'happy';if(p>.5&&!stageSwapped){stageSwapped=true;drawPet();spawn('glow',walkX,215)}if(Math.random()<.15)spawn('sparkle',walkX+(Math.random()-.5)*90,170+Math.random()*60);if(Math.random()<.08)spawn('star',walkX+(Math.random()-.5)*90,180)}break;
-    }else{em={pat:'love',wag:'happy',spin:'happy',dance:'happy',jump:'star',evolve:'happy',bath:'closed'}[n]||'open';if(n==='evolve'&&p>.5&&!stageSwapped){stageSwapped=true;drawPet()}if(n==='ball'&&p>=1){ballX=act.bx1;drawProps()}}
+    }else{em={feed:'happy',tickle:'happy',five:'happy',pat:'love',wag:'happy',spin:'happy',dance:'happy',jump:'star',evolve:'happy',bath:'closed'}[n]||'open';if(n==='evolve'&&p>.5&&!stageSwapped){stageSwapped=true;drawPet()}if(n==='ball'&&p>=1){ballX=act.bx1;drawProps()}}
     if(p>=1){if(n==='evolve')say(`進化成「${STAGES[S.stage]}」了！外型變了，你選的部位都還在。`);if(n==='bath')say('洗香香了！（互動不影響狀態；乾淨度要靠待辦清空喔）');act=null;idleNext=t+3}
   }
   if(sleeping&&!act){em='closed';sy*=.88;aL=aR=0;flap=0;if(B.props.bed&&!RM)walkX+=(80-walkX)*.02;if(t-lastZ>1.6){lastZ=t;spawn('z',walkX+20,200);SND.snore()}}
   if(em==='open'&&t>blinkT){blinkOn=t+.14;blinkT=t+2+Math.random()*3}
   $('pp').setAttribute('transform',`translate(${r(walkX)},${r(255+y)})`);
   $('pa').setAttribute('transform',`rotate(${r(rot)}) scale(${r(sx*135)/100},${r(sy*135)/100})`);
+  if(RM){handOn=false;heldOn=false}
+  $('hand').style.display=handOn?'':'none';$('held').style.display=heldOn?'':'none';
   $('shadow').setAttribute('opacity',r(Math.max(.05,.16*(1+y/60))*100)/100);
   if(R.open){EMS.forEach(m=>R[m].style.display=m===em?'':'none');const fy=META.fy;
     R.open.setAttribute('transform',t<blinkOn?`translate(${r(look)},${fy}) scale(1,.1) translate(0,${-fy})`:`translate(${r(look)},0)`);
@@ -353,7 +407,7 @@ function frame(now){
     if(R.wl){R.wl.setAttribute('transform',`rotate(${r(-flap)})`);R.wr.setAttribute('transform',`rotate(${r(flap)})`)}
     for(const a of amb)a.upd(a.el,t)}
   for(let i=fx.length-1;i>=0;i--){const f=fx[i],a=(t-f.t0)/f.life;if(a>=1){f.el.remove();fx.splice(i,1);continue}
-    const dt=t-f.t0;let X=f.x+f.vx*dt,Y=f.y+f.vy*dt+(f.type==='crumb'||f.type==='dust'?120*dt*dt:0),sc=1;
+    const dt=t-f.t0;let X=f.x+f.vx*dt,Y=f.y+f.vy*dt+(f.type==='crumb'||f.type==='dust'||f.type==='drop'?140*dt*dt:0),sc=1;
     if(f.type==='z'){X+=Math.sin(dt*3)*6;sc=.7+a*.8}if(f.type==='glow')sc=1+a*5;if(f.type==='bubble'){X+=Math.sin(dt*4+f.ph)*6;sc=.6+a*.8}if(f.type==='note')X+=Math.sin(dt*5+f.ph)*8;
     f.el.setAttribute('transform',`translate(${r(X)},${r(Y)}) scale(${r(sc*100)/100})`);f.el.setAttribute('opacity',r((f.type==='glow'?.9:1)*(1-a*a)*100)/100)}
   requestAnimationFrame(frame);
@@ -372,7 +426,7 @@ function renderTabs(){
   chips(BGS,B,$('bgTab'));
   $('bgTab').insertAdjacentHTML('beforeend',`<div class="grp"><span>擺設（可複選）</span><div class="chips">${PROPS.map(([k,n])=>`<button class="chip" data-p="${k}" aria-pressed="${!!B.props[k]}">${n}</button>`).join('')}</div></div><p class="note">碗反映飽足、窩反映乾淨；夜晚回窩睡覺、路燈會亮。窗邊場景的天氣只出現在窗外。</p>`);
 }
-$('petTab').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)P.color=+b.dataset.c;else P[b.dataset.k]=b.dataset.v;renderTabs();drawPet();SND.chirp()};
+$('petTab').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)P.color=+b.dataset.c;else P[b.dataset.k]=b.dataset.v;renderTabs();renderFood();drawPet();SND.chirp()};
 $('bgTab').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)B.props[b.dataset.p]=B.props[b.dataset.p]?0:1;else B[b.dataset.k]=b.dataset.v;renderTabs();drawBg()};
 let tab='pet';
 function setTab(t){tab=t;$('tPet').setAttribute('aria-selected',t==='pet');$('tBg').setAttribute('aria-selected',t==='bg');$('petTab').hidden=t!=='pet';$('bgTab').hidden=t!=='bg'}
@@ -381,11 +435,17 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 $('rand').onclick=()=>{if(tab==='pet'){for(const [k,,o] of PARTS)P[k]=pick(o)[0];P.color=Math.floor(Math.random()*PAL.length);drawPet();SND.chirp()}else{for(const [k,,o] of BGS)B[k]=pick(o)[0];for(const [k] of PROPS)B.props[k]=Math.random()>.4?1:0;drawBg()}renderTabs()};
 $('reset').onclick=()=>{if(tab==='pet'){P={...DEF_P};drawPet()}else{B=JSON.parse(JSON.stringify(DEF_B));drawBg()}renderTabs()};
 function wake(){if(manualSleep){manualSleep=false;$('aSleep').textContent='睡覺'}}
-const pat=()=>{wake();play('pat',1.6);SND.pat();say('被摸頭了，好舒服～')};
-$('aPat').onclick=pat;$('pp').addEventListener('click',pat);
-$('aFeed').onclick=()=>{wake();play('eat',2.4);SND.chew();say(S.full<50?'好吃！不過家裡庫存有點少，記得看看快用完的東西喔。':'好吃！謝謝你～')};
-$('aBall').onclick=()=>{if(!B.props.ball){B.props.ball=1;renderTabs();drawProps()}wake();play('ball',2.8);say('接球！再一次再一次！')};
-$('aBath').onclick=()=>{wake();play('bath',2.6);say('洗澡澡～泡泡好多！')};
+const busy=()=>act&&['pat','tickle','five','feed','bath','ball'].includes(act.n);
+const pat=()=>{if(busy())return;wake();play('pat',2.4);SND.pat();say('被摸頭了，好舒服～')};
+const tickle=()=>{if(busy())return;wake();play('tickle',1.8);say('哈哈哈好癢！不要戳肚子啦～')};
+$('aPat').onclick=pat;$('aTickle').onclick=tickle;
+$('pp').addEventListener('click',e=>{const b=$('pa').getBoundingClientRect();(e.clientY<b.top+b.height*.55)?pat():tickle()});
+$('aFive').onclick=()=>{if(busy())return;wake();play('five',1.8);say('耶！擊掌！')};
+$('aFeed').onclick=()=>{if(busy())return;wake();play('feed',5);const n=FOODS.find(f=>f[0]===food)[1],fav=FOODS[favIdx()][0]===food;say(fav?`是${n}！最喜歡了！`:S.full<50?`謝謝你的${n}！不過家裡庫存有點少，記得看看快用完的東西喔。`:`${n}好好吃，謝謝你～`)};
+$('foods').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;food=b.dataset.f;renderFood()};
+$('skins').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;skin=+b.dataset.s;handKey='';renderFood()};
+$('aBall').onclick=()=>{if(busy())return;if(!B.props.ball){B.props.ball=1;renderTabs();drawProps()}wake();play('ball',2.8);say('接球！再一次再一次！')};
+$('aBath').onclick=()=>{if(busy())return;wake();play('bath',3.4);say('洗澡澡～泡泡好多！')};
 $('aSleep').onclick=()=>{manualSleep=!manualSleep;act=null;$('aSleep').textContent=manualSleep?'叫醒':'睡覺';if(manualSleep)say('Zz… 晚安');else{play('stretch',1.6);say('早安！今天也一起加油')}};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent='音效：'+(muted?'關':'開');$('mute').setAttribute('aria-pressed',muted)};
 $('aChore').onclick=()=>{wake();S.exp+=35;SND.chore();say('全家一起完成家事，參與的人寵物都得到經驗值 +35！');
@@ -395,7 +455,7 @@ $('aChore').onclick=()=>{wake();S.exp+=35;SND.chore();say('全家一起完成家
   else{play('spin',1);for(let i=0;i<5;i++)spawn('star',walkX+(Math.random()-.5)*60,200)}
   syncUI()};
 
-syncUI();renderTabs();drawBg();drawPet();status();
+syncUI();renderTabs();renderFood();drawBg();drawPet();status();
 setInterval(()=>{if(B.time==='auto')drawBg()},60000);
 requestAnimationFrame(frame);
 }
