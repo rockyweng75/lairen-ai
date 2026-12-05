@@ -68,7 +68,7 @@ button{font:inherit;color:inherit}
           <defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs>
           <g id="bg"></g><g id="props"></g><g id="night"></g><g id="amb"></g>
           <g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" fill="#000" opacity=".16"/><g id="pa"></g></g>
-          <g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g>
+          <g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" fill="#000" opacity=".15"/><g id="bfb"><circle r="12" fill="#fff"/><path d="M-12,0A12,12 0 0 1 12,0Z" fill="#e2475a"/><path d="M-12,0H12" stroke="#c23246" stroke-width="1.8"/><circle r="3.6" fill="#fff" stroke="#c23246" stroke-width="1.8"/><circle r="12" fill="none" stroke="#c23246" stroke-width="1.8"/><ellipse cx="-4" cy="-6" rx="3" ry="1.8" fill="#fff" opacity=".6"/></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g>
         </svg>
         <div class="hud"><span>飽足</span><i><b id="hf"></b></i><span>心情</span><i><b id="hm"></b></i><span>乾淨</span><i><b id="hc"></b></i></div>
         <div class="badge" id="badge">Lv.3</div>
@@ -245,7 +245,7 @@ function drawProps(){
   if(B.props.bed){h+=`<g transform="translate(78,252)"><ellipse rx="44" ry="15" fill="#c96f5a"/><ellipse cy="-3" rx="34" ry="9" fill="#f2c9a0"/><path d="M-30,-4q30,8 60,0" fill="none" stroke="#e4b386" stroke-width="2"/>`;if(S.clean<40)h+=`<path d="M-26,-6q6,-6 12,0t12,0M6,-4q5,-7 10,0" fill="none" stroke="#8a5a44" stroke-width="2"/><rect x="18" y="-12" width="12" height="7" rx="3" fill="#7da7d9" transform="rotate(-20 24 -8)"/>`;h+=`</g>`}
   if(B.props.bowl){h+=`<g transform="translate(330,254)">`;if(S.full>=50)h+=`<circle cx="-8" cy="-12" r="6" fill="#b5713d"/><circle cx="2" cy="-14" r="7" fill="#c98345"/><circle cx="10" cy="-11" r="5" fill="#b5713d"/><circle cx="-1" cy="-17" r="2" fill="#e6a76a"/>`;else if(S.full>=25)h+=`<circle cx="4" cy="-11" r="4" fill="#b5713d"/>`;h+=`<path d="M-20,-10H20L14,4H-14Z" fill="#4a90c2"/><path d="M-20,-10H20" stroke="#6fb0de" stroke-width="3"/><path d="M-6,-3h12" stroke="#fff" stroke-width="2" opacity=".6"/></g>`}
   if(B.props.plant)h+=`<g transform="translate(374,246)"><path d="M0,-18C-18,-40 -14,-56 0,-40C14,-58 20,-38 0,-18Z" fill="#4fa64c"/><path d="M0,-20C-22,-26 -24,-14 -2,-14Z" fill="#6cc46a"/><path d="M-12,-16H12L9,6H-9Z" fill="#d8784f"/><path d="M-12,-16H12" stroke="#b85f3a" stroke-width="3"/></g>`;
-  if(B.props.ball)h+=`<g id="ballg" transform="translate(${r(ballX)},252)"><g id="ballr"><circle r="10" fill="#fff"/><path d="M-10,0A10,10 0 0 1 10,0Z" fill="#e2475a"/><path d="M-10,0H10" stroke="#c23246" stroke-width="1.5"/><circle r="3" fill="#fff" stroke="#c23246" stroke-width="1.5"/><circle r="10" fill="none" stroke="#c23246" stroke-width="1.5"/></g></g>`;
+  if(B.props.ball)h+=`<g id="ballg" transform="translate(${r(ballX)},250) scale(1.2)"><g id="ballr"><circle r="10" fill="#fff"/><path d="M-10,0A10,10 0 0 1 10,0Z" fill="#e2475a"/><path d="M-10,0H10" stroke="#c23246" stroke-width="1.5"/><circle r="3" fill="#fff" stroke="#c23246" stroke-width="1.5"/><circle r="10" fill="none" stroke="#c23246" stroke-width="1.5"/></g></g>`;
   if(S.clean<30)for(const [x,y] of [[140,280],[230,290],[300,276],[180,268]])h+=`<circle cx="${x}" cy="${y}" r="3" fill="#7d5d3f" opacity=".45"/>`;
   $('props').innerHTML=h;
 }
@@ -309,7 +309,7 @@ const FOODS=[['onigiri','飯糰'],['fish','小魚'],['apple','蘋果'],['cookie'
 const favIdx=()=>(P.color+['round','drop','square'].indexOf(P.body))%FOODS.length;
 const SLV='#6fb3a2';
 function HAND(tp){const [S_,O]=SKIN[skin],f=`fill="${S_}" stroke="${O}" stroke-width="2"`;
-  if(tp==='pat')return `<rect x="-13" y="-160" width="26" height="118" rx="6" fill="${SLV}"/><rect x="-15" y="-50" width="30" height="9" rx="4" fill="#e9f3f0" stroke="${SLV}" stroke-width="1.5"/>${[-15,-5,5,15].map(x=>`<ellipse cx="${x}" cy="-7" rx="5.5" ry="10" ${f}/>`).join('')}<ellipse cx="0" cy="-26" rx="22" ry="17" ${f}/><ellipse cx="21" cy="-28" rx="6" ry="10" transform="rotate(-35 21 -28)" ${f}/>`;
+  if(tp==='pat')return `<path d="M18,-14L150,-170L190,-140L40,6Z" ${f}/><path d="M95,-100L170,-190L235,-140L140,-50Z" fill="${SLV}"/><path d="M95,-100L140,-50" stroke="#e9f3f0" stroke-width="7" stroke-linecap="round"/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="22" cy="-14" rx="8" ry="3" fill="#fff" opacity=".35" transform="rotate(-18 22 -14)"/>`;
   if(tp==='poke')return `<rect x="40" y="-12" width="140" height="26" rx="6" fill="${SLV}"/><rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
   if(tp==='open')return `<rect x="-13" y="14" width="26" height="140" rx="6" fill="${SLV}"/>${[-13,-5,3,11].map((x,i)=>`<rect x="${x}" y="${-40+Math.abs(i-1.5)*3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
   const fingers=`<ellipse cx="22" cy="2" rx="16" ry="13" ${f}/><ellipse cx="7" cy="-6" rx="8" ry="5" ${f}/><ellipse cx="8" cy="5" rx="8" ry="5" ${f}/>`;
@@ -325,7 +325,7 @@ function FOOD(f,b,id){
   const bites=[[11,-9],[12,2],[3,-14]].slice(0,b).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#000"/>`).join('');
   return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="#fff"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`}
 let handOn=false,heldOn=false,handKey='',heldKey='';
-function hand(tp,x,y,rt){handOn=true;const k=tp+skin;if(k!==handKey){$('hand').innerHTML=HAND(tp);handKey=k}$('hand').setAttribute('transform',`translate(${r(x)},${r(y)}) rotate(${r(rt||0)})`)}
+function hand(tp,x,y,rt,fl){handOn=true;const k=tp+skin;if(k!==handKey){$('hand').innerHTML=HAND(tp);handKey=k}$('hand').setAttribute('transform',`translate(${r(x)},${r(y)}) rotate(${r(rt||0)}) scale(${fl||1},1)`)}
 function held(f,b,x,y){heldOn=true;const k=f+b;if(k!==heldKey){$('held').innerHTML=FOOD(f,b,'fm'+b);heldKey=k}$('held').setAttribute('transform',`translate(${r(x)},${r(y)}) scale(1.15)`)}
 function renderFood(){const fi=favIdx();$('foods').innerHTML=FOODS.map(([k,n],i)=>`<button class="chip" data-f="${k}" aria-pressed="${food===k}">${i===fi?'★ ':''}${n}</button>`).join('');
   $('skins').innerHTML=SKIN.map((c,i)=>`<button class="sw" data-s="${i}" aria-label="膚色 ${i+1}" style="background:${c[0]};width:30px;height:30px" aria-pressed="${skin===i}"></button>`).join('')}
@@ -342,7 +342,7 @@ const MOT=[['look','看看四周',1.6],['wag','搖尾巴',1.6],['walk','走動',
 function play(n,d){const now=performance.now()/1000;act={n,t0:now,d,from:walkX};stageSwapped=false;
   if(n==='walk')act.to=Math.max(110,Math.min(270,walkX+(Math.random()<.5?-1:1)*(50+Math.random()*80)));
   if(n==='eat')act.to=B.props.bowl?296:walkX;
-  if(n==='ball'){act.bx0=ballX;act.bx1=ballX>200?120+Math.random()*60:240+Math.random()*60;act.to=ballX+(ballX>200?28:-28);for(let i=0;i<3;i++)SND.bounce(.7+i*.35)}
+  if(n==='ball'){act.cx=Math.max(150,Math.min(250,walkX));act.dir=act.cx>200?-1:1;act.land=act.cx+act.dir*(70+Math.random()*25);act.br=0;act.px=null;act.fin=null;setTimeout(SND.chirp,300)}
   ({hop:SND.hop,yawn:SND.yawn,stretch:SND.yawn,look:SND.chirp,wag:SND.chirp,wave:SND.chirp,dance:SND.melody,rumble:SND.rumble,shake:SND.shake,bath:SND.bubble}[n]||(()=>{}))();
   if(n==='rumble')spawn('text',walkX+30,195,'咕嚕～');
   if(n==='feed'){act.food=food;act.fav=FOODS[favIdx()][0]===food;act.lastBite=0;[1.6,2.4,3.2].forEach(a=>SND.chomp(a));setTimeout(SND.lick,3700)}
@@ -363,7 +363,7 @@ function frame(now){
   if(!RM){sy*=1+.03*Math.sin(t*2*Math.PI/per);sx*=1-.012*Math.sin(t*2*Math.PI/per)}
   if(!act&&!sleeping&&t>idleNext){
     let pool=g===0?['yawn','look','walk','stretch','yawn']:g===1?['look','wag','walk','hop','stretch','wave']:['look','wag','walk','hop','wave','dance','walk'];
-    if(S.full<35)pool.push('rumble','rumble');if(S.clean<35)pool.push('shake','shake');if(B.props.ball&&g>0)pool.push('ball');for(const h of HAB[P.habit])if(h[0]!=='rollover'||g===2)pool.push(h[0],h[0]);
+    if(S.full<35)pool.push('rumble','rumble');if(S.clean<35)pool.push('shake','shake');for(const h of HAB[P.habit])if(h[0]!=='rollover'||g===2)pool.push(h[0],h[0]);
     const n=pool[Math.floor(Math.random()*pool.length)],m=motOf(n);if(m&&m[3])say(m[3]);play(n,(m?m[2]:2.6)*(g===0?1.4:1));idleNext=t+(g===0?6:3.5)+Math.random()*3}
   if(act){const p=Math.min(1,(t-act.t0)/act.d),e=ease(p),n=act.n;
     if(!RM)switch(n){
@@ -396,9 +396,12 @@ function frame(now){
       case 'dance':walkX=act.from+Math.sin(p*Math.PI*4)*18;y=-Math.abs(Math.sin(p*Math.PI*8))*8;aL=70+Math.sin(t*10)*40;aR=-70-Math.sin(t*10)*40;em='happy';mopen=true;wag=true;rot=Math.sin(p*Math.PI*8)*6;flap=Math.sin(t*25)*20;if(Math.random()<.05)spawn('note',walkX+(Math.random()-.5)*60,195);break;
       case 'rumble':sy*=1-.05*Math.abs(Math.sin(p*Math.PI*6));em='open';rot=Math.sin(p*Math.PI*6)*2;if(Math.random()<.03)spawn('sweat',walkX+26,205);break;
       case 'shake':rot=Math.sin(t*40)*8;em='closed';if(Math.random()<.3)spawn('dust',walkX+(Math.random()-.5)*50,225);break;
-      case 'pat':{const T=t-act.t0,d=act.d,K=META.k*1.35,hy=255+META.top*K-2;let hx=walkX,hY;
-        if(T<.45)hY=-40+(hy+40)*ease(T/.45);else if(T>d-.45)hY=hy-(hy+40)*ease((T-(d-.45))/.45);else{const u=T-.45;hY=hy+Math.abs(Math.sin(u*6))*3;hx=walkX+Math.sin(u*6)*16}
-        hand('pat',hx,hY,(hx-walkX)*.6);const pr=T>.4&&T<d-.4;em=pr?'love':T<.4?'wow':'happy';wag=pr;if(pr){sy*=.95+.02*Math.cos((T-.45)*12);rot=(hx-walkX)*.3;aL=25;aR=-25}if(pr&&Math.random()<.05)spawn('heart',walkX+(Math.random()-.5)*40,hy+10)}break;
+      case 'pat':{const T=t-act.t0,d=act.d,K=META.k*1.35,top=255+META.top*K-4;let hx,hy,hr=0,curl=1;
+        if(T<.5){const q=ease(T/.5);hx=walkX+150+(12-150)*q;hy=-30+(top+30)*q;hr=-25*(1-q);em=T<.3?'open':'happy';look=4*(1-q);y=-3*Math.sin(Math.PI*T/.5)}
+        else if(T<d-.6){const s=(T-.5)/(d-1.1)*3,ph=s%1,fw=ph<.7?ease(ph/.7):1-ease((ph-.7)/.3);hx=walkX+14-34*fw;hy=top+(ph<.7?Math.sin(ph/.7*Math.PI)*3:-7*Math.sin((ph-.7)/.3*Math.PI));hr=-(hx-walkX)*.5;curl=ph<.7?.88:1;
+          em='happy';sy*=ph<.7?1-.07*Math.sin(ph/.7*Math.PI):1;rot=(hx-walkX)*.28;wag=true;aL=18;aR=-18;if(ph>.68&&ph<.72&&!act['h'+Math.floor(s)]){act['h'+Math.floor(s)]=1;spawn('heart',walkX+(Math.random()-.5)*30,top-10)}}
+        else{const q=ease((T-(d-.6))/.6);hx=walkX+12+150*q;hy=top-(top+40)*q;hr=-25*q;y=-8*Math.sin(Math.PI*Math.min(1,q*1.6));sy*=1+.06*Math.sin(Math.PI*q);em='love';wag=true;aL=50*Math.sin(Math.PI*q);aR=-aL;if(!act.burst){act.burst=1;for(let i=0;i<3;i++)spawn('heart',walkX+(i-1)*18,top)}}
+        hand('pat',hx,hy,hr);const hf=$('hf');if(hf)hf.setAttribute('transform',`scale(1,${curl})`)}break;
       case 'tickle':{const T=t-act.t0,K=META.k*1.35,by=255-26*K,bx=walkX+META.hw*K*.35,poke=Math.max(0,Math.sin(T*Math.PI*3.5)),inn=T<.3?ease(T/.3):T>act.d-.3?1-ease((T-(act.d-.3))/.3):1;
         hand('poke',bx+70*(1-inn)+10*(1-poke),by+30*(1-inn));rot=Math.sin(T*28)*7;em='happy';mopen=true;aL=-30+Math.sin(T*20)*15;aR=55;y=-Math.abs(Math.sin(T*14))*3;if(!act.said&&T>.4){act.said=1;spawn('text',walkX-44,205,'嘻嘻')}}break;
       case 'five':{const T=t-act.t0,K=META.k*1.35,hy=255+(META.fy-6)*K,tg=walkX+META.hw*K+16,inn=T<.5?ease(T/.5):T>1.2?1-ease(Math.min(1,(T-1.2)/.5)):1;
@@ -412,9 +415,22 @@ function frame(now){
         else if(T<4.1){mopen=true;em='happy';aL=0;aR=0}
         else{aR=25+Math.sin(T*12)*18;aL=-10;em=act.fav?'love':'happy';wag=true;if(act.fav&&Math.random()<.08)spawn('heart',walkX+(Math.random()-.5)*40,200)}}break;
       case 'eat':if(p<.3){walkX=act.from+(act.to-act.from)*ease(p/.3);y=-Math.abs(Math.sin(p*Math.PI*10))*3}else{y=4;rot=8;mopen=Math.floor(t*7)%2===0;aL=-25;aR=25;em=p>.85?'happy':'open';if(Math.random()<.08)spawn('crumb',walkX+22,238)}break;
-      case 'ball':{if(p<.3){walkX=act.from+(act.to-act.from)*ease(p/.3);y=-Math.abs(Math.sin(p*Math.PI*8))*3}else{const q=(p-.3)/.7;ballX=act.bx0+(act.bx1-act.bx0)*ease(q);const by=-Math.abs(Math.sin(q*Math.PI*3))*40*(1-q*.7);const bg=$('ballg'),br=$('ballr');if(bg){bg.setAttribute('transform',`translate(${r(ballX)},${r(252+by)})`);br.setAttribute('transform',`rotate(${r(q*720*(act.bx1>act.bx0?1:-1))})`)}
-        if(q<.15){const dir=act.bx1>act.bx0?1:-1;hand('open',ballX-dir*18,236,dir*-60)}
-        walkX+=((ballX+(act.bx1>act.bx0?-30:30))-walkX)*.06;y=-Math.abs(Math.sin(q*Math.PI*5))*14;em='happy';wag=true;aL=50;aR=-50}}break;
+      case 'ball':{const T=t-act.t0,d=act.d,K=META.k*1.35,dir=act.dir,cx=act.cx,G=250;let bx,by,show=true;
+        const hx=cx-dir*95,hyy=150;
+        if(T<1){const q=ease(Math.min(1,T/.45));const hX=hx-dir*(1-q)*160,hY=hyy+Math.sin(T*10)*7*(T>.45?1:0);hand('hold',hX,hY,0,dir>0?-1:1);bx=hX;by=hY;
+          em=T<.35?'wow':'happy';wag=true;y=-Math.abs(Math.sin(T*12))*5;look=-dir*5;aL=40;aR=-40}
+        else if(T<1.5){const u=(T-1)/.5;if(T<1.4){const v=Math.min(1,u*1.3);hand('hold',hx+dir*(28*Math.sin(Math.PI*Math.min(1,u*2))-150*Math.max(0,u-.4)),hyy-14*Math.sin(Math.PI*v),dir*(-25*Math.sin(Math.PI*v)),dir>0?-1:1)}bx=hx+(act.land-hx)*u;by=hyy+(G-hyy)*u-Math.sin(Math.PI*u)*80;em='wow';look=Math.max(-5,Math.min(5,(bx-walkX)/12));act.br=(act.br||0)+dir*12}
+        else if(T<2.8){const u=(T-1.5)/1.3;bx=act.land+dir*55*ease(u);by=G-Math.abs(Math.sin(u*Math.PI*2.5))*30*(1-u);act.br+=dir*14*(1-u);
+          if(Math.abs(Math.sin(u*Math.PI*2.5))<.06&&u<.8&&!act['b'+Math.round(u*5)]){act['b'+Math.round(u*5)]=1;SND.bounce()}
+          walkX+=((bx-dir*36)-walkX)*.07;y=-Math.abs(Math.sin(T*16))*7;rot=dir*8;em='happy';wag=true;look=dir*5;aL=Math.sin(T*16)*30;aR=aL}
+        else if(T<3.3){const u=(T-2.8)/.5;if(act.px==null){act.px=walkX;act.bxr=act.land+dir*55}bx=act.bxr;by=G;walkX=act.px+(bx-dir*16-act.px)*ease(u);y=-Math.sin(Math.PI*u)*30;aL=-60;aR=60;em=u<.5?'wow':'happy';rot=dir*12*Math.sin(Math.PI*u)}
+        else{const u=(T-3.3)/(d-3.3),h=P.habit,my=255+(META.fy+16)*K;
+          if(h==='dog'){walkX+=(cx-walkX)*.05;y=-Math.abs(Math.sin(T*14))*4;wag=true;em='happy';rot=-dir*4;aL=aR=0;
+            if(u<.85){bx=walkX;by=my}else{const v=(u-.85)/.15;bx=walkX+10*v;by=my+(G-my)*v*v}act.fin=walkX+10}
+          else if(h==='cat'){const sw=Math.sin(u*Math.PI*4);aR=dir>0?-40-40*Math.max(0,sw):aR;aL=dir<0?40+40*Math.max(0,sw):aL;bx=act.bxr+dir*(6+Math.max(0,sw)*10)+dir*u*14;by=G-Math.max(0,sw)*6;act.br+=dir*Math.max(0,sw)*6;em=sw>0?'happy':'open';look=dir*4;act.fin=bx}
+          else{bx=walkX;by=255-26*K;rot=Math.sin(T*6)*8;aL=-65;aR=65;em='love';if(Math.random()<.05)spawn('heart',walkX+(Math.random()-.5)*40,200);if(u>.85){const v=(u-.85)/.15;bx=walkX+dir*18*v;by=by+(G-by)*v*v}act.fin=walkX+dir*18}}
+        $('ballfx').style.display='';$('bfb').setAttribute('transform',`translate(${r(bx)},${r(by)}) rotate(${r(act.br||0)})`);
+        $('bfs').setAttribute('transform',`translate(${r(bx)},${G+12})`);$('bfs').setAttribute('rx',r(12*Math.max(.4,1-(G-by)/160)));const bg=$('ballg');if(bg)bg.style.display='none'}break;
       case 'bath':{const T=t-act.t0,d=act.d,K=META.k*1.35,cy=255-48*K;aL=aR=0;
         if(p<.65){const e1=d*.65,inn=T<.4?ease(T/.4):T>e1-.4?1-ease(Math.min(1,(T-(e1-.4))/.4)):1,a=T*7;hand('sponge',walkX+Math.cos(a)*24*K+130*(1-inn),cy+Math.sin(a)*20*K-70*(1-inn),Math.sin(a)*15);em='closed';rot=Math.sin(T*10)*3;sy*=1-.03*Math.abs(Math.sin(a));if(Math.random()<.35)spawn('bubble',walkX+(Math.random()-.5)*80*K,cy+(Math.random()-.3)*60*K)}
         else if(p<.85){rot=Math.sin(t*42)*10;em='closed';if(Math.random()<.6)spawn('drop',walkX,cy)}
@@ -422,7 +438,8 @@ function frame(now){
       case 'spin':sx*=Math.cos(p*Math.PI*2);y=-Math.sin(Math.PI*p)*18;em='happy';aL=90;aR=-90;break;
       case 'jump':y=-Math.abs(Math.sin(p*Math.PI*2))*38;em='star';mopen=true;aL=130;aR=-130;flap=Math.sin(t*30)*25;if(Math.random()<.12)spawn('star',walkX+(Math.random()-.5)*70,190);break;
       case 'evolve':{const q=Math.sin(p*Math.PI*8);sx*=1+.08*q;sy*=1-.08*q;em=p<.35?'wow':'happy';if(p>.5&&!stageSwapped){stageSwapped=true;drawPet();spawn('glow',walkX,215)}if(Math.random()<.15)spawn('sparkle',walkX+(Math.random()-.5)*90,170+Math.random()*60);if(Math.random()<.08)spawn('star',walkX+(Math.random()-.5)*90,180)}break;
-    }else{em={knead:'closed',groom:'closed',slowblink:'closed',flop:'closed',wash:'closed',preen:'closed',freeze:'wow',headtilt:'wow',feed:'happy',tickle:'happy',five:'happy',pat:'love',wag:'happy',spin:'happy',dance:'happy',jump:'star',evolve:'happy',bath:'closed'}[n]||'open';if(n==='evolve'&&p>.5&&!stageSwapped){stageSwapped=true;drawPet()}if(n==='ball'&&p>=1){ballX=act.bx1;drawProps()}}
+    }else{em={knead:'closed',groom:'closed',slowblink:'closed',flop:'closed',wash:'closed',preen:'closed',freeze:'wow',headtilt:'wow',feed:'happy',tickle:'happy',five:'happy',pat:'love',wag:'happy',spin:'happy',dance:'happy',jump:'star',evolve:'happy',bath:'closed'}[n]||'open';if(n==='evolve'&&p>.5&&!stageSwapped){stageSwapped=true;drawPet()}}
+    if(p>=1&&n==='ball'){ballX=Math.max(30,Math.min(370,act.fin??walkX+20));$('ballfx').style.display='none';drawProps()}
     if(p>=1){if(n==='evolve')say(`進化成「${STAGES[S.stage]}」了！外型變了，你選的部位都還在。`);if(n==='bath')say('洗香香了！（互動不影響狀態；乾淨度要靠待辦清空喔）');act=null;idleNext=t+3}
   }
   if(sleeping&&!act){em='closed';sy*=.88;aL=aR=0;flap=0;if(B.props.bed&&!RM)walkX+=(80-walkX)*.02;if(t-lastZ>1.6){lastZ=t;spawn('z',walkX+20,200);SND.snore()}}
@@ -469,7 +486,7 @@ $('rand').onclick=()=>{if(tab==='pet'){for(const [k,,o] of PARTS)P[k]=pick(o)[0]
 $('reset').onclick=()=>{if(tab==='pet'){P={...DEF_P};renderHab();renderFood();drawPet()}else{B=JSON.parse(JSON.stringify(DEF_B));drawBg()}renderTabs()};
 function wake(){if(manualSleep){manualSleep=false;$('aSleep').textContent='睡覺'}}
 const busy=()=>act&&['pat','tickle','five','feed','bath','ball'].includes(act.n);
-const pat=()=>{if(busy())return;wake();play('pat',2.4);SND.pat();say('被摸頭了，好舒服～')};
+const pat=()=>{if(busy())return;wake();play('pat',3.2);SND.pat();say('被摸頭了，好舒服～')};
 const tickle=()=>{if(busy())return;wake();play('tickle',1.8);say('哈哈哈好癢！不要戳肚子啦～')};
 $('aPat').onclick=pat;$('aTickle').onclick=tickle;
 $('pp').addEventListener('click',e=>{const b=$('pa').getBoundingClientRect();(e.clientY<b.top+b.height*.55)?pat():tickle()});
@@ -477,7 +494,7 @@ $('aFive').onclick=()=>{if(busy())return;wake();play('five',1.8);say('耶！擊�
 $('aFeed').onclick=()=>{if(busy())return;wake();play('feed',5);const n=FOODS.find(f=>f[0]===food)[1],fav=FOODS[favIdx()][0]===food;say(fav?`是${n}！最喜歡了！`:S.full<50?`謝謝你的${n}！不過家裡庫存有點少，記得看看快用完的東西喔。`:`${n}好好吃，謝謝你～`)};
 $('foods').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;food=b.dataset.f;renderFood()};
 $('skins').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;skin=+b.dataset.s;handKey='';renderFood()};
-$('aBall').onclick=()=>{if(busy())return;if(!B.props.ball){B.props.ball=1;renderTabs();drawProps()}wake();play('ball',2.8);say('接球！再一次再一次！')};
+$('aBall').onclick=()=>{if(busy())return;if(!B.props.ball){B.props.ball=1;renderTabs();drawProps()}wake();play('ball',5);say('接球！再一次再一次！')};
 $('aBath').onclick=()=>{if(busy())return;wake();play('bath',3.4);say('洗澡澡～泡泡好多！')};
 $('aSleep').onclick=()=>{manualSleep=!manualSleep;act=null;$('aSleep').textContent=manualSleep?'叫醒':'睡覺';if(manualSleep)say('Zz… 晚安');else{play('stretch',1.6);say('早安！今天也一起加油')}};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent='音效：'+(muted?'關':'開');$('mute').setAttribute('aria-pressed',muted)};
