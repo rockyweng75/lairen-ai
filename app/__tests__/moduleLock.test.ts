@@ -13,7 +13,7 @@ const ledgerOnly = { modules: ['ledger'], timeoutMin: 5 as const };
 describe('模組上鎖（#94）：每個模組各自的鎖狀態', () => {
   it('可上鎖的模組：已開放的模組＋通訊錄（issue 106）＋助手（不含尚未開放）', () => {
     const keys = lockableModules().map((m) => m.key);
-    expect(keys).toEqual(['inventory', 'ledger', 'plans', 'vehicle', 'life', 'contacts', 'assistant']);
+    expect(keys).toEqual(['inventory', 'ledger', 'plans', 'vehicle', 'life', 'pet', 'contacts', 'assistant']);
     expect(areaLockKey('ledger')).toBe('ledger');
     expect(areaLockKey('items')).toBe('inventory');
     expect(areaLockKey('home')).toBeNull();

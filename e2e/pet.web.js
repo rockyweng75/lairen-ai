@@ -1,0 +1,76 @@
+// 電子寵物（issue 147）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 舞台互動、自訂背景、復原
+// 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
+const { chromium } = require('playwright');
+const { acceptConsent } = require('./lib/consent');
+const APP = process.env.APP ?? 'http://localhost:8081';
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  for (const host of ['https://api.open-meteo.com/**', 'https://air-quality-api.open-meteo.com/**', 'https://vipmbr.cpc.com.tw/**', 'https://data.gov.tw/**', 'https://www.dgpa.gov.tw/**']) {
+    await ctx.route(host, (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '' }));
+  }
+  const p = await ctx.newPage();
+  const errs = [];
+  const fails = [];
+  p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
+  const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(ok ? '  ✓' : '  ✗', msg); };
+  try {
+    await p.goto(`${APP}/`);
+    await acceptConsent(p);
+    await p.getByTestId('go-create').click();
+    await p.getByTestId('household-name').fill('甜蜜的家');
+    await p.getByTestId('display-name').fill('媽媽');
+    await p.getByTestId('name-next').click();
+    await p.getByTestId('module-pet').click();
+    await p.getByTestId('create-submit').click();
+    await p.getByTestId('access-next').click();
+    await p.getByTestId('spaces-next').click();
+    await p.getByTestId('items-skip').click();
+    await p.getByTestId('home-scan').waitFor();
+    check(await p.getByTestId('today-pet').isVisible(), '今天頁有寵物卡');
+    await p.getByTestId('today-pet').click();
+    await p.getByTestId('pet-adopt-open').click();
+    await p.getByTestId('pet-name').fill('小藍');
+    await p.getByTestId('pet-habit-magpie').click();
+    await p.getByTestId('pet-preset').click();
+    await p.getByTestId('pet-extra-wings').click();
+    check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('Lv.3')), '未解鎖的選項提示等級');
+    await p.getByTestId('pet-save').click();
+    await p.getByText('已領養「小藍」').waitFor();
+    await p.getByTestId('pet-stage').waitFor();
+    await p.waitForTimeout(1500);
+    const frame = p.frameLocator('[data-testid="pet-stage"] iframe');
+    check(await frame.locator('#pa g').count() > 5, '舞台畫出寵物');
+    await p.getByTestId('pet-pat').click();
+    check((await p.getByTestId('pet-say').textContent()).includes('摸頭'), '摸頭有台詞');
+    await p.waitForTimeout(1200);
+    await p.screenshot({ path: 'e2e/pet-stage.png' });
+    await p.waitForTimeout(2500);
+    await p.getByTestId('pet-food-milk').click();
+    await p.getByTestId('pet-feed').click();
+    await p.waitForTimeout(1500);
+    check(await p.getByTestId('pet-bar-full').isVisible(), '顯示全家狀態');
+    // 自訂背景（可復原）
+    await p.getByLabel('自訂寵物').click();
+    await p.getByTestId('pet-tab').getByText('背景').click();
+    await p.getByTestId('pet-weather-snow').click();
+    await p.getByTestId('pet-save').click();
+    await p.getByText('已更換背景').waitFor();
+    await p.waitForTimeout(800);
+    await p.screenshot({ path: 'e2e/pet-snow.png' });
+    await p.getByText('復原').click();
+    await p.waitForTimeout(500);
+    await p.goto(`${APP}/home`);
+    await p.getByTestId('today-pet').waitFor();
+    check((await p.getByTestId('today-pet').textContent()).includes('小藍'), '今天頁卡片顯示自己的寵物');
+    await p.getByTestId('today-pet').screenshot({ path: 'e2e/pet-today.png' });
+  } catch (e) {
+    fails.push(String(e).slice(0, 300));
+    await p.screenshot({ path: 'e2e/pet-fail.png' }).catch(() => {});
+  }
+  if (errs.length) fails.push(...errs);
+  console.log(fails.length ? `失敗 ${fails.length}：\n${fails.join('\n')}` : '全部通過');
+  await browser.close();
+  process.exit(fails.length ? 1 : 0);
+})();

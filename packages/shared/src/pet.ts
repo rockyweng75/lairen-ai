@@ -284,3 +284,39 @@ export function petLine(s: PetStatus): string {
   if (s.mood != null && l.mood < 20) return '這週的計劃還沒完成幾件，一起加油好嗎？';
   return ['有點沒精神…家裡有幾件逾期的待辦，一起處理就會好起來。', '還不錯！有幾件待辦可以順手做。', '今天家裡很整齊，心情超好！'][s.grade];
 }
+
+// ── 動作（舞台用；按鈕與台詞也從這裡來） ──────────────────
+
+/** [動作, 名稱, 秒數, 台詞] */
+export type PetMotion = readonly [string, string, number, string?];
+
+export const PET_MOTIONS: readonly PetMotion[] = [
+  ['look', '看看四周', 1.6], ['wag', '搖尾巴', 1.6], ['walk', '走動', 2.4], ['hop', '跳一下', 0.7], ['wave', '揮手', 1.6], ['dance', '跳舞', 3],
+  ['stretch', '伸懶腰', 1.6], ['spin', '開心轉圈', 1], ['yawn', '打哈欠', 1.8], ['rumble', '肚子咕嚕', 1.6], ['shake', '抖灰塵', 1.2],
+];
+
+/** 參考真實動物的習性動作（含台灣原生動物） */
+export const PET_HABIT_MOTIONS: Record<PetHabit, readonly PetMotion[]> = {
+  cat: [['knead', '踩踩', 2.2, '踩踩～（貓咪放鬆時會踩奶）'], ['groom', '舔毛洗臉', 2.2, '舔舔手、洗洗臉，保持乾淨'], ['slowblink', '慢眨眼', 1.8, '慢慢眨眼＝貓咪說「我信任你」'], ['loaf', '母雞蹲', 2.4, '把手收起來蹲成一顆吐司']],
+  dog: [['playbow', '邀玩伸展', 1.6, '前低後高，是狗狗邀你一起玩'], ['rollover', '翻肚', 1.4, '翻肚肚！只對信任的人這樣'], ['pant', '吐舌喘氣', 2, '哈哈哈～開心到吐舌頭'], ['headtilt', '歪頭', 1.6, '嗯？你剛剛說什麼？']],
+  rabbit: [['binky', '空中扭身跳', 1, '開心到在空中扭身（兔子的 binky）'], ['nose', '動鼻子', 1.8, '鼻子動個不停，正在聞味道'], ['thump', '跺腳', 1.4, '跺腳提醒大家注意'], ['flop', '側躺放鬆', 2.6, '突然倒下＝非常放鬆']],
+  hamster: [['stuff', '塞頰囊', 2, '把食物塞進臉頰，存起來慢慢吃'], ['wash', '洗臉', 2, '用小手搓搓臉'], ['freeze', '定格', 1.4, '！（聽到聲音先定住）']],
+  bird: [['preen', '理羽毛', 2.2, '整理羽毛中'], ['bob', '點頭', 1.6, '點點頭，心情不錯'], ['sing', '唱歌', 2.2, '啾啾～唱首歌給你聽'], ['flutter', '拍翅膀', 1.4, '拍拍翅膀伸展一下']],
+  twbear: [['standup', '站起來張望', 2, '台灣黑熊會站起來，看得更遠'], ['backscratch', '磨背抓癢', 2.2, '在樹幹上磨背抓癢，好舒服'], ['sniff', '聞聞味道', 1.8, '黑熊嗅覺很好；胸前的白色 V 字叫「月牙」']],
+  leopardcat: [['stalk', '伏低潛行', 2.4, '石虎是台灣僅存的原生貓科動物，耳後有白斑'], ['pounce', '撲擊', 1.2, '看準了…撲！'], ['groom', '舔毛洗臉', 2.2, '石虎也很愛乾淨']],
+  pangolin: [['curl', '捲成球', 2.4, '穿山甲遇到危險會捲成一顆球'], ['dig', '挖土', 2, '用前腳挖土找螞蟻'], ['tongue', '伸舌頭吃螞蟻', 1.6, '舌頭比身體還長，專吃螞蟻和白蟻']],
+  magpie: [['tailflick', '甩長尾巴', 1.6, '台灣藍鵲是台灣特有種，尾巴又長又漂亮'], ['callout', '嘎嘎叫', 1.4, '藍鵲會全家一起照顧幼鳥，跟你們家一樣'], ['hopping', '跳跳走', 2, '在地上跳著走']],
+  macaque: [['scratchhead', '抓頭', 1.8, '嗯…想一想'], ['swing', '盪來盪去', 2.2, '台灣獼猴是台灣唯一的原生猴子'], ['pick', '幫忙理毛', 2.2, '互相理毛是獼猴表達感情的方式']],
+  deer: [['graze', '低頭吃草', 2.4, '梅花鹿夏天身上的白點像梅花'], ['prance', '彈跳', 1.4, '四隻腳一起彈起來'], ['earflick', '動耳朵', 1.4, '耳朵轉來轉去聽聲音']],
+};
+
+/** 互動台詞（互動不影響狀態、不同步） */
+export function petInteractLine(kind: 'pat' | 'tickle' | 'five' | 'bath' | 'ball' | 'feed', opt: { food?: PetFood; favorite?: boolean; full?: number | null } = {}): string {
+  if (kind === 'feed') {
+    const n = PET_FOODS.find((f) => f[0] === opt.food)?.[1] ?? '點心';
+    if (opt.favorite) return `是${n}！最喜歡了！`;
+    if (opt.full != null && opt.full < 50) return `謝謝你的${n}！不過家裡庫存有點少，記得看看快用完的東西喔。`;
+    return `${n}好好吃，謝謝你～`;
+  }
+  return { pat: '被摸頭了，好舒服～', tickle: '哈哈哈好癢！不要戳肚子啦～', five: '耶！擊掌！', bath: '洗澡澡～泡泡好多！', ball: '接球！再一次再一次！' }[kind];
+}

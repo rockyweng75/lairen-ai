@@ -17,7 +17,8 @@
 - 待審 PR：無
 - 待確認：#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
-- #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity：需 `npx expo prebuild --clean` 重建 APK
+- #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview：需 `npx expo prebuild --clean` 重建 APK
+- #147 電子寵物：已實作（分支 `claude/brave-feynman-9z57pn`），改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
 - #144 使用教學：官網步驟與費用待擁有者實機對照修正（`packages/shared/src/guides.ts`，改完更新 `verifiedAt`）
 - #59 硬體證明：部分手機的葉憑證有效期間異常，實機若驗證失敗先看「憑證已過期或尚未生效」
 - Dependabot：#66～#76、#119；@noble 1→2 為大版本，需驗證加密相容（舊資料可解密）後才合併

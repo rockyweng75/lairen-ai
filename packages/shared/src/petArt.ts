@@ -238,7 +238,7 @@ export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
     crumb: `<circle r="2.5" fill="${C.art.props11}"/>`,
     glow: `<circle r="20" fill="${C.art.white}"/>`,
     bubble: `<circle r="5" fill="${C.art.fx4}" fill-opacity=".5" stroke="${C.art.fx5}" stroke-width="1.2"/><circle cx="-1.5" cy="-1.5" r="1.2" fill="${C.art.white}"/>`,
-    note: `<text font-size="15" font-weight="700" fill="${C.art.fx6}" stroke="${C.art.white}" stroke-width="3" paint-order="stroke">♪</text>`,
+    note: `<g stroke="${C.art.white}" stroke-width="2.5" paint-order="stroke"><path d="M1,-12V3" stroke-width="5"/><path d="M1,-12V3" stroke="${C.art.fx6}" stroke-width="2.2"/><ellipse cx="-2.5" cy="4" rx="4.2" ry="3.2" fill="${C.art.fx6}" transform="rotate(-20 -2.5 4)"/><path d="M1,-12q6,2 7,8" fill="none" stroke="${C.art.fx6}" stroke-width="2.2" stroke-linecap="round"/></g>`,
     dust: `<circle r="3" fill="${C.art.fx7}" opacity=".7"/>`,
     drop: `<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.fx5}"/>`,
     feather: `<path d="M0,-7C4,-3 4,3 0,7C-3,3 -3,-3 0,-7Z" fill="${C.art.white}" stroke="${C.art.pet2}"/>`,

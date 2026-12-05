@@ -339,3 +339,14 @@
 - 測試：shared `guides.test.ts`（14）、app `guides.test.ts`（4：路由都存在、狀態不含金鑰、關閉使用分享、不寫 onboarding）
 - e2e：新增 `e2e/guides.web.js`（17 項通過）
 - 需實機：見 handoff「使用教學」；官網步驟（最低儲值、TDX 審核、載具申請）請擁有者對照官網修正
+
+## 電子寵物（#147）
+
+- 擁有者決定見 issue #147；互動 demo 在 `poc/pet-demo/index.html`
+- `@home/shared` `pet.ts`：部位與背景選項（含解鎖等級）、台灣動物外型、`checkPet`／`normalizePet`、`petStatus`（飽足、心情、乾淨、分級）、`petExp`（協作、同日去重、每日上限、連續加成、週完成率加成）、`petLevel`、最愛食物、動作與台詞；`petArt.ts`：寵物、背景、擺設、手、食物、球、特效的 SVG 產生器（顏色由呼叫端傳入）
+- tokens：design/tokens.json 新增 `pet` 區段（10 組身體配色＋插圖用色），`gen:tokens` 產生 `petColors`
+- App：模組 `pet`（預設關閉、可上鎖）；`data/pet.ts`（全家狀態、家事紀錄→經驗值、全家寵物）；mutations `savePet`／`undoPet`、成員移除時軟刪除寵物；`/pet`（舞台、狀態與建議、等級、互動、家人的寵物、自訂 BottomSheet）；今天頁寵物卡
+- 舞台：`app/pet-stage/engine.js`＋petArt → `npm run gen:pet-stage -w app` 產生 `src/features/pet/stageHtml.ts`；手機用 react-native-webview（**新增原生套件，需 `npx expo prebuild --clean` 重建 APK**），網頁版用 sandbox iframe；音效 WebAudio 合成
+- 測試：shared `pet.test.ts`（17）、`petArt.test.ts`（6，所有選項組合都畫得出來）；app `pet.test.ts`（8，含舞台檔是否最新）
+- e2e：新增 `e2e/pet.web.js`（6 項通過）
+- 需實機：見 handoff「電子寵物」

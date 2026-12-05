@@ -1,0 +1,23 @@
+import { persist } from '../../data/persist';
+
+/** 寵物的裝置設定（不同步）：音效、手的膚色；看過的等級（升級慶祝只播一次） */
+export interface PetPrefs { sound: boolean; skin: number }
+const PREFS = 'pet.prefs';
+const LOCAL = 'pet.local';
+export const DEFAULT_PET_PREFS: PetPrefs = { sound: true, skin: 0 };
+
+export async function loadPetPrefs(): Promise<PetPrefs> {
+  const p = await persist.read<Partial<PetPrefs>>(PREFS).catch(() => null);
+  return { ...DEFAULT_PET_PREFS, ...(p ?? {}) };
+}
+export const savePetPrefs = (p: PetPrefs) => persist.write(PREFS, p).catch(() => {});
+
+/** 上次在這台裝置看到的等級；回傳 null＝第一次看到 */
+export async function seenPetLevel(petId: string): Promise<number | null> {
+  const m = await persist.read<Record<string, number>>(LOCAL).catch(() => null);
+  return m?.[petId] ?? null;
+}
+export async function markPetLevel(petId: string, level: number) {
+  const m = (await persist.read<Record<string, number>>(LOCAL).catch(() => null)) ?? {};
+  await persist.write(LOCAL, { ...m, [petId]: level }).catch(() => {});
+}

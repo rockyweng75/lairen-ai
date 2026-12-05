@@ -40,6 +40,7 @@
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
+    "react-native-webview": "14.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -63,7 +64,8 @@
     "gen:brand": "node scripts/brand-assets.js",
     "gen:legal": "node scripts/gen-legal.js",
     "gen:licenses": "node scripts/gen-licenses.js --report",
-    "postinstall": "node scripts/gen-licenses.js"
+    "postinstall": "node scripts/gen-licenses.js",
+    "gen:pet-stage": "node scripts/gen-pet-stage.js"
   },
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",

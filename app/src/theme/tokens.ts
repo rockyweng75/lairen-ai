@@ -463,6 +463,14 @@ export const petColors = {
     "fx5": "#8fd0f5",
     "fx6": "#5a4fcf",
     "fx7": "#a08566",
-    "fx8": "#e0b35c"
+    "fx8": "#e0b35c",
+    "stage1": "#7d8a99",
+    "stage2": "#4a5684",
+    "stage3": "#cfe2f3",
+    "stage4": "#f9c3d4",
+    "stage5": "#e0b33c",
+    "stage6": "#3a3a3a",
+    "stage7": "#fff59a",
+    "stage8": "#fffbd0"
   }
 } as const;

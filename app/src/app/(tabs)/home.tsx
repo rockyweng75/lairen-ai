@@ -30,6 +30,7 @@ import { PayBillSheet, useBills } from '../../features/BillSheets';
 import { type BillDue } from '@home/shared';
 import { MealTodayCard } from '../../features/MealTodayCard';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
+import { PetTodayCard } from '../../features/pet/PetTodayCard';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
 import { useAiTask } from '../../features/useGuides';
 
@@ -254,6 +255,7 @@ export default function Today() {
       )}
 
       <TodaySummaryCards on={on} visible={(m) => visible(m as LockKey)} today={today} />
+      {on('pet') ? <PetTodayCard today={today} /> : null}
 
       <PayBillSheet due={paying} onClose={() => setPaying(null)} show={toast.show} aboveNav />
       <QuickUseSheet visible={quickSheet === 'use'} onClose={() => setQuickSheet(null)} aboveNav />
