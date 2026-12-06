@@ -556,6 +556,7 @@
 - **互動**（摸頭、搔癢、擊掌、餵食、洗澡、玩球、動作、睡覺）只在這台裝置播放，不影響狀態、不同步；最愛的食物由寵物 id 推算
 - 裝置設定（不同步）：`pet.prefs`（音效、手的膚色）、`pet.local`（看過的等級，升級慶祝只播一次）
 - 習性決定身形（身體外框依動物變形，`petArt.PET_SHAPES`）與特徵（穿山甲鱗甲與長吻、獼猴側耳與心形臉、梅花鹿鹿耳）；「體型」選項（round／drop／square＝標準／修長／圓胖）只微調胖瘦；只改畫法、不改存的資料
+- 狗的花紋對應名犬（`DOG_PATTERN_BREED`）：白肚＝柴犬、斑點＝大麥町、條紋＝台灣犬、胸前白 V＝哈士奇、鱗片＝貴賓、純色短毛＝拉不拉多、長飾毛＝黃金獵犬、沒有＝米克斯；新增的花紋值 `solid`／`feather` 在舊版 App 讀到時會退回預設花紋
 - 作圖：全部程式產生 SVG（`petArt.ts`），顏色在 design/tokens.json `pet` 區段；舞台是 WebView（網頁版 iframe sandbox）跑 `app/pet-stage/engine.js`，`npm run gen:pet-stage -w app` 產生內嵌 HTML；不連網、不推播
 - **帶寵物出門**（`/pet-ar`，屬於 pet 模組）：相機畫面疊上寵物（不用 ARCore；舞台 `ar` 模式只畫寵物、背景透明），手機轉動（DeviceMotion，鏡頭方向向量算方位與仰角）時寵物留在點下的位置；相機畫面不上傳
   - **PetWalk**：Id、MemberId、Date（台北）、Steps（整數 0–50000）、Minutes（1–600）；`recordPetWalk`（要先領養；日期不可在未來；Toast 復原 `deletePetWalk`）

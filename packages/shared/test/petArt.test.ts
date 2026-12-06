@@ -93,6 +93,10 @@ describe('petArt', () => {
     expect(poodle.match(/rx="12" ry="16"/g)?.length).toBe(2); // 泰迪熊剪：不論耳朵選項都是圓垂耳
     expect(poodle).toMatch(/<ellipse cx="0" cy="[-\d.]+" rx="[\d.]+" ry="[\d.]+" fill="url\(#gg\)"/); // 圓頭畫在身體前面
     expect(DOG_PATTERN_BREED.belly).toBe('柴犬');
+    expect(DOG_PATTERN_BREED.solid).toBe('拉不拉多');
+    expect(DOG_PATTERN_BREED.feather).toBe('黃金獵犬');
+    expect(dog({ pattern: 'solid', ears: 'cat' })).toContain('M0,-10Q20,-12 31,-27'); // 拉不拉多：水獺尾，耳朵一律垂耳
+    expect(dog({ pattern: 'feather' }).match(/stroke-width="1.6" stroke-linejoin="round"\/>/g)!.length).toBeGreaterThanOrEqual(8); // 黃金獵犬：身側飾毛
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
     expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
     expect(dog({ pattern: 'none' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 仿台灣犬：密集斷續波浪直紋
