@@ -177,10 +177,27 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   }
   else if (POODLE) pat = [[-24, -36], [22, -30], [-10, -18], [30, -14], [-34, -16], [6, -38]].map(([x, y]) => `<path d="M${r(x * xs - 3)},${r(y * sy)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".45"/>`).join('') + curlPts.filter(([, y]) => y > ny + 6).map(([x, y]) => { const sd = x < 0 ? 1 : -1; return `<path d="M${r(x + sd * 3)},${r(y + 3)}q${sd * 3},-3 ${sd * 1},-6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`; }).join('');
   if (MIX) {
-    // 虎斑「裂紋」：鋸齒狀、會分岔的深色細紋，從身體兩側往中間橫向裂開（固定亂數，畫面不跳動）
-    const B = dk(c[1], 0.5), rnd = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-    const crack = (x: number, y: number, n: number, seg: number, sd: number, w: number) => { let d = `M${r(x)},${r(y)}`, fork = ''; for (let k = 0; k < seg; k++) { x -= sd * (5 + rnd(n * 3 + k) * 3); y += (k % 2 ? 1 : -1) * (1.5 + rnd(n + k) * 2.5) + 0.6; d += `L${r(x)},${r(y)}`; if (k === 1) fork = `M${r(x)},${r(y)}l${r(-sd * (4 + rnd(n + 7) * 3))},${r(4 + rnd(n + 9) * 3)}l${r(-sd * 4)},1.5`; } return `<path d="${d}${fork}" fill="none" stroke="${B}" stroke-width="${w}" stroke-linejoin="miter" stroke-linecap="round" opacity=".7"/>`; };
-    pat = [-1, 1].map((sd) => [0, 1, 2, 3, 4, 5, 6].map((i) => { const y = ny + 8 + i * ((-6 - ny - 8) / 6); return crack(sd * (halfAt(y) + 2), y, i * 7 + (sd > 0 ? 50 : 0), 3 + (i % 3 === 1 ? 1 : 0), sd, 2.2); }).join('') + [-12, 6].map((dy, i) => { const y = fy + dy; return crack(sd * (halfAt(y) + 1), y, i * 5 + (sd > 0 ? 90 : 20), 1, sd, 1.8); }).join('')).join('');
+    // 虎斑「裂紋」：鋸齒狀、會分岔的深色細紋，從身體兩側往中間橫向裂開；長短、粗細、間距、分岔都不規則，左右不對稱（固定亂數，畫面不跳動）
+    const B = dk(c[1], 0.5), rnd = (n: number) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
+    const crack = (x: number, y: number, n: number, seg: number, sd: number, w: number) => {
+      let d = `M${r(x)},${r(y)}`, fork = '';
+      const fk = rnd(n + 3) < 0.65 ? Math.floor(rnd(n + 4) * seg) : -1, tilt = (rnd(n + 5) - 0.5) * 2.4;
+      for (let k = 0; k < seg; k++) {
+        x -= sd * (3.5 + rnd(n * 3 + k) * 5); y += (rnd(n * 7 + k) < 0.5 ? 1 : -1) * (1 + rnd(n + k) * 3.2) + tilt; d += `L${r(x)},${r(y)}`;
+        if (k === fk) { const up = rnd(n + 8) < 0.5 ? -1 : 1; fork = `M${r(x)},${r(y)}l${r(-sd * (3 + rnd(n + 7) * 4))},${r(up * (3 + rnd(n + 9) * 4))}${rnd(n + 10) < 0.5 ? `l${r(-sd * (2 + rnd(n + 11) * 3))},${r(-up * 1.5)}` : ''}`; }
+      }
+      return `<path d="${d}${fork}" fill="none" stroke="${B}" stroke-width="${r(1.5 + rnd(n + 6) * 1.2)}" stroke-linejoin="miter" stroke-linecap="round" opacity="${r(0.55 + rnd(n + 12) * 0.25)}"/>`;
+    };
+    pat = [-1, 1].map((sd) => {
+      const o = sd > 0 ? 50 : 0, n = 6 + Math.floor(rnd(o + 1) * 3), span = -6 - (ny + 8);
+      let out = '';
+      for (let i = 0; i < n; i++) {
+        const q = i * 11 + o; if (rnd(q + 2) < 0.12) continue;
+        const y = ny + 8 + span * (i + (rnd(q) - 0.5) * 0.8) / (n - 1);
+        out += crack(sd * (halfAt(y) + 2 - rnd(q + 1) * 6), y, q, 1 + Math.floor(rnd(q + 13) * 5), sd, 2);
+      }
+      return out + [-12 - rnd(o + 20) * 4, 4 + rnd(o + 21) * 5].map((dy, i) => { const y = fy + dy; return crack(sd * (halfAt(y) + 1), y, i * 5 + o + 90, 1 + (rnd(o + 22 + i) < 0.4 ? 1 : 0), sd, 1.8); }).join('');
+    }).join('');
   }
   let dirt = '';
   if (s.clean < 60) {
