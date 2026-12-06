@@ -17,7 +17,7 @@ export const PET_HABITS = [
 
 export const PET_PART_OPTIONS = {
   habit: PET_HABITS,
-  body: [['round', '圓糰', 1], ['drop', '水滴', 1], ['square', '方糰', 1]],
+  body: [['round', '標準', 1], ['drop', '修長', 1], ['square', '圓胖', 1]],
   fur: [['tuft', '呆毛', 1], ['fluffy', '蓬鬆', 1], ['smooth', '光滑', 1]],
   ears: [['cat', '貓耳', 1], ['bunny', '兔耳', 1], ['bear', '熊耳', 1], ['none', '沒有', 1]],
   extra: [['none', '沒有', 1], ['wings', '小翅膀', 3], ['antenna', '觸角', 5], ['horns', '小角', 6], ['antlers', '鹿角', 1]],
@@ -29,7 +29,7 @@ export const PET_PART_OPTIONS = {
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
-export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '身體', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
+export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
 export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number][0] } & { color: number };
 

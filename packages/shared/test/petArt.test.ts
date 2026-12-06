@@ -51,6 +51,15 @@ describe('petArt', () => {
     const deer = petSvg({ ...DEFAULT_PET_PARTS, habit: 'deer', ears: 'none' }, look, 'h', 'open', C).svg;
     expect(deer.length).toBeGreaterThan(petSvg({ ...DEFAULT_PET_PARTS, habit: 'cat', ears: 'none' }, look, 'h', 'open', C).svg.length);
   });
+  it('身形依習性：每種外框都不同；梅花鹿最高（有脖子）、倉鼠最矮；體型選項只微調胖瘦', () => {
+    const outline = (habit: PetParts['habit'], body: PetParts['body'] = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body }, look, 'b', 'open', C);
+    const paths = PET_PART_OPTIONS.habit.map(([h]) => outline(h).svg.match(/<clipPath id="bc"><path d="([^"]+)"/)![1]);
+    expect(new Set(paths).size).toBe(new Set(PET_PART_OPTIONS.habit.map(([h]) => ({ leopardcat: 'cat', magpie: 'bird' } as Record<string, string>)[h] ?? h)).size);
+    expect(outline('deer').meta.top).toBeLessThan(outline('cat').meta.top);
+    expect(outline('hamster').meta.top).toBeGreaterThan(outline('cat').meta.top);
+    expect(outline('cat', 'drop').meta.hw).toBeLessThan(outline('cat').meta.hw);
+    expect(outline('cat', 'square').meta.hw).toBeGreaterThan(outline('cat').meta.hw);
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
