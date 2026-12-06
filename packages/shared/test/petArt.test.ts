@@ -91,6 +91,8 @@ describe('petArt', () => {
     expect(poodle.match(/rx="12" ry="16"/g)?.length).toBe(2); // 泰迪熊剪：不論耳朵選項都是圓垂耳
     expect(poodle).toMatch(/<ellipse cx="0" cy="[-\d.]+" rx="[\d.]+" ry="[\d.]+" fill="url\(#gg\)"/); // 圓頭畫在身體前面
     expect(DOG_PATTERN_BREED.belly).toBe('柴犬');
+    const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
+    expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
     expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
     expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);
   });
