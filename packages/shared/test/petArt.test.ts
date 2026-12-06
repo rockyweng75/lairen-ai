@@ -89,6 +89,8 @@ describe('petArt', () => {
     expect(dog({ pattern: 'spots' }).split(`fill="${C.art.ink}" opacity=".85"`).length).toBeGreaterThan(10); // 大麥町黑斑
     expect(dog({ pattern: 'scales' }).match(/<circle [^>]*r="1[02]"/g)?.length).toBe(3); // 貴賓頭頂毛球
     expect(DOG_PATTERN_BREED.belly).toBe('柴犬');
+    expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
+    expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {

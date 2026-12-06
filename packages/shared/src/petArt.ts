@@ -86,6 +86,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const INK = C.art.ink;
   const H = p.habit;
   const PANG = H === 'pangolin', MAC = H === 'macaque', DEER = H === 'deer', DOG = H === 'dog', BIRD = H === 'bird' || H === 'magpie';
+  /** 狗的花紋對應名犬特徵：白肚＝柴犬、斑點＝大麥町、條紋＝台灣犬、胸前白 V＝哈士奇、鱗片＝貴賓 */
+  const breed = DOG ? p.pattern : '', HUSKY = breed === 'vmark';
   const pal = C.palettes[p.color] ?? C.palettes[0];
   const c = ['', pal[0], pal[1], pal[2], pal[3]];
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
@@ -105,7 +107,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   let dogEars = '';
   for (const sd of [-1, 1]) {
     // 狗：耳朵依選項變成狗耳（立耳＝台灣犬／柴犬、垂耳、折耳）
-    if (DOG && p.ears === 'cat') { ears += `<g transform="translate(${r(sd * ex)},${eb + 2}) rotate(${sd * (droop + 10)}) scale(${sd},1)"><path d="M-15,8C-14,-6 -8,-20 -1,-25C5,-18 13,-4 14,6Z" fill="${c[1]}" ${stk}/><path d="M-8,4C-7,-5 -4,-12 -1,-16C3,-11 7,-3 7,3Z" fill="${c[4]}"/></g>`; continue; }
+    if (DOG && p.ears === 'cat') { ears += `<g transform="translate(${r(sd * ex)},${eb + 2}) rotate(${sd * (droop + 10)}) scale(${sd},1)"><path d="M-15,8C-14,-6 -8,-20 -1,-25C5,-18 13,-4 14,6Z" fill="${HUSKY ? dk(c[1], 0.5) : c[1]}" ${stk}/><path d="M-8,4C-7,-5 -4,-12 -1,-16C3,-11 7,-3 7,3Z" fill="${HUSKY ? C.art.white : c[4]}"/></g>`; continue; }
     if (DOG && p.ears === 'bunny') { dogEars += `<g transform="translate(${r(sd * (hhw - 4))},${eb + 6}) rotate(${sd * (8 + droop * 0.5)})"><path d="M${-sd * 6},-4C${sd * 8},-10 ${sd * 18},0 ${sd * 16},22C${sd * 15},34 ${sd * 6},38 ${sd * 1},30C${-sd * 4},20 ${-sd * 8},6 ${-sd * 6},-4Z" fill="${dk(c[1], 0.12)}" ${stk}/></g>`; continue; }
     if (DOG && p.ears === 'bear') { dogEars += `<g transform="translate(${r(sd * (hhw - 8))},${eb + 4}) rotate(${sd * (droop + 8)})"><path d="M${-sd * 10},4C${-sd * 6},-10 ${sd * 10},-12 ${sd * 15},-2C${sd * 18},6 ${sd * 12},14 ${sd * 6},10C${sd * 2},6 ${-sd * 4},6 ${-sd * 10},4Z" fill="${dk(c[1], 0.12)}" ${stk}/></g>`; continue; }
     if (MAC && p.ears !== 'none') { ears += `<g transform="translate(${r(sd * (hhw + 1))},${fy - 2})"><circle cx="${sd * 3}" r="11" fill="${c[1]}" ${stk}/><path d="M${sd * 1},-6Q${sd * 11},-6 ${sd * 10},2Q${sd * 8},7 ${sd * 2},5" fill="${C.art.pet25}"/></g>`; continue; }
@@ -153,13 +155,16 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   else if (p.pattern === 'vmark') pat = `<path d="M${r(-hw * 0.5)},${fy + 20}L0,${fy + 38}L${r(hw * 0.5)},${fy + 20}L${r(hw * 0.32)},${fy + 20}L0,${fy + 29}L${r(-hw * 0.32)},${fy + 20}Z" fill="${C.art.pet6}"/>`;
   else if (p.pattern === 'scales') { for (let yy = top + 16, row = 0; yy < -6; yy += 11, row++) for (let xx = -hw + (row % 2) * 7; xx < hw; xx += 14) pat += `<path d="M${r(xx - 7)},${yy}q7,9 14,0" fill="${c[3]}" fill-opacity=".35" stroke="${c[2]}" stroke-width="1.6"/>`; }
   else if (p.pattern === 'stripes') pat = [-14, 0, 14].map((x) => `<path d="M${x},${top - 2}q5,14 0,24" fill="none" stroke="${c[2]}" stroke-width="5" stroke-linecap="round" opacity=".6"/>`).join('');
-  /** 狗的花紋對應名犬特徵：白肚＝柴犬、斑點＝大麥町、條紋＝台灣犬、胸前白 V＝哈士奇、鱗片＝貴賓 */
-  const breed = DOG ? p.pattern : '';
   const xs = hw / 54;
   if (breed === 'belly') pat = `<ellipse cx="0" cy="-16" rx="${r(hw * 0.5)}" ry="24" fill="${C.art.white}" opacity=".85"/><ellipse cx="0" cy="${r(ny + 4)}" rx="${r(hhw * 0.6)}" ry="14" fill="${C.art.white}" opacity=".85"/><ellipse cx="0" cy="${r(fy + 13)}" rx="${r(hhw * 0.82)}" ry="11" fill="${C.art.white}" opacity=".8"/>`;
   else if (breed === 'spots') pat = [[-30, -78, 3.5], [27, -82, 3], [2, -88, 2.5], [-33, -60, 2.5], [-30, -32, 5], [25, -38, 4.5], [-13, -14, 4], [34, -16, 5], [9, -26, 3], [-40, -14, 3], [18, -6, 3.5], [-22, -46, 3], [40, -34, 2.5]].map(([x, y, rr]) => `<circle cx="${r(x * xs)}" cy="${r(y * sy)}" r="${rr}" fill="${INK}" opacity=".85"/>`).join('');
   else if (breed === 'stripes') pat = [-1, 1].map((sd) => [-50, -38, -26, -14].map((y) => { const yy = r(y * sy), x = r(sd * (halfAt(yy) + 2)); return `<path d="M${x},${yy}q${-sd * 8},3 ${-sd * 14},1q${-sd * 5},-1 ${-sd * 8},3" fill="none" stroke="${dk(c[2], 0.3)}" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>`; }).join('') + [-1, 1].map((sd) => `<path d="M${r(sd * (hhw + 2))},${r(fy - 4)}q${-sd * 6},2 ${-sd * 10},0" fill="none" stroke="${dk(c[2], 0.3)}" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>`).join('')).join('');
-  else if (breed === 'vmark') { const W = hw * 1.3, D = dk(c[1], 0.45); pat = `<path d="M${r(-W)},${r(top - 4)}H${r(W)}V${r(fy + 4)}Q${r(hhw * 0.5)},${r(fy - 15)} 5,${r(fy - 12)}L0,${r(top + 10)}L-5,${r(fy - 12)}Q${r(-hhw * 0.5)},${r(fy - 15)} ${r(-W)},${r(fy + 4)}Z" fill="${D}"/>` + [-1, 1].map((sd) => `<ellipse cx="${r(sd * hw * 0.92)}" cy="${r(-30 * sy)}" rx="${r(hw * 0.3)}" ry="30" fill="${D}"/>`).join(''); }
+  else if (HUSKY) {
+    const W = hw * 1.3, D = dk(c[1], 0.5), mw = hhw * 0.92, ax = Math.min(18, hhw * 0.5);
+    pat = `<path d="M${r(-W)},${r(top - 4)}H${r(W)}V${r(ny + 6)}H${r(-W)}Z" fill="${D}"/>` + [-1, 1].map((sd) => `<ellipse cx="${r(sd * hw * 0.95)}" cy="${r(-26 * sy)}" rx="${r(hw * 0.32)}" ry="34" fill="${D}"/>`).join('')
+      + `<path d="M${r(-hhw * 0.5)},${r(ny + 10)}Q${r(-mw)},${r(ny + 2)} ${r(-mw)},${r(fy + 2)}Q${r(-mw)},${r(fy - 9)} ${r(-ax)},${r(fy - 8)}Q-7,${r(fy - 8)} -5,${r(fy - 12)}L0,${r(fy - 1)}L5,${r(fy - 12)}Q7,${r(fy - 8)} ${r(ax)},${r(fy - 8)}Q${r(mw)},${r(fy - 9)} ${r(mw)},${r(fy + 2)}Q${r(mw)},${r(ny + 2)} ${r(hhw * 0.5)},${r(ny + 10)}Z" fill="${C.art.white}"/>`
+      + `<ellipse cx="0" cy="${r(ny + 16)}" rx="${r(hhw * 0.62)}" ry="24" fill="${C.art.white}"/><ellipse cx="0" cy="-12" rx="${r(hw * 0.42)}" ry="20" fill="${C.art.white}" opacity=".9"/>`;
+  }
   else if (breed === 'scales') { pat = ''; for (let yy = r(ny + 4), row = 0; yy < -4; yy += 9, row++) for (let xx = -hw + (row % 2) * 5; xx < hw; xx += 10) pat += `<path d="M${r(xx - 3)},${yy}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>`; }
   let dirt = '';
   if (s.clean < 60) {
@@ -202,7 +207,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     if (mode === 'wow') return `<circle cx="${x}" cy="${fy}" r="${r(10 * ee)}" fill="${C.art.white}" stroke="${INK}" stroke-width="2"/><circle cx="${x}" cy="${fy}" r="${r(3 * ee)}" fill="${INK}"/>`;
     let e: string;
     // 簡單風格（擁有者決定）：實心黑眼＋一個小亮點，不畫睫毛、眼皮、多重反光
-    if (p.eyes === 'round') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(2 * ee)}" fill="${C.art.white}"/>`;
+    if (HUSKY && p.eyes !== 'bean') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${C.palettes[3][1]}" stroke="${INK}" stroke-width="1.6"/><circle cx="${x}" cy="${fy}" r="${r(3.6 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(1.8 * ee)}" fill="${C.art.white}"/>`;
+    else if (p.eyes === 'round') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(2 * ee)}" fill="${C.art.white}"/>`;
     else if (p.eyes === 'bean') e = `<ellipse cx="${x}" cy="${fy}" rx="${r(4 * ee)}" ry="${r(6 * ee)}" fill="${INK}"/>`;
     else e = `<circle cx="${x}" cy="${fy}" r="${r(7.5 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.4 * ee)}" cy="${r(fy - 2.6 * ee)}" r="${r(2.6 * ee)}" fill="${C.art.white}"/><circle cx="${r(x - 2.4 * ee)}" cy="${r(fy + 2.6 * ee)}" r="${r(1.1 * ee)}" fill="${C.art.white}"/>`;
     if (g === 0) e += `<path d="M${r(x - 11 * ee)},${r(fy - 12 * ee)}H${r(x + 11 * ee)}V${fy - 1}H${r(x - 11 * ee)}Z" fill="${c[1]}"/><path d="M${r(x - 8 * ee)},${fy - 1}H${r(x + 8 * ee)}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
@@ -224,7 +230,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   }
   const muzzle = DOG ? `<path d="M0,${r(my - 12 * es)}C${r(15 * es)},${r(my - 12 * es)} ${r(17 * es)},${r(my + 8 * es)} 0,${r(my + 9 * es)}C${r(-17 * es)},${r(my + 8 * es)} ${r(-15 * es)},${r(my - 12 * es)} 0,${r(my - 12 * es)}Z" fill="${C.art.white}" opacity=".85"/>` + [-1, 1].map((sd) => `<ellipse cx="${r(sd * Math.max(exx + 9, hhw * 0.66))}" cy="${r(fy + 13)}" rx="8" ry="6" fill="${C.art.white}" opacity=".5"/>`).join('')
     : PANG ? '' : MAC ? `<ellipse cx="0" cy="${r(my - 1)}" rx="${r(12 * es)}" ry="${r(8.5 * es)}" fill="${C.art.white}" opacity=".35"/>` : H === 'twbear' || H === 'deer' || p.ears === 'bear' ? `<ellipse cx="0" cy="${r(my - 3)}" rx="${r(13 * es)}" ry="${r(9 * es)}" fill="${H === 'twbear' ? C.art.pet26 : c[3]}" opacity=".85"/>` : '';
-  const brow = DOG ? [-1, 1].map((sd) => `<ellipse cx="${r(sd * (exx - 1))}" cy="${r(fy - 11 * es)}" rx="3.4" ry="2.2" fill="${breed === 'belly' || breed === 'vmark' ? C.art.white : c[3]}" stroke="${OL}" stroke-width=".8" opacity=".9"/>`).join('') : MAC ? [-1, 1].map((sd) => `<path d="M${r(sd * (exx + 9 * es))},${r(fy - 9 * es)}Q${r(sd * exx)},${r(fy - 15 * es)} ${r(sd * (exx - 9 * es))},${r(fy - 10 * es)}" fill="none" stroke="${dk(C.art.pet25, 0.25)}" stroke-width="3" stroke-linecap="round"/>`).join('') : '';
+  const brow = DOG ? [-1, 1].map((sd) => `<ellipse cx="${r(sd * (exx - 1))}" cy="${r(fy - (HUSKY ? 13 : 11) * es)}" rx="3.4" ry="2.2" fill="${breed === 'belly' || HUSKY ? C.art.white : c[3]}" stroke="${OL}" stroke-width=".8" opacity=".9"/>`).join('') : MAC ? [-1, 1].map((sd) => `<path d="M${r(sd * (exx + 9 * es))},${r(fy - 9 * es)}Q${r(sd * exx)},${r(fy - 15 * es)} ${r(sd * (exx - 9 * es))},${r(fy - 10 * es)}" fill="none" stroke="${dk(C.art.pet25, 0.25)}" stroke-width="3" stroke-linecap="round"/>`).join('') : '';
   const snout = PANG ? `<path d="M-5,${fy + 6}q5,2 10,0M-4,${fy + 12}q4,2 8,0" fill="none" stroke="${c[2]}" stroke-width="1.1" opacity=".55"/><ellipse cx="0" cy="${fy + 22}" rx="4.2" ry="2.8" fill="${dk(c[2], 0.5)}"/><ellipse cx="-1.2" cy="${fy + 21.2}" rx="1.2" ry=".6" fill="${C.art.white}" opacity=".7"/>` : '';
   if (PANG) {
     const m2 = fy + 27.5;
