@@ -198,6 +198,8 @@ export default function Today() {
       {me ? <SuggestCardsView sg={sg} show={show} skip={skipSuggest} /> : null}
       {/* #80 用餐確認：家庭計劃有開且沒上鎖時，顯示人數與自己一鍵回覆 */}
       {mealCard ? <MealTodayCard /> : null}
+      {/* issue 147 電子寵物：放在前面，開啟模組後容易找到 */}
+      {on('pet') ? <PetTodayCard today={today} /> : null}
       {showTasks ? (
         <Card testID="onboarding-card">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -255,7 +257,6 @@ export default function Today() {
       )}
 
       <TodaySummaryCards on={on} visible={(m) => visible(m as LockKey)} today={today} />
-      {on('pet') ? <PetTodayCard today={today} /> : null}
 
       <PayBillSheet due={paying} onClose={() => setPaying(null)} show={toast.show} aboveNav />
       <QuickUseSheet visible={quickSheet === 'use'} onClose={() => setQuickSheet(null)} aboveNav />
