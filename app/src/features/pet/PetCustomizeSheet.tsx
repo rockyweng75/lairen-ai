@@ -46,7 +46,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         <View style={{ gap: t.space[3] }}>
           {(Object.keys(PET_PART_OPTIONS) as PetPartKey[]).map((k) => (
             <View key={k} style={{ gap: t.space[1] }}>
-              <Text style={[t.type.label, { color: t.c.ink2 }]}>{k === 'habit' ? `${PET_PART_LABEL[k]}（參考真實動物，影響叫聲與動作）` : PET_PART_LABEL[k]}</Text>
+              <Text style={[t.type.label, { color: t.c.ink2 }]}>{k === 'habit' ? `${PET_PART_LABEL[k]}（參考真實動物，影響外形、叫聲與動作）` : PET_PART_LABEL[k]}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
                 {PET_PART_OPTIONS[k].map(([v, name, need]) => {
                   const open = isPetOptionUnlocked(k, v, level);
