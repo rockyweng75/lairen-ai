@@ -97,6 +97,7 @@ describe('petArt', () => {
     expect(DOG_PATTERN_BREED.feather).toBe('黃金獵犬');
     expect(dog({ pattern: 'solid', ears: 'cat' })).toContain('M0,-10Q20,-12 31,-27'); // 拉不拉多：水獺尾，耳朵一律垂耳
     expect(dog({ pattern: 'feather' }).match(/stroke-width="1.6" stroke-linejoin="round"\/>/g)!.length).toBeGreaterThanOrEqual(8); // 黃金獵犬：身側飾毛
+    expect(dog({ pattern: 'feather', mouth: 'smile' })).toContain(`fill="${C.art.pet15}"/><path d="M0,`); // 黃金獵犬招牌笑臉（吐舌）
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
     expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
     expect(dog({ pattern: 'none' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 仿台灣犬：密集斷續波浪直紋

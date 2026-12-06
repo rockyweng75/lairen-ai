@@ -266,7 +266,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     if (mode === 'wow') return `<circle cx="${x}" cy="${fy}" r="${r(10 * ee)}" fill="${C.art.white}" stroke="${INK}" stroke-width="2"/><circle cx="${x}" cy="${fy}" r="${r(3 * ee)}" fill="${INK}"/>`;
     let e: string;
     // 簡單風格（擁有者決定）：實心黑眼＋一個小亮點，不畫睫毛、眼皮、多重反光
-    if (HUSKY && p.eyes !== 'bean') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${C.palettes[3][1]}" stroke="${INK}" stroke-width="1.6"/><circle cx="${x}" cy="${fy}" r="${r(3.6 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(1.8 * ee)}" fill="${C.art.white}"/>`;
+    if (GOLD && p.eyes !== 'bean') e = `<ellipse cx="${x}" cy="${r(fy + 0.5)}" rx="${r(8.2 * ee)}" ry="${r(6.4 * ee)}" fill="${dk(c[1], 0.32)}" opacity=".55"/><path d="M${r(x - 6.2 * ee)},${r(fy + 0.5)}C${r(x - 5 * ee)},${r(fy - 8 * ee)} ${r(x + 5 * ee)},${r(fy - 8 * ee)} ${r(x + 6.2 * ee)},${r(fy + 0.5)}C${r(x + 4 * ee)},${r(fy + 6 * ee)} ${r(x - 4 * ee)},${r(fy + 6 * ee)} ${r(x - 6.2 * ee)},${r(fy + 0.5)}Z" fill="${INK}"/><circle cx="${r(x + 2 * ee)}" cy="${r(fy - 2.2 * ee)}" r="${r(1.9 * ee)}" fill="${C.art.white}"/><path d="M${r(x - 7 * ee)},${r(fy - 7 * ee)}Q${x},${r(fy - 11 * ee)} ${r(x + 7 * ee)},${r(fy - 7.5 * ee)}" fill="none" stroke="${c[3]}" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`;
+    else if (HUSKY && p.eyes !== 'bean') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${C.palettes[3][1]}" stroke="${INK}" stroke-width="1.6"/><circle cx="${x}" cy="${fy}" r="${r(3.6 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(1.8 * ee)}" fill="${C.art.white}"/>`;
     else if (p.eyes === 'round') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(2 * ee)}" fill="${C.art.white}"/>`;
     else if (p.eyes === 'bean') e = `<ellipse cx="${x}" cy="${fy}" rx="${r(4 * ee)}" ry="${r(6 * ee)}" fill="${INK}"/>`;
     else e = `<circle cx="${x}" cy="${fy}" r="${r(7.5 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.4 * ee)}" cy="${r(fy - 2.6 * ee)}" r="${r(2.6 * ee)}" fill="${C.art.white}"/><circle cx="${r(x - 2.4 * ee)}" cy="${r(fy + 2.6 * ee)}" r="${r(1.1 * ee)}" fill="${C.art.white}"/>`;
@@ -283,7 +284,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   if (s.full < 30) mouth = `<ellipse cx="0" cy="${my}" rx="3.5" ry="4.5" fill="${INK}"/>`;
   else {
     const cv = s.mood >= 67 ? 6 : s.mood >= 34 ? 3 : -4;
-    if (p.mouth === 'cat') mouth = `<path d="M-8,${my}q4,${cv} 8,0q4,${cv} 8,0" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
+    if (GOLD && s.mood >= 34 && p.mouth !== 'beak') mouth = `<path d="M-12,${my - 3}Q-6,${my + 2} 0,${my}Q6,${my + 2} 12,${my - 3}Q8,${my + 12} 0,${my + 12}Q-8,${my + 12} -12,${my - 3}Z" fill="${C.art.pet14}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M-5,${my + 5}Q0,${my + 3} 5,${my + 5}L5,${my + 15}Q0,${my + 20} -5,${my + 15}Z" fill="${C.art.pet15}"/><path d="M0,${my + 6}V${my + 14}" stroke="${dk(C.art.pet15, 0.25)}" stroke-width="1" stroke-linecap="round"/>`;
+    else if (p.mouth === 'cat') mouth = `<path d="M-8,${my}q4,${cv} 8,0q4,${cv} 8,0" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
     else if (p.mouth === 'smile') mouth = s.mood >= 67 ? `<path d="M-8,${my}Q0,${my + 13} 8,${my}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 6}" rx="3.5" ry="2.5" fill="${C.art.pet15}"/>` : `<path d="M-7,${my}Q0,${my + cv} 7,${my}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
     else mouth = `<path d="M-6,${my - 2}L6,${my - 2}L0,${my + 6}Z" fill="${C.art.pet16}" stroke="${dk(C.art.pet16, 0.3)}" stroke-width="1"/>`;
   }
