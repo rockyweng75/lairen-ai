@@ -27,7 +27,7 @@ const gradeOf = (s: PetLookState) => { const a = (s.full + s.mood + s.clean) / 3
  * 寬度是身體半寬的倍數；fy＝眼睛高度、eb＝耳朵根部、ny＝脖子（圍巾、領結）、w＝整體寬度倍數。
  */
 interface Ell { w: number; cy: number; ry: number; taper?: number; /** 超橢圓指數（>2 較方、頭頂較平） */ p?: number }
-interface PetShape { head: Ell; body: Ell; neck?: { w: number; y0: number; y1: number }; /** 兩頰蓬毛：在 y 附近的外框長出往外下方的尖毛 */ cheek?: { y: number; a: number; h?: number; n?: number }; fy: number; eb: number; ny: number; w: number }
+interface PetShape { head: Ell; body: Ell; /** 臀腿（兔子坐姿的圓後腿） */ hip?: Ell; neck?: { w: number; y0: number; y1: number }; /** 兩頰蓬毛：在 y 附近的外框長出往外下方的尖毛 */ cheek?: { y: number; a: number; h?: number; n?: number }; fy: number; eb: number; ny: number; w: number }
 const CAT_SHAPE: PetShape = { head: { w: 0.74, cy: -70, ry: 22 }, body: { w: 1, cy: -26, ry: 32 }, fy: -70, eb: -86, ny: -50, w: 1 };
 /** 鳥：身體離地，用細腳站著 */
 /** 家貓：頭較寬、頭頂較平、兩頰有蓬毛（臉呈飯糰形） */
@@ -35,7 +35,7 @@ const HOUSECAT_SHAPE: PetShape = { head: { w: 0.82, cy: -69, ry: 22, p: 2.25 }, 
 /** 布偶貓：兩頰長毛蓬成一圈往下垂的鬃毛（較長、較寬、毛束較多） */
 const RAGDOLL_SHAPE: PetShape = { ...HOUSECAT_SHAPE, cheek: { y: -56, a: 0.24, h: 13, n: 3 } };
 /** 兔：頭略方圓、兩頰微蓬，身體下寬（坐姿梨形）；獅子兔兩頰是一圈蓬鬆鬃毛 */
-const RABBIT_SHAPE: PetShape = { head: { w: 0.76, cy: -66, ry: 21, p: 2.1 }, body: { w: 1.04, cy: -23, ry: 30, taper: -0.18 }, cheek: { y: -60, a: 0.06 }, fy: -66, eb: -80, ny: -47, w: 1 };
+const RABBIT_SHAPE: PetShape = { head: { w: 0.84, cy: -66, ry: 22, p: 1.9 }, body: { w: 0.74, cy: -32, ry: 27 }, hip: { w: 0.96, cy: -20, ry: 20, p: 2.3 }, cheek: { y: -58, a: 0.1, h: 10 }, fy: -66, eb: -80, ny: -47, w: 1 };
 const LIONHEAD_SHAPE: PetShape = { ...RABBIT_SHAPE, cheek: { y: -58, a: 0.26, h: 14, n: 4 } };
 const BIRD_SHAPE: PetShape = { head: { w: 0.62, cy: -84, ry: 18 }, body: { w: 1, cy: -46, ry: 34, taper: 0.4 }, fy: -84, eb: -96, ny: -68, w: 1 };
 export const PET_SHAPES: Record<string, PetShape> = {
@@ -62,16 +62,17 @@ function shapePts(sh: PetShape): Array<[number, number]> {
   const top = Math.min(sh.head.cy - sh.head.ry, sh.body.cy - sh.body.ry);
   const smax = (a: number, b: number) => (a + b + Math.sqrt((a - b) ** 2 + 0.012)) / 2;
   const out: Array<[number, number]> = [[0, top]];
-  const bot = Math.min(0, sh.body.cy + sh.body.ry);
+  const bot = Math.min(0, Math.max(sh.body.cy + sh.body.ry, sh.hip ? sh.hip.cy + sh.hip.ry : -99));
   const ck = sh.cheek;
   for (let y = top + 3; y < bot; y += ck && Math.abs(y - ck.y) < (ck.h ?? 9) + 1 ? 1.2 : 4) {
     let x = smax(ellX(sh.head, y), ellX(sh.body, y));
+    if (sh.hip) x = smax(x, ellX(sh.hip, y));
     if (sh.neck && y >= sh.neck.y0 && y <= sh.neck.y1) x = smax(x, sh.neck.w);
     // 兩頰蓬毛：兩撮往下的尖毛（鋸齒，往下尖、往上收）
     if (ck && Math.abs(y - ck.y) < (ck.h ?? 9)) { const hh = ck.h ?? 9, u = (y - ck.y + hh) / (2 * hh), ph = (u * (ck.n ?? 3)) % 1; x += ck.a * Math.pow(Math.sin(u * Math.PI), 0.7) * (0.25 + 0.95 * Math.pow(ph, 1.2) * Math.pow(1 - ph, 0.35)) * (0.6 + 0.4 * u); }
     out.push([Math.max(0.05, x), y]);
   }
-  if (bot === 0) out.push([Math.max(0.3, ellX(sh.body, 0)), 0]);
+  if (bot === 0) out.push([Math.max(0.3, ellX(sh.body, 0), sh.hip ? ellX(sh.hip, 0) : 0), 0]);
   return out;
 }
 /** 「身體」選項只微調胖瘦：標準、修長、圓胖 */
@@ -305,7 +306,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     else if (LION) pat = `<ellipse cx="0" cy="-12" rx="${r(hw * 0.42)}" ry="18" fill="${c[3]}" opacity=".6"/>` + [-0.5, -0.17, 0.17, 0.5].map((f) => `<path d="M${r(f * hhw * 0.8)},${r(top + 3)}q${r(f * 4)},5 ${r(f * 2)},10" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".6"/>`).join('') + [-1, 1].map((sd) => [0, 5, 10].map((dy, k) => { const x0 = sd * (halfAt(-62 * sy + dy) - 3); return `<path d="M${r(x0)},${r(-62 * sy + dy)}q${sd * 4},5 ${sd * (5 + k)},${10 + k * 2}" fill="none" stroke="${c[2]}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`; }).join('')).join('');
     else if (RMIX) pat = `<rect x="${r(-W)}" y="${r(top - 12)}" width="${r(W * 2)}" height="${r(-top + 14)}" fill="${C.art.white}"/>` + blob(-eX, fy - 1, 11, 7, c[1]) + blob(hhw * 0.55, top + 6, 11, 19, c[1]) + blob(hw * 0.72, -32 * sy, 18, 29, c[1]) + blob(-hw * 0.7, -20 * sy, 14, 41, rabD) + blob(hw * 0.2, -12, 7, 53, c[1]);
     else if (CMIX) pat = bib(0.95) + `<ellipse cx="0" cy="${r(fy + 13)}" rx="${r(hhw * 0.55)}" ry="10" fill="${C.art.white}"/>` + blob(-hw * 0.6, -40 * sy, 14, 91, catD) + blob(hw * 0.7, -22 * sy, 12, 97, catD) + blob(hhw * 0.45, top + 6, 10, 103, catD);
-    if (rb) pat += [-1, 1].map((sd) => `<path d="M${r(sd * hw * 0.98)},${r(-36 * sy)}Q${r(sd * hw * 0.42)},${r(-32 * sy)} ${r(sd * hw * 0.4)},-6" fill="none" stroke="${c[2]}" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>`).join('');
+    if (rb) pat += [-1, 1].map((sd) => `<path d="M${r(sd * hw * 0.8)},${r(-37 * sy)}Q${r(sd * hw * 0.36)},${r(-30 * sy)} ${r(sd * hw * 0.44)},-5" fill="none" stroke="${c[2]}" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>`).join('');
   }
 
   let dirt = '';
