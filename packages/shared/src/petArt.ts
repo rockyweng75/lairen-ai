@@ -108,6 +108,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   /** 泰迪熊剪的圓頭（畫在身體前面） */
   const PRX = hhw + 3, PRY = shape.head.ry * sy + 9;
   // 米克斯虎斑（火焰紋）：兩端尖的深色長紋從身體兩側往上、往中間竄，密集且不規則；額側與前腳也有（固定亂數，畫面不跳動）
+  const exx0 = Math.min(18, hhw * 0.5);
   const brB = dk(c[1], 0.62), brR = (n: number) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
   const brS = (x: number, y: number, len: number, ang: number, w0: number, o0: number) => { const w = w0 * 1.6, o = Math.min(0.95, o0 + 0.2); const dx = Math.sin(ang) * len, dy = Math.cos(ang) * len, px = Math.cos(ang) * w, py = -Math.sin(ang) * w, bend = (brR(x * 3 + y) - 0.5) * len * 0.5; return `<path d="M${r(x)},${r(y)}Q${r(x + dx / 2 + px + bend)},${r(y + dy / 2 + py)} ${r(x + dx)},${r(y + dy)}Q${r(x + dx / 2 - px + bend)},${r(y + dy / 2 - py)} ${r(x)},${r(y)}Z" fill="${brB}" opacity="${r(o)}"/>`; };
   const droop = [30, 10, 0][g], ex = Math.min(28, hhw * 0.7), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
@@ -180,12 +181,24 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   }
   else if (POODLE) pat = [[-24, -36], [22, -30], [-10, -18], [30, -14], [-34, -16], [6, -38]].map(([x, y]) => `<path d="M${r(x * xs - 3)},${r(y * sy)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".45"/>`).join('') + curlPts.filter(([, y]) => y > ny + 6).map(([x, y]) => { const sd = x < 0 ? 1 : -1; return `<path d="M${r(x + sd * 3)},${r(y + 3)}q${sd * 3},-3 ${sd * 1},-6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`; }).join('');
   if (MIX) {
-    // 錯開的網格平均鋪滿身體（略過胸口白斑），每條往上、略往中線竄；越外側越斜
-    const chest = (x: number, y: number) => Math.abs(x) < hhw * 0.5 && y > ny && y < ny + 46;
-    let n = 0;
-    for (let y = ny + 18, row = 0; y < -2; y += 8, row++) { const hwY = halfAt(y); for (let x = -hwY + 3 + (row % 2) * 4.5; x < hwY - 2; x += 9) { n++; const jx = x + (brR(n) - 0.5) * 4, jy = y + (brR(n + 500) - 0.5) * 5; if (brR(n + 900) < 0.15 || chest(jx, jy)) continue; const t = jx / hw; pat += brS(jx, jy, 9 + brR(n + 1) * 9, Math.PI + t * 0.7 + (brR(n + 2) - 0.5) * 0.3, 0.8 + brR(n + 3) * 0.9, 0.5 + brR(n + 4) * 0.3); } }
-    pat += [-1, 1].map((sd) => [0, 1, 2, 3].map((i) => { const k = i * 7 + (sd > 0 ? 700 : 600), y = fy - 16 + i * 6; return brS(sd * (halfAt(y) - 1), y, 6 + brR(k + 1) * 4, Math.PI + sd * (0.5 + brR(k + 2) * 0.3), 0.8, 0.5); }).join('')).join('');
+    // 仿台灣犬實際虎斑：密集、細、會斷開的深色波浪直紋，由背往下流到腹側；底色加深成斑駁
+    pat = `<ellipse cx="0" cy="${r(-34 * sy)}" rx="${r(hw * 1.1)}" ry="${r(40 * sy)}" fill="${dk(c[1], 0.3)}" opacity=".35"/>`;
+    for (let x = -hw + 2, col = 0; x < hw; x += 4.2, col++) {
+      const q = col * 31, ph = brR(q) * 6.28;
+      let y = ny + 6 + brR(q + 1) * 6, seg = '';
+      while (y < -3) {
+        const len = 6 + brR(q + y * 7) * 14, w = 0.8 + brR(q + y * 3) * 1.5;
+        let d = '';
+        for (let t = 0; t <= len; t += 3) { const yy = y + t, xx = x + Math.sin(yy * 0.35 + ph) * 1.6 + (brR(q + yy) - 0.5) * 1.2; if (Math.abs(xx) > halfAt(yy) + 2) break; d += `${d ? 'L' : 'M'}${r(xx)},${r(yy)}`; }
+        if (d.includes('L')) seg += `<path d="${d}" fill="none" stroke="${brB}" stroke-width="${r(w)}" stroke-linecap="round" stroke-linejoin="round" opacity="${r(0.5 + brR(q + y) * 0.35)}"/>`;
+        y += len + 2 + brR(q + y * 5) * 6;
+      }
+      pat += seg;
+    }
+    // 頭：額頭與臉頰細紋
+    for (let x = -hhw + 3, col = 0; x < hhw - 2; x += 4, col++) { if (Math.abs(x) < 7) continue; const q = col * 13 + 900, y0 = top + 4 + brR(q) * 4, len = 8 + brR(q + 1) * 10; let d = ''; for (let t = 0; t <= len; t += 3) { const yy = y0 + t; if (Math.abs(Math.abs(x) - exx0) < 6 && Math.abs(yy - fy) < 6) break; d += `${d ? 'L' : 'M'}${r(x + Math.sin(yy * 0.4 + col) * 1.2)},${r(yy)}`; } if (d.includes('L')) pat += `<path d="${d}" fill="none" stroke="${brB}" stroke-width="${r(0.7 + brR(q + 2) * 0.8)}" stroke-linecap="round" opacity=".5"/>`; }
   }
+
 
 
 
@@ -201,7 +214,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   let mark = '';
   if (H === 'leopardcat') mark = [-1, 1].map((sd) => `<path d="M${sd * 4},${fy - 10}Q${sd * 6},${r((fy + top) / 2)} ${sd * 3},${top + 6}" fill="none" stroke="${C.art.white}" stroke-width="3" stroke-linecap="round" opacity=".85"/><path d="M${sd * 10},${fy - 11}Q${sd * 14},${r((fy + top) / 2)} ${sd * 12},${top + 9}" fill="none" stroke="${OL}" stroke-width="2" stroke-linecap="round" opacity=".45"/>`).join('');
   else if (H === 'magpie') mark = `<path d="M${r(-hw * 1.2)},${top - 4}H${r(hw * 1.2)}V${r(fy - 16)}Q0,${r(fy - 6)} ${r(-hw * 1.2)},${r(fy - 16)}Z" fill="${dk(c[2], 0.55)}" opacity=".9"/>`;
-  else if (DOG && (MIX || breed === 'belly')) mark = `<ellipse cx="0" cy="${r(ny + 18)}" rx="${r(hhw * 0.55)}" ry="18" fill="${C.art.white}" opacity=".75"/>`;
+  else if (DOG && breed === 'belly') mark = `<ellipse cx="0" cy="${r(ny + 18)}" rx="${r(hhw * 0.55)}" ry="18" fill="${C.art.white}" opacity=".75"/>`;
   else if (MAC) {
     const fw = hhw * 0.95;
     mark = `<path d="M${r(-hw - 6)},${fy - 6}Q${r(-hhw * 0.5)},${fy - 30} 0,${fy - 20}Q${r(hhw * 0.5)},${fy - 30} ${r(hw + 6)},${fy - 6}V${top - 6}H${r(-hw - 6)}Z" fill="${dk(c[1], 0.15)}"/>`
@@ -274,7 +287,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const backWings = BIRD ? [-1, 1].map((sd) => `<g transform="translate(${r(sd * halfAt(-50) * 0.9)},-58) rotate(${sd * 4}) scale(.92)"><g id="${id}a${sd < 0 ? 'l' : 'r'}">${wing(sd)}</g></g>`).join('') : '';
   /** 前腳從項圈下方開始，腳掌落在地面 */
   const legY = r(ny + 14), L = -2 - legY;
-  const dogLeg = (sd: number) => `<path d="M${-sd - 7},-2V${L - 6}Q${-sd - 7},${L} ${-sd},${L}Q${-sd + 7},${L} ${-sd + 7},${L - 6}V-2Z" fill="${c[1]}" ${stk}/><ellipse cx="${-sd}" cy="${L - 3}" rx="8.5" ry="4.5" fill="${c[1]}" ${stk}/><path d="M${-sd - 3},${L - 5.5}v3M${-sd + 3},${L - 5.5}v3" stroke="${OL}" stroke-width="1.2" opacity=".6"/><path d="M${-sd - 3},4V${L - 10}" stroke="${C.art.white}" stroke-width="2" stroke-linecap="round" opacity=".3"/>${MIX ? Array.from({ length: Math.max(3, Math.round((L - 10) / 7)) }, (_, i) => { const n = i * 5 + sd * 40, sx = [-3, 2.5, -0.5, 3.5, -3.5, 1][i % 6]; return brS(-sd + sx + (brR(n) - 0.5) * 1.5, L - 9 - i * 7 + (brR(n + 3) - 0.5) * 2, 6 + brR(n + 1) * 4, Math.PI + sx * 0.06 + (brR(n + 2) - 0.5) * 0.2, 0.6, 0.5); }).join('') : ''}${breed === 'spots' ? `<circle cx="${-sd + 2}" cy="${r(L * 0.45)}" r="2.5" fill="${INK}" opacity=".85"/>` : ''}`;
+  const dogLeg = (sd: number) => `<path d="M${-sd - 7},-2V${L - 6}Q${-sd - 7},${L} ${-sd},${L}Q${-sd + 7},${L} ${-sd + 7},${L - 6}V-2Z" fill="${c[1]}" ${stk}/><ellipse cx="${-sd}" cy="${L - 3}" rx="8.5" ry="4.5" fill="${c[1]}" ${stk}/><path d="M${-sd - 3},${L - 5.5}v3M${-sd + 3},${L - 5.5}v3" stroke="${OL}" stroke-width="1.2" opacity=".6"/><path d="M${-sd - 3},4V${L - 10}" stroke="${C.art.white}" stroke-width="2" stroke-linecap="round" opacity=".3"/>${MIX ? Array.from({ length: Math.max(3, Math.round((L - 8) / 5.5)) }, (_, i) => { const k = i * 7 + sd * 23, y = 3 + i * 5.5 + (brR(k) - 0.5) * 3, x0 = -sd - 5 + brR(k + 1) * 4, x1 = x0 + 3 + brR(k + 2) * 6; if (brR(k + 3) < 0.2) return ''; return `<path d="M${r(x0)},${r(y + 1 + brR(k + 4) * 2)}L${r((x0 + x1) / 2)},${r(y - 0.5 + (brR(k + 5) - 0.5) * 2)}L${r(x1)},${r(y - 1 - brR(k + 6) * 2)}" fill="none" stroke="${brB}" stroke-width="${r(0.8 + brR(k + 7) * 1.2)}" stroke-linecap="round" stroke-linejoin="round" opacity="${r(0.5 + brR(k + 8) * 0.3)}"/>`; }).join('') : ''}${breed === 'spots' ? `<circle cx="${-sd + 2}" cy="${r(L * 0.45)}" r="2.5" fill="${INK}" opacity=".85"/>` : ''}`;
   const arms = [-1, 1].map((sd) => DOG ? `<g transform="translate(${r(sd * halfAt(legY) * 0.42)},${legY})"><g id="${id}a${sd < 0 ? 'l' : 'r'}">${dogLeg(sd)}</g></g>` : BIRD ? '' : `<g transform="translate(${r(sd * halfAt(-40) * 0.76)},-42)"><g id="${id}a${sd < 0 ? 'l' : 'r'}"><ellipse cx="${sd * -1}" cy="12" rx="8" ry="11" fill="${c[1]}" ${stk}/><path d="M${sd * -1 - 3},20v2M${sd * -1 + 3},20v2" stroke="${OL}" stroke-width="1.2"/>${PANG ? [-4, 0, 4].map((x) => `<path d="M${x - sd},21q1.5,6 -1.5,9" fill="none" stroke="${C.art.pet6}" stroke-width="2.4" stroke-linecap="round"/>`).join('') : MAC ? `<ellipse cx="${-sd}" cy="18" rx="6" ry="5" fill="${C.art.pet25}" stroke="${OL}" stroke-width="1.2"/><path d="M${-sd - 3},21v3M${-sd},22v3M${-sd + 3},21v3" stroke="${dk(C.art.pet25, 0.3)}" stroke-width="1.2" stroke-linecap="round"/>` : ''}</g></g>`).join('');
   let acc = '';
   const collar = DOG && p.acc !== 'scarf' && p.acc !== 'bow' ? (() => { const cy = ny + 5, nw = halfAt(cy + 2) * 0.96, y = r(cy); return `<path d="M${r(-nw)},${y}Q0,${r(cy + 9)} ${r(nw)},${y}L${r(nw)},${r(cy + 5)}Q0,${r(cy + 14)} ${r(-nw)},${r(cy + 5)}Z" fill="${C.art.pet20}" stroke="${C.art.pet21}" stroke-width="1"/><circle cx="0" cy="${r(cy + 15)}" r="4.5" fill="${C.art.pet23}" stroke="${C.art.pet24}" stroke-width="1"/>`; })() : '';
