@@ -68,16 +68,16 @@ function shapePts(sh: PetShape): Array<[number, number]> {
 const BODY_FIT: Record<string, [number, number]> = { round: [1, 1], drop: [0.9, 1.08], square: [1.12, 0.94] };
 
 /** 平滑外框：回傳 SVG 路徑與取樣點（給輪廓量測用） */
-function shapeOutline(shape: PetShape, hw: number, sy: number, feather?: [number, number]): { d: string; poly: Array<[number, number]> } {
+function shapeOutline(shape: PetShape, hw: number, sy: number, feather?: [number, number, number?]): { d: string; poly: Array<[number, number]> } {
   let R = shapePts(shape).map(([x, y]) => [x * hw, y * sy] as [number, number]);
   if (feather) {
     // 長毛直接長在外框上：身側那段加密取樣，往下每 11 單位一束，越往下越往外翹、到束尾收回，形成往下垂的柔軟毛尖
-    const [y0, y1] = feather, P = 9.5, out: Array<[number, number]> = [R[0]];
+    const [y0, y1] = feather as [number, number], P = 9.5, out: Array<[number, number]> = [R[0]];
     for (let i = 1; i < R.length; i++) {
-      const [ax, ay] = R[i - 1], [bx, by] = R[i], steps = by > y0 && ay < y1 ? Math.ceil((by - ay) / 1.4) : 1;
+      const [ax, ay] = R[i - 1], [bx, by] = R[i], steps = (by > y0 && ay < y1) || ay < y0 ? Math.max(Math.ceil((by - ay) / 1.4), Math.ceil(Math.abs(bx - ax) / 1.4)) : 1;
       for (let k = 1; k <= steps; k++) { const t = k / steps; out.push([ax + (bx - ax) * t, ay + (by - ay) * t]); }
     }
-    R = out.map(([x, y]) => { if (y <= y0 || y >= y1) return [x, y]; const u = (y - y0) / (y1 - y0), ph = ((y - y0) % P) / P; const env = Math.min(1, u * 3) * Math.min(1, (1 - u) * 5); return [x + 7.5 * env * Math.pow(ph, 1.2) * Math.pow(1 - ph, 0.3), y] as [number, number]; });
+    R = out.map(([x, y]) => { if (y < y0 - 4) { const top0 = R[0][1], v = Math.max(0, 1 - (y - top0) / (y0 - 4 - top0)); const ph = (x % 9) / 9; return [x, y - 4.5 * v * Math.pow(ph, 1.2) * Math.pow(1 - ph, 0.3)] as [number, number]; } if (y <= y0 || y >= y1) return [x, y]; const u = (y - y0) / (y1 - y0), ph = ((y - y0) % P) / P; const env = Math.min(1, u * 3) * Math.min(1, (1 - u) * 5), ruff = 8 * Math.exp(-(((y - (feather[2] ?? y0)) / 9) ** 2)); return [x + ruff + 7.5 * env * Math.pow(ph, 1.2) * Math.pow(1 - ph, 0.3), y] as [number, number]; });
   }
   const ring: Array<[number, number]> = [...R, [0, R[R.length - 1][1] < 0 && R[R.length - 1][0] < hw * 0.3 ? R[R.length - 1][1] + 2 : 0], ...R.slice(1).reverse().map(([x, y]) => [-x, y] as [number, number])];
   const n = ring.length, at = (i: number) => ring[(i + n) % n];
@@ -111,7 +111,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
   const shape = MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
-  const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD ? [shape.ny * sy + 4, -4] : undefined);
+  const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD ? [shape.fy * sy - 10, -4, shape.ny * sy] : undefined);
   const sh = `<path d="${bodyD}"/>`;
   /** 貴賓（泰迪熊剪）：沿輪廓畫細捲毛線 */
   const curlPts: number[][] = [];
@@ -260,7 +260,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   let fur = '';
   if (p.fur === 'tuft') fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
   // 黃金獵犬長毛：柔軟往下垂的波浪毛束（不是尖刺），身側由上而下層層覆蓋
-  if (GOLD) fur = `<path d="M-7,${r(top + 4)}C-5,${r(top - 3)} -1,${r(top - 3)} 0,${r(top + 2)}C1,${r(top - 4)} 6,${r(top - 3)} 7,${r(top + 4)}" fill="none" stroke="${OL}" stroke-width="1.6" stroke-linecap="round"/>`;
+  if (GOLD) fur = '';
   else if (POODLE) { const rx = PRX, ry = PRY; fur = [200, 225, 250, 270, 290, 315, 340].map((deg) => { const t = deg * Math.PI / 180, x = Math.cos(t) * (rx - 4), y = fy - 2 + Math.sin(t) * (ry - 4); return `<path d="M${r(x - 3)},${r(y)}a3,3 0 1,1 3.5,2.6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".5"/>`; }).join(''); }
   else if (p.fur === 'fluffy') fur = [-1, 1].map((sd) => `<path d="M${r(sd * (halfAt(-52) - 4))},-52l${sd * 10},5l${-sd * 6},5l${sd * 9},5l${-sd * 11},5" fill="${c[1]}" ${stk}/>`).join('') + `<path d="M-10,${top + 3}l4,-9l4,7l4,-9l4,7l4,-8l2,10" fill="${c[1]}" ${stk}/>`;
   const exx = Math.min(18, hhw * 0.5);
