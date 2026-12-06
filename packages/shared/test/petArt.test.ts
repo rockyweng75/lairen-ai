@@ -67,6 +67,15 @@ describe('petArt', () => {
     expect(mag).toContain(C.art.pet20); // 紅腳
     expect(mag).not.toContain('<ellipse cx="-22" cy="-3"'); // 不是一般的橢圓腳
   });
+  it('狗：耳朵依選項變立耳／垂耳／折耳、前腳站立、項圈（圍巾或領結時不畫）', () => {
+    const dog = (x: Partial<PetParts>) => petSvg({ ...DEFAULT_PET_PARTS, habit: 'dog', ...x }, look, 'g', 'anim', C).svg;
+    const ears = ['cat', 'bunny', 'bear'].map((e) => dog({ ears: e as PetParts['ears'] }));
+    expect(new Set(ears).size).toBe(3);
+    for (const e of ears) expect(bad(e)).toBe(false);
+    expect(dog({ acc: 'none' })).toContain(C.art.pet23); // 項圈吊牌
+    expect(dog({ acc: 'scarf' })).not.toContain(`r="4.5" fill="${C.art.pet23}"`);
+    expect(dog({})).toContain('id="gal"');
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
