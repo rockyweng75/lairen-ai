@@ -109,7 +109,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const PRX = hhw + 3, PRY = shape.head.ry * sy + 9;
   // 米克斯虎斑（火焰紋）：兩端尖的深色長紋從身體兩側往上、往中間竄，密集且不規則；額側與前腳也有（固定亂數，畫面不跳動）
   const exx0 = Math.min(18, hhw * 0.5);
-  const brB = dk(c[1], 0.62), brR = (n: number) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
+  const brB = dk(c[1], 0.45), brR = (n: number) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
   const brS = (x: number, y: number, len: number, ang: number, w0: number, o0: number) => { const w = w0 * 1.6, o = Math.min(0.95, o0 + 0.2); const dx = Math.sin(ang) * len, dy = Math.cos(ang) * len, px = Math.cos(ang) * w, py = -Math.sin(ang) * w, bend = (brR(x * 3 + y) - 0.5) * len * 0.5; return `<path d="M${r(x)},${r(y)}Q${r(x + dx / 2 + px + bend)},${r(y + dy / 2 + py)} ${r(x + dx)},${r(y + dy)}Q${r(x + dx / 2 - px + bend)},${r(y + dy / 2 - py)} ${r(x)},${r(y)}Z" fill="${brB}" opacity="${r(o)}"/>`; };
   const droop = [30, 10, 0][g], ex = Math.min(28, hhw * 0.7), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
   let back = '', ears = '', antl = '';
