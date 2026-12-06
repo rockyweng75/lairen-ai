@@ -27,11 +27,13 @@ const gradeOf = (s: PetLookState) => { const a = (s.full + s.mood + s.clean) / 3
  * 寬度是身體半寬的倍數；fy＝眼睛高度、eb＝耳朵根部、ny＝脖子（圍巾、領結）、w＝整體寬度倍數。
  */
 interface Ell { w: number; cy: number; ry: number; taper?: number; /** 超橢圓指數（>2 較方、頭頂較平） */ p?: number }
-interface PetShape { head: Ell; body: Ell; neck?: { w: number; y0: number; y1: number }; /** 兩頰蓬毛：在 y 附近的外框長出往外下方的尖毛 */ cheek?: { y: number; a: number }; fy: number; eb: number; ny: number; w: number }
+interface PetShape { head: Ell; body: Ell; neck?: { w: number; y0: number; y1: number }; /** 兩頰蓬毛：在 y 附近的外框長出往外下方的尖毛 */ cheek?: { y: number; a: number; h?: number; n?: number }; fy: number; eb: number; ny: number; w: number }
 const CAT_SHAPE: PetShape = { head: { w: 0.74, cy: -70, ry: 22 }, body: { w: 1, cy: -26, ry: 32 }, fy: -70, eb: -86, ny: -50, w: 1 };
 /** 鳥：身體離地，用細腳站著 */
 /** 家貓：頭較寬、頭頂較平、兩頰有蓬毛（臉呈飯糰形） */
 const HOUSECAT_SHAPE: PetShape = { head: { w: 0.82, cy: -69, ry: 22, p: 2.25 }, body: { w: 1, cy: -27, ry: 33 }, cheek: { y: -62, a: 0.1 }, fy: -70, eb: -85, ny: -50, w: 1 };
+/** 布偶貓：兩頰長毛蓬成一圈往下垂的鬃毛（較長、較寬、毛束較多） */
+const RAGDOLL_SHAPE: PetShape = { ...HOUSECAT_SHAPE, cheek: { y: -56, a: 0.24, h: 13, n: 3 } };
 const BIRD_SHAPE: PetShape = { head: { w: 0.62, cy: -84, ry: 18 }, body: { w: 1, cy: -46, ry: 34, taper: 0.4 }, fy: -84, eb: -96, ny: -68, w: 1 };
 export const PET_SHAPES: Record<string, PetShape> = {
   cat: CAT_SHAPE,
@@ -59,11 +61,11 @@ function shapePts(sh: PetShape): Array<[number, number]> {
   const out: Array<[number, number]> = [[0, top]];
   const bot = Math.min(0, sh.body.cy + sh.body.ry);
   const ck = sh.cheek;
-  for (let y = top + 3; y < bot; y += ck && Math.abs(y - ck.y) < 10 ? 1.5 : 4) {
+  for (let y = top + 3; y < bot; y += ck && Math.abs(y - ck.y) < (ck.h ?? 9) + 1 ? 1.2 : 4) {
     let x = smax(ellX(sh.head, y), ellX(sh.body, y));
     if (sh.neck && y >= sh.neck.y0 && y <= sh.neck.y1) x = smax(x, sh.neck.w);
     // 兩頰蓬毛：兩撮往下的尖毛（鋸齒，往下尖、往上收）
-    if (ck && Math.abs(y - ck.y) < 9) { const u = (y - ck.y + 9) / 18, ph = (u * 3) % 1; x += ck.a * Math.sin(u * Math.PI) * Math.pow(ph, 1.4); }
+    if (ck && Math.abs(y - ck.y) < (ck.h ?? 9)) { const hh = ck.h ?? 9, u = (y - ck.y + hh) / (2 * hh), ph = (u * (ck.n ?? 3)) % 1; x += ck.a * Math.pow(Math.sin(u * Math.PI), 0.7) * (0.25 + 0.95 * Math.pow(ph, 1.2) * Math.pow(1 - ph, 0.35)) * (0.6 + 0.4 * u); }
     out.push([Math.max(0.05, x), y]);
   }
   if (bot === 0) out.push([Math.max(0.3, ellX(sh.body, 0)), 0]);
@@ -120,7 +122,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const DAL = breed === 'spots', dalC = dk(c[2], 0.55), dogBase = DAL ? C.art.white : c[1];
   const mixDark = dk(c[1], 0.55), dogEarC = HUSKY ? dk(c[1], 0.5) : DAL ? dalC : '';
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
-  const shape = H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
+  const shape = CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
   const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD || CLONG ? [shape.ny * sy + 4, -4] : undefined);
   const sh = `<path d="${bodyD}"/>`;
@@ -259,6 +261,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     else if (TORT) { pat = `<rect x="${r(-W)}" y="${r(top - 12)}" width="${r(W * 2)}" height="${r(-top + 14)}" fill="${catD}" opacity=".85"/>`; for (let i = 0; i < 26; i++) { const x = (cR(i * 7 + 1) - 0.5) * hw * 2.2, y = top + cR(i * 7 + 2) * (-top - 4); if (Math.abs(x) < 12 && y > fy - 4 && y < fy + 22) continue; pat += blob(x, y, 5 + cR(i * 7 + 3) * 8, i * 13, i % 3 ? c[1] : dk(c[1], 0.2)); } pat += `<path d="M0,${r(fy - 14)}L-3,${r(top + 2)}L3,${r(top + 2)}Z" fill="${c[1]}"/>`; }
     else if (CLONG) pat = `<rect x="${r(-W)}" y="${r(top - 12)}" width="${r(W * 2)}" height="${r(-top + 14)}" fill="${c[3]}"/><ellipse cx="0" cy="${r(-30 * sy)}" rx="${r(hw * 1.1)}" ry="${r(30 * sy)}" fill="${dk(c[3], 0.1)}"/>`
       + `<radialGradient id="${id}rm" cx=".5" cy=".55" r=".5"><stop offset=".55" stop-color="${catD}" stop-opacity=".92"/><stop offset="1" stop-color="${catD}" stop-opacity="0"/></radialGradient><ellipse cx="0" cy="${r(fy - 2)}" rx="${r(hhw * 1.25)}" ry="${r(-(top - fy) + 8)}" fill="url(#${id}rm)"/>` + blaze + bib(1) + `<ellipse cx="0" cy="-12" rx="${r(hw * 0.42)}" ry="18" fill="${C.art.white}"/>`
+      + [-1, 1].map((sd) => [0, 5, 10].map((dy, k) => { const x0 = sd * (halfAt(-66 * sy + dy) - 3); return `<path d="M${r(x0)},${r(-66 * sy + dy)}q${sd * 4},5 ${sd * (5 + k)},${10 + k * 2}" fill="none" stroke="${dk(c[3], 0.2)}" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>`; }).join('')).join('')
       + [-0.5, -0.2, 0.15, 0.45].map((f) => `<path d="M${r(f * hhw)},${r(ny + 2)}c2,6 -1,12 1,${r(18 - Math.abs(f) * 8)}" fill="none" stroke="${dk(c[3], 0.15)}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`).join('');
     else if (CMIX) pat = bib(0.95) + `<ellipse cx="0" cy="${r(fy + 13)}" rx="${r(hhw * 0.55)}" ry="10" fill="${C.art.white}"/>` + blob(-hw * 0.6, -40 * sy, 14, 91, catD) + blob(hw * 0.7, -22 * sy, 12, 97, catD) + blob(hhw * 0.45, top + 6, 10, 103, catD);
   }
