@@ -36,7 +36,9 @@ describe('petArt', () => {
     expect(draw({ habit: 'macaque' })).toContain(C.art.pet25);
     expect(draw({ habit: 'magpie', mouth: 'beak' })).toContain(C.art.pet20);
     expect(draw({ habit: 'magpie', mouth: 'beak' })).not.toContain(C.art.pet16);
-    expect(draw({ habit: 'leopardcat' }).length).toBeGreaterThan(draw({ habit: 'cat' }).length);
+    const stripe = `stroke="${C.art.white}" stroke-width="3" stroke-linecap="round" opacity=".85"`;
+    expect(draw({ habit: 'leopardcat' })).toContain(stripe); // 石虎額頭白紋
+    expect(draw({ habit: 'cat' })).not.toContain(stripe);
   });
   it('習性影響外形：穿山甲鱗甲鋸齒邊＋爪子、獼猴側耳＋粉紅手掌、梅花鹿沒選耳朵也有鹿耳（每種身體都畫得出來）', () => {
     for (const body of ['round', 'drop', 'square'] as const) for (const habit of ['pangolin', 'macaque', 'deer'] as const) for (const stage of [0, 1, 2]) {
@@ -49,12 +51,12 @@ describe('petArt', () => {
     const mac = petSvg({ ...DEFAULT_PET_PARTS, habit: 'macaque', ears: 'bear' }, look, 'h', 'open', C).svg;
     expect(n(mac, C.art.pet25)).toBeGreaterThan(3);
     const deer = petSvg({ ...DEFAULT_PET_PARTS, habit: 'deer', ears: 'none' }, look, 'h', 'open', C).svg;
-    expect(deer.length).toBeGreaterThan(petSvg({ ...DEFAULT_PET_PARTS, habit: 'cat', ears: 'none' }, look, 'h', 'open', C).svg.length);
+    expect(deer.length).toBeGreaterThan(petSvg({ ...DEFAULT_PET_PARTS, habit: 'leopardcat', ears: 'none' }, look, 'h', 'open', C).svg.length);
   });
   it('身形依習性：每種外框都不同；梅花鹿最高（有脖子）、倉鼠最矮；體型選項只微調胖瘦', () => {
     const outline = (habit: PetParts['habit'], body: PetParts['body'] = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body }, look, 'b', 'open', C);
     const paths = PET_PART_OPTIONS.habit.map(([h]) => outline(h).svg.match(/<clipPath id="bc"><path d="([^"]+)"/)![1]);
-    expect(new Set(paths).size).toBe(new Set(PET_PART_OPTIONS.habit.map(([h]) => ({ leopardcat: 'cat' } as Record<string, string>)[h] ?? h)).size);
+    expect(new Set(paths).size).toBe(paths.length); // 家貓頭型（寬頭、兩頰蓬毛）與石虎不同
     expect(outline('deer').meta.top).toBeLessThan(outline('cat').meta.top);
     expect(outline('hamster').meta.top).toBeGreaterThan(outline('cat').meta.top);
     expect(outline('cat', 'drop').meta.hw).toBeLessThan(outline('cat').meta.hw);
