@@ -134,6 +134,10 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.rabbit?.feather).toBe('獅子兔');
     expect(PET_PATTERN_BREED.cat).toBe(CAT_PATTERN_BREED);
     expect(rab({ pattern: 'vmark' })).toContain(`fill="${C.art.pet9}"`); // 喜馬拉雅兔：紅眼
+    const lop = rab({ ears: 'lop' });
+    expect(lop).not.toBe(rab({}));
+    expect(bad(lop)).toBe(false);
+    for (const h of PET_PART_OPTIONS.habit) expect(bad(petSvg({ ...DEFAULT_PET_PARTS, habit: h[0], ears: 'lop' }, { ...look, stage: 2 }, 'g', 'open', C).svg)).toBe(false); // 每種習性都能選垂耳
     expect(rab({ pattern: 'solid' })).toContain('H2.8V'); // 門牙
     expect(rab({ pattern: 'solid' }).length).toBeLessThan(rab({ pattern: 'feather' }).length); // 獅子兔：多一圈鬃毛
   });

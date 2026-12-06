@@ -19,7 +19,7 @@ export const PET_PART_OPTIONS = {
   habit: PET_HABITS,
   body: [['round', '標準', 1], ['drop', '修長', 1], ['square', '圓胖', 1]],
   fur: [['tuft', '呆毛', 1], ['fluffy', '蓬鬆', 1], ['smooth', '光滑', 1]],
-  ears: [['cat', '貓耳', 1], ['bunny', '兔耳', 1], ['bear', '熊耳', 1], ['none', '沒有', 1]],
+  ears: [['cat', '貓耳', 1], ['bunny', '兔耳', 1], ['lop', '垂耳', 1], ['bear', '熊耳', 1], ['none', '沒有', 1]],
   extra: [['none', '沒有', 1], ['wings', '小翅膀', 3], ['antenna', '觸角', 5], ['horns', '小角', 6], ['antlers', '鹿角', 1]],
   eyes: [['round', '圓點眼', 1], ['bean', '豆豆眼', 1], ['sparkle', '亮眼', 1]],
   mouth: [['cat', '貓嘴＋鬍鬚', 1], ['smile', '微笑', 1], ['beak', '小嘴喙', 1]],
