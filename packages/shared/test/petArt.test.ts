@@ -86,7 +86,9 @@ describe('petArt', () => {
     const breeds = PET_PART_OPTIONS.pattern.map(([v]) => dog({ pattern: v }));
     expect(new Set(breeds).size).toBe(breeds.length);
     for (const b of breeds) expect(bad(b)).toBe(false);
-    expect(dog({ pattern: 'spots' }).split(`fill="${C.art.ink}" opacity=".85"`).length).toBeGreaterThan(10); // 大麥町黑斑
+    const dal = dog({ pattern: 'spots' });
+    expect(dal).toContain(`fill="${C.art.white}" opacity=".94"`); // 大麥町白底
+    expect(dal.match(/<ellipse [^>]*transform="rotate/g)!.length).toBeGreaterThan(20); // 大小不一的斑點
     const poodle = dog({ pattern: 'scales', ears: 'cat' });
     expect(poodle.match(/rx="12" ry="16"/g)?.length).toBe(2); // 泰迪熊剪：不論耳朵選項都是圓垂耳
     expect(poodle).toMatch(/<ellipse cx="0" cy="[-\d.]+" rx="[\d.]+" ry="[\d.]+" fill="url\(#gg\)"/); // 圓頭畫在身體前面
