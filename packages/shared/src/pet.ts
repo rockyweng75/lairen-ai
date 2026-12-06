@@ -32,7 +32,7 @@ export type PetPartKey = keyof typeof PET_PART_OPTIONS;
 /** 習性選狗時，花紋對應的名犬（外觀依此畫出名犬特徵） */
 export const DOG_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '柴犬', spots: '大麥町', stripes: '台灣犬', vmark: '哈士奇', scales: '貴賓', solid: '拉不拉多', feather: '黃金獵犬', none: '米克斯' };
 /** 貓的花紋對應品種（作圖見 petArt.ts） */
-export const CAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '賓士貓', spots: '三花', stripes: '虎斑', vmark: '暹羅', scales: '玳瑁', solid: '純色貓', feather: '長毛貓', none: '米克斯' };
+export const CAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '賓士貓', spots: '三花', stripes: '虎斑', vmark: '暹羅', scales: '玳瑁', solid: '純色貓', feather: '布偶貓', none: '米克斯' };
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];

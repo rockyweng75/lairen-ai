@@ -112,11 +112,13 @@ describe('petArt', () => {
     for (const b of all) expect(bad(b)).toBe(false);
     expect(CAT_PATTERN_BREED.belly).toBe('賓士貓');
     expect(CAT_PATTERN_BREED.vmark).toBe('暹羅');
+    expect(CAT_PATTERN_BREED.feather).toBe('布偶貓');
+    expect(cat({ pattern: 'feather' })).toContain(`fill="${C.art.pet13}"`); // 布偶貓：藍眼
     const pal = C.palettes[DEFAULT_PET_PARTS.color], dark = petDarken(pal[0], 0.5);
     expect(cat({ pattern: 'vmark' })).toContain(`fill="${dark}"`); // 暹羅：耳朵、臉、腳、尾巴深色
     expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="13" ry="7" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪
     const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
-    expect(bodyLen(cat({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(cat({ pattern: 'belly' })) * 1.5); // 長毛貓：長毛長在外框上
+    expect(bodyLen(cat({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(cat({ pattern: 'belly' })) * 1.5); // 布偶貓：長毛長在外框上
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
