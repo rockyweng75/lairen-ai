@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       buildType:
-        description: 建置類型
+        description: 建置類型（debug＝用 debug 金鑰簽署、內含 JS 的獨立安裝檔，不需要 Metro）
         type: choice
         options: [release, debug]
         default: release
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write # 推 v* tag 時把 APK 附到 Release
+      contents: write # 推 v* tag 附到 Release；手動打包發布到測試版 Release
     env:
       BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.buildType || 'release' }}
     steps:
@@ -97,8 +97,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          # debug 只建 arm64-v8a（省空間與時間）；release 建全部架構
-          if [ "$BUILD_TYPE" = "release" ]; then task=assembleRelease; arch=armeabi-v7a,arm64-v8a,x86,x86_64; else task=assembleDebug; arch=arm64-v8a; fi
+          # 兩種都用 assembleRelease：JS 會打包進 APK，安裝後不需要開發伺服器（assembleDebug 會去連 Metro，開啟就報錯）
+          # debug：沒有簽署環境變數，沿用範本的 debug 金鑰簽署；只建 arm64-v8a（省空間與時間）。release：正式金鑰、全部架構
+          if [ "$BUILD_TYPE" = "release" ]; then arch=armeabi-v7a,arm64-v8a,x86,x86_64; else arch=arm64-v8a; fi
+          task=assembleRelease
           ./gradlew "$task" "-PreactNativeArchitectures=$arch" --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" -Dkotlin.daemon.jvm.options="-Xmx2g"
 
       - name: 整理 APK
@@ -106,6 +108,7 @@ jobs:
         run: |
           f=$(find app/android/app/build/outputs/apk -name '*.apk' | head -n 1)
           [ -n "$f" ] || { echo "::error::找不到 APK"; exit 1; }
+          case "$f" in *unsigned*) echo "::error::APK 沒有簽署（$f），手機無法安裝"; exit 1;; esac
           name="lairen-ai-${BUILD_TYPE}-${GITHUB_REF_NAME//\//-}.apk"
           cp "$f" "$name"
           echo "path=$name" >> "$GITHUB_OUTPUT"
@@ -121,6 +124,44 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 14
           if-no-files-found: error
+
+      # 手動打包：放到固定的測試版 Release（debug-latest／release-latest），每次覆蓋成最新版，載點直接是 .apk
+      # 有設定公開的下載專用 repo（變數 RELEASES_REPO＋secret RELEASES_TOKEN）就發布到那裡，不用登入 GitHub 就能下載；
+      # 沒設定時發布到本 repo（私人 repo 要登入才能下載）
+      # 載點：https://github.com/<目標 repo>/releases/download/<類型>-latest/lairen-ai-<類型>.apk
+      - name: 發布到測試版 Release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          OWN_TOKEN: ${{ github.token }}
+          PUBLIC_REPO: ${{ vars.RELEASES_REPO }}
+          PUBLIC_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          SRC: ${{ steps.apk.outputs.path }}
+        run: |
+          tag="${BUILD_TYPE}-latest"
+          asset="lairen-ai-${BUILD_TYPE}.apk"
+          cp "$SRC" "$asset"
+          now=$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')
+          if [ -n "$PUBLIC_REPO" ] && [ -n "$PUBLIC_TOKEN" ]; then
+            repo="$PUBLIC_REPO"; export GH_TOKEN="$PUBLIC_TOKEN"; target=()
+          else
+            if [ -n "$PUBLIC_REPO$PUBLIC_TOKEN" ]; then echo "::warning::RELEASES_REPO 與 RELEASES_TOKEN 要兩個都設定，這次改發布到本 repo"; fi
+            repo="$GITHUB_REPOSITORY"; export GH_TOKEN="$OWN_TOKEN"; target=(--target "$GITHUB_SHA")
+          fi
+          notes="自動打包的${BUILD_TYPE}版（每次手動打包都會覆蓋）。
+          - commit：${GITHUB_SHA::7}（${GITHUB_REF_NAME}）
+          - 打包時間：${now}（台灣時間）"
+          title="測試版（${BUILD_TYPE}）${now}"
+          # 不刪除重建（剛刪掉的 tag 立刻重建會失敗）：已存在就覆蓋檔案、更新說明；本 repo 另把 tag 移到這次的 commit
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            if [ ${#target[@]} -gt 0 ]; then
+              gh api -X PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            fi
+            gh release upload "$tag" "$asset" --repo "$repo" --clobber
+            gh release edit "$tag" --repo "$repo" --title "$title" --notes "$notes" --prerelease --latest=false
+          else
+            gh release create "$tag" "$asset" --repo "$repo" "${target[@]}" --title "$title" --notes "$notes" --prerelease --latest=false
+          fi
+          echo "載點：${GITHUB_SERVER_URL}/${repo}/releases/download/${tag}/${asset}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 附到 GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')

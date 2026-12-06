@@ -1,0 +1,84 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
+import { petBallSvg, petCardSvg, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
+
+const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
+const C: PetArtColors = { palettes: tokens.pet.palettes.map((p: { value: string[] }) => p.value), art: tokens.pet.art };
+const bad = (svg: string) => /undefined|NaN/.test(svg);
+const look = { full: 80, mood: 80, clean: 80, stage: 2 };
+
+describe('petArt', () => {
+  it('色票數量與名稱一致', () => expect(C.palettes.length).toBe(PET_COLOR_NAMES.length));
+  it('每個部位選項、顏色、階段、表情都畫得出來', () => {
+    for (const [key, opts] of Object.entries(PET_PART_OPTIONS)) for (const [v] of opts) for (const stage of [0, 1, 2]) {
+      const p = { ...DEFAULT_PET_PARTS, [key]: v } as PetParts;
+      expect(bad(petSvg(p, { ...look, stage }, 'x', 'anim', C).svg), `${key}=${v}`).toBe(false);
+    }
+    for (let color = 0; color < PET_COLOR_NAMES.length; color++) expect(bad(petThumbSvg({ ...DEFAULT_PET_PARTS, color }, look, C))).toBe(false);
+    for (const em of PET_EYE_MODES) expect(bad(petSvg(DEFAULT_PET_PARTS, { full: 10, mood: 10, clean: 10, stage: 0 }, 'x', em, C).svg)).toBe(false);
+  });
+  it('anim 模式輸出全部表情供舞台切換', () => {
+    const { svg, meta } = petSvg(DEFAULT_PET_PARTS, look, 'p', 'anim', C);
+    for (const em of PET_EYE_MODES) expect(svg).toContain(`id="pe_${em}"`);
+    expect(meta.k).toBe(1);
+  });
+  it('狀態反映在外觀：髒污、眼淚、餓的嘴', () => {
+    const sad = petSvg(DEFAULT_PET_PARTS, { full: 10, mood: 10, clean: 10, stage: 1 }, 'x', 'open', C).svg;
+    const ok = petSvg(DEFAULT_PET_PARTS, look, 'x', 'open', C).svg;
+    expect(sad).toContain(C.art[Object.keys(C.art).find((k) => C.art[k] === '#7d5d3f')!]);
+    expect(ok).not.toContain('#7d5d3f');
+  });
+  it('細節：鼻子、台灣動物特徵（石虎額頭白紋、藍鵲紅嘴紅腳、獼猴粉紅臉、黑熊淺色口鼻）', () => {
+    const draw = (x: Partial<PetParts>) => petSvg({ ...DEFAULT_PET_PARTS, ...x }, look, 'd', 'open', C).svg;
+    expect(draw({ habit: 'twbear', ears: 'bear' })).toContain(C.art.pet26);
+    expect(draw({ habit: 'macaque' })).toContain(C.art.pet25);
+    expect(draw({ habit: 'magpie', mouth: 'beak' })).toContain(C.art.pet20);
+    expect(draw({ habit: 'magpie', mouth: 'beak' })).not.toContain(C.art.pet16);
+    expect(draw({ habit: 'leopardcat' }).length).toBeGreaterThan(draw({ habit: 'cat' }).length);
+  });
+  it('習性影響外形：穿山甲鱗甲鋸齒邊＋爪子、獼猴側耳＋粉紅手掌、梅花鹿沒選耳朵也有鹿耳（每種身體都畫得出來）', () => {
+    for (const body of ['round', 'drop', 'square'] as const) for (const habit of ['pangolin', 'macaque', 'deer'] as const) for (const stage of [0, 1, 2]) {
+      expect(bad(petSvg({ ...DEFAULT_PET_PARTS, habit, body, ears: 'none' }, { ...look, stage }, 'h', 'anim', C).svg), `${habit}-${body}`).toBe(false);
+    }
+    const n = (svg: string, needle: string) => svg.split(needle).length - 1;
+    const pang = petSvg({ ...DEFAULT_PET_PARTS, habit: 'pangolin' }, look, 'h', 'open', C).svg;
+    expect(n(pang, 'rotate(')).toBeGreaterThan(8);
+    expect(pang).toContain(C.art.pet6);
+    const mac = petSvg({ ...DEFAULT_PET_PARTS, habit: 'macaque', ears: 'bear' }, look, 'h', 'open', C).svg;
+    expect(n(mac, C.art.pet25)).toBeGreaterThan(3);
+    const deer = petSvg({ ...DEFAULT_PET_PARTS, habit: 'deer', ears: 'none' }, look, 'h', 'open', C).svg;
+    expect(deer.length).toBeGreaterThan(petSvg({ ...DEFAULT_PET_PARTS, habit: 'cat', ears: 'none' }, look, 'h', 'open', C).svg.length);
+  });
+  it('身形依習性：每種外框都不同；梅花鹿最高（有脖子）、倉鼠最矮；體型選項只微調胖瘦', () => {
+    const outline = (habit: PetParts['habit'], body: PetParts['body'] = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body }, look, 'b', 'open', C);
+    const paths = PET_PART_OPTIONS.habit.map(([h]) => outline(h).svg.match(/<clipPath id="bc"><path d="([^"]+)"/)![1]);
+    expect(new Set(paths).size).toBe(new Set(PET_PART_OPTIONS.habit.map(([h]) => ({ leopardcat: 'cat' } as Record<string, string>)[h] ?? h)).size);
+    expect(outline('deer').meta.top).toBeLessThan(outline('cat').meta.top);
+    expect(outline('hamster').meta.top).toBeGreaterThan(outline('cat').meta.top);
+    expect(outline('cat', 'drop').meta.hw).toBeLessThan(outline('cat').meta.hw);
+    expect(outline('cat', 'square').meta.hw).toBeGreaterThan(outline('cat').meta.hw);
+  });
+  it('鳥與藍鵲：細腳站著、收起的翅膀（揮動用同一組 id）、藍鵲長尾黑帶白尖', () => {
+    const mag = petSvg({ ...DEFAULT_PET_PARTS, habit: 'magpie', extra: 'wings', tail: 'long' }, look, 'm', 'anim', C).svg;
+    expect(mag).toContain('id="mal"');
+    expect(mag).not.toContain('id="mwl"'); // 不再畫背後的小翅膀
+    expect(mag).toContain(C.art.pet20); // 紅腳
+    expect(mag).not.toContain('<ellipse cx="-22" cy="-3"'); // 不是一般的橢圓腳
+  });
+  it('所有背景組合與擺設', () => {
+    for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
+      const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
+      const { bg, night } = petSceneSvg(sc, t, C);
+      expect(bad(bg + night + petPropsSvg(sc, { full: 20, clean: 20 }, t, 200, 'tennis', C))).toBe(false);
+    }
+  });
+  it('手、食物、球、特效、卡片', () => {
+    for (const tp of ['pat', 'poke', 'open', 'hold', 'sponge']) for (const s of [0, 1, 2]) expect(bad(petHandSvg(tp, s, C))).toBe(false);
+    for (const [f] of PET_FOODS) for (const b of [0, 1, 2, 3]) expect(bad(petFoodSvg(f, b, 'm', C))).toBe(false);
+    for (const [k] of PET_BALLS) expect(bad(petBallSvg(k, C))).toBe(false);
+    for (const k of ['heart', 'star', 'z', 'bubble', 'note', 'tongue']) expect(petFxSvg(k, C)).not.toBe('');
+    expect(bad(petCardSvg(DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, look, 'night', C))).toBe(false);
+  });
+});

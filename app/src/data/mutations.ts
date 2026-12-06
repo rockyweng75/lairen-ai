@@ -21,6 +21,7 @@ import { pickBillFields, type BillFields, type PaymentFields } from './bills';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
+import { checkPet, checkPetWalk, type PetParts, type PetScene } from '@home/shared';
 import { adoptedEvent, canNudge, pollDeadlineAt, pollState, pollVoteId, validatePoll, validateVote, type PollAnswer, type PollLike, type PollVoteLike } from '@home/shared';
 
 /**
@@ -1469,6 +1470,44 @@ export const mutations = {
     return { label: share ? '更新我的聯絡方式（分享給家人）' : '更新我的聯絡方式（只有我看得到）', ops: [prev ? patch('contact', id, fields) : create('contact', id, fields)], ids: { id } };
   },
 
+  // ── 電子寵物（issue 147）：每人一隻（id＝成員 id），只存名字、部位、背景；等級與狀態都推算、不存 ──
+  /** 領養或修改自己的寵物；level＝目前推算的等級（未解鎖的選項不能選） */
+  savePet(s: SyncState, me: string | null, input: { name: string; parts: PetParts; scene: PetScene }, level: number): Mutation | string {
+    if (!me) return '請先加入家庭';
+    if (!getRow(s, 'member', me)) return '找不到你的成員資料';
+    const err = checkPet(input, level);
+    if (err) return err;
+    const prev = getRow<{ name: string; parts: PetParts; scene: PetScene }>(s, 'pet', me);
+    const fields = { name: input.name.trim(), parts: { ...input.parts }, scene: { ...input.scene, props: [...input.scene.props] } };
+    // 已軟刪除（成員曾被移除）的寵物重新建立會蓋掉舊資料並恢復
+    if (!prev) return { label: `領養「${fields.name}」`, ops: [create('pet', me, fields)], ids: { id: me } };
+    const changed: Record<string, unknown> = {};
+    if (prev.name !== fields.name) changed.name = fields.name;
+    if (JSON.stringify(prev.parts) !== JSON.stringify(fields.parts)) changed.parts = fields.parts;
+    if (JSON.stringify(prev.scene) !== JSON.stringify(fields.scene)) changed.scene = fields.scene;
+    if (!Object.keys(changed).length) return '沒有變更';
+    const label = changed.name && Object.keys(changed).length === 1 ? `改名為「${fields.name}」` : changed.scene && !changed.parts && !changed.name ? '更換背景' : `更新「${fields.name}」的外型`;
+    return { label, ops: [patch('pet', me, changed)], ids: { id: me } };
+  },
+  /** 帶寵物散步（issue 147）：只記步數與分鐘（不含位置），只能記自己的 */
+  recordPetWalk(s: SyncState, me: string | null, input: { steps: number; minutes: number; date: string }, today: string): Mutation | string {
+    if (!me || !getRow(s, 'member', me)) return '請先加入家庭';
+    if (!getRow(s, 'pet', me)) return '先領養寵物才能帶出門';
+    const steps = Math.round(input.steps);
+    const minutes = Math.max(1, Math.round(input.minutes));
+    const err = checkPetWalk({ steps, minutes, date: input.date }, today);
+    if (err) return err;
+    const id = uuid();
+    return { label: `散步 ${steps.toLocaleString('en-US')} 步`, ops: [create('petWalk', id, { memberId: me, date: input.date, steps, minutes })], ids: { id } };
+  },
+  deletePetWalk(id: string): Mutation {
+    return { label: '刪除散步紀錄', ops: [del('petWalk', id)] };
+  },
+  /** 復原寵物的變更：prev＝修改前（null＝剛領養，復原就是刪除） */
+  undoPet(me: string, prev: { name: string; parts: PetParts; scene: PetScene } | null): Mutation {
+    return prev ? { label: '復原寵物', ops: [patch('pet', me, { name: prev.name, parts: prev.parts, scene: prev.scene })] } : { label: '取消領養', ops: [del('pet', me)] };
+  },
+
   // ── 親友圈（#95）：只記自家的標記與物主端借出狀態；對方家庭的內容不寫進紀錄 ──
   /** 把自家物品標記到親友圈（只發布名稱、狀態、備註；不含位置、價格） */
   markForCircle(s: SyncState, itemId: string, input: { mode: CircleMode; circles: string[]; note?: string | null }): Mutation | string {
@@ -1596,6 +1635,9 @@ export const mutations = {
       if (!target) return '找不到這位成員';
       if (input.removeMember!.memberId === input.memberId) return '不能移除自己';
       ops.push(del('member', input.removeMember!.memberId));
+      // issue 147 成員移除時寵物一起軟刪除
+      const pet = getRow(s, 'pet', input.removeMember!.memberId);
+      if (pet) ops.push(del('pet', input.removeMember!.memberId));
       for (const [deviceId, publicKey] of Object.entries(target.devices ?? {})) {
         excluded.add(deviceId);
         const upToSeq = input.removeMember!.upToSeq[deviceId] ?? 0;

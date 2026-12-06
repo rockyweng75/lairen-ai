@@ -5,7 +5,7 @@ import { liveRows, type SyncState } from './sync';
 import { shoppingViews } from './ledger';
 
 /** 各模組的入口路由（#63：倉管入口改為物品頁，首頁是跨模組的「今天」） */
-export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/items', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle', life: '/life' };
+export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/items', ledger: '/ledger', plans: '/plans', vehicle: '/vehicle', life: '/life', pet: '/pet' };
 
 /**
  * 路由第一段屬於哪個模組（不在表內的是全家共用：今天、家庭與設定、通知、助手…）。
@@ -14,7 +14,7 @@ export const MODULE_ROUTE: Partial<Record<ModuleKey, string>> = { inventory: '/i
 const AREA_MODULE: Record<string, ModuleKey> = {
   items: 'inventory', shopping: 'inventory', locations: 'inventory',
   item: 'inventory', asset: 'inventory', quantities: 'inventory', 'purchase-add': 'inventory', scan: 'inventory', purchase: 'inventory', 'used-up': 'inventory', circles: 'inventory',
-  ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life',
+  ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life', pet: 'pet', 'pet-ar': 'pet',
   // #80 家庭計劃的出席調查：家庭計劃上鎖或停用時一起擋
   polls: 'plans', anniversaries: 'plans', 'calendar-sync': 'plans',
 };
@@ -67,6 +67,7 @@ export function moduleSummaries(s: SyncState, today = todayTaipei()): Partial<Re
     out.vehicle = n ? `${n} 台車` : '還沒有車輛';
   }
   if (on.includes('life')) out.life = '天氣・車班・油價';
+  if (on.includes('pet')) out.pet = '一起做家事，寵物會長大';
   return out;
 }
 

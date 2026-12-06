@@ -49,6 +49,8 @@ for (const tok of t.shadow.tokens) {
   shadows.dark[k] = shadow(tok.value.dark);
 }
 
+const petColors = { palettes: t.pet.palettes.map((p) => p.value), art: t.pet.art };
+
 const body = `// 由 scripts/gen-tokens.js 自 design/tokens.json 產生，請勿手改。
 // 來源：${t.name} v${t.version}（${t.meta?.source ?? ''}）
 
@@ -68,6 +70,9 @@ export const radius = ${JSON.stringify(scale(t.radius.tokens, 'radius-'), null, 
 export const size = ${JSON.stringify(scale(t.size.tokens, 'size-'), null, 2)} as const;
 
 export const shadows = ${JSON.stringify(shadows, null, 2)} as const;
+
+/** 電子寵物插圖用色（不隨主題變化；只給 petArt 與寵物舞台） */
+export const petColors = ${JSON.stringify(petColors, null, 2)} as const;
 `;
 fs.writeFileSync(out, body);
 console.log(`已產生 ${path.relative(process.cwd(), out)}（${Object.keys(colors.light).length} 色、${Object.keys(type).length} 字級）`);

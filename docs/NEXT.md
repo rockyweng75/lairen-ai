@@ -1,4 +1,4 @@
-# 接手說明（給雲端 Claude Code session，2026-12-01）
+# 接手說明（給雲端 Claude Code session，2026-12-04）
 
 > 以雲端開發為主（claude.ai/code 雲端 session），實機測試由擁有者在本機進行。開新 session 先讀本檔＋CLAUDE.md＋docs/INDEX.md，其他文件只讀相關章節。GitHub 操作一律用 `gh api`（REST）；雲端環境擋 GraphQL，`gh pr`／`gh issue` 等指令會失敗。
 
@@ -13,11 +13,13 @@
 - 擁有者說「打包 APK」：照 docs/apk.md §2 觸發 workflow，完成後提供載點
 
 ## 目前狀態
-- main 已含 #86～#141（回報問題、法律文件、GPS 天氣、模組上鎖、家人共用金鑰、親友圈、整合補強、助手意圖、統一入口、連結指令、來人啊語氣、生活資訊圖示 #102、家庭通訊錄 #106、主動提醒 #109、家庭計劃用餐／調查／紀念日／手機月曆 #80、固定支出 #81、隱私權政策 1.2.2 補手機月曆、首頁「今天」與底部分頁統一 #63、安全等級「最高」／中繼裝置簽章／硬體證明／信任的自架環境 #59）
-- 待審 PR：#145 App 內使用教學（#144）
+- main 已含 #86～#141（回報問題、法律文件、GPS 天氣、模組上鎖、家人共用金鑰、親友圈、整合補強、助手意圖、統一入口、連結指令、來人啊語氣、生活資訊圖示 #102、家庭通訊錄 #106、主動提醒 #109、家庭計劃用餐／調查／紀念日／手機月曆 #80、固定支出 #81、隱私權政策 1.2.2 補手機月曆、首頁「今天」與底部分頁統一 #63、安全等級「最高」／中繼裝置簽章／硬體證明／信任的自架環境 #59、線上打包 APK #143、App 內使用教學 #144）
+- 待審 PR：無
 - 待確認：#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
-- #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity：需 `npx expo prebuild --clean` 重建 APK
+- #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot：需 `npx expo prebuild --clean` 重建 APK
+- #147 電子寵物與帶寵物出門（相機疊圖、合照、散步計步、地點紀念）：已實作（分支 `claude/brave-feynman-9z57pn`），改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
+- #144 使用教學：官網步驟與費用待擁有者實機對照修正（`packages/shared/src/guides.ts`，改完更新 `verifiedAt`）
 - #59 硬體證明：部分手機的葉憑證有效期間異常，實機若驗證失敗先看「憑證已過期或尚未生效」
 - Dependabot：#66～#76、#119；@noble 1→2 為大版本，需驗證加密相容（舊資料可解密）後才合併
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）

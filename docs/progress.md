@@ -339,3 +339,37 @@
 - 測試：shared `guides.test.ts`（14）、app `guides.test.ts`（4：路由都存在、狀態不含金鑰、關閉使用分享、不寫 onboarding）
 - e2e：新增 `e2e/guides.web.js`（17 項通過）
 - 需實機：見 handoff「使用教學」；官網步驟（最低儲值、TDX 審核、載具申請）請擁有者對照官網修正
+
+## 電子寵物（#147）
+
+- 擁有者決定見 issue #147；互動 demo 在 `poc/pet-demo/index.html`
+- `@home/shared` `pet.ts`：部位與背景選項（含解鎖等級）、台灣動物外型、`checkPet`／`normalizePet`、`petStatus`（飽足、心情、乾淨、分級）、`petExp`（協作、同日去重、每日上限、連續加成、週完成率加成）、`petLevel`、最愛食物、動作與台詞；`petArt.ts`：寵物、背景、擺設、手、食物、球、特效的 SVG 產生器（顏色由呼叫端傳入）
+- tokens：design/tokens.json 新增 `pet` 區段（10 組身體配色＋插圖用色），`gen:tokens` 產生 `petColors`
+- App：模組 `pet`（預設關閉、可上鎖）；`data/pet.ts`（全家狀態、家事紀錄→經驗值、全家寵物）；mutations `savePet`／`undoPet`、成員移除時軟刪除寵物；`/pet`（舞台、狀態與建議、等級、互動、家人的寵物、自訂 BottomSheet）；今天頁寵物卡
+- 舞台：`app/pet-stage/engine.js`＋petArt → `npm run gen:pet-stage -w app` 產生 `src/features/pet/stageHtml.ts`；手機用 react-native-webview（**新增原生套件，需 `npx expo prebuild --clean` 重建 APK**），網頁版用 sandbox iframe；音效 WebAudio 合成
+- 測試：shared `pet.test.ts`（17）、`petArt.test.ts`（6，所有選項組合都畫得出來）；app `pet.test.ts`（8，含舞台檔是否最新）
+- e2e：新增 `e2e/pet.web.js`（6 項通過）
+- 需實機：見 handoff「電子寵物」
+
+## 帶寵物出門（#147 延伸，相機疊圖 AR）
+
+- 擁有者決定：相機疊圖（不用 ARCore）；合照、出門地點紀念、寵物互動、散步記步數四項都做
+- shared：`PetChoreKind` 加 `walk`、`checkPetWalk`、`petWalkExp`（1000 步 10 點、每天最多 30）；`petArt.petFrameSvg`（合照用，透明背景）
+- App：`/pet-ar`（CameraView＋透明舞台 `ar` 模式＋DeviceMotion 錨定；合照 view-shot 合成存相簿；Pedometer 計步；概略定位→鄉鎮區）；`features/pet/ar.ts`（姿態→方位仰角、位置、照片座標）、`places.ts`（本機 `pet.places`）；mutations `recordPetWalk`／`deletePetWalk`；`/pet` 加「帶出門」卡（最近散步、出門紀念）
+- 新增原生套件 expo-sensors、expo-media-library、react-native-view-shot（**需 `npx expo prebuild --clean` 重建 APK**）；app.json 加 motionPermission、擋 `READ_MEDIA_VISUAL_USER_SELECTED`／`ACCESS_MEDIA_LOCATION`
+- 隱私權政策 1.2.4（小版號，不需重新同意）：新增 3.13、權限表加體能活動與存相簿
+- 測試：shared pet 19 項；app pet 11 項（散步驗證與作者檢查、每日上限、地點、疊圖數學）；e2e `pet.web.js` 10 項通過
+- 需實機：見 handoff「電子寵物」最後兩項
+
+## 寵物外觀細節（#147 延伸）
+
+- `petArt.petSvg`：所有寵物加鼻子、身體光澤與陰影（底部、手臂下）、毛流線（呆毛／蓬鬆）、圓眼與亮晶晶眼的眼皮、睫毛與虹膜反光、開心時腮紅斜線、腳掌反光、貓耳內毛、長尾高光與環紋、捲尾尾尖
+- 台灣動物特徵：石虎額頭白紋＋耳朵白斑＋尾巴環紋、台灣藍鵲黑頭＋紅嘴紅腳＋白尾尖、台灣獼猴粉紅臉、台灣黑熊淺色口鼻（tokens 新增 `pet.art.pet26`）、梅花鹿／狗／熊耳淺色口鼻
+- 舞台已重新產生（`gen:pet-stage`）；shared `petArt.test.ts` 加細節測試
+- 外形依習性調整（擁有者回饋：穿山甲、獼猴看不出來）：穿山甲＝沿身體外框的鱗甲鋸齒邊＋大片覆瓦鱗、上寬下尖的頭與長吻、淺色肚子、寬扁鱗片尾、白色長爪（取代花紋）；獼猴＝頭側圓耳、頭頂深色毛帽與毛流、心形粉紅臉、眉骨、鼻孔、白色口鼻、臉頰側毛、粉紅手掌；梅花鹿＝耳朵選「沒有」時畫橫向鹿耳、白色斑點；圓／水滴／方三種身體都適用
+- 擁有者回饋「要身形特徵」：還原外框裝飾版，改為**身體外框本身依習性變形**（`PET_SHAPES`：頭橢圓＋身體橢圓＋脖子平滑接合，正面 Q 版坐姿）：貓／石虎頭身分明、狗胸前飽滿、兔下半身寬、倉鼠圓胖幾乎沒脖子、鳥／藍鵲蛋形上寬下窄、黑熊壯碩、穿山甲尖頂圓甲殼、獼猴小頭大身、梅花鹿細長脖子最高
+- 「身體」選項改名「體型」：標準／修長／圓胖（存的值不變，只微調胖瘦）；腳改畫在身體前面
+- 擁有者回饋「藍鵲改細腳、翅膀 NG」：鳥／藍鵲身體離地、細腳三趾（藍鵲紅腳），手臂改成貼身收起的翅膀（覆羽、飛羽線，藍鵲翅尖白；揮手動作沿用同一組 id）；不再畫背後的白色小翅膀（藍鵲預設外型不套用小翅膀）；藍鵲身形較瘦長、長尾三根往後下垂（黑帶白尖）
+- 擁有者回饋「翅膀後收、眼睛過大」：鳥／藍鵲翅膀改畫在身體後面，只露出側邊與翅尖（仍是同一組 id，可拍動）；所有動物眼睛縮小為原本的 74%
+- 擁有者決定眼睛走簡單風格（不走水汪汪）：實心黑眼＋一個小亮點，拿掉睫毛、眼皮線、虹膜、星星反光；選項改名「圓點眼／豆豆眼／亮眼」（存的值不變）
+
