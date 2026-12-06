@@ -167,6 +167,8 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.bird?.stripes).toBe('虎皮鸚鵡');
     expect(bird({ pattern: 'belly' })).toContain(`fill="${C.art.pet9}"`); // 文鳥：紅嘴
     expect(bird({ pattern: 'stripes' })).toContain(`fill="${C.art.pet13}"`); // 虎皮：藍色蠟膜
+    expect(PET_PATTERN_BREED.bird?.none).toBe('鷹');
+    expect(bird({ pattern: 'none' })).toContain(`fill="${C.art.pet10}"`); // 鷹：黃嘴黃眼
     expect(bird({ pattern: 'solid' }).length).toBeLessThan(bird({ pattern: 'feather' }).length); // 鳳頭：多冠羽
   });
   it('所有背景組合與擺設', () => {
