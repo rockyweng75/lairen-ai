@@ -141,6 +141,20 @@ describe('petArt', () => {
     expect(rab({ pattern: 'solid' })).toContain('H2.8V'); // 門牙
     expect(rab({ pattern: 'solid' }).length).toBeLessThan(rab({ pattern: 'feather' }).length); // 獅子兔：多一圈鬃毛
   });
+  it('倉鼠：花紋對應品種，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'hamster', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.ears).toBe('bear');
+    const ham = (x: Partial<PetParts>) => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', 'open', C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => ham({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const b of all) expect(bad(b)).toBe(false);
+    expect(PET_PATTERN_BREED.hamster?.belly).toBe('黃金鼠');
+    expect(PET_PATTERN_BREED.hamster?.scales).toBe('熊貓鼠');
+    expect(ham({ pattern: 'solid' })).toContain(`fill="${C.art.pet25}"`); // 粉紅腳掌
+    expect(ham({ pattern: 'solid' })).toContain('H2.8V'); // 門牙
+    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
+    expect(bodyLen(ham({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(ham({ pattern: 'solid' })) * 1.3); // 長毛鼠：長毛長在外框上
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
