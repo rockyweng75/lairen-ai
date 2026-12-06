@@ -44,8 +44,8 @@ export const PET_SHAPES: Record<string, PetShape> = {
   macaque: { head: { w: 0.66, cy: -76, ry: 19 }, body: { w: 0.98, cy: -30, ry: 30 }, fy: -76, eb: -88, ny: -56, w: 1 },
   deer: { head: { w: 0.58, cy: -88, ry: 16 }, body: { w: 0.95, cy: -24, ry: 28 }, neck: { w: 0.36, y0: -84, y1: -42 }, fy: -88, eb: -100, ny: -66, w: 0.92 },
 };
-/** 米克斯（修長獵犬）：小頭、長脖子、深胸細腰、長腿 */
-const HOUND_SHAPE: PetShape = { head: { w: 0.6, cy: -90, ry: 18 }, body: { w: 0.8, cy: -40, ry: 36, taper: 0.38 }, neck: { w: 0.36, y0: -86, y1: -58 }, fy: -90, eb: -104, ny: -68, w: 0.9 };
+/** 米克斯（修長獵犬）：窄長頭、長脖子、深胸細腰、長腿（頭不可太圓，避免像吉娃娃） */
+const HOUND_SHAPE: PetShape = { head: { w: 0.5, cy: -88, ry: 22 }, body: { w: 0.8, cy: -40, ry: 36, taper: 0.38 }, neck: { w: 0.36, y0: -86, y1: -58 }, fy: -95, eb: -104, ny: -68, w: 0.9 };
 const ellX = (e: Ell, y: number) => { const u = (y - e.cy) / e.ry; if (Math.abs(u) >= 1) return 0; const x = e.w * Math.sqrt(1 - u * u); return u > 0 && e.taper ? x * (1 - e.taper * u) : x; };
 /** 外框右半邊的點（x 為身體半寬的倍數） */
 function shapePts(sh: PetShape): Array<[number, number]> {
@@ -117,7 +117,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   for (const sd of [-1, 1]) {
     // 狗：耳朵依選項變成狗耳（立耳＝台灣犬／柴犬、垂耳、折耳）；貴賓（泰迪熊剪）一律是圓垂耳
     if (POODLE) { const ecx = r(sd * (hhw + 4)), ecy = r(fy + 6); dogEars += `<ellipse cx="${ecx}" cy="${ecy}" rx="12" ry="16" transform="rotate(${sd * -8} ${ecx} ${ecy})" fill="${dk(c[1], 0.08)}" ${stk}/>` + [-6, 3, 11].map((y) => `<path d="M${r(sd * (hhw + 1))},${r(fy + y)}q${sd * 4},-3 ${sd * 7},0" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".6"/>`).join(''); continue; }
-    if (DOG && p.ears === 'cat') { ears += `<g transform="translate(${r(sd * ex)},${eb + 2}) rotate(${sd * (droop + 10)}) scale(${sd},1)"><path d="M-15,8C-14,-6 -8,-20 -1,-25C5,-18 13,-4 14,6Z" fill="${dogEarC || c[1]}" ${stk}/><path d="M-8,4C-7,-5 -4,-12 -1,-16C3,-11 7,-3 7,3Z" fill="${HUSKY ? C.art.white : c[4]}"/></g>`; continue; }
+    if (DOG && p.ears === 'cat') { ears += `<g transform="translate(${r(sd * ex)},${eb + 2}) rotate(${sd * (droop + 10)}) scale(${r(sd * (MIX ? 0.78 : 1))},${MIX ? 0.78 : 1})"><path d="M-15,8C-14,-6 -8,-20 -1,-25C5,-18 13,-4 14,6Z" fill="${dogEarC || c[1]}" ${stk}/><path d="M-8,4C-7,-5 -4,-12 -1,-16C3,-11 7,-3 7,3Z" fill="${HUSKY ? C.art.white : c[4]}"/></g>`; continue; }
     if (DOG && p.ears === 'bunny') { dogEars += `<g transform="translate(${r(sd * (hhw - 4))},${eb + 6}) rotate(${sd * (8 + droop * 0.5)})"><path d="M${-sd * 6},-4C${sd * 8},-10 ${sd * 18},0 ${sd * 16},22C${sd * 15},34 ${sd * 6},38 ${sd * 1},30C${-sd * 4},20 ${-sd * 8},6 ${-sd * 6},-4Z" fill="${dogEarC || dk(c[1], 0.12)}" ${stk}/></g>`; continue; }
     if (DOG && p.ears === 'bear') { dogEars += `<g transform="translate(${r(sd * (hhw - 8))},${eb + 4}) rotate(${sd * (droop + 8)})"><path d="M${-sd * 10},4C${-sd * 6},-10 ${sd * 10},-12 ${sd * 15},-2C${sd * 18},6 ${sd * 12},14 ${sd * 6},10C${sd * 2},6 ${-sd * 4},6 ${-sd * 10},4Z" fill="${dogEarC || dk(c[1], 0.12)}" ${stk}/></g>`; continue; }
     if (MAC && p.ears !== 'none') { ears += `<g transform="translate(${r(sd * (hhw + 1))},${fy - 2})"><circle cx="${sd * 3}" r="11" fill="${c[1]}" ${stk}/><path d="M${sd * 1},-6Q${sd * 11},-6 ${sd * 10},2Q${sd * 8},7 ${sd * 2},5" fill="${C.art.pet25}"/></g>`; continue; }
@@ -176,6 +176,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
       + `<ellipse cx="0" cy="${r(ny + 16)}" rx="${r(hhw * 0.62)}" ry="24" fill="${C.art.white}"/><ellipse cx="0" cy="-12" rx="${r(hw * 0.42)}" ry="20" fill="${C.art.white}" opacity=".9"/>`;
   }
   else if (POODLE) pat = [[-24, -36], [22, -30], [-10, -18], [30, -14], [-34, -16], [6, -38]].map(([x, y]) => `<path d="M${r(x * xs - 3)},${r(y * sy)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".45"/>`).join('') + curlPts.filter(([, y]) => y > ny + 6).map(([x, y]) => { const sd = x < 0 ? 1 : -1; return `<path d="M${r(x + sd * 3)},${r(y + 3)}q${sd * 3},-3 ${sd * 1},-6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`; }).join('');
+  if (MIX) { const B = dk(c[1], 0.45); pat = [-1, 1].map((sd) => [-60, -50, -40, -30, -20, -10].map((y, i) => { const yy = r(y * sy), x0 = sd * (halfAt(yy) + 2), len = halfAt(yy) * (0.55 + (i % 2) * 0.15); return `<path d="M${r(x0)},${yy}q${r(-sd * len * 0.35)},${i % 2 ? 4 : -3} ${r(-sd * len * 0.6)},1q${r(-sd * len * 0.25)},3 ${r(-sd * len * 0.4)},-1" fill="none" stroke="${B}" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>`; }).join('') + [-1, 1].map((yo) => `<path d="M${r(sd * (hhw + 2))},${r(fy + yo * 5)}q${-sd * 5},2 ${-sd * 9},0" fill="none" stroke="${B}" stroke-width="2" stroke-linecap="round" opacity=".55"/>`).join('')).join(''); }
   let dirt = '';
   if (s.clean < 60) {
     const n = Math.ceil((60 - s.clean) / 12);
@@ -207,7 +208,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const exx = Math.min(18, hhw * 0.5);
   const cheeks = [-1, 1].map((sd) => { const cx = r(sd * Math.min(hhw - 6, Math.max(exx + 11, hhw * 0.68))); return `<ellipse cx="${cx}" cy="${fy + 12}" rx="7" ry="4.5" fill="${C.art.pet8}" opacity="${r(0.12 + 0.6 * s.mood / 100)}"/>` + (s.mood >= 67 ? `<path d="M${r(cx - 4)},${fy + 13}l2,-3M${cx},${fy + 13}l2,-3M${r(cx + 4)},${fy + 13}l2,-3" stroke="${C.art.pet9}" stroke-width="1.1" stroke-linecap="round" opacity=".5"/>` : ''); }).join('');
   // 眼睛比例（擁有者回饋：原本太大）
-  const ee = es * 0.74;
+  const ee = es * (MIX ? 0.6 : 0.74);
   const one = (x: number, mode: string) => {
     const arc = (d: string) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
     if (mode === 'happy') return arc(`M${r(x - 7 * ee)},${fy + 2}Q${x},${r(fy - 7 * ee)} ${r(x + 7 * ee)},${fy + 2}`);
@@ -229,7 +230,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const eyes = em === 'anim' ? PET_EYE_MODES.map((m) => `<g id="${id}e_${m}"${m === 'open' ? '' : ' style="display:none"'}>${eyesOf(m)}</g>`).join('') : eyesOf(em);
   let brows = '';
   if (s.mood < 34) brows = [-1, 1].map((sd) => { const x = sd * exx; return `<path d="M${r(x + sd * 8)},${r(fy - 12 * ee)}L${r(x - sd * 5)},${r(fy - 16 * ee)}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`; }).join('');
-  const my = r(fy + 15 * es * 0.85);
+  const my = r(fy + (MIX ? 20 : 15 * 0.85) * es);
   let mouth: string;
   if (s.full < 30) mouth = `<ellipse cx="0" cy="${my}" rx="3.5" ry="4.5" fill="${INK}"/>`;
   else {
@@ -238,9 +239,9 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     else if (p.mouth === 'smile') mouth = s.mood >= 67 ? `<path d="M-8,${my}Q0,${my + 13} 8,${my}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 6}" rx="3.5" ry="2.5" fill="${C.art.pet15}"/>` : `<path d="M-7,${my}Q0,${my + cv} 7,${my}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
     else mouth = `<path d="M-6,${my - 2}L6,${my - 2}L0,${my + 6}Z" fill="${C.art.pet16}" stroke="${dk(C.art.pet16, 0.3)}" stroke-width="1"/>`;
   }
-  const muzzle = MIX ? `<ellipse cx="0" cy="${r(my - 3 * es)}" rx="${r(11 * es)}" ry="${r(12 * es)}" fill="${c[3]}"/>${MIX ? `<ellipse cx="0" cy="${r(my - 4 * es)}" rx="${r(8 * es)}" ry="${r(7 * es)}" fill="${mixDark}"/>` : ''}` : DOG ? `<path d="M0,${r(my - 12 * es)}C${r(15 * es)},${r(my - 12 * es)} ${r(17 * es)},${r(my + 8 * es)} 0,${r(my + 9 * es)}C${r(-17 * es)},${r(my + 8 * es)} ${r(-15 * es)},${r(my - 12 * es)} 0,${r(my - 12 * es)}Z" fill="${POODLE ? c[3] : C.art.white}" opacity=".85"/>` + [-1, 1].map((sd) => `<ellipse cx="${r(sd * Math.max(exx + 9, hhw * 0.66))}" cy="${r(fy + 13)}" rx="8" ry="6" fill="${C.art.white}" opacity=".5"/>`).join('')
+  const muzzle = MIX ? `<ellipse cx="0" cy="${r(my - 5 * es)}" rx="${r(9 * es)}" ry="${r(14 * es)}" fill="${c[3]}"/>${MIX ? `<path d="M${r(-8 * es)},${r(my - 12 * es)}Q0,${r(my - 15 * es)} ${r(8 * es)},${r(my - 12 * es)}Q${r(9 * es)},${r(my + 4 * es)} 0,${r(my + 6 * es)}Q${r(-9 * es)},${r(my + 4 * es)} ${r(-8 * es)},${r(my - 12 * es)}Z" fill="${mixDark}"/>` : ''}` : DOG ? `<path d="M0,${r(my - 12 * es)}C${r(15 * es)},${r(my - 12 * es)} ${r(17 * es)},${r(my + 8 * es)} 0,${r(my + 9 * es)}C${r(-17 * es)},${r(my + 8 * es)} ${r(-15 * es)},${r(my - 12 * es)} 0,${r(my - 12 * es)}Z" fill="${POODLE ? c[3] : C.art.white}" opacity=".85"/>` + [-1, 1].map((sd) => `<ellipse cx="${r(sd * Math.max(exx + 9, hhw * 0.66))}" cy="${r(fy + 13)}" rx="8" ry="6" fill="${C.art.white}" opacity=".5"/>`).join('')
     : PANG ? '' : MAC ? `<ellipse cx="0" cy="${r(my - 1)}" rx="${r(12 * es)}" ry="${r(8.5 * es)}" fill="${C.art.white}" opacity=".35"/>` : H === 'twbear' || H === 'deer' || p.ears === 'bear' ? `<ellipse cx="0" cy="${r(my - 3)}" rx="${r(13 * es)}" ry="${r(9 * es)}" fill="${H === 'twbear' ? C.art.pet26 : c[3]}" opacity=".85"/>` : '';
-  const brow = DOG ? [-1, 1].map((sd) => `<ellipse cx="${r(sd * (exx - 1))}" cy="${r(fy - (HUSKY ? 13 : 11) * es)}" rx="3.4" ry="2.2" fill="${breed === 'belly' || HUSKY ? C.art.white : c[3]}" stroke="${OL}" stroke-width=".8" opacity=".9"/>`).join('') : MAC ? [-1, 1].map((sd) => `<path d="M${r(sd * (exx + 9 * es))},${r(fy - 9 * es)}Q${r(sd * exx)},${r(fy - 15 * es)} ${r(sd * (exx - 9 * es))},${r(fy - 10 * es)}" fill="none" stroke="${dk(C.art.pet25, 0.25)}" stroke-width="3" stroke-linecap="round"/>`).join('') : '';
+  const brow = DOG ? [-1, 1].map((sd) => `<ellipse cx="${r(sd * (exx - 1))}" cy="${r(fy - (HUSKY ? 13 : MIX ? 8 : 11) * es)}" rx="3.4" ry="2.2" fill="${breed === 'belly' || HUSKY ? C.art.white : c[3]}" stroke="${OL}" stroke-width=".8" opacity=".9"/>`).join('') : MAC ? [-1, 1].map((sd) => `<path d="M${r(sd * (exx + 9 * es))},${r(fy - 9 * es)}Q${r(sd * exx)},${r(fy - 15 * es)} ${r(sd * (exx - 9 * es))},${r(fy - 10 * es)}" fill="none" stroke="${dk(C.art.pet25, 0.25)}" stroke-width="3" stroke-linecap="round"/>`).join('') : '';
   const snout = PANG ? `<path d="M-5,${fy + 6}q5,2 10,0M-4,${fy + 12}q4,2 8,0" fill="none" stroke="${c[2]}" stroke-width="1.1" opacity=".55"/><ellipse cx="0" cy="${fy + 22}" rx="4.2" ry="2.8" fill="${dk(c[2], 0.5)}"/><ellipse cx="-1.2" cy="${fy + 21.2}" rx="1.2" ry=".6" fill="${C.art.white}" opacity=".7"/>` : '';
   if (PANG) {
     const m2 = fy + 27.5;
