@@ -44,8 +44,8 @@ export const PET_SHAPES: Record<string, PetShape> = {
   macaque: { head: { w: 0.66, cy: -76, ry: 19 }, body: { w: 0.98, cy: -30, ry: 30 }, fy: -76, eb: -88, ny: -56, w: 1 },
   deer: { head: { w: 0.58, cy: -88, ry: 16 }, body: { w: 0.95, cy: -24, ry: 28 }, neck: { w: 0.36, y0: -84, y1: -42 }, fy: -88, eb: -100, ny: -66, w: 0.92 },
 };
-/** 米克斯（修長獵犬）：窄長頭、長脖子、深胸細腰、長腿（頭不可太圓，避免像吉娃娃） */
-const HOUND_SHAPE: PetShape = { head: { w: 0.5, cy: -88, ry: 22 }, body: { w: 0.8, cy: -40, ry: 36, taper: 0.38 }, neck: { w: 0.36, y0: -86, y1: -58 }, fy: -95, eb: -104, ny: -68, w: 0.9 };
+/** 米克斯（修長獵犬）：上寬下窄的楔形頭、長脖子、深胸細腰、長腿（頭不可太圓，避免像吉娃娃） */
+const HOUND_SHAPE: PetShape = { head: { w: 0.64, cy: -90, ry: 22, taper: 0.6 }, body: { w: 0.8, cy: -40, ry: 36, taper: 0.38 }, neck: { w: 0.46, y0: -80, y1: -58 }, fy: -95, eb: -104, ny: -68, w: 0.9 };
 const ellX = (e: Ell, y: number) => { const u = (y - e.cy) / e.ry; if (Math.abs(u) >= 1) return 0; const x = e.w * Math.sqrt(1 - u * u); return u > 0 && e.taper ? x * (1 - e.taper * u) : x; };
 /** 外框右半邊的點（x 為身體半寬的倍數） */
 function shapePts(sh: PetShape): Array<[number, number]> {
@@ -176,7 +176,12 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
       + `<ellipse cx="0" cy="${r(ny + 16)}" rx="${r(hhw * 0.62)}" ry="24" fill="${C.art.white}"/><ellipse cx="0" cy="-12" rx="${r(hw * 0.42)}" ry="20" fill="${C.art.white}" opacity=".9"/>`;
   }
   else if (POODLE) pat = [[-24, -36], [22, -30], [-10, -18], [30, -14], [-34, -16], [6, -38]].map(([x, y]) => `<path d="M${r(x * xs - 3)},${r(y * sy)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".45"/>`).join('') + curlPts.filter(([, y]) => y > ny + 6).map(([x, y]) => { const sd = x < 0 ? 1 : -1; return `<path d="M${r(x + sd * 3)},${r(y + 3)}q${sd * 3},-3 ${sd * 1},-6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`; }).join('');
-  if (MIX) { const B = dk(c[1], 0.45); pat = [-1, 1].map((sd) => [-60, -50, -40, -30, -20, -10].map((y, i) => { const yy = r(y * sy), x0 = sd * (halfAt(yy) + 2), len = halfAt(yy) * (0.55 + (i % 2) * 0.15); return `<path d="M${r(x0)},${yy}q${r(-sd * len * 0.35)},${i % 2 ? 4 : -3} ${r(-sd * len * 0.6)},1q${r(-sd * len * 0.25)},3 ${r(-sd * len * 0.4)},-1" fill="none" stroke="${B}" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>`; }).join('') + [-1, 1].map((yo) => `<path d="M${r(sd * (hhw + 2))},${r(fy + yo * 5)}q${-sd * 5},2 ${-sd * 9},0" fill="none" stroke="${B}" stroke-width="2" stroke-linecap="round" opacity=".55"/>`).join('')).join(''); }
+  if (MIX) {
+    // 虎斑「裂紋」：鋸齒狀、會分岔的深色細紋，由上往下裂開（固定亂數，畫面不跳動）
+    const B = dk(c[1], 0.5), rnd = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    const crack = (x: number, y: number, n: number, seg: number, sd: number, w: number) => { let d = `M${r(x)},${r(y)}`, fork = ''; for (let k = 0; k < seg; k++) { x += (k % 2 ? 1 : -1) * (1.5 + rnd(n + k) * 2.5) + sd * 0.8; y += 5 + rnd(n * 3 + k) * 3; d += `L${r(x)},${r(y)}`; if (k === 1) fork = `M${r(x)},${r(y)}l${r(sd * (4 + rnd(n + 9) * 3))},${r(4 + rnd(n + 7) * 3)}l${r(sd * 1.5)},4`; } return `<path d="${d}${fork}" fill="none" stroke="${B}" stroke-width="${w}" stroke-linejoin="miter" stroke-linecap="round" opacity=".7"/>`; };
+    pat = [-1, 1].map((sd) => [0.3, 0.5, 0.7, 0.9].map((a, i) => crack(sd * hw * a, ny + 6 + (i % 2) * 6, i * 7 + (sd > 0 ? 50 : 0), 5 + (i % 2), sd, 2.2)).join('') + [0.4, 0.62, 0.84].map((a, i) => crack(sd * hw * a, -26 + (i % 2) * 5, i * 5 + (sd > 0 ? 80 : 30), 4, sd, 2)).join('') + crack(sd * hhw * 0.62, top + 5, sd > 0 ? 99 : 13, 2, sd, 1.8) + crack(sd * hhw * 0.9, top + 10, sd > 0 ? 71 : 23, 3, sd, 1.8)).join('');
+  }
   let dirt = '';
   if (s.clean < 60) {
     const n = Math.ceil((60 - s.clean) / 12);

@@ -93,7 +93,7 @@ describe('petArt', () => {
     expect(DOG_PATTERN_BREED.belly).toBe('柴犬');
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
     expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
-    expect(dog({ pattern: 'none' }).split('stroke-width="2.4" stroke-linecap="round" opacity=".6"').length).toBeGreaterThan(10); // 虎斑紋
+    expect(dog({ pattern: 'none' }).split('stroke-linejoin="miter"').length).toBeGreaterThan(14); // 虎斑裂紋
     expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
     expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);
   });
