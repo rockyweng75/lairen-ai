@@ -91,11 +91,10 @@ describe('checkPet', () => {
 });
 
 describe('其他', () => {
-  it('套用預設外型：鎖住的選項保留原值', () => {
+  it('套用預設外型：藍鵲用鳥嘴，翅膀是身形的一部分（不再套用小翅膀）', () => {
     const p = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'magpie' }, 1);
-    expect(p.extra).toBe('none'); // 小翅膀 Lv.3
     expect(p.mouth).toBe('beak');
-    expect(applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'magpie' }, 3).extra).toBe('wings');
+    expect(applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'magpie', extra: 'antenna' }, 3).extra).toBe('none');
   });
   it('normalizePet 補齊缺欄位與未知值', () => {
     const r = normalizePet({ ears: 'bunny', eyes: 'x' as never }, { props: ['bed', 'zzz' as never] });

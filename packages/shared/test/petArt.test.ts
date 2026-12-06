@@ -54,11 +54,18 @@ describe('petArt', () => {
   it('身形依習性：每種外框都不同；梅花鹿最高（有脖子）、倉鼠最矮；體型選項只微調胖瘦', () => {
     const outline = (habit: PetParts['habit'], body: PetParts['body'] = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body }, look, 'b', 'open', C);
     const paths = PET_PART_OPTIONS.habit.map(([h]) => outline(h).svg.match(/<clipPath id="bc"><path d="([^"]+)"/)![1]);
-    expect(new Set(paths).size).toBe(new Set(PET_PART_OPTIONS.habit.map(([h]) => ({ leopardcat: 'cat', magpie: 'bird' } as Record<string, string>)[h] ?? h)).size);
+    expect(new Set(paths).size).toBe(new Set(PET_PART_OPTIONS.habit.map(([h]) => ({ leopardcat: 'cat' } as Record<string, string>)[h] ?? h)).size);
     expect(outline('deer').meta.top).toBeLessThan(outline('cat').meta.top);
     expect(outline('hamster').meta.top).toBeGreaterThan(outline('cat').meta.top);
     expect(outline('cat', 'drop').meta.hw).toBeLessThan(outline('cat').meta.hw);
     expect(outline('cat', 'square').meta.hw).toBeGreaterThan(outline('cat').meta.hw);
+  });
+  it('鳥與藍鵲：細腳站著、收起的翅膀（揮動用同一組 id）、藍鵲長尾黑帶白尖', () => {
+    const mag = petSvg({ ...DEFAULT_PET_PARTS, habit: 'magpie', extra: 'wings', tail: 'long' }, look, 'm', 'anim', C).svg;
+    expect(mag).toContain('id="mal"');
+    expect(mag).not.toContain('id="mwl"'); // 不再畫背後的小翅膀
+    expect(mag).toContain(C.art.pet20); // 紅腳
+    expect(mag).not.toContain('<ellipse cx="-22" cy="-3"'); // 不是一般的橢圓腳
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {

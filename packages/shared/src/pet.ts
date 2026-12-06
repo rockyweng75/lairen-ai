@@ -59,7 +59,7 @@ export const PET_PRESETS: Partial<Record<PetHabit, Partial<PetParts>>> = {
   twbear: { ears: 'bear', color: 7, pattern: 'vmark', extra: 'none', tail: 'puff', mouth: 'smile', eyes: 'round' },
   leopardcat: { ears: 'cat', color: 1, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'cat', eyes: 'round' },
   pangolin: { ears: 'none', color: 9, pattern: 'scales', extra: 'none', tail: 'long', mouth: 'smile', eyes: 'bean' },
-  magpie: { ears: 'none', color: 8, pattern: 'belly', extra: 'wings', tail: 'long', mouth: 'beak', eyes: 'sparkle' },
+  magpie: { ears: 'none', color: 8, pattern: 'belly', extra: 'none', tail: 'long', mouth: 'beak', eyes: 'sparkle' },
   macaque: { ears: 'bear', color: 4, pattern: 'belly', extra: 'none', tail: 'puff', mouth: 'smile', eyes: 'round' },
   deer: { ears: 'none', color: 9, pattern: 'spots', extra: 'antlers', tail: 'puff', mouth: 'smile', eyes: 'round' },
 };

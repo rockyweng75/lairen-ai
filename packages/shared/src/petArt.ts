@@ -29,7 +29,8 @@ const gradeOf = (s: PetLookState) => { const a = (s.full + s.mood + s.clean) / 3
 interface Ell { w: number; cy: number; ry: number; taper?: number }
 interface PetShape { head: Ell; body: Ell; neck?: { w: number; y0: number; y1: number }; fy: number; eb: number; ny: number; w: number }
 const CAT_SHAPE: PetShape = { head: { w: 0.74, cy: -70, ry: 22 }, body: { w: 1, cy: -26, ry: 32 }, fy: -70, eb: -86, ny: -50, w: 1 };
-const BIRD_SHAPE: PetShape = { head: { w: 0.62, cy: -74, ry: 18 }, body: { w: 1, cy: -38, ry: 38, taper: 0.45 }, fy: -74, eb: -86, ny: -58, w: 1 };
+/** 鳥：身體離地，用細腳站著 */
+const BIRD_SHAPE: PetShape = { head: { w: 0.62, cy: -84, ry: 18 }, body: { w: 1, cy: -46, ry: 34, taper: 0.4 }, fy: -84, eb: -96, ny: -68, w: 1 };
 export const PET_SHAPES: Record<string, PetShape> = {
   cat: CAT_SHAPE,
   leopardcat: CAT_SHAPE,
@@ -37,7 +38,7 @@ export const PET_SHAPES: Record<string, PetShape> = {
   rabbit: { head: { w: 0.7, cy: -66, ry: 20 }, body: { w: 1, cy: -22, ry: 29, taper: -0.12 }, fy: -66, eb: -80, ny: -47, w: 1 },
   hamster: { head: { w: 0.92, cy: -52, ry: 26 }, body: { w: 1.04, cy: -30, ry: 32 }, fy: -52, eb: -72, ny: -28, w: 1.06 },
   bird: BIRD_SHAPE,
-  magpie: BIRD_SHAPE,
+  magpie: { ...BIRD_SHAPE, body: { w: 0.86, cy: -46, ry: 36, taper: 0.45 }, w: 0.94 },
   twbear: { head: { w: 0.8, cy: -64, ry: 22 }, body: { w: 1.04, cy: -33, ry: 36 }, fy: -64, eb: -80, ny: -44, w: 1.04 },
   pangolin: { head: { w: 0.42, cy: -80, ry: 20 }, body: { w: 1, cy: -38, ry: 40 }, fy: -46, eb: -76, ny: -22, w: 1 },
   macaque: { head: { w: 0.66, cy: -76, ry: 19 }, body: { w: 0.98, cy: -30, ry: 30 }, fy: -76, eb: -88, ny: -56, w: 1 },
@@ -49,12 +50,13 @@ function shapePts(sh: PetShape): Array<[number, number]> {
   const top = Math.min(sh.head.cy - sh.head.ry, sh.body.cy - sh.body.ry);
   const smax = (a: number, b: number) => (a + b + Math.sqrt((a - b) ** 2 + 0.012)) / 2;
   const out: Array<[number, number]> = [[0, top]];
-  for (let y = top + 3; y < 0; y += 4) {
+  const bot = Math.min(0, sh.body.cy + sh.body.ry);
+  for (let y = top + 3; y < bot; y += 4) {
     let x = smax(ellX(sh.head, y), ellX(sh.body, y));
     if (sh.neck && y >= sh.neck.y0 && y <= sh.neck.y1) x = smax(x, sh.neck.w);
     out.push([Math.max(0.05, x), y]);
   }
-  out.push([Math.max(0.3, ellX(sh.body, 0)), 0]);
+  if (bot === 0) out.push([Math.max(0.3, ellX(sh.body, 0)), 0]);
   return out;
 }
 /** 「身體」選項只微調胖瘦：標準、修長、圓胖 */
@@ -63,7 +65,7 @@ const BODY_FIT: Record<string, [number, number]> = { round: [1, 1], drop: [0.9, 
 /** 平滑外框：回傳 SVG 路徑與取樣點（給輪廓量測用） */
 function shapeOutline(shape: PetShape, hw: number, sy: number): { d: string; poly: Array<[number, number]> } {
   const R = shapePts(shape).map(([x, y]) => [x * hw, y * sy] as [number, number]);
-  const ring: Array<[number, number]> = [...R, [0, 0], ...R.slice(1).reverse().map(([x, y]) => [-x, y] as [number, number])];
+  const ring: Array<[number, number]> = [...R, [0, R[R.length - 1][1] < 0 && R[R.length - 1][0] < hw * 0.3 ? R[R.length - 1][1] + 2 : 0], ...R.slice(1).reverse().map(([x, y]) => [-x, y] as [number, number])];
   const n = ring.length, at = (i: number) => ring[(i + n) % n];
   let d = `M${r(ring[0][0])},${r(ring[0][1])}`;
   const poly: Array<[number, number]> = [];
@@ -83,7 +85,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const dk = petDarken;
   const INK = C.art.ink;
   const H = p.habit;
-  const PANG = H === 'pangolin', MAC = H === 'macaque', DEER = H === 'deer';
+  const PANG = H === 'pangolin', MAC = H === 'macaque', DEER = H === 'deer', BIRD = H === 'bird' || H === 'magpie';
   const pal = C.palettes[p.color] ?? C.palettes[0];
   const c = ['', pal[0], pal[1], pal[2], pal[3]];
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
@@ -96,7 +98,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const hhw = hw * shape.head.w;
   const droop = [30, 10, 0][g], ex = Math.min(28, hhw * 0.7), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
   let back = '', ears = '', antl = '';
-  if (p.extra === 'wings') back = [-1, 1].map((sd) => `<g transform="translate(${r(sd * halfAt(-56) * 0.7)},-56)"><g id="${id}w${sd < 0 ? 'l' : 'r'}"><path d="M0,0C${sd * 20},-24 ${sd * 40},-12 ${sd * 36},6C${sd * 28},2 ${sd * 22},10 ${sd * 13},6C${sd * 8},11 ${sd * 2},8 0,0Z" fill="${C.art.white}" stroke="${C.art.pet1}" stroke-width="2"/><path d="M${sd * 10},-4Q${sd * 20},-8 ${sd * 28},0" fill="none" stroke="${C.art.pet2}" stroke-width="1.5"/></g></g>`).join('');
+  if (p.extra === 'wings' && !BIRD) back = [-1, 1].map((sd) => `<g transform="translate(${r(sd * halfAt(-56) * 0.7)},-56)"><g id="${id}w${sd < 0 ? 'l' : 'r'}"><path d="M0,0C${sd * 20},-24 ${sd * 40},-12 ${sd * 36},6C${sd * 28},2 ${sd * 22},10 ${sd * 13},6C${sd * 8},11 ${sd * 2},8 0,0Z" fill="${C.art.white}" stroke="${C.art.pet1}" stroke-width="2"/><path d="M${sd * 10},-4Q${sd * 20},-8 ${sd * 28},0" fill="none" stroke="${C.art.pet2}" stroke-width="1.5"/></g></g>`).join('');
   if (p.extra === 'horns') back = [-1, 1].map((sd) => `<path transform="translate(${sd * 16},${eb - 2}) rotate(${sd * 15})" d="M-5,6L0,-14L5,6Z" fill="${C.art.pet3}" ${stk}/>`).join('');
   if (p.extra === 'antlers') antl = [-1, 1].map((sd) => `<path d="M${sd * 10},${eb + 2}L${sd * 22},${eb - 26}M${sd * 17},${eb - 14}L${sd * 34},${eb - 22}M${sd * 22},${eb - 26}L${sd * 16},${eb - 40}M${sd * 22},${eb - 26}L${sd * 32},${eb - 40}" fill="none" stroke="${C.art.pet4}" stroke-width="4.5" stroke-linecap="round"/>`).join('');
   if (p.extra === 'antenna') back = `<path d="M0,${top + 4}q-6,-16 6,-26" fill="none" stroke="${OL}" stroke-width="2.5" stroke-linecap="round"/><circle cx="6" cy="${top - 22}" r="5.5" fill="${C.art.pet5}" ${stk}/><circle cx="4.5" cy="${top - 24}" r="1.8" fill="${C.art.white}"/>`;
@@ -130,9 +132,15 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     for (let i = 3; i >= 0; i--) { const x = 6 + i * 10, w = 9 - i * 1.2, y = -6 + i * 3; pl += `<path d="M${r(x - w)},${r(y - w * 0.6)}Q${r(x + w * 0.3)},${r(y - w * 0.7)} ${r(x + w)},${r(y)}Q${r(x + w * 0.3)},${r(y + w * 0.7)} ${r(x - w)},${r(y + w * 0.6)}" fill="${c[1]}" stroke="${OL}" stroke-width="1.4"/>`; }
     tails.long = tails.curl = tails.puff = `<path d="M-4,-16Q26,-20 44,-6Q54,4 46,12Q40,16 34,10Q24,8 -4,10Z" fill="${c[2]}" ${stk}/>${pl}<path d="M44,-4Q50,4 44,10" fill="none" stroke="${c[3]}" stroke-width="2" stroke-linecap="round" opacity=".6"/>`;
   }
-  const tail = `<g transform="translate(${tx},${ty})"><g id="${id}tw">${tails[p.tail]}</g></g>`;
+  if (BIRD && p.tail !== 'none') {
+    const L = H === 'magpie' ? [72, 62, 50] : [34, 30, 26];
+    tails.long = tails.curl = tails.puff = [[38, L[2]], [24, L[0]], [10, L[1]]].map(([a, l]) => `<g transform="rotate(${a})"><path d="M0,-5Q${r(l * 0.5)},-7 ${l},-3.5Q${l + 4},0 ${l},3.5Q${r(l * 0.5)},7 0,5Z" fill="${c[1]}" ${stk}/><path d="M4,0H${l - 3}" stroke="${c[2]}" stroke-width="1.2"/>${H === 'magpie' ? `<path d="M${l - 13},-5V5" stroke="${INK}" stroke-width="5"/><path d="M${l - 9},-4.6Q${l + 4},-1 ${l},3.5Q${l - 4},5.2 ${l - 9},4.8Z" fill="${C.art.white}"/>` : ''}</g>`).join('');
+  }
+  const tail = `<g transform="translate(${BIRD ? r(halfAt(-30) * 0.6) : tx},${BIRD ? -30 : ty})"><g id="${id}tw">${tails[p.tail]}</g></g>`;
   const footC = H === 'magpie' ? C.art.pet20 : c[2];
-  const feet = [-1, 1].map((sd) => `<ellipse cx="${sd * 22}" cy="-3" rx="13" ry="7" fill="${footC}" ${stk}/><ellipse cx="${sd * 22 - sd * 3}" cy="-5.5" rx="6" ry="2" fill="${C.art.white}" opacity=".25"/><path d="M${sd * 22 - 4},-6v4M${sd * 22 + 4},-6v4" stroke="${OL}" stroke-width="1.2" opacity=".6"/>`).join('');
+  const legC = H === 'magpie' ? C.art.pet20 : C.art.pet16;
+  const legTop = r(Math.min(0, shape.body.cy + shape.body.ry) * sy + 4);
+  const feet = BIRD ? [-1, 1].map((sd) => `<path d="M${sd * 10},${legTop}V-2M${sd * 10},-2l${sd * -7},2.5M${sd * 10},-2l${sd * 1},3.5M${sd * 10},-2l${sd * 7},2M${sd * 10},-2l${sd * -2},-3" fill="none" stroke="${dk(legC, 0.35)}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M${sd * 10},${legTop}V-2M${sd * 10},-2l${sd * -7},2.5M${sd * 10},-2l${sd * 1},3.5M${sd * 10},-2l${sd * 7},2" fill="none" stroke="${legC}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`).join('') : [-1, 1].map((sd) => `<ellipse cx="${sd * 22}" cy="-3" rx="13" ry="7" fill="${footC}" ${stk}/><ellipse cx="${sd * 22 - sd * 3}" cy="-5.5" rx="6" ry="2" fill="${C.art.white}" opacity=".25"/><path d="M${sd * 22 - 4},-6v4M${sd * 22 + 4},-6v4" stroke="${OL}" stroke-width="1.2" opacity=".6"/>`).join('');
   let pat = '';
   if (PANG) pat = '';
   else if (p.pattern === 'belly') pat = `<ellipse cx="0" cy="-8" rx="${r(hw * 0.62)}" ry="30" fill="${C.art.white}" opacity=".7"/>`;
@@ -207,7 +215,12 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const mopen = PANG ? `<ellipse cx="0" cy="${fy + 33}" rx="3" ry="2.4" fill="${C.art.pet14}"/><path d="M0,${fy + 28}q3,8 -1,16" fill="none" stroke="${C.art.pet15}" stroke-width="2.6" stroke-linecap="round"/>` : p.mouth === 'beak' ? `<path d="M-6,${my - 4}L6,${my - 4}L0,${my}Z M-5,${my + 2}L5,${my + 2}L0,${my + 8}Z" fill="${C.art.pet16}"/>` : `<path d="M-7,${my - 1}Q0,${my + 15} 7,${my - 1}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 7}" rx="4" ry="3" fill="${C.art.pet15}"/>`;
   const beakC = (x: string) => (H === 'magpie' ? x.split(C.art.pet16).join(C.art.pet20) : x);
   const whisk = p.mouth === 'cat' && !MAC && !PANG ? [-1, 1].map((sd) => `<path d="M${r(sd * hhw * 0.6)},${my - 3}l${sd * 16},-4M${r(sd * hhw * 0.6)},${my + 1}l${sd * 17},1" stroke="${OL}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`).join('') : '';
-  const arms = [-1, 1].map((sd) => `<g transform="translate(${r(sd * halfAt(-40) * 0.76)},-42)"><g id="${id}a${sd < 0 ? 'l' : 'r'}"><ellipse cx="${sd * -1}" cy="12" rx="8" ry="11" fill="${c[1]}" ${stk}/><path d="M${sd * -1 - 3},20v2M${sd * -1 + 3},20v2" stroke="${OL}" stroke-width="1.2"/>${PANG ? [-4, 0, 4].map((x) => `<path d="M${x - sd},21q1.5,6 -1.5,9" fill="none" stroke="${C.art.pet6}" stroke-width="2.4" stroke-linecap="round"/>`).join('') : MAC ? `<ellipse cx="${-sd}" cy="18" rx="6" ry="5" fill="${C.art.pet25}" stroke="${OL}" stroke-width="1.2"/><path d="M${-sd - 3},21v3M${-sd},22v3M${-sd + 3},21v3" stroke="${dk(C.art.pet25, 0.3)}" stroke-width="1.2" stroke-linecap="round"/>` : ''}</g></g>`).join('');
+  const wingC = H === 'magpie' ? c[1] : dk(c[1], 0.08), tipC = H === 'magpie' ? C.art.white : c[3];
+  const wing = (sd: number) => `<path d="M${-sd * 5},0C${sd * 9},-4 ${sd * 16},10 ${sd * 15},24C${sd * 14},32 ${sd * 11},38 ${sd * 7},44L${sd * 4},37L${sd * 1},42L${-sd * 1},34L${-sd * 4},37C${-sd * 8},26 ${-sd * 10},10 ${-sd * 5},0Z" fill="${wingC}" ${stk}/>`
+    + `<path d="M${-sd * 4},3C${sd * 7},0 ${sd * 13},9 ${sd * 13},17C${sd * 6},21 ${-sd * 2},19 ${-sd * 7},15Z" fill="${c[3]}" opacity=".45"/>`
+    + `<path d="M${sd * 2},18Q${sd * 5},30 ${sd * 7},42M${-sd * 1},19Q${sd * 1},28 ${sd * 2},38M${sd * 7},17Q${sd * 11},26 ${sd * 12},31" fill="none" stroke="${OL}" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>`
+    + `<path d="M${sd * 7},44L${sd * 5.5},40.5M${sd * 1},42L${sd * 0.5},38.5M${-sd * 4},37L${-sd * 3.5},34" stroke="${tipC}" stroke-width="3" stroke-linecap="round"/>`;
+  const arms = [-1, 1].map((sd) => BIRD ? `<g transform="translate(${r(sd * halfAt(-52) * 0.74)},-56)"><g id="${id}a${sd < 0 ? 'l' : 'r'}">${wing(sd)}</g></g>` : `<g transform="translate(${r(sd * halfAt(-40) * 0.76)},-42)"><g id="${id}a${sd < 0 ? 'l' : 'r'}"><ellipse cx="${sd * -1}" cy="12" rx="8" ry="11" fill="${c[1]}" ${stk}/><path d="M${sd * -1 - 3},20v2M${sd * -1 + 3},20v2" stroke="${OL}" stroke-width="1.2"/>${PANG ? [-4, 0, 4].map((x) => `<path d="M${x - sd},21q1.5,6 -1.5,9" fill="none" stroke="${C.art.pet6}" stroke-width="2.4" stroke-linecap="round"/>`).join('') : MAC ? `<ellipse cx="${-sd}" cy="18" rx="6" ry="5" fill="${C.art.pet25}" stroke="${OL}" stroke-width="1.2"/><path d="M${-sd - 3},21v3M${-sd},22v3M${-sd + 3},21v3" stroke="${dk(C.art.pet25, 0.3)}" stroke-width="1.2" stroke-linecap="round"/>` : ''}</g></g>`).join('');
   let acc = '';
   if (p.acc === 'sprout') acc = `<g transform="translate(${p.fur === 'tuft' ? -8 : 0},${top + 2})"><path d="M0,0V-14" stroke="${C.art.pet17}" stroke-width="3"/><path d="M0,-12C-12,-22 -16,-12 -2,-10Z" fill="${C.art.pet18}"/><path d="M0,-14C12,-26 18,-14 2,-12Z" fill="${C.art.pet19}"/></g>`;
   else if (p.acc === 'bow') acc = `<g transform="translate(0,${r(ny + 4)})"><path d="M0,0L-14,-8L-14,8ZM0,0L14,-8L14,8Z" fill="${C.art.pet20}" stroke="${C.art.pet21}" stroke-width="1.2"/><circle r="4" fill="${C.art.pet22}"/></g>`;
