@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
 import { petBallSvg, petCardSvg, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
@@ -75,6 +75,20 @@ describe('petArt', () => {
     expect(dog({ acc: 'none' })).toContain(C.art.pet23); // 項圈吊牌
     expect(dog({ acc: 'scarf' })).not.toContain(`r="4.5" fill="${C.art.pet23}"`);
     expect(dog({})).toContain('id="gal"');
+  });
+  it('狗：前腳從項圈下方開始；花紋對應名犬特徵', () => {
+    const look2 = { ...look, stage: 2 as const };
+    const dog = (x: Partial<PetParts>) => petSvg({ ...DEFAULT_PET_PARTS, habit: 'dog', acc: 'none', ...x }, look2, 'g', 'open', C).svg;
+    const svg = dog({});
+    const legY = Number(svg.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
+    const tagY = Number(svg.match(/cy="([-\d.]+)" r="4.5" fill="[^"]+" stroke/)![1]);
+    expect(legY).toBeGreaterThan(tagY - 10); // 腳頂藏在項圈帶後面，不會高過項圈
+    const breeds = PET_PART_OPTIONS.pattern.map(([v]) => dog({ pattern: v }));
+    expect(new Set(breeds).size).toBe(breeds.length);
+    for (const b of breeds) expect(bad(b)).toBe(false);
+    expect(dog({ pattern: 'spots' }).split(`fill="${C.art.ink}" opacity=".85"`).length).toBeGreaterThan(10); // 大麥町黑斑
+    expect(dog({ pattern: 'scales' }).match(/<circle [^>]*r="1[02]"/g)?.length).toBe(3); // 貴賓頭頂毛球
+    expect(DOG_PATTERN_BREED.belly).toBe('柴犬');
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {

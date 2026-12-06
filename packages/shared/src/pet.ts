@@ -29,6 +29,9 @@ export const PET_PART_OPTIONS = {
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
+/** 習性選狗時，花紋對應的名犬（外觀依此畫出名犬特徵） */
+export const DOG_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '柴犬', spots: '大麥町', stripes: '台灣犬', vmark: '哈士奇', scales: '貴賓', none: '米克斯' };
+
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
 export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number][0] } & { color: number };
@@ -56,6 +59,7 @@ export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'spring', wea
 
 /** 台灣原生動物的「套用外型」（套用後仍可再改） */
 export const PET_PRESETS: Partial<Record<PetHabit, Partial<PetParts>>> = {
+  dog: { ears: 'cat', color: 1, pattern: 'belly', extra: 'none', tail: 'curl', mouth: 'smile', eyes: 'round' },
   twbear: { ears: 'bear', color: 7, pattern: 'vmark', extra: 'none', tail: 'puff', mouth: 'smile', eyes: 'round' },
   leopardcat: { ears: 'cat', color: 1, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'cat', eyes: 'round' },
   pangolin: { ears: 'none', color: 9, pattern: 'scales', extra: 'none', tail: 'long', mouth: 'smile', eyes: 'bean' },

@@ -96,6 +96,10 @@ describe('其他', () => {
     expect(p.mouth).toBe('beak');
     expect(applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'magpie', extra: 'antenna' }, 3).extra).toBe('none');
   });
+  it('套用預設外型：狗套用柴犬（白肚、捲尾、立耳）', () => {
+    const p = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'dog', ears: 'bunny' }, 99);
+    expect([p.pattern, p.tail, p.ears]).toEqual(['belly', 'curl', 'cat']);
+  });
   it('normalizePet 補齊缺欄位與未知值', () => {
     const r = normalizePet({ ears: 'bunny', eyes: 'x' as never }, { props: ['bed', 'zzz' as never] });
     expect(r.parts.ears).toBe('bunny');
