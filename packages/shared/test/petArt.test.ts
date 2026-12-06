@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
-import { petBallSvg, petCardSvg, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
+import { CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
+import { petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
 const C: PetArtColors = { palettes: tokens.pet.palettes.map((p: { value: string[] }) => p.value), art: tokens.pet.art };
@@ -104,6 +104,19 @@ describe('petArt', () => {
     expect(dog({ pattern: 'none' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 仿台灣犬：密集斷續波浪直紋
     expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
     expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);
+  });
+  it('貓：花紋對應品種，每種外觀都不同', () => {
+    const cat = (x: Partial<PetParts>) => petSvg({ ...DEFAULT_PET_PARTS, acc: 'none', fur: 'smooth', ...x }, { ...look, stage: 2 }, 'g', 'open', C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => cat({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const b of all) expect(bad(b)).toBe(false);
+    expect(CAT_PATTERN_BREED.belly).toBe('賓士貓');
+    expect(CAT_PATTERN_BREED.vmark).toBe('暹羅');
+    const pal = C.palettes[DEFAULT_PET_PARTS.color], dark = petDarken(pal[0], 0.5);
+    expect(cat({ pattern: 'vmark' })).toContain(`fill="${dark}"`); // 暹羅：耳朵、臉、腳、尾巴深色
+    expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="13" ry="7" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪
+    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
+    expect(bodyLen(cat({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(cat({ pattern: 'belly' })) * 1.5); // 長毛貓：長毛長在外框上
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
