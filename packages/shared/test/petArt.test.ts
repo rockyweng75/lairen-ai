@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
+import { applyPetPreset, CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PATTERN_BREED, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
 import { petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
@@ -121,6 +121,21 @@ describe('petArt', () => {
     expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="13" ry="7" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪
     const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
     expect(bodyLen(cat({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(cat({ pattern: 'belly' })) * 1.5); // 布偶貓：長毛長在外框上
+  });
+  it('兔：花紋對應品種，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'rabbit', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.ears).toBe('bunny');
+    expect(base.tail).toBe('puff');
+    const rab = (x: Partial<PetParts>) => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', 'open', C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => rab({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const b of all) expect(bad(b)).toBe(false);
+    expect(PET_PATTERN_BREED.rabbit?.belly).toBe('荷蘭兔');
+    expect(PET_PATTERN_BREED.rabbit?.feather).toBe('獅子兔');
+    expect(PET_PATTERN_BREED.cat).toBe(CAT_PATTERN_BREED);
+    expect(rab({ pattern: 'vmark' })).toContain(`fill="${C.art.pet9}"`); // 喜馬拉雅兔：紅眼
+    expect(rab({ pattern: 'solid' })).toContain('H2.8V'); // 門牙
+    expect(rab({ pattern: 'solid' }).length).toBeLessThan(rab({ pattern: 'feather' }).length); // 獅子兔：多一圈鬃毛
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {

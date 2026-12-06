@@ -33,6 +33,10 @@ export type PetPartKey = keyof typeof PET_PART_OPTIONS;
 export const DOG_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '柴犬', spots: '大麥町', stripes: '台灣犬', vmark: '哈士奇', scales: '貴賓', solid: '拉不拉多', feather: '黃金獵犬', none: '米克斯' };
 /** 貓的花紋對應品種（作圖見 petArt.ts） */
 export const CAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '賓士貓', spots: '三花', stripes: '虎斑', vmark: '暹羅', scales: '玳瑁', solid: '純色貓', feather: '布偶貓', none: '米克斯' };
+/** 兔的花紋對應品種 */
+export const RABBIT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '荷蘭兔', spots: '英國斑點兔', stripes: '野兔色', vmark: '喜馬拉雅兔', scales: '雷克斯兔', solid: '純色兔', feather: '獅子兔', none: '米克斯' };
+/** 各習性的花紋品種名（沒有的習性只顯示花紋名） */
+export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED };
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
@@ -61,6 +65,7 @@ export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'spring', wea
 
 /** 台灣原生動物的「套用外型」（套用後仍可再改） */
 export const PET_PRESETS: Partial<Record<PetHabit, Partial<PetParts>>> = {
+  rabbit: { ears: 'bunny', color: 7, pattern: 'belly', extra: 'none', tail: 'puff', mouth: 'cat', eyes: 'round' },
   dog: { ears: 'cat', color: 1, pattern: 'belly', extra: 'none', tail: 'curl', mouth: 'smile', eyes: 'round' },
   twbear: { ears: 'bear', color: 7, pattern: 'vmark', extra: 'none', tail: 'puff', mouth: 'smile', eyes: 'round' },
   leopardcat: { ears: 'cat', color: 1, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'cat', eyes: 'round' },
