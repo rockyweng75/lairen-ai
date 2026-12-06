@@ -155,6 +155,20 @@ describe('petArt', () => {
     const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
     expect(bodyLen(ham({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(ham({ pattern: 'solid' })) * 1.3); // 長毛鼠：長毛長在外框上
   });
+  it('鳥：花紋對應品種，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'bird', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.mouth).toBe('beak');
+    expect(base.ears).toBe('none');
+    const bird = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => bird({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(bird({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.bird?.belly).toBe('文鳥');
+    expect(PET_PATTERN_BREED.bird?.stripes).toBe('虎皮鸚鵡');
+    expect(bird({ pattern: 'belly' })).toContain(`fill="${C.art.pet9}"`); // 文鳥：紅嘴
+    expect(bird({ pattern: 'stripes' })).toContain(`fill="${C.art.pet13}"`); // 虎皮：藍色蠟膜
+    expect(bird({ pattern: 'solid' }).length).toBeLessThan(bird({ pattern: 'feather' }).length); // 鳳頭：多冠羽
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;

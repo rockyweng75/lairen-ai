@@ -37,8 +37,10 @@ export const CAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '
 export const RABBIT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '荷蘭兔', spots: '英國斑點兔', stripes: '野兔色', vmark: '喜馬拉雅兔', scales: '雷克斯兔', solid: '純色兔', feather: '獅子兔', none: '米克斯' };
 /** 倉鼠的花紋對應品種 */
 export const HAMSTER_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '黃金鼠', spots: '三線鼠', stripes: '公婆鼠', vmark: '布丁鼠', scales: '熊貓鼠', solid: '純色鼠', feather: '長毛鼠', none: '米克斯' };
+/** 鳥的花紋對應品種 */
+export const BIRD_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '文鳥', spots: '玄鳳鸚鵡', stripes: '虎皮鸚鵡', vmark: '愛情鳥', scales: '和尚鸚鵡', solid: '金絲雀', feather: '鳳頭鸚鵡', none: '米克斯' };
 /** 各習性的花紋品種名（沒有的習性只顯示花紋名） */
-export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED };
+export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED };
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
@@ -67,6 +69,7 @@ export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'spring', wea
 
 /** 台灣原生動物的「套用外型」（套用後仍可再改） */
 export const PET_PRESETS: Partial<Record<PetHabit, Partial<PetParts>>> = {
+  bird: { ears: 'none', color: 4, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'beak', eyes: 'round' },
   hamster: { ears: 'bear', color: 1, pattern: 'belly', extra: 'none', tail: 'puff', mouth: 'cat', eyes: 'round' },
   rabbit: { ears: 'bunny', color: 7, pattern: 'belly', extra: 'none', tail: 'puff', mouth: 'cat', eyes: 'round' },
   dog: { ears: 'cat', color: 1, pattern: 'belly', extra: 'none', tail: 'curl', mouth: 'smile', eyes: 'round' },
