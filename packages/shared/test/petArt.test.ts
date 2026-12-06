@@ -96,7 +96,8 @@ describe('petArt', () => {
     expect(DOG_PATTERN_BREED.solid).toBe('拉不拉多');
     expect(DOG_PATTERN_BREED.feather).toBe('黃金獵犬');
     expect(dog({ pattern: 'solid', ears: 'cat' })).toContain('M0,-10Q20,-12 31,-27'); // 拉不拉多：水獺尾，耳朵一律垂耳
-    expect(dog({ pattern: 'feather' }).match(/stroke-width="1.5" stroke-linejoin="round"\/>/g)!.length).toBe(8); // 黃金獵犬：身側柔軟下垂毛束
+    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
+    expect(bodyLen(dog({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(dog({ pattern: 'belly' })) * 1.5); // 黃金獵犬：長毛長在外框上（不是外疊）
     expect(dog({ pattern: 'feather', mouth: 'smile' })).toContain(`fill="${C.art.pet15}"/><path d="M0,`); // 黃金獵犬招牌笑臉（吐舌）
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
     expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
