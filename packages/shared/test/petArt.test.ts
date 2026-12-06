@@ -87,7 +87,8 @@ describe('petArt', () => {
     expect(new Set(breeds).size).toBe(breeds.length);
     for (const b of breeds) expect(bad(b)).toBe(false);
     expect(dog({ pattern: 'spots' }).split(`fill="${C.art.ink}" opacity=".85"`).length).toBeGreaterThan(10); // 大麥町黑斑
-    expect(dog({ pattern: 'scales' }).match(/<circle [^>]*r="1[02]"/g)?.length).toBe(3); // 貴賓頭頂毛球
+    expect(dog({ pattern: 'scales' }).match(/<circle [^>]*r="1[01]"/g)?.length).toBe(5); // 貴賓頭頂毛球
+    expect(dog({ pattern: 'scales' }).match(/r="5.6"/g)!.length).toBeGreaterThan(12); // 捲毛雲朵輪廓
     expect(DOG_PATTERN_BREED.belly).toBe('柴犬');
     expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
     expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);

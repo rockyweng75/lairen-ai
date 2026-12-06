@@ -87,7 +87,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const H = p.habit;
   const PANG = H === 'pangolin', MAC = H === 'macaque', DEER = H === 'deer', DOG = H === 'dog', BIRD = H === 'bird' || H === 'magpie';
   /** 狗的花紋對應名犬特徵：白肚＝柴犬、斑點＝大麥町、條紋＝台灣犬、胸前白 V＝哈士奇、鱗片＝貴賓 */
-  const breed = DOG ? p.pattern : '', HUSKY = breed === 'vmark';
+  const breed = DOG ? p.pattern : '', HUSKY = breed === 'vmark', POODLE = breed === 'scales';
   const pal = C.palettes[p.color] ?? C.palettes[0];
   const c = ['', pal[0], pal[1], pal[2], pal[3]];
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
@@ -95,6 +95,9 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
   const { d: bodyD, poly } = shapeOutline(shape, hw, sy);
   const sh = `<path d="${bodyD}"/>`;
+  /** 貴賓：沿輪廓排一圈捲毛，讓外形變成蓬鬆的雲朵邊 */
+  const curlPts: number[][] = [];
+  if (POODLE) for (let i = 0, acc = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; acc += Math.hypot(b[0] - a[0], b[1] - a[1]); if (acc >= 11) { acc = 0; if (b[1] < -8) curlPts.push(b); } }
   /** 身體在某個高度的半寬 */
   const halfAt = (y: number) => { let w = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; if (a[0] < 0 || b[0] < 0) continue; if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) w = Math.max(w, a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])); } return w || hw * 0.5; };
   const hhw = hw * shape.head.w;
@@ -106,7 +109,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   if (p.extra === 'antenna') back = `<path d="M0,${top + 4}q-6,-16 6,-26" fill="none" stroke="${OL}" stroke-width="2.5" stroke-linecap="round"/><circle cx="6" cy="${top - 22}" r="5.5" fill="${C.art.pet5}" ${stk}/><circle cx="4.5" cy="${top - 24}" r="1.8" fill="${C.art.white}"/>`;
   let dogEars = '';
   for (const sd of [-1, 1]) {
-    // 狗：耳朵依選項變成狗耳（立耳＝台灣犬／柴犬、垂耳、折耳）
+    // 狗：耳朵依選項變成狗耳（立耳＝台灣犬／柴犬、垂耳、折耳）；貴賓一律是捲毛垂耳
+    if (POODLE) { dogEars += [[0, -6, 9], [3, 6, 9.5], [1, 18, 8.5]].map(([x, y, rr]) => `<circle cx="${r(sd * (hhw + x))}" cy="${r(fy + y)}" r="${rr}" fill="${dk(c[1], 0.06)}" ${stk}/><path d="M${r(sd * (hhw + x) - 3)},${r(fy + y)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.4" stroke-linecap="round"/>`).join(''); continue; }
     if (DOG && p.ears === 'cat') { ears += `<g transform="translate(${r(sd * ex)},${eb + 2}) rotate(${sd * (droop + 10)}) scale(${sd},1)"><path d="M-15,8C-14,-6 -8,-20 -1,-25C5,-18 13,-4 14,6Z" fill="${HUSKY ? dk(c[1], 0.5) : c[1]}" ${stk}/><path d="M-8,4C-7,-5 -4,-12 -1,-16C3,-11 7,-3 7,3Z" fill="${HUSKY ? C.art.white : c[4]}"/></g>`; continue; }
     if (DOG && p.ears === 'bunny') { dogEars += `<g transform="translate(${r(sd * (hhw - 4))},${eb + 6}) rotate(${sd * (8 + droop * 0.5)})"><path d="M${-sd * 6},-4C${sd * 8},-10 ${sd * 18},0 ${sd * 16},22C${sd * 15},34 ${sd * 6},38 ${sd * 1},30C${-sd * 4},20 ${-sd * 8},6 ${-sd * 6},-4Z" fill="${dk(c[1], 0.12)}" ${stk}/></g>`; continue; }
     if (DOG && p.ears === 'bear') { dogEars += `<g transform="translate(${r(sd * (hhw - 8))},${eb + 4}) rotate(${sd * (droop + 8)})"><path d="M${-sd * 10},4C${-sd * 6},-10 ${sd * 10},-12 ${sd * 15},-2C${sd * 18},6 ${sd * 12},14 ${sd * 6},10C${sd * 2},6 ${-sd * 4},6 ${-sd * 10},4Z" fill="${dk(c[1], 0.12)}" ${stk}/></g>`; continue; }
@@ -165,7 +169,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
       + `<path d="M${r(-hhw * 0.5)},${r(ny + 10)}Q${r(-mw)},${r(ny + 2)} ${r(-mw)},${r(fy + 2)}Q${r(-mw)},${r(fy - 9)} ${r(-ax)},${r(fy - 8)}Q-7,${r(fy - 8)} -5,${r(fy - 12)}L0,${r(fy - 1)}L5,${r(fy - 12)}Q7,${r(fy - 8)} ${r(ax)},${r(fy - 8)}Q${r(mw)},${r(fy - 9)} ${r(mw)},${r(fy + 2)}Q${r(mw)},${r(ny + 2)} ${r(hhw * 0.5)},${r(ny + 10)}Z" fill="${C.art.white}"/>`
       + `<ellipse cx="0" cy="${r(ny + 16)}" rx="${r(hhw * 0.62)}" ry="24" fill="${C.art.white}"/><ellipse cx="0" cy="-12" rx="${r(hw * 0.42)}" ry="20" fill="${C.art.white}" opacity=".9"/>`;
   }
-  else if (breed === 'scales') { pat = ''; for (let yy = r(ny + 4), row = 0; yy < -4; yy += 9, row++) for (let xx = -hw + (row % 2) * 5; xx < hw; xx += 10) pat += `<path d="M${r(xx - 3)},${yy}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>`; }
+  else if (breed === 'scales') { pat = ''; for (let yy = r(ny + 4), row = 0; yy < -4; yy += 13, row++) for (let xx = -hw + 6 + (row % 2) * 8; xx < hw - 4; xx += 16) pat += `<path d="M${r(xx - 3)},${yy}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>`; }
   let dirt = '';
   if (s.clean < 60) {
     const n = Math.ceil((60 - s.clean) / 12);
@@ -192,7 +196,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const hl = shade + `<ellipse cx="${r(hw * 0.35)}" cy="-4" rx="${r(hw)}" ry="20" fill="${c[2]}" opacity=".3"/>` + (p.fur === 'smooth' ? `<ellipse cx="${r(-hw * 0.38)}" cy="${r(top * 0.72)}" rx="10" ry="6" fill="${C.art.white}" opacity=".8" transform="rotate(-25 ${r(-hw * 0.38)} ${r(top * 0.72)})"/>` : '');
   let fur = '';
   if (p.fur === 'tuft') fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
-  if (breed === 'scales') fur = [[-13, 4, 10], [13, 4, 10], [0, -3, 12]].map(([x, y, rr]) => `<circle cx="${x}" cy="${r(top + y)}" r="${rr}" fill="${c[1]}" ${stk}/>`).join('') + [[-13, 4], [13, 4], [0, -3]].map(([x, y]) => `<path d="M${x - 3},${r(top + y)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.4" stroke-linecap="round"/>`).join('');
+  if (POODLE) { const tk = [[-15, 6, 10], [15, 6, 10], [-8, -6, 11], [8, -6, 11], [0, -14, 11]]; fur = tk.map(([x, y, rr]) => `<circle cx="${x}" cy="${r(top + y)}" r="${rr}" fill="${c[1]}" ${stk}/>`).join('') + tk.map(([x, y]) => `<path d="M${x - 3},${r(top + y)}a3.5,3.5 0 1,1 4,3" fill="none" stroke="${c[2]}" stroke-width="1.4" stroke-linecap="round"/>`).join(''); }
   else if (p.fur === 'fluffy') fur = [-1, 1].map((sd) => `<path d="M${r(sd * (halfAt(-52) - 4))},-52l${sd * 10},5l${-sd * 6},5l${sd * 9},5l${-sd * 11},5" fill="${c[1]}" ${stk}/>`).join('') + `<path d="M-10,${top + 3}l4,-9l4,7l4,-9l4,7l4,-8l2,10" fill="${c[1]}" ${stk}/>`;
   const exx = Math.min(18, hhw * 0.5);
   const cheeks = [-1, 1].map((sd) => { const cx = r(sd * Math.min(hhw - 6, Math.max(exx + 11, hhw * 0.68))); return `<ellipse cx="${cx}" cy="${fy + 12}" rx="7" ry="4.5" fill="${C.art.pet8}" opacity="${r(0.12 + 0.6 * s.mood / 100)}"/>` + (s.mood >= 67 ? `<path d="M${r(cx - 4)},${fy + 13}l2,-3M${cx},${fy + 13}l2,-3M${r(cx + 4)},${fy + 13}l2,-3" stroke="${C.art.pet9}" stroke-width="1.1" stroke-linecap="round" opacity=".5"/>` : ''); }).join('');
@@ -260,7 +264,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   else if (p.acc === 'hat') acc = `<g transform="translate(6,${top + 4}) rotate(12)"><path d="M-14,2L0,-30L14,2Z" fill="${C.art.pet23}" stroke="${C.art.pet24}" stroke-width="1.2"/><path d="M-9,-8L9,-12M-5,-19L5,-21" stroke="${C.art.pet20}" stroke-width="3"/><circle cx="0" cy="-30" r="4" fill="${C.art.pet20}"/></g>`;
   else if (p.acc === 'flower') acc = `<g transform="translate(${r(ex + 2)},${eb + 6})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(6 * Math.cos(a * Math.PI / 180))}" cy="${r(6 * Math.sin(a * Math.PI / 180))}" r="5" fill="${C.art.white}" stroke="${C.art.pet25}"/>`).join('')}<circle r="4" fill="${C.art.pet23}"/></g>`;
   const defs = `<defs><clipPath id="${id}c">${sh}</clipPath><radialGradient id="${id}g" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="${c[3]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>`;
-  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${backWings}${ears}${antl}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${furLines}${mark}${dirt}</g>${feet}${dogEars}${fur}${muzzle}${cheeks}${whisk}${snout}${nose}<g id="${id}eyes">${eyes}</g>${brow}${brows}<g id="${id}mn">${beakC(mouth)}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${beakC(mopen)}</g>${arms}${collar}${acc}</g>`;
+  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${backWings}${ears}${antl}${POODLE ? `<g fill="${OL}">${curlPts.map(([x, y]) => `<circle cx="${r(x)}" cy="${r(y)}" r="9"/>`).join('')}</g><g fill="${c[1]}">${curlPts.map(([x, y]) => `<circle cx="${r(x)}" cy="${r(y)}" r="7"/>`).join('')}</g>` : ''}<g fill="${POODLE ? c[1] : `url(#${id}g)`}" stroke="${OL}" stroke-width="2.5">${sh}</g>${POODLE ? `<g fill="${c[1]}">${curlPts.map(([x, y]) => `<circle cx="${r(x)}" cy="${r(y)}" r="5.6"/>`).join('')}</g>` : ''}<g clip-path="url(#${id}c)">${hl}${pat}${furLines}${mark}${dirt}</g>${feet}${dogEars}${fur}${muzzle}${cheeks}${whisk}${snout}${nose}<g id="${id}eyes">${eyes}</g>${brow}${brows}<g id="${id}mn">${beakC(mouth)}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${beakC(mopen)}</g>${arms}${collar}${acc}</g>`;
   return { svg, meta: { k, fy, top, hw } };
 }
 
