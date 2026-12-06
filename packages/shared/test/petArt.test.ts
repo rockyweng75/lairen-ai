@@ -30,6 +30,14 @@ describe('petArt', () => {
     expect(sad).toContain(C.art[Object.keys(C.art).find((k) => C.art[k] === '#7d5d3f')!]);
     expect(ok).not.toContain('#7d5d3f');
   });
+  it('細節：鼻子、台灣動物特徵（石虎額頭白紋、藍鵲紅嘴紅腳、獼猴粉紅臉、黑熊淺色口鼻）', () => {
+    const draw = (x: Partial<PetParts>) => petSvg({ ...DEFAULT_PET_PARTS, ...x }, look, 'd', 'open', C).svg;
+    expect(draw({ habit: 'twbear', ears: 'bear' })).toContain(C.art.pet26);
+    expect(draw({ habit: 'macaque' })).toContain(C.art.pet25);
+    expect(draw({ habit: 'magpie', mouth: 'beak' })).toContain(C.art.pet20);
+    expect(draw({ habit: 'magpie', mouth: 'beak' })).not.toContain(C.art.pet16);
+    expect(draw({ habit: 'leopardcat' }).length).toBeGreaterThan(draw({ habit: 'cat' }).length);
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
