@@ -1013,7 +1013,10 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : `<path d="M${r(n1x - nw)},${r(n1y - 0.6)}Q${r(n1x + bul * 0.6)},${r(n1y - 1.5)} ${r(n1x + bul * 0.85)},${r(n1y + nh * 0.55)}Q${r(n1x + bul * 0.5)},${r(n1y + nh)} ${r(n1x - 1)},${r(n1y + nh)}Q${r(n1x - nw - 1)},${r(n1y + nh * 0.6)} ${r(n1x - nw)},${r(n1y - 0.6)}Z" fill="${H === 'rabbit' || H === 'hamster' ? c4 : C.art.ink}"/><ellipse cx="${r(n1x + bul * 0.35)}" cy="${r(n1y + nh * 0.55)}" rx="1.1" ry="0.8" fill="${dk(C.art.ink, 0.6)}" opacity="${H === 'rabbit' || H === 'hamster' ? 0.4 : 0}"/><ellipse cx="${r(n1x - nw * 0.4)}" cy="${r(n1y + 0.6)}" rx="${r(nw * 0.3)}" ry="0.9" fill="${C.art.white}" opacity=".45"/>${whisk}`;
   const ex = BIRD ? hr * 0.42 : h * (pm > 0.6 ? 0.3 : H === 'macaque' ? 0.55 : 0.4), ey = BIRD ? -hr * 0.12 : h * (pTop - (H === 'macaque' ? 0.3 : 0.22));
   const eyePatch = H === 'twbear' && pt === 'spots' ? `<ellipse cx="${r(ex)}" cy="${r(ey + 1)}" rx="6.5" ry="5.5" fill="${dk(C.art.white, 0.82)}"/>` : '';
-  const brow = BIRD || H === 'macaque' ? '' : `<path d="M${r(ex - 3.5)},${r(ey - 6.5)}q3.5,-2.2 7,-0.4" fill="none" stroke="${OL}" stroke-width="1.2" stroke-linecap="round" opacity=".45"/>`;
+  /* 眉毛與坐姿一致：心情低落時才有八字眉（往前上揚）；鷹類有眉骨 */
+  const eagleSide = H === 'raptor' && !['spots', 'scales', 'feather', 'none'].includes(pt);
+  const brow = (s.mood < 34 ? `<path d="M${r(ex - 4.5)},${r(ey - 6)}L${r(ex + 3.5)},${r(ey - 8.5)}" stroke="${C.art.ink}" stroke-width="2" stroke-linecap="round"/>` : '')
+    + (eagleSide ? `<path d="M${r(ex - 5)},${r(ey - 4.5)}Q${r(ex)},${r(ey - 7.5)} ${r(ex + 6)},${r(ey - 3)}L${r(ex + 5)},${r(ey - 5.5)}Q${r(ex)},${r(ey - 10)} ${r(ex - 5)},${r(ey - 4.5)}Z" fill="${dk(c1, 0.45)}"/>` : '');
   const tuftKinds = ['cat', 'dog', 'leopardcat', 'twbear', 'hamster', 'rabbit'];
   const tuft = tuftKinds.includes(H) ? `<path d="M${r(-0.55 * h)},${r(0.58 * h)}l2.5,3l1.5,-2.6l2.5,3l1.5,-2.4" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
   const eye = `<g id="${id}se">${eyePatch}<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${H === 'twbear' ? 2.9 : 3.4}" ry="${H === 'twbear' ? 3.4 : 4.2}" fill="${C.art.ink}"/><circle cx="${r(ex + 1.2)}" cy="${r(ey - 1.6)}" r="1.3" fill="${C.art.white}"/></g>`;
@@ -1025,7 +1028,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const neckAcc = p.acc === 'scarf' ? `<path d="M${r(hx - hr * 0.7)},${r(hy + hr * 0.7)}Q${r(hx)},${r(hy + hr * 1.15)} ${r(hx + hr * 0.5)},${r(hy + hr * 0.75)}" fill="none" stroke="${C.art.pet15}" stroke-width="6" stroke-linecap="round"/><path d="M${r(hx - hr * 0.5)},${r(hy + hr * 0.9)}l-6,12" stroke="${C.art.pet15}" stroke-width="5" stroke-linecap="round"/>`
     : p.acc === 'bow' ? `<g transform="translate(${r(hx - hr * 0.1)},${r(hy + hr * 0.95)})"><path d="M0,0l-7,-4v8Z M0,0l7,-4v8Z" fill="${C.art.pet15}" ${stk}/></g>` : '';
   const headShape = BIRD
-    ? `<ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}" fill="${headFill}" ${stk}/>`
+    ? `<ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}" fill="${headFill}" ${stk}/>${brow}`
     : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${mouth}${tuft}</g>${brow}`;
   const head = `<g transform="translate(${r(hx)},${r(hy)})"><g id="${id}sh">${ear(true)}${antl}${headShape}${snout}${eye}${cheek}${ear(false)}${acc}</g></g>`;
   /* 鳥的大腿藏在肚子下，兩腳都畫在身體後面 */
