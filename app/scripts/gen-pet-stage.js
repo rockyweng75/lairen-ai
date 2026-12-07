@@ -21,7 +21,7 @@ const art = ts
   .replace(/^export /gm, '');
 
 const html = `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style>html,body{margin:0;height:100%;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}svg{position:absolute;inset:0;width:100%;height:100%;display:block}#pp{cursor:pointer}</style></head><body>
-<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="寵物的小窩"><defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs><g id="bg"></g><g id="props"></g><g id="night"></g><g id="amb"></g><g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" opacity=".16"/><g id="pa"></g></g><g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" opacity=".15"/><g id="bfb"></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g></svg>
+<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="寵物的小窩"><defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs><g id="bg"></g><g id="props"></g><g id="night"></g><g id="amb"></g><g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" opacity=".16"/><g id="pa"></g><g id="ps" style="display:none"></g></g><g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" opacity=".15"/><g id="bfb"></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g></svg>
 <script>const C=__PET_COLORS__;const INIT=__PET_INIT__;</script>
 <script>${art}</script>
 <script>${engine}</script>

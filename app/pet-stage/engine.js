@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, petSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, PET_EYE_MODES */
+/* global C, INIT, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -53,13 +53,16 @@
     if (t === 'night' && !gloomy()) for (let i = 0; i < 9; i++) { const x0 = rr() * 400, y0 = 150 + rr() * 110, ph = rr() * 6; add(`<circle r="5" fill="${C.art.stage7}" opacity=".25"/><circle r="1.8" fill="${C.art.stage8}"/>`, (el, tt) => { el.setAttribute('transform', `translate(${r(x0 + Math.sin(tt * 0.4 + ph) * 20)},${r(y0 + Math.cos(tt * 0.6 + ph) * 12)})`); el.setAttribute('opacity', r((0.3 + 0.7 * Math.abs(Math.sin(tt * 1.5 + ph))) * 100) / 100); }); }
   }
 
-  let R = {};
+  let R = {}, RS = { legs: [] };
   function drawPet() {
     const out = petSvg(P, S, 'p', 'anim', C);
     META = out.meta;
     $('pa').innerHTML = out.svg;
     R = { tw: $('ptw'), al: $('pal'), ar: $('par'), fl: $('pfl'), fr: $('pfr'), wl: $('pwl'), wr: $('pwr'), mn: $('pmn'), mo: $('pmo'), open: $('pe_open') };
     PET_EYE_MODES.forEach((m) => (R[m] = $('pe_' + m)));
+    /* 側面走路圖（坐姿以外的移動） */
+    $('ps').innerHTML = petSideSvg(P, S, 'q', C).svg;
+    RS = { legs: [0, 1, 2, 3].map((i) => $('qs' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
   }
@@ -108,6 +111,8 @@
   };
 
   /* 動作與特效 */
+  /* 走、跑、潛行、跳跳走時改用側面圖，面向前進方向；四腳獸對角腿同步，兔子前後腳成對跳 */
+  const SIDE_GAIT = { walk: [9, 26], run: [16, 40], stalk: [5, 16], hopping: [10, 24] };
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
   function spawn(type, x, y, txt) {
@@ -296,6 +301,16 @@
     }
     if (sleeping && !act) { em = 'closed'; sy *= 0.88; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) walkX += (80 - walkX) * 0.02; if (t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + 20, 200); SND.snore(); } }
     if (em === 'open' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
+    const gait = act && act.to != null && SIDE_GAIT[act.n];
+    $('pa').style.display = gait ? 'none' : ''; $('ps').style.display = gait ? '' : 'none';
+    if (gait) {
+      const dir = act.to >= act.from ? 1 : -1, ph = t * gait[0], A = RM ? 0 : gait[1], hopG = P.habit === 'rabbit';
+      $('ps').setAttribute('transform', `scale(${r(dir * sx * 108) / 100},${r(sy * 108) / 100})`);
+      RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A)})`); });
+      if (RS.hd) RS.hd.setAttribute('transform', `translate(0,${r(RM ? 0 : Math.sin(ph * 2) * 1.2)})`);
+      if (RS.tl) RS.tl.setAttribute('transform', `rotate(${r(RM ? 0 : Math.sin(t * (wag ? 16 : 6)) * (wag ? 20 : 8))})`);
+      if (RS.wg) RS.wg.setAttribute('transform', `rotate(${r(RM ? 0 : act.n === 'hopping' || act.n === 'run' ? Math.sin(t * 24) * 18 : Math.sin(t * 4) * 4)})`);
+    }
     $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})`);
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
     if (RM) { handOn = false; heldOn = false; }

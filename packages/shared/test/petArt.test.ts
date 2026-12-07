@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyPetPreset, checkPet, fixPetPattern, isPetPatternHidden, normalizePet, CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PATTERN_BREED, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
-import { petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
+import { petSideSvg, petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
 const C: PetArtColors = { palettes: tokens.pet.palettes.map((p: { value: string[] }) => p.value), art: tokens.pet.art };
@@ -10,6 +10,19 @@ const bad = (svg: string) => /undefined|NaN/.test(svg);
 const look = { full: 80, mood: 80, clean: 80, stage: 2 };
 
 describe('petArt', () => {
+  it('側面走路圖：每種習性、花紋、成長階段都畫得出來，腿可以擺動', () => {
+    for (const [habit] of PET_PART_OPTIONS.habit) for (const [pattern] of PET_PART_OPTIONS.pattern) for (const stage of [0, 1, 2]) {
+      const parts = { ...DEFAULT_PET_PARTS, habit, pattern } as PetParts;
+      const { svg, meta } = petSideSvg(parts, { ...look, stage }, 'q', C);
+      expect(bad(svg), `${habit}/${pattern}/${stage}`).toBe(false);
+      expect(svg).toContain('id="qs0"');
+      expect(svg).toContain('id="qs1"');
+      const bird = habit === 'bird' || habit === 'magpie' || habit === 'raptor';
+      expect(svg.includes('id="qs3"'), habit).toBe(!bird);
+      expect(meta.top).toBeLessThan(0);
+    }
+  });
+
   it('每種習性都有左右腳分組（舞台走路、跳躍時抬腳）', () => {
     for (const [habit] of PET_PART_OPTIONS.habit) {
       const { svg } = petSvg({ ...DEFAULT_PET_PARTS, habit } as PetParts, look, 'p', 'anim', C);
