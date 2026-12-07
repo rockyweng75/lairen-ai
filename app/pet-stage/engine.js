@@ -53,7 +53,7 @@
     if (t === 'night' && !gloomy()) for (let i = 0; i < 9; i++) { const x0 = rr() * 400, y0 = 150 + rr() * 110, ph = rr() * 6; add(`<circle r="5" fill="${C.art.stage7}" opacity=".25"/><circle r="1.8" fill="${C.art.stage8}"/>`, (el, tt) => { el.setAttribute('transform', `translate(${r(x0 + Math.sin(tt * 0.4 + ph) * 20)},${r(y0 + Math.cos(tt * 0.6 + ph) * 12)})`); el.setAttribute('opacity', r((0.3 + 0.7 * Math.abs(Math.sin(tt * 1.5 + ph))) * 100) / 100); }); }
   }
 
-  let R = {}, RS = { legs: [] };
+  let R = {}, RS = { legs: [], knees: [] };
   function drawPet() {
     const out = petSvg(P, S, 'p', 'anim', C);
     META = out.meta;
@@ -62,7 +62,7 @@
     PET_EYE_MODES.forEach((m) => (R[m] = $('pe_' + m)));
     /* 側面走路圖（坐姿以外的移動） */
     $('ps').innerHTML = petSideSvg(P, S, 'q', C).svg;
-    RS = { legs: [0, 1, 2, 3].map((i) => $('qs' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
+    RS = { legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
   }
@@ -306,7 +306,8 @@
     if (gait) {
       const dir = act.to >= act.from ? 1 : -1, ph = t * gait[0], A = RM ? 0 : gait[1], hopG = P.habit === 'rabbit';
       $('ps').setAttribute('transform', `scale(${r(dir * sx * 108) / 100},${r(sy * 108) / 100})`);
-      RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A)})`); });
+      /* 大腿依相位前後擺；腳往前收的那半步膝蓋彎起來 */
+      RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A)})`); const kn = RS.knees[i]; if (kn) kn.setAttribute('transform', `rotate(${r(Math.max(0, -Math.cos(ph + pair)) * A * 1.3)})`); });
       if (RS.hd) RS.hd.setAttribute('transform', `translate(0,${r(RM ? 0 : Math.sin(ph * 2) * 1.2)})`);
       if (RS.tl) RS.tl.setAttribute('transform', `rotate(${r(RM ? 0 : Math.sin(t * (wag ? 16 : 6)) * (wag ? 20 : 8))})`);
       if (RS.wg) RS.wg.setAttribute('transform', `rotate(${r(RM ? 0 : act.n === 'hopping' || act.n === 'run' ? Math.sin(t * 24) * 18 : Math.sin(t * 4) * 4)})`);

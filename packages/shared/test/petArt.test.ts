@@ -17,6 +17,7 @@ describe('petArt', () => {
       expect(bad(svg), `${habit}/${pattern}/${stage}`).toBe(false);
       expect(svg).toContain('id="qs0"');
       expect(svg).toContain('id="qs1"');
+      expect(svg, '大腿＋小腿').toContain('id="qk0"');
       const bird = habit === 'bird' || habit === 'magpie' || habit === 'raptor';
       expect(svg.includes('id="qs3"'), habit).toBe(!bird);
       expect(meta.top).toBeLessThan(0);
