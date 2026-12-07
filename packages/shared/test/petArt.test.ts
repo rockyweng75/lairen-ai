@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { applyPetPreset, CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PATTERN_BREED, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
+import { applyPetPreset, checkPet, fixPetPattern, isPetPatternHidden, normalizePet, CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PATTERN_BREED, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
 import { petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
@@ -250,12 +250,19 @@ describe('petArt', () => {
     const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'deer', acc: 'none', fur: 'smooth' }, 99);
     expect(base.pattern).toBe('spots'); // 預設台灣梅花鹿
     const dr = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'q', em, C).svg;
-    const all = PET_PART_OPTIONS.pattern.map(([v]) => dr({ pattern: v }));
+    const shown = PET_PART_OPTIONS.pattern.map(([v]) => v).filter((v) => !isPetPatternHidden('deer', v));
+    expect(shown).not.toContain('feather');
+    expect(shown).toHaveLength(6); // 沒有獐與鼷鹿
+    const all = shown.map((v) => dr({ pattern: v }));
     expect(new Set(all).size).toBe(all.length);
+    expect(dr({ pattern: 'feather' })).toBe(dr({ pattern: 'spots' })); // 舊資料畫成台灣梅花鹿
+    expect(fixPetPattern({ ...base, pattern: 'none' }).pattern).toBe('spots');
+    expect(fixPetPattern({ ...base, habit: 'dog', pattern: 'none' }).pattern).toBe('none');
+    expect(normalizePet({ ...base, pattern: 'feather' }, undefined).parts.pattern).toBe('spots');
+    expect(checkPet({ name: '小鹿', parts: { ...base, pattern: 'none' }, scene: DEFAULT_PET_SCENE }, 99)).toBe('花紋的選項不正確');
     for (const v of PET_PART_OPTIONS.pattern) expect(bad(dr({ pattern: v[0] }, 'anim'))).toBe(false);
     expect(PET_PATTERN_BREED.deer?.spots).toBe('台灣梅花鹿');
     expect(PET_PATTERN_BREED.deer?.stripes).toBe('山羌');
-    expect(dr({ pattern: 'feather', extra: 'antlers' })).toBe(dr({ pattern: 'feather', extra: 'none' })); // 獐沒有角
     expect(dr({ pattern: 'spots', extra: 'antlers' })).not.toBe(dr({ pattern: 'spots', extra: 'none' }));
     expect(dr({ pattern: 'scales', tail: 'long' })).toBe(dr({ pattern: 'scales', tail: 'puff' })); // 駝鹿幾乎沒有尾巴
     expect(dr({ color: 2 })).toBe(dr({ color: 5 })); // 毛色依鹿種固定

@@ -1,5 +1,5 @@
 import {
-  applyPetPreset, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
+  applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
 } from '@home/shared';
 import { useEffect, useState } from 'react';
@@ -24,7 +24,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const [tab, setTab] = useState<'pet' | 'scene'>('pet');
   const [error, setError] = useState<string>();
   useEffect(() => { if (visible) { setD(initial); setError(undefined); setTab('pet'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: { ...x.parts, [k]: v } as PetParts }));
+  const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: fixPetPattern({ ...x.parts, [k]: v } as PetParts) }));
   const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v } as PetScene }));
   const toggleProp = (p: PetProp) => setD((x) => ({ ...x, scene: { ...x.scene, props: x.scene.props.includes(p) ? x.scene.props.filter((y) => y !== p) : [...x.scene.props, p] } }));
   const locked = (need: number) => setError(`升到 Lv.${need} 就能用；一起做家事可以讓寵物長大`);
@@ -48,9 +48,10 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
             <View key={k} style={{ gap: t.space[1] }}>
               <Text style={[t.type.label, { color: t.c.ink2 }]}>{k === 'habit' ? `${PET_PART_LABEL[k]}（參考真實動物，影響外形、叫聲與動作）` : k === 'pattern' && d.parts.habit === 'dog' ? `${PET_PART_LABEL[k]}（對應名犬特徵）` : PET_PART_LABEL[k]}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                {PET_PART_OPTIONS[k].map(([v, raw, need]) => {
+                {PET_PART_OPTIONS[k].filter(([v]) => k !== 'pattern' || !isPetPatternHidden(d.parts.habit, v as PetParts['pattern'])).map(([v, raw, need]) => {
                   const breedMap = k === 'pattern' ? (PET_PATTERN_BREED[d.parts.habit] ?? null) : null;
-                  const name = breedMap ? `${raw}・${breedMap[v as PetParts['pattern']]}` : raw;
+                  const breed = breedMap?.[v as PetParts['pattern']];
+                  const name = breed ? `${raw}・${breed}` : raw;
                   const open = isPetOptionUnlocked(k, v, level);
                   return <Chip key={v} role="radio" label={open ? name : `${name}・Lv.${need}`} selected={(d.parts as Record<string, unknown>)[k] === v} onPress={() => (open ? setPart(k, v) : locked(need))} testID={`pet-${k}-${v}`} />;
                 })}

@@ -50,8 +50,13 @@ export const PANGOLIN_PATTERN_BREED: Record<PetParts['pattern'], string> = { bel
 /** 各習性的花紋品種名（沒有的習性只顯示花紋名） */
 export const MAGPIE_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '台灣藍鵲', spots: '星鴉', stripes: '松鴉', vmark: '喜鵲', scales: '綠鵲', solid: '樹鵲', feather: '紅嘴藍鵲', none: '灰喜鵲' };
 export const MACAQUE_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '台灣獼猴', spots: '日本獼猴', stripes: '環尾狐猴', vmark: '金絲猴', scales: '紅毛猩猩', solid: '黑猩猩', feather: '松鼠猴', none: '白掌長臂猿' };
-export const DEER_PATTERN_BREED: Record<PetParts['pattern'], string> = { spots: '台灣梅花鹿', belly: '白尾鹿', stripes: '山羌', vmark: '馴鹿', scales: '駝鹿', solid: '水鹿', feather: '獐', none: '鼷鹿' };
-export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED, leopardcat: WILDCAT_PATTERN_BREED, pangolin: PANGOLIN_PATTERN_BREED, magpie: MAGPIE_PATTERN_BREED, macaque: MACAQUE_PATTERN_BREED, deer: DEER_PATTERN_BREED };
+export const DEER_PATTERN_BREED: Partial<Record<PetParts['pattern'], string>> = { spots: '台灣梅花鹿', belly: '白尾鹿', stripes: '山羌', vmark: '馴鹿', scales: '駝鹿', solid: '水鹿' };
+/** 某些習性不提供的花紋（梅花鹿沒有長飾毛、沒有）；選不到，舊資料改成該習性的預設花紋 */
+export const PET_HIDDEN_PATTERNS: Partial<Record<PetParts['habit'], PetParts['pattern'][]>> = { deer: ['feather', 'none'] };
+export const isPetPatternHidden = (habit: PetParts['habit'], pattern: PetParts['pattern']) => !!PET_HIDDEN_PATTERNS[habit]?.includes(pattern);
+/** 換習性後花紋不提供時，改成該習性預設外型的花紋 */
+export const fixPetPattern = (parts: PetParts): PetParts => isPetPatternHidden(parts.habit, parts.pattern) ? { ...parts, pattern: (PET_PRESETS[parts.habit]?.pattern as PetParts['pattern'] | undefined) ?? DEFAULT_PET_PARTS.pattern } : parts;
+export const PET_PATTERN_BREED: Partial<Record<string, Partial<Record<PetParts['pattern'], string>>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED, leopardcat: WILDCAT_PATTERN_BREED, pangolin: PANGOLIN_PATTERN_BREED, magpie: MAGPIE_PATTERN_BREED, macaque: MACAQUE_PATTERN_BREED, deer: DEER_PATTERN_BREED };
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
@@ -125,6 +130,7 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
     if (need == null) return `${PET_PART_LABEL[key]}的選項不正確`;
     if (level < need) return `${PET_PART_LABEL[key]}「${optionOf(PET_PART_OPTIONS[key], v as string)![1]}」要 Lv.${need} 才能用`;
   }
+  if (isPetPatternHidden(input.parts.habit, input.parts.pattern)) return `${PET_PART_LABEL.pattern}的選項不正確`;
   if (!Number.isInteger(input.parts.color) || input.parts.color < 0 || input.parts.color >= PET_COLOR_NAMES.length) return '顏色不正確';
   for (const key of Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]) {
     const v = (input.scene as Record<string, unknown>)[key];
@@ -154,7 +160,7 @@ export function normalizePet(parts: Partial<PetParts> | undefined, scene: Partia
     if (typeof v === 'string' && optionOf(PET_SCENE_OPTIONS[key], v)) sc[key] = v;
   }
   if (Array.isArray(scene?.props)) sc.props = scene!.props.filter((x) => optionOf(PET_PROPS, x));
-  return { parts: p as PetParts, scene: sc as PetScene };
+  return { parts: fixPetPattern(p as PetParts), scene: sc as PetScene };
 }
 
 // ── 狀態推算 ──────────────────────────────────────
