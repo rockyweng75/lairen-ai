@@ -9,7 +9,7 @@ import { useTheme } from '../../theme';
 import { petColors } from '../../theme/tokens';
 import { PetThumb } from './PetCard';
 
-type Section = PetPartKey | PetSceneKey | 'color' | 'props';
+type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props';
 
 export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
 
@@ -24,14 +24,18 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const t = useTheme();
   const [d, setD] = useState<PetDraft>(initial);
   const [tab, setTab] = useState<'pet' | 'scene'>('pet');
-  const [sec, setSec] = useState<Section>('habit');
+  const [step, setStep] = useState<'type' | 'custom'>(adopting ? 'type' : 'custom');
+  const [sec, setSec] = useState<Section>('name');
   const [error, setError] = useState<string>();
-  useEffect(() => { if (visible) { setD(initial); setError(undefined); setTab('pet'); setSec('habit'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setD(initial); setError(undefined); setStep(adopting ? 'type' : 'custom'); setTab('pet'); setSec('name'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: fixPetPattern({ ...x.parts, [k]: v } as PetParts) }));
   const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v } as PetScene }));
   const toggleProp = (p: PetProp) => setD((x) => ({ ...x, scene: { ...x.scene, props: x.scene.props.includes(p) ? x.scene.props.filter((y) => y !== p) : [...x.scene.props, p] } }));
   const locked = (need: number) => setError(`升到 Lv.${need} 就能用；一起做家事可以讓寵物長大`);
   const habitName = PET_PART_OPTIONS.habit.find((o) => o[0] === d.parts.habit)?.[1] ?? '';
+  /** 選類型時直接套用該動物的預設外型；之後再到「自訂」細調 */
+  const pickHabit = (v: string) => setD((x) => (x.parts.habit === v ? x : { ...x, parts: applyPetPreset(fixPetPattern({ ...x.parts, habit: v } as PetParts), level) }));
+  const goCustom = () => { setError(undefined); setStep('custom'); setTab('pet'); setSec('name'); };
   const save = () => {
     const err = onSave(d);
     if (err) setError(err);
@@ -39,29 +43,33 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const partKeys = Object.keys(PET_PART_OPTIONS) as PetPartKey[];
   const colorFixed = d.parts.habit === 'magpie' || d.parts.habit === 'macaque' || d.parts.habit === 'deer';
   const sections: { key: Section; label: string }[] = tab === 'pet'
-    ? [...partKeys.map((k) => ({ key: k as Section, label: k === 'habit' ? '名字與習性' : PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
+    ? [{ key: 'name', label: '名字' }, ...partKeys.filter((k) => k !== 'habit').map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
     : [...(Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]).map((k) => ({ key: k as Section, label: PET_SCENE_LABEL[k] })), { key: 'props', label: '擺設' }];
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] } as const;
-  const partChips = (k: PetPartKey) => (
+  const partChips = (k: PetPartKey, pick: (v: string) => void = (v) => setPart(k, v)) => (
     <View style={row}>
       {PET_PART_OPTIONS[k].filter(([v]) => k !== 'pattern' || !isPetPatternHidden(d.parts.habit, v as PetParts['pattern'])).map(([v, raw, need]) => {
         const breed = k === 'pattern' ? PET_PATTERN_BREED[d.parts.habit]?.[v as PetParts['pattern']] : undefined;
         const name = breed ? `${raw}・${breed}` : raw;
         const open = isPetOptionUnlocked(k, v, level);
-        return <Chip key={v} role="radio" label={open ? name : `${name}・Lv.${need}`} selected={(d.parts as Record<string, unknown>)[k] === v} onPress={() => (open ? setPart(k, v) : locked(need))} testID={`pet-${k}-${v}`} />;
+        return <Chip key={v} role="radio" label={open ? name : `${name}・Lv.${need}`} selected={(d.parts as Record<string, unknown>)[k] === v} onPress={() => (open ? pick(v) : locked(need))} testID={`pet-${k}-${v}`} />;
       })}
     </View>
   );
   const hint = (text: string, testID?: string) => <Text style={[t.type.caption, { color: t.c.muted }]} testID={testID}>{text}</Text>;
   const body = () => {
-    if (sec === 'habit') return (
+    if (step === 'type') return (
+      <>
+        {hint('參考真實動物，影響外形、叫聲與動作；選好後可以再自訂各部位')}
+        {partChips('habit', pickHabit)}
+      </>
+    );
+    if (sec === 'name') return (
       <>
         <FormField label="名字" value={d.name} onChangeText={(name) => setD((x) => ({ ...x, name }))} maxLength={12} placeholder="例：糰子" testID="pet-name" />
-        <Text style={[t.type.label, { color: t.c.ink2 }]}>習性（參考真實動物，影響外形、叫聲與動作）</Text>
-        {partChips('habit')}
         {PET_PRESETS[d.parts.habit] ? (
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button label={`套用${habitName}外型`} variant="outline" size="sm" onPress={() => setD((x) => ({ ...x, parts: applyPetPreset(x.parts, level) }))} testID="pet-preset" />
+            <Button label={`恢復${habitName}外型`} variant="outline" size="sm" onPress={() => setD((x) => ({ ...x, parts: applyPetPreset(x.parts, level) }))} testID="pet-preset" />
           </View>
         ) : null}
       </>
@@ -104,12 +112,19 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   };
   return (
     <BottomSheet visible={visible} onClose={onClose} title={adopting ? '領養寵物' : '自訂寵物'} testID="pet-customize"
-      footer={<Button label={adopting ? '領養' : '儲存'} onPress={save} block testID="pet-save" />}
+      footer={step === 'type'
+        ? <Button label={`下一步：自訂${habitName}`} onPress={goCustom} block testID="pet-next" />
+        : <Button label={adopting ? '領養' : '儲存'} onPress={save} block testID="pet-save" />}
       header={<>
         <View style={{ alignItems: 'center' }} testID="pet-preview">
           <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />
         </View>
-        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={(v) => { setTab(v); setSec(v === 'pet' ? 'habit' : 'time'); }} testID="pet-tab" />
+        {step === 'type' ? <Text style={[t.type.label, { color: t.c.ink2, textAlign: 'center' }]}>第 1 步：選寵物類型</Text> : <>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={[t.type.label, { color: t.c.ink2 }]}>{adopting ? `第 2 步：自訂${habitName}` : habitName}</Text>
+          <Button label="換類型" variant="outline" size="sm" onPress={() => { setError(undefined); setStep('type'); }} testID="pet-change-type" />
+        </View>
+        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={(v) => { setTab(v); setSec(v === 'pet' ? 'name' : 'time'); }} testID="pet-tab" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={{ borderBottomWidth: 1, borderColor: t.c.border }} contentContainerStyle={{ gap: t.space[1] }}>
           {sections.map((x) => {
             const on = x.key === sec;
@@ -121,6 +136,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
             );
           })}
         </ScrollView>
+        </>}
         {error ? <Text style={[t.type.caption, { color: t.c.danger }]} accessibilityLiveRegion="polite" testID="pet-error">{error}</Text> : null}
       </>}>
       <View style={{ gap: t.space[2], minHeight: 180 }}>{body()}</View>
