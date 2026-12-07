@@ -1,4 +1,4 @@
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_STAGE_NAMES, petLine, petLook, petTimeOfDay } from '@home/shared';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_STAGE_NAMES, petLook, petTeaser, petTimeOfDay } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -19,7 +19,7 @@ export function PetTodayCard({ today }: { today: string }) {
   const status = useMemo(() => familyPetStatus(sync, today, hidden), [sync, today, hidden]);
   const mine = useMemo(() => (locked ? null : petViews(sync, today).find((p) => p.id === me?.id) ?? null), [sync, today, me?.id, locked]);
   const title = locked ? '電子寵物' : mine ? `${mine.name}・Lv.${mine.level.level} ${PET_STAGE_NAMES[mine.level.stage]}` : '領養一隻寵物';
-  const note = locked ? LOCKED_TEXT : mine ? petLine(status) : '一起做家事，寵物會長大';
+  const note = locked ? LOCKED_TEXT : mine ? petTeaser(status) : '一起做家事，寵物會長大';
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}，${note}`} onPress={() => router.push('/pet' as never)} testID="today-pet"
       style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.xl, borderWidth: 1, borderColor: t.c.border, overflow: 'hidden' }}>

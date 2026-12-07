@@ -1,6 +1,6 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_BALLS, PET_EXP_LABEL, PET_FOODS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_STAGE_NAMES, petFavoriteFood, petInteractLine, petLine, petLook,
-  type PetBall, type PetChoreKind, type PetFood,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_BALLS, PET_EXP_LABEL, PET_FOODS, PET_GUESS_OPTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_STAGE_NAMES, petFavoriteFood, petGuess, petInteractLine, petLook, petMoodLine, petNeeds,
+  type PetBall, type PetChoreKind, type PetFood, type PetGuess,
 } from '@home/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -60,7 +60,7 @@ export default function PetScreen() {
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
   useEffect(() => { setFood(favorite); }, [favorite]);
-  useEffect(() => { setLine(petLine(status)); }, [status]);
+  useEffect(() => { setLine(petMoodLine(status)); }, [status]);
 
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
@@ -112,12 +112,18 @@ export default function PetScreen() {
     status.clean != null && status.clean < 67 ? { key: 'todo', text: '有逾期或快到期的待辦，清一清就乾淨了', label: '看待辦', href: '/plans/todos' } : null,
     status.mood != null && status.mood < 67 ? { key: 'plan', text: '這週的計劃還有幾件沒完成', label: '看月曆', href: '/plans' } : null,
   ].filter((x): x is { key: string; text: string; label: string; href: string } => !!x);
-  const bars: Array<{ key: 'full' | 'mood' | 'clean'; label: string; off: string }> = [
-    { key: 'full', label: '飽足', off: '倉管未開啟或已上鎖' },
-    { key: 'mood', label: '心情', off: '家庭計劃未開啟或已上鎖' },
-    { key: 'clean', label: '乾淨', off: '家庭計劃未開啟或已上鎖' },
-  ];
-  const grade = ['無精打采', '普通', '精神飽滿'][status.grade];
+  /** 狀態不顯示數值：看寵物的表情和動作猜，猜對了才說原因與該做什麼 */
+  const [found, setFound] = useState<ReadonlySet<PetGuess>>(new Set());
+  const [lastPick, setLastPick] = useState<{ pick: PetGuess; right: boolean } | null>(null);
+  const guess = (pick: PetGuess) => {
+    const g = petGuess(status, pick);
+    setLastPick({ pick, right: g.right });
+    if (g.right) setFound(new Set([...found, pick]));
+    setLine(g.line);
+  };
+  const needs = petNeeds(status);
+  const revealed = suggestions.filter((x) => found.has(({ shop: 'full', todo: 'clean', plan: 'mood' } as const)[x.key as 'shop' | 'todo' | 'plan']));
+  const allFound = needs.length ? needs.every((n) => found.has(n)) : found.has('fine');
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
@@ -147,26 +153,17 @@ export default function PetScreen() {
 
             <Card testID="pet-status">
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>全家的狀態・{grade}</Text>
-                <Text style={[t.type.caption, { color: t.c.muted }]}>大家都看得到</Text>
+                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{mine.name}怎麼了？</Text>
+                {allFound ? <Text style={[t.type.caption, { color: t.accent }]} testID="pet-guess-done">都猜到了</Text> : null}
               </View>
-              {bars.map((b) => {
-                const v = status[b.key];
-                return (
-                  <View key={b.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} accessible accessibilityLabel={v == null ? `${b.label}：${b.off}` : `${b.label} ${v}`} testID={`pet-bar-${b.key}`}>
-                    <Text style={[t.type.label, { color: t.c.ink2, width: 40 }]}>{b.label}</Text>
-                    {v == null ? <Text style={[t.type.caption, { color: t.c.muted, flex: 1 }]}>{b.off}（以 70 計）</Text> : (
-                      <>
-                        <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: t.c.surfaceSubtle, overflow: 'hidden' }}>
-                          <View style={{ width: `${v}%`, height: '100%', backgroundColor: v < 34 ? t.c.warning : t.accent }} />
-                        </View>
-                        <Text style={[t.type.caption, { color: t.c.ink2, width: 28, textAlign: 'right' }]}>{v}</Text>
-                      </>
-                    )}
-                  </View>
-                );
-              })}
-              {suggestions.map((s) => (
+              <Text style={[t.type.caption, { color: t.c.ink2 }]}>看看牠的表情和動作猜猜看：垂耳夾尾、炸毛、蹦蹦跳跳都有意思。</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+                {PET_GUESS_OPTIONS.map(([k, label]) => (
+                  <Chip key={k} label={label} selected={found.has(k)} icon={found.has(k) ? 'check' : lastPick?.pick === k && !lastPick.right ? 'close' : undefined}
+                    onPress={() => guess(k)} testID={`pet-guess-${k}`} />
+                ))}
+              </View>
+              {revealed.map((s) => (
                 <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
                   <Icon name="tip" size={18} color={t.c.muted} />
                   <Text style={[t.type.caption, { color: t.c.ink2, flex: 1 }]}>{s.text}</Text>

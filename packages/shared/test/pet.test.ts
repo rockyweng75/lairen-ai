@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPetPreset, checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, petExp, petFavoriteFood, petGrade, petLevel, petStatus, petTimeOfDay, weekStartOf, type PetChore } from '../src/pet';
+import { applyPetPreset, checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, petExp, petFavoriteFood, petGrade, petGuess, petLevel, petMoodLine, petNeeds, petTeaser, petStatus, petTimeOfDay, weekStartOf, type PetChore } from '../src/pet';
 
 describe('petStatus', () => {
   it('依公式推算三項狀態', () => {
@@ -137,5 +137,28 @@ describe('帶寵物散步', () => {
     expect(checkPetWalk({ steps: 60000, minutes: 20, date: today }, today)).toBe('步數不正確');
     expect(checkPetWalk({ steps: 10, minutes: 0, date: today }, today)).toBe('散步至少要 1 分鐘');
     expect(checkPetWalk({ steps: 10, minutes: 5, date: '2026-12-06' }, today)).toBe('日期不正確');
+  });
+});
+
+describe('petGuess（狀態給玩家猜）', () => {
+  const st = (full: number | null, mood: number | null, clean: number | null) => ({ full, mood, clean, grade: 1 as const });
+  it('低於 67 才算需求，停用的模組不算', () => {
+    expect(petNeeds(st(50, 80, 66))).toEqual(['full', 'clean']);
+    expect(petNeeds(st(null, 90, 67))).toEqual([]);
+  });
+  it('猜到任一需求就算對；多個需求時提示不只這樣', () => {
+    expect(petGuess(st(50, 80, 60), 'clean')).toMatchObject({ right: true, line: '被你猜中了！不過好像還有別的…' });
+    expect(petGuess(st(50, 80, 90), 'full')).toMatchObject({ right: true, line: '被你猜中了！' });
+    expect(petGuess(st(50, 80, 90), 'mood').right).toBe(false);
+    expect(petGuess(st(90, 90, 90), 'full').line).toBe(petGuess(st(10, 90, 90), 'mood').line);
+  });
+  it('沒有需求時只有「精神很好」算對', () => {
+    expect(petGuess(st(90, 90, 90), 'fine').right).toBe(true);
+    expect(petGuess(st(90, 90, 90), 'full').right).toBe(false);
+    expect(petGuess(st(40, 90, 90), 'fine').right).toBe(false);
+  });
+  it('今天頁只說大概的樣子', () => {
+    expect(petTeaser(st(10, 10, 10))).not.toMatch(/採購|待辦|計劃/);
+    expect(petMoodLine({ ...st(10, 10, 10), grade: 0 })).not.toMatch(/採購|待辦|計劃/);
   });
 });

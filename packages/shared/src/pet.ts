@@ -342,6 +342,32 @@ export function petLine(s: PetStatus): string {
   return ['有點沒精神…家裡有幾件逾期的待辦，一起處理就會好起來。', '還不錯！有幾件待辦可以順手做。', '今天家裡很整齊，心情超好！'][s.grade];
 }
 
+/** 狀態不顯示數值，讓玩家看寵物的表情和動作猜（issue 147）：需求＝低於 67 的項目；模組停用或上鎖的不算 */
+export type PetNeed = 'full' | 'mood' | 'clean';
+export type PetGuess = PetNeed | 'fine';
+export const PET_GUESS_OPTIONS: ReadonlyArray<readonly [PetGuess, string]> = [['full', '肚子餓'], ['mood', '不開心'], ['clean', '髒髒的'], ['fine', '精神很好']];
+export function petNeeds(s: PetStatus): PetNeed[] {
+  return (['full', 'mood', 'clean'] as const).filter((k) => s[k] != null && (s[k] as number) < 67);
+}
+/** 猜對：猜到任一個需求，或沒有需求時猜「精神很好」 */
+export function petGuess(s: PetStatus, pick: PetGuess): { right: boolean; needs: PetNeed[]; line: string } {
+  const needs = petNeeds(s);
+  const right = pick === 'fine' ? needs.length === 0 : needs.includes(pick);
+  /* 寵物自己說（第一人稱）；猜錯不透露答案 */
+  const line = right
+    ? (pick === 'fine' ? '被你看出來了，今天心情超好！' : needs.length > 1 ? '被你猜中了！不過好像還有別的…' : '被你猜中了！')
+    : '（搖搖頭）不是這個喔，再看看我。';
+  return { right, needs, line };
+}
+/** 寵物頁開場台詞：只有語氣，不說原因（原因留給玩家猜） */
+export function petMoodLine(s: PetStatus): string {
+  return ['嗚…（垂著頭，好像有心事）', '（歪著頭看你，好像想說什麼）', '今天心情超好！'][s.grade];
+}
+/** 今天頁的一句話：只透露大概的樣子，不說原因（讓玩家點進去看） */
+export function petTeaser(s: PetStatus): string {
+  return ['看起來悶悶的，去看看牠怎麼了。', '好像在等你，過去看看吧。', '精神很好，過去打個招呼！'][s.grade];
+}
+
 // ── 動作（舞台用；按鈕與台詞也從這裡來） ──────────────────
 
 /** [動作, 名稱, 秒數, 台詞] */
