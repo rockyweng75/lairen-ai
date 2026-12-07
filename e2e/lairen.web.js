@@ -93,6 +93,8 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     // 快速指令「記一筆」→ 家計簿快速記帳
     await A.goto(`${URL}/home`);
     await openPanel();
+    check((await A.getByTestId('lairen-quick-entry').count()) === 0, '快速指令收在選單裡，沒點開不顯示');
+    await A.getByTestId('lairen-menu').click();
     await A.getByTestId('lairen-quick-entry').click();
     await A.getByTestId('quick-entry').waitFor();
     check(true, '快速指令「記一筆」開啟快速記帳');
@@ -128,7 +130,8 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     // 最近指令
     await A.goto(`${URL}/home`);
     await openPanel();
-    check(await A.getByTestId('lairen-recent-晚餐 250').isVisible(), '最近指令記住「晚餐 250」');
+    await A.getByTestId('lairen-menu').click();
+    check(await A.getByTestId('lairen-recent-晚餐 250').isVisible(), '選單裡的最近指令記住「晚餐 250」');
     await A.getByTestId('lairen-input').fill('晚餐');
     check(await A.getByTestId('lairen-hit-entry').first().isVisible(), '搜尋得到帳目');
     await closePanel();
@@ -144,6 +147,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await A.getByText('已將「家計簿」上鎖，進入時需要驗證').waitFor();
     await A.goto(`${URL}/home`);
     await openPanel();
+    await A.getByTestId('lairen-menu').click();
     check((await A.getByTestId('lairen-recent-晚餐 250').count()) === 0, '家計簿上鎖時最近指令不列帳目');
     await A.getByTestId('lairen-input').fill('晚餐');
     await A.waitForTimeout(300);

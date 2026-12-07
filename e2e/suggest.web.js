@@ -64,12 +64,13 @@ const URL = process.env.E2E_URL ?? 'http://localhost:8081';
   await gone(A.getByTestId('shop-牛奶'), '復原後採購清單的牛奶');
   await A.getByTestId('tab-home').click();
 
-  // ── 來人面板空白時顯示建議；輸入文字後收起 ──
+  // ── 來人面板的選單顯示建議；輸入文字後收起 ──
   await A.getByTestId('tab-lairen').click();
+  await A.getByTestId('lairen-menu').click();
   await A.getByTestId('lairen-suggest').getByTestId('suggest-stock').waitFor();
   await A.getByTestId('lairen-input').fill('牛奶');
   await gone(A.getByTestId('lairen-suggest'), '有輸入時的面板建議');
-  console.log('PASS 來人面板空白時顯示建議');
+  console.log('PASS 來人面板選單顯示建議');
   await A.keyboard.press('Escape');
   await A.goto(`${URL}/home`);
   await stockCard().waitFor();

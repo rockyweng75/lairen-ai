@@ -107,17 +107,20 @@ export default function Assistant() {
           {voiceStatus.kind === 'error' ? <Text style={[t.type.caption, { color: t.c.danger }]} testID="ai-voice-error">{voiceStatus.message}</Text> : null}
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.c.border, backgroundColor: t.c.surface }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="拍照或選照片" onPress={() => setPhotoSheet(true)} disabled={busy} testID="ai-photo"
-            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surfaceSubtle }}>
-            <Icon name="camera" size={22} color={t.c.ink2} />
-          </Pressable>
-          <TextInput ref={input} value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
-          {voice.present ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={dictating ? '說完了' : '用說的'} accessibilityState={{ selected: dictating }} onPress={() => (dictating ? voice.stopDictation() : listen())} disabled={busy} testID="ai-mic"
-              style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: dictating ? t.c.inventory : t.c.surfaceSubtle }}>
-              <Icon name={dictating ? 'stop' : 'mic'} size={22} color={dictating ? t.c.onAccent : t.c.ink2} />
+          {/* 對話框：相機在左、語音在右，都放在輸入框上 */}
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: dictating ? t.c.inventory : t.c.fieldBorder, backgroundColor: t.c.bg, paddingHorizontal: 4 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="拍照或選照片" onPress={() => setPhotoSheet(true)} disabled={busy} testID="ai-photo"
+              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="camera" size={20} color={t.c.ink2} />
             </Pressable>
-          ) : null}
+            <TextInput ref={input} value={text} onChangeText={setText} placeholder="例：用了 2 包衛生紙" placeholderTextColor={t.c.muted} onSubmitEditing={() => void send(text)} returnKeyType="send" accessibilityLabel="輸入訊息" testID="ai-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 42, paddingHorizontal: 6, color: t.c.ink }]} />
+            {voice.present ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={dictating ? '說完了' : '用說的'} accessibilityState={{ selected: dictating }} onPress={() => (dictating ? voice.stopDictation() : listen())} disabled={busy} testID="ai-mic"
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: dictating ? t.c.inventory : 'transparent' }}>
+                <Icon name={dictating ? 'stop' : 'mic'} size={20} color={dictating ? t.c.onAccent : t.c.ink2} />
+              </Pressable>
+            ) : null}
+          </View>
           <Button icon="send" label="送出" onPress={() => void send(text)} disabled={!text.trim() || busy} testID="ai-send" />
         </View>
         {dictating && !wakeOffline ? <Text style={[t.type.caption, { color: t.c.muted, paddingHorizontal: t.space[3], paddingBottom: t.space[2], backgroundColor: t.c.surface }]} testID="ai-mic-online">這支手機沒有離線語音辨識，這句話會送到手機的語音服務辨識。</Text> : null}
