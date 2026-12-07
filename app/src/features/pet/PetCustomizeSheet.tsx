@@ -62,8 +62,8 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
               ) : null}
             </View>
           ))}
-          {d.parts.habit === 'magpie' || d.parts.habit === 'macaque' ? (
-            <Text style={[t.type.caption, { color: t.c.muted }]} testID="pet-color-fixed">{d.parts.habit === 'magpie' ? '台灣藍鵲的顏色依鳥種（花紋）決定' : '台灣獼猴的毛色依猴種（花紋）決定'}</Text>
+          {d.parts.habit === 'magpie' || d.parts.habit === 'macaque' || d.parts.habit === 'deer' ? (
+            <Text style={[t.type.caption, { color: t.c.muted }]} testID="pet-color-fixed">{d.parts.habit === 'magpie' ? '台灣藍鵲的顏色依鳥種（花紋）決定' : d.parts.habit === 'macaque' ? '台灣獼猴的毛色依猴種（花紋）決定' : '梅花鹿的毛色依鹿種（花紋）決定'}</Text>
           ) : <View style={{ gap: t.space[1] }}>
             <Text style={[t.type.label, { color: t.c.ink2 }]}>顏色</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>

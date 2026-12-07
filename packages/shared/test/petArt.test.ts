@@ -51,7 +51,7 @@ describe('petArt', () => {
     const mac = petSvg({ ...DEFAULT_PET_PARTS, habit: 'macaque', ears: 'bear' }, look, 'h', 'open', C).svg;
     expect(n(mac, C.art.pet25)).toBeGreaterThan(3);
     const deer = petSvg({ ...DEFAULT_PET_PARTS, habit: 'deer', ears: 'none' }, look, 'h', 'open', C).svg;
-    expect(deer).toContain('rx="16" ry="7.5"'); // 鹿耳
+    expect(deer).toContain('rx="17" ry="8.5"'); // 鹿耳（白肚＝白尾鹿的大耳）
   });
   it('身形依習性：每種外框都不同；梅花鹿最高（有脖子）、倉鼠最矮；體型選項只微調胖瘦', () => {
     const outline = (habit: PetParts['habit'], body: PetParts['body'] = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body }, look, 'b', 'open', C);
@@ -245,6 +245,20 @@ describe('petArt', () => {
     expect(mq({ pattern: 'belly' })).not.toContain(C.art.pet12);
     expect(mq({ pattern: 'scales', tail: 'long' })).toBe(mq({ pattern: 'scales', tail: 'puff' })); // 紅毛猩猩沒有尾巴
     expect(mq({ color: 2 })).toBe(mq({ color: 5 })); // 毛色依猴種固定
+  });
+  it('梅花鹿：花紋對應鹿種，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'deer', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.pattern).toBe('spots'); // 預設台灣梅花鹿
+    const dr = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'q', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => dr({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(dr({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.deer?.spots).toBe('台灣梅花鹿');
+    expect(PET_PATTERN_BREED.deer?.stripes).toBe('山羌');
+    expect(dr({ pattern: 'feather', extra: 'antlers' })).toBe(dr({ pattern: 'feather', extra: 'none' })); // 獐沒有角
+    expect(dr({ pattern: 'spots', extra: 'antlers' })).not.toBe(dr({ pattern: 'spots', extra: 'none' }));
+    expect(dr({ pattern: 'scales', tail: 'long' })).toBe(dr({ pattern: 'scales', tail: 'puff' })); // 駝鹿幾乎沒有尾巴
+    expect(dr({ color: 2 })).toBe(dr({ color: 5 })); // 毛色依鹿種固定
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
