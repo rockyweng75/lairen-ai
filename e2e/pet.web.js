@@ -47,6 +47,8 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await frame.locator('#pa g').count() > 5, '舞台畫出寵物');
     await p.getByTestId('pet-pat').click();
     check((await p.getByTestId('pet-say').count()) === 0, '寵物不說話（沒有台詞列）');
+    check((await p.getByTestId('pet-level').count()) === 0 && (await p.getByTestId('pet-outing').count()) === 0, '不顯示等級資訊與出門卡片');
+    check(await p.getByTestId('pet-ar-open').isVisible(), '相機改為操作列的小按鈕');
     await p.waitForTimeout(1200);
     await p.screenshot({ path: 'e2e/pet-stage.png' });
     await p.waitForTimeout(2500);

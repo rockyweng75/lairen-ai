@@ -1,4 +1,4 @@
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_STAGE_NAMES, petGrade, petLook, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petGrade, petLook, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -18,7 +18,7 @@ export function PetTodayCard({ today }: { today: string }) {
   const locked = hidden.has('pet');
   const status = useMemo(() => familyPetStatus(sync, today, hidden), [sync, today, hidden]);
   const mine = useMemo(() => (locked ? null : petViews(sync, today).find((p) => p.id === me?.id) ?? null), [sync, today, me?.id, locked]);
-  const title = locked ? '電子寵物' : mine ? `${mine.name}・Lv.${mine.level.level} ${PET_STAGE_NAMES[mine.level.stage]}` : '領養一隻寵物';
+  const title = locked ? '電子寵物' : mine ? mine.name : '領養一隻寵物';
   // 自己的寵物：依生理狀態（病倒、過世要明說，其他只說大概的樣子）
   const vitals = useMemo(() => (mine ? petVitalsOf(sync, mine.id, new Date().toISOString()) : null), [sync, mine]);
   const look = vitals ? petVitalsLook(vitals) : petLook(status);

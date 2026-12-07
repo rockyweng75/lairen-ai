@@ -1,15 +1,15 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_EXP_LABEL, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, PET_STAGE_NAMES, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook,
-  type PetBall, type PetCareEffect, type PetCareKind, type PetChoreKind, type PetFood
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook,
+  type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
-import { familyPetStatus, memberPetLevel, petMemorials, petViews, petVitalsOf, petWalks } from '../data/pet';
+import { familyPetStatus, memberPetLevel, petMemorials, petViews, petVitalsOf } from '../data/pet';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
@@ -18,7 +18,6 @@ import { PetCustomizeSheet, type PetDraft } from '../features/pet/PetCustomizeSh
 import { PetActionBar } from '../features/pet/PetActionBar';
 import { careReaction } from '../features/pet/careReact';
 import { PetStage } from '../features/pet/PetStage';
-import { loadPlaces, placeCount, type PetPlace } from '../features/pet/places';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, type PetPrefs } from '../features/pet/prefs';
 import type { PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
@@ -66,9 +65,6 @@ export default function PetScreen() {
   const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const favorite = mine ? petFavoriteFood(mine.id) : 'fish';
-  const [places, setPlaces] = useState<PetPlace[]>([]);
-  useFocusEffect(useCallback(() => { void loadPlaces().then(setPlaces); }, []));
-  const walks = useMemo(() => (me ? petWalks(sync, 50).filter((w) => w.memberId === me.id).slice(0, 5) : []), [sync, me]);
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
@@ -143,7 +139,7 @@ export default function PetScreen() {
               <PetThumb id="rip" parts={mine.parts} look={{ full: 0, mood: 0, clean: 50 }} stage={mine.level.stage} size={140} />
             </View>
             <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'center' }]}>{mine.name}已經離開了</Text>
-            <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]}>陪伴 {petDays(mine.adoptedAt ?? mine.createdAt, vitals!.diedAt!)} 天・Lv.{mine.level.level}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]}>陪伴 {petDays(mine.adoptedAt ?? mine.createdAt, vitals!.diedAt!)} 天</Text>
             {!viewingOther ? <Button label="領養新寵物" icon="pet" onPress={() => setEditing(true)} block testID="pet-readopt" /> : null}
           </Card>
         ) : !mine ? (
@@ -176,50 +172,20 @@ export default function PetScreen() {
               onMotion={(k) => { if (down) return; setSleeping(false); stage.current?.send({ type: 'motion', name: k }); }}
               onSleep={() => { if (!sleeping) care('sleep'); else if (!down) { setSleeping(false); stage.current?.send({ type: 'sleep', on: false }); } }}
               onSound={(on) => { setPref({ ...prefs, sound: on }); stage.current?.send({ type: 'sound', on }); }}
-              onSkin={(i) => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }} />
+              onSkin={(i) => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }}
+              onCamera={viewingOther ? undefined : () => router.push('/pet-ar' as never)} />
 
-            <Card testID="pet-level">
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>Lv.{mine.level.level}・{PET_STAGE_NAMES[mine.level.stage]}</Text>
-                <Text style={[t.type.caption, { color: t.c.muted }]}>{mine.level.into}/{mine.level.need}</Text>
-              </View>
-              <View style={{ height: 8, borderRadius: 4, backgroundColor: t.c.surfaceSubtle, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.round((mine.level.into / mine.level.need) * 100)}%`, height: '100%', backgroundColor: t.accent }} />
-              </View>
-              <Text style={[t.type.caption, { color: t.c.ink2 }]}>
-                {mine.exp.weekCount ? `這週一起做了 ${mine.exp.weekCount} 件家事：${(Object.entries(mine.exp.week) as Array<[PetChoreKind, number]>).map(([k, n]) => `${PET_EXP_LABEL[k]} ${n}`).join('、')}` : '這週還沒有家事紀錄；完成待辦、整理庫存、記帳都能得到經驗值'}
-                {mine.exp.streak > 1 ? `。連續 ${mine.exp.streak} 天，經驗值加成 ${Math.min(mine.exp.streak, 7) * 5}%` : ''}
-              </Text>
-            </Card>
-
-            {viewingOther ? null : <Card testID="pet-outing">
-              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>帶{mine.name}出門</Text>
-              <Text style={[t.type.caption, { color: t.c.muted }]}>打開相機，{mine.name}會出現在眼前的畫面裡：可以合照、散步記步數（每 1000 步經驗值 +10）、記下去過的地方。</Text>
-              <Button label="帶出門" icon="camera" onPress={() => router.push('/pet-ar' as never)} block testID="pet-ar-open" />
-              {walks.length ? (
-                <View style={{ gap: t.space[1] }}>
-                  <Text style={[t.type.label, { color: t.c.ink2 }]}>最近散步</Text>
-                  {walks.map((w) => <Text key={w.id} style={[t.type.caption, { color: t.c.ink2 }]} testID={`pet-walk-${w.id}`}>{w.date.slice(5).replace('-', '/')}・{w.steps.toLocaleString('en-US')} 步・{w.minutes} 分鐘</Text>)}
-                </View>
-              ) : null}
-              {places.length ? (
-                <View style={{ gap: t.space[1] }} testID="pet-places">
-                  <Text style={[t.type.label, { color: t.c.ink2 }]}>出門紀念・去過 {placeCount(places)} 個地方（只存在這台手機）</Text>
-                  {places.slice(0, 5).map((p) => <Text key={`${p.date}${p.county}${p.district}`} style={[t.type.caption, { color: t.c.ink2 }]}>{p.date.slice(5).replace('-', '/')}・{p.county}{p.district}{p.steps ? `・${p.steps.toLocaleString('en-US')} 步` : ''}</Text>)}
-                </View>
-              ) : null}
-            </Card>}
           </>
         )}
 
         <Text style={[t.type.label, { color: t.c.ink2 }]}>家人的寵物</Text>
         {others.length ? others.filter((p) => p.id !== viewId).map((p) => (
           <Pressable key={p.id} onPress={() => router.push(`/pet?id=${p.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[2] }} testID={`pet-family-${p.id}`}
-            accessibilityRole="button" accessibilityLabel={`照顧${p.memberName}的${p.name}，Lv.${p.level.level}${PET_STAGE_NAMES[p.level.stage]}`}>
+            accessibilityRole="button" accessibilityLabel={`照顧${p.memberName}的${p.name}`}>
             <PetThumb id={p.id} parts={p.parts} look={look} stage={p.level.stage} size={64} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{p.name}</Text>
-              <Text style={[t.type.caption, { color: t.c.muted }]}>{p.memberName}・Lv.{p.level.level} {PET_STAGE_NAMES[p.level.stage]}</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>{p.memberName}</Text>
             </View>
             <Icon name="forward" size={18} color={t.c.muted} />
           </Pressable>
@@ -230,7 +196,7 @@ export default function PetScreen() {
             {memorials.map((m) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], opacity: 0.7 }} testID={`pet-memorial-${m.id}`}>
                 <PetThumb id={`m${m.id.slice(0, 6)}`} parts={normalizePet(m.parts, undefined).parts} look={{ full: 70, mood: 70, clean: 70 }} stage={0} size={44} />
-                <Text style={[t.type.caption, { color: t.c.ink2, flex: 1 }]}>{m.name}・{memberName(m.memberId)}・陪伴 {m.days} 天・Lv.{m.level}</Text>
+                <Text style={[t.type.caption, { color: t.c.ink2, flex: 1 }]}>{m.name}・{memberName(m.memberId)}・陪伴 {m.days} 天</Text>
               </View>
             ))}
           </View>

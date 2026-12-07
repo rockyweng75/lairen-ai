@@ -25,10 +25,12 @@ function Art({ xml, viewBox, size }: { xml: string; viewBox: string; size: numbe
   return <SvgXml xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${xml}</svg>`} width={size} height={size} />;
 }
 
-export function PetActionBar({ favorite, skin, sleeping, sound, motions, onAction, onFeed, onBall, onMotion, onSleep, onSound, onSkin }: {
+export function PetActionBar({ favorite, skin, sleeping, sound, motions, onAction, onFeed, onBall, onMotion, onSleep, onSound, onSkin, onCamera }: {
   favorite: PetFood; skin: number; sleeping: boolean; sound: boolean; motions: readonly PetMotion[];
   onAction: (a: PetAction) => void; onFeed: (f: PetFood) => void; onBall: (b: PetBall) => void; onMotion: (m: string) => void;
   onSleep: () => void; onSound: (on: boolean) => void; onSkin: (i: number) => void;
+  /** 帶出門（相機）；看家人的寵物時沒有 */
+  onCamera?: () => void;
 }) {
   const t = useTheme();
   const [tab, setTab] = useState<Tab>('play');
@@ -50,24 +52,30 @@ export function PetActionBar({ favorite, skin, sleeping, sound, motions, onActio
 
   return (
     <View style={{ backgroundColor: t.c.surfaceSubtle, borderRadius: t.radius.xl, padding: t.space[3], gap: t.space[3] }} testID="pet-actions">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} accessibilityRole="tablist">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="tablist">
         {tabs.map(([k, label, xml]) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} testID={`pet-tab-${k}`}
-            style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? t.c.surface : 'transparent', borderWidth: 2, borderColor: tab === k ? t.accent : 'transparent' }}>
-            <Art xml={xml} viewBox={k === 'play' ? '-30 -44 54 78' : '-16 -18 32 34'} size={28} />
+            style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? t.c.surface : 'transparent', borderWidth: 2, borderColor: tab === k ? t.accent : 'transparent' }}>
+            <Art xml={xml} viewBox={k === 'play' ? '-30 -44 54 78' : '-16 -18 32 34'} size={24} />
           </Pressable>
         ))}
         <Pressable accessibilityRole="tab" accessibilityLabel="動作" accessibilityState={{ selected: tab === 'move' }} onPress={() => setTab('move')} testID="pet-tab-move"
-          style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === 'move' ? t.c.surface : 'transparent', borderWidth: 2, borderColor: tab === 'move' ? t.accent : 'transparent' }}>
+          style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === 'move' ? t.c.surface : 'transparent', borderWidth: 2, borderColor: tab === 'move' ? t.accent : 'transparent' }}>
           <Icon name="walk" size={24} color={tab === 'move' ? t.accent : t.c.ink2} />
         </Pressable>
         <View style={{ flex: 1 }} />
         <Pressable accessibilityRole="button" accessibilityLabel={sleeping ? '叫醒' : '睡覺'} accessibilityState={{ selected: sleeping }} onPress={onSleep} testID="pet-sleep"
-          style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: sleeping ? t.accent : t.c.surface }}>
+          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: sleeping ? t.accent : t.c.surface }}>
           <Icon name={sleeping ? 'sun' : 'moon'} size={20} color={sleeping ? t.c.onAccent : t.c.ink2} />
         </Pressable>
+        {onCamera ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="帶出門" onPress={onCamera} testID="pet-ar-open"
+            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface }}>
+            <Icon name="camera" size={20} color={t.c.ink2} />
+          </Pressable>
+        ) : null}
         <Pressable accessibilityRole="switch" accessibilityLabel="音效" accessibilityState={{ checked: sound }} onPress={() => onSound(!sound)} testID="pet-sound"
-          style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface }}>
+          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface }}>
           <Icon name={sound ? 'volume' : 'mute'} size={20} color={t.c.ink2} />
         </Pressable>
       </View>
