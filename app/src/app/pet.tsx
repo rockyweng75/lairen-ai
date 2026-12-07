@@ -4,7 +4,7 @@ import {
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
@@ -31,6 +31,7 @@ import { petColors } from '../theme/tokens';
  */
 export default function PetScreen() {
   const t = useTheme();
+  const { height: winH } = useWindowDimensions();
   const router = useRouter();
   const toast = useToast();
   const { sync, mutate, me } = useSession();
@@ -153,7 +154,8 @@ export default function PetScreen() {
           </Card>
         ) : (
           <>
-            <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', aspectRatio: 4 / 3, backgroundColor: petColors.art.stage }}>
+            {/* 舞台佔畫面高度一半（比 4:3 高時左右裁切，寵物活動範圍在中間） */}
+            <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
                   init={{ petId: mine.id, parts: mine.parts, scene: mine.scene, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />

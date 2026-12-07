@@ -17,6 +17,8 @@
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
   const AR = !!INIT.ar;
+  const SVG = document.querySelector('svg');
+  let camX = null;
   const hasProp = (k) => !AR && B.props.includes(k);
   const grade = (s) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
@@ -337,6 +339,12 @@
       if (RS.wg) RS.wg.setAttribute('transform', `rotate(${r(RM ? 0 : act.n === 'hopping' || act.n === 'run' ? Math.sin(t * 24) * 18 : Math.sin(t * 4) * 4)})`);
     }
     $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})`);
+    // 舞台比 4:3 高時左右會被裁：鏡頭跟著寵物平移（viewBox 寬＝依畫面比例，夾在 0–400）
+    if (!AR) {
+      const W = innerWidth || 400, Hh = innerHeight || 300, vw = Math.min(400, 300 * W / Hh);
+      if (vw < 399) { const want = Math.max(0, Math.min(400 - vw, walkX - vw / 2)); camX = camX == null ? want : camX + (want - camX) * (RM ? 1 : 0.06); SVG.setAttribute('viewBox', `${r(camX)} 0 ${r(vw)} 300`); }
+      else if (camX != null) { camX = null; SVG.setAttribute('viewBox', '0 0 400 300'); }
+    }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
     if (RM) { handOn = false; heldOn = false; }
     $('hand').style.display = handOn ? '' : 'none'; $('held').style.display = heldOn ? '' : 'none';
