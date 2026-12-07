@@ -348,7 +348,7 @@ export function petLine(s: PetStatus): string {
 export type PetMotion = readonly [string, string, number, string?];
 
 export const PET_MOTIONS: readonly PetMotion[] = [
-  ['look', '看看四周', 1.6], ['wag', '搖尾巴', 1.6], ['walk', '走動', 2.4], ['hop', '跳一下', 0.7], ['wave', '揮手', 1.6], ['dance', '跳舞', 3],
+  ['look', '看看四周', 1.6], ['wag', '搖尾巴', 1.6], ['walk', '走動', 2.4], ['run', '小跑步', 2.2], ['hop', '跳一下', 0.7], ['wave', '揮手', 1.6], ['dance', '跳舞', 3],
   ['stretch', '伸懶腰', 1.6], ['spin', '開心轉圈', 1], ['yawn', '打哈欠', 1.8], ['rumble', '肚子咕嚕', 1.6], ['shake', '抖灰塵', 1.2],
 ];
 

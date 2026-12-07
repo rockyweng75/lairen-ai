@@ -10,6 +10,14 @@ const bad = (svg: string) => /undefined|NaN/.test(svg);
 const look = { full: 80, mood: 80, clean: 80, stage: 2 };
 
 describe('petArt', () => {
+  it('每種習性都有左右腳分組（舞台走路、跳躍時抬腳）', () => {
+    for (const [habit] of PET_PART_OPTIONS.habit) {
+      const { svg } = petSvg({ ...DEFAULT_PET_PARTS, habit } as PetParts, look, 'p', 'anim', C);
+      expect(svg, habit).toContain('id="pfl"');
+      expect(svg, habit).toContain('id="pfr"');
+    }
+  });
+
   it('色票數量與名稱一致', () => expect(C.palettes.length).toBe(PET_COLOR_NAMES.length));
   it('每個部位選項、顏色、階段、表情都畫得出來', () => {
     for (const [key, opts] of Object.entries(PET_PART_OPTIONS)) for (const [v] of opts) for (const stage of [0, 1, 2]) {

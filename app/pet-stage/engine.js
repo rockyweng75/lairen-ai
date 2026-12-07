@@ -58,7 +58,7 @@
     const out = petSvg(P, S, 'p', 'anim', C);
     META = out.meta;
     $('pa').innerHTML = out.svg;
-    R = { tw: $('ptw'), al: $('pal'), ar: $('par'), wl: $('pwl'), wr: $('pwr'), mn: $('pmn'), mo: $('pmo'), open: $('pe_open') };
+    R = { tw: $('ptw'), al: $('pal'), ar: $('par'), fl: $('pfl'), fr: $('pfr'), wl: $('pwl'), wr: $('pwr'), mn: $('pmn'), mo: $('pmo'), open: $('pe_open') };
     PET_EYE_MODES.forEach((m) => (R[m] = $('pe_' + m)));
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
@@ -127,9 +127,10 @@
 
   function play(n, d) {
     const now = performance.now() / 1000; act = { n, t0: now, d, from: walkX }; stageSwapped = false;
+    if (n === 'run') act.to = walkX > 190 ? 95 + Math.random() * 30 : 275 - Math.random() * 30;
     if (n === 'walk') act.to = Math.max(110, Math.min(270, walkX + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80)));
     if (n === 'ball') { act.cx = Math.max(150, Math.min(250, walkX)); act.dir = act.cx > 200 ? -1 : 1; act.land = act.cx + act.dir * (70 + Math.random() * 25); act.br = 0; act.px = null; act.fin = null; setTimeout(SND.chirp, 300); }
-    ({ hop: SND.hop, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, bath: SND.bubble }[n] || (() => {}))();
+    ({ hop: SND.hop, run: SND.hop, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, bath: SND.bubble }[n] || (() => {}))();
     if (n === 'rumble') spawn('text', walkX + 30, 195, '咕嚕～');
     if (n === 'feed') { act.food = food; act.fav = FAV === food; act.lastBite = 0; [1.6, 2.4, 3.2].forEach((a) => SND.chomp(a)); setTimeout(SND.lick, 3700); }
     ({ standup: SND.chirp, callout: () => { SND.chirp(); setTimeout(SND.chirp, 600); }, dig: SND.shake, tongue: SND.lick, curl: SND.hop, pounce: SND.hop, prance: SND.hop, hopping: SND.hop, swing: SND.chirp, graze: SND.chew, knead: SND.purr, slowblink: SND.purr, groom: SND.lick, playbow: SND.chirp, rollover: SND.chirp, pant: SND.pant, headtilt: SND.chirp, binky: SND.hop, stuff: SND.chew, sing: SND.chirp, flutter: SND.hop }[n] || (() => {}))();
@@ -146,11 +147,11 @@
     const t = now / 1000, g = grade(S), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
-    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8;
+    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
     if (!act && !sleeping && t > idleNext) {
-      const pool = g === 0 ? ['yawn', 'look', 'walk', 'stretch', 'yawn'] : g === 1 ? ['look', 'wag', 'walk', 'hop', 'stretch', 'wave'] : ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk'];
+      const pool = g === 0 ? ['yawn', 'look', 'walk', 'stretch', 'yawn'] : g === 1 ? ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'] : ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'];
       if (S.full < 35) pool.push('rumble', 'rumble');
       if (S.clean < 35) pool.push('shake', 'shake');
       for (const h of HAB) if (h[0] !== 'rollover' || g === 2) pool.push(h[0], h[0]);
@@ -200,7 +201,8 @@
         case 'earflick': look = Math.sin(t * 10) * 3; rot = Math.sin(t * 10) * 3; em = 'open'; break;
         case 'look': look = Math.sin(p * Math.PI * 2) * 5; rot = Math.sin(p * Math.PI * 2) * 4; break;
         case 'wag': wag = true; em = 'happy'; break;
-        case 'walk': walkX = act.from + (act.to - act.from) * e; y = -Math.abs(Math.sin(p * Math.PI * 6)) * 4; rot = Math.sin(p * Math.PI * 6) * 3; aL = Math.sin(p * Math.PI * 6) * 20; aR = aL; break;
+        case 'walk': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 6); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 4; rot = s1 * 3 + dir * 3; aL = s1 * 20; aR = -aL; look = dir * 4; fL = Math.max(0, s1) * 6; fR = Math.max(0, -s1) * 6; } break;
+        case 'run': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 12); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 9; rot = dir * 8 + s1 * 2; sy *= 1 - 0.04 * Math.abs(s1); aL = s1 * 40; aR = -aL; look = dir * 5; em = 'happy'; wag = true; fL = Math.max(0, s1) * 8; fR = Math.max(0, -s1) * 8; if (Math.random() < 0.25) spawn('dust', walkX - dir * 30, 252); } break;
         case 'hop': y = -Math.sin(Math.PI * p) * 30; sy *= p < 0.15 ? 0.9 : 1.05; aL = 40; aR = -40; flap = Math.sin(t * 30) * 25; break;
         case 'stretch': sy *= 1 + 0.12 * Math.sin(Math.PI * p); sx *= 1 - 0.06 * Math.sin(Math.PI * p); aL = 150 * Math.sin(Math.PI * p); aR = -aL; if (p > 0.25 && p < 0.75) em = 'closed'; break;
         case 'yawn': sy *= 1 + 0.08 * Math.sin(Math.PI * p); if (p > 0.2 && p < 0.8) { em = 'closed'; mopen = true; } break;
@@ -283,6 +285,12 @@
         em = { backscratch: 'closed', curl: 'closed', dig: 'closed', pick: 'closed', graze: 'closed', knead: 'closed', groom: 'closed', slowblink: 'closed', flop: 'closed', wash: 'closed', preen: 'closed', freeze: 'wow', headtilt: 'wow', feed: 'happy', tickle: 'happy', five: 'happy', pat: 'love', wag: 'happy', spin: 'happy', dance: 'happy', jump: 'star', evolve: 'happy', bath: 'closed' }[n] || 'open';
         if (n === 'evolve' && p > 0.5 && !stageSwapped) swapStage();
       }
+      if (!RM) {
+        /* 抬腳：潛行、跳跳走、跳舞左右交替；騰空時兩腳收起 */
+        if (n === 'stalk' || n === 'dance' || n === 'hopping') { const s2 = Math.sin(t * (n === 'stalk' ? 7 : 14)); fL = Math.max(0, s2) * 5; fR = Math.max(0, -s2) * 5; }
+        if (n === 'thump') fR = Math.max(0, -y) * 0.9;
+        if (y < -4 && !fL && !fR) fL = fR = Math.min(7, -y * 0.25);
+      }
       if (p >= 1 && n === 'ball') { ballX = Math.max(30, Math.min(370, act.fin ?? walkX + 20)); $('ballfx').style.display = 'none'; drawProps(); }
       if (p >= 1) { if (n === 'bath') say('洗香香了！（互動不影響狀態；乾淨度要靠待辦清空喔）'); act = null; idleNext = t + 3; }
     }
@@ -303,6 +311,7 @@
     if (!RM) {
       if (R.tw) R.tw.setAttribute('transform', `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
       if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
+      if (R.fl) { R.fl.setAttribute('transform', `translate(0,${r(-fL)})`); R.fr.setAttribute('transform', `translate(0,${r(-fR)})`); }
       if (R.ar) R.ar.setAttribute('transform', `rotate(${r(aR)})`);
       if (R.wl) { R.wl.setAttribute('transform', `rotate(${r(-flap)})`); R.wr.setAttribute('transform', `rotate(${r(flap)})`); }
       for (const a of amb) a.upd(a.el, t);
