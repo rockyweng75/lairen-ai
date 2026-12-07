@@ -65,7 +65,7 @@
     try { const bb = R.tw && R.tw.getBBox(); R.tsd = bb && bb.x + bb.width / 2 < 0 ? -1 : 1; } catch (e) { R.tsd = 1; }
     /* 側面走路圖（坐姿以外的移動） */
     $('ps').innerHTML = petSideSvg(P, S, 'q', C).svg;
-    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad'].map((m) => [m, $('qse_' + m)])), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
+    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad', 'fierce'].map((m) => [m, $('qse_' + m)])), mn: $('qsmn'), mh: $('qsmh'), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
   }
@@ -314,7 +314,10 @@
     if (gait) {
       /* 沒有眉毛時用眼睛與肢體表達：心情低落夾尾巴、耳朵往後、低頭、走得慢；受驚炸毛、尾巴豎起變粗 */
       const sad = g === 0 || act.n === 'tuck', fright = act.n === 'puff';
-      const seye = em === 'happy' || em === 'love' ? 'happy' : em === 'closed' ? 'closed' : fright || em === 'wow' || em === 'star' ? 'wow' : sad ? 'sad' : 'open';
+      const seye = fright ? 'fierce' : em === 'happy' || em === 'love' ? 'happy' : em === 'closed' ? 'closed' : em === 'wow' || em === 'star' ? 'wow' : sad ? 'sad' : 'open';
+      /* 炸毛時張嘴哈氣（嚇到的那一下之後） */
+      const hissOn = fright && (t - act.t0) / act.d > 0.15;
+      if (RS.mh) { RS.mh.style.display = hissOn ? '' : 'none'; RS.mn.style.display = hissOn ? 'none' : ''; }
       for (const m in RS.eyes) if (RS.eyes[m]) RS.eyes[m].style.display = m === seye ? '' : 'none';
       /* 炸毛＝弓身：換成拱背、毛邊的身體與蓬起的尾巴 */
       const arch = fright && RS.ba;

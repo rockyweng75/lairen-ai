@@ -26,7 +26,7 @@ describe('petArt', () => {
       expect(svg).toContain('id="qs0"');
       expect(svg).toContain('id="qs1"');
       expect(svg, '大腿＋小腿').toContain('id="qk0"');
-      for (const m of ['open', 'happy', 'closed', 'wow', 'sad']) expect(svg, '眼睛表情').toContain(`id="qse_${m}"`);
+      for (const m of ['open', 'happy', 'closed', 'wow', 'sad', 'fierce']) expect(svg, '眼睛表情').toContain(`id="qse_${m}"`);
       const bird = habit === 'bird' || habit === 'magpie' || habit === 'raptor';
       expect(svg.includes('id="qs3"'), habit).toBe(!bird);
       expect(meta.top).toBeLessThan(0);
