@@ -230,6 +230,7 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.magpie?.vmark).toBe('喜鵲');
     expect(mg({ pattern: 'belly' })).toContain(C.art.pet20); // 台灣藍鵲：紅嘴紅腳
     expect(mg({ pattern: 'vmark' })).not.toContain(C.art.pet20); // 喜鵲：黑嘴黑腳
+    expect(mg({ color: 2 })).toBe(mg({ color: 5 })); // 顏色依鳥種固定
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {

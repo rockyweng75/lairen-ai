@@ -62,7 +62,9 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
               ) : null}
             </View>
           ))}
-          <View style={{ gap: t.space[1] }}>
+          {d.parts.habit === 'magpie' ? (
+            <Text style={[t.type.caption, { color: t.c.muted }]} testID="pet-color-fixed">台灣藍鵲的顏色依鳥種（花紋）決定</Text>
+          ) : <View style={{ gap: t.space[1] }}>
             <Text style={[t.type.label, { color: t.c.ink2 }]}>顏色</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
               {PET_COLOR_NAMES.map((name, i) => (
@@ -70,7 +72,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
                   style={{ width: t.size.touch, height: t.size.touch, borderRadius: t.radius.pill, backgroundColor: petColors.palettes[i][0], borderWidth: d.parts.color === i ? 3 : 1, borderColor: d.parts.color === i ? t.accent : t.c.border }} />
               ))}
             </View>
-          </View>
+          </View>}
         </View>
       ) : (
         <View style={{ gap: t.space[3] }}>
