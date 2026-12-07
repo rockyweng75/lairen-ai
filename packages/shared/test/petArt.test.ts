@@ -207,6 +207,18 @@ describe('petArt', () => {
     expect(wcat({ pattern: 'stripes' })).toContain(`fill="${C.art.ink}" opacity=".85"`); // 老虎：黑色條紋
     expect(wcat({ pattern: 'feather' }).length).toBeGreaterThan(wcat({ pattern: 'solid' }).length); // 獅子：鬃毛
   });
+  it('穿山甲：花紋對應種類，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'pangolin', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.pattern).toBe('scales'); // 預設中華穿山甲
+    const pg = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => pg({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(pg({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.pangolin?.scales).toBe('中華穿山甲');
+    expect(PET_PATTERN_BREED.pangolin?.feather).toBe('巨地穿山甲');
+    expect(pg({ pattern: 'scales' })).toContain('rotate(20'); // 中華穿山甲：外耳
+    expect(pg({ pattern: 'feather' })).toContain('scale(1.45)'); // 巨地穿山甲：大鱗
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;

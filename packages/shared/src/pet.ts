@@ -45,8 +45,10 @@ export const RAPTOR_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly
 export const BEAR_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '馬來熊', spots: '貓熊', stripes: '小熊貓', vmark: '台灣黑熊', scales: '眼鏡熊', solid: '棕熊', feather: '北極熊', none: '泰迪熊' };
 /** 貓科的花紋對應種類 */
 export const WILDCAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '獵豹', spots: '石虎', stripes: '老虎', vmark: '山貓', scales: '花豹', solid: '美洲獅', feather: '獅子', none: '雲豹' };
+/** 穿山甲的花紋對應種類（全世界 8 種） */
+export const PANGOLIN_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '馬來穿山甲', spots: '印度穿山甲', stripes: '菲律賓穿山甲', vmark: '白腹穿山甲', scales: '中華穿山甲', solid: '黑腹穿山甲', feather: '巨地穿山甲', none: '南非地穿山甲' };
 /** 各習性的花紋品種名（沒有的習性只顯示花紋名） */
-export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED, leopardcat: WILDCAT_PATTERN_BREED };
+export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED, leopardcat: WILDCAT_PATTERN_BREED, pangolin: PANGOLIN_PATTERN_BREED };
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];

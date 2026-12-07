@@ -148,6 +148,11 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   /** 貓科的花紋對應種類：白肚＝獵豹、斑點＝石虎、條紋＝老虎、胸前白 V＝山貓、鱗片＝花豹、純色短毛＝美洲獅、長飾毛＝獅子、沒有＝雲豹 */
   const wc = H === 'leopardcat' ? p.pattern : '', CHEE = wc === 'belly', LEO = wc === 'spots', TIGER = wc === 'stripes', LYNX = wc === 'vmark', PANTH = wc === 'scales', PUMA = wc === 'solid', LIONW = wc === 'feather', CLOUD = wc === 'none';
   const wD = dk(c[1], 0.62);
+  /** 穿山甲的花紋對應種類（全世界 8 種）：白肚＝馬來穿山甲、斑點＝印度穿山甲、條紋＝菲律賓穿山甲、胸前白 V＝白腹穿山甲（三尖鱗）、鱗片＝中華穿山甲（台灣，有外耳與鱗間毛）、純色短毛＝黑腹穿山甲（長尾）、長飾毛＝巨地穿山甲（大鱗大體型）、沒有＝南非地穿山甲（圓鱗短尾） */
+  const pg = PANG ? p.pattern : '', PSUN = pg === 'belly', PIND = pg === 'spots', PPHI = pg === 'stripes', PWHT = pg === 'vmark', PCHN = pg === 'scales', PBLK = pg === 'solid', PGNT = pg === 'feather', PTEM = pg === 'none';
+  const pgS = PGNT ? 1.45 : PIND ? 1.28 : PTEM ? 1.12 : 1, pgC = PBLK ? dk(c[1], 0.42) : PPHI ? dk(c[1], 0.25) : PIND ? dk(c[3], 0.06) : PWHT ? dk(c[1], 0.15) : PGNT ? dk(c[1], 0.1) : c[1];
+  const pgFace = PSUN || PWHT ? C.art.white : PBLK ? dk(c[1], 0.55) : c[3], pgHair = PCHN || PSUN;
+  const pgShape = PWHT ? 'M-11,-12Q-12,1 -6.5,3L-3.5,0.5L0,5L3.5,0.5L6.5,3Q12,1 11,-12Z' : PTEM ? 'M-11,-12Q-13,4 0,6Q13,4 11,-12Z' : 'M-11,-12Q-12,2 0,5Q12,2 11,-12Z';
   const hamD = dk(c[1], 0.55), hamWhite = PANDA || HMIX;
   const rabD = dk(c[1], 0.5), rabWhite = ENGS || HIMA || RMIX || DUTCH, rabTail = HIMA ? rabD : rabWhite || AGOU ? C.art.white : c[3];
   /** 米克斯（黃土狗）的黑嘴 */
@@ -155,7 +160,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const DAL = breed === 'spots', dalC = dk(c[2], 0.55), dogBase = DAL ? C.art.white : c[1];
   const mixDark = dk(c[1], 0.55), dogEarC = HUSKY ? dk(c[1], 0.5) : DAL ? dalC : '';
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
-  const shape = LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : OWL ? OWL_SHAPE : EAGLE ? EAGLE_SHAPE : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
+  const shape = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : OWL ? OWL_SHAPE : EAGLE ? EAGLE_SHAPE : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
   const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD || CLONG ? [shape.ny * sy + 4, -4] : LONGH ? [-40 * sy, -3] : SNOWY || POLAR ? [-50 * sy, -4] : undefined);
   const sh = `<path d="${bodyD}"/>`;
@@ -228,11 +233,11 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     // 沿著身體外框放鱗片（鋸齒邊），方向朝外
     const cy = top / 2;
     const edge = (t: number): [number, number] => { let best = poly[0], bd = 9; for (const q of poly) { let dd = Math.abs(Math.atan2(q[1] - cy, q[0]) - (t > Math.PI ? t - 2 * Math.PI : t)); if (dd > Math.PI) dd = 2 * Math.PI - dd; if (dd < bd) { bd = dd; best = q; } } return [best[0], best[1]]; };
-    for (let a = 165; a <= 375; a += 13) {
+    for (let a = 165; a <= 375; a += r(13 * pgS)) {
       const t = a * Math.PI / 180, [x, y] = edge(t);
       if (y > -18) continue;
       const [x2, y2] = edge(t + 0.05), ang = Math.atan2(y2 - y, x2 - x) * 180 / Math.PI;
-      back += `<path transform="translate(${r(x)},${r(y)}) rotate(${r(ang)})" d="M-10,3Q-9,-8 0,-11Q9,-8 10,3Z" fill="${c[1]}" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>`;
+      back += `<path transform="translate(${r(x)},${r(y)}) rotate(${r(ang)}) scale(${pgS})" d="${PWHT ? 'M-10,3Q-9,-8 -3,-9L0,-13L3,-9Q9,-8 10,3Z' : 'M-10,3Q-9,-8 0,-11Q9,-8 10,3Z'}" fill="${pgC}" stroke="${OL}" stroke-width="${r(2 / pgS)}" stroke-linejoin="round"/>`;
     }
   }
   const tx = r(halfAt(-26) * 0.82), ty = -26;
@@ -256,8 +261,9 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   }
   if (PANG && p.tail !== 'none') {
     let pl = '';
-    for (let i = 3; i >= 0; i--) { const x = 6 + i * 10, w = 9 - i * 1.2, y = -6 + i * 3; pl += `<path d="M${r(x - w)},${r(y - w * 0.6)}Q${r(x + w * 0.3)},${r(y - w * 0.7)} ${r(x + w)},${r(y)}Q${r(x + w * 0.3)},${r(y + w * 0.7)} ${r(x - w)},${r(y + w * 0.6)}" fill="${c[1]}" stroke="${OL}" stroke-width="1.4"/>`; }
-    tails.long = tails.curl = tails.puff = `<path d="M-4,-16Q26,-20 44,-6Q54,4 46,12Q40,16 34,10Q24,8 -4,10Z" fill="${c[2]}" ${stk}/>${pl}<path d="M44,-4Q50,4 44,10" fill="none" stroke="${c[3]}" stroke-width="2" stroke-linecap="round" opacity=".6"/>`;
+    for (let i = 3; i >= 0; i--) { const x = 6 + i * 10, w = 9 - i * 1.2, y = -6 + i * 3; pl += `<path d="M${r(x - w)},${r(y - w * 0.6)}Q${r(x + w * 0.3)},${r(y - w * 0.7)} ${r(x + w)},${r(y)}Q${r(x + w * 0.3)},${r(y + w * 0.7)} ${r(x - w)},${r(y + w * 0.6)}" fill="${pgC}" stroke="${OL}" stroke-width="1.4"/>`; }
+    const tl = PBLK ? 1.45 : PSUN ? 1.15 : PTEM ? 0.8 : 1, tw = PTEM || PGNT ? 1.2 : 1;
+    tails.long = tails.curl = tails.puff = `<g transform="scale(${tl},${tw})"><path d="M-4,-16Q26,-20 44,-6Q54,4 46,12Q40,16 34,10Q24,8 -4,10Z" fill="${PBLK ? dk(c[2], 0.3) : c[2]}" ${stk}/>${pl}<path d="M44,-4Q50,4 44,10" fill="none" stroke="${c[3]}" stroke-width="2" stroke-linecap="round" opacity=".6"/></g>`;
   }
   if (BIRD && p.tail !== 'none') {
     const L = H === 'magpie' ? [72, 62, 50] : EAGLE ? [44, 40, 34] : OWL ? [26, 23, 20] : [34, 30, 26];
@@ -452,10 +458,11 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
       + [-0.5, -0.2, 0.15, 0.45].map((a) => `<path d="M${r(a * hhw)},${top + 6}q${r(a * 6)},10 ${r(a * 4)},${r((fy - 22 - top) * 0.8)}" fill="none" stroke="${dk(c[2], 0.2)}" stroke-width="1.4" stroke-linecap="round" opacity=".5"/>`).join('')
       + `<path d="M0,${fy + 30}C${r(-fw)},${fy + 28} ${r(-fw * 1.05)},${fy - 16} ${r(-fw * 0.5)},${fy - 19}C${r(-fw * 0.2)},${fy - 20} 0,${fy - 15} 0,${fy - 13}C0,${fy - 15} ${r(fw * 0.2)},${fy - 20} ${r(fw * 0.5)},${fy - 19}C${r(fw * 1.05)},${fy - 16} ${r(fw)},${fy + 28} 0,${fy + 30}Z" fill="${C.art.pet25}" stroke="${dk(C.art.pet25, 0.2)}" stroke-width="1.2"/>`;
   } else if (PANG) {
-    for (let yy = -2, row = 0; yy > top - 16; yy -= 12, row++) for (let xx = -hw - 12 + (row % 2) * 11; xx < hw + 12; xx += 22) mark += `<path d="M${r(xx - 11)},${r(yy - 12)}Q${r(xx - 12)},${r(yy + 2)} ${r(xx)},${r(yy + 5)}Q${r(xx + 12)},${r(yy + 2)} ${r(xx + 11)},${r(yy - 12)}Z" fill="${row % 2 ? c[1] : dk(c[1], 0.06)}" stroke="${OL}" stroke-width="1.5"/><path d="M${r(xx - 6)},${r(yy - 6)}Q${r(xx)},${r(yy - 1)} ${r(xx + 6)},${r(yy - 6)}" fill="none" stroke="${c[3]}" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>`;
+    for (let yy = -2, row = 0; yy > top - 16; yy -= 12 * pgS, row++) for (let xx = -hw - 12 + (row % 2) * 11 * pgS; xx < hw + 12; xx += 22 * pgS) mark += `<g transform="translate(${r(xx)},${r(yy)}) scale(${pgS})"><path d="${pgShape}" fill="${row % 2 ? pgC : dk(pgC, 0.06)}" stroke="${OL}" stroke-width="${r(1.5 / pgS)}"/>${PPHI ? `<path d="M-9.5,-1Q0,6 9.5,-1" fill="none" stroke="${c[3]}" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>` : `<path d="M-6,-6Q0,-1 6,-6" fill="none" stroke="${c[3]}" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>`}${pgHair ? `<path d="M-3,5l-1,4M2.5,4.6l1,4" stroke="${c[3]}" stroke-width="1" stroke-linecap="round" opacity=".8"/>` : ''}</g>`;
     const fw = Math.max(26, hw * 0.56);
-    mark += `<ellipse cx="0" cy="-10" rx="${r(hw * 0.5)}" ry="18" fill="${c[3]}" stroke="${OL}" stroke-width="1.6"/><path d="M${r(-hw * 0.3)},-14q${r(hw * 0.3)},5 ${r(hw * 0.6)},0M${r(-hw * 0.25)},-6q${r(hw * 0.25)},4 ${r(hw * 0.5)},0" fill="none" stroke="${c[2]}" stroke-width="1.2" opacity=".45"/>`
-      + `<path d="M0,${fy - 22}C${r(fw)},${fy - 22} ${r(fw)},${fy + 6} 6,${fy + 24}Q0,${fy + 31} -6,${fy + 24}C${r(-fw)},${fy + 6} ${r(-fw)},${fy - 22} 0,${fy - 22}Z" fill="${c[3]}" stroke="${OL}" stroke-width="1.8"/>`;
+    mark += `<ellipse cx="0" cy="-10" rx="${r(hw * 0.5)}" ry="18" fill="${pgFace}" stroke="${OL}" stroke-width="1.6"/><path d="M${r(-hw * 0.3)},-14q${r(hw * 0.3)},5 ${r(hw * 0.6)},0M${r(-hw * 0.25)},-6q${r(hw * 0.25)},4 ${r(hw * 0.5)},0" fill="none" stroke="${c[2]}" stroke-width="1.2" opacity=".45"/>`
+      + `<path d="M0,${fy - 22}C${r(fw)},${fy - 22} ${r(fw)},${fy + 6} 6,${fy + 24}Q0,${fy + 31} -6,${fy + 24}C${r(-fw)},${fy + 6} ${r(-fw)},${fy - 22} 0,${fy - 22}Z" fill="${pgFace}" stroke="${OL}" stroke-width="1.8"/>`
+      + (PCHN ? [-1, 1].map((sd) => `<ellipse cx="${r(sd * fw * 0.78)}" cy="${fy - 12}" rx="5" ry="6.5" transform="rotate(${sd * 20} ${r(sd * fw * 0.78)} ${fy - 12})" fill="${pgFace}" stroke="${OL}" stroke-width="1.6"/><ellipse cx="${r(sd * fw * 0.78)}" cy="${fy - 11}" rx="2.4" ry="3.6" transform="rotate(${sd * 20} ${r(sd * fw * 0.78)} ${fy - 11})" fill="${dk(pgFace, 0.2)}"/>`).join('') : '');
   }
   const hl = shade + `<ellipse cx="${r(hw * 0.35)}" cy="-4" rx="${r(hw)}" ry="20" fill="${c[2]}" opacity=".3"/>` + (p.fur === 'smooth' ? `<ellipse cx="${r(-hw * 0.38)}" cy="${r(top * 0.72)}" rx="10" ry="6" fill="${C.art.white}" opacity=".8" transform="rotate(-25 ${r(-hw * 0.38)} ${r(top * 0.72)})"/>` : '');
   let fur = '';
