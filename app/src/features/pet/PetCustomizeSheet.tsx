@@ -1,13 +1,12 @@
 import {
-  applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
+  applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
 } from '@home/shared';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, FormField, SegmentedControl } from '../../components';
+import { ReactNode, useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { BottomSheet, Button, FormField, SegmentedControl } from '../../components';
 import { useTheme } from '../../theme';
-import { petColors } from '../../theme/tokens';
-import { PetThumb } from './PetCard';
+import { PetSceneImage, PetThumb } from './PetCard';
 
 type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props';
 
@@ -22,6 +21,8 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   onSave: (d: PetDraft) => string | null; look: { full: number; mood: number; clean: number }; stage: number;
 }) {
   const t = useTheme();
+  const { width: winW } = useWindowDimensions();
+  const width = Math.min(winW, 640);
   const [d, setD] = useState<PetDraft>(initial);
   const [tab, setTab] = useState<'pet' | 'scene'>('pet');
   const [step, setStep] = useState<'type' | 'custom'>(adopting ? 'type' : 'custom');
@@ -46,13 +47,26 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
     ? [{ key: 'name', label: '名字' }, ...partKeys.filter((k) => k !== 'habit').map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
     : [...(Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]).map((k) => ({ key: k as Section, label: PET_SCENE_LABEL[k] })), { key: 'props', label: '擺設' }];
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] } as const;
-  const partChips = (k: PetPartKey, pick: (v: string) => void = (v) => setPart(k, v)) => (
+  const thumbW = Math.floor((width - t.space[5] * 2 - t.space[2] * 2) / 3) - 1;
+  const sceneW = Math.floor((width - t.space[5] * 2 - t.space[2]) / 2) - 1;
+  const now = petTimeOfDay(d.scene);
+  const petCard = (key: string, label: string, parts: PetParts, selected: boolean, need: number | null, onPress: () => void, testID: string, i: number, role: 'radio' | 'button' = 'radio') => (
+    <ShowcaseCard key={key} label={label} selected={selected} need={need} onPress={onPress} testID={testID} width={thumbW} role={role}>
+      <PetThumb id={`o${i}${sec.slice(0, 3)}`} parts={parts} look={look} stage={stage} size={thumbW - t.space[2] * 2} />
+    </ShowcaseCard>
+  );
+  const sceneCard = (key: string, label: string, scene: PetScene, selected: boolean, need: number | null, onPress: () => void, testID: string, i: number, role: 'radio' | 'button' = 'radio') => (
+    <ShowcaseCard key={key} label={label} selected={selected} need={need} onPress={onPress} testID={testID} width={sceneW} role={role} flush>
+      <PetSceneImage id={`s${i}${sec.slice(0, 3)}`} parts={d.parts} scene={scene} look={look} stage={stage} time={petTimeOfDay(scene)} height={Math.round(sceneW * 0.75)} />
+    </ShowcaseCard>
+  );
+  const partChips = (k: PetPartKey) => (
     <View style={row}>
-      {PET_PART_OPTIONS[k].filter(([v]) => k !== 'pattern' || !isPetPatternHidden(d.parts.habit, v as PetParts['pattern'])).map(([v, raw, need]) => {
+      {PET_PART_OPTIONS[k].filter(([v]) => k !== 'pattern' || !isPetPatternHidden(d.parts.habit, v as PetParts['pattern'])).map(([v, raw, need], i) => {
         const breed = k === 'pattern' ? PET_PATTERN_BREED[d.parts.habit]?.[v as PetParts['pattern']] : undefined;
-        const name = breed ? `${raw}・${breed}` : raw;
         const open = isPetOptionUnlocked(k, v, level);
-        return <Chip key={v} role="radio" label={open ? name : `${name}・Lv.${need}`} selected={(d.parts as Record<string, unknown>)[k] === v} onPress={() => (open ? pick(v) : locked(need))} testID={`pet-${k}-${v}`} />;
+        const parts = k === 'habit' ? applyPetPreset(fixPetPattern({ ...d.parts, habit: v } as PetParts), level) : fixPetPattern({ ...d.parts, [k]: v } as PetParts);
+        return petCard(v, breed ? `${breed}\n${raw}` : raw, parts, (d.parts as Record<string, unknown>)[k] === v, open ? null : need, () => (open ? (k === 'habit' ? pickHabit(v) : setPart(k, v)) : locked(need)), `pet-${k}-${v}`, i);
       })}
     </View>
   );
@@ -61,7 +75,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
     if (step === 'type') return (
       <>
         {hint('參考真實動物，影響外形、叫聲與動作；選好後可以再自訂各部位')}
-        {partChips('habit', pickHabit)}
+        {partChips('habit')}
       </>
     );
     if (sec === 'name') return (
@@ -78,18 +92,15 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       ? hint(d.parts.habit === 'magpie' ? '台灣藍鵲的顏色依鳥種（花紋）決定' : d.parts.habit === 'macaque' ? '台灣獼猴的毛色依猴種（花紋）決定' : '梅花鹿的毛色依鹿種（花紋）決定', 'pet-color-fixed')
       : (
         <View style={row}>
-          {PET_COLOR_NAMES.map((name, i) => (
-            <Pressable key={name} accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: d.parts.color === i }} onPress={() => setD((x) => ({ ...x, parts: { ...x.parts, color: i } }))} testID={`pet-color-${i}`}
-              style={{ width: t.size.touch, height: t.size.touch, borderRadius: t.radius.pill, backgroundColor: petColors.palettes[i][0], borderWidth: d.parts.color === i ? 3 : 1, borderColor: d.parts.color === i ? t.accent : t.c.border }} />
-          ))}
+          {PET_COLOR_NAMES.map((name, i) => petCard(name, name, { ...d.parts, color: i }, d.parts.color === i, null, () => setD((x) => ({ ...x, parts: { ...x.parts, color: i } })), `pet-color-${i}`, i))}
         </View>
       );
     if (sec === 'props') return (
       <>
         <View style={row}>
-          {PET_PROPS.map(([p, name, need]) => {
+          {PET_PROPS.map(([p, name, need], i) => {
             const open = isPetPropUnlocked(p, level);
-            return <Chip key={p} label={open ? name : `${name}・Lv.${need}`} selected={d.scene.props.includes(p)} onPress={() => (open ? toggleProp(p) : locked(need))} testID={`pet-prop-${p}`} />;
+            return sceneCard(p, name, { ...d.scene, props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
           })}
         </View>
         {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。窗邊場景的天氣只出現在窗外。')}
@@ -99,7 +110,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       const k = sec as PetSceneKey;
       return (
         <View style={row}>
-          {PET_SCENE_OPTIONS[k].map(([v, name]) => <Chip key={v} role="radio" label={name} selected={(d.scene as Record<string, unknown>)[k] === v} onPress={() => setScene(k, v)} testID={`pet-${k}-${v}`} />)}
+          {PET_SCENE_OPTIONS[k].map(([v, name], i) => sceneCard(v, name, { ...d.scene, [k]: v } as PetScene, (d.scene as Record<string, unknown>)[k] === v, null, () => setScene(k, v), `pet-${k}-${v}`, i))}
         </View>
       );
     }
@@ -117,7 +128,9 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         : <Button label={adopting ? '領養' : '儲存'} onPress={save} block testID="pet-save" />}
       header={<>
         <View style={{ alignItems: 'center' }} testID="pet-preview">
-          <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />
+          {step === 'custom' && tab === 'scene'
+            ? <PetSceneImage id="preview" parts={d.parts} scene={d.scene} look={look} stage={stage} time={now} height={120} />
+            : <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />}
         </View>
         {step === 'type' ? <Text style={[t.type.label, { color: t.c.ink2, textAlign: 'center' }]}>第 1 步：選寵物類型</Text> : <>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -141,5 +154,22 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       </>}>
       <View style={{ gap: t.space[2], minHeight: 180 }}>{body()}</View>
     </BottomSheet>
+  );
+}
+
+
+/** 展示窗卡片：縮圖＋名稱；未解鎖時標示所需等級 */
+function ShowcaseCard({ label, selected, need, onPress, testID, width, role, flush, children }: {
+  label: string; selected: boolean; need: number | null; onPress: () => void; testID: string; width: number; role: 'radio' | 'button'; flush?: boolean; children: ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole={role} accessibilityLabel={need == null ? label.replace('\n', ' ') : `${label.replace('\n', ' ')}，Lv.${need} 解鎖`}
+      accessibilityState={role === 'radio' ? { checked: selected } : { selected }} onPress={onPress} testID={testID}
+      style={{ width, borderRadius: t.radius.lg, borderWidth: selected ? 2 : 1, borderColor: selected ? t.accent : t.c.border, backgroundColor: selected ? t.accentTint : t.c.surface, overflow: 'hidden', alignItems: 'center', paddingTop: flush ? 0 : t.space[2], paddingBottom: t.space[2], gap: t.space[1] }}>
+      <View style={{ opacity: need == null ? 1 : 0.45 }}>{children}</View>
+      <Text numberOfLines={2} style={[t.type.caption, { color: selected ? t.accent : t.c.ink2, textAlign: 'center', paddingHorizontal: t.space[1] }]}>{label}</Text>
+      {need != null ? <Text style={[t.type.micro, { color: t.c.muted }]}>Lv.{need} 解鎖</Text> : null}
+    </Pressable>
   );
 }
