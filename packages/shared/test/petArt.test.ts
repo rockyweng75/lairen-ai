@@ -232,6 +232,20 @@ describe('petArt', () => {
     expect(mg({ pattern: 'vmark' })).not.toContain(C.art.pet20); // 喜鵲：黑嘴黑腳
     expect(mg({ color: 2 })).toBe(mg({ color: 5 })); // 顏色依鳥種固定
   });
+  it('台灣獼猴：花紋對應猴種，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'macaque', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.pattern).toBe('belly'); // 預設台灣獼猴
+    const mq = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'q', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => mq({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(mq({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.macaque?.belly).toBe('台灣獼猴');
+    expect(PET_PATTERN_BREED.macaque?.stripes).toBe('環尾狐猴');
+    expect(mq({ pattern: 'vmark' })).toContain(C.art.pet12); // 金絲猴：藍臉
+    expect(mq({ pattern: 'belly' })).not.toContain(C.art.pet12);
+    expect(mq({ pattern: 'scales', tail: 'long' })).toBe(mq({ pattern: 'scales', tail: 'puff' })); // 紅毛猩猩沒有尾巴
+    expect(mq({ color: 2 })).toBe(mq({ color: 5 })); // 毛色依猴種固定
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
