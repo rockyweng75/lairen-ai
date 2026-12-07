@@ -982,12 +982,14 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 耳朵位置：熊在頭頂偏後、獼猴在頭的側面、鹿往後斜 */
   const earAt: Record<string, [number, number]> = { twbear: [-0.3, 0.06], macaque: [-0.05, 0.85], deer: [-0.3, 0.12] };
   const earPos = earAt[H] ?? [0, 0];
-  /* 兩隻耳朵都畫：遠側耳朵往後錯開、顏色較深，從頭後面露出來；獼猴的遠側耳朵從後腦露出一點 */
+  /* 頭頂的耳朵畫兩隻：遠側耳朵稍往前錯開、略小、顏色較深，只從近側耳旁露出耳尖，不超出頭的輪廓；耳朵長在頭側的（獼猴、垂耳兔、穿山甲）只畫近側一隻 */
+  const sideEar = H === 'macaque' || earKind === 'lop' || earKind === 'tiny';
   const ear = (far: boolean) => {
-    const [dx, dy] = H === 'macaque' && far ? [-0.4, 0.6] : earPos;
+    if (far && sideEar) return '';
+    const [dx, dy] = earPos;
     /* `${id}en`／`${id}ef` 以耳根為軸轉動（耳朵往後貼＝不安、受驚） */
     const bx = -3, byy = r(-hr * 0.72);
-    return `<g transform="translate(${r(dx * hr + (far ? -6 : 0))},${r(dy * hr + (far ? -2 : 0))})"><g transform="translate(${bx},${byy})"><g id="${id}e${far ? 'f' : 'n'}"><g transform="translate(${-bx},${-byy})">${earIn(far)}</g></g></g></g>`;
+    return `<g transform="translate(${r(dx * hr + (far ? 3.5 : 0))},${r(dy * hr + (far ? 1.5 : 0))})"><g transform="translate(${bx},${byy})"><g id="${id}e${far ? 'f' : 'n'}"><g transform="translate(${-bx},${-byy})${far ? ` translate(${bx},${byy}) scale(.9) translate(${-bx},${-byy})` : ''}">${earIn(far)}</g></g></g></g>`;
   };
   const earIn = (far: boolean) => {
     /* 寫實側面：耳朵開口朝前，從側邊看到的是外側毛色；近側耳只在前緣露一條細內耳，遠側耳不露內耳 */

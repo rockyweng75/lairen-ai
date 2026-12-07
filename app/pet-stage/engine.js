@@ -326,7 +326,7 @@
       /* 弓身時四腳打直、踮腳 */
       const stiff = arch ? 1 : 0;
       const earA = sad || fright ? -32 : act.n === 'run' ? 8 : 0;
-      if (RS.en) { RS.en.setAttribute('transform', `rotate(${earA})`); RS.ef.setAttribute('transform', `rotate(${earA})`); }
+      for (const e of [RS.en, RS.ef]) if (e) e.setAttribute('transform', `rotate(${earA})`);
       const dir = act.to == null ? (walkX < 200 ? 1 : -1) : act.to >= act.from ? 1 : -1, ph = t * gait[0] * (sad ? 0.75 : 1), A = RM ? 0 : gait[1], hopG = P.habit === 'rabbit';
       $('ps').setAttribute('transform', `scale(${r(dir * sx * 108) / 100},${r(sy * 108) / 100})`);
       /* 大腿依相位前後擺；腳往前收的那半步膝蓋彎起來 */
