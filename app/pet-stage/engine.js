@@ -60,9 +60,12 @@
     $('pa').innerHTML = out.svg;
     R = { tw: $('ptw'), al: $('pal'), ar: $('par'), fl: $('pfl'), fr: $('pfr'), wl: $('pwl'), wr: $('pwr'), mn: $('pmn'), mo: $('pmo'), open: $('pe_open') };
     PET_EYE_MODES.forEach((m) => (R[m] = $('pe_' + m)));
+    /* 坐姿的肢體語言：左右耳（以耳根為軸）、炸毛層、尾巴在身體哪一側（夾尾巴往下收的方向） */
+    R.el = $('pel'); R.er = $('per');
+    try { const bb = R.tw && R.tw.getBBox(); R.tsd = bb && bb.x + bb.width / 2 < 0 ? -1 : 1; } catch (e) { R.tsd = 1; }
     /* 側面走路圖（坐姿以外的移動） */
     $('ps').innerHTML = petSideSvg(P, S, 'q', C).svg;
-    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad'].map((m) => [m, $('qse_' + m)])), sp: $('qsp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
+    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad'].map((m) => [m, $('qse_' + m)])), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
   }
@@ -313,16 +316,21 @@
       const sad = g === 0 || act.n === 'tuck', fright = act.n === 'puff';
       const seye = em === 'happy' || em === 'love' ? 'happy' : em === 'closed' ? 'closed' : fright || em === 'wow' || em === 'star' ? 'wow' : sad ? 'sad' : 'open';
       for (const m in RS.eyes) if (RS.eyes[m]) RS.eyes[m].style.display = m === seye ? '' : 'none';
-      if (RS.sp) RS.sp.style.display = fright ? '' : 'none';
+      /* 炸毛＝弓身：換成拱背、毛邊的身體與蓬起的尾巴 */
+      const arch = fright && RS.ba;
+      if (RS.bn) { RS.bn.style.display = arch ? 'none' : ''; if (RS.ba) RS.ba.style.display = arch ? '' : 'none'; }
+      if (RS.tp) { RS.tn.style.display = arch ? 'none' : ''; RS.tp.style.display = arch ? '' : 'none'; }
+      /* 弓身時四腳打直、踮腳 */
+      const stiff = arch ? 1 : 0;
       const earA = sad || fright ? -32 : act.n === 'run' ? 8 : 0;
       if (RS.en) { RS.en.setAttribute('transform', `rotate(${earA})`); RS.ef.setAttribute('transform', `rotate(${earA})`); }
       const dir = act.to == null ? (walkX < 200 ? 1 : -1) : act.to >= act.from ? 1 : -1, ph = t * gait[0] * (sad ? 0.75 : 1), A = RM ? 0 : gait[1], hopG = P.habit === 'rabbit';
       $('ps').setAttribute('transform', `scale(${r(dir * sx * 108) / 100},${r(sy * 108) / 100})`);
       /* 大腿依相位前後擺；腳往前收的那半步膝蓋彎起來 */
-      RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A)})`); const kn = RS.knees[i]; if (kn) kn.setAttribute('transform', `rotate(${r(Math.max(0, -Math.cos(ph + pair)) * A * 1.3)})`); });
-      if (RS.hd) RS.hd.setAttribute('transform', `translate(0,${r((RM ? 0 : Math.sin(ph * 2) * 1.2) + (sad ? 2 : 0))}) rotate(${sad ? 10 : 0})`);
-      const tailBase = fright ? 35 : sad ? -150 : 0, tailWag = RM || sad ? 0 : Math.sin(t * (wag ? 16 : 6)) * (wag ? 20 : 8);
-      if (RS.tl) RS.tl.setAttribute('transform', `rotate(${r(tailBase + tailWag)}) scale(${fright ? 1.35 : sad ? 0.8 : 1})`);
+      RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; const hindL = i >= 2; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A + (stiff && hindL ? 12 : 0))})`); const kn = RS.knees[i]; if (kn) kn.setAttribute('transform', `rotate(${r(Math.max(0, -Math.cos(ph + pair)) * A * 1.3 - (stiff && hindL ? 20 : 0))})`); });
+      if (RS.hd) RS.hd.setAttribute('transform', `translate(${arch ? 2 : 0},${r((RM ? 0 : Math.sin(ph * 2) * 1.2) + (sad ? 2 : 0) + (arch ? 5 : 0))}) rotate(${sad ? 10 : 0})`);
+      const tailBase = fright ? (RS.tp ? 10 : 35) : sad ? -150 : 0, tailWag = RM || sad ? 0 : Math.sin(t * (wag ? 16 : 6)) * (wag ? 20 : 8);
+      if (RS.tl) RS.tl.setAttribute('transform', `rotate(${r(tailBase + tailWag)}) scale(${fright && !RS.tp ? 1.35 : sad ? 0.8 : 1})`);
       if (RS.wg) RS.wg.setAttribute('transform', `rotate(${r(RM ? 0 : act.n === 'hopping' || act.n === 'run' ? Math.sin(t * 24) * 18 : Math.sin(t * 4) * 4)})`);
     }
     $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})`);
@@ -338,7 +346,11 @@
       R.mn.setAttribute('transform', act && (act.n === 'nose' || act.n === 'sniff') && !RM ? `translate(0,${r(Math.sin(t * 45) * 1.2)}) scale(1,${r((1 + Math.sin(t * 45) * 0.15) * 100) / 100})` : '');
     }
     if (!RM) {
-      if (R.tw) R.tw.setAttribute('transform', `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
+      /* 坐姿：心情低落夾尾巴；受驚、洗澡（貓不喜歡水）耳朵往後貼、貓炸毛 */
+      const sadF = g === 0 && !sleeping, catL = P.habit === 'cat' || P.habit === 'leopardcat';
+      const frightF = em === 'wow' || (catL && act && act.n === 'bath' && (t - act.t0) / act.d < 0.65);
+      if (R.tw) R.tw.setAttribute('transform', sadF && !wag ? `rotate(${R.tsd * 65}) scale(.8)` : `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
+      if (R.el) [[R.el, -1], [R.er, 1]].forEach(([el, sd]) => { if (!el) return; const a = frightF ? 35 : 0; el.setAttribute('transform', a ? `rotate(${sd * a},${el.dataset.bx},${el.dataset.by})` : ''); });
       if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
       if (R.fl) { R.fl.setAttribute('transform', `translate(0,${r(-fL)})`); R.fr.setAttribute('transform', `translate(0,${r(-fR)})`); }
       if (R.ar) R.ar.setAttribute('transform', `rotate(${r(aR)})`);

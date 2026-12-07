@@ -10,6 +10,14 @@ const bad = (svg: string) => /undefined|NaN/.test(svg);
 const look = { full: 80, mood: 80, clean: 80, stage: 2 };
 
 describe('petArt', () => {
+  it('炸毛是弓身：貓的側面圖有拱背毛邊身體與蓬起的尾巴', () => {
+    for (const habit of ['cat', 'leopardcat'] as const) {
+      const { svg } = petSideSvg({ ...DEFAULT_PET_PARTS, habit, tail: 'long' } as PetParts, look, 'q', C);
+      expect(svg).toContain('id="qsba"');
+      expect(svg).toContain('id="qstp"');
+      expect(svg).not.toContain('id="qsp"');
+    }
+  });
   it('側面走路圖：每種習性、花紋、成長階段都畫得出來，腿可以擺動', () => {
     for (const [habit] of PET_PART_OPTIONS.habit) for (const [pattern] of PET_PART_OPTIONS.pattern) for (const stage of [0, 1, 2]) {
       const parts = { ...DEFAULT_PET_PARTS, habit, pattern } as PetParts;
