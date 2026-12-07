@@ -894,7 +894,11 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
       ? `M${r(-tw * 0.62)},-8C${r(-tw * 0.8)},${r(L1 * 0.5)} ${r(-sw * 0.7)},${r(L1 + 1)} 0,${r(L1 + 2)}C${r(sw * 0.7)},${r(L1 + 1)} ${r(tw * 0.75)},${r(L1 * 0.45)} ${r(tw * 0.5)},-8`
       : `M${r(-tw / 2)},-7C${r(-tw / 2)},${r(L1 * 0.5)} ${r(-sw * 0.6)},${r(L1)} ${r(-sw * 0.45)},${r(L1 + 2)}Q0,${r(L1 + 4)} ${r(sw * 0.45)},${r(L1 + 2)}C${r(sw * 0.6)},${r(L1)} ${r(tw / 2)},${r(L1 * 0.5)} ${r(tw / 2)},-7`;
     const thigh = `<path d="${td}Z" fill="${col}"/><path d="${td}" fill="none" ${stk} stroke-linecap="round"/>`;
-    const paw = H === 'deer' ? `<path d="M${r(-sw / 2)},${r(L2 - 4)}h${r(sw)}v4h${r(-sw)}Z" fill="${dk(c2, 0.4)}"/>` : `<ellipse cx="2" cy="${r(L2 - 2.5)}" rx="${r(sw * 0.75)}" ry="3.2" fill="${H === 'twbear' || H === 'pangolin' ? dk(c1, 0.3) : col}" ${stk}/>`;
+    /* 腳掌：鹿是分趾的蹄，其他動物有趾縫線（熊、穿山甲加爪） */
+    const toe = `stroke="${OL}" stroke-width="1" stroke-linecap="round" opacity="${far ? 0.3 : 0.6}"`;
+    const paw = H === 'deer'
+      ? `<path d="M${r(-sw / 2)},${r(L2 - 4)}h${r(sw)}v4h${r(-sw)}Z" fill="${dk(c2, 0.4)}"/><path d="M0.5,${r(L2 - 3.5)}v3.5" ${toe}/>`
+      : `<ellipse cx="2" cy="${r(L2 - 2.5)}" rx="${r(sw * 0.75)}" ry="3.2" fill="${H === 'twbear' || H === 'pangolin' ? dk(c1, 0.3) : col}" ${stk}/><path d="M${r(2 + sw * 0.15)},${r(L2 - 4)}v2.2M${r(2 + sw * 0.45)},${r(L2 - 3.6)}v2" ${toe}/>${H === 'twbear' || H === 'pangolin' ? `<path d="M${r(2 + sw * 0.6)},${r(L2 - 1.5)}l2.5,0.8M${r(2 + sw * 0.35)},${r(L2 - 0.8)}l2.2,0.9" stroke="${C.art.white}" stroke-width="1.1" stroke-linecap="round" opacity="${far ? 0.3 : 0.75}"/>` : ''}`;
     const shin = `<rect x="${r(-sw / 2)}" y="-2" width="${r(sw)}" height="${r(L2)}" rx="${r(sw / 2)}" fill="${col}" ${stk}/>${paw}`;
     return `<g transform="translate(${r(x)},${r(y)}) rotate(${hind ? -12 : 0})"><g id="${id}s${i}"><g transform="translate(0,${r(L1)}) rotate(${hind ? 20 : 0})"><g id="${id}k${i}">${shin}</g></g>${thigh}</g></g>`;
   };
@@ -940,7 +944,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   else if (pt === 'scales') pat = Array.from({ length: 5 }, (_, i) => `<path d="M${r(-bl * 0.6 + i * bl * 0.3)},${r(by - bh * 0.4)}q5,6 10,0" fill="none" stroke="${dk(c1, 0.35)}" stroke-width="1.6"/>`).join('');
   else if (pt === 'none' && (H === 'cat' || H === 'dog')) pat = `<ellipse cx="${r(-bl * 0.35)}" cy="${r(by - bh * 0.5)}" rx="${r(bl * 0.32)}" ry="${r(bh * 0.5)}" fill="${dk(c1, 0.35)}"/>`;
   if (BIRD) pat += `<ellipse cx="${r(bl * 0.35)}" cy="${r(by + bh * 0.25)}" rx="${r(bl * 0.55)}" ry="${r(bh * 0.6)}" fill="${H === 'magpie' ? C.art.white : c3}" opacity=".9"/>`;
-  const body = `<defs><clipPath id="${id}sc"><path d="${bodyD}"/></clipPath></defs><path d="${bodyD}" fill="${c1}" ${stk}/><g clip-path="url(#${id}sc)">${pat}<path d="${bodyD}" fill="none" stroke="${C.art.white}" stroke-width="5" opacity=".18" transform="translate(-2,-3)"/></g>`;
+  /* 胸前絨毛 */
+  const chest = ['dog', 'cat', 'leopardcat', 'twbear', 'macaque'].includes(H) ? `<path d="M${r(bl * 0.82)},${r(by + bh * 0.05)}l-2.5,3.5l3,0.5l-2,3.5l3,0.3" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
+  const body = `<defs><clipPath id="${id}sc"><path d="${bodyD}"/></clipPath></defs><path d="${bodyD}" fill="${c1}" ${stk}/><g clip-path="url(#${id}sc)">${pat}${chest}<path d="${bodyD}" fill="none" stroke="${C.art.white}" stroke-width="5" opacity=".18" transform="translate(-2,-3)"/></g>`;
   /* 翅膀（鳥類；或選了「小翅膀」） */
   const wing = BIRD
     ? `<g transform="translate(${r(bl * 0.2)},${r(by - bh * 0.35)})"><g id="${id}sw"><path d="M0,0C-8,-4 -28,0 -32,12C-20,14 -6,10 4,4Z" fill="${H === 'magpie' ? c1 : c2}" ${stk}/><path d="M-10,4l-14,6M-6,7l-12,5" stroke="${OL}" stroke-width="1.2" opacity=".6"/></g></g>`
@@ -951,16 +957,21 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 耳朵位置：熊在頭頂偏後、獼猴在頭的側面、鹿往後斜 */
   const earAt: Record<string, [number, number]> = { twbear: [-0.3, 0.06], macaque: [-0.05, 0.85], deer: [-0.3, 0.12] };
   const earPos = earAt[H] ?? [0, 0];
-  const ear = (far: boolean) => H === 'macaque' && far ? '' : `<g transform="translate(${r(earPos[0] * hr)},${r(earPos[1] * hr)})">${earIn(far)}</g>`;
+  /* 兩隻耳朵都畫：遠側耳朵往後錯開、顏色較深，從頭後面露出來；獼猴的遠側耳朵從後腦露出一點 */
+  const ear = (far: boolean) => {
+    const [dx, dy] = H === 'macaque' && far ? [-0.4, 0.6] : earPos;
+    return `<g transform="translate(${r(dx * hr + (far ? -6 : 0))},${r(dy * hr + (far ? -2 : 0))})">${earIn(far)}</g>`;
+  };
   const earIn = (far: boolean) => {
-    const ox = far ? 5 : -3, col = far ? dk(earC, 0.18) : earC;
+    const ox = -3, col = far ? dk(earC, 0.2) : earC, inC = far ? dk(c4, 0.18) : c4, fur = `stroke="${C.art.white}" stroke-width="1.1" stroke-linecap="round" opacity="${far ? 0.35 : 0.7}" fill="none"`;
+    const thin = `stroke="${OL}" stroke-width="1" stroke-linecap="round" opacity=".5" fill="none"`;
     switch (earKind) {
-      case 'cat': return `<path d="M${-4 + ox},${-hr * 0.7}L${2 + ox},${-hr - 12}L${10 + ox},${-hr * 0.55}Z" fill="${col}" ${stk}/>${far ? '' : `<path d="M${-1 + ox},${-hr * 0.72}L${2.5 + ox},${-hr - 6}L${7 + ox},${-hr * 0.62}Z" fill="${c4}"/>`}`;
-      case 'bunny': return `<ellipse cx="${-4 + ox}" cy="${-hr - 12}" rx="5.5" ry="16" transform="rotate(${far ? -8 : -18},${-4 + ox},${-hr + 2})" fill="${col}" ${stk}/>${far ? '' : `<ellipse cx="${-4 + ox}" cy="${-hr - 12}" rx="2.4" ry="11" transform="rotate(-18,${-4 + ox},${-hr + 2})" fill="${c4}"/>`}`;
-      case 'lop': return `<ellipse cx="${-6 + ox}" cy="${-hr * 0.1}" rx="6" ry="${r(hr * 0.8)}" transform="rotate(14,${-6 + ox},${-hr * 0.7})" fill="${dk(col, 0.1)}" ${stk}/>`;
-      case 'bear': return `<circle cx="${-4 + ox}" cy="${r(-hr * 0.85)}" r="${r(hr * 0.32)}" fill="${col}" ${stk}/>${far ? '' : `<circle cx="${-4 + ox}" cy="${r(-hr * 0.85)}" r="${r(hr * 0.16)}" fill="${c4}"/>`}`;
-      case 'leaf': return `<ellipse cx="${-9 + ox}" cy="${r(-hr * 0.8)}" rx="10" ry="4.8" transform="rotate(-22,${-1 + ox},${r(-hr * 0.8)})" fill="${col}" ${stk}/>${far ? '' : `<ellipse cx="${-9 + ox}" cy="${r(-hr * 0.8)}" rx="6" ry="2.2" transform="rotate(-22,${-1 + ox},${r(-hr * 0.8)})" fill="${c4}"/>`}`;
-      case 'tiny': return far ? '' : `<circle cx="-2" cy="${r(-hr * 0.55)}" r="2.5" fill="${dk(c1, 0.2)}"/>`;
+      case 'cat': return `<path d="M${-5 + ox},${r(-hr * 0.68)}Q${-2 + ox},${-hr - 6} ${2 + ox},${-hr - 13}Q${8 + ox},${-hr - 4} ${11 + ox},${r(-hr * 0.52)}Z" fill="${col}" ${stk}/><path d="M${-1.5 + ox},${r(-hr * 0.72)}Q${0.5 + ox},${-hr - 3} ${2.5 + ox},${-hr - 7.5}Q${6 + ox},${-hr - 2} ${7.5 + ox},${r(-hr * 0.62)}Z" fill="${inC}"/><path d="M${0.5 + ox},${r(-hr * 0.7)}l1,-5M${3 + ox},${r(-hr * 0.66)}l0.5,-6M${5.5 + ox},${r(-hr * 0.66)}l-0.5,-5" ${fur}/>`;
+      case 'bunny': return `<g transform="rotate(${far ? -10 : -18},${-4 + ox},${-hr + 2})"><ellipse cx="${-4 + ox}" cy="${-hr - 12}" rx="5.8" ry="16.5" fill="${col}" ${stk}/><ellipse cx="${-4 + ox}" cy="${-hr - 12}" rx="2.6" ry="12" fill="${inC}"/><path d="M${-4 + ox},${-hr - 22}v16" ${thin}/></g>`;
+      case 'lop': return `<g transform="rotate(14,${-6 + ox},${r(-hr * 0.7)})"><ellipse cx="${-6 + ox}" cy="${r(-hr * 0.1)}" rx="6.5" ry="${r(hr * 0.82)}" fill="${dk(col, 0.1)}" ${stk}/><path d="M${-2 + ox},${r(-hr * 0.6)}Q${0.5 + ox},${r(-hr * 0.05)} ${-2.5 + ox},${r(hr * 0.55)}" stroke="${inC}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M${-11 + ox},${r(-hr * 0.62)}q5,-4 10,0" ${thin}/></g>`;
+      case 'bear': return `<circle cx="${-4 + ox}" cy="${r(-hr * 0.85)}" r="${r(hr * 0.33)}" fill="${col}" ${stk}/><circle cx="${-3 + ox}" cy="${r(-hr * 0.82)}" r="${r(hr * 0.18)}" fill="${H === 'twbear' ? dk(col, 0.3) : inC}"/><path d="M${r(-4 + ox - hr * 0.16)},${r(-hr * 0.98)}q${r(hr * 0.12)},-3 ${r(hr * 0.26)},0" ${fur}/>`;
+      case 'leaf': return `<g transform="rotate(-22,${-1 + ox},${r(-hr * 0.8)})"><path d="M${-1 + ox},${r(-hr * 0.8 - 4.5)}C${-8 + ox},${r(-hr * 0.8 - 7)} ${-17 + ox},${r(-hr * 0.8 - 4)} ${-21 + ox},${r(-hr * 0.8)}C${-17 + ox},${r(-hr * 0.8 + 4.5)} ${-8 + ox},${r(-hr * 0.8 + 6)} ${-1 + ox},${r(-hr * 0.8 + 4.5)}Z" fill="${col}" ${stk}/><ellipse cx="${-9 + ox}" cy="${r(-hr * 0.8)}" rx="7" ry="2.6" fill="${inC}"/><path d="M${-14 + ox},${r(-hr * 0.8 - 1)}h7M${-13 + ox},${r(-hr * 0.8 + 1.2)}h6" ${fur}/></g>`;
+      case 'tiny': return `<path d="M${-4 + ox},${r(-hr * 0.5)}q2,-6 6,-4q1,4 -2,6Z" fill="${col}" ${stk}/><path d="M${-2.5 + ox},${r(-hr * 0.52)}q1.5,-3 3,-2" stroke="${inC}" stroke-width="1.4" fill="none"/>`;
       default: return '';
     }
   };
@@ -975,18 +986,22 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     pangolin: [1, 0.14, 0.38, 0, 0], macaque: [0.14, 0.22, 0.6, 0.24, 0], deer: [0.85, 0.02, 0.36, 0.04, 0],
   };
   const [pm, pTop, pBot, pStop, pCheek] = PROF[H] ?? PROF.cat, h = hr;
-  const n1x = h * (0.9 + pm), n1y = h * pTop, n2y = h * (pTop + (pBot - pTop) * 0.55), chx = h * (0.55 + pm * 0.5), chy = h * pBot;
+  const nw = H === 'twbear' ? 6.5 : H === 'dog' ? 5.5 : H === 'deer' ? 5 : 4, nh = H === 'twbear' ? 5 : H === 'dog' ? 4.6 : 3.6;
+  /* 吻端鈍圓：吻部越高，鼻尖往前鼓得越多 */
+  const n1x = h * (0.9 + pm), n1y = h * pTop, bul = 1.5 + (pBot - pTop) * h * 0.22, n2y = h * (pTop + (pBot - pTop) * 0.55), chx = h * (0.55 + pm * 0.5), chy = h * pBot;
   const headD = BIRD ? '' : `M${r(-0.9 * h)},${r(0.35 * h)}C${r(-1.02 * h)},${r(-0.6 * h)} ${r(-0.35 * h)},${r(-1.02 * h)} ${r(0.3 * h)},${r(-0.92 * h)}`
     + `C${r(0.72 * h)},${r(-0.85 * h)} ${r(0.84 * h)},${r((pTop - pStop - 0.32) * h)} ${r(0.88 * h)},${r((pTop - pStop) * h)}`
     + `C${r(0.9 * h + pm * h * 0.4)},${r((pTop - pStop * 0.2) * h)} ${r(n1x - 3)},${r(n1y - 1)} ${r(n1x)},${r(n1y)}`
-    + `C${r(n1x + 3 + (n2y - n1y) * 0.35)},${r(n1y + 0.5)} ${r(n1x + 2.5 + (n2y - n1y) * 0.35)},${r(n2y)} ${r(n1x - 2)},${r(n2y)}`
-    + `C${r(n1x - 6)},${r(n2y)} ${r(chx + 5)},${r(chy)} ${r(chx)},${r(chy)}`
+    + `C${r(n1x + bul)},${r(n1y + (n2y - n1y) * 0.15)} ${r(n1x + bul * 0.8)},${r(n2y - (n2y - n1y) * 0.25)} ${r(n1x - 1)},${r(n2y)}`
+    + `C${r(n1x - 1 - (bul * 0.8 + 1) * 0.9)},${r(n2y + (n2y - n1y) * 0.22)} ${r(chx + 5)},${r(chy)} ${r(chx)},${r(chy)}`
     + `C${r(chx - 6)},${r(chy + 4)} ${r(0.1 * h)},${r((0.9 + pCheek) * h)} ${r(-0.35 * h)},${r((0.8 + pCheek * 0.6) * h)}`
     + `C${r(-0.7 * h)},${r(0.7 * h)} ${r(-0.9 * h)},${r(0.55 * h)} ${r(-0.9 * h)},${r(0.35 * h)}Z`;
   /* 熊的吻部顏色與坐姿一致（台灣黑熊、棕熊淺棕，馬來熊、眼鏡熊米黃，貓熊、小熊貓白） */
   const bearMuz = pt === 'vmark' || pt === 'solid' ? C.art.pet26 : pt === 'belly' || pt === 'scales' ? C.art.pet3 : pt === 'spots' || pt === 'stripes' ? C.art.white : pt === 'feather' ? C.art.pet6 : light;
   /* 嘴線畫在臉的輪廓內（剪裁），不會凸出下巴 */
-  const mouth = BIRD ? '' : `<path d="M${r(n1x - 2.5)},${r(n1y + 4.5)}v${r(Math.max(0.5, Math.min(4, n2y - n1y - 5)))}q-2,2 -5.5,1.2" fill="none" stroke="${OL}" stroke-width="1.3" stroke-linecap="round"/>`;
+  /* 嘴：從鼻子下方往下（人中），再沿下唇往後到嘴角；狗、熊、鹿的嘴角較後面 */
+  const mBack = H === 'dog' || H === 'twbear' || H === 'deer' ? pm * h * 0.85 + 4 : 5.5, mY = Math.min(n2y + 1, n1y + (n2y - n1y) * 0.85 + 1);
+  const mouth = BIRD ? '' : `<path d="M${r(n1x - 1.5)},${r(n1y + (H === 'macaque' || H === 'pangolin' ? 3.5 : nh))}L${r(n1x - 2)},${r(mY)}Q${r(n1x - 2 - mBack * 0.5)},${r(mY + 2.5)} ${r(n1x - 2 - mBack)},${r(mY - 0.5)}" fill="none" stroke="${OL}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
   const muzzleC = H === 'cat' && pt === 'belly' ? C.art.white : H === 'deer' ? C.art.white : H === 'twbear' ? bearMuz : light;
   const muzzle = BIRD || H === 'pangolin' ? ''
     : H === 'macaque' ? `<path d="M${r(0.05 * h)},${r(-0.45 * h)}C${r(0.6 * h)},${r(-0.55 * h)} ${r(1.2 * h)},${r(-0.3 * h)} ${r(1.2 * h)},${r(0.2 * h)}C${r(1.2 * h)},${r(0.8 * h)} ${r(0.4 * h)},${r(0.9 * h)} ${r(0.1 * h)},${r(0.55 * h)}C${r(-0.1 * h)},${r(0.25 * h)} ${r(-0.12 * h)},${r(-0.2 * h)} ${r(0.05 * h)},${r(-0.45 * h)}Z" fill="${C.art.pet25}"/><path d="M${r(0.15 * h)},${r(-0.42 * h)}Q${r(0.55 * h)},${r(-0.6 * h)} ${r(0.92 * h)},${r(-0.28 * h)}" fill="none" stroke="${dk(c1, 0.25)}" stroke-width="3.5" stroke-linecap="round"/>`
@@ -994,9 +1009,13 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const whisk = H === 'cat' || H === 'leopardcat' ? [-2, 2].map((d) => `<path d="M${r(n1x - 6)},${r(n2y - 2 + d)}l12,${d * 1.5 - 1}" stroke="${OL}" stroke-width="1" opacity=".55"/>`).join('') : '';
   const snout = BIRD
     ? `<path d="M${r(hr * 0.8)},-4L${r(hr + cfg.sn + (H === 'raptor' ? 0 : 2))},${H === 'raptor' ? 2 : -1}L${r(hr * 0.8)},3Z" fill="${H === 'raptor' ? C.art.pet16 : H === 'magpie' ? C.art.pet15 : C.art.pet16}" ${stk}/>${H === 'raptor' ? `<path d="M${r(hr + cfg.sn - 2)},0q3,2 0,6" fill="none" stroke="${OL}" stroke-width="2"/>` : ''}`
-    : `<ellipse cx="${r(n1x - 1.5)}" cy="${r(n1y + 2.2)}" rx="${H === 'pangolin' ? 2.2 : H === 'macaque' ? 1.6 : H === 'twbear' ? 3.8 : 3.2}" ry="${H === 'macaque' ? 1.2 : 2.5}" fill="${H === 'rabbit' || H === 'hamster' ? c4 : H === 'macaque' ? dk(C.art.pet25, 0.45) : C.art.ink}"/>${whisk}`;
+    : H === 'macaque' || H === 'pangolin' ? `<ellipse cx="${r(n1x - 1.5)}" cy="${r(n1y + 2.2)}" rx="${H === 'pangolin' ? 2.2 : 1.6}" ry="${H === 'macaque' ? 1.2 : 2.5}" fill="${H === 'macaque' ? dk(C.art.pet25, 0.45) : C.art.ink}"/>`
+    : `<path d="M${r(n1x - nw)},${r(n1y - 0.6)}Q${r(n1x + bul * 0.6)},${r(n1y - 1.5)} ${r(n1x + bul * 0.85)},${r(n1y + nh * 0.55)}Q${r(n1x + bul * 0.5)},${r(n1y + nh)} ${r(n1x - 1)},${r(n1y + nh)}Q${r(n1x - nw - 1)},${r(n1y + nh * 0.6)} ${r(n1x - nw)},${r(n1y - 0.6)}Z" fill="${H === 'rabbit' || H === 'hamster' ? c4 : C.art.ink}"/><ellipse cx="${r(n1x + bul * 0.35)}" cy="${r(n1y + nh * 0.55)}" rx="1.1" ry="0.8" fill="${dk(C.art.ink, 0.6)}" opacity="${H === 'rabbit' || H === 'hamster' ? 0.4 : 0}"/><ellipse cx="${r(n1x - nw * 0.4)}" cy="${r(n1y + 0.6)}" rx="${r(nw * 0.3)}" ry="0.9" fill="${C.art.white}" opacity=".45"/>${whisk}`;
   const ex = BIRD ? hr * 0.42 : h * (pm > 0.6 ? 0.3 : H === 'macaque' ? 0.55 : 0.4), ey = BIRD ? -hr * 0.12 : h * (pTop - (H === 'macaque' ? 0.3 : 0.22));
   const eyePatch = H === 'twbear' && pt === 'spots' ? `<ellipse cx="${r(ex)}" cy="${r(ey + 1)}" rx="6.5" ry="5.5" fill="${dk(C.art.white, 0.82)}"/>` : '';
+  const brow = BIRD || H === 'macaque' ? '' : `<path d="M${r(ex - 3.5)},${r(ey - 6.5)}q3.5,-2.2 7,-0.4" fill="none" stroke="${OL}" stroke-width="1.2" stroke-linecap="round" opacity=".45"/>`;
+  const tuftKinds = ['cat', 'dog', 'leopardcat', 'twbear', 'hamster', 'rabbit'];
+  const tuft = tuftKinds.includes(H) ? `<path d="M${r(-0.55 * h)},${r(0.58 * h)}l2.5,3l1.5,-2.6l2.5,3l1.5,-2.4" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
   const eye = `<g id="${id}se">${eyePatch}<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${H === 'twbear' ? 2.9 : 3.4}" ry="${H === 'twbear' ? 3.4 : 4.2}" fill="${C.art.ink}"/><circle cx="${r(ex + 1.2)}" cy="${r(ey - 1.6)}" r="1.3" fill="${C.art.white}"/></g>`;
   const cheek = BIRD ? '' : `<ellipse cx="${r(hr * 0.2)}" cy="${r(hr * 0.35)}" rx="4" ry="2.6" fill="${C.art.pet15}" opacity=".35"/>`;
   const headFill = H === 'twbear' && pt === 'spots' ? C.art.white : c1;
@@ -1007,7 +1026,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : p.acc === 'bow' ? `<g transform="translate(${r(hx - hr * 0.1)},${r(hy + hr * 0.95)})"><path d="M0,0l-7,-4v8Z M0,0l7,-4v8Z" fill="${C.art.pet15}" ${stk}/></g>` : '';
   const headShape = BIRD
     ? `<ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}" fill="${headFill}" ${stk}/>`
-    : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${mouth}</g>`;
+    : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${mouth}${tuft}</g>${brow}`;
   const head = `<g transform="translate(${r(hx)},${r(hy)})"><g id="${id}sh">${ear(true)}${antl}${headShape}${snout}${eye}${cheek}${ear(false)}${acc}</g></g>`;
   /* 鳥的大腿藏在肚子下，兩腳都畫在身體後面 */
   const neck = NECK ? (() => {
