@@ -34,6 +34,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-name').fill('小藍');
     await p.getByTestId('pet-habit-magpie').click();
     await p.getByTestId('pet-preset').click();
+    await p.getByTestId('pet-sec-extra').click();
     await p.getByTestId('pet-extra-wings').click();
     check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('Lv.3')), '未解鎖的選項提示等級');
     await p.getByTestId('pet-save').click();
@@ -54,6 +55,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     // 自訂背景（可復原）
     await p.getByLabel('自訂寵物').click();
     await p.getByTestId('pet-tab').getByText('背景').click();
+    await p.getByTestId('pet-sec-weather').click();
     await p.getByTestId('pet-weather-snow').click();
     await p.getByTestId('pet-save').click();
     await p.getByText('已更換背景').waitFor();

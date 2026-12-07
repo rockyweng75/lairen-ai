@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 
 export interface BottomSheetProps {
@@ -19,10 +20,11 @@ export interface BottomSheetProps {
 
 const CLOSE_DRAG = 80;
 
-/** 從底部滑出的面板：點遮罩或下滑關閉；最高到畫面頂端留 30px，超過時面板內捲動 */
+/** 從底部滑出的面板：點遮罩或下滑關閉；最高到畫面頂端留 30px，超過時面板內捲動；底部保留系統導覽列（Android 虛擬按鍵）的空間 */
 export function BottomSheet({ visible, onClose, title, children, footer, header, testID }: BottomSheetProps) {
   const t = useTheme();
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const drag = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
 
@@ -59,12 +61,12 @@ export function BottomSheet({ visible, onClose, title, children, footer, header,
           style={[
             styles.sheet,
             {
-              maxHeight: height - 30,
+              maxHeight: height - 30 - insets.top,
               backgroundColor: t.c.surface,
               borderTopLeftRadius: t.radius['2xl'],
               borderTopRightRadius: t.radius['2xl'],
               paddingHorizontal: t.space[5],
-              paddingBottom: t.space[6],
+              paddingBottom: t.space[6] + insets.bottom,
               transform: [{ translateY: drag }],
             },
           ]}

@@ -47,7 +47,7 @@ function PollDetail() {
   }, [mine?.answer, mine?.choices.join(), mine?.guests, mine?.note]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!v) return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title="出席調查" />
       <EmptyState icon="poll" text="找不到這個調查，可能已被刪除。" />
     </SafeAreaView>
@@ -70,7 +70,7 @@ function PollDetail() {
   const adopted = poll.adoptedOption ? poll.options.find((o) => o.id === poll.adoptedOption) : null;
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title={poll.title} />
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="poll-detail">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
