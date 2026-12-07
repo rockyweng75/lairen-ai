@@ -32,7 +32,7 @@ describe('petArt', () => {
   });
   it('細節：鼻子、台灣動物特徵（石虎額頭白紋、藍鵲紅嘴紅腳、獼猴粉紅臉、黑熊淺色口鼻）', () => {
     const draw = (x: Partial<PetParts>) => petSvg({ ...DEFAULT_PET_PARTS, ...x }, look, 'd', 'open', C).svg;
-    expect(draw({ habit: 'twbear', ears: 'bear' })).toContain(C.art.pet26);
+    expect(draw({ habit: 'twbear', ears: 'bear', pattern: 'vmark' })).toContain(C.art.pet26);
     expect(draw({ habit: 'macaque' })).toContain(C.art.pet25);
     expect(draw({ habit: 'magpie', mouth: 'beak' })).toContain(C.art.pet20);
     expect(draw({ habit: 'magpie', mouth: 'beak' })).not.toContain(C.art.pet16);
@@ -182,6 +182,18 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.raptor?.spots).toBe('領角鴞');
     expect(rap({ pattern: 'vmark' }).meta.top).toBeLessThan(rap({ pattern: 'scales' }).meta.top - 10); // 鷹比貓頭鷹高
     expect(rap({ pattern: 'scales' }).meta.hw).toBeGreaterThan(0);
+  });
+  it('熊：花紋對應種類，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'twbear', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.pattern).toBe('vmark'); // 預設台灣黑熊
+    const bear = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => bear({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(bear({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.twbear?.vmark).toBe('台灣黑熊');
+    expect(PET_PATTERN_BREED.twbear?.spots).toBe('貓熊');
+    expect(bear({ pattern: 'vmark' })).toContain(`fill="${C.art.pet6}"`); // 月牙
+    expect(bear({ pattern: 'stripes' }).length).toBeGreaterThan(bear({ pattern: 'solid' }).length); // 小熊貓：環紋尾巴與臉部白斑
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
