@@ -150,8 +150,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const wD = dk(c[1], 0.62);
   /** 穿山甲的花紋對應種類（全世界 8 種）：白肚＝馬來穿山甲、斑點＝印度穿山甲、條紋＝菲律賓穿山甲、胸前白 V＝白腹穿山甲（三尖鱗）、鱗片＝中華穿山甲（台灣，有外耳與鱗間毛）、純色短毛＝黑腹穿山甲（長尾）、長飾毛＝巨地穿山甲（大鱗大體型）、沒有＝南非地穿山甲（圓鱗短尾） */
   const pg = PANG ? p.pattern : '', PSUN = pg === 'belly', PIND = pg === 'spots', PPHI = pg === 'stripes', PWHT = pg === 'vmark', PCHN = pg === 'scales', PBLK = pg === 'solid', PGNT = pg === 'feather', PTEM = pg === 'none';
-  const pgS = PGNT ? 1.45 : PIND ? 1.28 : PTEM ? 1.12 : 1, pgC = PBLK ? dk(c[1], 0.42) : PPHI ? dk(c[1], 0.25) : PIND ? dk(c[3], 0.06) : PWHT ? dk(c[1], 0.15) : PGNT ? dk(c[1], 0.1) : c[1];
-  const pgFace = PSUN || PWHT ? C.art.white : PBLK ? dk(c[1], 0.55) : c[3], pgHair = PCHN || PSUN;
+  const pgS = PGNT ? 1.45 : PIND ? 1.28 : PTEM ? 1.12 : 1, pgC = PBLK ? dk(c[1], 0.3) : PPHI ? dk(c[1], 0.25) : PIND ? dk(c[3], 0.06) : PWHT ? dk(c[1], 0.15) : PGNT ? dk(c[1], 0.1) : c[1];
+  const pgFace = PSUN || PWHT ? C.art.white : PBLK ? c[2] : c[3], pgHair = PCHN || PSUN;
   const pgShape = PWHT ? 'M-11,-12Q-12,1 -6.5,3L-3.5,0.5L0,5L3.5,0.5L6.5,3Q12,1 11,-12Z' : PTEM ? 'M-11,-12Q-13,4 0,6Q13,4 11,-12Z' : 'M-11,-12Q-12,2 0,5Q12,2 11,-12Z';
   const hamD = dk(c[1], 0.55), hamWhite = PANDA || HMIX;
   const rabD = dk(c[1], 0.5), rabWhite = ENGS || HIMA || RMIX || DUTCH, rabTail = HIMA ? rabD : rabWhite || AGOU ? C.art.white : c[3];
@@ -262,8 +262,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   if (PANG && p.tail !== 'none') {
     let pl = '';
     for (let i = 3; i >= 0; i--) { const x = 6 + i * 10, w = 9 - i * 1.2, y = -6 + i * 3; pl += `<path d="M${r(x - w)},${r(y - w * 0.6)}Q${r(x + w * 0.3)},${r(y - w * 0.7)} ${r(x + w)},${r(y)}Q${r(x + w * 0.3)},${r(y + w * 0.7)} ${r(x - w)},${r(y + w * 0.6)}" fill="${pgC}" stroke="${OL}" stroke-width="1.4"/>`; }
-    const tl = PBLK ? 1.45 : PSUN ? 1.15 : PTEM ? 0.8 : 1, tw = PTEM || PGNT ? 1.2 : 1;
-    tails.long = tails.curl = tails.puff = `<g transform="scale(${tl},${tw})"><path d="M-4,-16Q26,-20 44,-6Q54,4 46,12Q40,16 34,10Q24,8 -4,10Z" fill="${PBLK ? dk(c[2], 0.3) : c[2]}" ${stk}/>${pl}<path d="M44,-4Q50,4 44,10" fill="none" stroke="${c[3]}" stroke-width="2" stroke-linecap="round" opacity=".6"/></g>`;
+    const tl = PBLK ? 1.2 : PSUN ? 1.15 : PTEM ? 0.8 : 1, tw = PTEM || PGNT ? 1.2 : 1;
+    tails.long = tails.curl = tails.puff = `<g transform="${PBLK ? 'rotate(-38) ' : ''}scale(${tl},${tw})"><path d="M-4,-16Q26,-20 44,-6Q54,4 46,12Q40,16 34,10Q24,8 -4,10Z" fill="${PBLK ? dk(c[2], 0.3) : c[2]}" ${stk}/>${pl}<path d="M44,-4Q50,4 44,10" fill="none" stroke="${c[3]}" stroke-width="2" stroke-linecap="round" opacity=".6"/></g>`;
   }
   if (BIRD && p.tail !== 'none') {
     const L = H === 'magpie' ? [72, 62, 50] : EAGLE ? [44, 40, 34] : OWL ? [26, 23, 20] : [34, 30, 26];
