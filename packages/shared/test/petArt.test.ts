@@ -167,9 +167,21 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.bird?.stripes).toBe('虎皮鸚鵡');
     expect(bird({ pattern: 'belly' })).toContain(`fill="${C.art.pet9}"`); // 文鳥：紅嘴
     expect(bird({ pattern: 'stripes' })).toContain(`fill="${C.art.pet13}"`); // 虎皮：藍色蠟膜
-    expect(PET_PATTERN_BREED.bird?.none).toBe('鷹');
-    expect(bird({ pattern: 'none' })).toContain(`fill="${C.art.pet10}"`); // 鷹：黃嘴黃眼
+    expect(PET_PATTERN_BREED.bird?.none).toBe('米克斯');
     expect(bird({ pattern: 'solid' }).length).toBeLessThan(bird({ pattern: 'feather' }).length); // 鳳頭：多冠羽
+  });
+  it('猛禽：鷹類與貓頭鷹，花紋對應品種且外形不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'raptor', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.mouth).toBe('beak');
+    expect(base.pattern).toBe('spots'); // 預設領角鴞
+    const rap = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', em, C);
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => rap({ pattern: v }).svg);
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(rap({ pattern: v[0] }, 'anim').svg)).toBe(false);
+    expect(PET_PATTERN_BREED.raptor?.belly).toBe('大冠鷲');
+    expect(PET_PATTERN_BREED.raptor?.spots).toBe('領角鴞');
+    expect(rap({ pattern: 'vmark' }).meta.top).toBeLessThan(rap({ pattern: 'scales' }).meta.top - 10); // 鷹比貓頭鷹高
+    expect(rap({ pattern: 'scales' }).meta.hw).toBeGreaterThan(0);
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {

@@ -75,6 +75,7 @@
     rabbit() { const b = pitch() * 1.6; tone(b, b * 1.2, 0.05, 'sine', 0.06); tone(b * 1.1, b * 1.3, 0.05, 'sine', 0.06, 0.09); },
     hamster() { const b = pitch() * 2; [0, 1, 2].forEach((i) => tone(b, b * 1.25, 0.05, 'triangle', 0.08, i * 0.08)); },
     bird() { const b = pitch() * 1.5; [0, 1, 2, 3, 4, 5].forEach((i) => tone(b * (i % 2 ? 1.25 : 1), b * (i % 2 ? 1.3 : 1.05), 0.05, 'sine', 0.1, i * 0.06)); },
+    raptor() { const b = pitch(); tone(b * 0.5, b * 0.42, 0.22, 'sine', 0.12); tone(b * 0.5, b * 0.4, 0.32, 'sine', 0.12, 0.32); },
     twbear() { const b = pitch(); tone(b * 0.25, b * 0.17, 0.45, 'sawtooth', 0.06); tone(b * 0.2, b * 0.15, 0.3, 'sine', 0.08, 0.1); },
     leopardcat() { const b = pitch(); tone(b * 1.1, b * 1.5, 0.1, 'sawtooth', 0.04); tone(b * 1.5, b, 0.18, 'triangle', 0.1, 0.1); },
     pangolin() { const b = pitch(); [0, 1, 2].forEach((i) => tone(b * 0.5, b * 0.4, 0.04, 'sine', 0.05, i * 0.12)); },
