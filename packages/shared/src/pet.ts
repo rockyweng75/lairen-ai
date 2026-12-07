@@ -12,7 +12,7 @@ export type PetOption = readonly [string, string, number];
 
 export const PET_HABITS = [
   ['cat', '貓', 1], ['dog', '狗', 1], ['rabbit', '兔', 1], ['hamster', '倉鼠', 1], ['bird', '鳥', 1], ['raptor', '猛禽', 1],
-  ['twbear', '熊', 1], ['leopardcat', '石虎', 1], ['pangolin', '穿山甲', 1], ['magpie', '台灣藍鵲', 1], ['macaque', '台灣獼猴', 1], ['deer', '梅花鹿', 1],
+  ['twbear', '熊', 1], ['leopardcat', '貓科', 1], ['pangolin', '穿山甲', 1], ['magpie', '台灣藍鵲', 1], ['macaque', '台灣獼猴', 1], ['deer', '梅花鹿', 1],
 ] as const satisfies readonly PetOption[];
 
 export const PET_PART_OPTIONS = {
@@ -43,8 +43,10 @@ export const BIRD_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: 
 export const RAPTOR_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '大冠鷲', spots: '領角鴞', stripes: '鳳頭蒼鷹', vmark: '白頭海鵰', scales: '倉鴞', solid: '遊隼', feather: '雪鴞', none: '褐林鴞' };
 /** 熊的花紋對應種類 */
 export const BEAR_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '馬來熊', spots: '貓熊', stripes: '小熊貓', vmark: '台灣黑熊', scales: '眼鏡熊', solid: '棕熊', feather: '北極熊', none: '泰迪熊' };
+/** 貓科的花紋對應種類 */
+export const WILDCAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '獵豹', spots: '石虎', stripes: '老虎', vmark: '山貓', scales: '花豹', solid: '美洲獅', feather: '獅子', none: '雲豹' };
 /** 各習性的花紋品種名（沒有的習性只顯示花紋名） */
-export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED };
+export const PET_PATTERN_BREED: Partial<Record<string, Record<PetParts['pattern'], string>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED, leopardcat: WILDCAT_PATTERN_BREED };
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];

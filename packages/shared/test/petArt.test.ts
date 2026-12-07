@@ -37,7 +37,7 @@ describe('petArt', () => {
     expect(draw({ habit: 'magpie', mouth: 'beak' })).toContain(C.art.pet20);
     expect(draw({ habit: 'magpie', mouth: 'beak' })).not.toContain(C.art.pet16);
     const stripe = `stroke="${C.art.white}" stroke-width="3" stroke-linecap="round" opacity=".85"`;
-    expect(draw({ habit: 'leopardcat' })).toContain(stripe); // 石虎額頭白紋
+    expect(draw({ habit: 'leopardcat', pattern: 'spots' })).toContain(stripe); // 石虎額頭白紋
     expect(draw({ habit: 'cat' })).not.toContain(stripe);
   });
   it('習性影響外形：穿山甲鱗甲鋸齒邊＋爪子、獼猴側耳＋粉紅手掌、梅花鹿沒選耳朵也有鹿耳（每種身體都畫得出來）', () => {
@@ -51,7 +51,7 @@ describe('petArt', () => {
     const mac = petSvg({ ...DEFAULT_PET_PARTS, habit: 'macaque', ears: 'bear' }, look, 'h', 'open', C).svg;
     expect(n(mac, C.art.pet25)).toBeGreaterThan(3);
     const deer = petSvg({ ...DEFAULT_PET_PARTS, habit: 'deer', ears: 'none' }, look, 'h', 'open', C).svg;
-    expect(deer.length).toBeGreaterThan(petSvg({ ...DEFAULT_PET_PARTS, habit: 'leopardcat', ears: 'none' }, look, 'h', 'open', C).svg.length);
+    expect(deer).toContain('rx="16" ry="7.5"'); // 鹿耳
   });
   it('身形依習性：每種外框都不同；梅花鹿最高（有脖子）、倉鼠最矮；體型選項只微調胖瘦', () => {
     const outline = (habit: PetParts['habit'], body: PetParts['body'] = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body }, look, 'b', 'open', C);
@@ -194,6 +194,18 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.twbear?.spots).toBe('貓熊');
     expect(bear({ pattern: 'vmark' })).toContain(`fill="${C.art.pet6}"`); // 月牙
     expect(bear({ pattern: 'stripes' }).length).toBeGreaterThan(bear({ pattern: 'solid' }).length); // 小熊貓：環紋尾巴與臉部白斑
+  });
+  it('貓科：花紋對應種類，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'leopardcat', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.pattern).toBe('spots'); // 預設石虎
+    const wcat = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => wcat({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(wcat({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.leopardcat?.spots).toBe('石虎');
+    expect(PET_PATTERN_BREED.leopardcat?.none).toBe('雲豹');
+    expect(wcat({ pattern: 'stripes' })).toContain(`fill="${C.art.ink}" opacity=".85"`); // 老虎：黑色條紋
+    expect(wcat({ pattern: 'feather' }).length).toBeGreaterThan(wcat({ pattern: 'solid' }).length); // 獅子：鬃毛
   });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
