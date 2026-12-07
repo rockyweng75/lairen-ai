@@ -12,13 +12,15 @@ export interface BottomSheetProps {
   children: ReactNode;
   /** 底部主按鈕（Button lg primary），鍵盤彈出時保持可見 */
   footer?: ReactNode;
+  /** 固定在標題下方、不隨內容捲動的區塊（例：即時預覽） */
+  header?: ReactNode;
   testID?: string;
 }
 
 const CLOSE_DRAG = 80;
 
 /** 從底部滑出的面板：點遮罩或下滑關閉；最高到畫面頂端留 30px，超過時面板內捲動 */
-export function BottomSheet({ visible, onClose, title, children, footer, testID }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, title, children, footer, header, testID }: BottomSheetProps) {
   const t = useTheme();
   const { height } = useWindowDimensions();
   const drag = useRef(new Animated.Value(0)).current;
@@ -73,6 +75,7 @@ export function BottomSheet({ visible, onClose, title, children, footer, testID 
               {title}
             </Text>
           </View>
+          {header ? <View style={{ gap: t.space[2], paddingBottom: t.space[3] }}>{header}</View> : null}
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={{ gap: t.space[3], paddingBottom: t.space[4] }}>
             {children}
           </ScrollView>

@@ -35,13 +35,15 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   };
   return (
     <BottomSheet visible={visible} onClose={onClose} title={adopting ? '領養寵物' : '自訂寵物'} testID="pet-customize"
-      footer={<Button label={adopting ? '領養' : '儲存'} onPress={save} block testID="pet-save" />}>
-      <View style={{ alignItems: 'center' }}>
-        <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={140} />
-      </View>
-      <FormField label="名字" value={d.name} onChangeText={(name) => setD((x) => ({ ...x, name }))} maxLength={12} placeholder="例：糰子" testID="pet-name" />
-      <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={setTab} testID="pet-tab" />
-      {error ? <Text style={[t.type.caption, { color: t.c.danger }]} accessibilityLiveRegion="polite" testID="pet-error">{error}</Text> : null}
+      footer={<Button label={adopting ? '領養' : '儲存'} onPress={save} block testID="pet-save" />}
+      header={<>
+        <View style={{ alignItems: 'center' }} testID="pet-preview">
+          <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />
+        </View>
+        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={setTab} testID="pet-tab" />
+        {error ? <Text style={[t.type.caption, { color: t.c.danger }]} accessibilityLiveRegion="polite" testID="pet-error">{error}</Text> : null}
+      </>}>
+      {tab === 'pet' ? <FormField label="名字" value={d.name} onChangeText={(name) => setD((x) => ({ ...x, name }))} maxLength={12} placeholder="例：糰子" testID="pet-name" /> : null}
       {tab === 'pet' ? (
         <View style={{ gap: t.space[3] }}>
           {(Object.keys(PET_PART_OPTIONS) as PetPartKey[]).map((k) => (
