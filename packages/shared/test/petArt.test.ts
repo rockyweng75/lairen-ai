@@ -219,6 +219,18 @@ describe('petArt', () => {
     expect(pg({ pattern: 'scales' })).toContain('rotate(20'); // 中華穿山甲：外耳
     expect(pg({ pattern: 'feather' })).toContain('scale(1.45)'); // 巨地穿山甲：大鱗
   });
+  it('台灣藍鵲：花紋對應鵲鳥，每種外觀都不同', () => {
+    const base = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'magpie', acc: 'none', fur: 'smooth' }, 99);
+    expect(base.pattern).toBe('belly'); // 預設台灣藍鵲
+    const mg = (x: Partial<PetParts>, em: 'open' | 'anim' = 'open') => petSvg({ ...base, ...x }, { ...look, stage: 2 }, 'g', em, C).svg;
+    const all = PET_PART_OPTIONS.pattern.map(([v]) => mg({ pattern: v }));
+    expect(new Set(all).size).toBe(all.length);
+    for (const v of PET_PART_OPTIONS.pattern) expect(bad(mg({ pattern: v[0] }, 'anim'))).toBe(false);
+    expect(PET_PATTERN_BREED.magpie?.belly).toBe('台灣藍鵲');
+    expect(PET_PATTERN_BREED.magpie?.vmark).toBe('喜鵲');
+    expect(mg({ pattern: 'belly' })).toContain(C.art.pet20); // 台灣藍鵲：紅嘴紅腳
+    expect(mg({ pattern: 'vmark' })).not.toContain(C.art.pet20); // 喜鵲：黑嘴黑腳
+  });
   it('所有背景組合與擺設', () => {
     for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
