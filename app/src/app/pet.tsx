@@ -1,21 +1,20 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_BALLS, PET_EXP_LABEL, PET_FOODS, PET_GUESS_OPTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_STAGE_NAMES, petFavoriteFood, petGuess, petInteractLine, petLook, petMoodLine, petNeeds,
-  type PetBall, type PetChoreKind, type PetFood, type PetGuess,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_EXP_LABEL, PET_HABIT_MOTIONS, PET_MOTIONS, PET_STAGE_NAMES, petFavoriteFood, petInteractLine, petLook, petMoodLine,
+  type PetBall, type PetChoreKind, type PetFood,
 } from '@home/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Button, Card, Chip, EmptyState, useToast } from '../components';
-import { Icon } from '../components/Icon';
+import { BackHeader, Button, Card, EmptyState, useToast } from '../components';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, memberPetLevel, petViews, petWalks } from '../data/pet';
-import { isModuleOn } from '../data/modules';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
 import { PetThumb } from '../features/pet/PetCard';
 import { PetCustomizeSheet, type PetDraft } from '../features/pet/PetCustomizeSheet';
+import { PetActionBar } from '../features/pet/PetActionBar';
 import { PetStage } from '../features/pet/PetStage';
 import { loadPlaces, placeCount, type PetPlace } from '../features/pet/places';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, type PetPrefs } from '../features/pet/prefs';
@@ -23,7 +22,6 @@ import type { PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
 
-const SKIN_NAMES = ['淺膚色', '中膚色', '深膚色'];
 
 /**
  * 電子寵物（issue 147）：每人一隻，狀態反映全家（庫存、本週計劃、待辦），一起做家事得經驗值。
@@ -89,10 +87,11 @@ export default function PetScreen() {
   }, []);
 
   const setPref = (p: PetPrefs) => { setPrefs(p); void savePetPrefs(p); };
-  const interact = (kind: 'pat' | 'tickle' | 'five' | 'feed' | 'bath' | 'ball') => {
+  const interact = (kind: 'pat' | 'tickle' | 'five' | 'feed' | 'bath' | 'ball', o: { food?: PetFood; ball?: PetBall } = {}) => {
+    const f = o.food ?? food, b = o.ball ?? ball;
     setSleeping(false);
-    stage.current?.send({ type: 'interact', kind, food, ball });
-    setLine(petInteractLine(kind, { food, favorite: food === favorite, full: status.full }));
+    stage.current?.send({ type: 'interact', kind, food: f, ball: b });
+    setLine(petInteractLine(kind, { food: f, favorite: f === favorite, full: status.full }));
   };
 
   const save = (d: PetDraft): string | null => {
@@ -107,24 +106,6 @@ export default function PetScreen() {
   };
 
   const draft: PetDraft = mine ? { name: mine.name, parts: mine.parts, scene: mine.scene } : { name: '', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE };
-  const suggestions = [
-    status.full != null && status.full < 67 ? { key: 'shop', text: '家裡有東西快用完了，補貨就會吃飽', label: '看採購清單', href: '/shopping' } : null,
-    status.clean != null && status.clean < 67 ? { key: 'todo', text: '有逾期或快到期的待辦，清一清就乾淨了', label: '看待辦', href: '/plans/todos' } : null,
-    status.mood != null && status.mood < 67 ? { key: 'plan', text: '這週的計劃還有幾件沒完成', label: '看月曆', href: '/plans' } : null,
-  ].filter((x): x is { key: string; text: string; label: string; href: string } => !!x);
-  /** 狀態不顯示數值：看寵物的表情和動作猜，猜對了才說原因與該做什麼 */
-  const [found, setFound] = useState<ReadonlySet<PetGuess>>(new Set());
-  const [lastPick, setLastPick] = useState<{ pick: PetGuess; right: boolean } | null>(null);
-  const guess = (pick: PetGuess) => {
-    const g = petGuess(status, pick);
-    setLastPick({ pick, right: g.right });
-    if (g.right) setFound(new Set([...found, pick]));
-    setLine(g.line);
-  };
-  const needs = petNeeds(status);
-  const revealed = suggestions.filter((x) => found.has(({ shop: 'full', todo: 'clean', plan: 'mood' } as const)[x.key as 'shop' | 'todo' | 'plan']));
-  const allFound = needs.length ? needs.every((n) => found.has(n)) : found.has('fine');
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
@@ -150,27 +131,15 @@ export default function PetScreen() {
               <Text style={[t.type.bodyStrong, { color: t.accent }]}>{mine.name}</Text>
               <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{line}</Text>
             </View>
-
-            <Card testID="pet-status">
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{mine.name}怎麼了？</Text>
-                {allFound ? <Text style={[t.type.caption, { color: t.accent }]} testID="pet-guess-done">都猜到了</Text> : null}
-              </View>
-              <Text style={[t.type.caption, { color: t.c.ink2 }]}>看看牠的表情和動作猜猜看：垂耳夾尾、炸毛、蹦蹦跳跳都有意思。</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                {PET_GUESS_OPTIONS.map(([k, label]) => (
-                  <Chip key={k} label={label} selected={found.has(k)} icon={found.has(k) ? 'check' : lastPick?.pick === k && !lastPick.right ? 'close' : undefined}
-                    onPress={() => guess(k)} testID={`pet-guess-${k}`} />
-                ))}
-              </View>
-              {revealed.map((s) => (
-                <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                  <Icon name="tip" size={18} color={t.c.muted} />
-                  <Text style={[t.type.caption, { color: t.c.ink2, flex: 1 }]}>{s.text}</Text>
-                  <Button label={s.label} variant="outline" size="sm" onPress={() => router.push(s.href as never)} testID={`pet-go-${s.key}`} />
-                </View>
-              ))}
-            </Card>
+            <PetActionBar favorite={favorite} skin={prefs.skin} sleeping={sleeping} sound={prefs.sound}
+              motions={[...PET_HABIT_MOTIONS[mine.parts.habit], ...PET_MOTIONS]}
+              onAction={(a) => interact(a)}
+              onFeed={(f) => { setFood(f); interact('feed', { food: f }); }}
+              onBall={(b) => { setBall(b); interact('ball', { ball: b }); }}
+              onMotion={(k) => { setSleeping(false); stage.current?.send({ type: 'motion', name: k }); }}
+              onSleep={() => { const on = !sleeping; setSleeping(on); stage.current?.send({ type: 'sleep', on }); }}
+              onSound={(on) => { setPref({ ...prefs, sound: on }); stage.current?.send({ type: 'sound', on }); }}
+              onSkin={(i) => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }} />
 
             <Card testID="pet-level">
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -204,39 +173,6 @@ export default function PetScreen() {
               ) : null}
             </Card>
 
-            <Card testID="pet-interact">
-              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>和{mine.name}玩</Text>
-              <Text style={[t.type.caption, { color: t.c.muted }]}>點寵物的頭可以摸頭、點肚子會怕癢。互動只是好玩，不會改變狀態。</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                <Button label="摸頭" size="sm" variant="secondary" onPress={() => interact('pat')} testID="pet-pat" />
-                <Button label="搔癢" size="sm" variant="secondary" onPress={() => interact('tickle')} testID="pet-tickle" />
-                <Button label="擊掌" size="sm" variant="secondary" onPress={() => interact('five')} testID="pet-five" />
-                <Button label="洗澡" size="sm" variant="secondary" onPress={() => interact('bath')} testID="pet-bath" />
-                <Button label={sleeping ? '叫醒' : '睡覺'} size="sm" variant="secondary" onPress={() => { const on = !sleeping; setSleeping(on); stage.current?.send({ type: 'sleep', on }); }} testID="pet-sleep" />
-              </View>
-              <Text style={[t.type.label, { color: t.c.ink2 }]}>餵食（有星星的是最愛）</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                {PET_FOODS.map(([k, n]) => <Chip key={k} role="radio" icon={k === favorite ? 'star' : undefined} label={k === favorite ? `${n}（最愛）` : n} selected={food === k} onPress={() => setFood(k)} testID={`pet-food-${k}`} />)}
-                <Button label="餵食" size="sm" icon="dining" onPress={() => interact('feed')} testID="pet-feed" />
-              </View>
-              <Text style={[t.type.label, { color: t.c.ink2 }]}>玩球</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                {PET_BALLS.map(([k, n]) => <Chip key={k} role="radio" label={n} selected={ball === k} onPress={() => setBall(k)} testID={`pet-ball-${k}`} />)}
-                <Button label="丟球" size="sm" onPress={() => interact('ball')} testID="pet-ball" />
-              </View>
-              <Text style={[t.type.label, { color: t.c.ink2 }]}>動作</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                {[...PET_HABIT_MOTIONS[mine.parts.habit], ...PET_MOTIONS].map(([k, n]) => <Chip key={k} label={n} onPress={() => { setSleeping(false); stage.current?.send({ type: 'motion', name: k }); }} testID={`pet-motion-${k}`} />)}
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[t.type.body, { color: t.c.ink }]}>音效</Text>
-                <Switch value={prefs.sound} onValueChange={(on) => { setPref({ ...prefs, sound: on }); stage.current?.send({ type: 'sound', on }); }} accessibilityLabel="音效" testID="pet-sound" />
-              </View>
-              <Text style={[t.type.label, { color: t.c.ink2 }]}>手的膚色</Text>
-              <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                {SKIN_NAMES.map((n, i) => <Chip key={n} role="radio" label={n} selected={prefs.skin === i} onPress={() => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }} testID={`pet-skin-${i}`} />)}
-              </View>
-            </Card>
           </>
         )}
 
@@ -251,11 +187,6 @@ export default function PetScreen() {
             </View>
           </View>
         )) : <EmptyState text="家人還沒有領養寵物；邀請他們一起來，做家事就會一起長大" icon="family" />}
-        {!isModuleOn(sync, 'inventory') || !isModuleOn(sync, 'plans') ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/household' as never)}>
-            <Text style={[t.type.caption, { color: t.c.muted }]}>倉管或家庭計劃沒開啟時，那一項狀態以 70 計算。到「家庭與設定」可以開啟模組。</Text>
-          </Pressable>
-        ) : null}
       </ScrollView>
       <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={!mine} onSave={save} look={look} stage={mine?.level.stage ?? 0} />
     </SafeAreaView>
