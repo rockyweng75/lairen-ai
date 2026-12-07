@@ -1,0 +1,180 @@
+import type { PetParts } from './pet';
+
+/**
+ * 寵物的生理需求（issue 147）：飢餓、清潔、精力、心情隨時間下降，靠照顧補充；健康由需求決定，歸零先病倒、24 小時沒救回就死亡。
+ * 狀態不存，一律由「照顧紀錄」（petCare，只新增）＋時間推算，所有裝置算出來一樣、不會有同步衝突。
+ * 全家狀態並存：照顧當下記下全家狀態快照（fam），庫存不足時餵食效果減半、待辦或計劃落後時清潔與心情掉得比較快。
+ */
+export type PetCareKind = 'feed' | 'bath' | 'sleep' | 'ball' | 'pat' | 'tickle' | 'five';
+export const PET_CARE_KINDS: readonly PetCareKind[] = ['feed', 'bath', 'sleep', 'ball', 'pat', 'tickle', 'five'];
+export interface PetFam { full: number | null; mood: number | null; clean: number | null }
+export interface PetCare { at: string; kind: PetCareKind; food?: string; fam?: PetFam | null }
+/** good 有效、weak 效果小、none 沒效果（不需要或做不到）、overdo 過量（有反效果） */
+export type PetCareEffect = 'good' | 'weak' | 'none' | 'overdo';
+export type PetPhase = 'ok' | 'sick' | 'down' | 'dead';
+
+export interface PetVitals {
+  hunger: number; clean: number; energy: number; fun: number; health: number;
+  phase: PetPhase;
+  /** 病倒的時間（phase down／dead） */
+  downAt: string | null;
+  diedAt: string | null;
+  /** 時鐘是否已開始（舊寵物在第一次照顧前不會變化） */
+  started: boolean;
+}
+
+export const PET_START: Pick<PetVitals, 'hunger' | 'clean' | 'energy' | 'fun' | 'health'> = { hunger: 80, clean: 80, energy: 80, fun: 80, health: 100 };
+export const PET_RESCUE_HOURS = 24;
+/** 健康低於這個值算生病（行為看得出來） */
+export const PET_SICK_BELOW = 40;
+/** 每隻寵物每天最多記幾筆照顧（超過只播動畫、不記） */
+export const PET_CARE_DAILY_CAP = 80;
+
+const H = 3600000;
+const clamp = (v: number) => Math.max(0, Math.min(100, v));
+const taipeiHour = (ms: number) => new Date(ms + 8 * H).getUTCHours();
+const isNight = (ms: number) => { const h = taipeiHour(ms); return h >= 22 || h < 7; };
+
+type State = { hunger: number; clean: number; energy: number; fun: number; health: number };
+
+/** 每小時的變化：白天醒著、晚上 22–7 點自己睡（精力回復、餓得慢） */
+function decay(st: State, hours: number, atMs: number, fam: PetFam | null | undefined) {
+  const slowClean = fam?.clean != null && fam.clean < 50 ? 1.5 : 1;
+  const slowFun = fam?.mood != null && fam.mood < 50 ? 1.5 : 1;
+  if (isNight(atMs)) {
+    st.hunger = clamp(st.hunger - 1.5 * hours);
+    st.clean = clamp(st.clean - 0.5 * hours * slowClean);
+    st.energy = clamp(st.energy + 5 * hours);
+  } else {
+    st.hunger = clamp(st.hunger - 3 * hours);
+    st.clean = clamp(st.clean - 1.5 * hours * slowClean);
+    st.energy = clamp(st.energy - 2.5 * hours);
+    st.fun = clamp(st.fun - 2 * hours * slowFun);
+  }
+  const low = [st.hunger, st.clean, st.energy, st.fun].filter((v) => v < 20).length;
+  if (low) st.health = clamp(st.health - 2 * low * hours);
+  else if ([st.hunger, st.clean, st.energy, st.fun].every((v) => v >= 50)) st.health = clamp(st.health + 1 * hours);
+}
+
+const within = (cares: readonly PetCare[], i: number, kinds: readonly PetCareKind[], ms: number) => {
+  const t = Date.parse(cares[i].at);
+  let n = 0;
+  for (let j = i - 1; j >= 0; j--) {
+    const tj = Date.parse(cares[j].at);
+    if (t - tj > ms) break;
+    if (kinds.includes(cares[j].kind)) n++;
+  }
+  return n;
+};
+
+/** 一筆照顧的效果（依當下狀態與最近的照顧）；會直接改 st */
+function apply(st: State, cares: readonly PetCare[], i: number, favorite: string): PetCareEffect {
+  const c = cares[i];
+  switch (c.kind) {
+    case 'feed': {
+      if (st.hunger >= 90) { st.health = clamp(st.health - 5); st.fun = clamp(st.fun - 10); return 'overdo'; }
+      const half = c.fam?.full != null && c.fam.full < 50 ? 0.5 : 1;
+      if (st.hunger >= 75) { st.hunger = clamp(st.hunger + 10 * half); return 'weak'; }
+      const fav = c.food === favorite;
+      st.hunger = clamp(st.hunger + (fav ? 40 : 30) * half);
+      if (fav) st.fun = clamp(st.fun + 5);
+      return half < 1 ? 'weak' : 'good';
+    }
+    case 'bath': {
+      if (st.clean >= 70 || within(cares, i, ['bath'], 6 * H) > 0) { st.fun = clamp(st.fun - 10); st.health = clamp(st.health - 2); return 'overdo'; }
+      st.clean = clamp(st.clean + 50);
+      st.fun = clamp(st.fun - 5);
+      return 'good';
+    }
+    case 'sleep': {
+      if (st.energy >= 70) return 'none';
+      st.energy = clamp(st.energy + 40);
+      return 'good';
+    }
+    case 'ball': {
+      if (st.energy < 15) return 'none';
+      if (within(cares, i, ['ball'], H) >= 3) { st.energy = clamp(st.energy - 15); st.fun = clamp(st.fun - 5); return 'overdo'; }
+      st.fun = clamp(st.fun + 25); st.energy = clamp(st.energy - 10); st.hunger = clamp(st.hunger - 5);
+      return 'good';
+    }
+    default: {
+      const n = within(cares, i, ['pat', 'tickle', 'five'], 10 * 60000);
+      if (n >= 6) { st.fun = clamp(st.fun - 8); return 'overdo'; }
+      if (n >= 3) { st.fun = clamp(st.fun + 2); return 'weak'; }
+      st.fun = clamp(st.fun + 6);
+      return 'good';
+    }
+  }
+}
+
+/**
+ * 推算到 now 的狀態。adoptedAt＝領養時間（舊寵物沒有時，從第一筆照顧開始算）；cares 只取領養之後的；favorite＝最愛的食物。
+ * 也回傳每筆照顧的效果（effects[i] 對應排序後的 cares[i]）。
+ */
+export function petVitals(adoptedAt: string | null, caresIn: readonly PetCare[], now: string, favorite: string): PetVitals & { effects: PetCareEffect[]; cares: PetCare[] } {
+  const cares = caresIn.filter((c) => !adoptedAt || c.at >= adoptedAt).slice().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const startIso = adoptedAt ?? cares[0]?.at ?? null;
+  const st: State = { ...PET_START };
+  const effects: PetCareEffect[] = [];
+  if (!startIso) return { ...st, phase: 'ok', downAt: null, diedAt: null, started: false, effects, cares };
+  let t = Date.parse(startIso);
+  const end = Math.max(t, Date.parse(now));
+  let downAt: number | null = null;
+  let diedAt: number | null = null;
+  let fam: PetFam | null | undefined = null;
+  const advance = (to: number) => {
+    while (t < to && diedAt == null) {
+      const step = Math.min(H, to - t);
+      if (downAt == null) decay(st, step / H, t, fam);
+      t += step;
+      if (downAt == null && st.health <= 0) downAt = t;
+      if (downAt != null && t - downAt >= PET_RESCUE_HOURS * H) { diedAt = downAt + PET_RESCUE_HOURS * H; t = diedAt; }
+    }
+  };
+  for (let i = 0; i < cares.length; i++) {
+    const at = Math.min(Date.parse(cares[i].at), end);
+    advance(at);
+    if (diedAt != null) { effects.push('none'); continue; }
+    if (cares[i].fam !== undefined) fam = cares[i].fam;
+    if (downAt != null) {
+      // 病倒時只有餵食、洗澡、睡覺有用：每次健康 +15，回到 30 就救回來
+      const ok = cares[i].kind === 'feed' || cares[i].kind === 'bath' || cares[i].kind === 'sleep';
+      if (ok) { apply(st, cares, i, favorite); st.health = clamp(st.health + 15); effects.push('good'); if (st.health >= 30) downAt = null; }
+      else effects.push('none');
+      continue;
+    }
+    effects.push(apply(st, cares, i, favorite));
+    if (st.health <= 0) downAt = t;
+  }
+  advance(end);
+  const r = (v: number) => Math.round(v);
+  const phase: PetPhase = diedAt != null ? 'dead' : downAt != null ? 'down' : st.health < PET_SICK_BELOW ? 'sick' : 'ok';
+  return {
+    hunger: r(st.hunger), clean: r(st.clean), energy: r(st.energy), fun: r(st.fun), health: r(st.health), phase,
+    downAt: downAt != null ? new Date(downAt).toISOString() : null, diedAt: diedAt != null ? new Date(diedAt).toISOString() : null, started: true, effects, cares,
+  };
+}
+
+/** 下一筆照顧會有什麼效果（按下去之前先算，舞台據此播有效或拒絕的動作） */
+export function petCareOutcome(adoptedAt: string | null, cares: readonly PetCare[], next: PetCare, favorite: string): PetCareEffect {
+  const v = petVitals(adoptedAt, [...cares, next], next.at, favorite);
+  const i = v.cares.findIndex((c) => c === next || (c.at === next.at && c.kind === next.kind));
+  return v.effects[i] ?? 'none';
+}
+
+/** 舞台外觀：飽足＝飢餓、乾淨＝清潔、心情取心情、精力、健康中最低的 */
+export const petVitalsLook = (v: Pick<PetVitals, 'hunger' | 'clean' | 'energy' | 'fun' | 'health'>) => ({ full: v.hunger, clean: v.clean, mood: Math.min(v.fun, v.energy + 10, v.health) });
+
+/** 領養後鎖定：種類、名字、天生外型（毛色、花紋、耳朵、體型、毛髮、眼睛、嘴巴、尾巴）；只能換配件、特徵與背景 */
+export const PET_LOCKED_PARTS: ReadonlyArray<keyof PetParts> = ['habit', 'color', 'pattern', 'ears', 'body', 'fur', 'eyes', 'mouth', 'tail'];
+export function checkPetLock(prev: { name: string; parts: PetParts }, next: { name: string; parts: PetParts }): string | null {
+  if (prev.name !== next.name.trim()) return '領養後不能改名字';
+  if (PET_LOCKED_PARTS.some((k) => prev.parts[k] !== next.parts[k])) return '領養後只能更換配件與背景';
+  return null;
+}
+
+/** 陪伴天數（台北日期，領養當天算第 1 天） */
+export function petDays(adoptedAt: string, until: string): number {
+  const d = (iso: string) => Math.floor((Date.parse(iso) + 8 * H) / 86400000);
+  return Math.max(1, d(until) - d(adoptedAt) + 1);
+}

@@ -1,4 +1,4 @@
-import { petFavoriteFood, petFrameSvg, petInteractLine, petLook, petWalkExp, PET_WALK_DAILY_CAP } from '@home/shared';
+import { petCareOutcome, petFavoriteFood, petFrameSvg, petLook, petWalkExp, PET_WALK_DAILY_CAP } from '@home/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { DeviceMotion, Pedometer } from 'expo-sensors';
@@ -9,7 +9,8 @@ import { SvgXml } from 'react-native-svg';
 import { BackHeader, Button, Chip, EmptyState, useToast } from '../components';
 import { expoLocator } from '../data/gps';
 import { mutations } from '../data/mutations';
-import { familyPetStatus, petViews } from '../data/pet';
+import { familyPetStatus, petViews, petVitalsOf } from '../data/pet';
+import { careReaction } from '../features/pet/careReact';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
@@ -106,12 +107,20 @@ export default function PetArScreen() {
     stage.current?.send({ type: 'motion', name: 'hop' });
   };
 
-  const onEvent = useCallback((e: PetStageEvent) => { if (e.type === 'say') setLine(e.text); }, []);
+  // 寵物不說話：舞台的台詞不顯示，這列只放操作提示
+  const onEvent = useCallback((_e: PetStageEvent) => {}, []);
+  /** 出門也算照顧（餵最愛的食物、玩網球）；寵物不說話，用動作表達有沒有效 */
   const interact = (kind: 'pat' | 'five' | 'feed' | 'ball') => {
-    if (!mine) return;
+    if (!mine || !me) return;
     const food = petFavoriteFood(mine.id);
-    stage.current?.send({ type: 'interact', kind, food, ball: 'tennis' });
-    setLine(petInteractLine(kind, { food, favorite: true, full: status.full }));
+    const at = new Date().toISOString();
+    const v = petVitalsOf(sync, mine.id, at);
+    if (!v || v.phase === 'dead') return;
+    const next = { at, kind, ...(kind === 'feed' ? { food } : {}) };
+    const effect = petCareOutcome(mine.adoptedAt, v.cares, next, food);
+    const m = mutations.carePet(sync, me.id, mine.id, next, { full: status.full, mood: status.mood, clean: status.clean }, at);
+    if (typeof m !== 'string') mutate(m);
+    stage.current?.send(careReaction(kind, effect, mine.parts.habit, food, 'tennis'));
   };
 
   // ── 散步 ──
@@ -134,7 +143,7 @@ export default function PetArScreen() {
       stepSub.current = Pedometer.watchStepCount((r) => setSteps(r.steps));
       setWalk({ start: Date.now() });
       setNow(Date.now());
-      setLine('出發囉！走 1000 步可以得到 10 點經驗值');
+      setLine('開始散步：每 1000 步經驗值 +10');
       stage.current?.send({ type: 'motion', name: 'hop' });
     } catch {
       toast.show({ message: '無法開始計步，請稍後再試' });
@@ -177,7 +186,7 @@ export default function PetArScreen() {
       setPlaces(next);
       void savePlaces(next);
       toast.show({ message: `已記下：${next[0].county}${next[0].district}`, onUndo: async () => { setPlaces(prev); await savePlaces(prev); } });
-      setLine(`和${mine?.name ?? '寵物'}一起來過${next[0].district}了！`);
+      setLine(`已記下：${next[0].county}${next[0].district}`);
     } catch {
       toast.show({ message: '定位失敗，請到戶外或稍後再試' });
     } finally {
@@ -256,7 +265,7 @@ export default function PetArScreen() {
           </Animated.View>
         ) : null}
         <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], right: t.space[3], top: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], opacity: 0.94 }} accessibilityLiveRegion="polite" testID="pet-ar-say">
-          <Text style={[t.type.body, { color: t.c.ink }]}><Text style={[t.type.bodyStrong, { color: t.accent }]}>{mine.name}　</Text>{line}</Text>
+          <Text style={[t.type.body, { color: t.c.ink }]}>{line}</Text>
         </View>
         {walk ? (
           <View pointerEvents="none" style={{ position: 'absolute', right: t.space[3], bottom: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], alignItems: 'flex-end' }} testID="pet-ar-walk-live">

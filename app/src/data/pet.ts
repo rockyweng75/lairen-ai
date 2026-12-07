@@ -1,4 +1,4 @@
-import { addDays, normalizePet, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetChore, type PetExp, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
+import { addDays, normalizePet, petFavoriteFood, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
 import { itemViews, remainingByBatch, type BatchRow } from './inventory';
 import type { LockKey } from './moduleLock';
 import { enabledModuleKeys } from './modules';
@@ -9,7 +9,29 @@ import { getRow, liveRows, type SyncState } from './sync';
  * 電子寵物（issue 147）的資料：只存 Pet（名字、部位、背景），狀態與經驗值都由家裡現有的資料推算（docs/data-model.md §12）。
  * 刪掉的紀錄不算，所以復原家事時經驗值也會一起收回。
  */
-export interface PetRow { id: string; name: string; parts: Partial<PetParts>; scene: Partial<PetScene>; isDeleted: boolean; createdAt: string; createdBy: string | null }
+export interface PetRow {
+  id: string; name: string; parts: Partial<PetParts>; scene: Partial<PetScene>; isDeleted: boolean; createdAt: string; createdBy: string | null;
+  /** 領養時間（生理需求從這時開始算；舊寵物沒有，從第一筆照顧開始） */
+  adoptedAt?: string | null;
+  /** 經驗值從這天起算（寵物過世後重新領養才有：等級從頭） */
+  expSince?: string | null;
+}
+
+/** 照顧紀錄（只新增；任何家人都可以照顧任何一隻） */
+export interface PetCareRow extends PetCare { id: string; petId: string; isDeleted: boolean; createdAt: string; createdBy: string | null }
+export const petCares = (s: SyncState, petId: string): PetCareRow[] => liveRows<PetCareRow>(s, 'petCare').filter((c) => c.petId === petId);
+
+/** 推算某隻寵物現在的生理狀態 */
+export function petVitalsOf(s: SyncState, petId: string, nowIso: string): ReturnType<typeof petVitals> | null {
+  const p = getRow<PetRow>(s, 'pet', petId);
+  if (!p || p.isDeleted) return null;
+  return petVitals(p.adoptedAt ?? null, petCares(s, petId), nowIso, petFavoriteFood(petId));
+}
+
+/** 紀念冊：過世的寵物 */
+export interface PetMemorialRow { id: string; memberId: string; name: string; parts: Partial<PetParts>; adoptedAt: string | null; diedAt: string; level: number; days: number; isDeleted: boolean; createdAt: string }
+export const petMemorials = (s: SyncState, memberId?: string): PetMemorialRow[] =>
+  liveRows<PetMemorialRow>(s, 'petMemorial').filter((m) => !memberId || m.memberId === memberId).sort((a, b) => (a.diedAt < b.diedAt ? 1 : -1));
 
 /** 台北日期（UTC ISO → YYYY-MM-DD） */
 export const taipeiDate = (iso: string) => new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 10);
@@ -107,6 +129,7 @@ export interface PetView {
   exp: PetExp;
   level: ReturnType<typeof petLevel>;
   createdAt: string;
+  adoptedAt: string | null;
 }
 
 /** 全家的寵物（每位成員一隻，id＝成員 id）；成員已移除的不列 */
@@ -118,8 +141,9 @@ export function petViews(s: SyncState, today: string): PetView[] {
     .filter((p) => members.has(p.id))
     .map((p) => {
       const { parts, scene } = normalizePet(p.parts, p.scene);
-      const exp = petExp(chores, p.id, weeks, today);
-      return { id: p.id, memberName: members.get(p.id) ?? '', name: p.name, parts, scene, exp, level: petLevel(exp.total), createdAt: p.createdAt };
+      const since = p.expSince ? taipeiDate(p.expSince) : null;
+      const exp = petExp(since ? chores.filter((c) => c.date >= since) : chores, p.id, since ? weeks.filter((w) => w.start >= since) : weeks, today);
+      return { id: p.id, memberName: members.get(p.id) ?? '', name: p.name, parts, scene, exp, level: petLevel(exp.total), createdAt: p.createdAt, adoptedAt: p.adoptedAt ?? null };
     })
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
 }

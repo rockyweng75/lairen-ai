@@ -1,6 +1,7 @@
 import {
   applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
+  PET_LOCKED_PARTS,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -28,7 +29,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const [step, setStep] = useState<'type' | 'custom'>(adopting ? 'type' : 'custom');
   const [sec, setSec] = useState<Section>('name');
   const [error, setError] = useState<string>();
-  useEffect(() => { if (visible) { setD(initial); setError(undefined); setStep(adopting ? 'type' : 'custom'); setTab('pet'); setSec('name'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setD(initial); setError(undefined); setStep(adopting ? 'type' : 'custom'); setTab('pet'); setSec(adopting ? 'name' : 'acc'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: fixPetPattern({ ...x.parts, [k]: v } as PetParts) }));
   const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v } as PetScene }));
   const toggleProp = (p: PetProp) => setD((x) => ({ ...x, scene: { ...x.scene, props: x.scene.props.includes(p) ? x.scene.props.filter((y) => y !== p) : [...x.scene.props, p] } }));
@@ -44,7 +45,10 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const partKeys = Object.keys(PET_PART_OPTIONS) as PetPartKey[];
   const colorFixed = d.parts.habit === 'magpie' || d.parts.habit === 'macaque' || d.parts.habit === 'deer';
   const sections: { key: Section; label: string }[] = tab === 'pet'
-    ? [{ key: 'name', label: '名字' }, ...partKeys.filter((k) => k !== 'habit').map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
+    ? (adopting
+      ? [{ key: 'name', label: '名字' }, ...partKeys.filter((k) => k !== 'habit').map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
+      // 領養後只能換配件與特徵（種類、名字、天生外型鎖定）
+      : partKeys.filter((k) => !PET_LOCKED_PARTS.includes(k)).map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })))
     : [...(Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]).map((k) => ({ key: k as Section, label: PET_SCENE_LABEL[k] })), { key: 'props', label: '擺設' }];
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] } as const;
   const thumbW = Math.floor((width - t.space[5] * 2 - t.space[2] * 2) / 3) - 1;
@@ -134,10 +138,10 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         </View>
         {step === 'type' ? <Text style={[t.type.label, { color: t.c.ink2, textAlign: 'center' }]}>第 1 步：選寵物類型</Text> : <>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={[t.type.label, { color: t.c.ink2 }]}>{adopting ? `第 2 步：自訂${habitName}` : habitName}</Text>
+          <Text style={[t.type.label, { color: t.c.ink2 }]}>{adopting ? `第 2 步：自訂${habitName}（領養後只能換配件）` : `${habitName}・換配件`}</Text>
           <Button label="換類型" variant="outline" size="sm" onPress={() => { setError(undefined); setStep('type'); }} testID="pet-change-type" />
         </View>
-        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={(v) => { setTab(v); setSec(v === 'pet' ? 'name' : 'time'); }} testID="pet-tab" />
+        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={(v) => { setTab(v); setSec(v === 'pet' ? (adopting ? 'name' : 'acc') : 'time'); }} testID="pet-tab" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={{ borderBottomWidth: 1, borderColor: t.c.border }} contentContainerStyle={{ gap: t.space[1] }}>
           {sections.map((x) => {
             const on = x.key === sec;

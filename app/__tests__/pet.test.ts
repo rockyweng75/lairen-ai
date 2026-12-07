@@ -1,6 +1,6 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { familyPetStatus, petChores, petViews, petWalks, taipeiDate } from '../src/data/pet';
+import { familyPetStatus, petChores, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/data/pet';
 import { arAngles, arFoot, arPhotoRect, wrapAngle } from '../src/features/pet/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/features/pet/places';
 import { areaModule, MODULE_ROUTE } from '../src/data/modules';
@@ -58,26 +58,67 @@ describe('電子寵物（issue 147）', () => {
     const m = d.run(mutations.savePet(d.s, 'mom', pet, 1));
     expect(m.label).toBe('領養「糰子」');
     expect(m.ops[0]).toMatchObject({ entity: 'pet', entityId: 'mom', kind: 'create' });
-    // 等級、經驗值、狀態都不存
-    expect(Object.keys(m.ops[0].fields!)).toEqual(['name', 'parts', 'scene']);
+    // 等級、經驗值、狀態都不存；存領養時間（生理需求從這時開始算）
+    expect(Object.keys(m.ops[0].fields!)).toEqual(['name', 'parts', 'scene', 'adoptedAt']);
     const views = petViews(d.s, TODAY);
     expect(views).toHaveLength(1);
     expect(views[0]).toMatchObject({ id: 'mom', memberName: '媽媽', name: '糰子', level: { level: 1, stage: 0 } });
   });
 
-  it('修改只寫有變的欄位，可復原；沒變更時提示', () => {
+  it('領養後鎖定種類、名字、天生外型；只能換配件與背景，只寫有變的欄位，可復原', () => {
     const d = home();
     d.run(mutations.savePet(d.s, 'mom', pet, 1));
     expect(mutations.savePet(d.s, 'mom', pet, 1)).toBe('沒有變更');
-    const m = d.run(mutations.savePet(d.s, 'mom', { ...pet, name: '小芋' }, 1));
-    expect(m.label).toBe('改名為「小芋」');
-    expect(Object.keys(m.ops[0].fields!)).toEqual(['name']);
-    const bg = d.run(mutations.savePet(d.s, 'mom', { ...pet, name: '小芋', scene: { ...DEFAULT_PET_SCENE, weather: 'rain' } }, 1));
+    expect(mutations.savePet(d.s, 'mom', { ...pet, name: '小芋' }, 1)).toBe('領養後不能改名字');
+    expect(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, habit: 'dog' } }, 1)).toBe('領養後只能更換配件與背景');
+    expect(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, color: 2 } }, 1)).toBe('領養後只能更換配件與背景');
+    const acc = d.run(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }, 1));
+    expect(acc.label).toBe('更換「糰子」的配件');
+    expect(Object.keys(acc.ops[0].fields!)).toEqual(['parts']);
+    const bg = d.run(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' }, scene: { ...DEFAULT_PET_SCENE, weather: 'rain' } }, 1));
     expect(bg.label).toBe('更換背景');
-    d.run(mutations.undoPet('mom', { ...pet, name: '小芋' }));
+    d.run(mutations.undoPet('mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }));
     expect(petViews(d.s, TODAY)[0].scene.weather).toBe('sunny');
     d.run(mutations.undoPet('mom', null));
     expect(petViews(d.s, TODAY)).toHaveLength(0);
+  });
+
+  it('照顧：任何家人都能照顧，只新增紀錄；效果由紀錄推算（過量有反效果）', () => {
+    const d = home();
+    const t0 = '2026-12-05T02:00:00.000Z';
+    d.run(mutations.savePet(d.s, 'mom', pet, 1, t0));
+    expect(mutations.carePet(d.s, null, 'mom', { kind: 'pat' }, null)).toBe('請先加入家庭');
+    expect(mutations.carePet(d.s, 'dad', 'nobody', { kind: 'pat' }, null)).toBe('找不到這隻寵物');
+    expect(mutations.carePet(d.s, 'dad', 'mom', { kind: 'feed' }, null)).toBe('請選擇食物');
+    const later = (h: number) => new Date(Date.parse(t0) + h * 3600000).toISOString();
+    const m = d.run(mutations.carePet(d.s, 'dad', 'mom', { kind: 'feed', food: 'fish' }, { full: 30, mood: null, clean: null }, later(8)), 'dad');
+    expect(m.ops[0]).toMatchObject({ entity: 'petCare', kind: 'create', fields: { petId: 'mom', kind: 'feed', food: 'fish', fam: { full: 30 } } });
+    for (let i = 0; i < 3; i++) d.run(mutations.carePet(d.s, 'mom', 'mom', { kind: 'feed', food: 'apple' }, null, later(8.1 + i * 0.01)));
+    const v = petVitalsOf(d.s, 'mom', later(8.2))!;
+    expect(v.effects[0]).toBe('weak');
+    expect(v.effects).toContain('overdo');
+  });
+
+  it('沒人照顧會病倒、過世；過世後不能照顧，可以重新領養（舊的進紀念冊、可復原）', () => {
+    const d = home();
+    const t0 = '2026-12-01T02:00:00.000Z';
+    d.run(mutations.savePet(d.s, 'mom', pet, 1, t0));
+    const late = '2026-12-06T02:00:00.000Z';
+    expect(petVitalsOf(d.s, 'mom', late)!.phase).toBe('dead');
+    expect(mutations.carePet(d.s, 'mom', 'mom', { kind: 'pat' }, null, late)).toBe('「糰子」已經離開了');
+    const re = d.run(mutations.savePet(d.s, 'mom', { ...pet, name: '小芋', parts: { ...DEFAULT_PET_PARTS, habit: 'dog' } }, 1, late));
+    expect(re.label).toBe('領養「小芋」');
+    expect(petMemorials(d.s, 'mom')).toMatchObject([{ name: '糰子', days: 4 }]);
+    expect(petVitalsOf(d.s, 'mom', late)!.phase).toBe('ok');
+    d.run(mutations.undoPet('mom', { ...pet, adoptedAt: t0 }, re.ids!.memorialId));
+    expect(petMemorials(d.s, 'mom')).toHaveLength(0);
+    expect(petVitalsOf(d.s, 'mom', late)!.phase).toBe('dead');
+  });
+
+  it('舊寵物（沒有領養時間）在第一次照顧前不會變化', () => {
+    const d = home();
+    d.run({ label: '舊', ops: [{ entity: 'pet', entityId: 'mom', kind: 'create', fields: { name: '舊糰子', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE } }] } as Mutation);
+    expect(petVitalsOf(d.s, 'mom', '2027-06-01T00:00:00.000Z')).toMatchObject({ started: false, phase: 'ok' });
   });
 
   it('經驗值：一起完成待辦，負責人與完成的人都得全額；取消完成就收回', () => {
