@@ -946,6 +946,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   if (BIRD) pat += `<ellipse cx="${r(bl * 0.35)}" cy="${r(by + bh * 0.25)}" rx="${r(bl * 0.55)}" ry="${r(bh * 0.6)}" fill="${H === 'magpie' ? C.art.white : c3}" opacity=".9"/>`;
   /* 胸前絨毛 */
   const chest = ['dog', 'cat', 'leopardcat', 'twbear', 'macaque'].includes(H) ? `<path d="M${r(bl * 0.82)},${r(by + bh * 0.05)}l-2.5,3.5l3,0.5l-2,3.5l3,0.3" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
+  /* 炸毛：背上豎起的毛（舞台在受驚時顯示 `${id}sp`） */
+  const puff = BIRD ? '' : `<g id="${id}sp" style="display:none"><path d="M${r(-bl * 0.95)},${r(by - bh * 0.3)}${Array.from({ length: 9 }, (_, i) => { const u = (i + 0.5) / 9, x = -bl * 0.95 + u * bl * 1.75, yb = by - bh * (0.95 - 0.55 * Math.pow(2 * u - 1, 2)); return `L${r(x - 3)},${r(yb + 2)}L${r(x)},${r(yb - 7)}`; }).join('')}L${r(bl * 0.8)},${r(by - bh * 0.4)}Z" fill="${c1}" ${stk}/></g>`;
   const body = `<defs><clipPath id="${id}sc"><path d="${bodyD}"/></clipPath></defs><path d="${bodyD}" fill="${c1}" ${stk}/><g clip-path="url(#${id}sc)">${pat}${chest}<path d="${bodyD}" fill="none" stroke="${C.art.white}" stroke-width="5" opacity=".18" transform="translate(-2,-3)"/></g>`;
   /* 翅膀（鳥類；或選了「小翅膀」） */
   const wing = BIRD
@@ -960,7 +962,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 兩隻耳朵都畫：遠側耳朵往後錯開、顏色較深，從頭後面露出來；獼猴的遠側耳朵從後腦露出一點 */
   const ear = (far: boolean) => {
     const [dx, dy] = H === 'macaque' && far ? [-0.4, 0.6] : earPos;
-    return `<g transform="translate(${r(dx * hr + (far ? -6 : 0))},${r(dy * hr + (far ? -2 : 0))})">${earIn(far)}</g>`;
+    /* `${id}en`／`${id}ef` 以耳根為軸轉動（耳朵往後貼＝不安、受驚） */
+    const bx = -3, byy = r(-hr * 0.72);
+    return `<g transform="translate(${r(dx * hr + (far ? -6 : 0))},${r(dy * hr + (far ? -2 : 0))})"><g transform="translate(${bx},${byy})"><g id="${id}e${far ? 'f' : 'n'}"><g transform="translate(${-bx},${-byy})">${earIn(far)}</g></g></g></g>`;
   };
   const earIn = (far: boolean) => {
     const ox = -3, col = far ? dk(earC, 0.2) : earC, inC = far ? dk(c4, 0.18) : c4, fur = `stroke="${C.art.white}" stroke-width="1.1" stroke-linecap="round" opacity="${far ? 0.35 : 0.7}" fill="none"`;
@@ -1019,9 +1023,19 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     + (eagleSide ? `<path d="M${r(ex - 5)},${r(ey - 4.5)}Q${r(ex)},${r(ey - 7.5)} ${r(ex + 6)},${r(ey - 3)}L${r(ex + 5)},${r(ey - 5.5)}Q${r(ex)},${r(ey - 10)} ${r(ex - 5)},${r(ey - 4.5)}Z" fill="${dk(c1, 0.45)}"/>` : '');
   const tuftKinds = ['cat', 'dog', 'leopardcat', 'twbear', 'hamster', 'rabbit'];
   const tuft = tuftKinds.includes(H) ? `<path d="M${r(-0.55 * h)},${r(0.58 * h)}l2.5,3l1.5,-2.6l2.5,3l1.5,-2.4" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
-  const eye = `<g id="${id}se">${eyePatch}<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${H === 'twbear' ? 2.9 : 3.4}" ry="${H === 'twbear' ? 3.4 : 4.2}" fill="${C.art.ink}"/><circle cx="${r(ex + 1.2)}" cy="${r(ey - 1.6)}" r="1.3" fill="${C.art.white}"/></g>`;
-  const cheek = BIRD ? '' : `<ellipse cx="${r(hr * 0.2)}" cy="${r(hr * 0.35)}" rx="4" ry="2.6" fill="${C.art.pet15}" opacity=".35"/>`;
   const headFill = H === 'twbear' && pt === 'spots' ? C.art.white : c1;
+  /* 眼睛表情（沒有眉毛時靠眼睛表現）：`${id}se_open`／happy／closed／wow／sad，舞台切換顯示 */
+  const erx = H === 'twbear' ? 2.9 : 3.4, ery = H === 'twbear' ? 3.4 : 4.2, INKC = C.art.ink;
+  const eyeOpen = `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${erx}" ry="${ery}" fill="${INKC}"/><circle cx="${r(ex + 1.2)}" cy="${r(ey - 1.6)}" r="1.3" fill="${C.art.white}"/>`;
+  const eyeModes: Record<string, string> = {
+    open: eyeOpen,
+    happy: `<path d="M${r(ex - 3.6)},${r(ey + 1.2)}Q${r(ex)},${r(ey - 4.2)} ${r(ex + 3.6)},${r(ey + 1.2)}" fill="none" stroke="${INKC}" stroke-width="2.1" stroke-linecap="round"/>`,
+    closed: `<path d="M${r(ex - 3.6)},${r(ey)}Q${r(ex)},${r(ey + 2.6)} ${r(ex + 3.6)},${r(ey)}" fill="none" stroke="${INKC}" stroke-width="2" stroke-linecap="round"/>`,
+    wow: `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx * 1.25)}" ry="${r(ery * 1.25)}" fill="${C.art.white}" stroke="${INKC}" stroke-width="1.4"/><circle cx="${r(ex + 0.6)}" cy="${r(ey)}" r="${r(erx * 0.75)}" fill="${INKC}"/><circle cx="${r(ex + 1.4)}" cy="${r(ey - 1.2)}" r="0.9" fill="${C.art.white}"/>`,
+    sad: `<ellipse cx="${r(ex)}" cy="${r(ey + 0.8)}" rx="${erx}" ry="${r(ery * 0.8)}" fill="${INKC}"/><path d="M${r(ex - erx - 1)},${r(ey - ery - 1.5)}H${r(ex + erx + 1)}V${r(ey - 2.2)}L${r(ex - erx - 1)},${r(ey + 0.4)}Z" fill="${headFill}"/><path d="M${r(ex - erx - 0.5)},${r(ey + 0.4)}L${r(ex + erx + 0.5)},${r(ey - 2.2)}" stroke="${INKC}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${r(ex + 1)}" cy="${r(ey + 1.6)}" r="0.9" fill="${C.art.white}"/>`,
+  };
+  const eye = `<g id="${id}se">${eyePatch}${Object.entries(eyeModes).map(([m, v]) => `<g id="${id}se_${m}"${m === 'open' ? '' : ' style="display:none"'}>${v}</g>`).join('')}</g>`;
+  const cheek = BIRD ? '' : `<ellipse cx="${r(hr * 0.2)}" cy="${r(hr * 0.35)}" rx="4" ry="2.6" fill="${C.art.pet15}" opacity=".35"/>`;
   const acc = p.acc === 'sprout' ? `<path d="M2,${-hr + 1}v-8" stroke="${C.art.season11}" stroke-width="2" fill="none"/><ellipse cx="-2" cy="${-hr - 8}" rx="5" ry="2.6" fill="${C.art.season11}" transform="rotate(-25,-2,${-hr - 8})"/><ellipse cx="6" cy="${-hr - 9}" rx="5" ry="2.6" fill="${C.art.season12}" transform="rotate(25,6,${-hr - 9})"/>`
     : p.acc === 'hat' ? `<path d="M-8,${-hr + 3}L2,${-hr - 18}L10,${-hr + 1}Z" fill="${C.art.pet15}" ${stk}/><circle cx="2" cy="${-hr - 19}" r="3" fill="${C.art.pet16}"/>`
     : p.acc === 'flower' ? `<g transform="translate(-6,${-hr + 2})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(Math.cos((a * Math.PI) / 180) * 4)}" cy="${r(Math.sin((a * Math.PI) / 180) * 4)}" r="3" fill="${C.art.pet15}"/>`).join('')}<circle r="2.4" fill="${C.art.pet16}"/></g>` : '';
@@ -1038,7 +1052,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     return `<path d="${d}Z" fill="${c1}"/><path d="${d}" fill="none" ${stk} stroke-linecap="round"/>`;
   })() : '';
   const legsFar = (BIRD ? [1, 0] : [1, 3]).map(legSvg).join(''), legsNear = BIRD ? '' : [0, 2].map(legSvg).join('');
-  const svg = `<g transform="scale(${k})">${tail}${legsFar}${body}${wing}${neck}${neckAcc}${legsNear}${head}</g>`;
+  const svg = `<g transform="scale(${k})">${tail}${legsFar}${puff}${body}${wing}${neck}${neckAcc}${legsNear}${head}</g>`;
   const top = Math.min(hy - hr - 12, by - bh);
   return { svg, meta: { k, fy: r(hy * k), top: r(top * k), hw: r(bl * k) } };
 }
