@@ -1194,6 +1194,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     DMIX ? `<ellipse cx="${r(n1x - 2)}" cy="${r((n1y + n2y) / 2 + 1)}" rx="${r(h * 0.28)}" ry="${r((n2y - n1y) * 0.8 + 2.5)}" fill="${dk(c1, 0.6)}"/>` : '',
     CHEE ? `<path d="M${r(ex + 1.5)},${r(ey + 3.5)}Q${r(ex + 4)},${r(ey + 9)} ${r(n1x - 5)},${r(mY + 1)}" fill="none" stroke="${C.art.ink}" stroke-width="1.8" stroke-linecap="round"/>` : '',
     TIGER ? [0, 1, 2].map((i) => `<path d="M${r(-h * 0.1 + i * h * 0.22)},${r(-h * 0.98)}q-1.5,${r(h * 0.25)} 1,${r(h * 0.4)}" fill="none" stroke="${dk(c1, 0.55)}" stroke-width="2.2" stroke-linecap="round"/>`).join('') + `<path d="M${r(-h * 0.2)},${r(h * 0.25)}l${r(h * 0.3)},-2M${r(-h * 0.25)},${r(h * 0.45)}l${r(h * 0.32)},0" stroke="${dk(c1, 0.55)}" stroke-width="2" stroke-linecap="round"/>` : '',
+    /* 台灣犬頭上的虎斑：頭頂到臉頰的細碎紋，吻部上緣幾道短紋 */
+    TWD ? brindle(-h * 0.85, -h * 0.95, h * 1.25, h * 1.25, 9, 1.6, 0.6) + brindle(h * 0.55, h * 0.02, h * 0.45, h * 0.22, 3, 1.2, 0.5) : '',
     MUNT ? `<path d="M${r(h * 0.15)},${r(-h * 0.9)}Q${r(h * 0.5)},${r(-h * 0.45)} ${r(h * 0.95)},${r(-h * 0.05)}" fill="none" stroke="${C.art.ink}" stroke-width="2" stroke-linecap="round" opacity=".7"/>` : '',
     DAL ? `<circle cx="${r(-h * 0.3)}" cy="${r(-h * 0.35)}" r="2.6" fill="${dalC}"/><circle cx="${r(h * 0.05)}" cy="${r(h * 0.3)}" r="1.8" fill="${dalC}"/>` : '',
   ].join('');
