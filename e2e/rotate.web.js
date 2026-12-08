@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/rotate.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -22,12 +23,12 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('home-scan').waitFor();
   // 模組選單改版（#37）後「家庭與設定」改從選單底部進入；直接開網址比較穩定
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill('http://localhost:8787');
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
 
@@ -42,14 +43,14 @@ const SHOTS = process.argv[2] ?? '.';
   }
   await join(B, '媽媽');
   await join(C, '房客');
-  await A.getByTestId('member-房客').waitFor({ timeout: 10000 });
-  await A.getByTestId('member-媽媽').waitFor();
+  await (await hh(A, 'family')).getByTestId('member-房客').waitFor({ timeout: 10000 });
+  await (await hh(A, 'family')).getByTestId('member-媽媽').waitFor();
   // 等每個人的裝置公鑰同步到 A
   await A.waitForTimeout(3000);
   console.log('3 members joined');
 
   // A 移除房客（換金鑰）
-  const card = A.getByTestId('member-房客-card');
+  const card = (await hh(A, 'family')).getByTestId('member-房客-card');
   await card.scrollIntoViewIfNeeded();
   await A.waitForTimeout(300);
   const box = await card.boundingBox();
@@ -59,7 +60,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.mouse.up();
   await A.waitForTimeout(400);
   await A.screenshot({ path: `${SHOTS}/k0-swiped.png` });
-  await A.getByTestId('member-房客-action-1').click();
+  await (await hh(A, 'family')).getByTestId('member-房客-action-1').click();
   await A.getByText('移除並更換金鑰').waitFor();
   await A.screenshot({ path: `${SHOTS}/k1-confirm.png` });
   await A.getByTestId('dialog-confirm').click();

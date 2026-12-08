@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -74,14 +75,14 @@ function tra() {
   await A.getByTestId('items-skip').click();
   await A.getByTestId('home-scan').waitFor();
   await A.goto(`${APP}/household`);
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
   const invite = async () => {
     await A.goto(`${APP}/household`);
-    await A.getByTestId('invite-open').click();
+    await (await hh(A, 'family')).getByTestId('invite-open').click();
     const code = (await A.getByTestId('invite-text').textContent()).trim();
     await A.mouse.click(195, 40);
     return code;
@@ -122,7 +123,7 @@ function tra() {
 
   // A：家人共用金鑰 → 分享 TDX（ConfirmDialog 說明額度、移除後換金鑰、看不到內容）
   await A.goto(`${APP}/household`);
-  await A.getByTestId('key-share-open').click();
+  await (await hh(A, 'other')).getByTestId('key-share-open').click();
   await A.getByTestId('keyshare-out').waitFor();
   await A.getByTestId('keyshare-toggle-tdx').click();
   await A.getByText('家人使用時會用你的額度與費用', { exact: false }).waitFor();

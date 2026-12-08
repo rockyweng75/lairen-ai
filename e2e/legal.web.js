@@ -11,6 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readLocal } = require('./lib/local');
+const { hh } = require('./lib/household');
 const DIST = process.env.LEGAL_DIST ?? path.join(__dirname, '../app/dist');
 const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
@@ -94,8 +95,8 @@ const check = (ok, name) => { results.push([!!ok, name]); console.log(`${ok ? '�
     check(!/consent/i.test(ops), '同意紀錄沒有寫進變更紀錄');
 
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('about-terms').waitFor();
-    check(/同意了服務條款/.test(await A.getByTestId('about-consent').textContent()), '關於顯示這台裝置的同意紀錄');
+    await (await hh(A, 'other')).getByTestId('about-terms').waitFor();
+    check(/同意了服務條款/.test(await (await hh(A, 'other')).getByTestId('about-consent').textContent()), '關於顯示這台裝置的同意紀錄');
     for (const [btn, doc, re] of [['about-terms', 'terms', /責任限制/], ['about-privacy', 'privacy', /裝置權限與用途/], ['about-license', 'license', /禁止商業使用|任何商業用途/]]) {
       await A.goto('http://localhost:8081/household');
       await A.getByTestId(btn).click();
@@ -107,7 +108,7 @@ const check = (ok, name) => { results.push([!!ok, name]); console.log(`${ok ? '�
 
     // 開放原始碼授權：搜尋、點開全文
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('about-licenses').click();
+    await (await hh(A, 'other')).getByTestId('about-licenses').click();
     await A.getByTestId('licenses-search').waitFor();
     const total = Number((await A.getByTestId('licenses-count').textContent()).match(/\d+/)[0]);
     check(total > 100, `授權清單列出相依套件（${total} 個）`);
@@ -132,7 +133,7 @@ const check = (ok, name) => { results.push([!!ok, name]); console.log(`${ok ? '�
 
     // 3. 離開家庭後同意紀錄保留（同意的是這台裝置）
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('leave').click();
+    await (await hh(A, 'other')).getByTestId('leave').click();
     await A.getByRole('button', { name: '離開' }).last().click();
     await A.getByTestId('go-create').waitFor({ timeout: 15000 });
     check(!(await A.getByTestId('consent-check').isVisible().catch(() => false)), '離開家庭後不再要求同意');

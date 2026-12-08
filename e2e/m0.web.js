@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 // 用法：API(3000) 與網頁版(8081) 啟動後執行 node e2e/m0.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -56,7 +57,7 @@ const SHOTS = process.argv[2] ?? '.';
   await B.screenshot({ path: `${SHOTS}/6-home-member.png` });
 
   // A 左滑「媽媽」並移除，再復原
-  const card = A.getByTestId('member-媽媽-card');
+  const card = (await hh(A, 'family')).getByTestId('member-媽媽-card');
   const box = await card.boundingBox();
   await A.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
   await A.mouse.down();
@@ -64,7 +65,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.mouse.up();
   await A.waitForTimeout(400);
   await A.screenshot({ path: `${SHOTS}/7-swiped.png` });
-  await A.getByTestId('member-媽媽-action-1').click();
+  await (await hh(A, 'family')).getByTestId('member-媽媽-action-1').click();
   await A.getByText('已移除 媽媽').waitFor();
   await B.getByTestId('go-create').waitFor({ timeout: 3000 });
   console.log('B returned to onboarding after removal');
@@ -78,7 +79,7 @@ const SHOTS = process.argv[2] ?? '.';
   console.log('restore OK');
 
   // 邀請面板
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   await A.getByRole('button', { name: '重新產生' }).waitFor();
   await A.waitForTimeout(600);
   await A.screenshot({ path: `${SHOTS}/9-invite-sheet.png` });

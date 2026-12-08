@@ -2,6 +2,7 @@ const { chromium } = require('playwright');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/relay.web.js <截圖資料夾>；需要 Playwright
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const SHOTS = process.argv[2] ?? '.';
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 (async () => {
@@ -42,7 +43,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   // A 設定家裡的伺服器
   // 模組選單改版（#37）後「家庭與設定」改從選單底部進入；直接開網址比較穩定
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-save').click();
   await A.getByText('伺服器管理密碼不正確').waitFor();
@@ -50,7 +51,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
   await A.getByText('即時同步').first().waitFor({ timeout: 10000 });
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   await A.getByTestId('invite-qr').waitFor();
   await A.waitForTimeout(400);
   await A.screenshot({ path: `${SHOTS}/r1-invite.png` });
@@ -77,7 +78,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 
   // A 看到新成員（即時通知）
   const t0 = Date.now();
-  await A.getByTestId('member-媽媽').waitFor({ timeout: 10000 });
+  await (await hh(A, 'family')).getByTestId('member-媽媽').waitFor({ timeout: 10000 });
   console.log('A sees new member after', Date.now() - t0, 'ms');
 
   // B 看得到 A 的保固照片（加密傳送、本機解密）

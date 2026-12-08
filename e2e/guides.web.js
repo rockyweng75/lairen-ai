@@ -5,6 +5,7 @@
 // 用法：網頁版（8081，建議 expo export 的 dist）啟動後執行 node e2e/guides.web.js <截圖資料夾>
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const SHOTS = process.argv[2] ?? '.';
 const APP = process.env.APP ?? 'http://localhost:8081';
 
@@ -62,7 +63,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
 
   console.log('使用教學總覽');
   await A.goto(`${APP}/household`);
-  await A.getByTestId('guides-open').click();
+  await (await hh(A, 'other')).getByTestId('guides-open').click();
   await A.getByTestId('guides-group-ai').waitFor();
   check(await A.getByTestId('guides-group-sync').isVisible(), '有「同步與家人」分組');
   check((await A.getByTestId('guides-group-life').count()) === 1, '有「生活資訊」分組（載具）');

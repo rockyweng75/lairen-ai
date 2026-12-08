@@ -5,7 +5,7 @@ import { GuideLink } from '../features/GuideSheet';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { removalKeyShareHint } from '../data/keyShare';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, SwipeGroup, SwipeHint, SwipeRow, useToast, type IconName } from '../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, TabBar, SwipeGroup, SwipeHint, SwipeRow, useToast, type IconName } from '../components';
 import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -15,12 +15,14 @@ import { DriveSheet } from '../features/DriveSheet';
 import { SensitiveGate, useSensitiveScreen } from '../features/AppLock';
 import { useTheme } from '../theme';
 
+type HhTab = 'family' | 'sync' | 'modules' | 'other';
+const HH_TABS: Array<{ value: HhTab; label: string }> = [{ value: 'family', label: '家人' }, { value: 'sync', label: '同步' }, { value: 'modules', label: '模組' }, { value: 'other', label: '其他' }];
 interface MemberRow { id: string; displayName: string; role: Role }
 interface ModuleRow { id: string; key: string; isEnabled: boolean }
 const MODULE_ICON: Record<string, IconName> = { inventory: 'items', shopping: 'shopping', ledger: 'wallet', plans: 'calendar', vehicle: 'car', life: 'weather', pet: 'pet' };
 
 /**
- * 家庭與設定（全家共用，#37）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、安全性（#56）、家庭名稱、離開家庭。
+ * 家庭與設定（全家共用，#37；頁內分頁：家人｜同步｜模組｜其他，?tab= 指定、?setup= 切到同步）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、安全性（#56）、家庭名稱、離開家庭。
  * 邀請家人（QR Code）在設定同步方式後開放。從任何模組的模組選單進入。
  */
 export default function HouseholdSettings() {
@@ -68,8 +70,11 @@ export default function HouseholdSettings() {
   const inviteCode = invite?.code ?? null;
   const relayPolicy = relayUrl.trim().length > 'http://'.length ? checkUrlPolicy(relayUrl.trim(), 'sync') : null;
   // 首次設定選了同步方式：?setup=drive|relay 直接打開對應的設定
-  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const { setup, tab: tabParam } = useLocalSearchParams<{ setup?: string; tab?: string }>();
+  const [tab, setTab] = useState<HhTab>(HH_TABS.some((x) => x.value === tabParam) ? (tabParam as HhTab) : setup ? 'sync' : 'family');
+  useEffect(() => { if (HH_TABS.some((x) => x.value === tabParam)) setTab(tabParam as HhTab); }, [tabParam]);
   useEffect(() => {
+    if (setup) setTab('sync');
     if (secret?.sync) return;
     if (setup === 'drive') setDriveOpen(true);
     else if (setup === 'relay') { setRelayError(null); setRelaySheet(true); }
@@ -135,6 +140,9 @@ export default function HouseholdSettings() {
       {deviceRevoked ? <Notice testID="device-revoked" text="這台裝置已被移除，已停止同步。本機資料保留；要清除這台的資料，請選「離開家庭」。" /> : null}
       {error ? <Notice text={error} testID="household-notice" /> : null}
 
+      <TabBar value={tab} options={HH_TABS} onChange={setTab} testID="household-tab" />
+
+      {tab === 'family' ? (
       <Section title={`家庭成員・${members.length} 人`}>
         {isAdmin && members.length > 1 ? <SwipeHint text="向左滑可變更角色或移除" /> : null}
         <SwipeGroup>
@@ -165,14 +173,17 @@ export default function HouseholdSettings() {
             );
           })}
         </SwipeGroup>
-        <SettingsGroup footer={canInvite ? undefined : '先設定下方的同步方式，就能出示 QR Code 讓家人掃描加入。'}>
+        <SettingsGroup footer={canInvite ? undefined : '先到「同步」分頁設定同步方式，就能出示 QR Code 讓家人掃描加入。'}>
           <SettingsRow icon="qr" label="邀請家人" detail="出示 QR Code，15 分鐘內有效" disabled={!canInvite} onPress={() => { setInvite(null); setNowMs(Date.now()); setInviteOpen(true); }} testID="invite-open" />
           {canInvite && !deviceRevoked ? <SettingsRow icon="phone" label="加入我的另一台裝置" detail="沿用你的身分" onPress={async () => { setDeviceExp(Date.now() + PAIRING_TTL_MS); setNowMs(Date.now()); setDeviceCode(await deviceInviteCode()); }} testID="device-invite-open" /> : null}
           {me ? <SettingsRow icon="settings" label="我的裝置" onPress={() => router.push('/devices' as never)} testID="my-devices-open" /> : null}
         </SettingsGroup>
       </Section>
 
-      <Section title="同步方式" testID="sync-section">
+      ) : null}
+
+      {tab === 'sync' ? (
+      <Section testID="sync-section">
         {secret?.sync && secret.sync.kind !== 'lan' ? (
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
@@ -200,7 +211,10 @@ export default function HouseholdSettings() {
         )}
       </Section>
 
-      <SettingsGroup title="模組" testID="module-section" footer={`停用只隱藏入口，資料保留；至少保留一個模組。${isAdmin ? '' : '只有管理者可以變更。'}`}>
+      ) : null}
+
+      {tab === 'modules' ? (
+      <SettingsGroup testID="module-section" footer={`停用只隱藏入口，資料保留；至少保留一個模組。${isAdmin ? '' : '只有管理者可以變更。'}`}>
         {MODULE_REGISTRY.filter((d) => !d.comingSoon).map((d) => {
           const on = !!modules.get(d.key)?.isEnabled;
           return (
@@ -223,6 +237,9 @@ export default function HouseholdSettings() {
         })}
       </SettingsGroup>
 
+      ) : null}
+
+      {tab === 'other' ? (<>
       <SettingsGroup title="通知與安全">
         <SettingsRow icon="bell" label="通知設定" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
         <SettingsRow icon="admin" label="安全性" detail="安全等級、App 鎖、換手機" onPress={() => router.push('/security' as never)} testID="security-open" />
@@ -251,6 +268,8 @@ export default function HouseholdSettings() {
       <SettingsGroup>
         <SettingsRow icon="close" label="離開家庭" detail="清除這台裝置上的家庭資料" tone="danger" right={<View />} onPress={() => setConfirmLeave(true)} testID="leave" />
       </SettingsGroup>
+
+      </>) : null}
 
       <BottomSheet
         visible={relaySheet}

@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const SHOTS = process.argv[2] ?? '.';
 const PORT = process.env.PORT ?? '8082';
 const BASE = `http://localhost:${PORT}`;
@@ -79,18 +80,18 @@ const seed = () => {
   // A 連結雲端硬碟（建立新資料夾）
   await A.getByTestId('module-switch').click();
   await A.getByTestId('household-open').click();
-  await A.getByTestId('setup-drive').click();
+  await (await hh(A, 'sync')).getByTestId('setup-drive').click();
 
   await A.getByTestId('drive-account').waitFor();
   console.log('account:', await A.getByTestId('drive-account').textContent());
   await A.screenshot({ path: `${SHOTS}/g1-sheet.png` });
   await A.getByTestId('drive-save').click();
   await A.getByText(/已建立「居家倉管-甜蜜的家」/).waitFor();
-  await A.getByTestId('last-sync').getByText(/上次同步/).waitFor({ timeout: 15000 });
+  await (await hh(A, 'sync')).getByTestId('last-sync').getByText(/上次同步/).waitFor({ timeout: 15000 });
   const names = [...files.values()].map((f) => f.name);
   console.log('drive files:', names.filter((x) => x.startsWith('b.')).length, 'batches;', names.includes('household.json') ? 'marker ok' : 'no marker');
   console.log('plaintext leaked:', [...files.values()].some((f) => f.data.toString('utf8').includes('甜蜜的家') && f.name !== '居家倉管-甜蜜的家'));
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   await A.getByTestId('invite-qr').waitFor();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
@@ -109,15 +110,15 @@ const seed = () => {
   console.log('B joined');
 
   // A 同步後看到新成員
-  await A.getByTestId('sync-now').click();
-  await A.getByTestId('member-媽媽').waitFor({ timeout: 15000 });
+  await (await hh(A, 'sync')).getByTestId('sync-now').click();
+  await (await hh(A, 'family')).getByTestId('member-媽媽').waitFor({ timeout: 15000 });
   console.log('A sees 媽媽');
 
   // 權杖失效：顯示重新登入
   expired = true;
-  await A.getByTestId('sync-now').click();
-  await A.getByTestId('drive-relogin').waitFor({ timeout: 10000 });
-  console.log('expired status:', await A.getByTestId('last-sync').textContent());
+  await (await hh(A, 'sync')).getByTestId('sync-now').click();
+  await (await hh(A, 'sync')).getByTestId('drive-relogin').waitFor({ timeout: 10000 });
+  console.log('expired status:', await (await hh(A, 'sync')).getByTestId('last-sync').textContent());
   await A.screenshot({ path: `${SHOTS}/g3-expired.png` });
   console.log('page errors:', errs.length);
   await browser.close();

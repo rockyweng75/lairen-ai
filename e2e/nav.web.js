@@ -5,6 +5,7 @@ const path = require('path');
 const { acceptConsent } = require('./lib/consent');
 
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { hh } = require('./lib/household');
 const APP = process.env.E2E_URL ?? 'http://localhost:8081';
 (async () => {
   const b = await chromium.launch();
@@ -81,8 +82,8 @@ const APP = process.env.E2E_URL ?? 'http://localhost:8081';
 
   // ── 開啟車輛、生活資訊；停用家計簿 → 家庭計劃補位 ──
   await A.goto(`${APP}/household`);
-  for (const k of ['vehicle', 'life']) await A.getByTestId(`module-toggle-${k}`).click();
-  await A.getByTestId('module-toggle-ledger').click();
+  for (const k of ['vehicle', 'life']) await (await hh(A, 'modules')).getByTestId(`module-toggle-${k}`).click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-ledger').click();
   await A.goto(`${APP}/home`);
   await A.getByTestId('home-quick').waitFor();
   const b2 = await bottom();
@@ -115,7 +116,7 @@ const APP = process.env.E2E_URL ?? 'http://localhost:8081';
   await A.waitForURL((u) => u.pathname === '/home', { timeout: 15000 });
   check(true, '家計簿停用時 /ledger/bills 導回今天');
   await A.goto(`${APP}/household`);
-  await A.getByTestId('module-toggle-ledger').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-ledger').click();
   for (const [url, id] of [['/ledger', 'ledger-switch'], ['/ledger/bills', 'tab-bills'], ['/ledger/budget', 'tab-budget'], ['/ledger/report', 'tab-report']]) {
     await A.goto(`${APP}${url}`);
     await visible(id).waitFor({ timeout: 15000 });

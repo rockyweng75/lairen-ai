@@ -8,6 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const DIST = path.join(__dirname, '../app/dist');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -54,16 +55,16 @@ async function personalExpense(P) {
 
   // A 設定中繼、取得兩種邀請碼
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const familyCode = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await A.waitForTimeout(400);
-  await A.getByTestId('device-invite-open').click();
+  await (await hh(A, 'family')).getByTestId('device-invite-open').click();
   const deviceCode = (await A.getByTestId('device-invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   console.log('device invite differs from family invite:', deviceCode !== familyCode);
@@ -97,7 +98,7 @@ async function personalExpense(P) {
   }
   console.log('B (dad tablet) personal:', got);
   await C.goto('http://localhost:8081/household');
-  await C.getByTestId('member-媽媽').waitFor();
+  await (await hh(C, 'family')).getByTestId('member-媽媽').waitFor();
   const rows = await C.locator('[data-testid^="member-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((x) => !/-(card|action-\d)$/.test(x)));
   console.log('members seen by C (平板沒有變成新成員):', rows);
   const mom = await personalExpense(C);

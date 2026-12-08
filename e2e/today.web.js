@@ -5,6 +5,7 @@ const path = require('path');
 const { acceptConsent } = require('./lib/consent');
 
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { hh } = require('./lib/household');
 const APP = 'http://localhost:8081';
 (async () => {
   const b = await chromium.launch();
@@ -58,7 +59,7 @@ const APP = 'http://localhost:8081';
 
   // 停用家計簿 → 「記帳」由「入庫」補位，家計簿卡消失
   await A.goto(`${APP}/household`);
-  await A.getByTestId('module-toggle-ledger').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-ledger').click();
   await A.goto(`${APP}/home`);
   await A.getByTestId('home-quick').waitFor();
   const quick2 = (await ids('home-quick-')).concat(await ids('home-scan'));

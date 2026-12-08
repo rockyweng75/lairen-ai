@@ -13,6 +13,7 @@ const { readLocal } = require('./lib/local');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
+const { hh } = require('./lib/household');
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
 const DIST = process.env.FEEDBACK_DIST ?? path.join(__dirname, '../app/dist');
@@ -73,7 +74,7 @@ const leaks = (where, text) => SENSITIVE.filter((s) => text.includes(s)).map((s)
     await A.getByText(/已記一筆/).first().waitFor();
   }
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('feedback-open').waitFor();
+  await (await hh(A, 'other')).getByTestId('feedback-open').waitFor();
 
   // 觸發錯誤：console.error、視窗錯誤、未處理的 Promise rejection，內容含名稱、金鑰、權杖、金額、網址
   await A.evaluate(({ BYOK, TOKEN }) => {
@@ -84,7 +85,7 @@ const leaks = (where, text) => SENSITIVE.filter((s) => text.includes(s)).map((s)
   await A.waitForTimeout(300);
 
   // 回報問題 → 預覽
-  await A.getByTestId('feedback-open').click();
+  await (await hh(A, 'other')).getByTestId('feedback-open').click();
   await A.getByTestId('feedback-description').fill('爸爸 加了 黑松沙士 之後畫面卡住，記帳 NT$ 320');
   await A.getByTestId('feedback-steps').fill('打開 甜蜜的家 的物品頁');
   if (WITH_SCRIPT) await A.getByTestId('feedback-shot').waitFor();

@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -39,7 +40,7 @@ const tomorrow = new Date(Date.now() + 8 * 3600000 + 86400000).toISOString().sli
     await P.getByTestId('items-skip').click();
     await P.getByTestId('home-scan').waitFor();
     await P.goto(`${APP}/household`);
-    await P.getByTestId('setup-relay').click();
+    await (await hh(P, 'sync')).getByTestId('setup-relay').click();
     await P.getByTestId('relay-url').fill(RELAY);
     await P.getByTestId('relay-secret').fill('test-secret');
     await P.getByTestId('relay-save').click();
@@ -57,7 +58,7 @@ const tomorrow = new Date(Date.now() + 8 * 3600000 + 86400000).toISOString().sli
 
   // A 建立親友圈
   await A.goto(`${APP}/household`);
-  await A.getByTestId('circles-open').click();
+  await (await hh(A, 'other')).getByTestId('circles-open').click();
   await A.getByTestId('circle-create-open').click();
   await A.getByTestId('circle-name').fill('巷口鄰居');
   await A.getByTestId('circle-nick').fill('王家');

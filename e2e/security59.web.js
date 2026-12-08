@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { hh } = require('./lib/household');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const checks = [];
 const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${ok ? '✓' : '✗'} ${label}`); };
@@ -47,7 +48,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
     // 設定自架中繼（localhost＝私有網段）→ 開信任的自架環境
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('setup-relay').click();
+    await (await hh(A, 'sync')).getByTestId('setup-relay').click();
     await A.getByTestId('relay-url').fill(RELAY);
     await A.getByTestId('relay-secret').fill('test-secret');
     await A.getByTestId('relay-save').click();
@@ -67,7 +68,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
     // 邀請碼延長到 24 小時
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('invite-open').click();
+    await (await hh(A, 'family')).getByTestId('invite-open').click();
     await A.getByTestId('invite-ttl-1440').click();
     await A.waitForTimeout(300);
     const cd = await A.getByTestId('invite-countdown').innerText();

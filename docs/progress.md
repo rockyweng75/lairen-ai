@@ -476,3 +476,7 @@
 - 驗證：tsc、web 建置；e2e life、life-more、gps-weather 通過
 - 依使用者習慣改為頁內分頁：新元件 `TabBar`（底線式，避免和模組頁首的分段切換疊成兩條）；一般（今天頁、常用油品）｜地點｜車班｜資料來源；`?tab=`、`?source=`；車班空狀態「新增常用車班」直接到車班分頁
 - e2e life、key-share、gps-weather 改用 `?tab=` 或點分頁；life、life-more、gps-weather、key-share 通過
+
+## 2026-12-08 家庭與設定分頁
+- household.tsx 加 TabBar（家人｜同步｜模組｜其他），家庭卡與提示固定在上方；`?tab=`、`?setup=drive|relay` 自動切到同步；邀請家人未開放時的說明改指向「同步」分頁
+- e2e：新增 `e2e/lib/household.js` 的 `hh(page, tab)`（在家庭與設定頁才切分頁，不在就略過），25 支腳本點這頁元素前先經過它
