@@ -522,6 +522,9 @@
     if (RM) { handOn = false; heldOn = false; }
     $('hand').style.display = handOn ? '' : 'none'; $('held').style.display = heldOn ? '' : 'none';
     $('shadow').setAttribute('opacity', r(Math.max(0.05, 0.16 * (1 + y / 60)) * 100) / 100);
+    /* 地面影子：側面時跟著身體長度拉長、往頭的方向偏一點 */
+    $('shadow').setAttribute('rx', r(viewSide && SMETA ? SMETA.hw * 1.3 : 56 * META.k));
+    $('shadow').setAttribute('cx', r(viewSide && SMETA ? faceCur * SMETA.hw * 0.15 : 0));
     if (R.open) {
       PET_EYE_MODES.forEach((m) => (R[m].style.display = m === em ? '' : 'none'));
       const fy = META.fy;
