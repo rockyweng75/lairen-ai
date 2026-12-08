@@ -13,7 +13,29 @@ export interface PetArtColors {
   art: Readonly<Record<string, string>>;
 }
 
-export interface PetLookState { full: number; mood: number; clean: number; stage: number }
+/**
+ * 主要表情（一次只顯示一個）：病倒 > 生病 > 餓 > 髒 > 想睡 > 無聊 > 普通／開心。
+ * 有生理需求時由 petVitals 的 petFace 決定；沒有時由 petFaceOf 依全家狀態推算。
+ */
+export type PetFace = 'happy' | 'ok' | 'bored' | 'sleepy' | 'dirty' | 'hungry' | 'sick' | 'down';
+export const PET_FACES: readonly PetFace[] = ['happy', 'ok', 'bored', 'sleepy', 'dirty', 'hungry', 'sick', 'down'];
+export interface PetLookState { full: number; mood: number; clean: number; stage: number; face?: PetFace }
+/** 表情的門檻：低於這個值才會顯示對應的表情 */
+export const PET_FACE_LOW = 30;
+/** 沒有指定表情時，由全家狀態推算（餓 > 髒 > 無聊；平均 ≥ 67 開心） */
+export function petFaceOf(s: { full: number; mood: number; clean: number; face?: PetFace }): PetFace {
+  if (s.face) return s.face;
+  if (s.full < PET_FACE_LOW) return 'hungry';
+  if (s.clean < PET_FACE_LOW) return 'dirty';
+  if (s.mood < PET_FACE_LOW) return 'bored';
+  return (s.full + s.mood + s.clean) / 3 >= 67 ? 'happy' : 'ok';
+}
+/** 表情的大致分級（舞台的待機動作與姿勢用）：2 開心、1 普通（含餓、髒）、0 低落（無聊、想睡、生病、病倒） */
+export const petFaceGrade = (f: PetFace): 0 | 1 | 2 => (f === 'happy' ? 2 : f === 'ok' || f === 'hungry' || f === 'dirty' ? 1 : 0);
+/** 頭上的心情小圖示（普通時沒有） */
+export const PET_FACE_ICON: Record<PetFace, string> = { happy: '愛心', ok: '', bored: '球', sleepy: 'Zz', dirty: '臭臭', hungry: '飯糰', sick: '溫度計', down: '驚嘆號' };
+/** 讀屏用的樣子描述（與小圖示對應） */
+export const PET_FACE_LABEL: Record<PetFace, string> = { happy: '心情很好', ok: '看起來還不錯', bored: '有點無聊', sleepy: '想睡覺', dirty: '身上髒髒的', hungry: '肚子餓了', sick: '不太舒服', down: '病倒了' };
 export type PetEyeMode = 'open' | 'happy' | 'closed' | 'love' | 'star' | 'wow' | 'anim';
 export const PET_EYE_MODES = ['open', 'happy', 'closed', 'love', 'star', 'wow'] as const;
 export interface PetMeta { k: number; fy: number; top: number; hw: number }
@@ -21,7 +43,6 @@ export interface PetMeta { k: number; fy: number; top: number; hw: number }
 const r = (n: number) => Math.round(n * 10) / 10;
 /** 依比例調暗色碼 */
 export const petDarken = (h: string, f: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.substr(i, 2), 16) * (1 - f)).toString(16).padStart(2, '0')).join('');
-const gradeOf = (s: PetLookState) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
 /**
  * 身形（依習性）：正面 Q 版坐姿，外框由「頭（橢圓）＋身體（橢圓，可上寬下窄）＋脖子」平滑接合而成，左右對稱、腳底 y=0。
  * 寬度是身體半寬的倍數；fy＝眼睛高度、eb＝耳朵根部、ny＝脖子（圍巾、領結）、w＝整體寬度倍數。
@@ -189,7 +210,9 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   /** 大麥町：白底＋深色斑點（深色依所選顏色：灰黑或肝紅），耳朵深色 */
   const DAL = breed === 'spots', dalC = dk(c[2], 0.55), dogBase = DAL ? C.art.white : c[1];
   const mixDark = dk(c[1], 0.55), dogEarC = HUSKY ? dk(c[1], 0.5) : DAL ? dalC : '';
-  const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, g = gradeOf(s);
+  const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, F = petFaceOf(s);
+  /** 表情的各部位（一次只有一個主要表情） */
+  const HAPPY = F === 'happy', CALM = F === 'happy' || F === 'ok' || F === 'sleepy', LID = F === 'sleepy' || F === 'sick', OMOUTH = F === 'hungry';
   const shape = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : OWL ? OWL_SHAPE : EAGLE ? EAGLE_SHAPE : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
   const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD || CLONG ? [shape.ny * sy + 4, -4] : LONGH ? [-40 * sy, -3] : SNOWY || POLAR ? [-50 * sy, -4] : undefined);
@@ -206,7 +229,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const exx0 = Math.min(18, hhw * 0.5);
   const brB = dk(c[1], 0.45), brR = (n: number) => { const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
   const brS = (x: number, y: number, len: number, ang: number, w0: number, o0: number) => { const w = w0 * 1.6, o = Math.min(0.95, o0 + 0.2); const dx = Math.sin(ang) * len, dy = Math.cos(ang) * len, px = Math.cos(ang) * w, py = -Math.sin(ang) * w, bend = (brR(x * 3 + y) - 0.5) * len * 0.5; return `<path d="M${r(x)},${r(y)}Q${r(x + dx / 2 + px + bend)},${r(y + dy / 2 + py)} ${r(x + dx)},${r(y + dy)}Q${r(x + dx / 2 - px + bend)},${r(y + dy / 2 - py)} ${r(x)},${r(y)}Z" fill="${brB}" opacity="${r(o)}"/>`; };
-  const droop = [30, 10, 0][g], ex = Math.min(28, hhw * 0.7), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
+  const droop = [30, 10, 0][petFaceGrade(F)], ex = Math.min(28, hhw * 0.7), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
   let back = '', ears = '', antl = '';
   if (p.extra === 'wings' && !BIRD) back = [-1, 1].map((sd) => `<g transform="translate(${r(sd * halfAt(-56) * 0.7)},-56)"><g id="${id}w${sd < 0 ? 'l' : 'r'}"><path d="M0,0C${sd * 20},-24 ${sd * 40},-12 ${sd * 36},6C${sd * 28},2 ${sd * 22},10 ${sd * 13},6C${sd * 8},11 ${sd * 2},8 0,0Z" fill="${C.art.white}" stroke="${C.art.pet1}" stroke-width="2"/><path d="M${sd * 10},-4Q${sd * 20},-8 ${sd * 28},0" fill="none" stroke="${C.art.pet2}" stroke-width="1.5"/></g></g>`).join('');
   if (p.extra === 'horns') back = [-1, 1].map((sd) => `<path transform="translate(${sd * 16},${eb - 2}) rotate(${sd * 15})" d="M-5,6L0,-14L5,6Z" fill="${C.art.pet3}" ${stk}/>`).join('');
@@ -591,7 +614,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   else if (POODLE) { const rx = PRX, ry = PRY; fur = [200, 225, 250, 270, 290, 315, 340].map((deg) => { const t = deg * Math.PI / 180, x = Math.cos(t) * (rx - 4), y = fy - 2 + Math.sin(t) * (ry - 4); return `<path d="M${r(x - 3)},${r(y)}a3,3 0 1,1 3.5,2.6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".5"/>`; }).join(''); }
   else if (p.fur === 'fluffy') fur = [-1, 1].map((sd) => `<path d="M${r(sd * (halfAt(-52) - 4))},-52l${sd * 10},5l${-sd * 6},5l${sd * 9},5l${-sd * 11},5" fill="${c[1]}" ${stk}/>`).join('') + `<path d="M-10,${top + 3}l4,-9l4,7l4,-9l4,7l4,-8l2,10" fill="${c[1]}" ${stk}/>`;
   const exx = Math.min(18, hhw * 0.5);
-  const cheeks = [-1, 1].map((sd) => { const cx = r(sd * Math.min(hhw - 6, Math.max(exx + 11, hhw * 0.68))); return `<ellipse cx="${cx}" cy="${fy + 12}" rx="7" ry="4.5" fill="${C.art.pet8}" opacity="${r(0.12 + 0.6 * s.mood / 100)}"/>` + (s.mood >= 67 ? `<path d="M${r(cx - 4)},${fy + 13}l2,-3M${cx},${fy + 13}l2,-3M${r(cx + 4)},${fy + 13}l2,-3" stroke="${C.art.pet9}" stroke-width="1.1" stroke-linecap="round" opacity=".5"/>` : ''); }).join('');
+  const cheeks = [-1, 1].map((sd) => { const cx = r(sd * Math.min(hhw - 6, Math.max(exx + 11, hhw * 0.68))); return `<ellipse cx="${cx}" cy="${fy + 12}" rx="7" ry="4.5" fill="${C.art.pet8}" opacity="${HAPPY ? 0.72 : F === 'ok' ? 0.45 : F === 'sick' || F === 'down' ? 0 : 0.2}"/>` + (HAPPY ? `<path d="M${r(cx - 4)},${fy + 13}l2,-3M${cx},${fy + 13}l2,-3M${r(cx + 4)},${fy + 13}l2,-3" stroke="${C.art.pet9}" stroke-width="1.1" stroke-linecap="round" opacity=".5"/>` : ''); }).join('');
   // 眼睛比例（擁有者回饋：原本太大）
   const ee = es * (MIX ? 0.6 : 0.74);
   const one = (x: number, mode: string) => {
@@ -614,22 +637,27 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     else if (p.eyes === 'round') e = `<circle cx="${x}" cy="${fy}" r="${r(7 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.2 * ee)}" cy="${r(fy - 2.4 * ee)}" r="${r(2 * ee)}" fill="${C.art.white}"/>`;
     else if (p.eyes === 'bean') e = `<ellipse cx="${x}" cy="${fy}" rx="${r(4 * ee)}" ry="${r(6 * ee)}" fill="${INK}"/>`;
     else e = `<circle cx="${x}" cy="${fy}" r="${r(7.5 * ee)}" fill="${INK}"/><circle cx="${r(x + 2.4 * ee)}" cy="${r(fy - 2.6 * ee)}" r="${r(2.6 * ee)}" fill="${C.art.white}"/><circle cx="${r(x - 2.4 * ee)}" cy="${r(fy + 2.6 * ee)}" r="${r(1.1 * ee)}" fill="${C.art.white}"/>`;
-    if (g === 0) e += `<path d="M${r(x - 11 * ee)},${r(fy - 12 * ee)}H${r(x + 11 * ee)}V${fy - 1}H${r(x - 11 * ee)}Z" fill="${c[1]}"/><path d="M${r(x - 8 * ee)},${fy - 1}H${r(x + 8 * ee)}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
-    if (s.mood < 20) e += `<path d="M${r(x + 5 * ee)},${r(fy + 6 * ee)}q-3,5 0,7q3,-2 0,-7Z" fill="${C.art.pet12}" stroke="${C.art.pet13}" stroke-width=".8"/>`;
+    if (F === 'down' && mode === 'open') e = `<circle cx="${x}" cy="${fy}" r="${r(9 * ee)}" fill="${C.art.white}" stroke="${INK}" stroke-width="1.2"/><path d="M${x},${fy}m0,-1.2a1.2,1.2 0 1,1 -1.2,1.2a3,3 0 1,1 3,3a5,5 0 1,1 -5,-5a6.5,6.5 0 0,1 6.5,6.5" transform="translate(${x},${fy}) scale(${r(ee * 1.15)}) translate(${-x},${-fy})" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
+    if (LID) e += `<path d="M${r(x - 11 * ee)},${r(fy - 12 * ee)}H${r(x + 11 * ee)}V${fy - 1}H${r(x - 11 * ee)}Z" fill="${c[1]}"/><path d="M${r(x - 8 * ee)},${fy - 1}H${r(x + 8 * ee)}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
     return e;
   };
   const eyesOf = (m: string) => one(-exx, m) + one(exx, m);
   const eyes = em === 'anim' ? PET_EYE_MODES.map((m) => `<g id="${id}e_${m}"${m === 'open' ? '' : ' style="display:none"'}>${eyesOf(m)}</g>`).join('') : eyesOf(em);
-  let brows = '';
-  if (s.mood < 34) brows = [-1, 1].map((sd) => { const x = sd * exx; return `<path d="M${r(x + sd * 8)},${r(fy - 12 * ee)}L${r(x - sd * 5)},${r(fy - 16 * ee)}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`; }).join('');
   const my = r(fy + (MIX ? 20 : 15 * 0.85) * es);
+  /** 生病：額頭的藍色陰影線＋冷汗；病倒：冷汗；無聊：眼淚；髒：臉頰污漬 */
+  const sweatAt = (x: number, y: number) => `<path d="M${r(x)},${r(y)}q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.pet12}" stroke="${C.art.pet13}" stroke-width=".8"/>`;
+  const faceFx = (F === 'sick' ? [-6, -2, 2, 6].map((dx) => `<path d="M${r(dx * es)},${r(fy - 26 * ee)}v${r(9 * ee)}" stroke="${C.art.pet13}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`).join('') : '')
+    + (F === 'sick' || F === 'down' ? sweatAt(exx + 13 * ee, fy - 16 * ee) : '')
+    // 無聊：一滴眼淚；髒：臉頰一塊污漬（不加眉毛）
+    + (F === 'bored' ? `<path d="M${r(exx + 5 * ee)},${r(fy + 6 * ee)}q-3,5 0,7q3,-2 0,-7Z" fill="${C.art.pet12}" stroke="${C.art.pet13}" stroke-width=".8"/>` : '')
+    + (F === 'dirty' ? `<ellipse cx="${r(-exx - 6 * ee)}" cy="${r(fy + 12)}" rx="6" ry="3.5" fill="${C.art.pet7}" opacity=".45"/><circle cx="${r(exx + 9 * ee)}" cy="${r(fy + 15)}" r="2" fill="${C.art.pet7}" opacity=".4"/>` : '');
   let mouth: string;
-  if (s.full < 30) mouth = `<ellipse cx="0" cy="${my}" rx="3.5" ry="4.5" fill="${INK}"/>`;
+  if (OMOUTH) mouth = `<ellipse cx="0" cy="${my}" rx="3.5" ry="4.5" fill="${INK}"/>`;
   else {
-    const cv = s.mood >= 67 ? 6 : s.mood >= 34 ? 3 : -4;
-    if (GOLD && s.mood >= 34 && p.mouth !== 'beak') mouth = `<path d="M-12,${my - 3}Q-6,${my + 2} 0,${my}Q6,${my + 2} 12,${my - 3}Q8,${my + 12} 0,${my + 12}Q-8,${my + 12} -12,${my - 3}Z" fill="${C.art.pet14}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M-5,${my + 5}Q0,${my + 3} 5,${my + 5}L5,${my + 15}Q0,${my + 20} -5,${my + 15}Z" fill="${C.art.pet15}"/><path d="M0,${my + 6}V${my + 14}" stroke="${dk(C.art.pet15, 0.25)}" stroke-width="1" stroke-linecap="round"/>`;
+    const cv = HAPPY ? 6 : F === 'ok' ? 3 : F === 'sleepy' ? 1 : -4;
+    if (GOLD && CALM && F !== 'sleepy' && p.mouth !== 'beak') mouth = `<path d="M-12,${my - 3}Q-6,${my + 2} 0,${my}Q6,${my + 2} 12,${my - 3}Q8,${my + 12} 0,${my + 12}Q-8,${my + 12} -12,${my - 3}Z" fill="${C.art.pet14}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M-5,${my + 5}Q0,${my + 3} 5,${my + 5}L5,${my + 15}Q0,${my + 20} -5,${my + 15}Z" fill="${C.art.pet15}"/><path d="M0,${my + 6}V${my + 14}" stroke="${dk(C.art.pet15, 0.25)}" stroke-width="1" stroke-linecap="round"/>`;
     else if (p.mouth === 'cat') mouth = `<path d="M-8,${my}q4,${cv} 8,0q4,${cv} 8,0" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
-    else if (p.mouth === 'smile') mouth = s.mood >= 67 ? `<path d="M-8,${my}Q0,${my + 13} 8,${my}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 6}" rx="3.5" ry="2.5" fill="${C.art.pet15}"/>` : `<path d="M-7,${my}Q0,${my + cv} 7,${my}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
+    else if (p.mouth === 'smile') mouth = HAPPY ? `<path d="M-8,${my}Q0,${my + 13} 8,${my}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 6}" rx="3.5" ry="2.5" fill="${C.art.pet15}"/>` : `<path d="M-7,${my}Q0,${my + cv} 7,${my}" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`;
     else mouth = `<path d="M-6,${my - 2}L6,${my - 2}L0,${my + 6}Z" fill="${C.art.pet16}" stroke="${dk(C.art.pet16, 0.3)}" stroke-width="1"/>`;
   }
   const muzzle = MIX ? `<ellipse cx="0" cy="${r(my - 5 * es)}" rx="${r(9 * es)}" ry="${r(14 * es)}" fill="${c[3]}"/>${MIX ? `<path d="M${r(-8 * es)},${r(my - 12 * es)}Q0,${r(my - 15 * es)} ${r(8 * es)},${r(my - 12 * es)}Q${r(9 * es)},${r(my + 4 * es)} 0,${r(my + 6 * es)}Q${r(-9 * es)},${r(my + 4 * es)} ${r(-8 * es)},${r(my - 12 * es)}Z" fill="${mixDark}"/>` : ''}` : DOG ? `<path d="M0,${r(my - 12 * es)}C${r(15 * es)},${r(my - 12 * es)} ${r(17 * es)},${r(my + 8 * es)} 0,${r(my + 9 * es)}C${r(-17 * es)},${r(my + 8 * es)} ${r(-15 * es)},${r(my - 12 * es)} 0,${r(my - 12 * es)}Z" fill="${POODLE || LAB || GOLD ? c[3] : C.art.white}" opacity=".85"/>` + [-1, 1].map((sd) => `<ellipse cx="${r(sd * Math.max(exx + 9, hhw * 0.66))}" cy="${r(fy + 13)}" rx="8" ry="6" fill="${C.art.white}" opacity=".5"/>`).join('')
@@ -641,13 +669,13 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const catPad = wc ? (LIONW ? c[3] : C.art.white) : hm ? (PANDA || HMIX || GOLDH || CAMP ? C.art.white : c[3]) : rb ? (HIMA ? rabD : rabWhite || AGOU ? C.art.white : c[3]) : TUX || CALI || CMIX || CLONG ? C.art.white : c[3];
   const catSnout = (cb || rb || hm || wc) && p.mouth !== 'beak' ? [-1, 1].map((sd) => `<ellipse cx="${r(sd * 4.6 * es)}" cy="${r(my - 0.6 * es)}" rx="${r(5.6 * es)}" ry="${r(4.4 * es)}" fill="${catPad}" opacity="${catPad === C.art.white ? 1 : 0.8}"/>` + [[3.2, -2.2], [6, -1.6], [4.6, 0.6]].map(([x, y]) => `<circle cx="${r(sd * x * es)}" cy="${r(my + y * es)}" r=".7" fill="${OL}" opacity=".55"/>`).join('')).join('') : '';
   /** 兔：嘴下兩顆小門牙 */
-  const teeth = (rb || hm) && p.mouth !== 'beak' && s.full >= 30 ? `<path d="M-2.8,${r(my + 0.5)}H2.8V${r(my + 4.4)}Q2.8,${r(my + 5.4)} 1.8,${r(my + 5.4)}H-1.8Q-2.8,${r(my + 5.4)} -2.8,${r(my + 4.4)}Z" fill="${C.art.white}" stroke="${OL}" stroke-width=".9"/><path d="M0,${r(my + 0.5)}V${r(my + 5.2)}" stroke="${OL}" stroke-width=".8"/>` : '';
+  const teeth = (rb || hm) && p.mouth !== 'beak' && !OMOUTH ? `<path d="M-2.8,${r(my + 0.5)}H2.8V${r(my + 4.4)}Q2.8,${r(my + 5.4)} 1.8,${r(my + 5.4)}H-1.8Q-2.8,${r(my + 5.4)} -2.8,${r(my + 4.4)}Z" fill="${C.art.white}" stroke="${OL}" stroke-width=".9"/><path d="M0,${r(my + 0.5)}V${r(my + 5.2)}" stroke="${OL}" stroke-width=".8"/>` : '';
   /** 山羌：公的有長出嘴外的小獠牙 */
   const tusk = MUNT && p.mouth !== 'beak' ? [-1, 1].map((sd) => { const L2 = 8; return `<path d="M${r(sd * 5 * es)},${r(my)}Q${r(sd * 6 * es)},${r(my + L2 * 0.6)} ${r(sd * 4 * es)},${r(my + L2)}L${r(sd * 3 * es)},${r(my + 1)}Z" fill="${C.art.white}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>`; }).join('') : '';
   const snout = catSnout + teeth + (PANG ? `<path d="M-5,${fy + 6}q5,2 10,0M-4,${fy + 12}q4,2 8,0" fill="none" stroke="${c[2]}" stroke-width="1.1" opacity=".55"/><ellipse cx="0" cy="${fy + 22}" rx="4.2" ry="2.8" fill="${dk(c[2], 0.5)}"/><ellipse cx="-1.2" cy="${fy + 21.2}" rx="1.2" ry=".6" fill="${C.art.white}" opacity=".7"/>` : '');
   if (PANG) {
     const m2 = fy + 27.5;
-    mouth = s.full < 30 ? `<ellipse cx="0" cy="${m2}" rx="2.2" ry="2.8" fill="${INK}"/>` : `<path d="M-3.5,${m2}q3.5,${s.mood >= 34 ? 2.5 : -2} 7,0" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
+    mouth = OMOUTH ? `<ellipse cx="0" cy="${m2}" rx="2.2" ry="2.8" fill="${INK}"/>` : `<path d="M-3.5,${m2}q3.5,${CALM ? 2.5 : -2} 7,0" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
   }
   const nose = (DOG || br) && p.mouth !== 'beak' ? `<path d="M${r(-5.5 * es)},${r(my - 8 * es)}Q0,${r(my - 10.5 * es)} ${r(5.5 * es)},${r(my - 8 * es)}Q${r(5 * es)},${r(my - 3.5 * es)} 0,${r(my - 3 * es)}Q${r(-5 * es)},${r(my - 3.5 * es)} ${r(-5.5 * es)},${r(my - 8 * es)}Z" fill="${INK}"/><ellipse cx="${r(-2 * es)}" cy="${r(my - 8 * es)}" rx="${r(1.8 * es)}" ry="1" fill="${C.art.white}" opacity=".75"/><path d="M0,${r(my - 3 * es)}V${r(my - 0.5)}" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`
     : p.mouth === 'beak' || PANG ? '' : cb || rb || hm || wc ? (() => { const E = (v: number) => r(v * es), nc = TIGER || LIONW || PUMA || CHEE || CLOUD || PANTH ? dk(C.art.pet15, 0.45) : HIMA ? dk(rabD, 0.25) : catPoint || (CSOLID && p.color === 7) ? dk(catD, 0.25) : C.art.pet15; return `<path d="M${E(-4.4)},${r(my - 7.4 * es)}Q0,${r(my - 9 * es)} ${E(4.4)},${r(my - 7.4 * es)}Q${E(4.6)},${r(my - 6.2 * es)} ${E(1.2)},${r(my - 3.6 * es)}Q0,${r(my - 2.8 * es)} ${E(-1.2)},${r(my - 3.6 * es)}Q${E(-4.6)},${r(my - 6.2 * es)} ${E(-4.4)},${r(my - 7.4 * es)}Z" fill="${nc}" stroke="${dk(nc, 0.3)}" stroke-width="1" stroke-linejoin="round"/><ellipse cx="${E(-1.6)}" cy="${r(my - 7 * es)}" rx="${E(1.4)}" ry=".8" fill="${C.art.white}" opacity=".7"/><path d="M0,${r(my - 3.2 * es)}V${r(my - 0.3)}" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>`; })() : DEER ? (MOOSE ? `<ellipse cx="${r(-6 * es)}" cy="${r(my - 2)}" rx="${r(2.6 * es)}" ry="${r(3.6 * es)}" fill="${INK}" transform="rotate(-20 ${r(-6 * es)} ${r(my - 2)})"/><ellipse cx="${r(6 * es)}" cy="${r(my - 2)}" rx="${r(2.6 * es)}" ry="${r(3.6 * es)}" fill="${INK}" transform="rotate(20 ${r(6 * es)} ${r(my - 2)})"/>`
@@ -662,7 +690,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   /** 鵲：鴉科粗壯尖嘴（星鴉最長），張嘴時下嘴喙打開 */
   const mgBill = (open: boolean) => { const E = (v: number) => r(v * es), y = (v: number) => r(my + v * es), L2 = NUTC ? 14 : 10, sk2 = `stroke="${dk(mgBeak, 0.4)}" stroke-width="1.2" stroke-linejoin="round"`, t = open ? L2 * 0.55 : L2;
     return (open ? `<path d="M${E(-4)},${y(-2)}L${E(4)},${y(-2)}L0,${y(L2 + 3)}Z" fill="${mgBeak}" ${sk2}/><ellipse cx="0" cy="${y(L2 * 0.45)}" rx="${E(2.6)}" ry="${E(3)}" fill="${C.art.pet14}"/>` : '') + `<path d="M${E(-5.5)},${y(-8)}Q0,${y(-10.5)} ${E(5.5)},${y(-8)}Q${E(3.5)},${y(t * 0.3)} 0,${y(t)}Q${E(-3.5)},${y(t * 0.3)} ${E(-5.5)},${y(-8)}Z" fill="${mgBeak}" ${sk2}/><path d="M${E(-2)},${y(-7)}Q${E(-1.5)},${y(t * 0.2)} ${E(-0.3)},${y(t * 0.7)}" fill="none" stroke="${C.art.white}" stroke-width="1" opacity=".55"/>`; };
-  if (mg && p.mouth === 'beak' && s.full >= 30) mouth = mgBill(false);
+  if (mg && p.mouth === 'beak' && !OMOUTH) mouth = mgBill(false);
   const mopen = mg && p.mouth === 'beak' ? mgBill(true) : (bd || rp) && p.mouth === 'beak' ? birdBeak(true) : PANG ? `<ellipse cx="0" cy="${fy + 33}" rx="3" ry="2.4" fill="${C.art.pet14}"/><path d="M0,${fy + 28}q3,8 -1,16" fill="none" stroke="${C.art.pet15}" stroke-width="2.6" stroke-linecap="round"/>` : p.mouth === 'beak' ? `<path d="M-6,${my - 4}L6,${my - 4}L0,${my}Z M-5,${my + 2}L5,${my + 2}L0,${my + 8}Z" fill="${C.art.pet16}"/>` : `<path d="M-7,${my - 1}Q0,${my + 15} 7,${my - 1}Z" fill="${C.art.pet14}"/><ellipse cx="0" cy="${my + 7}" rx="4" ry="3" fill="${C.art.pet15}"/>`;
   const beakC = (x: string) => (mg ? x.split(C.art.pet16).join(mgBeak) : x);
   const whisk = (cb || rb || hm || wc) && p.mouth !== 'beak' ? [-1, 1].map((sd) => [-4, 0, 4].map((a, k) => `<path d="M${r(sd * 9 * es)},${r(my - 1.5 * es + k * 1.6)}${REX ? `q${sd * 4},${r(a * 0.25 - 2.5)} ${sd * 8},${r(a * 0.4)}t${sd * 9},${r(a * 0.5)}` : `q${sd * 9},${r(a * 0.5 - 1)} ${sd * (19 - Math.abs(a) * 0.5)},${r(a - 0.5)}`}" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>`).join('')).join('') : p.mouth === 'cat' && !MAC && !PANG ? [-1, 1].map((sd) => `<path d="M${r(sd * hhw * 0.6)},${my - 3}l${sd * 16},-4M${r(sd * hhw * 0.6)},${my + 1}l${sd * 17},1" stroke="${OL}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`).join('') : '';
@@ -687,7 +715,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   else if (p.acc === 'hat') acc = `<g transform="translate(6,${top + 4}) rotate(12)"><path d="M-14,2L0,-30L14,2Z" fill="${C.art.pet23}" stroke="${C.art.pet24}" stroke-width="1.2"/><path d="M-9,-8L9,-12M-5,-19L5,-21" stroke="${C.art.pet20}" stroke-width="3"/><circle cx="0" cy="-30" r="4" fill="${C.art.pet20}"/></g>`;
   else if (p.acc === 'flower') acc = `<g transform="translate(${r(ex + 2)},${eb + 6})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(6 * Math.cos(a * Math.PI / 180))}" cy="${r(6 * Math.sin(a * Math.PI / 180))}" r="5" fill="${C.art.white}" stroke="${C.art.pet25}"/>`).join('')}<circle r="4" fill="${C.art.pet23}"/></g>`;
   const defs = `<defs><clipPath id="${id}c">${sh}</clipPath><radialGradient id="${id}g" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="${c[3]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>`;
-  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${backWings}${ears}${antl}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${furLines}${mark}${dirt}</g>${POODLE ? `<ellipse cx="0" cy="${r(fy - 2)}" rx="${r(PRX)}" ry="${r(PRY)}" fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5"/>` : ''}${feetSvg}${dogEars}${fur}${muzzle}${cheeks}${whisk}${snout}${nose}<g id="${id}eyes">${eyes}</g>${brow}${brows}<g id="${id}mn">${beakC(mouth)}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${beakC(mopen)}</g>${tusk}${arms}${collar}${acc}</g>`;
+  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${backWings}${ears}${antl}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${furLines}${mark}${dirt}</g>${POODLE ? `<ellipse cx="0" cy="${r(fy - 2)}" rx="${r(PRX)}" ry="${r(PRY)}" fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5"/>` : ''}${feetSvg}${dogEars}${fur}${muzzle}${cheeks}${whisk}${snout}${nose}<g id="${id}eyes">${eyes}</g>${brow}${faceFx}<g id="${id}mn">${beakC(mouth)}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${beakC(mopen)}</g>${tusk}${arms}${collar}${acc}</g>`;
   return { svg, meta: { k, fy, top, hw } };
 }
 
@@ -825,17 +853,43 @@ export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
   return FXS[type] ?? '';
 }
 
-/** 靜態卡片：背景＋擺設＋寵物（今天頁、家人的寵物）；viewBox 0 0 400 300 */
-export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: PetTime, C: PetArtColors, id = 'c'): string {
+/** 靜態卡片：背景＋擺設＋寵物（今天頁）＋頭上的心情小圖示（晚上睡著時 Zz）；viewBox 0 0 400 300 */
+export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: PetTime, C: PetArtColors, id = 'c', withEmote = true): string {
   const { bg, night } = petSceneSvg(scene, t, C);
-  const pet = petSvg(p, s, id, t === 'night' ? 'closed' : gradeOf(s) === 2 ? 'happy' : 'open', C).svg;
+  const F = petFaceOf(s), asleep = t === 'night' && F !== 'sick' && F !== 'down';
+  const { svg: pet, meta } = petSvg(p, s, id, asleep ? 'closed' : F === 'happy' ? 'happy' : 'open', C);
+  const emote = withEmote ? petEmoteSvg(asleep ? 'sleepy' : F, C) : '';
   const x = t === 'night' && (scene.props as readonly string[]).includes('bed') ? 80 : 200;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * [0.62, 0.82, 1][s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${pet}</g></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * [0.62, 0.82, 1][s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${pet}</g>${emoteAt(emote, meta, 1.35)}</g></svg>`;
+}
+
+/** 把心情小圖示放在頭的右上方（sc＝寵物的縮放） */
+const emoteAt = (emote: string, m: PetMeta, sc: number, big = 1.4) => (emote ? `<g transform="translate(${r(m.hw * m.k * sc * 0.72 + 14)},${r(m.top * m.k * sc - 10)}) scale(${big})">${emote}</g>` : '');
+
+/**
+ * 頭上的心情小圖示（對話泡泡，中心在 0,0、半徑約 15）：開心愛心、無聊球、想睡 Zz、髒臭臭線、餓飯糰、生病溫度計、病倒驚嘆號；普通時沒有。
+ * 只是提示樣子，不寫出原因（讓玩家自己猜）。
+ */
+export function petEmoteSvg(face: PetFace, C: PetArtColors): string {
+  const A = C.art, INK = A.ink;
+  const icon: Record<PetFace, string> = {
+    ok: '',
+    happy: `<path d="M0,6C-9,0 -9,-8 -4,-8C-1.5,-8 0,-6 0,-5C0,-6 1.5,-8 4,-8C9,-8 9,0 0,6Z" fill="${A.pet9}"/>`,
+    bored: `<circle r="7" fill="${A.pet18}" stroke="${petDarken(A.pet18, 0.35)}" stroke-width="1.2"/><path d="M-6.5,-2Q0,1.5 6.5,-2M-6.5,2.5Q0,-1 6.5,2.5" fill="none" stroke="${A.white}" stroke-width="1.4"/>`,
+    sleepy: `<text x="-7" y="5" font-size="12" font-weight="700" fill="${A.scene6}">Z</text><text x="2" y="-1" font-size="8" font-weight="700" fill="${A.scene6}">z</text>`,
+    dirty: [-5, 0, 5].map((x) => `<path d="M${x},7q-3,-3.5 0,-7t0,-7" fill="none" stroke="${A.pet7}" stroke-width="1.8" stroke-linecap="round"/>`).join(''),
+    hungry: `<path d="M0,-8Q2,-8 7,1Q9,6 4,6H-4Q-9,6 -7,1Q-2,-8 0,-8Z" fill="${A.white}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><rect x="-3.5" y="1" width="7" height="5" fill="${INK}"/>`,
+    sick: `<g transform="rotate(35)"><rect x="-2.2" y="-9" width="4.4" height="13" rx="2.2" fill="${A.white}" stroke="${INK}" stroke-width="1.1"/><circle cy="5.5" r="3.4" fill="${A.pet20}" stroke="${INK}" stroke-width="1.1"/><path d="M0,4V-3" stroke="${A.pet20}" stroke-width="2" stroke-linecap="round"/></g>`,
+    down: `<path d="M0,-8V2" stroke="${A.pet20}" stroke-width="3.6" stroke-linecap="round"/><circle cy="7" r="2" fill="${A.pet20}"/>`,
+  };
+  if (!icon[face]) return '';
+  return `<g class="emote"><path d="M-6,11L-11,18L0,13Z" fill="${A.white}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><circle r="14" fill="${A.white}" stroke="${INK}" stroke-width="1.2"/><path d="M-6,11.5L-1,12.5" stroke="${A.white}" stroke-width="2.5"/>${icon[face]}</g>`;
 }
 
 /** 只有寵物（縮圖、選項預覽）；viewBox -100 -170 200 185 */
-export function petThumbSvg(p: PetParts, s: PetLookState, C: PetArtColors, id = 't', em: PetEyeMode = 'open'): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -170 200 185"><ellipse cx="0" cy="2" rx="40" ry="6" fill="${C.art.black}" opacity=".12"/>${petSvg(p, s, id, em, C).svg}</svg>`;
+export function petThumbSvg(p: PetParts, s: PetLookState, C: PetArtColors, id = 't', em: PetEyeMode = 'open', emote = false): string {
+  const { svg, meta } = petSvg(p, s, id, em, C);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -170 200 185"><ellipse cx="0" cy="2" rx="40" ry="6" fill="${C.art.black}" opacity=".12"/>${svg}${emote ? emoteAt(petEmoteSvg(petFaceOf(s), C), meta, 1, 1.2) : ''}</svg>`;
 }
 
 /** 只有寵物、透明背景，與舞台同一個 400×300 座標（帶寵物出門的合照用；寵物腳底在 (x, 255)） */
@@ -1049,10 +1103,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : `<path d="M${r(n1x - nw)},${r(n1y - 0.6)}Q${r(n1x + bul * 0.6)},${r(n1y - 1.5)} ${r(n1x + bul * 0.85)},${r(n1y + nh * 0.55)}Q${r(n1x + bul * 0.5)},${r(n1y + nh)} ${r(n1x - 1)},${r(n1y + nh)}Q${r(n1x - nw - 1)},${r(n1y + nh * 0.6)} ${r(n1x - nw)},${r(n1y - 0.6)}Z" fill="${H === 'rabbit' || H === 'hamster' ? c4 : C.art.ink}"/><ellipse cx="${r(n1x + bul * 0.35)}" cy="${r(n1y + nh * 0.55)}" rx="1.1" ry="0.8" fill="${dk(C.art.ink, 0.6)}" opacity="${H === 'rabbit' || H === 'hamster' ? 0.4 : 0}"/><ellipse cx="${r(n1x - nw * 0.4)}" cy="${r(n1y + 0.6)}" rx="${r(nw * 0.3)}" ry="0.9" fill="${C.art.white}" opacity=".45"/>${whisk}`;
   const ex = BIRD ? hr * 0.42 : h * (pm > 0.6 ? 0.3 : H === 'macaque' ? 0.55 : 0.4), ey = BIRD ? -hr * 0.12 : h * (pTop - (H === 'macaque' ? 0.3 : 0.22));
   const eyePatch = H === 'twbear' && pt === 'spots' ? `<ellipse cx="${r(ex)}" cy="${r(ey + 1)}" rx="6.5" ry="5.5" fill="${dk(C.art.white, 0.82)}"/>` : '';
-  /* 眉毛與坐姿一致：心情低落時才有八字眉（往前上揚）；鷹類有眉骨 */
+  /* 不另外加眉毛（擁有者決定）：表情靠眼睛與姿勢；鷹類有天生的眉骨 */
   const eagleSide = H === 'raptor' && !['spots', 'scales', 'feather', 'none'].includes(pt);
-  const brow = (s.mood < 34 ? `<path d="M${r(ex - 4.5)},${r(ey - 6)}L${r(ex + 3.5)},${r(ey - 8.5)}" stroke="${C.art.ink}" stroke-width="2" stroke-linecap="round"/>` : '')
-    + (eagleSide ? `<path d="M${r(ex - 5)},${r(ey - 4.5)}Q${r(ex)},${r(ey - 7.5)} ${r(ex + 6)},${r(ey - 3)}L${r(ex + 5)},${r(ey - 5.5)}Q${r(ex)},${r(ey - 10)} ${r(ex - 5)},${r(ey - 4.5)}Z" fill="${dk(c1, 0.45)}"/>` : '');
+  const brow = (eagleSide ? `<path d="M${r(ex - 5)},${r(ey - 4.5)}Q${r(ex)},${r(ey - 7.5)} ${r(ex + 6)},${r(ey - 3)}L${r(ex + 5)},${r(ey - 5.5)}Q${r(ex)},${r(ey - 10)} ${r(ex - 5)},${r(ey - 4.5)}Z" fill="${dk(c1, 0.45)}"/>` : '');
   const tuftKinds = ['cat', 'dog', 'leopardcat', 'twbear', 'hamster', 'rabbit'];
   const tuft = tuftKinds.includes(H) ? `<path d="M${r(-0.55 * h)},${r(0.58 * h)}l2.5,3l1.5,-2.6l2.5,3l1.5,-2.4" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
   const headFill = H === 'twbear' && pt === 'spots' ? C.art.white : c1;

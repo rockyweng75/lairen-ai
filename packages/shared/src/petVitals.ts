@@ -1,4 +1,5 @@
 import type { PetParts } from './pet';
+import { PET_FACE_LOW, type PetFace } from './petArt';
 
 /**
  * 寵物的生理需求（issue 147）：飢餓、清潔、精力、心情隨時間下降，靠照顧補充；健康由需求決定，歸零先病倒、24 小時沒救回就死亡。
@@ -162,8 +163,28 @@ export function petCareOutcome(adoptedAt: string | null, cares: readonly PetCare
   return v.effects[i] ?? 'none';
 }
 
-/** 舞台外觀：飽足＝飢餓、乾淨＝清潔、心情取心情、精力、健康中最低的 */
-export const petVitalsLook = (v: Pick<PetVitals, 'hunger' | 'clean' | 'energy' | 'fun' | 'health'>) => ({ full: v.hunger, clean: v.clean, mood: Math.min(v.fun, v.energy + 10, v.health) });
+type VitalsLike = Pick<PetVitals, 'hunger' | 'clean' | 'energy' | 'fun' | 'health'> & { phase?: PetPhase };
+
+/** 開心的門檻：四項需求都 ≥ 這個值 */
+export const PET_FACE_HAPPY = 60;
+
+/**
+ * 主要表情（一次只顯示一個，依優先順序）：病倒（含過世）> 生病 > 餓 > 髒 > 想睡 > 無聊；
+ * 都沒有時，四項需求都 ≥ 60 開心，其餘普通。門檻 30（PET_FACE_LOW）。
+ */
+export function petFace(v: VitalsLike): PetFace {
+  const phase = v.phase ?? (v.health < PET_SICK_BELOW ? 'sick' : 'ok');
+  if (phase === 'down' || phase === 'dead') return 'down';
+  if (phase === 'sick') return 'sick';
+  if (v.hunger < PET_FACE_LOW) return 'hungry';
+  if (v.clean < PET_FACE_LOW) return 'dirty';
+  if (v.energy < PET_FACE_LOW) return 'sleepy';
+  if (v.fun < PET_FACE_LOW) return 'bored';
+  return Math.min(v.hunger, v.clean, v.energy, v.fun) >= PET_FACE_HAPPY ? 'happy' : 'ok';
+}
+
+/** 舞台外觀：飽足＝飢餓、乾淨＝清潔、心情取心情、精力、健康中最低的；表情由 petFace 決定 */
+export const petVitalsLook = (v: VitalsLike) => ({ full: v.hunger, clean: v.clean, mood: Math.min(v.fun, v.energy + 10, v.health), face: petFace(v) });
 
 /** 領養後鎖定：種類、名字、天生外型（毛色、花紋、耳朵、體型、毛髮、眼睛、嘴巴、尾巴）；只能換配件、特徵與背景 */
 export const PET_LOCKED_PARTS: ReadonlyArray<keyof PetParts> = ['habit', 'color', 'pattern', 'ears', 'body', 'fur', 'eyes', 'mouth', 'tail'];

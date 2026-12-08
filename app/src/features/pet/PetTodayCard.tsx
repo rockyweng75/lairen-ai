@@ -1,4 +1,4 @@
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petGrade, petLook, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petFaceGrade, petFaceOf, petLook, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -19,12 +19,12 @@ export function PetTodayCard({ today }: { today: string }) {
   const status = useMemo(() => familyPetStatus(sync, today, hidden), [sync, today, hidden]);
   const mine = useMemo(() => (locked ? null : petViews(sync, today).find((p) => p.id === me?.id) ?? null), [sync, today, me?.id, locked]);
   const title = locked ? '電子寵物' : mine ? mine.name : '領養一隻寵物';
-  // 自己的寵物：依生理狀態（病倒、過世要明說，其他只說大概的樣子）
+  // 自己的寵物：依生理狀態的主要表情（圖上有心情小圖示；病倒、過世要明說，其他只說大概的樣子）
   const vitals = useMemo(() => (mine ? petVitalsOf(sync, mine.id, new Date().toISOString()) : null), [sync, mine]);
   const look = vitals ? petVitalsLook(vitals) : petLook(status);
   const note = locked ? LOCKED_TEXT : !mine ? '一起做家事，寵物會長大'
     : vitals?.phase === 'dead' ? `${mine.name}已經離開了` : vitals?.phase === 'down' ? '病倒了，快去照顧！' : vitals?.phase === 'sick' ? '看起來不太舒服，去看看牠。'
-    : petTeaser({ ...status, grade: petGrade(look) });
+    : petTeaser({ ...status, grade: petFaceGrade(petFaceOf(look)) });
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}，${note}`} onPress={() => router.push('/pet' as never)} testID="today-pet"
       style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.xl, borderWidth: 1, borderColor: t.c.border, overflow: 'hidden' }}>

@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,7 +13,7 @@ import { familyPetStatus, memberPetLevel, petMemorials, petViews, petVitalsOf } 
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
-import { PetThumb } from '../features/pet/PetCard';
+import { PetThumb, type PetLook } from '../features/pet/PetCard';
 import { PetCustomizeSheet, type PetDraft } from '../features/pet/PetCustomizeSheet';
 import { PetActionBar } from '../features/pet/PetActionBar';
 import { careReaction } from '../features/pet/careReact';
@@ -38,7 +38,7 @@ export default function PetScreen() {
   const today = useToday();
   const { hidden } = useModuleLocks();
   const status = useMemo(() => familyPetStatus(sync, today, hidden), [sync, today, hidden]);
-  const look = petLook(status);
+  const look: PetLook = petLook(status);
   const pets = useMemo(() => petViews(sync, today), [sync, today]);
   const { id: viewId } = useLocalSearchParams<{ id?: string }>();
   const own = pets.find((p) => p.id === me?.id) ?? null;
@@ -51,6 +51,8 @@ export default function PetScreen() {
   useEffect(() => { const id = setInterval(() => setNowIso(new Date().toISOString()), 60000); return () => clearInterval(id); }, []);
   const vitals = useMemo(() => (mine ? petVitalsOf(sync, mine.id, nowIso) : null), [sync, mine?.id, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
   const petLookNow = vitals ? petVitalsLook(vitals) : look;
+  // 家人的寵物：各自依生理需求的表情與小圖示
+  const otherLooks = useMemo(() => new Map(others.map((p) => { const v = petVitalsOf(sync, p.id, nowIso); return [p.id, v ? petVitalsLook(v) : look]; })), [sync, nowIso, others.map((p) => p.id).join(), look.full, look.mood, look.clean]); // eslint-disable-line react-hooks/exhaustive-deps
   const dead = vitals?.phase === 'dead';
   const down = vitals?.phase === 'down';
   const memorials = useMemo(() => petMemorials(sync), [sync]);
@@ -77,7 +79,7 @@ export default function PetScreen() {
   useEffect(() => {
     if (!ready || !mine) return;
     stage.current?.send({ type: 'update', parts: mine.parts, scene: mine.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite });
-  }, [ready, mine?.parts, mine?.scene, petLookNow.full, petLookNow.mood, petLookNow.clean, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, mine?.parts, mine?.scene, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次
   useEffect(() => {
@@ -137,7 +139,7 @@ export default function PetScreen() {
         {mine && dead ? (
           <Card testID="pet-dead">
             <View style={{ alignItems: 'center', opacity: 0.5 }}>
-              <PetThumb id="rip" parts={mine.parts} look={{ full: 0, mood: 0, clean: 50 }} stage={mine.level.stage} size={140} />
+              <PetThumb id="rip" parts={mine.parts} look={{ full: 0, mood: 0, clean: 50, face: 'bored' }} stage={mine.level.stage} size={140} eyes="closed" />
             </View>
             <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'center' }]}>{mine.name}已經離開了</Text>
             <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]}>陪伴 {petDays(mine.adoptedAt ?? mine.createdAt, vitals!.diedAt!)} 天</Text>
@@ -183,8 +185,8 @@ export default function PetScreen() {
         <Text style={[t.type.label, { color: t.c.ink2 }]}>家人的寵物</Text>
         {others.length ? others.filter((p) => p.id !== viewId).map((p) => (
           <Pressable key={p.id} onPress={() => router.push(`/pet?id=${p.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[2] }} testID={`pet-family-${p.id}`}
-            accessibilityRole="button" accessibilityLabel={`照顧${p.memberName}的${p.name}`}>
-            <PetThumb id={p.id} parts={p.parts} look={look} stage={p.level.stage} size={64} />
+            accessibilityRole="button" accessibilityLabel={`照顧${p.memberName}的${p.name}，${PET_FACE_LABEL[petFaceOf(otherLooks.get(p.id) ?? look)]}`}>
+            <PetThumb id={p.id} parts={p.parts} look={otherLooks.get(p.id) ?? look} stage={p.level.stage} size={64} emote />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{p.name}</Text>
               <Text style={[t.type.caption, { color: t.c.muted }]}>{p.memberName}</Text>
@@ -204,7 +206,7 @@ export default function PetScreen() {
           </View>
         ) : null}
       </ScrollView>
-      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={look} stage={adopting ? 0 : own?.level.stage ?? 0} />
+      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} />
     </SafeAreaView>
   );
 }

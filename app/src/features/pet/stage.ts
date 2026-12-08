@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_HABIT_MOTIONS, PET_MOTIONS, petFavoriteFood, type PetParts, type PetScene } from '@home/shared';
+import { PET_BALLS, PET_HABIT_MOTIONS, PET_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -7,7 +7,8 @@ export interface PetStageInit {
   petId: string;
   parts: PetParts;
   scene: PetScene;
-  look: { full: number; mood: number; clean: number };
+  /** face＝主要表情（有生理需求時由 petFace 算好；沒有時舞台依三項狀態推算） */
+  look: { full: number; mood: number; clean: number; face?: PetFace };
   stage: number;
   sound: boolean;
   skin: number;

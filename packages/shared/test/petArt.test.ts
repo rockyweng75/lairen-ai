@@ -55,7 +55,7 @@ describe('petArt', () => {
     for (const em of PET_EYE_MODES) expect(svg).toContain(`id="pe_${em}"`);
     expect(meta.k).toBe(1);
   });
-  it('狀態反映在外觀：髒污、眼淚、餓的嘴', () => {
+  it('狀態反映在外觀：髒污', () => {
     const sad = petSvg(DEFAULT_PET_PARTS, { full: 10, mood: 10, clean: 10, stage: 1 }, 'x', 'open', C).svg;
     const ok = petSvg(DEFAULT_PET_PARTS, look, 'x', 'open', C).svg;
     expect(sad).toContain(C.art[Object.keys(C.art).find((k) => C.art[k] === '#7d5d3f')!]);

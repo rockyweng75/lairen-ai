@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, PET_EYE_MODES */
+/* global C, INIT, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -37,7 +37,6 @@
     SVG.addEventListener('pointerup', end); SVG.addEventListener('pointercancel', end); SVG.addEventListener('pointerleave', end);
   }
   const hasProp = (k) => !AR && B.props.includes(k);
-  const grade = (s) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
   const gloomy = () => B.weather === 'rain' || B.weather === 'snow';
   const say = (t) => post({ type: 'say', text: t });
@@ -174,16 +173,16 @@
   }
 
   function frame(now) {
-    const t = now / 1000, g = grade(S), night = tod() === 'night';
+    /* 主要表情（一次一個，由 App 依生理需求算好傳進來）；分級給待機動作與姿勢用 */
+    const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
     if (!act && !sleeping && t > idleNext) {
-      const pool = g === 0 ? ['yawn', 'look', 'walk', 'stretch', 'yawn'] : g === 1 ? ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'] : ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'];
-      if (S.full < 35) pool.push('rumble', 'rumble');
-      if (S.clean < 35) pool.push('shake', 'shake');
+      /* 待機動作跟著主要表情：餓了肚子咕嚕、髒了抖灰塵、想睡打哈欠、無聊東張西望 */
+      const pool = { happy: ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'], ok: ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'], hungry: ['look', 'walk', 'rumble', 'rumble', 'rumble'], dirty: ['look', 'walk', 'shake', 'shake', 'shake'], sleepy: ['yawn', 'yawn', 'stretch', 'look'], bored: ['look', 'look', 'walk', 'yawn'], sick: ['look', 'yawn'], down: ['look'] }[F] || ['look', 'walk'];
       for (const h of HAB) { if ((h[0] === 'rollover' && g !== 2) || (h[0] === 'puff' && !gloomy()) || (h[0] === 'tuck' && g !== 0)) continue; pool.push(h[0], h[0]); }
       const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n);
       if (m && m[3]) say(m[3]);
@@ -326,8 +325,9 @@
       if (p >= 1 && n === 'ball') { ballX = Math.max(30, Math.min(370, act.fin ?? walkX + 20)); $('ballfx').style.display = 'none'; drawProps(); }
       if (p >= 1) { if (n === 'bath') say('洗香香了！（互動不影響狀態；乾淨度要靠待辦清空喔）'); act = null; idleNext = t + 3; }
     }
-    if (sleeping && !act) { em = 'closed'; sy *= 0.88; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) walkX += (80 - walkX) * 0.02; if (t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + 20, 200); SND.snore(); } }
-    if (em === 'open' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
+    /* 病倒：躺著、眼睛轉圈圈（不打呼） */
+    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; sy *= 0.88; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) walkX += (80 - walkX) * 0.02; if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + 20, 200); SND.snore(); } }
+    if (em === 'open' && F !== 'down' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
     const gait = act && ((act.to != null && SIDE_GAIT[act.n]) || (SIDE_POSE[act.n] && [0, 0]));
     $('pa').style.display = gait ? 'none' : ''; $('ps').style.display = gait ? '' : 'none';
     if (gait) {
@@ -389,6 +389,7 @@
       if (R.wl) { R.wl.setAttribute('transform', `rotate(${r(-flap)})`); R.wr.setAttribute('transform', `rotate(${r(flap)})`); }
       for (const a of amb) a.upd(a.el, t);
     }
+    drawEmote(t, F, sleeping, gait, y);
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i], a = (t - f.t0) / f.life;
       if (a >= 1) { f.el.remove(); fx.splice(i, 1); continue; }
@@ -402,6 +403,18 @@
       f.el.setAttribute('opacity', r((f.type === 'glow' ? 0.9 : 1) * (1 - a * a) * 100) / 100);
     }
     requestAnimationFrame(frame);
+  }
+  /* 頭上的心情小圖示：每 8 秒冒出來 3 秒（減少動態時一直顯示）；睡覺（已有 Z）、互動、側身走路時不顯示，病倒一直顯示 */
+  let emoEl = null, emoFace = '';
+  function drawEmote(t, F, sleeping, gait, y) {
+    if (!emoEl) { emoEl = document.createElementNS('http://www.w3.org/2000/svg', 'g'); emoEl.setAttribute('id', 'emo'); $('fx').parentNode.insertBefore(emoEl, $('fx')); }
+    if (emoFace !== F) { emoFace = F; emoEl.innerHTML = petEmoteSvg(F, C); }
+    const ph = t % 8, show = F === 'down' || (!sleeping && !gait && !busy() && (RM || ph < 3));
+    if (!show || !emoEl.firstChild) { emoEl.style.display = 'none'; return; }
+    const sc = RM || F === 'down' ? 1 : Math.min(1, ph / 0.25) * (ph > 2.7 ? Math.max(0, (3 - ph) / 0.3) : 1);
+    const k = META.k * 1.35, ex = walkX + META.hw * k * 0.72 + 14, ey = 255 + y + META.top * k * (sleeping ? 0.88 : 1) - 10;
+    emoEl.style.display = '';
+    emoEl.setAttribute('transform', `translate(${r(ex)},${r(ey + (RM ? 0 : Math.sin(t * 3) * 1.5))}) scale(${r(sc * 140) / 100})`);
   }
   function swapStage() { stageSwapped = true; if (pendingStage != null) { S.stage = pendingStage; pendingStage = null; } drawPet(); spawn('glow', walkX, 215); }
 
