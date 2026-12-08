@@ -11,24 +11,53 @@ import { addDays } from './stock';
 export type PetOption = readonly [string, string, number];
 
 export const PET_HABITS = [
-  ['cat', '貓', 1], ['dog', '狗', 1], ['rabbit', '兔', 1], ['hamster', '倉鼠', 1], ['bird', '鳥', 1],
-  ['twbear', '台灣黑熊', 1], ['leopardcat', '石虎', 1], ['pangolin', '穿山甲', 1], ['magpie', '台灣藍鵲', 1], ['macaque', '台灣獼猴', 1], ['deer', '梅花鹿', 1],
+  ['cat', '貓', 1], ['dog', '狗', 1], ['rabbit', '兔', 1], ['hamster', '倉鼠', 1], ['bird', '鳥', 1], ['raptor', '猛禽', 1],
+  ['twbear', '熊', 1], ['leopardcat', '貓科', 1], ['pangolin', '穿山甲', 1], ['magpie', '台灣藍鵲', 1], ['macaque', '台灣獼猴', 1], ['deer', '梅花鹿', 1],
 ] as const satisfies readonly PetOption[];
 
 export const PET_PART_OPTIONS = {
   habit: PET_HABITS,
   body: [['round', '標準', 1], ['drop', '修長', 1], ['square', '圓胖', 1]],
   fur: [['tuft', '呆毛', 1], ['fluffy', '蓬鬆', 1], ['smooth', '光滑', 1]],
-  ears: [['cat', '貓耳', 1], ['bunny', '兔耳', 1], ['bear', '熊耳', 1], ['none', '沒有', 1]],
+  ears: [['cat', '貓耳', 1], ['bunny', '兔耳', 1], ['lop', '垂耳', 1], ['bear', '熊耳', 1], ['none', '沒有', 1]],
   extra: [['none', '沒有', 1], ['wings', '小翅膀', 3], ['antenna', '觸角', 5], ['horns', '小角', 6], ['antlers', '鹿角', 1]],
   eyes: [['round', '圓點眼', 1], ['bean', '豆豆眼', 1], ['sparkle', '亮眼', 1]],
   mouth: [['cat', '貓嘴＋鬍鬚', 1], ['smile', '微笑', 1], ['beak', '小嘴喙', 1]],
   tail: [['curl', '捲尾', 1], ['long', '長尾', 1], ['puff', '毛球', 1], ['none', '沒有', 1]],
-  pattern: [['belly', '白肚', 1], ['spots', '斑點', 1], ['stripes', '條紋', 1], ['vmark', '胸前白 V', 1], ['scales', '鱗片', 1], ['none', '沒有', 1]],
+  pattern: [['belly', '白肚', 1], ['spots', '斑點', 1], ['stripes', '條紋', 1], ['vmark', '胸前白 V', 1], ['scales', '鱗片', 1], ['solid', '純色短毛', 1], ['feather', '長飾毛', 1], ['none', '沒有', 1]],
   acc: [['none', '沒有', 1], ['sprout', '小芽', 1], ['bow', '領結', 1], ['scarf', '圍巾', 2], ['hat', '派對帽', 3], ['flower', '小花', 5]],
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
+/** 習性選狗時，花紋對應的名犬（外觀依此畫出名犬特徵） */
+export const DOG_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '柴犬', spots: '大麥町', stripes: '台灣犬', vmark: '哈士奇', scales: '貴賓', solid: '拉不拉多', feather: '黃金獵犬', none: '米克斯' };
+/** 貓的花紋對應品種（作圖見 petArt.ts） */
+export const CAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '賓士貓', spots: '三花', stripes: '虎斑', vmark: '暹羅', scales: '玳瑁', solid: '純色貓', feather: '布偶貓', none: '米克斯' };
+/** 兔的花紋對應品種 */
+export const RABBIT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '荷蘭兔', spots: '英國斑點兔', stripes: '野兔色', vmark: '喜馬拉雅兔', scales: '雷克斯兔', solid: '純色兔', feather: '獅子兔', none: '米克斯' };
+/** 倉鼠的花紋對應品種 */
+export const HAMSTER_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '黃金鼠', spots: '三線鼠', stripes: '公婆鼠', vmark: '布丁鼠', scales: '熊貓鼠', solid: '純色鼠', feather: '長毛鼠', none: '米克斯' };
+/** 鳥的花紋對應品種 */
+export const BIRD_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '文鳥', spots: '玄鳳鸚鵡', stripes: '虎皮鸚鵡', vmark: '愛情鳥', scales: '和尚鸚鵡', solid: '金絲雀', feather: '鳳頭鸚鵡', none: '米克斯' };
+/** 猛禽的花紋對應品種（鷹類與貓頭鷹） */
+export const RAPTOR_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '大冠鷲', spots: '領角鴞', stripes: '鳳頭蒼鷹', vmark: '白頭海鵰', scales: '倉鴞', solid: '遊隼', feather: '雪鴞', none: '褐林鴞' };
+/** 熊的花紋對應種類 */
+export const BEAR_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '馬來熊', spots: '貓熊', stripes: '小熊貓', vmark: '台灣黑熊', scales: '眼鏡熊', solid: '棕熊', feather: '北極熊', none: '泰迪熊' };
+/** 貓科的花紋對應種類 */
+export const WILDCAT_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '獵豹', spots: '石虎', stripes: '老虎', vmark: '山貓', scales: '花豹', solid: '美洲獅', feather: '獅子', none: '雲豹' };
+/** 穿山甲的花紋對應種類（全世界 8 種） */
+export const PANGOLIN_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '馬來穿山甲', spots: '印度穿山甲', stripes: '菲律賓穿山甲', vmark: '白腹穿山甲', scales: '中華穿山甲', solid: '黑腹穿山甲', feather: '巨地穿山甲', none: '南非地穿山甲' };
+/** 各習性的花紋品種名（沒有的習性只顯示花紋名） */
+export const MAGPIE_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '台灣藍鵲', spots: '星鴉', stripes: '松鴉', vmark: '喜鵲', scales: '綠鵲', solid: '樹鵲', feather: '紅嘴藍鵲', none: '灰喜鵲' };
+export const MACAQUE_PATTERN_BREED: Record<PetParts['pattern'], string> = { belly: '台灣獼猴', spots: '日本獼猴', stripes: '環尾狐猴', vmark: '金絲猴', scales: '紅毛猩猩', solid: '黑猩猩', feather: '松鼠猴', none: '白掌長臂猿' };
+export const DEER_PATTERN_BREED: Partial<Record<PetParts['pattern'], string>> = { spots: '台灣梅花鹿', belly: '白尾鹿', stripes: '山羌', vmark: '馴鹿', scales: '駝鹿', solid: '水鹿' };
+/** 某些習性不提供的花紋（梅花鹿沒有長飾毛、沒有）；選不到，舊資料改成該習性的預設花紋 */
+export const PET_HIDDEN_PATTERNS: Partial<Record<PetParts['habit'], PetParts['pattern'][]>> = { deer: ['feather', 'none'] };
+export const isPetPatternHidden = (habit: PetParts['habit'], pattern: PetParts['pattern']) => !!PET_HIDDEN_PATTERNS[habit]?.includes(pattern);
+/** 換習性後花紋不提供時，改成該習性預設外型的花紋 */
+export const fixPetPattern = (parts: PetParts): PetParts => isPetPatternHidden(parts.habit, parts.pattern) ? { ...parts, pattern: (PET_PRESETS[parts.habit]?.pattern as PetParts['pattern'] | undefined) ?? DEFAULT_PET_PARTS.pattern } : parts;
+export const PET_PATTERN_BREED: Partial<Record<string, Partial<Record<PetParts['pattern'], string>>>> = { dog: DOG_PATTERN_BREED, cat: CAT_PATTERN_BREED, rabbit: RABBIT_PATTERN_BREED, hamster: HAMSTER_PATTERN_BREED, bird: BIRD_PATTERN_BREED, raptor: RAPTOR_PATTERN_BREED, twbear: BEAR_PATTERN_BREED, leopardcat: WILDCAT_PATTERN_BREED, pangolin: PANGOLIN_PATTERN_BREED, magpie: MAGPIE_PATTERN_BREED, macaque: MACAQUE_PATTERN_BREED, deer: DEER_PATTERN_BREED };
+
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
 export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number][0] } & { color: number };
@@ -56,6 +85,11 @@ export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'spring', wea
 
 /** 台灣原生動物的「套用外型」（套用後仍可再改） */
 export const PET_PRESETS: Partial<Record<PetHabit, Partial<PetParts>>> = {
+  raptor: { ears: 'none', color: 9, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'beak', eyes: 'round' },
+  bird: { ears: 'none', color: 4, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'beak', eyes: 'round' },
+  hamster: { ears: 'bear', color: 1, pattern: 'belly', extra: 'none', tail: 'puff', mouth: 'cat', eyes: 'round' },
+  rabbit: { ears: 'bunny', color: 7, pattern: 'belly', extra: 'none', tail: 'puff', mouth: 'cat', eyes: 'round' },
+  dog: { ears: 'cat', color: 1, pattern: 'belly', extra: 'none', tail: 'curl', mouth: 'smile', eyes: 'round' },
   twbear: { ears: 'bear', color: 7, pattern: 'vmark', extra: 'none', tail: 'puff', mouth: 'smile', eyes: 'round' },
   leopardcat: { ears: 'cat', color: 1, pattern: 'spots', extra: 'none', tail: 'long', mouth: 'cat', eyes: 'round' },
   pangolin: { ears: 'none', color: 9, pattern: 'scales', extra: 'none', tail: 'long', mouth: 'smile', eyes: 'bean' },
@@ -96,6 +130,7 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
     if (need == null) return `${PET_PART_LABEL[key]}的選項不正確`;
     if (level < need) return `${PET_PART_LABEL[key]}「${optionOf(PET_PART_OPTIONS[key], v as string)![1]}」要 Lv.${need} 才能用`;
   }
+  if (isPetPatternHidden(input.parts.habit, input.parts.pattern)) return `${PET_PART_LABEL.pattern}的選項不正確`;
   if (!Number.isInteger(input.parts.color) || input.parts.color < 0 || input.parts.color >= PET_COLOR_NAMES.length) return '顏色不正確';
   for (const key of Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]) {
     const v = (input.scene as Record<string, unknown>)[key];
@@ -125,7 +160,7 @@ export function normalizePet(parts: Partial<PetParts> | undefined, scene: Partia
     if (typeof v === 'string' && optionOf(PET_SCENE_OPTIONS[key], v)) sc[key] = v;
   }
   if (Array.isArray(scene?.props)) sc.props = scene!.props.filter((x) => optionOf(PET_PROPS, x));
-  return { parts: p as PetParts, scene: sc as PetScene };
+  return { parts: fixPetPattern(p as PetParts), scene: sc as PetScene };
 }
 
 // ── 狀態推算 ──────────────────────────────────────
@@ -307,25 +342,35 @@ export function petLine(s: PetStatus): string {
   return ['有點沒精神…家裡有幾件逾期的待辦，一起處理就會好起來。', '還不錯！有幾件待辦可以順手做。', '今天家裡很整齊，心情超好！'][s.grade];
 }
 
+/** 寵物頁開場台詞：只有語氣，不說原因（原因留給玩家猜） */
+export function petMoodLine(s: PetStatus): string {
+  return ['嗚…（垂著頭，好像有心事）', '（歪著頭看你，好像想說什麼）', '今天心情超好！'][s.grade];
+}
+/** 今天頁的一句話：只透露大概的樣子，不說原因（讓玩家點進去看） */
+export function petTeaser(s: PetStatus): string {
+  return ['看起來悶悶的，去看看牠怎麼了。', '好像在等你，過去看看吧。', '精神很好，過去打個招呼！'][s.grade];
+}
+
 // ── 動作（舞台用；按鈕與台詞也從這裡來） ──────────────────
 
 /** [動作, 名稱, 秒數, 台詞] */
 export type PetMotion = readonly [string, string, number, string?];
 
 export const PET_MOTIONS: readonly PetMotion[] = [
-  ['look', '看看四周', 1.6], ['wag', '搖尾巴', 1.6], ['walk', '走動', 2.4], ['hop', '跳一下', 0.7], ['wave', '揮手', 1.6], ['dance', '跳舞', 3],
+  ['look', '看看四周', 1.6], ['wag', '搖尾巴', 1.6], ['walk', '走動', 2.4], ['run', '小跑步', 2.2], ['hop', '跳一下', 0.7], ['wave', '揮手', 1.6], ['dance', '跳舞', 3],
   ['stretch', '伸懶腰', 1.6], ['spin', '開心轉圈', 1], ['yawn', '打哈欠', 1.8], ['rumble', '肚子咕嚕', 1.6], ['shake', '抖灰塵', 1.2],
 ];
 
 /** 參考真實動物的習性動作（含台灣原生動物） */
 export const PET_HABIT_MOTIONS: Record<PetHabit, readonly PetMotion[]> = {
-  cat: [['knead', '踩踩', 2.2, '踩踩～（貓咪放鬆時會踩奶）'], ['groom', '舔毛洗臉', 2.2, '舔舔手、洗洗臉，保持乾淨'], ['slowblink', '慢眨眼', 1.8, '慢慢眨眼＝貓咪說「我信任你」'], ['loaf', '母雞蹲', 2.4, '把手收起來蹲成一顆吐司']],
-  dog: [['playbow', '邀玩伸展', 1.6, '前低後高，是狗狗邀你一起玩'], ['rollover', '翻肚', 1.4, '翻肚肚！只對信任的人這樣'], ['pant', '吐舌喘氣', 2, '哈哈哈～開心到吐舌頭'], ['headtilt', '歪頭', 1.6, '嗯？你剛剛說什麼？']],
+  cat: [['puff', '炸毛', 2, '嚇一跳！貓咪受驚時會弓背、全身的毛豎起來、尾巴變粗'], ['knead', '踩踩', 2.2, '踩踩～（貓咪放鬆時會踩奶）'], ['groom', '舔毛洗臉', 2.2, '舔舔手、洗洗臉，保持乾淨'], ['slowblink', '慢眨眼', 1.8, '慢慢眨眼＝貓咪說「我信任你」'], ['loaf', '母雞蹲', 2.4, '把手收起來蹲成一顆吐司']],
+  dog: [['tuck', '夾尾巴', 2.4, '夾著尾巴、耳朵往後貼：狗狗覺得不安或做錯事時會這樣'], ['playbow', '邀玩伸展', 1.6, '前低後高，是狗狗邀你一起玩'], ['rollover', '翻肚', 1.4, '翻肚肚！只對信任的人這樣'], ['pant', '吐舌喘氣', 2, '哈哈哈～開心到吐舌頭'], ['headtilt', '歪頭', 1.6, '嗯？你剛剛說什麼？']],
   rabbit: [['binky', '空中扭身跳', 1, '開心到在空中扭身（兔子的 binky）'], ['nose', '動鼻子', 1.8, '鼻子動個不停，正在聞味道'], ['thump', '跺腳', 1.4, '跺腳提醒大家注意'], ['flop', '側躺放鬆', 2.6, '突然倒下＝非常放鬆']],
   hamster: [['stuff', '塞頰囊', 2, '把食物塞進臉頰，存起來慢慢吃'], ['wash', '洗臉', 2, '用小手搓搓臉'], ['freeze', '定格', 1.4, '！（聽到聲音先定住）']],
   bird: [['preen', '理羽毛', 2.2, '整理羽毛中'], ['bob', '點頭', 1.6, '點點頭，心情不錯'], ['sing', '唱歌', 2.2, '啾啾～唱首歌給你聽'], ['flutter', '拍翅膀', 1.4, '拍拍翅膀伸展一下']],
+  raptor: [['preen', '理羽毛', 2.2, '猛禽很愛整理羽毛，飛行才會又穩又安靜'], ['flutter', '展翅', 1.4, '張開大翅膀！台灣的大冠鷲常在天上盤旋'], ['slowblink', '慢眨眼', 1.8, '貓頭鷹的眼睛不能轉，所以要轉頭看四周'], ['bob', '點頭', 1.6, '上下點頭是在估算距離']],
   twbear: [['standup', '站起來張望', 2, '台灣黑熊會站起來，看得更遠'], ['backscratch', '磨背抓癢', 2.2, '在樹幹上磨背抓癢，好舒服'], ['sniff', '聞聞味道', 1.8, '黑熊嗅覺很好；胸前的白色 V 字叫「月牙」']],
-  leopardcat: [['stalk', '伏低潛行', 2.4, '石虎是台灣僅存的原生貓科動物，耳後有白斑'], ['pounce', '撲擊', 1.2, '看準了…撲！'], ['groom', '舔毛洗臉', 2.2, '石虎也很愛乾淨']],
+  leopardcat: [['puff', '炸毛', 2, '受到驚嚇時背毛豎起、尾巴蓬起來，讓自己看起來更大'], ['stalk', '伏低潛行', 2.4, '石虎是台灣僅存的原生貓科動物，耳後有白斑'], ['pounce', '撲擊', 1.2, '看準了…撲！'], ['groom', '舔毛洗臉', 2.2, '石虎也很愛乾淨']],
   pangolin: [['curl', '捲成球', 2.4, '穿山甲遇到危險會捲成一顆球'], ['dig', '挖土', 2, '用前腳挖土找螞蟻'], ['tongue', '伸舌頭吃螞蟻', 1.6, '舌頭比身體還長，專吃螞蟻和白蟻']],
   magpie: [['tailflick', '甩長尾巴', 1.6, '台灣藍鵲是台灣特有種，尾巴又長又漂亮'], ['callout', '嘎嘎叫', 1.4, '藍鵲會全家一起照顧幼鳥，跟你們家一樣'], ['hopping', '跳跳走', 2, '在地上跳著走']],
   macaque: [['scratchhead', '抓頭', 1.8, '嗯…想一想'], ['swing', '盪來盪去', 2.2, '台灣獼猴是台灣唯一的原生猴子'], ['pick', '幫忙理毛', 2.2, '互相理毛是獼猴表達感情的方式']],

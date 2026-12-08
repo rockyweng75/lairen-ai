@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPetPreset, checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, petExp, petFavoriteFood, petGrade, petLevel, petStatus, petTimeOfDay, weekStartOf, type PetChore } from '../src/pet';
+import { applyPetPreset, checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, petExp, petFavoriteFood, petGrade, petLevel, petMoodLine, petTeaser, petStatus, petTimeOfDay, weekStartOf, type PetChore } from '../src/pet';
 
 describe('petStatus', () => {
   it('依公式推算三項狀態', () => {
@@ -96,6 +96,10 @@ describe('其他', () => {
     expect(p.mouth).toBe('beak');
     expect(applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'magpie', extra: 'antenna' }, 3).extra).toBe('none');
   });
+  it('套用預設外型：狗套用柴犬（白肚、捲尾、立耳）', () => {
+    const p = applyPetPreset({ ...DEFAULT_PET_PARTS, habit: 'dog', ears: 'bunny' }, 99);
+    expect([p.pattern, p.tail, p.ears]).toEqual(['belly', 'curl', 'cat']);
+  });
   it('normalizePet 補齊缺欄位與未知值', () => {
     const r = normalizePet({ ears: 'bunny', eyes: 'x' as never }, { props: ['bed', 'zzz' as never] });
     expect(r.parts.ears).toBe('bunny');
@@ -133,5 +137,15 @@ describe('帶寵物散步', () => {
     expect(checkPetWalk({ steps: 60000, minutes: 20, date: today }, today)).toBe('步數不正確');
     expect(checkPetWalk({ steps: 10, minutes: 0, date: today }, today)).toBe('散步至少要 1 分鐘');
     expect(checkPetWalk({ steps: 10, minutes: 5, date: '2026-12-06' }, today)).toBe('日期不正確');
+  });
+});
+
+describe('寵物台詞不說原因（狀態由行為呈現）', () => {
+  const st = (g: 0 | 1 | 2) => ({ full: 10, mood: 10, clean: 10, grade: g });
+  it('今天頁與開場台詞不提採購、待辦、計劃', () => {
+    for (const g of [0, 1, 2] as const) {
+      expect(petTeaser(st(g))).not.toMatch(/採購|待辦|計劃/);
+      expect(petMoodLine(st(g))).not.toMatch(/採購|待辦|計劃/);
+    }
   });
 });

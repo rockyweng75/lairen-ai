@@ -10,6 +10,7 @@ import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
+import { MODULE_ROUTE } from '../data/modules';
 import { DriveSheet } from '../features/DriveSheet';
 import { SensitiveGate, useSensitiveScreen } from '../features/AppLock';
 import { useTheme } from '../theme';
@@ -207,7 +208,7 @@ export default function HouseholdSettings() {
                   const m = mutations.toggleModule(sync, d.key, v);
                   if (typeof m === 'string') return toast.show({ message: m });
                   mutate(m);
-                  toast.show({ message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}`, onUndo: async () => { const r = mutations.toggleModule(sync, d.key, !v); if (typeof r !== 'string') mutate(r); } });
+                  toast.show({ message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}`, action: v && MODULE_ROUTE[d.key] ? { label: '前往', onPress: () => router.push(MODULE_ROUTE[d.key] as never), testID: `module-go-${d.key}` } : undefined, onUndo: async () => { const r = mutations.toggleModule(sync, d.key, !v); if (typeof r !== 'string') mutate(r); } });
                 }}
                 trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel={d.name}

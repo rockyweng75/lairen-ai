@@ -1,7 +1,7 @@
 import { LIFE_LINK_SOURCES, linkScreenHref, quickCommandsFor, todayTaipei, type IntentModule, type LinkResult, type QuickCommand } from '@home/shared';
 import { usePathname, useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { BottomSheet, Button, Chip, TOAST_DURATION_MS, ToastView, type ToastOptions } from '../components';
 import { Icon, type IconName } from '../components/Icon';
 import { onSharedIn, takeSharedIn } from '../data/handoff';
@@ -88,6 +88,8 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   const [recent, setRecent] = useState<RecentState>(EMPTY_RECENT);
   const [startCount, setStartCount] = useState<number | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
+  /** 選單：快速指令、最近、建議收在輸入列左邊的選單鈕，點開才顯示；打字時只顯示即時結果 */
+  const [menuOpen, setMenuOpen] = useState(false);
   const input = useRef<TextInputInstance>(null);
   const voiceStatus = useVoiceStatus();
   const dictating = voiceStatus.kind === 'dictate';
@@ -200,17 +202,18 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   }
   const runQuick = (c: QuickCommand) => {
     if (c.href) { go(c.href); return; }
+    setMenuOpen(false);
     setText(c.prefill ?? '');
     input.current?.focus();
   };
 
+  const roundBtn = { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' } as const;
   const label = (s: string) => <Text style={[t.type.label, { color: t.c.ink2 }]}>{s}</Text>;
   const block: Record<string, ReactNode> = {
-    quick: (quick.length || suggestions.length) ? (
+    quick: quick.length ? (
       <View key="quick" style={{ gap: t.space[2] }} testID="lairen-quick">
         {label('快速指令')}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-          {suggestions.map((s) => <Chip key={s} label={s} icon="assistant" onPress={() => void ask(s)} testID={`lairen-suggest-${s}`} />)}
           {quick.map((c) => <Chip key={c.key} label={c.label} icon={QUICK_ICON[c.icon] ?? 'assistant'} onPress={() => runQuick(c)} testID={`lairen-quick-${c.key}`} />)}
         </View>
       </View>
@@ -253,8 +256,22 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
         onClose={onClose}
         title="來人"
         testID="lairen-panel"
+        header={(
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+            {ctx ? <Chip label={`情境：${ctx.label}`} icon="close" onPress={() => setCtx(null)} testID="lairen-context" /> : null}
+            <View style={{ flex: 1 }} />
+            <Button label="全頁對話" icon="open" variant="secondary" size="sm" onPress={() => go('/assistant')} testID="lairen-expand" />
+          </View>
+        )}
         footer={(
           <View style={{ gap: t.space[2] }}>
+            {/* 選單（輸入列左邊的鈕）：建議、快速指令、最近；固定在輸入列上方 */}
+            {!q && menuOpen ? (
+              <ScrollView style={{ maxHeight: 340, borderRadius: t.radius.lg, backgroundColor: t.c.surfaceSubtle }} contentContainerStyle={{ gap: t.space[4], padding: t.space[3] }} keyboardShouldPersistTaps="handled" testID="lairen-menu-panel">
+                {!request.external ? <SuggestCards show={(o) => setToast({ ...o, key: Date.now() })} onNavigate={go} testID="lairen-suggest" /> : null}
+                {sections.map((s) => block[s])}
+              </ScrollView>
+            ) : null}
             {photoOpen ? (
               <View style={{ flexDirection: 'row', gap: t.space[2] }}>
                 <View style={{ flex: 1 }}><Button label="拍照" icon="camera" size="sm" block onPress={() => void choosePhoto('camera')} testID="lairen-photo-camera" /></View>
@@ -262,38 +279,54 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
               </View>
             ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="拍照或選照片" onPress={() => setPhotoOpen(!photoOpen)} disabled={chat.busy} testID="lairen-photo" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surfaceSubtle }}>
-                <Icon name="camera" size={22} color={t.c.ink2} />
+              <Pressable accessibilityRole="button" accessibilityLabel={menuOpen ? '收起選單' : '開啟選單'} accessibilityState={{ expanded: menuOpen }} onPress={() => { setPhotoOpen(false); setMenuOpen(!menuOpen); }} testID="lairen-menu" style={[roundBtn, { width: 44, height: 44, borderRadius: 22, backgroundColor: menuOpen ? t.accentTint : t.c.surfaceSubtle }]}>
+                <Icon name={menuOpen ? 'close' : 'menu'} size={22} color={menuOpen ? t.accent : t.c.ink2} />
               </Pressable>
-              <TextInput ref={input} value={text} onChangeText={setText} placeholder="搜尋、記一筆，或問來人" placeholderTextColor={t.c.muted} onSubmitEditing={() => void ask(text)} returnKeyType="send" accessibilityLabel="輸入搜尋或指令" testID="lairen-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.c.fieldBorder, paddingHorizontal: 16, color: t.c.ink, backgroundColor: t.c.bg }]} />
-              {voice.present ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={dictating ? '說完了' : '用說的'} accessibilityState={{ selected: dictating }} onPress={() => (dictating ? voice.stopDictation() : listen())} disabled={chat.busy} testID="lairen-mic" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: dictating ? t.accent : t.c.surfaceSubtle }}>
-                  <Icon name={dictating ? 'stop' : 'mic'} size={22} color={dictating ? t.c.onAccent : t.c.ink2} />
+              {/* 對話框：相機在左、語音在右，都放在輸入框上 */}
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: dictating ? t.accent : t.c.fieldBorder, backgroundColor: t.c.bg, paddingHorizontal: 4 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="拍照或選照片" accessibilityState={{ expanded: photoOpen }} onPress={() => { setMenuOpen(false); setPhotoOpen(!photoOpen); }} disabled={chat.busy} testID="lairen-photo" style={[roundBtn, { backgroundColor: photoOpen ? t.accentTint : 'transparent' }]}>
+                  <Icon name="camera" size={20} color={photoOpen ? t.accent : t.c.ink2} />
                 </Pressable>
-              ) : null}
+                <TextInput ref={input} value={text} onChangeText={(v) => { setText(v); if (v.trim()) setMenuOpen(false); }} placeholder="搜尋、記帳或問來人" placeholderTextColor={t.c.muted} onSubmitEditing={() => void ask(text)} returnKeyType="send" accessibilityLabel="輸入搜尋或指令" testID="lairen-input" style={[t.type.body, { flex: 1, minWidth: 0, height: 42, paddingHorizontal: 6, color: t.c.ink }]} />
+                {voice.present ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={dictating ? '說完了' : '用說的'} accessibilityState={{ selected: dictating }} onPress={() => (dictating ? voice.stopDictation() : listen())} disabled={chat.busy} testID="lairen-mic" style={[roundBtn, { backgroundColor: dictating ? t.accent : 'transparent' }]}>
+                    <Icon name={dictating ? 'stop' : 'mic'} size={20} color={dictating ? t.c.onAccent : t.c.ink2} />
+                  </Pressable>
+                ) : null}
+              </View>
               <Button icon="send" label="送出" onPress={() => void ask(text)} disabled={!q || chat.busy} testID="lairen-send" />
             </View>
           </View>
         )}
       >
-        {greet && !rejected ? <Text style={[t.type.bodyStrong, { color: t.c.ink }]} testID="lairen-greeting">{greet}</Text> : null}
+        {/* 對話方式：來人的招呼與回覆在左、自己說的在右 */}
+        {greet && !rejected ? (
+          <View style={{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
+            <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent }}>
+              <Icon name="assistant" size={16} color={t.c.onAccent} />
+            </View>
+            <View style={{ flexShrink: 1, backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderBottomLeftRadius: 4, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: t.c.border }}>
+              <Text style={[t.type.body, { color: t.c.ink }]} testID="lairen-greeting">{greet}</Text>
+            </View>
+          </View>
+        ) : null}
+        {/* 物品頁的情境建議：像快速回覆一樣接在招呼下面 */}
+        {suggestions.length && !convo.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], paddingLeft: 36 }} testID="lairen-replies">
+            {suggestions.map((s) => <Chip key={s} label={s} icon="assistant" onPress={() => void ask(s)} testID={`lairen-suggest-${s}`} />)}
+          </View>
+        ) : null}
         {request.external ? (
           <View style={{ padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint, gap: 2 }} testID="lairen-external">
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{rejected ? '已拒絕來自其他 App 的指令' : '來自其他 App 的指令'}</Text>
             <Text style={[t.type.caption, { color: t.c.ink2 }]} testID="lairen-external-text">{rejected ?? notice ?? '只會帶入內容，要寫入的資料請在確認卡確認。'}</Text>
           </View>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-          {ctx ? <Chip label={`情境：${ctx.label}`} icon="close" onPress={() => setCtx(null)} testID="lairen-context" /> : null}
-          <View style={{ flex: 1 }} />
-          <Button label="全頁對話" icon="open" variant="secondary" size="sm" onPress={() => go('/assistant')} testID="lairen-expand" />
-        </View>
         {convo.map((m) => <ChatMessageView key={m.id} m={m} chat={chat} go={go} />)}
         {chat.busy ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="lairen-busy">思考中…</Text> : null}
         {dictating ? <Text style={[t.type.caption, { color: t.accent }]} testID="lairen-listening">在聽，請說…（說完會自動送出）</Text> : null}
-        {/* ＃109 面板空白（沒輸入、這次還沒對話）時顯示建議 */}
-        {!q && !convo.length && !chat.busy && !request.external ? <SuggestCards show={(o) => setToast({ ...o, key: Date.now() })} onNavigate={go} testID="lairen-suggest" /> : null}
-        {sections.map((s) => block[s])}
+        {/* 打字時：即時的問來人、搜尋結果、符合的快速指令 */}
+        {q ? sections.map((s) => block[s]) : null}
         {toast ? <ToastView key={toast.key} message={toast.message} onUndo={toast.onUndo} action={toast.action} onDone={() => setToast(null)} onRestored={() => setToast({ message: '已復原', key: Date.now() })} /> : null}
       </BottomSheet>
       {chat.unlockFor?.locked ? <ModuleUnlockSheet lockKey={chat.unlockFor.locked.module as LockKey} onClose={() => chat.setUnlockFor(null)} onUnlocked={() => void chat.afterUnlock(chat.unlockFor!)} /> : null}

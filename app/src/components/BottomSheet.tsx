@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 
 export interface BottomSheetProps {
@@ -12,15 +13,18 @@ export interface BottomSheetProps {
   children: ReactNode;
   /** 底部主按鈕（Button lg primary），鍵盤彈出時保持可見 */
   footer?: ReactNode;
+  /** 固定在標題下方、不隨內容捲動的區塊（例：即時預覽） */
+  header?: ReactNode;
   testID?: string;
 }
 
 const CLOSE_DRAG = 80;
 
-/** 從底部滑出的面板：點遮罩或下滑關閉；最高到畫面頂端留 30px，超過時面板內捲動 */
-export function BottomSheet({ visible, onClose, title, children, footer, testID }: BottomSheetProps) {
+/** 從底部滑出的面板：點遮罩或下滑關閉；最高到畫面頂端留 30px，超過時面板內捲動；底部保留系統導覽列（Android 虛擬按鍵）的空間 */
+export function BottomSheet({ visible, onClose, title, children, footer, header, testID }: BottomSheetProps) {
   const t = useTheme();
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const drag = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
 
@@ -57,12 +61,12 @@ export function BottomSheet({ visible, onClose, title, children, footer, testID 
           style={[
             styles.sheet,
             {
-              maxHeight: height - 30,
+              maxHeight: height - 30 - insets.top,
               backgroundColor: t.c.surface,
               borderTopLeftRadius: t.radius['2xl'],
               borderTopRightRadius: t.radius['2xl'],
               paddingHorizontal: t.space[5],
-              paddingBottom: t.space[6],
+              paddingBottom: t.space[6] + insets.bottom,
               transform: [{ translateY: drag }],
             },
           ]}
@@ -73,6 +77,7 @@ export function BottomSheet({ visible, onClose, title, children, footer, testID 
               {title}
             </Text>
           </View>
+          {header ? <View style={{ gap: t.space[2], paddingBottom: t.space[3] }}>{header}</View> : null}
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={{ gap: t.space[3], paddingBottom: t.space[4] }}>
             {children}
           </ScrollView>

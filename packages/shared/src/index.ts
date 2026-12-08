@@ -49,3 +49,4 @@ export * from './today';
 export * from './guides';
 export * from './pet';
 export * from './petArt';
+export * from './petVitals';

@@ -75,7 +75,7 @@ function CalendarSync() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title="同步到手機月曆" />
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="calendar-sync">
         {!calendarSupported ? (

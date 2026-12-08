@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 
 export interface ToastOptions {
@@ -58,6 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function ToastView({ message, onUndo, action, aboveNav, onDone, onRestored }: ToastOptions & { onDone: () => void; onRestored: () => void }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   return (
     <View
@@ -68,7 +70,7 @@ export function ToastView({ message, onUndo, action, aboveNav, onDone, onRestore
         styles.toast,
         {
           left: t.space[4], right: t.space[4],
-          bottom: aboveNav ? t.size.nav + t.space[4] : t.space[6],
+          bottom: aboveNav ? t.size.nav - 8 + Math.max(8, insets.bottom) + t.space[4] : insets.bottom + t.space[6],
           backgroundColor: t.c.toastBg, borderRadius: t.radius.md, paddingHorizontal: t.space[4],
         },
       ]}

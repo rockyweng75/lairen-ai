@@ -46,7 +46,7 @@ function PollList() {
   const setOpt = (i: number, f: Partial<OptionForm>) => form && setForm({ ...form, options: form.options.map((o, j) => (j === i ? { ...o, ...f } : o)) });
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title="出席調查" />
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="polls">
         {list.length ? <SwipeHint text="向左滑可刪除（發起人或管理者）" /> : <EmptyState icon="poll" text="還沒有調查。例：過年聚餐哪天方便？按右下 ＋ 發起。" />}

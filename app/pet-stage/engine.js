@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, petSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, PET_EYE_MODES */
+/* global C, INIT, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -17,6 +17,25 @@
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
   const AR = !!INIT.ar;
+  const SVG = document.querySelector('svg');
+  let camX = null;
+  /* 360 度環景：手指左右拖曳可環顧（場景每 800 一圈）；放手 6 秒後鏡頭慢慢回到寵物身上 */
+  const LOOP = 800;
+  let manualUntil = 0, drag = null, dragged = false;
+  const wrapD = (d) => d - LOOP * Math.round(d / LOOP);
+  if (!AR) {
+    SVG.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, id: e.pointerId }; dragged = false; });
+    SVG.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId || camX == null) return;
+      const dx = e.clientX - drag.x;
+      if (!dragged && Math.abs(dx) < 6) return;
+      dragged = true; drag.x = e.clientX;
+      const W = SVG.clientWidth || innerWidth || 400, Hh = SVG.clientHeight || innerHeight || 300;
+      camX -= dx * Math.min(400, 300 * W / Hh) / W; manualUntil = performance.now() + 6000;
+    });
+    const end = () => { drag = null; };
+    SVG.addEventListener('pointerup', end); SVG.addEventListener('pointercancel', end); SVG.addEventListener('pointerleave', end);
+  }
   const hasProp = (k) => !AR && B.props.includes(k);
   const grade = (s) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
@@ -53,13 +72,19 @@
     if (t === 'night' && !gloomy()) for (let i = 0; i < 9; i++) { const x0 = rr() * 400, y0 = 150 + rr() * 110, ph = rr() * 6; add(`<circle r="5" fill="${C.art.stage7}" opacity=".25"/><circle r="1.8" fill="${C.art.stage8}"/>`, (el, tt) => { el.setAttribute('transform', `translate(${r(x0 + Math.sin(tt * 0.4 + ph) * 20)},${r(y0 + Math.cos(tt * 0.6 + ph) * 12)})`); el.setAttribute('opacity', r((0.3 + 0.7 * Math.abs(Math.sin(tt * 1.5 + ph))) * 100) / 100); }); }
   }
 
-  let R = {};
+  let R = {}, RS = { eyes: {}, legs: [], knees: [] };
   function drawPet() {
     const out = petSvg(P, S, 'p', 'anim', C);
     META = out.meta;
     $('pa').innerHTML = out.svg;
-    R = { tw: $('ptw'), al: $('pal'), ar: $('par'), wl: $('pwl'), wr: $('pwr'), mn: $('pmn'), mo: $('pmo'), open: $('pe_open') };
+    R = { tw: $('ptw'), al: $('pal'), ar: $('par'), fl: $('pfl'), fr: $('pfr'), wl: $('pwl'), wr: $('pwr'), mn: $('pmn'), mo: $('pmo'), open: $('pe_open') };
     PET_EYE_MODES.forEach((m) => (R[m] = $('pe_' + m)));
+    /* 坐姿的肢體語言：左右耳（以耳根為軸）、炸毛層、尾巴在身體哪一側（夾尾巴往下收的方向） */
+    R.el = $('pel'); R.er = $('per');
+    try { const bb = R.tw && R.tw.getBBox(); R.tsd = bb && bb.x + bb.width / 2 < 0 ? -1 : 1; } catch (e) { R.tsd = 1; }
+    /* 側面走路圖（坐姿以外的移動） */
+    $('ps').innerHTML = petSideSvg(P, S, 'q', C).svg;
+    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad', 'fierce'].map((m) => [m, $('qse_' + m)])), mn: $('qsmn'), mh: $('qsmh'), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
   }
@@ -75,6 +100,7 @@
     rabbit() { const b = pitch() * 1.6; tone(b, b * 1.2, 0.05, 'sine', 0.06); tone(b * 1.1, b * 1.3, 0.05, 'sine', 0.06, 0.09); },
     hamster() { const b = pitch() * 2; [0, 1, 2].forEach((i) => tone(b, b * 1.25, 0.05, 'triangle', 0.08, i * 0.08)); },
     bird() { const b = pitch() * 1.5; [0, 1, 2, 3, 4, 5].forEach((i) => tone(b * (i % 2 ? 1.25 : 1), b * (i % 2 ? 1.3 : 1.05), 0.05, 'sine', 0.1, i * 0.06)); },
+    raptor() { const b = pitch(); tone(b * 0.5, b * 0.42, 0.22, 'sine', 0.12); tone(b * 0.5, b * 0.4, 0.32, 'sine', 0.12, 0.32); },
     twbear() { const b = pitch(); tone(b * 0.25, b * 0.17, 0.45, 'sawtooth', 0.06); tone(b * 0.2, b * 0.15, 0.3, 'sine', 0.08, 0.1); },
     leopardcat() { const b = pitch(); tone(b * 1.1, b * 1.5, 0.1, 'sawtooth', 0.04); tone(b * 1.5, b, 0.18, 'triangle', 0.1, 0.1); },
     pangolin() { const b = pitch(); [0, 1, 2].forEach((i) => tone(b * 0.5, b * 0.4, 0.04, 'sine', 0.05, i * 0.12)); },
@@ -107,6 +133,10 @@
   };
 
   /* 動作與特效 */
+  /* 走、跑、潛行、跳跳走時改用側面圖，面向前進方向；四腳獸對角腿同步，兔子前後腳成對跳 */
+  const SIDE_GAIT = { walk: [9, 26], run: [16, 40], stalk: [5, 16], hopping: [10, 24], tuck: [6, 14] };
+  /* 原地的側面姿勢（炸毛） */
+  const SIDE_POSE = { puff: 1 };
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
   function spawn(type, x, y, txt) {
@@ -126,9 +156,11 @@
 
   function play(n, d) {
     const now = performance.now() / 1000; act = { n, t0: now, d, from: walkX }; stageSwapped = false;
+    if (n === 'run') act.to = walkX > 190 ? 95 + Math.random() * 30 : 275 - Math.random() * 30;
+    if (n === 'tuck') act.to = Math.max(110, Math.min(270, walkX + (walkX > 200 ? -45 : 45)));
     if (n === 'walk') act.to = Math.max(110, Math.min(270, walkX + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80)));
     if (n === 'ball') { act.cx = Math.max(150, Math.min(250, walkX)); act.dir = act.cx > 200 ? -1 : 1; act.land = act.cx + act.dir * (70 + Math.random() * 25); act.br = 0; act.px = null; act.fin = null; setTimeout(SND.chirp, 300); }
-    ({ hop: SND.hop, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, bath: SND.bubble }[n] || (() => {}))();
+    ({ hop: SND.hop, run: SND.hop, puff: SND.shake, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, bath: SND.bubble }[n] || (() => {}))();
     if (n === 'rumble') spawn('text', walkX + 30, 195, '咕嚕～');
     if (n === 'feed') { act.food = food; act.fav = FAV === food; act.lastBite = 0; [1.6, 2.4, 3.2].forEach((a) => SND.chomp(a)); setTimeout(SND.lick, 3700); }
     ({ standup: SND.chirp, callout: () => { SND.chirp(); setTimeout(SND.chirp, 600); }, dig: SND.shake, tongue: SND.lick, curl: SND.hop, pounce: SND.hop, prance: SND.hop, hopping: SND.hop, swing: SND.chirp, graze: SND.chew, knead: SND.purr, slowblink: SND.purr, groom: SND.lick, playbow: SND.chirp, rollover: SND.chirp, pant: SND.pant, headtilt: SND.chirp, binky: SND.hop, stuff: SND.chew, sing: SND.chirp, flutter: SND.hop }[n] || (() => {}))();
@@ -145,14 +177,14 @@
     const t = now / 1000, g = grade(S), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
-    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8;
+    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
     if (!act && !sleeping && t > idleNext) {
-      const pool = g === 0 ? ['yawn', 'look', 'walk', 'stretch', 'yawn'] : g === 1 ? ['look', 'wag', 'walk', 'hop', 'stretch', 'wave'] : ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk'];
+      const pool = g === 0 ? ['yawn', 'look', 'walk', 'stretch', 'yawn'] : g === 1 ? ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'] : ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'];
       if (S.full < 35) pool.push('rumble', 'rumble');
       if (S.clean < 35) pool.push('shake', 'shake');
-      for (const h of HAB) if (h[0] !== 'rollover' || g === 2) pool.push(h[0], h[0]);
+      for (const h of HAB) { if ((h[0] === 'rollover' && g !== 2) || (h[0] === 'puff' && !gloomy()) || (h[0] === 'tuck' && g !== 0)) continue; pool.push(h[0], h[0]); }
       const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n);
       if (m && m[3]) say(m[3]);
       play(n, (m ? m[2] : 2.6) * (g === 0 ? 1.4 : 1));
@@ -199,7 +231,10 @@
         case 'earflick': look = Math.sin(t * 10) * 3; rot = Math.sin(t * 10) * 3; em = 'open'; break;
         case 'look': look = Math.sin(p * Math.PI * 2) * 5; rot = Math.sin(p * Math.PI * 2) * 4; break;
         case 'wag': wag = true; em = 'happy'; break;
-        case 'walk': walkX = act.from + (act.to - act.from) * e; y = -Math.abs(Math.sin(p * Math.PI * 6)) * 4; rot = Math.sin(p * Math.PI * 6) * 3; aL = Math.sin(p * Math.PI * 6) * 20; aR = aL; break;
+        case 'walk': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 6); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 4; rot = s1 * 3 + dir * 3; aL = s1 * 20; aR = -aL; look = dir * 4; fL = Math.max(0, s1) * 6; fR = Math.max(0, -s1) * 6; } break;
+        case 'tuck': { const s1 = Math.sin(p * Math.PI * 5); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 2; } break;
+        case 'puff': y = p < 0.18 ? -Math.sin((p / 0.18) * Math.PI) * 16 : Math.sin(t * 40) * 0.6; sy *= 1.07; em = 'wow'; if (p < 0.05 && !act.once) { act.once = 1; spawn('text', walkX + 30, 185, '！'); } break;
+        case 'run': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 12); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 9; rot = dir * 8 + s1 * 2; sy *= 1 - 0.04 * Math.abs(s1); aL = s1 * 40; aR = -aL; look = dir * 5; em = 'happy'; wag = true; fL = Math.max(0, s1) * 8; fR = Math.max(0, -s1) * 8; if (Math.random() < 0.25) spawn('dust', walkX - dir * 30, 252); } break;
         case 'hop': y = -Math.sin(Math.PI * p) * 30; sy *= p < 0.15 ? 0.9 : 1.05; aL = 40; aR = -40; flap = Math.sin(t * 30) * 25; break;
         case 'stretch': sy *= 1 + 0.12 * Math.sin(Math.PI * p); sx *= 1 - 0.06 * Math.sin(Math.PI * p); aL = 150 * Math.sin(Math.PI * p); aR = -aL; if (p > 0.25 && p < 0.75) em = 'closed'; break;
         case 'yawn': sy *= 1 + 0.08 * Math.sin(Math.PI * p); if (p > 0.2 && p < 0.8) { em = 'closed'; mopen = true; } break;
@@ -282,12 +317,55 @@
         em = { backscratch: 'closed', curl: 'closed', dig: 'closed', pick: 'closed', graze: 'closed', knead: 'closed', groom: 'closed', slowblink: 'closed', flop: 'closed', wash: 'closed', preen: 'closed', freeze: 'wow', headtilt: 'wow', feed: 'happy', tickle: 'happy', five: 'happy', pat: 'love', wag: 'happy', spin: 'happy', dance: 'happy', jump: 'star', evolve: 'happy', bath: 'closed' }[n] || 'open';
         if (n === 'evolve' && p > 0.5 && !stageSwapped) swapStage();
       }
+      if (!RM) {
+        /* 抬腳：潛行、跳跳走、跳舞左右交替；騰空時兩腳收起 */
+        if (n === 'stalk' || n === 'dance' || n === 'hopping') { const s2 = Math.sin(t * (n === 'stalk' ? 7 : 14)); fL = Math.max(0, s2) * 5; fR = Math.max(0, -s2) * 5; }
+        if (n === 'thump') fR = Math.max(0, -y) * 0.9;
+        if (y < -4 && !fL && !fR) fL = fR = Math.min(7, -y * 0.25);
+      }
       if (p >= 1 && n === 'ball') { ballX = Math.max(30, Math.min(370, act.fin ?? walkX + 20)); $('ballfx').style.display = 'none'; drawProps(); }
       if (p >= 1) { if (n === 'bath') say('洗香香了！（互動不影響狀態；乾淨度要靠待辦清空喔）'); act = null; idleNext = t + 3; }
     }
     if (sleeping && !act) { em = 'closed'; sy *= 0.88; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) walkX += (80 - walkX) * 0.02; if (t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + 20, 200); SND.snore(); } }
     if (em === 'open' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
+    const gait = act && ((act.to != null && SIDE_GAIT[act.n]) || (SIDE_POSE[act.n] && [0, 0]));
+    $('pa').style.display = gait ? 'none' : ''; $('ps').style.display = gait ? '' : 'none';
+    if (gait) {
+      /* 沒有眉毛時用眼睛與肢體表達：心情低落夾尾巴、耳朵往後、低頭、走得慢；受驚炸毛、尾巴豎起變粗 */
+      const sad = g === 0 || act.n === 'tuck', fright = act.n === 'puff';
+      const seye = fright ? 'fierce' : em === 'happy' || em === 'love' ? 'happy' : em === 'closed' ? 'closed' : em === 'wow' || em === 'star' ? 'wow' : sad ? 'sad' : 'open';
+      /* 炸毛時張嘴哈氣（嚇到的那一下之後） */
+      const hissOn = fright && (t - act.t0) / act.d > 0.15;
+      if (RS.mh) { RS.mh.style.display = hissOn ? '' : 'none'; RS.mn.style.display = hissOn ? 'none' : ''; }
+      for (const m in RS.eyes) if (RS.eyes[m]) RS.eyes[m].style.display = m === seye ? '' : 'none';
+      /* 炸毛＝弓身：換成拱背、毛邊的身體與蓬起的尾巴 */
+      const arch = fright && RS.ba;
+      if (RS.bn) { RS.bn.style.display = arch ? 'none' : ''; if (RS.ba) RS.ba.style.display = arch ? '' : 'none'; }
+      if (RS.tp) { RS.tn.style.display = arch ? 'none' : ''; RS.tp.style.display = arch ? '' : 'none'; }
+      /* 弓身時四腳打直、踮腳 */
+      const stiff = arch ? 1 : 0;
+      const earA = sad || fright ? -32 : act.n === 'run' ? 8 : 0;
+      for (const e of [RS.en, RS.ef]) if (e) e.setAttribute('transform', `rotate(${earA})`);
+      const dir = act.to == null ? (walkX < 200 ? 1 : -1) : act.to >= act.from ? 1 : -1, ph = t * gait[0] * (sad ? 0.75 : 1), A = RM ? 0 : gait[1], hopG = P.habit === 'rabbit';
+      $('ps').setAttribute('transform', `scale(${r(dir * sx * 108) / 100},${r(sy * 108) / 100})`);
+      /* 大腿依相位前後擺；腳往前收的那半步膝蓋彎起來 */
+      RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; const hindL = i >= 2; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A + (stiff && hindL ? 12 : 0))})`); const kn = RS.knees[i]; if (kn) kn.setAttribute('transform', `rotate(${r(Math.max(0, -Math.cos(ph + pair)) * A * 1.3 - (stiff && hindL ? 20 : 0))})`); });
+      if (RS.hd) RS.hd.setAttribute('transform', `translate(${arch ? 2 : 0},${r((RM ? 0 : Math.sin(ph * 2) * 1.2) + (sad ? 2 : 0) + (arch ? 5 : 0))}) rotate(${sad ? 10 : 0})`);
+      const tailBase = fright ? (RS.tp ? 10 : 35) : sad ? -150 : 0, tailWag = RM || sad ? 0 : Math.sin(t * (wag ? 16 : 6)) * (wag ? 20 : 8);
+      if (RS.tl) RS.tl.setAttribute('transform', `rotate(${r(tailBase + tailWag)}) scale(${fright && !RS.tp ? 1.35 : sad ? 0.8 : 1})`);
+      if (RS.wg) RS.wg.setAttribute('transform', `rotate(${r(RM ? 0 : act.n === 'hopping' || act.n === 'run' ? Math.sin(t * 24) * 18 : Math.sin(t * 4) * 4)})`);
+    }
     $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})`);
+    // 鏡頭跟著寵物平移（viewBox 寬＝依畫面比例）；拖曳環顧時暫停跟隨
+    if (!AR) {
+      const W = innerWidth || 400, Hh = innerHeight || 300, vw = Math.min(400, 300 * W / Hh);
+      const want = vw < 399 ? Math.max(0, Math.min(400 - vw, walkX - vw / 2)) : 0;
+      if (camX == null) camX = want;
+      else if (now >= manualUntil) camX += wrapD(want - camX) * (RM ? 1 : 0.06);
+      // 取離寵物最近的那一圈來畫，寵物永遠在主圈
+      const vx = camX + LOOP * Math.round((walkX - camX - vw / 2) / LOOP);
+      SVG.setAttribute('viewBox', `${r(vx)} 0 ${r(vw)} 300`);
+    }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
     if (RM) { handOn = false; heldOn = false; }
     $('hand').style.display = handOn ? '' : 'none'; $('held').style.display = heldOn ? '' : 'none';
@@ -300,8 +378,13 @@
       R.mn.setAttribute('transform', act && (act.n === 'nose' || act.n === 'sniff') && !RM ? `translate(0,${r(Math.sin(t * 45) * 1.2)}) scale(1,${r((1 + Math.sin(t * 45) * 0.15) * 100) / 100})` : '');
     }
     if (!RM) {
-      if (R.tw) R.tw.setAttribute('transform', `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
+      /* 坐姿：心情低落夾尾巴；受驚、洗澡（貓不喜歡水）耳朵往後貼、貓炸毛 */
+      const sadF = g === 0 && !sleeping, catL = P.habit === 'cat' || P.habit === 'leopardcat';
+      const frightF = em === 'wow' || (catL && act && act.n === 'bath' && (t - act.t0) / act.d < 0.65);
+      if (R.tw) R.tw.setAttribute('transform', sadF && !wag ? `rotate(${R.tsd * 65}) scale(.8)` : `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
+      if (R.el) [[R.el, -1], [R.er, 1]].forEach(([el, sd]) => { if (!el) return; const a = frightF ? 35 : 0; el.setAttribute('transform', a ? `rotate(${sd * a},${el.dataset.bx},${el.dataset.by})` : ''); });
       if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
+      if (R.fl) { R.fl.setAttribute('transform', `translate(0,${r(-fL)})`); R.fr.setAttribute('transform', `translate(0,${r(-fR)})`); }
       if (R.ar) R.ar.setAttribute('transform', `rotate(${r(aR)})`);
       if (R.wl) { R.wl.setAttribute('transform', `rotate(${r(-flap)})`); R.wr.setAttribute('transform', `rotate(${r(flap)})`); }
       for (const a of amb) a.upd(a.el, t);
@@ -327,6 +410,7 @@
   const wake = () => { if (manualSleep) { manualSleep = false; post({ type: 'sleep', on: false }); } };
   const interact = (kind) => { if (busy()) return false; wake(); play(kind, { pat: 3.2, tickle: 1.8, five: 1.8, feed: 5, ball: 5, bath: 3.4 }[kind]); if (kind === 'pat') SND.pat(); return true; };
   window.petCmd = function (m) {
+    if (m.type !== 'update') manualUntil = 0;
     switch (m.type) {
       case 'update': {
         const stageChanged = m.stage != null && m.stage !== S.stage;
@@ -361,7 +445,7 @@
   };
   window.addEventListener('message', (e) => { if (e.data && e.data.petCmd) window.petCmd(e.data.petCmd); });
   // 點寵物：上半身摸頭、下半身搔癢
-  $('pp').addEventListener('click', (e) => { const b = $('pa').getBoundingClientRect(); const k = e.clientY < b.top + b.height * 0.55 ? 'pat' : 'tickle'; if (interact(k)) post({ type: 'interacted', kind: k }); });
+  $('pp').addEventListener('click', (e) => { if (dragged) { dragged = false; return; } const b = $('pa').getBoundingClientRect(); const k = e.clientY < b.top + b.height * 0.55 ? 'pat' : 'tickle'; if (interact(k)) post({ type: 'interacted', kind: k }); });
 
   document.body.style.background = AR ? 'transparent' : C.art.stage;
   $('bfb').innerHTML = petBallSvg(ballK, C);

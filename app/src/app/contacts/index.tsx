@@ -125,7 +125,7 @@ export default function Contacts() {
   const set = (p: Partial<Form>) => form && setForm({ ...form, ...p });
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.bg }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.bg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="contacts">
         <BackHeader title="通訊錄" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
