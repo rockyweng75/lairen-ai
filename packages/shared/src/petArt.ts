@@ -962,20 +962,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const MGHOOD = is('magpie', 'belly', 'feather', 'vmark'), MGCAP = is('magpie', 'none'), NUTC = is('magpie', 'spots'), JAY = is('magpie', 'stripes');
   const R2 = seed(7331);
   /* 虎斑：一條條細碎、長短不一的深色紋 */
-  const brindle = (x0: number, y0: number, w: number, hgt: number, n: number, sw: number, o: number) => Array.from({ length: n }, (_, j) => {
-    /* 每一條紋斷成 2～4 段兩端尖的碎片，段與段之間留空隙、略為錯位，整條稍微斜、微彎 */
-    const cx = x0 + (j + 0.5) * w / n + (R2() - 0.5) * w / n * 0.5, slant = -0.18 + (R2() - 0.5) * 0.2, segs = 2 + Math.floor(R2() * 2);
-    let y = y0 + R2() * hgt * 0.15, out = '';
-    const yEnd = y0 + hgt * (0.8 + R2() * 0.2), step = (yEnd - y) / segs;
-    for (let k = 0; k < segs; k++) {
-      const len = step * (0.7 + R2() * 0.25), ya = y + (step - len) * R2(), yb = ya + len, dx = (R2() - 0.5) * 2;
-      const xa = cx + (ya - y0) * slant + dx, xb = cx + (yb - y0) * slant + dx + (R2() - 0.5) * 1.2, ww = sw * (1 + R2() * 0.7), bend = (R2() - 0.5) * len * 0.25;
-      const mx = (xa + xb) / 2 + bend, my = (ya + yb) / 2, L = Math.hypot(xb - xa, yb - ya) || 1, nx = (yb - ya) / L * ww, ny = -(xb - xa) / L * ww;
-      if (R2() > 0.08) out += `<path d="M${r(xa)},${r(ya)}Q${r(mx + nx)},${r(my + ny)} ${r(xb)},${r(yb)}Q${r(mx - nx)},${r(my - ny)} ${r(xa)},${r(ya)}Z" fill="${dk(c1, 0.5)}" opacity="${o}"/>`;
-      y += step;
-    }
-    return out;
-  }).join('');
+  const brindle = (x0: number, y0: number, w: number, hgt: number, n: number, sw: number, o: number) => Array.from({ length: n }, (_, j) => { const x = x0 + (j + 0.5) * w / n + (R2() - 0.5) * w / n * 0.6, l = hgt * (0.55 + R2() * 0.45), y = y0 + (hgt - l) * R2(); return `<path d="M${r(x)},${r(y)}q${r(-1.5 - R2() * 2)},${r(l * 0.5)} ${r(-0.5 + R2())},${r(l)}" fill="none" stroke="${dk(c1, 0.5)}" stroke-width="${r(sw * (0.7 + R2() * 0.6))}" stroke-linecap="round" opacity="${o}"${R2() < 0.7 ? ` stroke-dasharray="${r(l * (0.3 + R2() * 0.35))} ${r(2 + sw)} ${r(l * 2)}"` : ''}/>`; }).join('');
   const light = TUX ? C.art.white : H === 'deer' && (p.pattern === 'spots' || p.pattern === 'feather' || p.pattern === 'none') ? C.art.white : c3;
   /* 腿：大腿＋小腿兩段；0、2 是近側（前、後），1、3 是遠側（顏色較深、畫在身體後面）。
      `${id}s${i}` 在髖／肩轉動、`${id}k${i}` 在膝轉動；後腿靜止時大腿前傾、小腿後斜（跗關節） */
