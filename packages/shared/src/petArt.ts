@@ -1265,13 +1265,21 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : p.acc === 'flower' ? `<g transform="translate(-6,${-hr + 2})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(Math.cos((a * Math.PI) / 180) * 4)}" cy="${r(Math.sin((a * Math.PI) / 180) * 4)}" r="3" fill="${C.art.pet15}"/>`).join('')}<circle r="2.4" fill="${C.art.pet16}"/></g>` : '';
   const neckAcc = p.acc === 'scarf' ? `<path d="M${r(hx - hrE * 0.7)},${r(hy + hrE * 0.7)}Q${r(hx)},${r(hy + hrE * 1.15)} ${r(hx + hrE * 0.5)},${r(hy + hrE * 0.75)}" fill="none" stroke="${C.art.pet15}" stroke-width="6" stroke-linecap="round"/><path d="M${r(hx - hrE * 0.5)},${r(hy + hrE * 0.9)}l-6,12" stroke="${C.art.pet15}" stroke-width="5" stroke-linecap="round"/>`
     : p.acc === 'bow' ? `<g transform="translate(${r(hx - hrE * 0.1)},${r(hy + hrE * 0.95)})"><path d="M0,0l-7,-4v8Z M0,0l7,-4v8Z" fill="${C.art.pet15}" ${stk}/></g>` : '';
+  const tigPad = !TIG ? '' : `<ellipse cx="${r(n1x - 6)}" cy="${r(n2y - 2)}" rx="5.6" ry="3.4" fill="${C.art.white}"/><path d="M${r(n1x - 10.5)},${r(n2y + 0.4)}Q${r(n1x - 6)},${r(n2y + 2.2)} ${r(n1x - 2)},${r(n2y + 0.2)}" fill="none" stroke="${dk(C.art.white, 0.12)}" stroke-width="1.2" stroke-linecap="round"/>`;
+  /* 唇線與犬齒放在嘴的群組（${id}smn），哈氣張嘴時一起隱藏 */
+  const tigLip = !TIG ? '' : (() => {
+    const mx = n1x - 2.5, ly = n2y + 0.6, back = pm * h * 0.7 + 8;
+    return `<path d="M${r(mx - 3.4)},${r(ly + 0.3)}l1.1,3.2l1.4,-3Z" fill="${C.art.white}" stroke="${C.art.ink}" stroke-width=".8" stroke-linejoin="round"/>`
+      + `<path d="M${r(n1x - 1.5)},${r(n1y + nh)}L${r(mx)},${r(ly)}Q${r(mx - back * 0.45)},${r(ly + 2.6)} ${r(mx - back)},${r(ly - 0.2)}" fill="none" stroke="${C.art.ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  })();
   const headShape = BIRD
     ? `<defs><clipPath id="${id}hc"><ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}"/></clipPath></defs><ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${mgHead}${shadeD(`M${r(-hr)},0a${r(hr)} ${r(hr * 0.95)} 0 1 0 ${r(hr * 2)} 0a${r(hr)} ${r(hr * 0.95)} 0 1 0 ${r(-hr * 2)} 0Z`, 2, -3.5, 0.12)}<ellipse cx="${r(-hr * 0.1)}" cy="${r(-hr * 0.6)}" rx="${r(hr * 0.4)}" ry="${r(hr * 0.16)}" fill="${C.art.white}" opacity=".22"/></g>${birdFx}${brow}`
-    : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${faceFx}${shadeD(headD, 2.5, -4, 0.12)}<ellipse cx="${r(h * 0.1)}" cy="${r(-h * 0.62)}" rx="${r(h * 0.38)}" ry="${r(h * 0.16)}" fill="${C.art.white}" opacity=".22" transform="rotate(12,${r(h * 0.1)},${r(-h * 0.62)})"/><g id="${id}smn">${mouth}</g>${hiss}${tuft}</g>${brow}`;
+    : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${faceFx}${shadeD(headD, 2.5, -4, 0.12)}<ellipse cx="${r(h * 0.1)}" cy="${r(-h * 0.62)}" rx="${r(h * 0.38)}" ry="${r(h * 0.16)}" fill="${C.art.white}" opacity=".22" transform="rotate(12,${r(h * 0.1)},${r(-h * 0.62)})"/>${tigPad}<g id="${id}smn">${TIG ? tigLip : mouth}</g>${hiss}${tuft}</g>${brow}`;
   /* 駝鹿下巴的垂肉 */
   const dewlap = MOOSE ? `<path d="M${r(chx - 7)},${r(chy - 2)}Q${r(chx - 7)},${r(chy + 9)} ${r(chx - 4)},${r(chy + 10)}Q${r(chx - 1)},${r(chy + 9)} ${r(chx - 1)},${r(chy - 2)}Z" fill="${dk(headFill, 0.1)}" ${stk}/>` : '';
   /* 老虎：吻部的鬍鬚斑點、頰後往外翹的白色鬃毛、黑色眼線 */
-  const tigFx = !TIG ? '' : [0, 1, 2].map((rw) => [0, 1, 2].map((c) => `<circle cx="${r(n1x - 5 - c * 2.6 - rw * 0.8)}" cy="${r(n2y - 1.5 + rw * 2.2)}" r="0.65" fill="${C.art.ink}" opacity=".7"/>`).join('')).join('')
+  /* 老虎的嘴：鼓起的鬍鬚墊、黑色唇線（上唇往後下垂、嘴角較深）、露出一點犬齒尖、白色下巴 */
+  const tigFx = !TIG ? '' : [0, 1, 2].map((rw) => [0, 1, 2].map((c) => `<circle cx="${r(n1x - 5 - c * 2.6 - rw * 0.8)}" cy="${r(n2y - 4 + rw * 1.9)}" r="0.65" fill="${C.art.ink}" opacity=".7"/>`).join('')).join('')
     + (() => { const pts = Array.from({ length: 5 }, (_, j) => { const u = j / 4; const a = Math.PI * (0.62 + u * 0.3); return [r(Math.cos(a) * h * 0.9 - h * 0.02), r(Math.sin(a) * h * 0.82 + h * 0.05)] as [number, number]; }); return `<path d="M${pts[0][0]},${pts[0][1]}${furry(pts, -4.5)}Z" fill="${C.art.white}"/><path d="M${pts[0][0]},${pts[0][1]}${furry(pts, -4.5)}" fill="none" ${stk}/>`; })()
     + `<path d="M${r(ex - erx - 0.5)},${r(ey + 0.5)}Q${r(ex)},${r(ey + ery + 1.6)} ${r(ex + erx + 2.5)},${r(ey + 1.5)}" fill="none" stroke="${C.art.ink}" stroke-width="1.3" stroke-linecap="round"/>`;
   /* 鼻頭的反光 */
