@@ -998,15 +998,16 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     for (let k = 0; k <= N; k++) { const v = k / N, a = ((a0 + (a1 - a0) * v) * Math.PI) / 180, w = W * Math.pow(Math.sin(Math.PI * v), 0.7) + 0.05; O.push(`${r(cx + Math.cos(a) * (R + w))},${r(cy + Math.sin(a) * (R + w) * ry)}`); I.push(`${r(cx + Math.cos(a) * (R - w))},${r(cy + Math.sin(a) * (R - w) * ry)}`); }
     return `M${O.join('L')}L${I.reverse().join('L')}Z`;
   };
-  /* 老虎身上的條紋：由 (x,y) 往下長 l、微彎（b）的帶狀，外端圓鈍、中段寬度接近均勻、內端收尖 */
+  /* 老虎身上的條紋：由 (x,y) 往下長 l、微彎（b）的線條，兩端圓頭、往內只微微變細 */
   const tstripe = (x: number, y: number, l: number, W: number, b: number) => {
     const N = 12, Lp: string[] = [], Rp: string[] = [];
     for (let k = 0; k <= N; k++) {
       const v = k / N, u = 1 - v, px = u * u * x + 2 * u * v * (x + b) + v * v * (x + b * 0.3), py = y + l * v;
-      const dx = 2 * u * b + 2 * v * (b * 0.3 - b), dy = l, m = Math.hypot(dx, dy) || 1, w = W * Math.min(1, 0.55 + v * 4) * (1 - 0.85 * Math.pow(v, 1.8)) + 0.05;
+      const dx = 2 * u * b + 2 * v * (b * 0.3 - b), dy = l, m = Math.hypot(dx, dy) || 1, w = W * (1 - 0.3 * Math.pow(v, 2)) + 0.05;
       Lp.push(`${r(px + dy / m * w)},${r(py - dx / m * w)}`); Rp.push(`${r(px - dy / m * w)},${r(py + dx / m * w)}`);
     }
-    return `M${Lp[0]}Q${r(x)},${r(y - W * 0.9)} ${Rp[0]}L${Rp.slice(1).join('L')}L${Lp.slice(1).reverse().join('L')}Z`;
+    const ex2 = x + b * 0.3, ey2 = y + l + W * 0.7;
+    return `M${Lp[0]}Q${r(x)},${r(y - W * 1.3)} ${Rp[0]}L${Rp.slice(1).join('L')}Q${r(ex2)},${r(ey2)} ${Lp[N]}L${Lp.slice(0, N).reverse().join('L')}Z`;
   };
   const band = (cx: number, cy: number, len: number, W: number) => brush(cx, cy - len / 2, cx + 1.5, cx + (R3() - 0.5), len, W, 90 + (R3() - 0.5) * 16, strC, 0.9);
   const rosette = (cx: number, cy: number, rr: number) => { const a0 = R3() * 360, arc = (a: number, b: number) => { const p = (t: number) => [cx + Math.cos((t * Math.PI) / 180) * rr, cy + Math.sin((t * Math.PI) / 180) * rr * 0.8]; const [x1, y1] = p(a), [x2, y2] = p(b); return `M${r(x1)},${r(y1)}A${r(rr)} ${r(rr * 0.8)} 0 0 1 ${r(x2)},${r(y2)}`; };
@@ -1104,8 +1105,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const bcx = 0, bcy = by + bh * 0.85, th = ((-196 + (i + 0.5) * 212 / 13 + (R3() - 0.5) * 5) * Math.PI) / 180;
     const px = bcx + Math.cos(th) * bl * 1.08, py = bcy + Math.sin(th) * bh * 2, vx = bcx - px, vy = bcy - py, L = Math.hypot(vx, vy);
     const ang = (Math.atan2(-vx, vy) * 180) / Math.PI, l = L * (i % 2 ? 0.62 : 0.8) * (0.9 + R3() * 0.15);
-    /* 不走三角形：外側圓鈍、寬度大致均勻，到內側才收尖的微彎長條 */
-    const W = (i % 2 ? 2.2 : 2.9) * (0.9 + R3() * 0.2), b = (R3() - 0.5) * 6;
+    /* 寬度略有差異的線條（每道 0.85～1.15 倍，同一道只微微變細），兩端圓頭、微彎 */
+    const W = 1.7 * (0.85 + R3() * 0.3), b = (R3() - 0.5) * 6;
     return `<g transform="rotate(${r(ang)},${r(px)},${r(py)})"><path d="${tstripe(px, py, l, W, b)}" fill="${strC}" opacity=".88"/></g>`;
   }).join('');
   else if (STR) { const N = TIGER ? 10 : 7; pat = Array.from({ length: N }, (_, i) => { const u = -0.82 + (i + 0.5) * 1.64 / N + (R3() - 0.5) * 0.08, l = bh * (TIGER ? 1.5 : 1.25) * (0.75 + R3() * 0.3); return stripe(bl * u, by - bh * 0.98 + Math.abs(u) * bh * 0.12, l, TIGER ? 3.4 : 2.8, (R3() - 0.5) * 14 + u * 10); }).join('') + (TABBY ? `<path d="M${r(-bl * 0.85)},${r(by - bh * 0.98)}Q0,${r(by - bh * 1.18)} ${r(bl * 0.75)},${r(by - bh * 1.0)}" fill="none" stroke="${strC}" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>` : ''); }
