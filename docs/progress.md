@@ -469,3 +469,8 @@
 - 新元件 `SettingsGroup`／`SettingsRow`（components/SettingsList.tsx）：分組卡片、分隔線、圖示＋標題＋說明＋右側（數值、開關、箭頭）
 - household.tsx：頁首家庭卡（改名改成鉛筆鈕 `household-rename`）、邀請與裝置併入成員區、同步方式改清單列、模組開關附圖示、入口依「通知與安全／親友與聯絡人／說明與回饋／關於」分組、離開家庭獨立成危險列；testID 全部保留
 - 驗證：tsc、web 建置；e2e modules、relay、security57 通過
+
+## 2026-12-08 生活資訊設定重構
+- life/settings.tsx 改用 SettingsGroup／SettingsRow：降雨提醒由兩個 Chip 改為開關（`life-push-toggle`），併入「今天頁」；新增地點、新增路線／站牌由標題列小按鈕改為清單列（testID 保留）；地點與車班列加圖示
+- SourcesSection：每個來源一列，依來源給圖示，右側狀態徽章＋箭頭
+- 驗證：tsc、web 建置；e2e life、life-more、gps-weather 通過
