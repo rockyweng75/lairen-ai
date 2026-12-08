@@ -145,8 +145,8 @@
   const BIRDS = ['bird', 'magpie', 'raptor'];
   /* 互動都用側面圖（站著、趴著或翻肚）做 */
   const IA = { pat: 1, tickle: 1, five: 1, feed: 1, bath: 1, ball: 1 };
-  /* 側面圖的位置（寵物面向右、腳底為 0，已含舞台的 1.08 倍） */
-  const SG = () => { const s = 1.08, m = SMETA; return { hx: (m.hx || 30) * s, hy: (m.fy || -50) * s, hr: (m.hr || 20) * s, bt: (m.bt || -45) * s, bb: (m.bb || -15) * s, hw: (m.hw || 40) * s, lie: (m.lie || 0) * s, k: (m.k || 1) * s, LH: m.lieHead || 0 }; };
+  /* 側面圖的位置（寵物面向右、腳底為 0，已含舞台的 1.08 倍）；k＝頭的群組內座標換算成畫面的倍數 */
+  const SG = () => { const s = 1.08, m = SMETA; return { hx: (m.hx || 30) * s, hy: (m.fy || -50) * s, hr: (m.hr || 20) * s, bt: (m.bt || -45) * s, bb: (m.bb || -15) * s, hw: (m.hw || 40) * s, lie: (m.lie || 0) * s, k: (m.k || 1) * s * (m.hs || 1), LH: m.lieHead || 0 }; };
   /* 趴下時四隻腳的角度 [大腿, 膝]（鹿的前腳折起） */
   const lieLegs = (q) => [0, 1, 2, 3].map((i) => (i >= 2 ? [-70 * q, 140 * q] : P.habit === 'deer' ? [-40 * q, 125 * q] : [-74 * q, 4 * q]));
   /* 以 (px,py) 為軸順時針轉 deg 度 */
