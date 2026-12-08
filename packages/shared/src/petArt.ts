@@ -620,7 +620,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   }
   const hl = shade + `<ellipse cx="${r(hw * 0.35)}" cy="-4" rx="${r(hw)}" ry="20" fill="${c[2]}" opacity=".3"/>` + (p.fur === 'smooth' ? `<ellipse cx="${r(-hw * 0.38)}" cy="${r(top * 0.72)}" rx="10" ry="6" fill="${C.art.white}" opacity=".8" transform="rotate(-25 ${r(-hw * 0.38)} ${r(top * 0.72)})"/>` : '');
   let fur = '';
-  if (p.fur === 'tuft' && !wc) fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
+  if (p.fur === 'tuft' && !wc && !br) fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
   // 黃金獵犬長毛：柔軟往下垂的波浪毛束（不是尖刺），身側由上而下層層覆蓋
   if (GOLD) fur = `<path d="M-7,${r(top + 4)}C-5,${r(top - 3)} -1,${r(top - 3)} 0,${r(top + 2)}C1,${r(top - 4)} 6,${r(top - 3)} 7,${r(top + 4)}" fill="none" stroke="${OL}" stroke-width="1.6" stroke-linecap="round"/>`;
   else if (POODLE) { const rx = PRX, ry = PRY; fur = [200, 225, 250, 270, 290, 315, 340].map((deg) => { const t = deg * Math.PI / 180, x = Math.cos(t) * (rx - 4), y = fy - 2 + Math.sin(t) * (ry - 4); return `<path d="M${r(x - 3)},${r(y)}a3,3 0 1,1 3.5,2.6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".5"/>`; }).join(''); }
@@ -957,7 +957,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const P = p.pattern, is = (h: string, ...ps: string[]) => H === h && ps.includes(P);
   const TUX = is('cat', 'belly'), CALI = is('cat', 'spots'), TABBY = is('cat', 'stripes'), CPT = is('cat', 'vmark', 'feather'), CMIX = is('cat', 'none');
   const SHIBA = is('dog', 'belly'), DAL = is('dog', 'spots'), HUSKY = is('dog', 'vmark'), POODLE = is('dog', 'scales'), GOLD = is('dog', 'feather'), DMIX = is('dog', 'none');
-  const BPANDA = is('twbear', 'spots'), RPAN = is('twbear', 'stripes'), POLAR = is('twbear', 'feather');
+  const BPANDA = is('twbear', 'spots'), RPAN = is('twbear', 'stripes'), POLAR = is('twbear', 'feather'), BSUN = is('twbear', 'belly'), BTWB = is('twbear', 'vmark'), BSPEC = is('twbear', 'scales'), TEDDY = is('twbear', 'none');
   const CHEE = is('leopardcat', 'belly'), LEO = is('leopardcat', 'spots'), TIGER = is('leopardcat', 'stripes'), LYNX = is('leopardcat', 'vmark'), LIONW = is('leopardcat', 'feather'), CLOUD = is('leopardcat', 'none'), PANTH = is('leopardcat', 'scales'), PUMA = is('leopardcat', 'solid');
   /** 大型貓科（老虎以外）：小圓耳，和正面一致 */
   const BIGC = CHEE || PANTH || PUMA || LIONW || CLOUD;
@@ -1173,6 +1173,12 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   if (POODLE) pat = Array.from({ length: 14 }, (_, i) => `<circle cx="${r(-bl * 0.85 + (i % 7) * bl * 0.28 + (i >= 7 ? bl * 0.14 : 0))}" cy="${r(by - bh * (i >= 7 ? 0.1 : 0.6))}" r="3.2" fill="none" stroke="${dk(c1, 0.25)}" stroke-width="1.3"/>`).join('');
   if (DUTCH) pat = `<path d="M${r(bl * 0.15)},${r(by - bh * 1.2)}Q${r(bl * 0.3)},${r(by)} ${r(bl * 0.15)},${r(by + bh * 1.2)}H${r(bl * 1.2)}V${r(by - bh * 1.2)}Z" fill="${C.art.white}"/>`;
   if (BPANDA) pat = `<path d="M${r(bl * 0.15)},${r(by - bh * 1.2)}Q${r(bl * 0.35)},${r(by)} ${r(bl * 0.2)},${r(by + bh * 1.2)}H${r(bl * 0.85)}Q${r(bl * 0.7)},${r(by)} ${r(bl * 0.75)},${r(by - bh * 1.2)}Z" fill="${dk(C.art.white, 0.82)}"/>`;
+  /* 熊胸前（與正面一致）：台灣黑熊白色 V 字月牙、馬來熊黃色胸斑、眼鏡熊淺色胸紋；泰迪熊肚子縫線布塊 */
+  if (BTWB || BSUN || BSPEC) { const x0 = bl * 0.8, x1 = bl * 1.12, y0 = by - bh * 0.2, yb = by + bh * 0.75, y1 = by + bh * 0.05, th = BSUN ? 7 : BSPEC ? 4 : 5.5;
+    pat = BSPEC
+      ? `<path d="M${r(x0)},${r(y0)}Q${r(x0 + 3)},${r(yb)} ${r(x1)},${r(y1)}" fill="none" stroke="${C.art.pet3}" stroke-width="${th}" stroke-linecap="round" opacity=".9"/>`
+      : `<path d="M${r(x0)},${r(y0)}Q${r(x0 + 3)},${r(yb + th)} ${r(x1)},${r(y1 + th * 0.6)}L${r(x1)},${r(y1 - th * 0.4)}Q${r(x0 + 6)},${r(yb - th)} ${r(x0 + th * 0.8)},${r(y0 - 1)}Z" fill="${BSUN ? C.art.pet23 : C.art.pet6}"/>`; }
+  if (TEDDY) pat = `<ellipse cx="${r(bl * 0.15)}" cy="${r(by + bh * 0.45)}" rx="${r(bl * 0.5)}" ry="${r(bh * 0.55)}" fill="${c3}" stroke="${dk(c1, 0.35)}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/><path d="M${r(-bl * 0.9)},${r(by - bh * 0.95)}Q0,${r(by - bh * 1.15)} ${r(bl * 0.85)},${r(by - bh * 0.9)}" fill="none" stroke="${dk(c1, 0.35)}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>`;
   if (RPAN) pat = `<ellipse cx="0" cy="${r(by + bh * 0.9)}" rx="${r(bl * 0.9)}" ry="${r(bh * 0.5)}" fill="${dk(c1, 0.55)}"/>`;
   if (DJUN) pat = `<path d="M${r(-bl * 0.9)},${r(by - bh * 0.75)}Q0,${r(by - bh * 1.15)} ${r(bl * 0.8)},${r(by - bh * 0.8)}" fill="none" stroke="${dk(c1, 0.55)}" stroke-width="3.2" stroke-linecap="round"/>`;
   if (CLOUD) pat = [[-0.5, -0.5], [0.05, -0.65], [0.5, -0.3], [-0.2, 0.05]].map(([u, v]) => `<ellipse cx="${r(bl * u)}" cy="${r(by + bh * v)}" rx="${r(bl * 0.2)}" ry="${r(bh * 0.24)}" fill="${dk(c1, 0.25)}" stroke="${dk(c1, 0.6)}" stroke-width="1.8"/>`).join('');
@@ -1202,7 +1208,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : p.extra === 'wings' ? `<g transform="translate(${r(-bl * 0.1)},${r(by - bh * 0.9)})"><g id="${id}sw"><path d="M0,0C-6,-14 -22,-16 -26,-6C-18,-6 -10,0 0,0Z" fill="${C.art.white}" ${stk}/></g></g>` : '';
   /* 頭 */
   const earKind = BIRD ? 'none' : TWD ? 'cat' : TIG || BIGC ? 'bear' : H === 'deer' ? 'leaf' : H === 'pangolin' ? 'tiny' : H === 'hamster' || H === 'macaque' || H === 'twbear' ? 'bear' : H === 'rabbit' ? (p.ears === 'lop' ? 'lop' : 'bunny') : p.ears;
-  const earC = TIGER ? dk(c1, 0.6) : CPT || HIMA ? catD : DAL ? dalC : HUSKY ? dk(c1, 0.5) : BPANDA ? dk(C.art.white, 0.82) : base;
+  const earC = TIGER ? dk(c1, 0.6) : RPAN ? C.art.white : CPT || HIMA ? catD : DAL ? dalC : HUSKY ? dk(c1, 0.5) : BPANDA ? dk(C.art.white, 0.82) : base;
   /* 耳朵位置：熊在頭頂偏後、獼猴在頭的側面、鹿往後斜 */
   const earAt: Record<string, [number, number]> = { twbear: [-0.3, 0.06], macaque: [-0.05, 0.85], deer: [-0.3, 0.12] };
   const earPos = earAt[H] ?? [0, 0];
@@ -1306,6 +1312,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     CPT ? `<ellipse cx="${r(n1x - h * 0.42)}" cy="${r((n1y + chy) / 2)}" rx="${r(h * 0.55)}" ry="${r(h * 0.48)}" fill="${catD}" opacity=".9"/>` : '',
     HIMA ? `<ellipse cx="${r(n1x - 3)}" cy="${r(n1y + 3)}" rx="${r(h * 0.32)}" ry="${r(h * 0.28)}" fill="${catD}"/>` : '',
     HUSKY ? `<ellipse cx="${r(h * 0.5)}" cy="${r(h * 0.55)}" rx="${r(h * 0.75)}" ry="${r(h * 0.42)}" fill="${C.art.white}"/><ellipse cx="${r(n1x - h * 0.3)}" cy="${r((n1y + chy) / 2 + 1)}" rx="${r(h * 0.45)}" ry="${r((chy - n1y) * 0.6)}" fill="${C.art.white}"/><ellipse cx="${r(ex + 1)}" cy="${r(ey - 6.5)}" rx="3.2" ry="2" fill="${C.art.white}"/>` : '',
+    BSPEC ? `<path d="M${r(ex + erx + 3)},${r(ey - 2)}Q${r(ex)},${r(ey - ery - 6)} ${r(ex - erx - 3)},${r(ey + 1)}Q${r(ex - 1)},${r(ey + ery + 6)} ${r(n1x - 6)},${r(n2y + 1)}" fill="none" stroke="${C.art.pet3}" stroke-width="3.2" stroke-linecap="round"/>` : '',
+    RPAN ? `<ellipse cx="${r(ex + 0.5)}" cy="${r(ey - ery - 4)}" rx="3.6" ry="2.2" fill="${C.art.white}"/><path d="M${r(ex)},${r(ey + ery + 1)}Q${r(ex + 1)},${r(ey + ery + 7)} ${r(ex - 2)},${r(n2y + 4)}" fill="none" stroke="${dk(c1, 0.3)}" stroke-width="3.2" stroke-linecap="round"/>` : '',
     SHIBA ? `<ellipse cx="${r(h * 0.35)}" cy="${r(h * 0.5)}" rx="${r(h * 0.5)}" ry="${r(h * 0.3)}" fill="${C.art.white}"/>` : '',
     DMIX ? `<ellipse cx="${r(n1x - 2)}" cy="${r((n1y + n2y) / 2 + 1)}" rx="${r(h * 0.28)}" ry="${r((n2y - n1y) * 0.8 + 2.5)}" fill="${dk(c1, 0.6)}"/>` : '',
     CHEE ? `<path d="M${r(ex + 1.5)},${r(ey + 3.5)}Q${r(ex + 4)},${r(ey + 9)} ${r(n1x - 5)},${r(mY + 1)}" fill="none" stroke="${C.art.ink}" stroke-width="1.8" stroke-linecap="round"/>` : '',
