@@ -486,3 +486,4 @@
 - shared：`petFace`（生理需求 → 單一主要表情，依優先順序）、`petFaceOf`（沒有生理需求時依全家狀態）、`petEmoteSvg` 心情小圖示；作圖的眼睛、眉毛、嘴巴、腮紅改由主要表情決定，不再疊加（移除 mood＜20 的眼淚）
 - App：今天頁卡片、家人的寵物縮圖改用各自的生理需求表情＋小圖示；舞台小圖示定時冒出、待機動作跟著表情、病倒轉圈圈眼
 - 測試：petFace.test.ts；舞台以 Playwright 跑過無 JS 錯誤
+- 狀態的對應動作：`PET_FACE_MOTIONS`（shared）＋舞台 9 個新動作（bounce、hum、lick、scratch、doze、sigh、kick、shiver、sneeze）；待機依表情加權穿插、表情改變時先播一次；App 測試檢查每個動作舞台都有實作

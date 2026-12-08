@@ -13,7 +13,7 @@
   const seed = (n) => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 
   let P = INIT.parts, B = INIT.scene, S = { ...INIT.look, stage: INIT.stage };
-  let MOT = INIT.motions, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
+  let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
   const AR = !!INIT.ar;
@@ -117,6 +117,8 @@
     level() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.16, 'triangle', 0.16, i * 0.11)); },
     evolve() { tone(300, 1400, 1.1, 'sine', 0.12); [784, 988, 1175, 1568].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.14, 1 + i * 0.12)); },
     snore() { tone(140, 95, 1.2, 'sine', 0.08); },
+    sneeze() { tone(700, 1100, 0.12, 'sine', 0.06); tone(1300, 260, 0.18, 'sawtooth', 0.07, 0.14); },
+    sigh() { const b = pitch(); tone(b * 0.7, b * 0.35, 0.7, 'sine', 0.07); },
     hop() { const b = pitch(); tone(b * 0.6, b * 1.2, 0.15, 'sine', 0.1); },
     yawn() { const b = pitch(); tone(b * 0.9, b * 0.45, 0.6, 'sine', 0.1); },
     bubble() { for (let i = 0; i < 8; i++) { const f = 900 + Math.random() * 700; tone(f, f * 1.6, 0.06, 'sine', 0.06, i * 0.14); } },
@@ -151,7 +153,9 @@
   let handOn = false, heldOn = false, handKey = '', heldKey = '';
   function hand(tp, x, y, rt, fl, op) { handOn = true; const far = Math.max(0, Math.abs(x - walkX) - 120) / 50; $('hand').setAttribute('opacity', r(Math.max(0, Math.min(1, (op ?? 1) - far)) * 100) / 100); const k = tp + skin; if (k !== handKey) { $('hand').innerHTML = petHandSvg(tp, skin, C); handKey = k; } $('hand').setAttribute('transform', `translate(${r(x)},${r(y)}) rotate(${r(rt || 0)}) scale(${fl || 1},1)`); }
   function held(f, b, x, y) { heldOn = true; const k = f + b; if (k !== heldKey) { $('held').innerHTML = petFoodSvg(f, b, 'fm' + b, C); heldKey = k; } $('held').setAttribute('transform', `translate(${r(x)},${r(y)}) scale(1.15)`); }
-  const motOf = (n) => MOT.find((x) => x[0] === n) || HAB.find((x) => x[0] === n);
+  const motOf = (n) => MOT.find((x) => x[0] === n) || HAB.find((x) => x[0] === n) || Object.values(FMOT).flat().find((x) => x[0] === n);
+  /* 狀態的對應動作：播一個（有台詞就說） */
+  const playFace = (F) => { const list = FMOT[F] || []; if (!list.length) return false; const m = list[Math.floor(Math.random() * list.length)]; play(m[0], m[2]); if (m[3]) say(m[3]); return true; };
 
   function play(n, d) {
     const now = performance.now() / 1000; act = { n, t0: now, d, from: walkX }; stageSwapped = false;
@@ -159,8 +163,10 @@
     if (n === 'tuck') act.to = Math.max(110, Math.min(270, walkX + (walkX > 200 ? -45 : 45)));
     if (n === 'walk') act.to = Math.max(110, Math.min(270, walkX + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80)));
     if (n === 'ball') { act.cx = Math.max(150, Math.min(250, walkX)); act.dir = act.cx > 200 ? -1 : 1; act.land = act.cx + act.dir * (70 + Math.random() * 25); act.br = 0; act.px = null; act.fin = null; setTimeout(SND.chirp, 300); }
-    ({ hop: SND.hop, run: SND.hop, puff: SND.shake, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, bath: SND.bubble }[n] || (() => {}))();
+    ({ hop: SND.hop, run: SND.hop, puff: SND.shake, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, bath: SND.bubble, lick: SND.lick, scratch: SND.shake, doze: SND.snore, sigh: SND.sigh, kick: SND.shake, bounce: SND.hop, hum: SND.melody }[n] || (() => {}))();
     if (n === 'rumble') spawn('text', walkX + 30, 195, '咕嚕～');
+    if (n === 'sneeze') setTimeout(SND.sneeze, d * 450);
+    if (n === 'lick') setTimeout(SND.lick, d * 600);
     if (n === 'feed') { act.food = food; act.fav = FAV === food; act.lastBite = 0; [1.6, 2.4, 3.2].forEach((a) => SND.chomp(a)); setTimeout(SND.lick, 3700); }
     ({ standup: SND.chirp, callout: () => { SND.chirp(); setTimeout(SND.chirp, 600); }, dig: SND.shake, tongue: SND.lick, curl: SND.hop, pounce: SND.hop, prance: SND.hop, hopping: SND.hop, swing: SND.chirp, graze: SND.chew, knead: SND.purr, slowblink: SND.purr, groom: SND.lick, playbow: SND.chirp, rollover: SND.chirp, pant: SND.pant, headtilt: SND.chirp, binky: SND.hop, stuff: SND.chew, sing: SND.chirp, flutter: SND.hop }[n] || (() => {}))();
     if (n === 'sing') { setTimeout(SND.chirp, 700); setTimeout(SND.chirp, 1400); }
@@ -182,7 +188,9 @@
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
     if (!act && !sleeping && t > idleNext) {
       /* 待機動作跟著主要表情：餓了肚子咕嚕、髒了抖灰塵、想睡打哈欠、無聊東張西望 */
-      const pool = { happy: ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'], ok: ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'], hungry: ['look', 'walk', 'rumble', 'rumble', 'rumble'], dirty: ['look', 'walk', 'shake', 'shake', 'shake'], sleepy: ['yawn', 'yawn', 'stretch', 'look'], bored: ['look', 'look', 'walk', 'yawn'], sick: ['look', 'yawn'], down: ['look'] }[F] || ['look', 'walk'];
+      const pool = { happy: ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'], ok: ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'], hungry: ['look', 'walk'], dirty: ['look', 'walk'], sleepy: ['stretch', 'look'], bored: ['look', 'walk'], sick: ['look'], down: ['look'] }[F] || ['look', 'walk'];
+      /* 狀態的對應動作（PET_FACE_MOTIONS）：開心時偶爾、其他狀態時常出現 */
+      for (const m of FMOT[F] || []) for (let i = 0; i < (F === 'happy' ? 1 : 3); i++) pool.push(m[0]);
       for (const h of HAB) { if ((h[0] === 'rollover' && g !== 2) || (h[0] === 'puff' && !gloomy()) || (h[0] === 'tuck' && g !== 0)) continue; pool.push(h[0], h[0]); }
       const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n);
       if (m && m[3]) say(m[3]);
@@ -309,6 +317,16 @@
           else if (p < 0.85) { rot = Math.sin(t * 42) * 10; em = 'closed'; if (Math.random() < 0.6) spawn('drop', walkX, cy); }
           else { em = 'happy'; if (Math.random() < 0.25) spawn('sparkle', walkX + (Math.random() - 0.5) * 70, 190 + Math.random() * 50); }
         } break;
+        /* 狀態的對應動作 */
+        case 'lick': { const bd = hasProp('bowl') && walkX > 330 ? -1 : 1; look = bd * 5; rot = bd * 4; mopen = p > 0.25 && p < 0.85 && Math.sin(t * 14) > 0.2; if (p > 0.5 && !act.once) { act.once = 1; spawn('drop', walkX + 6, 230); } } break;
+        case 'scratch': aR = 120 + Math.sin(t * 30) * 22; rot = -6 + Math.sin(t * 30) * 1.5; em = 'closed'; if (Math.random() < 0.12) spawn('dust', walkX + 24, 195 + Math.random() * 20); break;
+        case 'doze': if (p < 0.78) { const q = ease(p / 0.78); piv = true; rot = 9 * q + Math.sin(t * 2) * 1.5 * q; sy *= 1 - 0.06 * q; y = 2 * q; em = p > 0.12 ? 'closed' : 'open'; aL = aR = 0; } else { const q = (p - 0.78) / 0.22; em = 'wow'; y = -Math.sin(Math.PI * q) * 8; if (!act.once) { act.once = 1; spawn('text', walkX + 46, 170, '！'); } } break;
+        case 'sigh': { const q = Math.sin(Math.PI * p); sy *= 1 - 0.09 * q; sx *= 1 + 0.04 * q; aL = -10 * q; aR = 10 * q; em = p > 0.3 && p < 0.8 ? 'closed' : 'open'; if (p > 0.35 && !act.once) { act.once = 1; spawn('text', walkX + 46, 172, '唉～'); } } break;
+        case 'kick': { const s1 = Math.sin(t * 9); fR = Math.max(0, s1) * 7; look = 3; rot = 3; y = 1; if (s1 > 0.95 && Math.random() < 0.5) spawn('dust', walkX + 22, 250); } break;
+        case 'shiver': sx *= 1 + 0.025 * Math.sin(t * 70); rot = Math.sin(t * 55) * 2.5; sy *= 0.94; em = 'closed'; aL = -30; aR = 30; if (Math.random() < 0.02) spawn('sweat', walkX + 24, 200); break;
+        case 'sneeze': if (p < 0.45) { const q = ease(p / 0.45); piv = true; rot = -9 * q; sy *= 1 + 0.05 * q; em = 'closed'; } else { const q = (p - 0.45) / 0.55; piv = true; rot = 12 * (1 - q) * (q < 0.2 ? q / 0.2 : 1); em = q < 0.3 ? 'closed' : 'open'; mopen = q < 0.25; if (!act.once) { act.once = 1; spawn('text', walkX + 48, 172, '哈啾！'); for (let i = 0; i < 4; i++) spawn('drop', walkX + 10, 230); } } break;
+        case 'bounce': y = -Math.abs(Math.sin(p * Math.PI * 3)) * 16; sy *= y > -2 ? 0.93 : 1.04; em = 'happy'; wag = true; aL = 60; aR = -60; if (p > 0.5 && !act.once) { act.once = 1; spawn('heart', walkX, 185); } break;
+        case 'hum': em = 'happy'; rot = Math.sin(t * 4) * 6; wag = true; mopen = Math.sin(t * 6) > 0.4; if (Math.random() < 0.04) spawn('note', walkX + 24, 195); break;
         case 'spin': sx *= Math.cos(p * Math.PI * 2); y = -Math.sin(Math.PI * p) * 18; em = 'happy'; aL = 90; aR = -90; break;
         case 'jump': y = -Math.abs(Math.sin(p * Math.PI * 2)) * 38; em = 'star'; mopen = true; aL = 130; aR = -130; flap = Math.sin(t * 30) * 25; if (Math.random() < 0.12) spawn('star', walkX + (Math.random() - 0.5) * 70, 190); break;
         case 'evolve': { const q = Math.sin(p * Math.PI * 8); sx *= 1 + 0.08 * q; sy *= 1 - 0.08 * q; em = p < 0.35 ? 'wow' : 'happy'; if (p > 0.5 && !stageSwapped) swapStage(); if (Math.random() < 0.15) spawn('sparkle', walkX + (Math.random() - 0.5) * 90, 170 + Math.random() * 60); if (Math.random() < 0.08) spawn('star', walkX + (Math.random() - 0.5) * 90, 180); } break;
@@ -429,13 +447,18 @@
         const stageChanged = m.stage != null && m.stage !== S.stage;
         if (m.parts) P = m.parts;
         if (m.scene) B = m.scene;
+        const prevFace = petFaceOf(S);
         if (m.look) Object.assign(S, m.look);
+        /* 表情一變（例如剛變餓）先做一次對應動作 */
+        const faceChanged = petFaceOf(S) !== prevFace;
         if (m.motions) MOT = m.motions;
+        if (m.faceMotions) FMOT = m.faceMotions;
         if (m.habits) HAB = m.habits;
         if (m.favorite) FAV = m.favorite;
         if (stageChanged) S.stage = m.stage;
         handKey = ''; drawBg(); drawPet();
         if (m.chirp) SND.chirp();
+        if (faceChanged && !act && !manualSleep) playFace(petFaceOf(S));
         break;
       }
       case 'motion': { const mm = motOf(m.name); if (!mm || busy()) break; wake(); play(mm[0], mm[2]); if (mm[3]) say(mm[3]); break; }

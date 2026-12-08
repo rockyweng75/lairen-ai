@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_HABIT_MOTIONS, PET_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -33,7 +33,7 @@ export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent
 
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {
-  const data = { ...init, motions: PET_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS };
+  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS };
   // </script> 不可能出現在資料裡（都是選項值），仍保險起見跳脫 <
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
   return PET_STAGE_HTML.replace('__PET_COLORS__', json(petColors)).replace('__PET_INIT__', json(data));

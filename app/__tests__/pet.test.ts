@@ -165,6 +165,16 @@ describe('寵物舞台', () => {
     const { execFileSync } = require('child_process') as typeof import('child_process');
     expect(() => execFileSync('node', [require('path').join(__dirname, '..', 'scripts', 'gen-pet-stage.js'), '--check'], { stdio: 'pipe' })).not.toThrow();
   });
+  it('狀態的對應動作：除了普通與病倒，每種表情都有動作，舞台都做得出來，且會傳給舞台', () => {
+    const { PET_FACES, PET_FACE_MOTIONS } = require('@home/shared') as typeof import('@home/shared');
+    const engine = require('fs').readFileSync(require('path').resolve(__dirname, '../pet-stage/engine.js'), 'utf8') as string;
+    for (const f of PET_FACES) {
+      expect(PET_FACE_MOTIONS[f].length > 0).toBe(f !== 'ok' && f !== 'down');
+      for (const [name] of PET_FACE_MOTIONS[f]) expect(engine).toContain(`case '${name}'`);
+    }
+    const { stageHtml } = require('../src/features/pet/stage') as typeof import('../src/features/pet/stage');
+    expect(stageHtml({ petId: 'mom', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE, look: { full: 80, mood: 80, clean: 80 }, stage: 0, sound: true, skin: 0 })).toContain('"faceMotions"');
+  });
   it('注入顏色與寵物資料，不留預留位置', () => {
     const { stageHtml } = require('../src/features/pet/stage') as typeof import('../src/features/pet/stage');
     const html = stageHtml({ petId: 'mom', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE, look: { full: 80, mood: 80, clean: 80 }, stage: 0, sound: true, skin: 0 });
