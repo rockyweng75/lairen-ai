@@ -151,6 +151,15 @@
   const lieLegs = (q) => [0, 1, 2, 3].map((i) => (i >= 2 ? [-70 * q, 140 * q] : P.habit === 'deer' ? [-40 * q, 125 * q] : [-74 * q, 4 * q]));
   /* 以 (px,py) 為軸順時針轉 deg 度 */
   const rotP = (x, y, px, py, deg) => { const a = (deg * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a); return [px + (x - px) * c - (y - py) * sn, py + (x - px) * sn + (y - py) * c]; };
+  /* 跳躍的手感：先蹲低蓄力 → 起跳拉長 → 最高點恢復 → 落地壓扁回彈；n＝連跳幾下 */
+  const jumpS = (u, h, n = 1) => {
+    const v = Math.min(0.9999, Math.max(0, u)) * n, w = v % 1;
+    if (w < 0.22) { const c = Math.sin((Math.PI / 2) * (w / 0.22)); return { y: 0, sx: 1 + 0.07 * c, sy: 1 - 0.14 * c }; }
+    if (w < 0.82) { const a = (w - 0.22) / 0.6, st = 0.1 * Math.abs(Math.cos(Math.PI * a)); return { y: -h * Math.sin(Math.PI * a), sx: 1 - st * 0.5, sy: 1 + st }; }
+    const l = (w - 0.82) / 0.18, q = 0.15 * Math.sin(Math.PI * (0.5 + 0.5 * l)); return { y: 0, sx: 1 + q * 0.5, sy: 1 - q };
+  };
+  /* 坐姿↔側面淡入淡出、側面轉身、趴下的過渡 */
+  let viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
@@ -222,7 +231,7 @@
         case 'rollover': piv = true; rot = 360 * ease(p); aL = 130; aR = -130; em = 'happy'; mopen = true; y = -Math.sin(Math.PI * p) * 10; break;
         case 'pant': mopen = true; sy *= 1 + 0.035 * Math.sin(t * 30); em = 'happy'; wag = true; break;
         case 'headtilt': rot = 18 * Math.sin((Math.min(1, p * 3) * Math.PI) / 2) * (p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1); em = 'wow'; if (!act.once) { act.once = 1; spawn('text', walkX + 40, 190, '？'); } break;
-        case 'binky': y = -Math.sin(Math.PI * p) * 48; rot = Math.sin(p * Math.PI * 2) * 28; sx *= p > 0.3 && p < 0.7 ? Math.cos(((p - 0.3) / 0.4) * Math.PI * 2) : 1; em = 'happy'; aL = 90; aR = -90; break;
+        case 'binky': { const J = jumpS(p, 48); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.35 && p < 0.7 ? Math.cos(((p - 0.35) / 0.35) * Math.PI * 2) : 1); rot = p > 0.22 && p < 0.82 ? Math.sin(((p - 0.22) / 0.6) * Math.PI * 2) * 28 : 0; } em = 'happy'; aL = 90; aR = -90; break;
         case 'nose': look = Math.sin(t * 3) * 3; break;
         case 'thump': { const ph = (t - act.t0) % 0.45; y = ph < 0.12 ? -6 * Math.sin((ph / 0.12) * Math.PI) : 0; if (ph < 0.03 && Math.random() < 0.9) for (let i = 0; i < 2; i++) spawn('dust', walkX + 20, 250); em = 'open'; rot = -3; } break;
         case 'flop': { piv = true; const q = p < 0.25 ? ease(p / 0.25) : p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1; rot = 78 * q; y = -4 * q; em = q > 0.6 ? 'closed' : 'open'; aL = aR = 0; } break;
@@ -248,7 +257,7 @@
         case 'swing': rot = Math.sin(p * Math.PI * 4) * 20 * (1 - p * 0.3); y = -Math.abs(Math.sin(p * Math.PI * 4)) * 6; aL = 140; aR = -140; em = 'happy'; mopen = true; break;
         case 'pick': aL = -60 + Math.sin(t * 14) * 20; aR = 60 - Math.sin(t * 14 + 1) * 20; em = 'closed'; rot = Math.sin(t * 3) * 3; break;
         case 'graze': { const q = Math.sin(Math.PI * Math.min(1, p * 1.05)); rot = 16 * q; y = 4 * q; mopen = q > 0.5 && Math.floor(t * 6) % 2 === 0; em = 'closed'; } break;
-        case 'prance': y = -Math.abs(Math.sin(p * Math.PI * 3)) * 22; sy *= 1 + 0.06 * Math.abs(Math.sin(p * Math.PI * 3)); em = 'happy'; break;
+        case 'prance': { const J = jumpS(p, 22, 3); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'happy'; break;
         case 'earflick': look = Math.sin(t * 10) * 3; rot = Math.sin(t * 10) * 3; em = 'open'; break;
         case 'look': look = Math.sin(p * Math.PI * 2) * 5; rot = Math.sin(p * Math.PI * 2) * 4; break;
         case 'wag': wag = true; em = 'happy'; break;
@@ -256,7 +265,7 @@
         case 'tuck': { const s1 = Math.sin(p * Math.PI * 5); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 2; } break;
         case 'puff': y = p < 0.18 ? -Math.sin((p / 0.18) * Math.PI) * 16 : Math.sin(t * 40) * 0.6; sy *= 1.07; em = 'wow'; if (p < 0.05 && !act.once) { act.once = 1; spawn('text', walkX + 30, 185, '！'); } break;
         case 'run': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 12); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 9; rot = dir * 8 + s1 * 2; sy *= 1 - 0.04 * Math.abs(s1); aL = s1 * 40; aR = -aL; look = dir * 5; em = 'happy'; wag = true; fL = Math.max(0, s1) * 8; fR = Math.max(0, -s1) * 8; if (Math.random() < 0.25) spawn('dust', walkX - dir * 30, 252); } break;
-        case 'hop': y = -Math.sin(Math.PI * p) * 30; sy *= p < 0.15 ? 0.9 : 1.05; aL = 40; aR = -40; flap = Math.sin(t * 30) * 25; break;
+        case 'hop': { const J = jumpS(p, 30); y = J.y; sx *= J.sx; sy *= J.sy; } aL = 40; aR = -40; flap = Math.sin(t * 30) * 25; break;
         case 'stretch': sy *= 1 + 0.12 * Math.sin(Math.PI * p); sx *= 1 - 0.06 * Math.sin(Math.PI * p); aL = 150 * Math.sin(Math.PI * p); aR = -aL; if (p > 0.25 && p < 0.75) em = 'closed'; break;
         case 'yawn': sy *= 1 + 0.08 * Math.sin(Math.PI * p); if (p > 0.2 && p < 0.8) { em = 'closed'; mopen = true; } break;
         case 'wave': aR = -120 + Math.sin(t * 14) * 25; mopen = p > 0.2 && p < 0.8; em = p > 0.3 ? 'happy' : 'open'; rot = -3; break;
@@ -344,7 +353,7 @@
             if (Math.abs(Math.sin(u * Math.PI * 2.5)) < 0.06 && u < 0.8 && !act['b' + Math.round(u * 5)]) { act['b' + Math.round(u * 5)] = 1; if (bf > 0.5) SND.bounce(); }
             walkX += (bx - dir * (G.hx + 20) - walkX) * 0.07; act.face = dir; act.gait = [16, 40]; em = 'happy'; wag = true;
           } else if (T < 3.3) {
-            const u = (T - 2.8) / 0.5; if (act.px == null) { act.px = walkX; act.bxr = act.land + dir * 55; } bx = act.bxr; by = Gr; walkX = act.px + (bx - dir * (G.hx + 6) - act.px) * ease(u); y = -Math.sin(Math.PI * u) * 30; act.face = dir;
+            const u = (T - 2.8) / 0.5; if (act.px == null) { act.px = walkX; act.bxr = act.land + dir * 55; } bx = act.bxr; by = Gr; const J = jumpS(u, 30); walkX = act.px + (bx - dir * (G.hx + 6) - act.px) * ease(Math.max(0, (u - 0.22) / 0.6)); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
             act.pose = { tilt: -18 * Math.sin(Math.PI * u), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
           } else {
             const u = (T - 3.3) / (d - 3.3), h = P.habit;
@@ -386,10 +395,10 @@
         case 'kick': { const s1 = Math.sin(t * 9); fR = Math.max(0, s1) * 7; look = 3; rot = 3; y = 1; if (s1 > 0.95 && Math.random() < 0.5) spawn('dust', walkX + 22, 250); } break;
         case 'shiver': sx *= 1 + 0.025 * Math.sin(t * 70); rot = Math.sin(t * 55) * 2.5; sy *= 0.94; em = 'closed'; aL = -30; aR = 30; if (Math.random() < 0.02) spawn('sweat', walkX + 24, 200); break;
         case 'sneeze': if (p < 0.45) { const q = ease(p / 0.45); piv = true; rot = -9 * q; sy *= 1 + 0.05 * q; em = 'closed'; } else { const q = (p - 0.45) / 0.55; piv = true; rot = 12 * (1 - q) * (q < 0.2 ? q / 0.2 : 1); em = q < 0.3 ? 'closed' : 'open'; mopen = q < 0.25; if (!act.once) { act.once = 1; spawn('text', walkX + 48, 172, '哈啾！'); for (let i = 0; i < 4; i++) spawn('drop', walkX + 10, 230); } } break;
-        case 'bounce': y = -Math.abs(Math.sin(p * Math.PI * 3)) * 16; sy *= y > -2 ? 0.93 : 1.04; em = 'happy'; wag = true; aL = 60; aR = -60; if (p > 0.5 && !act.once) { act.once = 1; spawn('heart', walkX, 185); } break;
+        case 'bounce': { const J = jumpS(p, 16, 3); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'happy'; wag = true; aL = 60; aR = -60; if (p > 0.5 && !act.once) { act.once = 1; spawn('heart', walkX, 185); } break;
         case 'hum': em = 'happy'; rot = Math.sin(t * 4) * 6; wag = true; mopen = Math.sin(t * 6) > 0.4; if (Math.random() < 0.04) spawn('note', walkX + 24, 195); break;
-        case 'spin': sx *= Math.cos(p * Math.PI * 2); y = -Math.sin(Math.PI * p) * 18; em = 'happy'; aL = 90; aR = -90; break;
-        case 'jump': y = -Math.abs(Math.sin(p * Math.PI * 2)) * 38; em = 'star'; mopen = true; aL = 130; aR = -130; flap = Math.sin(t * 30) * 25; if (Math.random() < 0.12) spawn('star', walkX + (Math.random() - 0.5) * 70, 190); break;
+        case 'spin': { const J = jumpS(p, 18); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.22 && p < 0.82 ? Math.cos(((p - 0.22) / 0.6) * Math.PI * 2) : 1); } em = 'happy'; aL = 90; aR = -90; break;
+        case 'jump': { const J = jumpS(p, 38, 2); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'star'; mopen = true; aL = 130; aR = -130; flap = Math.sin(t * 30) * 25; if (Math.random() < 0.12) spawn('star', walkX + (Math.random() - 0.5) * 70, 190); break;
         case 'evolve': { const q = Math.sin(p * Math.PI * 8); sx *= 1 + 0.08 * q; sy *= 1 - 0.08 * q; em = p < 0.35 ? 'wow' : 'happy'; if (p > 0.5 && !stageSwapped) swapStage(); if (Math.random() < 0.15) spawn('sparkle', walkX + (Math.random() - 0.5) * 90, 170 + Math.random() * 60); if (Math.random() < 0.08) spawn('star', walkX + (Math.random() - 0.5) * 90, 180); } break;
       } else {
         em = { backscratch: 'closed', curl: 'closed', dig: 'closed', pick: 'closed', graze: 'closed', knead: 'closed', groom: 'closed', slowblink: 'closed', flop: 'closed', wash: 'closed', preen: 'closed', freeze: 'wow', headtilt: 'wow', feed: 'happy', tickle: 'happy', five: 'happy', pat: 'love', wag: 'happy', spin: 'happy', dance: 'happy', jump: 'star', evolve: 'happy', bath: 'closed' }[n] || 'open';
@@ -410,7 +419,14 @@
     /* 躺：睡覺、病倒、趴著的動作；側面動作：抓癢、撥地板 */
     const an = act ? act.n : '', lie = sleeping && !act ? (F === 'down' ? 'down' : 'sleep') : LIE_ACT[an] ? an : '', sideAct = SIDE_ACT[an] ? an : '';
     const gait = (act && IA[an] && (act.gait || [0, 0])) || (act && ((act.to != null && SIDE_GAIT[an]) || (SIDE_POSE[an] && [0, 0]))) || ((lie || sideAct) && [0, 0]);
-    $('pa').style.display = gait ? 'none' : ''; $('ps').style.display = gait ? '' : 'none';
+    /* 坐姿與側面之間淡入淡出 0.18 秒，切換那一下身體微微壓扁 */
+    if (!!gait !== viewSide) { viewSide = !!gait; viewT = t; }
+    const va = RM ? 1 : Math.min(1, (t - viewT) / 0.18);
+    if (va < 1) { sy *= 1 - 0.05 * Math.sin(Math.PI * va); sx *= 1 + 0.025 * Math.sin(Math.PI * va); }
+    $('pa').style.display = !viewSide || va < 1 ? '' : 'none'; $('ps').style.display = viewSide || va < 1 ? '' : 'none';
+    $('pa').style.opacity = viewSide ? r(1 - va) : r(va); $('ps').style.opacity = viewSide ? r(va) : r(1 - va);
+    /* 開始躺下的時間（睡覺、病倒慢慢趴下） */
+    if (lie !== lieKey) { lieKey = lie; lieT0 = t; }
     if (gait) {
       /* 沒有眉毛時用眼睛與肢體表達：心情低落夾尾巴、耳朵往後、低頭、走得慢；受驚炸毛、尾巴豎起變粗 */
       const sad = g === 0 || an === 'tuck', fright = an === 'puff';
@@ -428,7 +444,12 @@
       const earA = sad || fright ? -32 : an === 'run' ? 8 : 0;
       for (const e of [RS.en, RS.ef]) if (e) e.setAttribute('transform', `rotate(${earA})`);
       const dir = act && act.face != null ? act.face : !act || act.to == null ? (walkX < 200 ? 1 : -1) : act.to >= act.from ? 1 : -1, ph = t * gait[0] * (sad ? 0.75 : 1), A = RM ? 0 : gait[1], hopG = P.habit === 'rabbit';
-      $('ps').setAttribute('transform', `scale(${r(dir * sx * 108) / 100},${r(sy * 108) / 100})`);
+      /* 轉身：0.22 秒內身體左右翻過來（不是瞬間翻面）；剛切到側面時直接面向該方向 */
+      if (viewT === t) { faceCur = faceShown = faceFrom = dir; turnT = -9; }
+      else if (dir !== faceCur) { faceFrom = faceShown; faceCur = dir; turnT = t; }
+      { const u = RM ? 1 : Math.min(1, (t - turnT) / 0.22), k0 = faceFrom + (dir - faceFrom) * ease(u); faceShown = (k0 >= 0 ? 1 : -1) * Math.max(0.12, Math.abs(k0)); if (u >= 1) faceShown = dir; }
+      const tk = faceShown;
+      $('ps').setAttribute('transform', `scale(${r(tk * sx * 108) / 100},${r(sy * 108) / 100})`);
       /* 大腿依相位前後擺；腳往前收的那半步膝蓋彎起來 */
       RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; const hindL = i >= 2; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A + (stiff && hindL ? 12 : 0))})`); const kn = RS.knees[i]; if (kn) kn.setAttribute('transform', `rotate(${r(Math.max(0, -Math.cos(ph + pair)) * A * 1.3 - (stiff && hindL ? 20 : 0))})`); });
       if (RS.hd) RS.hd.setAttribute('transform', `translate(${arch ? 2 : 0},${r((RM ? 0 : Math.sin(ph * 2) * 1.2) + (sad ? 2 : 0) + (arch ? 5 : 0))}) rotate(${sad ? 10 : 0})`);
@@ -441,10 +462,10 @@
       const eyeTo = (m) => { for (const k in RS.eyes) if (RS.eyes[k]) RS.eyes[k].style.display = k === m ? '' : 'none'; };
       if (lie) {
         /* 趴下：肚子貼地，前腳往前平放、後腳收在肚子下，頭靠在前腳上；尾巴放在地上 */
-        const q = act ? Math.min(1, (t - act.t0) / act.d) : 0, inn = act ? Math.min(1, q * 6, (1 - q) * 6) : 1;
+        const q = act ? Math.min(1, (t - act.t0) / act.d) : 0, inn = act ? Math.min(1, q * 6, (1 - q) * 6) : RM ? 1 : ease(Math.min(1, (t - lieT0) / 0.5));
         const syL = 1 + (RM ? 0 : 0.03 * Math.sin((t * 2 * Math.PI) / (lie === 'sleep' || lie === 'down' ? 3.6 : 2.8)));
         const shake = lie === 'shiver' && !RM ? Math.sin(t * 70) * 0.025 : 0;
-        $('ps').setAttribute('transform', `translate(0,${r((SMETA.lie || 0) * 1.08 * inn)}) scale(${r(dir * (1 + shake) * 108) / 100},${r(syL * 108) / 100})`);
+        $('ps').setAttribute('transform', `translate(0,${r((SMETA.lie || 0) * 1.08 * inn)}) scale(${r(tk * (1 + shake) * 108) / 100},${r(syL * 108) / 100})`);
         /* 長腿的鹿前腳也折在胸前（不往前伸） */
         const foldF = P.habit === 'deer';
         if (!bird) RS.legs.forEach((el, i) => { const hind = i >= 2; setT(el, `rotate(${r((hind ? -70 : foldF ? -40 : lie === 'down' ? -84 : -74) * inn)})`); setT(RS.knees[i], `rotate(${r((hind ? 140 : foldF ? 125 : 4) * inn)})`); });
@@ -462,7 +483,7 @@
       } else if (QP) {
         /* 互動的姿勢：趴下（lie）、整個身體轉動（tilt，以身體中心或後腳為軸）、腳、頭、眼睛、耳朵、尾巴 */
         const G = SG(), piv = QP.piv === 'hind' ? [-dir * 0.55 * G.hw, 0] : [0, (G.bt + G.bb) / 2];
-        if (QP.lie || QP.tilt || QP.dy) $('ps').setAttribute('transform', `translate(0,${r((QP.lie || 0) * G.lie + (QP.dy || 0))}) rotate(${r(dir * (QP.tilt || 0))},${r(piv[0])},${r(piv[1])}) scale(${r(dir * 108) / 100},${r(sy * 108) / 100})`);
+        if (QP.lie || QP.tilt || QP.dy) $('ps').setAttribute('transform', `translate(0,${r((QP.lie || 0) * G.lie + (QP.dy || 0))}) rotate(${r(dir * (QP.tilt || 0))},${r(piv[0])},${r(piv[1])}) scale(${r(tk * sx * 108) / 100},${r(sy * 108) / 100})`);
         if (QP.legs) QP.legs.forEach(([a, b], i) => { setT(RS.legs[i], `rotate(${r(a)})`); setT(RS.knees[i], `rotate(${r(b)})`); });
         if (QP.hdx != null || QP.hdy != null || QP.hr != null) setT(RS.hd, `translate(${r(QP.hdx || 0)},${r(QP.hdy || 0)}) rotate(${r(QP.hr || 0)})`);
         if (QP.eye) eyeTo(QP.eye);
