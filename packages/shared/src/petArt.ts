@@ -1163,11 +1163,11 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 側臉輪廓：頭頂→額頭→鼻樑（凹陷處＝止）→鼻尖→下巴→下顎，一筆畫完；吻部長短依動物而不同 */
   const PROF: Record<string, [number, number, number, number, number]> = {
     /* [吻長, 鼻樑高, 下巴高, 額頭凹陷, 臉頰鼓起] × 頭半徑 */
-    cat: [0.16, 0.05, 0.48, 0.06, 0], leopardcat: [0.24, 0.04, 0.46, 0.06, 0], dog: [0.32, 0.14, 0.64, 0.2, 0.06],
+    cat: [0.16, 0.05, 0.48, 0.06, 0], leopardcat: [0.13, 0.05, 0.58, 0.03, 0.06], dog: [0.32, 0.14, 0.64, 0.2, 0.06],
     rabbit: [0.2, -0.02, 0.56, 0, 0.08], hamster: [0.14, 0.04, 0.5, 0, 0.22], twbear: [0.34, 0.1, 0.64, 0.08, 0.08],
     pangolin: [1, 0.14, 0.38, 0, 0], macaque: [0.14, 0.22, 0.6, 0.24, 0], deer: [0.85, 0.02, 0.36, 0.04, 0],
   };
-  const [pm, pTop, pBot, pStop, pCheek] = TWD ? [0.34, 0.1, 0.56, 0.1, 0] : PROF[H] ?? PROF.cat, h = hr;
+  const [pm, pTop, pBot, pStop, pCheek] = TWD ? [0.34, 0.1, 0.56, 0.1, 0] : TIG ? [0.12, 0.06, 0.66, 0.02, 0.1] : PROF[H] ?? PROF.cat, h = hr;
   const nw = H === 'twbear' ? 6.5 : H === 'dog' ? 5.5 : H === 'deer' ? 5 : 4, nh = H === 'twbear' ? 5 : H === 'dog' ? 4.6 : 3.6;
   /* 吻端鈍圓：吻部越高，鼻尖往前鼓得越多 */
   const n1x = h * (0.9 + pm), n1y = h * pTop, bul = 1.5 + (pBot - pTop) * h * 0.22, n2y = h * (pTop + (pBot - pTop) * 0.55), chx = h * (0.55 + pm * 0.5), chy = h * pBot;
@@ -1265,10 +1265,10 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : p.acc === 'flower' ? `<g transform="translate(-6,${-hr + 2})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(Math.cos((a * Math.PI) / 180) * 4)}" cy="${r(Math.sin((a * Math.PI) / 180) * 4)}" r="3" fill="${C.art.pet15}"/>`).join('')}<circle r="2.4" fill="${C.art.pet16}"/></g>` : '';
   const neckAcc = p.acc === 'scarf' ? `<path d="M${r(hx - hrE * 0.7)},${r(hy + hrE * 0.7)}Q${r(hx)},${r(hy + hrE * 1.15)} ${r(hx + hrE * 0.5)},${r(hy + hrE * 0.75)}" fill="none" stroke="${C.art.pet15}" stroke-width="6" stroke-linecap="round"/><path d="M${r(hx - hrE * 0.5)},${r(hy + hrE * 0.9)}l-6,12" stroke="${C.art.pet15}" stroke-width="5" stroke-linecap="round"/>`
     : p.acc === 'bow' ? `<g transform="translate(${r(hx - hrE * 0.1)},${r(hy + hrE * 0.95)})"><path d="M0,0l-7,-4v8Z M0,0l7,-4v8Z" fill="${C.art.pet15}" ${stk}/></g>` : '';
-  const tigPad = !TIG ? '' : `<ellipse cx="${r(n1x - 6)}" cy="${r(n2y - 2)}" rx="5.6" ry="3.4" fill="${C.art.white}"/><path d="M${r(n1x - 10.5)},${r(n2y + 0.4)}Q${r(n1x - 6)},${r(n2y + 2.2)} ${r(n1x - 2)},${r(n2y + 0.2)}" fill="none" stroke="${dk(C.art.white, 0.12)}" stroke-width="1.2" stroke-linecap="round"/>`;
+  const tigPad = !TIG ? '' : `<ellipse cx="${r(n1x - 6.5)}" cy="${r(n2y - 1.5)}" rx="6.4" ry="4.4" fill="${C.art.white}"/><path d="M${r(n1x - 10.5)},${r(n2y + 0.4)}Q${r(n1x - 6)},${r(n2y + 2.2)} ${r(n1x - 2)},${r(n2y + 0.2)}" fill="none" stroke="${dk(C.art.white, 0.12)}" stroke-width="1.2" stroke-linecap="round"/>`;
   /* 唇線與犬齒放在嘴的群組（${id}smn），哈氣張嘴時一起隱藏 */
   const tigLip = !TIG ? '' : (() => {
-    const mx = n1x - 2.5, ly = n2y + 0.6, back = pm * h * 0.7 + 8;
+    const mx = n1x - 4, ly = n2y + 1.2, back = 7;
     return `<path d="M${r(mx - 3.4)},${r(ly + 0.3)}l1.1,3.2l1.4,-3Z" fill="${C.art.white}" stroke="${C.art.ink}" stroke-width=".8" stroke-linejoin="round"/>`
       + `<path d="M${r(n1x - 1.5)},${r(n1y + nh)}L${r(mx)},${r(ly)}Q${r(mx - back * 0.45)},${r(ly + 2.6)} ${r(mx - back)},${r(ly - 0.2)}" fill="none" stroke="${C.art.ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   })();
