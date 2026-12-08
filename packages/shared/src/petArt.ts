@@ -998,6 +998,16 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     for (let k = 0; k <= N; k++) { const v = k / N, a = ((a0 + (a1 - a0) * v) * Math.PI) / 180, w = W * Math.pow(Math.sin(Math.PI * v), 0.7) + 0.05; O.push(`${r(cx + Math.cos(a) * (R + w))},${r(cy + Math.sin(a) * (R + w) * ry)}`); I.push(`${r(cx + Math.cos(a) * (R - w))},${r(cy + Math.sin(a) * (R - w) * ry)}`); }
     return `M${O.join('L')}L${I.reverse().join('L')}Z`;
   };
+  /* 老虎身上的條紋：由 (x,y) 往下長 l、微彎（b）的帶狀，外端圓鈍、中段寬度接近均勻、內端收尖 */
+  const tstripe = (x: number, y: number, l: number, W: number, b: number) => {
+    const N = 12, Lp: string[] = [], Rp: string[] = [];
+    for (let k = 0; k <= N; k++) {
+      const v = k / N, u = 1 - v, px = u * u * x + 2 * u * v * (x + b) + v * v * (x + b * 0.3), py = y + l * v;
+      const dx = 2 * u * b + 2 * v * (b * 0.3 - b), dy = l, m = Math.hypot(dx, dy) || 1, w = W * Math.min(1, 0.55 + v * 4) * (1 - 0.85 * Math.pow(v, 1.8)) + 0.05;
+      Lp.push(`${r(px + dy / m * w)},${r(py - dx / m * w)}`); Rp.push(`${r(px - dy / m * w)},${r(py + dx / m * w)}`);
+    }
+    return `M${Lp[0]}Q${r(x)},${r(y - W * 0.9)} ${Rp[0]}L${Rp.slice(1).join('L')}L${Lp.slice(1).reverse().join('L')}Z`;
+  };
   const band = (cx: number, cy: number, len: number, W: number) => brush(cx, cy - len / 2, cx + 1.5, cx + (R3() - 0.5), len, W, 90 + (R3() - 0.5) * 16, strC, 0.9);
   const rosette = (cx: number, cy: number, rr: number) => { const a0 = R3() * 360, arc = (a: number, b: number) => { const p = (t: number) => [cx + Math.cos((t * Math.PI) / 180) * rr, cy + Math.sin((t * Math.PI) / 180) * rr * 0.8]; const [x1, y1] = p(a), [x2, y2] = p(b); return `M${r(x1)},${r(y1)}A${r(rr)} ${r(rr * 0.8)} 0 0 1 ${r(x2)},${r(y2)}`; };
     return `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(rr * 0.75)}" ry="${r(rr * 0.6)}" fill="${dk(c1, 0.2)}"/><path d="${arc(a0, a0 + 110)}${arc(a0 + 140, a0 + 230)}${arc(a0 + 260, a0 + 330)}" fill="none" stroke="${dk(c1, 0.62)}" stroke-width="${r(rr * 0.42)}" stroke-linecap="round"/>`; };
@@ -1089,12 +1099,14 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   else if (pt === 'belly' || pt === 'vmark') pat = `<ellipse cx="${r(pt === 'vmark' ? bl * 0.75 : 0)}" cy="${r(by + bh * 0.85)}" rx="${r(pt === 'vmark' ? bl * 0.35 : bl * 0.85)}" ry="${r(bh * 0.55)}" fill="${pt === 'vmark' && H === 'twbear' ? C.art.white : light}"/>`;
   else if (pt === 'spots') pat = Array.from({ length: 7 }, (_, i) => `<circle cx="${r(-bl * 0.7 + i * bl * 0.24)}" cy="${r(by - bh * 0.35 + (R() - 0.5) * bh * 0.6)}" r="${r(2.4 + R() * 1.8)}" fill="${H === 'deer' ? C.art.white : DAL ? dalC : dk(c1, 0.5)}"/>`).join('');
   else if (TWD) pat = brindle(-bl * 0.95, by - bh * 1.15, bl * 1.9, bh * 1.5, 26, 1.4, 0.65);
-  /* 老虎身上：條紋依身體中心向外分散——每道從輪廓往中心伸（外寬內尖），由臀部繞過背脊到肩膀 */
+  /* 老虎身上：條紋依身體中心向外分散——每道從輪廓往中心伸，由臀部繞過背脊到肩膀 */
   else if (TIGER) pat = `<ellipse cx="${r(bl * 0.05)}" cy="${r(by + bh * 0.95)}" rx="${r(bl * 0.92)}" ry="${r(bh * 0.42)}" fill="${C.art.white}"/>` + Array.from({ length: 13 }, (_, i) => {
     const bcx = 0, bcy = by + bh * 0.85, th = ((-196 + (i + 0.5) * 212 / 13 + (R3() - 0.5) * 5) * Math.PI) / 180;
     const px = bcx + Math.cos(th) * bl * 1.08, py = bcy + Math.sin(th) * bh * 2, vx = bcx - px, vy = bcy - py, L = Math.hypot(vx, vy);
     const ang = (Math.atan2(-vx, vy) * 180) / Math.PI, l = L * (i % 2 ? 0.62 : 0.8) * (0.9 + R3() * 0.15);
-    return `<g transform="rotate(${r(ang)},${r(px)},${r(py)})">${wedge(px, py, l, i % 2 ? 2.4 : 3.2, -0.8) + (R3() < 0.35 ? wedge(px + 3.6, py + l * 0.25, l * 0.5, 1.4, -1) : '')}</g>`;
+    /* 不走三角形：外側圓鈍、寬度大致均勻，到內側才收尖的微彎長條 */
+    const W = (i % 2 ? 2.2 : 2.9) * (0.9 + R3() * 0.2), b = (R3() - 0.5) * 6;
+    return `<g transform="rotate(${r(ang)},${r(px)},${r(py)})"><path d="${tstripe(px, py, l, W, b)}" fill="${strC}" opacity=".88"/></g>`;
   }).join('');
   else if (STR) { const N = TIGER ? 10 : 7; pat = Array.from({ length: N }, (_, i) => { const u = -0.82 + (i + 0.5) * 1.64 / N + (R3() - 0.5) * 0.08, l = bh * (TIGER ? 1.5 : 1.25) * (0.75 + R3() * 0.3); return stripe(bl * u, by - bh * 0.98 + Math.abs(u) * bh * 0.12, l, TIGER ? 3.4 : 2.8, (R3() - 0.5) * 14 + u * 10); }).join('') + (TABBY ? `<path d="M${r(-bl * 0.85)},${r(by - bh * 0.98)}Q0,${r(by - bh * 1.18)} ${r(bl * 0.75)},${r(by - bh * 1.0)}" fill="none" stroke="${strC}" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>` : ''); }
   else if (pt === 'stripes') pat = [-0.6, -0.25, 0.1, 0.45].map((u) => `<path d="M${r(bl * u)},${r(by - bh * 1.1)}q-3,${r(bh * 0.6)} 0,${r(bh * 0.9)}" fill="none" stroke="${dk(c1, 0.45)}" stroke-width="3.2" stroke-linecap="round"/>`).join('');
