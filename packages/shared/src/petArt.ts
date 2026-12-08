@@ -1091,9 +1091,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   else if (TWD) pat = brindle(-bl * 0.95, by - bh * 1.15, bl * 1.9, bh * 1.5, 26, 1.4, 0.65);
   /* 老虎身上：條紋依身體中心向外分散——每道從輪廓往中心伸（外寬內尖），由臀部繞過背脊到肩膀 */
   else if (TIGER) pat = `<ellipse cx="${r(bl * 0.05)}" cy="${r(by + bh * 0.95)}" rx="${r(bl * 0.92)}" ry="${r(bh * 0.42)}" fill="${C.art.white}"/>` + Array.from({ length: 13 }, (_, i) => {
-    const bcx = 0, bcy = by + bh * 0.2, th = ((-196 + (i + 0.5) * 212 / 13 + (R3() - 0.5) * 5) * Math.PI) / 180;
-    const px = bcx + Math.cos(th) * bl * 1.08, py = bcy + Math.sin(th) * bh * 1.35, vx = bcx - px, vy = bcy - py, L = Math.hypot(vx, vy);
-    const ang = (Math.atan2(-vx, vy) * 180) / Math.PI, l = L * (i % 2 ? 0.42 : 0.6) * (0.9 + R3() * 0.2);
+    const bcx = 0, bcy = by + bh * 0.85, th = ((-196 + (i + 0.5) * 212 / 13 + (R3() - 0.5) * 5) * Math.PI) / 180;
+    const px = bcx + Math.cos(th) * bl * 1.08, py = bcy + Math.sin(th) * bh * 2, vx = bcx - px, vy = bcy - py, L = Math.hypot(vx, vy);
+    const ang = (Math.atan2(-vx, vy) * 180) / Math.PI, l = L * (i % 2 ? 0.62 : 0.8) * (0.9 + R3() * 0.15);
     return `<g transform="rotate(${r(ang)},${r(px)},${r(py)})">${wedge(px, py, l, i % 2 ? 2.4 : 3.2, -0.8) + (R3() < 0.35 ? wedge(px + 3.6, py + l * 0.25, l * 0.5, 1.4, -1) : '')}</g>`;
   }).join('');
   else if (STR) { const N = TIGER ? 10 : 7; pat = Array.from({ length: N }, (_, i) => { const u = -0.82 + (i + 0.5) * 1.64 / N + (R3() - 0.5) * 0.08, l = bh * (TIGER ? 1.5 : 1.25) * (0.75 + R3() * 0.3); return stripe(bl * u, by - bh * 0.98 + Math.abs(u) * bh * 0.12, l, TIGER ? 3.4 : 2.8, (R3() - 0.5) * 14 + u * 10); }).join('') + (TABBY ? `<path d="M${r(-bl * 0.85)},${r(by - bh * 0.98)}Q0,${r(by - bh * 1.18)} ${r(bl * 0.75)},${r(by - bh * 1.0)}" fill="none" stroke="${strC}" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>` : ''); }
