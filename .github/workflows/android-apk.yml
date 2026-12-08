@@ -127,7 +127,8 @@ jobs:
           cp "$f" "$name"
           echo "path=$name" >> "$GITHUB_OUTPUT"
           # 簽署憑證指紋：SHA-1 填到 Google Cloud 的 Android OAuth 用戶端（debug 與 release 金鑰不同，各建一個）
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$name" | grep -iE 'SHA-1|SHA-256' | tee -a "$GITHUB_STEP_SUMMARY" || true
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$signer" verify --print-certs "$name" | grep -iE 'SHA-1|SHA-256' | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       - name: 上傳 artifact
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
