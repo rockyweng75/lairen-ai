@@ -962,7 +962,24 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const MGHOOD = is('magpie', 'belly', 'feather', 'vmark'), MGCAP = is('magpie', 'none'), NUTC = is('magpie', 'spots'), JAY = is('magpie', 'stripes');
   const R2 = seed(7331);
   /* 虎斑：一條條細碎、長短不一、方向各自偏斜（±25°）的深色紋，約一成五特別粗 */
-  const brindle = (x0: number, y0: number, w: number, hgt: number, n: number, sw: number, o: number) => Array.from({ length: n }, (_, j) => { const x = x0 + (j + 0.5) * w / n + (R2() - 0.5) * w / n * 0.6, l = hgt * (0.55 + R2() * 0.45), y = y0 + (hgt - l) * R2(); return `<path d="M${r(x)},${r(y)}q${r(-1.5 - R2() * 2)},${r(l * 0.5)} ${r(-0.5 + R2())},${r(l)}" transform="rotate(${r((R2() - 0.5) * 50)},${r(x)},${r(y + l / 2)})" fill="none" stroke="${dk(c1, 0.5)}" stroke-width="${r(sw * (0.7 + R2() * 0.6) * (R2() < 0.15 ? 2.1 : 1))}" stroke-linecap="round" opacity="${o}"${R2() < 0.7 ? ` stroke-dasharray="${r(l * (0.3 + R2() * 0.35))} ${r(2 + sw)} ${r(l * 2)}"` : ''}/>`; }).join('');
+  const brindle = (x0: number, y0: number, w: number, hgt: number, n: number, sw: number, o: number) => Array.from({ length: n }, (_, j) => {
+    const x = x0 + (j + 0.5) * w / n + (R2() - 0.5) * w / n * 0.6, l = hgt * (0.55 + R2() * 0.45), y = y0 + (hgt - l) * R2();
+    const cx = x + (-1.5 - R2() * 2), ex = x + (-0.5 + R2()), rot = (R2() - 0.5) * 50, W = sw * (0.7 + R2() * 0.6) * (R2() < 0.15 ? 2.1 : 1) * 0.65;
+    /* 不等寬：沿曲線取點，寬度中段最粗、兩端收尖（起筆稍鈍、收筆較尖）；有缺口時分兩段各自收尖 */
+    const brk = R2() < 0.7 ? 0.3 + R2() * 0.35 : 0, gap = (2 + sw) / l;
+    const at = (t: number) => { const u = 1 - t; return [u * u * x + 2 * u * t * cx + t * t * ex, y + l * t, 2 * u * (cx - x) + 2 * t * (ex - cx), l]; };
+    const piece = (t0: number, t1: number) => {
+      const N = 8, L: string[] = [], Rr: string[] = [];
+      for (let k = 0; k <= N; k++) {
+        const t = t0 + (t1 - t0) * k / N, v = k / N, [px, py, dx, dy] = at(t), m = Math.hypot(dx, dy) || 1;
+        const ww = W * Math.pow(Math.sin(Math.PI * Math.min(1, v * 1.15)), 0.75) + 0.05;
+        L.push(`${r(px + dy / m * ww)},${r(py - dx / m * ww)}`); Rr.push(`${r(px - dy / m * ww)},${r(py + dx / m * ww)}`);
+      }
+      return `M${L.join('L')}L${Rr.reverse().join('L')}Z`;
+    };
+    const d = brk ? piece(0, brk) + piece(Math.min(0.95, brk + gap), 1) : piece(0, 1);
+    return `<path d="${d}" transform="rotate(${r(rot)},${r(x)},${r(y + l / 2)})" fill="${dk(c1, 0.5)}" opacity="${o}"/>`;
+  }).join('');
   const light = TUX ? C.art.white : H === 'deer' && (p.pattern === 'spots' || p.pattern === 'feather' || p.pattern === 'none') ? C.art.white : c3;
   /* 腿：大腿＋小腿兩段；0、2 是近側（前、後），1、3 是遠側（顏色較深、畫在身體後面）。
      `${id}s${i}` 在髖／肩轉動、`${id}k${i}` 在膝轉動；後腿靜止時大腿前傾、小腿後斜（跗關節） */
