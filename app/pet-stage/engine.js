@@ -282,6 +282,16 @@
           // 搔癢：翻肚、四腳在空中亂踢，手戳肚子
           const T = t - act.t0, d = act.d, G = SG(), dir = faceOf(act);
           const inn = ease(Math.max(0, Math.min(1, T / 0.35, (d - T) / 0.35))), kick = RM ? 0 : 1, poke = Math.max(0, Math.sin(T * Math.PI * 3.5));
+          if (BIRDS.includes(P.habit)) {
+            /* 鳥：不翻肚，原地拍翅膀、跳一跳，手戳肚子 */
+            const hop = RM ? 0 : Math.abs(Math.sin(T * 9)) * 14 * inn;
+            y = -hop; em = 'happy';
+            act.pose = { wing: RM ? -30 : -40 + Math.sin(t * 40) * 35, hr: -8 * inn, eye: 'happy', tail: RM ? 0 : Math.sin(t * 20) * 12 };
+            hand('poke', walkX + dir * (G.hw * 0.55 + 6 + 10 * (1 - poke) + 70 * (1 - inn)), 255 + (G.bt + G.bb * 2) / 3 - 30 * (1 - inn), 0, dir);
+            if (!act.said && T > 0.4) { act.said = 1; spawn('text', walkX - dir * 44, 200, '啾啾！'); }
+            if (!RM && Math.random() < 0.08) spawn('feather', walkX + (Math.random() - 0.5) * 30, 255 + G.bt - hop);
+            break;
+          }
           act.pose = { tilt: 165 * inn, dy: -G.bb * inn, legs: [0, 1, 2, 3].map((i) => [Math.sin(T * 22 + i * 1.7) * 28 * kick * inn, (25 + Math.sin(T * 22 + i) * 20 * kick) * inn]), hdy: ((G.bt - G.hy + G.hr * 1.1) / G.k) * inn, hr: -140 * inn, eye: 'happy', tail: RM ? 0 : Math.sin(t * 18) * 25 };
           /* 翻過來後頭會轉到下面：往（翻過來的）上方移，讓頭靠在地上 */
           em = 'happy'; wag = true;
@@ -458,6 +468,7 @@
         if (QP.eye) eyeTo(QP.eye);
         if (QP.ears != null) for (const el of [RS.en, RS.ef]) setT(el, `rotate(${r(QP.ears)})`);
         if (QP.tail != null) setT(RS.tl, `rotate(${r(QP.tail)})`);
+        if (QP.wing != null && RS.wg) setT(RS.wg, `rotate(${r(QP.wing)})`);
       } else if (sideAct === 'scratch') {
         /* 抓癢：站著，近側後腳往前抬到肚子旁快速抓 */
         const s1 = RM ? 0 : Math.sin(t * 28);
