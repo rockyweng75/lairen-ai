@@ -1047,7 +1047,13 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const tbars = TIGER ? (hind ? [0.18, 0.42, 0.66] : [0.3, 0.62]).map((u, j) => wrapS(L1 * u, tw * 1.25, 1.5 * (0.85 + tr[j] * 0.3), -2 + tr[j + 3] * 2, j === 1 ? 0.75 : 1)).join('')
       + (hind ? `<path d="M${r(tw * 0.35)},${r(L1 * 0.1)}Q${r(-tw * 0.05)},${r(L1 * 0.45)} ${r(tw * 0.15)},${r(L1 * 0.85)}" fill="none" stroke="${C.art.ink}" stroke-width="1" stroke-linecap="round" opacity=".18"/>` : '')
       : TWD ? brindle(-tw * 0.55, -4, tw * 1.1, L1 * 0.6, 6, 1.2, far ? 0.4 : 0.6) + brindle(-tw * 0.45, L1 * 0.45, tw * 0.9, L1 * 0.6, 4, 1.1, far ? 0.4 : 0.6) : STR ? [0.3, 0.6, 0.88].map((u) => band((R3() - 0.5) * 2, L1 * u, tw * 1.05, 1.6)).join('') : '';
-    const thigh = `<defs><clipPath id="${id}tc${i}"><path d="${td}Z"/></clipPath></defs><path d="${td}Z" fill="${col}"/><g clip-path="url(#${id}tc${i})">${tbars}${shadeD(`${td}Z`, 2, -6, far ? 0.1 : 0.15)}</g><path d="${td}" fill="none" ${stk} stroke-linecap="round"/>`;
+    /* 老虎近側大腿：上緣用遮罩漸隱，框線、填色、腿紋都慢慢融進身體（身上條紋從下面透出來），髖／肩加一道淡肌肉弧線 */
+    const blend = TIGER && !far, my0 = hind ? -8 : -7;
+    const mk = (n: string, y1: number) => `<linearGradient id="${id}${n}g${i}" gradientUnits="userSpaceOnUse" x1="0" y1="${r(my0)}" x2="0" y2="${r(y1)}"><stop offset="0" stop-color="${C.art.white}" stop-opacity="0"/><stop offset="1" stop-color="${C.art.white}"/></linearGradient><mask id="${id}${n}${i}" maskUnits="userSpaceOnUse" x="${r(-tw * 2)}" y="${r(my0 - 4)}" width="${r(tw * 4)}" height="${r(L1 + 16)}"><rect x="${r(-tw * 2)}" y="${r(my0 - 4)}" width="${r(tw * 4)}" height="${r(L1 + 16)}" fill="url(#${id}${n}g${i})"/></mask>`;
+    /* 填色只在最上緣一小段漸隱；框線漸隱較長，從大腿一半才完整出現 */
+    const tmask = blend ? mk('tm', my0 + L1 * 0.22) + mk('to', L1 * (hind ? 0.5 : 0.55)) : '';
+    const crease = blend ? `<path d="M${r(-tw * 0.55)},${r(L1 * 0.24)}Q${r(0)},${r(L1 * (hind ? 0.06 : 0.12))} ${r(tw * 0.5)},${r(L1 * 0.22)}" fill="none" stroke="${C.art.ink}" stroke-width="1" stroke-linecap="round" opacity=".12"/>` : '';
+    const thigh = `<defs><clipPath id="${id}tc${i}"><path d="${td}Z"/></clipPath>${tmask}</defs><g${blend ? ` mask="url(#${id}tm${i})"` : ''}><path d="${td}Z" fill="${col}"/><g clip-path="url(#${id}tc${i})">${tbars}${shadeD(`${td}Z`, 2, -6, far ? 0.1 : 0.15)}</g></g><path d="${td}" fill="none" ${stk} stroke-linecap="round"${blend ? ` mask="url(#${id}to${i})"` : ''}/>${crease}`;
     /* 腳掌：鹿是分趾的蹄，其他動物有趾縫線（熊、穿山甲加爪） */
     const toe = `stroke="${OL}" stroke-width="1" stroke-linecap="round" opacity="${far ? 0.3 : 0.6}"`;
     /* 老虎大腳掌：前緣三顆趾頭鼓起、偏白，趾縫三條 */
