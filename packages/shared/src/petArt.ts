@@ -962,7 +962,20 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const MGHOOD = is('magpie', 'belly', 'feather', 'vmark'), MGCAP = is('magpie', 'none'), NUTC = is('magpie', 'spots'), JAY = is('magpie', 'stripes');
   const R2 = seed(7331);
   /* 虎斑：一條條細碎、長短不一的深色紋 */
-  const brindle = (x0: number, y0: number, w: number, hgt: number, n: number, sw: number, o: number) => Array.from({ length: n }, (_, j) => { const x = x0 + (j + 0.5) * w / n + (R2() - 0.5) * w / n * 0.6, l = hgt * (0.55 + R2() * 0.45), y = y0 + (hgt - l) * R2(); return `<path d="M${r(x)},${r(y)}q${r(-1.5 - R2() * 2)},${r(l * 0.5)} ${r(-0.5 + R2())},${r(l)}" fill="none" stroke="${dk(c1, 0.5)}" stroke-width="${r(sw * (0.7 + R2() * 0.6))}" stroke-linecap="round" opacity="${o}"/>`; }).join('');
+  const brindle = (x0: number, y0: number, w: number, hgt: number, n: number, sw: number, o: number) => Array.from({ length: n }, (_, j) => {
+    /* 每一條紋斷成 2～4 段兩端尖的碎片，段與段之間留空隙、略為錯位，整條稍微斜、微彎 */
+    const cx = x0 + (j + 0.5) * w / n + (R2() - 0.5) * w / n * 0.5, slant = -0.18 + (R2() - 0.5) * 0.2, segs = 2 + Math.floor(R2() * 2);
+    let y = y0 + R2() * hgt * 0.15, out = '';
+    const yEnd = y0 + hgt * (0.8 + R2() * 0.2), step = (yEnd - y) / segs;
+    for (let k = 0; k < segs; k++) {
+      const len = step * (0.7 + R2() * 0.25), ya = y + (step - len) * R2(), yb = ya + len, dx = (R2() - 0.5) * 2;
+      const xa = cx + (ya - y0) * slant + dx, xb = cx + (yb - y0) * slant + dx + (R2() - 0.5) * 1.2, ww = sw * (1 + R2() * 0.7), bend = (R2() - 0.5) * len * 0.25;
+      const mx = (xa + xb) / 2 + bend, my = (ya + yb) / 2, L = Math.hypot(xb - xa, yb - ya) || 1, nx = (yb - ya) / L * ww, ny = -(xb - xa) / L * ww;
+      if (R2() > 0.08) out += `<path d="M${r(xa)},${r(ya)}Q${r(mx + nx)},${r(my + ny)} ${r(xb)},${r(yb)}Q${r(mx - nx)},${r(my - ny)} ${r(xa)},${r(ya)}Z" fill="${dk(c1, 0.5)}" opacity="${o}"/>`;
+      y += step;
+    }
+    return out;
+  }).join('');
   const light = TUX ? C.art.white : H === 'deer' && (p.pattern === 'spots' || p.pattern === 'feather' || p.pattern === 'none') ? C.art.white : c3;
   /* 腿：大腿＋小腿兩段；0、2 是近側（前、後），1、3 是遠側（顏色較深、畫在身體後面）。
      `${id}s${i}` 在髖／肩轉動、`${id}k${i}` 在膝轉動；後腿靜止時大腿前傾、小腿後斜（跗關節） */
@@ -1195,7 +1208,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     CHEE ? `<path d="M${r(ex + 1.5)},${r(ey + 3.5)}Q${r(ex + 4)},${r(ey + 9)} ${r(n1x - 5)},${r(mY + 1)}" fill="none" stroke="${C.art.ink}" stroke-width="1.8" stroke-linecap="round"/>` : '',
     TIGER ? [0, 1, 2].map((i) => `<path d="M${r(-h * 0.1 + i * h * 0.22)},${r(-h * 0.98)}q-1.5,${r(h * 0.25)} 1,${r(h * 0.4)}" fill="none" stroke="${dk(c1, 0.55)}" stroke-width="2.2" stroke-linecap="round"/>`).join('') + `<path d="M${r(-h * 0.2)},${r(h * 0.25)}l${r(h * 0.3)},-2M${r(-h * 0.25)},${r(h * 0.45)}l${r(h * 0.32)},0" stroke="${dk(c1, 0.55)}" stroke-width="2" stroke-linecap="round"/>` : '',
     /* 台灣犬頭上的虎斑：頭頂到臉頰的細碎紋，吻部上緣幾道短紋 */
-    TWD ? brindle(-h * 0.85, -h * 0.95, h * 1.25, h * 1.25, 9, 1.6, 0.6) + brindle(h * 0.55, h * 0.02, h * 0.45, h * 0.22, 3, 1.2, 0.5) : '',
+    TWD ? brindle(-h * 0.85, -h * 0.95, h * 1.25, h * 1.25, 9, 1.15, 0.6) + brindle(h * 0.55, h * 0.02, h * 0.45, h * 0.22, 3, 1.2, 0.5) : '',
     MUNT ? `<path d="M${r(h * 0.15)},${r(-h * 0.9)}Q${r(h * 0.5)},${r(-h * 0.45)} ${r(h * 0.95)},${r(-h * 0.05)}" fill="none" stroke="${C.art.ink}" stroke-width="2" stroke-linecap="round" opacity=".7"/>` : '',
     DAL ? `<circle cx="${r(-h * 0.3)}" cy="${r(-h * 0.35)}" r="2.6" fill="${dalC}"/><circle cx="${r(h * 0.05)}" cy="${r(h * 0.3)}" r="1.8" fill="${dalC}"/>` : '',
   ].join('');
