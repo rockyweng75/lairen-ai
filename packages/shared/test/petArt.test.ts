@@ -235,7 +235,7 @@ describe('petArt', () => {
     for (const v of PET_PART_OPTIONS.pattern) expect(bad(wcat({ pattern: v[0] }, 'anim'))).toBe(false);
     expect(PET_PATTERN_BREED.leopardcat?.spots).toBe('石虎');
     expect(PET_PATTERN_BREED.leopardcat?.none).toBe('雲豹');
-    expect(wcat({ pattern: 'stripes' })).toContain(`fill="${C.art.ink}" opacity=".85"`); // 老虎：黑色條紋
+    expect(wcat({ pattern: 'stripes' })).toContain(`fill="${C.art.ink}" opacity=".88"`); // 老虎：黑色條紋
     expect(wcat({ pattern: 'feather' }).length).toBeGreaterThan(wcat({ pattern: 'solid' }).length); // 獅子：鬃毛
   });
   it('穿山甲：花紋對應種類，每種外觀都不同', () => {
