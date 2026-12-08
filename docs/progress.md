@@ -464,3 +464,8 @@
 - android-apk.yml：repo 變數 `GOOGLE_ANDROID_CLIENT_ID`／`GOOGLE_WEB_CLIENT_ID` 打包時寫入 `extra.google`；debug 與 release 都在執行摘要印出簽署 SHA-1／SHA-256
 - docs/NEXT.md 擁有者待辦：Google Cloud 建用戶端步驟
 - 需實機：登入回跳、權杖更新、雲端硬碟同步
+
+## 2026-12-08 設定頁重構
+- 新元件 `SettingsGroup`／`SettingsRow`（components/SettingsList.tsx）：分組卡片、分隔線、圖示＋標題＋說明＋右側（數值、開關、箭頭）
+- household.tsx：頁首家庭卡（改名改成鉛筆鈕 `household-rename`）、邀請與裝置併入成員區、同步方式改清單列、模組開關附圖示、入口依「通知與安全／親友與聯絡人／說明與回饋／關於」分組、離開家庭獨立成危險列；testID 全部保留
+- 驗證：tsc、web 建置；e2e modules、relay、security57 通過
