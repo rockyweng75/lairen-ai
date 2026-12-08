@@ -38,7 +38,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-preset').click();
     await p.getByTestId('pet-sec-extra').click();
     await p.getByTestId('pet-extra-wings').click();
-    check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('Lv.3')), '未解鎖的選項提示等級');
+    check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('還沒解鎖') && !x.includes('Lv')), '未解鎖的選項只提示鎖住、不顯示等級');
     await p.getByTestId('pet-save').click();
     await p.getByText('已領養「小藍」').waitFor();
     await p.getByTestId('pet-stage').waitFor();

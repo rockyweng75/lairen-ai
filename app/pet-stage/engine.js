@@ -19,6 +19,23 @@
   const AR = !!INIT.ar;
   const SVG = document.querySelector('svg');
   let camX = null;
+  /* 360 度環景：手指左右拖曳可環顧（場景每 800 一圈）；放手 6 秒後鏡頭慢慢回到寵物身上 */
+  const LOOP = 800;
+  let manualUntil = 0, drag = null, dragged = false;
+  const wrapD = (d) => d - LOOP * Math.round(d / LOOP);
+  if (!AR) {
+    SVG.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, id: e.pointerId }; dragged = false; });
+    SVG.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId || camX == null) return;
+      const dx = e.clientX - drag.x;
+      if (!dragged && Math.abs(dx) < 6) return;
+      dragged = true; drag.x = e.clientX;
+      const W = SVG.clientWidth || innerWidth || 400, Hh = SVG.clientHeight || innerHeight || 300;
+      camX -= dx * Math.min(400, 300 * W / Hh) / W; manualUntil = performance.now() + 6000;
+    });
+    const end = () => { drag = null; };
+    SVG.addEventListener('pointerup', end); SVG.addEventListener('pointercancel', end); SVG.addEventListener('pointerleave', end);
+  }
   const hasProp = (k) => !AR && B.props.includes(k);
   const grade = (s) => { const a = (s.full + s.mood + s.clean) / 3; return a >= 67 ? 2 : a >= 34 ? 1 : 0; };
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
@@ -339,11 +356,15 @@
       if (RS.wg) RS.wg.setAttribute('transform', `rotate(${r(RM ? 0 : act.n === 'hopping' || act.n === 'run' ? Math.sin(t * 24) * 18 : Math.sin(t * 4) * 4)})`);
     }
     $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})`);
-    // 舞台比 4:3 高時左右會被裁：鏡頭跟著寵物平移（viewBox 寬＝依畫面比例，夾在 0–400）
+    // 鏡頭跟著寵物平移（viewBox 寬＝依畫面比例）；拖曳環顧時暫停跟隨
     if (!AR) {
       const W = innerWidth || 400, Hh = innerHeight || 300, vw = Math.min(400, 300 * W / Hh);
-      if (vw < 399) { const want = Math.max(0, Math.min(400 - vw, walkX - vw / 2)); camX = camX == null ? want : camX + (want - camX) * (RM ? 1 : 0.06); SVG.setAttribute('viewBox', `${r(camX)} 0 ${r(vw)} 300`); }
-      else if (camX != null) { camX = null; SVG.setAttribute('viewBox', '0 0 400 300'); }
+      const want = vw < 399 ? Math.max(0, Math.min(400 - vw, walkX - vw / 2)) : 0;
+      if (camX == null) camX = want;
+      else if (now >= manualUntil) camX += wrapD(want - camX) * (RM ? 1 : 0.06);
+      // 取離寵物最近的那一圈來畫，寵物永遠在主圈
+      const vx = camX + LOOP * Math.round((walkX - camX - vw / 2) / LOOP);
+      SVG.setAttribute('viewBox', `${r(vx)} 0 ${r(vw)} 300`);
     }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
     if (RM) { handOn = false; heldOn = false; }
@@ -389,6 +410,7 @@
   const wake = () => { if (manualSleep) { manualSleep = false; post({ type: 'sleep', on: false }); } };
   const interact = (kind) => { if (busy()) return false; wake(); play(kind, { pat: 3.2, tickle: 1.8, five: 1.8, feed: 5, ball: 5, bath: 3.4 }[kind]); if (kind === 'pat') SND.pat(); return true; };
   window.petCmd = function (m) {
+    if (m.type !== 'update') manualUntil = 0;
     switch (m.type) {
       case 'update': {
         const stageChanged = m.stage != null && m.stage !== S.stage;
@@ -423,7 +445,7 @@
   };
   window.addEventListener('message', (e) => { if (e.data && e.data.petCmd) window.petCmd(e.data.petCmd); });
   // 點寵物：上半身摸頭、下半身搔癢
-  $('pp').addEventListener('click', (e) => { const b = $('pa').getBoundingClientRect(); const k = e.clientY < b.top + b.height * 0.55 ? 'pat' : 'tickle'; if (interact(k)) post({ type: 'interacted', kind: k }); });
+  $('pp').addEventListener('click', (e) => { if (dragged) { dragged = false; return; } const b = $('pa').getBoundingClientRect(); const k = e.clientY < b.top + b.height * 0.55 ? 'pat' : 'tickle'; if (interact(k)) post({ type: 'interacted', kind: k }); });
 
   document.body.style.background = AR ? 'transparent' : C.art.stage;
   $('bfb').innerHTML = petBallSvg(ballK, C);

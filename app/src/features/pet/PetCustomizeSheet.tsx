@@ -6,6 +6,7 @@ import {
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { BottomSheet, Button, FormField, SegmentedControl } from '../../components';
+import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
 import { PetSceneImage, PetThumb } from './PetCard';
 
@@ -33,7 +34,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: fixPetPattern({ ...x.parts, [k]: v } as PetParts) }));
   const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v } as PetScene }));
   const toggleProp = (p: PetProp) => setD((x) => ({ ...x, scene: { ...x.scene, props: x.scene.props.includes(p) ? x.scene.props.filter((y) => y !== p) : [...x.scene.props, p] } }));
-  const locked = (need: number) => setError(`升到 Lv.${need} 就能用；一起做家事可以讓寵物長大`);
+  const locked = (need: number) => setError(need > 0 ? '還沒解鎖；一起做家事可以讓寵物長大' : '還沒解鎖');
   const habitName = PET_PART_OPTIONS.habit.find((o) => o[0] === d.parts.habit)?.[1] ?? '';
   /** 選類型時直接套用該動物的預設外型；之後再到「自訂」細調 */
   const pickHabit = (v: string) => setD((x) => (x.parts.habit === v ? x : { ...x, parts: applyPetPreset(fixPetPattern({ ...x.parts, habit: v } as PetParts), level) }));
@@ -162,18 +163,18 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
 }
 
 
-/** 展示窗卡片：縮圖＋名稱；未解鎖時標示所需等級 */
+/** 展示窗卡片：縮圖＋名稱；未解鎖時只顯示鎖頭（不顯示等級） */
 function ShowcaseCard({ label, selected, need, onPress, testID, width, role, flush, children }: {
   label: string; selected: boolean; need: number | null; onPress: () => void; testID: string; width: number; role: 'radio' | 'button'; flush?: boolean; children: ReactNode;
 }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole={role} accessibilityLabel={need == null ? label.replace('\n', ' ') : `${label.replace('\n', ' ')}，Lv.${need} 解鎖`}
+    <Pressable accessibilityRole={role} accessibilityLabel={need == null ? label.replace('\n', ' ') : `${label.replace('\n', ' ')}，未解鎖`}
       accessibilityState={role === 'radio' ? { checked: selected } : { selected }} onPress={onPress} testID={testID}
       style={{ width, borderRadius: t.radius.lg, borderWidth: selected ? 2 : 1, borderColor: selected ? t.accent : t.c.border, backgroundColor: selected ? t.accentTint : t.c.surface, overflow: 'hidden', alignItems: 'center', paddingTop: flush ? 0 : t.space[2], paddingBottom: t.space[2], gap: t.space[1] }}>
       <View style={{ opacity: need == null ? 1 : 0.45 }}>{children}</View>
       <Text numberOfLines={2} style={[t.type.caption, { color: selected ? t.accent : t.c.ink2, textAlign: 'center', paddingHorizontal: t.space[1] }]}>{label}</Text>
-      {need != null ? <Text style={[t.type.micro, { color: t.c.muted }]}>Lv.{need} 解鎖</Text> : null}
+      {need != null ? <View style={{ position: 'absolute', top: t.space[1], right: t.space[1], width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }}><Icon name="lock" size={12} color={t.c.muted} /></View> : null}
     </Pressable>
   );
 }
