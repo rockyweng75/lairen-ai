@@ -84,7 +84,7 @@
     /* 側面走路圖（坐姿以外的移動） */
     const side = petSideSvg(P, S, 'q', C);
     $('ps').innerHTML = side.svg; SMETA = side.meta;
-    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad', 'fierce', 'dizzy'].map((m) => [m, $('qse_' + m)])), mn: $('qsmn'), mh: $('qsmh'), bn: $('qsbn'), ba: $('qsba'), bo: $('qsbo'), bp: $('qsbp'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
+    RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad', 'fierce', 'dizzy'].map((m) => [m, $('qse_' + m)])), mn: $('qsmn'), mh: $('qsmh'), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
   }
@@ -438,7 +438,6 @@
       /* 炸毛＝弓身：換成拱背、毛邊的身體與蓬起的尾巴 */
       const arch = fright && RS.ba;
       if (RS.bn) { RS.bn.style.display = arch ? 'none' : ''; if (RS.ba) RS.ba.style.display = arch ? '' : 'none'; }
-      if (RS.bo && RS.bp) { RS.bo.style.display = arch ? 'none' : ''; RS.bp.style.display = arch ? '' : 'none'; }
       if (RS.tp) { RS.tn.style.display = arch ? 'none' : ''; RS.tp.style.display = arch ? '' : 'none'; }
       /* 弓身時四腳打直、踮腳 */
       const stiff = arch ? 1 : 0;
