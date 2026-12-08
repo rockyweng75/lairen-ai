@@ -1222,10 +1222,11 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     SHIBA ? `<ellipse cx="${r(h * 0.35)}" cy="${r(h * 0.5)}" rx="${r(h * 0.5)}" ry="${r(h * 0.3)}" fill="${C.art.white}"/>` : '',
     DMIX ? `<ellipse cx="${r(n1x - 2)}" cy="${r((n1y + n2y) / 2 + 1)}" rx="${r(h * 0.28)}" ry="${r((n2y - n1y) * 0.8 + 2.5)}" fill="${dk(c1, 0.6)}"/>` : '',
     CHEE ? `<path d="M${r(ex + 1.5)},${r(ey + 3.5)}Q${r(ex + 4)},${r(ey + 9)} ${r(n1x - 5)},${r(mY + 1)}" fill="none" stroke="${C.art.ink}" stroke-width="1.8" stroke-linecap="round"/>` : '',
-    /* 老虎：額頭直紋、眼後與頰側的橫紋；虎斑貓：額頭的 M 字細紋、眼角往後的線、頰側兩道 */
+    /* 老虎：額頭直紋、頰側四道放射紋；虎斑貓：額頭細紋、頰側兩道放射紋 */
     STR ? [0, 1, 2].map((k) => stripe(-h * 0.02 + k * h * 0.17, -h * 1.0, h * (0.32 + R3() * 0.12), TIGER ? 1.6 : 1.2, (k - 1) * 12)).join('')
-      + [[-0.55, -0.35], [-0.6, -0.05], [-0.5, 0.28], [-0.2, 0.5]].slice(0, TIGER ? 4 : 3).map(([u, v]) => brush(h * u, h * v - h * 0.22, h * u + 1, h * u, h * 0.4, TIGER ? 1.4 : 1, 75 + (R3() - 0.5) * 20, strC, 0.85)).join('')
-      + brush(ex - 2, ey - 2, ex - 5, ex - 8, h * 0.3, 1, -70, strC, 0.85) : '',
+      /* 頰紋呈放射狀散開（角度、長短、彎度各不同），避免平行排成「王」字 */
+      + (TIGER ? [[-0.62, -0.42, 62, 0.42], [-0.58, -0.02, 92, 0.48], [-0.38, 0.34, 122, 0.4], [-0.08, 0.56, 148, 0.3]] : [[-0.52, -0.1, 60, 0.58], [-0.3, 0.32, 108, 0.44]])
+        .map(([u, v, a, L]) => brush(h * u, h * v - h * L / 2, h * u + 4, h * u + 1.5, h * L, TIGER ? 1.15 : 0.85, a + (R3() - 0.5) * 10, strC, 0.85)).join('') : '',
     /* 台灣犬頭上的虎斑：頭頂、側臉到下顎、額前，吻部上緣幾道短紋 */
     TWD ? brindle(-h * 0.85, -h * 0.95, h * 1.25, h * 1.25, 14, 1.1, 0.6) + brindle(-h * 0.75, h * 0.05, h * 1.4, h * 0.8, 11, 1, 0.55) + brindle(h * 0.35, -h * 0.75, h * 0.5, h * 0.6, 4, 1, 0.55) + brindle(h * 0.55, h * 0.02, h * 0.45, h * 0.22, 4, 1.1, 0.5) : '',
     MUNT ? `<path d="M${r(h * 0.15)},${r(-h * 0.9)}Q${r(h * 0.5)},${r(-h * 0.45)} ${r(h * 0.95)},${r(-h * 0.05)}" fill="none" stroke="${C.art.ink}" stroke-width="2" stroke-linecap="round" opacity=".7"/>` : '',
