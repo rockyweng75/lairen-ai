@@ -487,3 +487,4 @@
 - App：今天頁卡片、家人的寵物縮圖改用各自的生理需求表情＋小圖示；舞台小圖示定時冒出、待機動作跟著表情、病倒轉圈圈眼
 - 測試：petFace.test.ts；舞台以 Playwright 跑過無 JS 錯誤
 - 狀態的對應動作：`PET_FACE_MOTIONS`（shared）＋舞台 9 個新動作（bounce、hum、lick、scratch、doze、sigh、kick、shiver、sneeze）；待機依表情加權穿插、表情改變時先播一次；App 測試檢查每個動作舞台都有實作
+- 躺姿與側面動作：側面圖新增趴下姿勢（`meta.lie`／`lieHead`、轉圈圈眼 `dizzy`），睡覺、病倒、打瞌睡、嘆氣、發抖改用趴姿；抓癢、撥地板改用側面站姿；12 種習性都以 Playwright 截圖確認

@@ -38,7 +38,7 @@ export const PET_FACE_ICON: Record<PetFace, string> = { happy: '愛心', ok: '',
 export const PET_FACE_LABEL: Record<PetFace, string> = { happy: '心情很好', ok: '看起來還不錯', bored: '有點無聊', sleepy: '想睡覺', dirty: '身上髒髒的', hungry: '肚子餓了', sick: '不太舒服', down: '病倒了' };
 export type PetEyeMode = 'open' | 'happy' | 'closed' | 'love' | 'star' | 'wow' | 'anim';
 export const PET_EYE_MODES = ['open', 'happy', 'closed', 'love', 'star', 'wow'] as const;
-export interface PetMeta { k: number; fy: number; top: number; hw: number }
+export interface PetMeta { k: number; fy: number; top: number; hw: number; /** 側面圖：趴下時身體往下移多少（已乘 k） */ lie?: number; /** 側面圖：趴下時頭往下放多少（頭的座標，未乘 k） */ lieHead?: number }
 
 const r = (n: number) => Math.round(n * 10) / 10;
 /** 依比例調暗色碼 */
@@ -1119,6 +1119,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     wow: `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx * 1.25)}" ry="${r(ery * 1.25)}" fill="${C.art.white}" stroke="${INKC}" stroke-width="1.4"/><circle cx="${r(ex + 0.6)}" cy="${r(ey)}" r="${r(erx * 0.75)}" fill="${INKC}"/><circle cx="${r(ex + 1.4)}" cy="${r(ey - 1.2)}" r="0.9" fill="${C.art.white}"/>`,
     /* 炸毛：瞳孔放大、眼皮往鼻子方向壓（兇） */
     fierce: `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx * 1.2)}" ry="${r(ery * 1.15)}" fill="${C.art.pet16}" stroke="${INKC}" stroke-width="1.2"/><ellipse cx="${r(ex + 0.3)}" cy="${r(ey + 0.2)}" rx="${r(erx * 0.95)}" ry="${r(ery * 1.02)}" fill="${INKC}"/><path d="M${r(ex - erx * 1.3 - 1)},${r(ey - ery * 1.3 - 2)}H${r(ex + erx * 1.3 + 1)}V${r(ey - 0.6)}L${r(ex - erx * 1.3 - 1)},${r(ey - ery * 1.15)}Z" fill="${headFill}"/><path d="M${r(ex - erx * 1.25)},${r(ey - ery * 1.1)}L${r(ex + erx * 1.25)},${r(ey - 0.9)}" stroke="${INKC}" stroke-width="1.8" stroke-linecap="round"/><circle cx="${r(ex + 1.4)}" cy="${r(ey + 0.8)}" r="1" fill="${C.art.white}"/>`,
+    /* 病倒：轉圈圈 */
+    dizzy: `<circle cx="${r(ex)}" cy="${r(ey)}" r="${r(ery * 1.2)}" fill="${C.art.white}" stroke="${INKC}" stroke-width="1"/><path d="M${r(ex)},${r(ey)}m0,-0.8a0.8,0.8 0 1,1 -0.8,0.8a2,2 0 1,1 2,2a3.2,3.2 0 1,1 -3.2,-3.2" fill="none" stroke="${INKC}" stroke-width="1.3" stroke-linecap="round"/>`,
     sad: `<ellipse cx="${r(ex)}" cy="${r(ey + 0.8)}" rx="${erx}" ry="${r(ery * 0.8)}" fill="${INKC}"/><path d="M${r(ex - erx - 1)},${r(ey - ery - 1.5)}H${r(ex + erx + 1)}V${r(ey - 2.2)}L${r(ex - erx - 1)},${r(ey + 0.4)}Z" fill="${headFill}"/><path d="M${r(ex - erx - 0.5)},${r(ey + 0.4)}L${r(ex + erx + 0.5)},${r(ey - 2.2)}" stroke="${INKC}" stroke-width="1.5" stroke-linecap="round"/><circle cx="${r(ex + 1)}" cy="${r(ey + 1.6)}" r="0.9" fill="${C.art.white}"/>`,
   };
   const eye = `<g id="${id}se">${eyePatch}${Object.entries(eyeModes).map(([m, v]) => `<g id="${id}se_${m}"${m === 'open' ? '' : ' style="display:none"'}>${v}</g>`).join('')}</g>`;
@@ -1141,5 +1143,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const legsFar = (BIRD ? [1, 0] : [1, 3]).map(legSvg).join(''), legsNear = BIRD ? '' : [0, 2].map(legSvg).join('');
   const svg = `<g transform="scale(${k})">${tail}${legsFar}${body}${wing}${neck}${neckAcc}${legsNear}${head}</g>`;
   const top = Math.min(hy - hr - 12, by - bh);
-  return { svg, meta: { k, fy: r(hy * k), top: r(top * k), hw: r(bl * k) } };
+  /* 趴下：肚子貼地（身體下緣約在 by + 0.8bh）；頭往下放到下巴靠在前腳上（長脖子的鹿頭抬著） */
+  const lie = leg - 0.25 * bh, chin = hy + hr * 0.85, rest = -lie - lw * 0.8;
+  const lieHead = NECK > 1 ? 2 : Math.max(0, rest - chin);
+  return { svg, meta: { k, fy: r(hy * k), top: r(top * k), hw: r(bl * k), lie: r(lie * k), lieHead: r(lieHead) } };
 }
