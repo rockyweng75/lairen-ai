@@ -97,7 +97,7 @@ async function setup(browser, { allow }) {
       check(diagLog.includes('定位成功') && !/22\.6|120\.3|新興區/.test(diagLog), '診斷日誌只記「定位成功」，沒有座標與鄉鎮區');
 
       // 設定頁：目前位置與手動地點並存；關閉即刪除
-      await A.goto('http://localhost:8081/life/settings');
+      await A.goto('http://localhost:8081/life/settings?tab=places');
       await A.getByTestId('life-gps-district').waitFor();
       check((await A.getByTestId('life-gps-district').textContent()).includes('高雄市新興區'), '設定頁顯示目前位置的鄉鎮區');
       check(await A.getByTestId('loc-家').isVisible(), '手動地點「家」仍在');

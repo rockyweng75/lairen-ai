@@ -11,7 +11,7 @@ const SOURCE_ICON: Record<string, IconName> = { openMeteo: 'weather', cwaAlert: 
 export function SourcesSection({ rows, onOpen }: { rows: SourceRow[]; onOpen: (r: SourceRow) => void }) {
   const t = useTheme();
   return (
-    <SettingsGroup title="資料來源" testID="life-sources"
+    <SettingsGroup testID="life-sources"
       footer={`資料直接從手機向各來源取得，不經過我們的伺服器。用到每日上限的 80% 就停止自動更新、只能手動更新；桌面小工具與通知只讀手機上的結果。查詢日期 ${LIFE_CHECKED_AT}。`}>
       {rows.map((r) => (
         <SettingsRow key={r.id} icon={SOURCE_ICON[r.id] ?? 'cloud'} label={r.name}

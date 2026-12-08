@@ -74,7 +74,7 @@ function cpc() {
   await A.getByTestId('trip-banner').waitFor();
 
   // 設定：新增台鐵常用路線（不填任何金鑰）
-  await A.goto('http://localhost:8081/life/settings');
+  await A.goto('http://localhost:8081/life/settings?tab=transit');
   await A.getByTestId('life-settings').waitFor();
   await A.getByTestId('rail-add').click();
   // 車班改版：先搜尋站名再點選（起站 → 自動切到迄站）
@@ -122,6 +122,7 @@ function cpc() {
 
   // 設定頁：今天已用請求次數；油價走勢頁
   await A.getByTestId('tab-settings').click();
+  await A.getByTestId('life-settings-tab-sources').click();
   // 設定頁重構後：用量改在「資料來源」清單（每列含狀態與今天用量）
   await A.getByTestId('life-sources').waitFor();
   const sources = await A.locator('[data-testid^="source-"]').allTextContents();

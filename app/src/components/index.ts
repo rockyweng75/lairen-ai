@@ -26,3 +26,4 @@ export * from './Icon';
 export * from './ItemIcon';
 export * from './DateGroups';
 export * from './SettingsList';
+export * from './TabBar';

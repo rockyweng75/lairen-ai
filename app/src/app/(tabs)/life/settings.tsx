@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Chip, Icon, ModuleHeader, Section, SettingsGroup, SettingsRow, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Chip, Icon, ModuleHeader, TabBar, Section, SettingsGroup, SettingsRow, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { subscriptionUrl } from '../../../data/entitlement';
 import { saveLifeSettings } from '../../../data/life';
 import { sourceRows, type SourceRow } from '../../../data/lifeSources';
@@ -18,8 +18,11 @@ import { useTheme } from '../../../theme';
 import { GpsSettingRow } from '../../../features/GpsLocation';
 import { GPS_LOCATION_ID } from '@home/shared';
 
+type Tab = 'general' | 'places' | 'transit' | 'sources';
+const TABS: Array<{ value: Tab; label: string }> = [{ value: 'general', label: '一般' }, { value: 'places', label: '地點' }, { value: 'transit', label: '車班' }, { value: 'sources', label: '資料來源' }];
+
 /**
- * 生活資訊・設定（全部只存在這台裝置）：
+ * 生活資訊・設定（頁內分頁：一般｜地點｜車班｜資料來源；?tab= 指定、?source= 直接打開資料來源）（全部只存在這台裝置）：
  * 0. 今天頁：卡片開關、順序與提醒種類；降雨與大雨強風提醒
  * 1. 天氣地點（只到鄉鎮區）、常用車班、常用油品
  * 3. 資料來源：每個開放資料來源一列（狀態、今天用量），點進去看授權與限制、設定金鑰（氣象署、TDX）
@@ -34,8 +37,10 @@ export default function LifeSettingsScreen() {
   const [busSheet, setBusSheet] = useState(false);
   const [source, setSource] = useState<string | null>(null);
   // issue 144 教學的「前往設定」帶 ?source= 直接打開該資料來源
-  const { source: sourceParam } = useLocalSearchParams<{ source?: string }>();
-  useEffect(() => { if (sourceParam) setSource(sourceParam); }, [sourceParam]);
+  const { source: sourceParam, tab: tabParam } = useLocalSearchParams<{ source?: string; tab?: string }>();
+  const [tab, setTab] = useState<Tab>(TABS.some((x) => x.value === tabParam) ? (tabParam as Tab) : sourceParam ? 'sources' : 'general');
+  useEffect(() => { if (sourceParam) { setTab('sources'); setSource(sourceParam); } }, [sourceParam]);
+  useEffect(() => { if (TABS.some((x) => x.value === tabParam)) setTab(tabParam as Tab); }, [tabParam]);
   const [cardsSheet, setCardsSheet] = useState(false);
   const rows = useMemo(() => (s ? sourceRows({ keys: life.keys, modes: Object.fromEntries(PAID_PLATFORM_IDS.map((p) => [p, accessModeOf(s, p)])), entitlement: life.entitlement, subscriptionReady: !!subscriptionUrl(), usage: life.usage, paused: life.paused, today: todayTaipei(), sharedBy: life.sharedBy }) : []), [s, life.keys, life.sharedBy, life.entitlement, life.usage, life.paused]);
   const openRow: SourceRow | null = rows.find((r) => r.id === source) ?? null;
@@ -54,6 +59,9 @@ export default function LifeSettingsScreen() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }} testID="life-settings">
         <ModuleHeader title="生活資訊設定" />
 
+        <TabBar value={tab} options={TABS} onChange={setTab} testID="life-settings-tab" />
+
+        {tab === 'general' ? (<>
         <SettingsGroup title="今天頁">
           <SettingsRow icon="customize" label="自訂今天頁" detail="要看哪些卡片、排列順序、和你家有關的提醒" onPress={() => setCardsSheet(true)} testID="cards-open" />
           <SettingsRow icon="bell" label="降雨與大雨強風提醒" detail="依早上的預報，在每日摘要時間提醒；不為推播另外查詢" right={
@@ -61,7 +69,16 @@ export default function LifeSettingsScreen() {
           } />
         </SettingsGroup>
 
-        <Section title="天氣地點">
+        <SettingsGroup title="常用油品">
+          <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', padding: 12 }} accessibilityRole="radiogroup">
+            {FUEL_KEYS.map((k) => <Chip key={k} role="radio" label={FUEL_LABEL[k]} selected={s.fuel === k} onPress={() => void save({ ...s, fuel: k as FuelKey })} testID={`fuel-${k}`} />)}
+          </View>
+        </SettingsGroup>
+
+        </>) : null}
+
+        {tab === 'places' ? (
+        <Section>
           <SettingsGroup>
             <View style={{ paddingVertical: 6, paddingHorizontal: 12 }}><GpsSettingRow gps={life.gps} manualDistricts={manual.map((l) => l.district)} /></View>
           </SettingsGroup>
@@ -85,7 +102,10 @@ export default function LifeSettingsScreen() {
           </SettingsGroup>
         </Section>
 
-        <Section title="常用車班">
+        ) : null}
+
+        {tab === 'transit' ? (
+        <Section>
           {s.rails.length || s.buses.length ? (
             <SwipeGroup>
               {s.rails.map((r) => (
@@ -112,13 +132,9 @@ export default function LifeSettingsScreen() {
           </SettingsGroup>
         </Section>
 
-        <SettingsGroup title="常用油品">
-          <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', padding: 12 }} accessibilityRole="radiogroup">
-            {FUEL_KEYS.map((k) => <Chip key={k} role="radio" label={FUEL_LABEL[k]} selected={s.fuel === k} onPress={() => void save({ ...s, fuel: k as FuelKey })} testID={`fuel-${k}`} />)}
-          </View>
-        </SettingsGroup>
+        ) : null}
 
-        <SourcesSection rows={rows} onOpen={(r) => setSource(r.id)} />
+        {tab === 'sources' ? <SourcesSection rows={rows} onOpen={(r) => setSource(r.id)} /> : null}
       </ScrollView>
 
       <LocationSheet value={locSheet} onClose={() => setLocSheet(null)} onSave={(l) => {

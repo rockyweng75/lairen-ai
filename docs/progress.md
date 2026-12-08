@@ -474,3 +474,5 @@
 - life/settings.tsx 改用 SettingsGroup／SettingsRow：降雨提醒由兩個 Chip 改為開關（`life-push-toggle`），併入「今天頁」；新增地點、新增路線／站牌由標題列小按鈕改為清單列（testID 保留）；地點與車班列加圖示
 - SourcesSection：每個來源一列，依來源給圖示，右側狀態徽章＋箭頭
 - 驗證：tsc、web 建置；e2e life、life-more、gps-weather 通過
+- 依使用者習慣改為頁內分頁：新元件 `TabBar`（底線式，避免和模組頁首的分段切換疊成兩條）；一般（今天頁、常用油品）｜地點｜車班｜資料來源；`?tab=`、`?source=`；車班空狀態「新增常用車班」直接到車班分頁
+- e2e life、key-share、gps-weather 改用 `?tab=` 或點分頁；life、life-more、gps-weather、key-share 通過

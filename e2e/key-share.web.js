@@ -99,7 +99,7 @@ function tra() {
 
   // 每台各自設定常用路線（生活資訊設定只在裝置上）
   const addRail = async (P) => {
-    await P.goto(`${APP}/life/settings`);
+    await P.goto(`${APP}/life/settings?tab=transit`);
     await P.getByTestId('life-settings').waitFor();
     await P.getByTestId('rail-add').click();
     await P.getByTestId('rail-search').fill('臺北');
@@ -113,6 +113,7 @@ function tra() {
   await addRail(B);
 
   // A 填 TDX 金鑰（測試連線成功才存）
+  await A.getByTestId('life-settings-tab-sources').click();
   await A.getByTestId('source-tdx').click();
   await A.getByTestId('tdx-id').fill(CLIENT_ID);
   await A.getByTestId('tdx-secret').fill(CLIENT_SECRET);
@@ -145,7 +146,7 @@ function tra() {
 
   // B：資料來源顯示「家人分享的金鑰」，車班頁查得到台鐵（換權杖送的是 A 的金鑰）
   const sourceText = async (P) => {
-    await P.goto(`${APP}/life/settings`);
+    await P.goto(`${APP}/life/settings?tab=sources`);
     await P.getByTestId('source-tdx').waitFor();
     await P.waitForTimeout(1200);
     return P.getByTestId('source-tdx').textContent();
