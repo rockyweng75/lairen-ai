@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
+const { hh } = require('./lib/household');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const checks = [];
 const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${ok ? '✓' : '✗'} ${label}`); };
@@ -30,12 +31,12 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await A.getByTestId('items-skip').click();
     await A.waitForTimeout(500);
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('setup-relay').click();
+    await (await hh(A, 'sync')).getByTestId('setup-relay').click();
     await A.getByTestId('relay-url').fill(RELAY);
     await A.getByTestId('relay-secret').fill('test-secret');
     await A.getByTestId('relay-save').click();
     await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-    await A.getByTestId('invite-open').click();
+    await (await hh(A, 'family')).getByTestId('invite-open').click();
     await A.getByTestId('invite-qr').waitFor();
     const code = (await A.getByTestId('invite-text').textContent()).trim();
     await A.mouse.click(195, 40);
@@ -79,7 +80,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await B.getByTestId('tab-home').waitFor({ timeout: 20000 });
     check(true, 'B 核准後加入成功');
     await A.goto('http://localhost:8081/household');
-    await A.getByTestId('member-媽媽').waitFor({ timeout: 15000 });
+    await (await hh(A, 'family')).getByTestId('member-媽媽').waitFor({ timeout: 15000 });
     check(true, 'A 收到 B 的資料（簽章同步）');
   } catch (e) {
     console.log('FAIL', String(e).slice(0, 400));

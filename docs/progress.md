@@ -458,3 +458,26 @@
 - 寵物舞台加高到畫面高度一半（比 4:3 高時左右裁切，engine 鏡頭跟著寵物平移 viewBox）
 
 - 寵物舞台 360 度環景：左右拖曳環顧（場景原圖＋鏡像每 800 一圈，用 <use> 接續），放手 6 秒或互動時回到寵物；自訂畫面未解鎖選項改為只顯示鎖頭（提示文字也不顯示等級）
+
+## 2026-12-08 Google 登入與雲端硬碟：打包帶入用戶端 ID
+- app.json scheme 加上 `tw.lairen.app`（expo-auth-session 原生登入回跳 `tw.lairen.app:/oauthredirect`，原本沒有對應的 intent filter，登入後回不到 App）
+- android-apk.yml：repo 變數 `GOOGLE_ANDROID_CLIENT_ID`／`GOOGLE_WEB_CLIENT_ID` 打包時寫入 `extra.google`；debug 與 release 都在執行摘要印出簽署 SHA-1／SHA-256
+- docs/NEXT.md 擁有者待辦：Google Cloud 建用戶端步驟
+- 需實機：登入回跳、權杖更新、雲端硬碟同步
+
+## 2026-12-08 設定頁重構
+- 新元件 `SettingsGroup`／`SettingsRow`（components/SettingsList.tsx）：分組卡片、分隔線、圖示＋標題＋說明＋右側（數值、開關、箭頭）
+- household.tsx：頁首家庭卡（改名改成鉛筆鈕 `household-rename`）、邀請與裝置併入成員區、同步方式改清單列、模組開關附圖示、入口依「通知與安全／親友與聯絡人／說明與回饋／關於」分組、離開家庭獨立成危險列；testID 全部保留
+- 驗證：tsc、web 建置；e2e modules、relay、security57 通過
+
+## 2026-12-08 生活資訊設定重構
+- life/settings.tsx 改用 SettingsGroup／SettingsRow：降雨提醒由兩個 Chip 改為開關（`life-push-toggle`），併入「今天頁」；新增地點、新增路線／站牌由標題列小按鈕改為清單列（testID 保留）；地點與車班列加圖示
+- SourcesSection：每個來源一列，依來源給圖示，右側狀態徽章＋箭頭
+- 驗證：tsc、web 建置；e2e life、life-more、gps-weather 通過
+- 依使用者習慣改為頁內分頁：新元件 `TabBar`（底線式，避免和模組頁首的分段切換疊成兩條）；一般（今天頁、常用油品）｜地點｜車班｜資料來源；`?tab=`、`?source=`；車班空狀態「新增常用車班」直接到車班分頁
+- e2e life、key-share、gps-weather 改用 `?tab=` 或點分頁；life、life-more、gps-weather、key-share 通過
+
+## 2026-12-08 家庭與設定分頁
+- household.tsx 加 TabBar（家人｜同步｜模組｜其他），家庭卡與提示固定在上方；`?tab=`、`?setup=drive|relay` 自動切到同步；邀請家人未開放時的說明改指向「同步」分頁
+- e2e：新增 `e2e/lib/household.js` 的 `hh(page, tab)`（在家庭與設定頁才切分頁，不在就略過），25 支腳本點這頁元素前先經過它
+- e2e：21 支通過；drive、m0、m2、rotate 在設定頁之前就失敗（同意畫面、舊註冊流程、復原提示重複），與本次無關

@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 // 用法：網頁版（8081）啟動後執行 node e2e/modules.web.js <截圖資料夾>
 // issue #37：統一模組選單、家庭與設定、停用居家倉管、預約採購 → 家庭計劃待辦 → 完成採購後打勾
 const SHOTS = process.argv[2] ?? '.';
@@ -37,11 +38,11 @@ const SHOTS = process.argv[2] ?? '.';
   await A.waitForTimeout(600);
   await shot('md1-sheet');
   await A.getByTestId('household-open').click();
-  await A.getByTestId('module-section').waitFor();
+  await (await hh(A, 'modules')).getByTestId('module-section').waitFor();
   await shot('md2-household');
 
   // ── 停用居家倉管：家計簿與家庭計劃仍可用 ──
-  await A.getByTestId('module-toggle-inventory').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-inventory').click();
   await A.getByText('已停用居家倉管（資料保留）').waitFor();
   // #63：今天是跨模組首頁，停用倉管仍可進；倉管畫面（物品）導回今天
   await A.goto('http://localhost:8081/items');
@@ -64,11 +65,11 @@ const SHOTS = process.argv[2] ?? '.';
 
   // 只剩兩個模組時，停用到剩一個後不能再停用
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('module-toggle-ledger').click();
-  await A.getByTestId('module-toggle-plans').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-ledger').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-plans').click();
   console.log('last module blocked:', await A.getByText('至少要保留一個模組').count());
-  await A.getByTestId('module-toggle-ledger').click();
-  await A.getByTestId('module-toggle-inventory').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-ledger').click();
+  await (await hh(A, 'modules')).getByTestId('module-toggle-inventory').click();
   await A.waitForTimeout(300);
 
   // ── 預約週六採購 → 家庭計劃出現待辦 → 完成採購後打勾 ──

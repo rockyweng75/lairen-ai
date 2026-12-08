@@ -13,6 +13,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { hh } = require('./lib/household');
 const { acceptConsent } = require('./lib/consent');
 const DIST = path.join(__dirname, '../app/dist');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
@@ -104,16 +105,16 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
 
   // A：設定中繼、取得邀請碼與「我的另一台裝置」配對碼
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const familyCode = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await A.waitForTimeout(400);
-  await A.getByTestId('device-invite-open').click();
+  await (await hh(A, 'family')).getByTestId('device-invite-open').click();
   const deviceCode = (await A.getByTestId('device-invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
 
@@ -126,7 +127,7 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
   await B.getByTestId('join-submit').click();
   await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('member-媽媽').waitFor({ timeout: 15000 });
+  await (await hh(A, 'family')).getByTestId('member-媽媽').waitFor({ timeout: 15000 });
   await B.goto('http://localhost:8081/ledger');
   await B.getByTestId('entry-全聯').waitFor({ timeout: 15000 });
   await B.waitForTimeout(1500);
@@ -178,11 +179,11 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
   //    （用視窗錯誤事件，不經 console，避免和上面的主控台檢查混在一起）
   const NAMES = ['甜蜜的家', '爸爸', '媽媽', '全聯', '咖啡', 'NT$ 320', '150 元'];
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('feedback-open').waitFor();
+  await (await hh(A, 'other')).getByTestId('feedback-open').waitFor();
   await A.evaluate((vals) => {
     window.dispatchEvent(new ErrorEvent('error', { error: new Error(`讀不到 全聯 與 咖啡（爸爸、媽媽、甜蜜的家）NT$ 320 150 元 ${vals.join(' ')}`), message: 'x' }));
   }, secrets.map((x) => x.value));
-  await A.getByTestId('feedback-open').click();
+  await (await hh(A, 'other')).getByTestId('feedback-open').click();
   await A.getByTestId('feedback-description').fill('爸爸 記了 全聯 NT$ 320 後同步失敗');
   await A.getByTestId('feedback-preview').click();
   await A.getByTestId('feedback-section-log-error').waitFor();

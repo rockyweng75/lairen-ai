@@ -11,6 +11,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { hh } = require('./lib/household');
 
 const DIST = process.env.E2E_DIST ?? path.join(__dirname, '../app/dist');
 const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
@@ -144,7 +145,7 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
 
     // 說明頁
     await A.goto(`${URL}/household`);
-    await A.getByTestId('link-commands-open').click();
+    await (await hh(A, 'other')).getByTestId('link-commands-open').click();
     await A.getByTestId('link-rules').waitFor();
     check(await A.getByText('lairen://add-shopping?item=衛生紙&qty=2&unit=串').isVisible(), '設定 → 進階 → 連結指令列出範例');
     await A.getByTestId('link-copy-問來人').click().catch(() => 0);

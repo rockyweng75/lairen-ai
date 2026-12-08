@@ -86,6 +86,20 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           echo "REQUIRE_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
 
+      # Google 登入（雲端硬碟同步）：用戶端 ID 不是機密，放在 repo 變數 GOOGLE_ANDROID_CLIENT_ID／GOOGLE_WEB_CLIENT_ID，打包時寫入 app.json extra.google
+      - name: 帶入 Google 用戶端 ID
+        env:
+          GA: ${{ vars.GOOGLE_ANDROID_CLIENT_ID }}
+          GW: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          node -e '
+            const fs = require("fs"); const p = "app/app.json"; const j = JSON.parse(fs.readFileSync(p, "utf8"));
+            const g = j.expo.extra.google; const a = process.env.GA, w = process.env.GW;
+            if (a) g.androidClientId = a; if (w) g.webClientId = w;
+            fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
+            console.log("Google 用戶端 ID：android " + (g.androidClientId ? "已設定" : "未設定") + "、web " + (g.webClientId ? "已設定" : "未設定"));
+          '
+
       - name: expo prebuild
         working-directory: app
         run: npx expo prebuild -p android --clean --no-install
@@ -112,9 +126,9 @@ jobs:
           name="lairen-ai-${BUILD_TYPE}-${GITHUB_REF_NAME//\//-}.apk"
           cp "$f" "$name"
           echo "path=$name" >> "$GITHUB_OUTPUT"
-          if [ "$BUILD_TYPE" = "release" ]; then
-            "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$name" | grep -i 'SHA-256' || true
-          fi
+          # 簽署憑證指紋：SHA-1 填到 Google Cloud 的 Android OAuth 用戶端（debug 與 release 金鑰不同，各建一個）
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$signer" verify --print-certs "$name" | grep -iE 'SHA-1|SHA-256' | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       - name: 上傳 artifact
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}

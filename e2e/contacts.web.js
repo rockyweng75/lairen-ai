@@ -8,6 +8,7 @@
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
 const { readLocal } = require('./lib/local');
+const { hh } = require('./lib/household');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 
@@ -41,13 +42,13 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await A.getByTestId('items-skip').click();
     await A.getByTestId('home-scan').waitFor();
     await A.goto(`${APP}/household`);
-    await A.getByTestId('setup-relay').click();
+    await (await hh(A, 'sync')).getByTestId('setup-relay').click();
     await A.getByTestId('relay-url').fill(RELAY);
     await A.getByTestId('relay-secret').fill('test-secret');
     await A.getByTestId('relay-save').click();
     await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
     await A.goto(`${APP}/household`);
-    await A.getByTestId('invite-open').click();
+    await (await hh(A, 'family')).getByTestId('invite-open').click();
     const code = (await A.getByTestId('invite-text').textContent()).trim();
     await A.mouse.click(195, 40);
     await B.goto(`${APP}/`);
@@ -60,7 +61,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
 
     // 從家庭與設定進通訊錄：成員自動出現
     await A.goto(`${APP}/household`);
-    await A.getByTestId('contacts-open').click();
+    await (await hh(A, 'other')).getByTestId('contacts-open').click();
     await A.getByTestId('contacts').waitFor();
     await A.getByTestId('contact-媽媽').waitFor({ timeout: 15000 });
     check(await A.getByTestId('contact-爸爸').count() === 1, '家庭成員自動出現在通訊錄');

@@ -74,7 +74,7 @@ export default function LifeTransit() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}
         refreshControl={<RefreshControl refreshing={life.busy} onRefresh={() => void life.refresh('manual')} tintColor={t.accent} />} testID="life-transit">
         <ModuleHeader title="車班" />
-        {!s.rails.length && !s.buses.length ? <EmptyState icon="train" text="還沒有常用路線。到「設定」新增台鐵、高鐵路線或公車站牌。" actionLabel="新增常用車班" onAction={() => router.push('/life/settings' as never)} testID="transit-empty" /> : null}
+        {!s.rails.length && !s.buses.length ? <EmptyState icon="train" text="還沒有常用路線。到「設定」新增台鐵、高鐵路線或公車站牌。" actionLabel="新增常用車班" onAction={() => router.push('/life/settings?tab=transit' as never)} testID="transit-empty" /> : null}
 
         {s.rails.map((r) => {
           const res = life.rails[r.id];

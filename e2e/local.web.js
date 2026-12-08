@@ -2,6 +2,7 @@ const { chromium } = require('playwright');
 // 用法：網頁版（8081）啟動後執行 node e2e/local.web.js <截圖資料夾>；不需要任何伺服器；需要 Playwright
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
   const browser = await chromium.launch();
@@ -100,7 +101,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('item-客廳冷氣').count();
   console.log('items after reload:', await A.getByTestId('items-filter-Consumable').textContent());
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('member-爸爸').waitFor();
+  await (await hh(A, 'family')).getByTestId('member-爸爸').waitFor();
   await shot('l05-family');
   const local = await require('./lib/local').readLocal(A); // #56：本機資料加密，用 App 的金鑰解密
   const opsCount = Object.keys(local.data).filter((k) => k.startsWith('ops.')).map((k) => JSON.parse(local.data[k]).length);

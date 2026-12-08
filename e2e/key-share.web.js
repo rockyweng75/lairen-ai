@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const RELAY = process.env.RELAY ?? 'http://localhost:8787';
 const APP = process.env.APP ?? 'http://localhost:8081';
 const RELAY_DATA = process.env.RELAY_DATA;
@@ -74,14 +75,14 @@ function tra() {
   await A.getByTestId('items-skip').click();
   await A.getByTestId('home-scan').waitFor();
   await A.goto(`${APP}/household`);
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
   const invite = async () => {
     await A.goto(`${APP}/household`);
-    await A.getByTestId('invite-open').click();
+    await (await hh(A, 'family')).getByTestId('invite-open').click();
     const code = (await A.getByTestId('invite-text').textContent()).trim();
     await A.mouse.click(195, 40);
     return code;
@@ -99,7 +100,7 @@ function tra() {
 
   // 每台各自設定常用路線（生活資訊設定只在裝置上）
   const addRail = async (P) => {
-    await P.goto(`${APP}/life/settings`);
+    await P.goto(`${APP}/life/settings?tab=transit`);
     await P.getByTestId('life-settings').waitFor();
     await P.getByTestId('rail-add').click();
     await P.getByTestId('rail-search').fill('臺北');
@@ -113,6 +114,7 @@ function tra() {
   await addRail(B);
 
   // A 填 TDX 金鑰（測試連線成功才存）
+  await A.getByTestId('life-settings-tab-sources').click();
   await A.getByTestId('source-tdx').click();
   await A.getByTestId('tdx-id').fill(CLIENT_ID);
   await A.getByTestId('tdx-secret').fill(CLIENT_SECRET);
@@ -121,7 +123,7 @@ function tra() {
 
   // A：家人共用金鑰 → 分享 TDX（ConfirmDialog 說明額度、移除後換金鑰、看不到內容）
   await A.goto(`${APP}/household`);
-  await A.getByTestId('key-share-open').click();
+  await (await hh(A, 'other')).getByTestId('key-share-open').click();
   await A.getByTestId('keyshare-out').waitFor();
   await A.getByTestId('keyshare-toggle-tdx').click();
   await A.getByText('家人使用時會用你的額度與費用', { exact: false }).waitFor();
@@ -145,7 +147,7 @@ function tra() {
 
   // B：資料來源顯示「家人分享的金鑰」，車班頁查得到台鐵（換權杖送的是 A 的金鑰）
   const sourceText = async (P) => {
-    await P.goto(`${APP}/life/settings`);
+    await P.goto(`${APP}/life/settings?tab=sources`);
     await P.getByTestId('source-tdx').waitFor();
     await P.waitForTimeout(1200);
     return P.getByTestId('source-tdx').textContent();

@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const { addEntry } = require('./lib/entry');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/m2.web.js <截圖資料夾>；需要 Playwright
 const SHOTS = process.argv[2] ?? '.';
 (async () => {
@@ -119,12 +120,12 @@ const SHOTS = process.argv[2] ?? '.';
 
   // 同步給 B：個人帳看不到
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill('http://localhost:8787');
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await B.goto('http://localhost:8081/');
   await acceptConsent(B);

@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { GuideLink } from '../features/GuideSheet';
 import { useEffect, useMemo, useState } from 'react';
-import { Share, Switch, Text, View } from 'react-native';
+import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { removalKeyShareHint } from '../data/keyShare';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, TabBar, SwipeGroup, SwipeHint, SwipeRow, useToast, type IconName } from '../components';
 import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -15,11 +15,14 @@ import { DriveSheet } from '../features/DriveSheet';
 import { SensitiveGate, useSensitiveScreen } from '../features/AppLock';
 import { useTheme } from '../theme';
 
+type HhTab = 'family' | 'sync' | 'modules' | 'other';
+const HH_TABS: Array<{ value: HhTab; label: string }> = [{ value: 'family', label: '家人' }, { value: 'sync', label: '同步' }, { value: 'modules', label: '模組' }, { value: 'other', label: '其他' }];
 interface MemberRow { id: string; displayName: string; role: Role }
 interface ModuleRow { id: string; key: string; isEnabled: boolean }
+const MODULE_ICON: Record<string, IconName> = { inventory: 'items', shopping: 'shopping', ledger: 'wallet', plans: 'calendar', vehicle: 'car', life: 'weather', pet: 'pet' };
 
 /**
- * 家庭與設定（全家共用，#37）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、安全性（#56）、家庭名稱、離開家庭。
+ * 家庭與設定（全家共用，#37；頁內分頁：家人｜同步｜模組｜其他，?tab= 指定、?setup= 切到同步）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、安全性（#56）、家庭名稱、離開家庭。
  * 邀請家人（QR Code）在設定同步方式後開放。從任何模組的模組選單進入。
  */
 export default function HouseholdSettings() {
@@ -67,8 +70,11 @@ export default function HouseholdSettings() {
   const inviteCode = invite?.code ?? null;
   const relayPolicy = relayUrl.trim().length > 'http://'.length ? checkUrlPolicy(relayUrl.trim(), 'sync') : null;
   // 首次設定選了同步方式：?setup=drive|relay 直接打開對應的設定
-  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const { setup, tab: tabParam } = useLocalSearchParams<{ setup?: string; tab?: string }>();
+  const [tab, setTab] = useState<HhTab>(HH_TABS.some((x) => x.value === tabParam) ? (tabParam as HhTab) : setup ? 'sync' : 'family');
+  useEffect(() => { if (HH_TABS.some((x) => x.value === tabParam)) setTab(tabParam as HhTab); }, [tabParam]);
   useEffect(() => {
+    if (setup) setTab('sync');
     if (secret?.sync) return;
     if (setup === 'drive') setDriveOpen(true);
     else if (setup === 'relay') { setRelayError(null); setRelaySheet(true); }
@@ -115,14 +121,28 @@ export default function HouseholdSettings() {
   return (
     <Screen>
       <BackHeader title="家庭與設定" />
-      <View style={{ gap: t.space[1] }} testID="household-title">
-        <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink }]}>{household?.name ?? ''}</Text>
-        <Text style={[t.type.body, { color: t.c.ink2 }]}>{`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`}</Text>
-      </View>
+      <Card testID="household-title" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+        <View style={{ width: 48, height: 48, borderRadius: t.radius.pill, backgroundColor: t.accentTint, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="home" size={24} color={t.accent} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink }]} numberOfLines={1}>{household?.name ?? ''}</Text>
+          <Text style={[t.type.caption, { color: t.c.ink2 }]}>{`${me?.displayName ?? ''}・${isAdmin ? '管理者' : '成員'}`}</Text>
+        </View>
+        {isAdmin ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="修改家庭名稱" onPress={() => setRenaming(household?.name ?? '')} hitSlop={8} testID="household-rename"
+            style={{ width: 40, height: 40, borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surfaceSubtle }}>
+            <Icon name="pencil" size={18} color={t.c.ink2} />
+          </Pressable>
+        ) : null}
+      </Card>
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭與設定」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {deviceRevoked ? <Notice testID="device-revoked" text="這台裝置已被移除，已停止同步。本機資料保留；要清除這台的資料，請選「離開家庭」。" /> : null}
       {error ? <Notice text={error} testID="household-notice" /> : null}
 
+      <TabBar value={tab} options={HH_TABS} onChange={setTab} testID="household-tab" />
+
+      {tab === 'family' ? (
       <Section title={`家庭成員・${members.length} 人`}>
         {isAdmin && members.length > 1 ? <SwipeHint text="向左滑可變更角色或移除" /> : null}
         <SwipeGroup>
@@ -153,21 +173,21 @@ export default function HouseholdSettings() {
             );
           })}
         </SwipeGroup>
-        {me ? <Button label="我的裝置" variant="outline" size="md" icon="settings" onPress={() => router.push('/devices' as never)} testID="my-devices-open" /> : null}
-        {canInvite ? (
-          <>
-            <Button label="邀請家人" variant="outline" onPress={() => { setInvite(null); setNowMs(Date.now()); setInviteOpen(true); }} testID="invite-open" />
-            {!deviceRevoked ? <Button label="加入我的另一台裝置" variant="secondary" size="md" onPress={async () => { setDeviceExp(Date.now() + PAIRING_TTL_MS); setNowMs(Date.now()); setDeviceCode(await deviceInviteCode()); }} testID="device-invite-open" /> : null}
-          </>
-        ) : (
-          <Notice tone="info" text="先設定下方的同步方式，就能出示 QR Code 讓家人掃描加入。" />
-        )}
+        <SettingsGroup footer={canInvite ? undefined : '先到「同步」分頁設定同步方式，就能出示 QR Code 讓家人掃描加入。'}>
+          <SettingsRow icon="qr" label="邀請家人" detail="出示 QR Code，15 分鐘內有效" disabled={!canInvite} onPress={() => { setInvite(null); setNowMs(Date.now()); setInviteOpen(true); }} testID="invite-open" />
+          {canInvite && !deviceRevoked ? <SettingsRow icon="phone" label="加入我的另一台裝置" detail="沿用你的身分" onPress={async () => { setDeviceExp(Date.now() + PAIRING_TTL_MS); setNowMs(Date.now()); setDeviceCode(await deviceInviteCode()); }} testID="device-invite-open" /> : null}
+          {me ? <SettingsRow icon="settings" label="我的裝置" onPress={() => router.push('/devices' as never)} testID="my-devices-open" /> : null}
+        </SettingsGroup>
       </Section>
 
-      <Section title="同步方式" testID="sync-section">
+      ) : null}
+
+      {tab === 'sync' ? (
+      <Section testID="sync-section">
         {secret?.sync && secret.sync.kind !== 'lan' ? (
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+              <Icon name={secret.sync.kind === 'relay' ? 'server' : 'cloud'} size={20} color={t.accent} />
               <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{secret.sync.kind === 'relay' ? '家裡的伺服器' : 'Google 雲端硬碟'}</Text>
               <Badge label={syncStatus.live ? '即時同步' : syncStatus.state === 'offline' ? '離線' : syncStatus.state === 'error' ? '失敗' : '已連線'} tone={syncStatus.state === 'error' ? 'danger' : syncStatus.state === 'offline' ? 'warning' : 'ok'} />
             </View>
@@ -183,24 +203,22 @@ export default function HouseholdSettings() {
             </View>
           </Card>
         ) : (
-          <>
-            <Text style={[t.type.caption, { color: t.c.muted }]}>資料會用家庭金鑰加密後再傳出去，保管的地方看不到內容。</Text>
-            <Button icon="server" label="家裡的伺服器（自架）" variant="outline" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
-            <Button icon="cloud" label="Google 雲端硬碟（共用資料夾）" variant="outline" onPress={() => setDriveOpen(true)} testID="setup-drive" />
-            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-              <Chip icon="wifi" label="同一個 Wi-Fi（即將推出）" />
-            </View>
-          </>
+          <SettingsGroup footer="資料會用家庭金鑰加密後再傳出去，保管的地方看不到內容。">
+            <SettingsRow icon="cloud" label="Google 雲端硬碟" detail="共用資料夾，用 Google 帳號登入" onPress={() => setDriveOpen(true)} testID="setup-drive" />
+            <SettingsRow icon="server" label="家裡的伺服器" detail="自架同步中繼（電腦或 NAS）" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
+            <SettingsRow icon="wifi" label="同一個 Wi-Fi" value="即將推出" disabled />
+          </SettingsGroup>
         )}
       </Section>
 
-      <Section title="模組" testID="module-section">
-        <Text style={[t.type.caption, { color: t.c.muted }]}>停用只隱藏入口，資料保留；至少保留一個模組。{isAdmin ? '' : '只有管理者可以變更。'}</Text>
+      ) : null}
+
+      {tab === 'modules' ? (
+      <SettingsGroup testID="module-section" footer={`停用只隱藏入口，資料保留；至少保留一個模組。${isAdmin ? '' : '只有管理者可以變更。'}`}>
         {MODULE_REGISTRY.filter((d) => !d.comingSoon).map((d) => {
           const on = !!modules.get(d.key)?.isEnabled;
           return (
-            <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
-              <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{d.name}</Text>
+            <SettingsRow key={d.key} icon={MODULE_ICON[d.key] ?? 'more'} label={d.name} right={
               <Switch
                 value={on}
                 disabled={!isAdmin}
@@ -214,38 +232,44 @@ export default function HouseholdSettings() {
                 accessibilityLabel={d.name}
                 testID={`module-toggle-${d.key}`}
               />
-            </View>
+            } />
           );
         })}
-      </Section>
+      </SettingsGroup>
 
-      <Section title="通知與安全性">
-        <Button icon="bell" label="通知設定" variant="outline" size="md" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
-        <Button icon="admin" label="安全性" variant="outline" size="md" onPress={() => router.push('/security' as never)} testID="security-open" />
-        <Button icon="key" label="家人共用金鑰" variant="outline" size="md" onPress={() => router.push('/key-share' as never)} testID="key-share-open" />
-        <Button icon="family" label="親友圈" variant="outline" size="md" onPress={() => router.push('/circles' as never)} testID="circles-open" />
-        <Button icon="contacts" label="通訊錄" variant="outline" size="md" onPress={() => router.push('/contacts' as never)} testID="contacts-open" />
-      </Section>
+      ) : null}
 
-      <Section title="進階">
-        <Button icon="open" label="連結指令" variant="outline" size="md" onPress={() => router.push('/link-commands' as never)} testID="link-commands-open" />
-      </Section>
+      {tab === 'other' ? (<>
+      <SettingsGroup title="通知與安全">
+        <SettingsRow icon="bell" label="通知設定" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
+        <SettingsRow icon="admin" label="安全性" detail="安全等級、App 鎖、換手機" onPress={() => router.push('/security' as never)} testID="security-open" />
+        <SettingsRow icon="key" label="家人共用金鑰" detail="把自備的 AI 與生活資訊金鑰分享給家人" onPress={() => router.push('/key-share' as never)} testID="key-share-open" />
+      </SettingsGroup>
 
-      <Section title="關於">
-        <Button icon="tip" label="使用教學" variant="outline" size="md" onPress={() => router.push('/guides' as never)} testID="guides-open" />
-        <Text style={[t.type.caption, { color: t.c.muted }]}>遇到問題可以回報給開發者。日誌只存在這台裝置，送出前會讓你看過；名稱換成代號，金鑰與金額都會遮蔽。</Text>
-        <Button icon="send" label="回報問題" variant="outline" size="md" onPress={() => router.push('/feedback' as never)} testID="feedback-open" />
-        <Button icon="document" label="服務條款" variant="outline" size="md" onPress={() => router.push('/legal/terms' as never)} testID="about-terms" />
-        <Button icon="document" label="隱私權政策" variant="outline" size="md" onPress={() => router.push('/legal/privacy' as never)} testID="about-privacy" />
-        <Button icon="document" label="開放原始碼授權" variant="outline" size="md" onPress={() => router.push('/legal/licenses' as never)} testID="about-licenses" />
-        <Button icon="document" label="程式授權" variant="outline" size="md" onPress={() => router.push('/legal/license' as never)} testID="about-license" />
-        <Text style={[t.type.caption, { color: t.c.muted }]} testID="about-consent">{consent.record ? `你在 ${consent.record.at.slice(0, 10)} 同意了服務條款 ${consent.record.terms} 與隱私權政策 ${consent.record.privacy}（只記在這台裝置）` : ''}</Text>
-      </Section>
+      <SettingsGroup title="親友與聯絡人">
+        <SettingsRow icon="family" label="親友圈" detail="和其他家庭互相借用物品" onPress={() => router.push('/circles' as never)} testID="circles-open" />
+        <SettingsRow icon="contacts" label="通訊錄" onPress={() => router.push('/contacts' as never)} testID="contacts-open" />
+      </SettingsGroup>
 
-      <View style={{ gap: t.space[2] }}>
-        {isAdmin ? <Button label="修改家庭名稱" variant="outline" size="sm" onPress={() => setRenaming(household?.name ?? '')} style={{ alignSelf: 'flex-start' }} /> : null}
-        <Button label="離開家庭" variant="danger-outline" size="sm" onPress={() => setConfirmLeave(true)} style={{ alignSelf: 'flex-start' }} testID="leave" />
-      </View>
+      <SettingsGroup title="說明與回饋" footer="日誌只存在這台裝置，送出前會讓你看過；名稱換成代號，金鑰與金額都會遮蔽。">
+        <SettingsRow icon="tip" label="使用教學" onPress={() => router.push('/guides' as never)} testID="guides-open" />
+        <SettingsRow icon="send" label="回報問題" onPress={() => router.push('/feedback' as never)} testID="feedback-open" />
+        <SettingsRow icon="link" label="連結指令" detail="用網址直接開啟功能（進階）" onPress={() => router.push('/link-commands' as never)} testID="link-commands-open" />
+      </SettingsGroup>
+
+      <SettingsGroup title="關於">
+        <SettingsRow icon="document" label="服務條款" onPress={() => router.push('/legal/terms' as never)} testID="about-terms" />
+        <SettingsRow icon="document" label="隱私權政策" onPress={() => router.push('/legal/privacy' as never)} testID="about-privacy" />
+        <SettingsRow icon="document" label="開放原始碼授權" onPress={() => router.push('/legal/licenses' as never)} testID="about-licenses" />
+        <SettingsRow icon="document" label="程式授權" onPress={() => router.push('/legal/license' as never)} testID="about-license" />
+      </SettingsGroup>
+      <Text style={[t.type.caption, { color: t.c.muted, paddingHorizontal: t.space[1] }]} testID="about-consent">{consent.record ? `你在 ${consent.record.at.slice(0, 10)} 同意了服務條款 ${consent.record.terms} 與隱私權政策 ${consent.record.privacy}（只記在這台裝置）` : ''}</Text>
+
+      <SettingsGroup>
+        <SettingsRow icon="close" label="離開家庭" detail="清除這台裝置上的家庭資料" tone="danger" right={<View />} onPress={() => setConfirmLeave(true)} testID="leave" />
+      </SettingsGroup>
+
+      </>) : null}
 
       <BottomSheet
         visible={relaySheet}

@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/vehicle.web.js <截圖資料夾>
 // issue #38：新增車 → 保單 → 續保；補登保養勾兩個項目；快速里程只打後三碼；兩位成員預約重疊被提示（預約只選時間）
 const SHOTS = process.argv[2] ?? '.';
@@ -96,12 +97,12 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
 
   // ── 經中繼邀請媽媽 ──
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await B.goto('http://localhost:8081/');

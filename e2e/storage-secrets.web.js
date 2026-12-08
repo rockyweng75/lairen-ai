@@ -13,6 +13,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { hh } = require('./lib/household');
 const { readLocal, profileOf, secretOf } = require('./lib/local');
 const { acceptConsent } = require('./lib/consent');
 const DIST = path.join(__dirname, '../app/dist');
@@ -103,16 +104,16 @@ async function onlineKey(page) {
 
   // A：中繼與邀請碼
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(RELAY);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const familyCode = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await A.waitForTimeout(400);
-  await A.getByTestId('device-invite-open').click();
+  await (await hh(A, 'family')).getByTestId('device-invite-open').click();
   const deviceCode = (await A.getByTestId('device-invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await A.waitForTimeout(800);
@@ -137,7 +138,7 @@ async function onlineKey(page) {
   // 2. 舊版明文機密 → 重新整理後搬進加密區
   await A.evaluate(() => localStorage.setItem('life.keys', JSON.stringify({ tdx: { clientId: 'legacy-id', clientSecret: 'legacy-secret-0123456789' } })));
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('security-open').click();
+  await (await hh(A, 'other')).getByTestId('security-open').click();
   await A.getByTestId('security-levels').waitFor();
   await A.waitForTimeout(500);
   const migrated = await readLocal(A);
@@ -200,7 +201,7 @@ async function onlineKey(page) {
   await C.getByTestId('entry-咖啡').waitFor({ timeout: 15000 });
   check(true, '還原的裝置以爸爸加入，看得到個人帳');
   await C.goto('http://localhost:8081/household');
-  await C.getByTestId('member-爸爸').waitFor();
+  await (await hh(C, 'family')).getByTestId('member-爸爸').waitFor();
   await C.waitForTimeout(500);
   const members = await C.locator('[data-testid^="member-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((x) => !/-(card|action-\d)$/.test(x)));
   check(members.length === 1 && members[0] === 'member-爸爸', `沒有多出新成員（${members.join(', ')}）`);
@@ -210,7 +211,7 @@ async function onlineKey(page) {
 
   // 5. C 離開家庭 → 清除
   const hid = cProf.householdId;
-  await C.getByTestId('leave').click();
+  await (await hh(C, 'other')).getByTestId('leave').click();
   await C.getByText('離開並清除資料').click();
   await C.getByTestId('go-create').waitFor({ timeout: 15000 });
   const after = await readLocal(C);

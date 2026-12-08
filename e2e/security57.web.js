@@ -5,6 +5,7 @@ const path = require('path');
 
 const SHOTS = process.env.E2E_SHOTS ?? require('os').tmpdir();
 const { acceptConsent } = require('./lib/consent');
+const { hh } = require('./lib/household');
 const BYOK = 'sk-or-v1-E2E57SECRET0123456789abcdefWXYZ'; // check-secrets: allow
 const checks = [];
 const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${ok ? '✓' : '✗'} ${label}`); };
@@ -84,10 +85,10 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
   // ── 錯誤紀錄：console 與未處理的錯誤都先遮蔽 ──
   // 紀錄只在記憶體：先載入頁面，之後都用 App 內導覽
   await A.goto('http://localhost:8081/household');
-  await A.getByTestId('security-open').waitFor();
+  await (await hh(A, 'other')).getByTestId('security-open').waitFor();
   await A.evaluate((k) => { console.error(`呼叫失敗 Authorization: Bearer ${k}`); console.warn({ apiKey: k, email: 'rocky@example.com' }); setTimeout(() => { throw new Error(`crash with ${k}`); }, 0); }, BYOK);
   await A.waitForTimeout(300);
-  await A.getByTestId('security-open').click();
+  await (await hh(A, 'other')).getByTestId('security-open').click();
   await A.getByTestId('security-error-log').waitFor();
   const preview = await A.getByTestId('error-log-preview').textContent();
   console.log('錯誤紀錄預覽：', preview.replace(/\n+/g, ' | ').slice(0, 300));
