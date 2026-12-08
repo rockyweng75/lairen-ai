@@ -99,7 +99,7 @@ const check = (ok, name) => { results.push([!!ok, name]); console.log(`${ok ? '�
     check(/同意了服務條款/.test(await (await hh(A, 'other')).getByTestId('about-consent').textContent()), '關於顯示這台裝置的同意紀錄');
     for (const [btn, doc, re] of [['about-terms', 'terms', /責任限制/], ['about-privacy', 'privacy', /裝置權限與用途/], ['about-license', 'license', /禁止商業使用|任何商業用途/]]) {
       await A.goto('http://localhost:8081/household');
-      await A.getByTestId(btn).click();
+      await (await hh(A, 'other')).getByTestId(btn).click();
       await A.getByTestId(`legal-doc-${doc}`).waitFor();
       check(re.test(await A.getByTestId(`legal-doc-${doc}`).textContent()), `關於 → ${doc} 可開啟`);
     }
