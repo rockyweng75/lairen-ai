@@ -1012,6 +1012,15 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const ex2 = x + b * 0.3, ey2 = y + l + W * 0.7;
     return `M${Lp[0]}Q${r(x)},${r(y - W * 1.3)} ${Rp[0]}L${Rp.slice(1).join('L')}Q${r(ex2)},${r(ey2)} ${Lp[N]}L${Lp.slice(0, N).reverse().join('L')}Z${Hl.length > 2 ? `M${Hl.join('L')}L${Hr.reverse().join('L')}Z` : ''}`;
   };
+  /* 老虎腿上的環紋：從腿前緣（+x）繞到後緣，中段往下垂（像包住圓柱），前緣粗、往後收尖；part<1 只畫到一部分（斷紋） */
+  const wrapS = (y: number, len: number, W: number, tilt: number, part = 1) => {
+    const N = 10, T: string[] = [], B: string[] = [], x0 = len / 2, sag = len * 0.16;
+    for (let k = 0; k <= N; k++) {
+      const t = (k / N) * part, px = x0 - len * t, py = y + sag * (1 - Math.pow(2 * t - 1, 2)) + tilt * t, w = W * (1 - 0.7 * t) + 0.1;
+      T.push(`${r(px)},${r(py - w)}`); B.push(`${r(px)},${r(py + w)}`);
+    }
+    return `<path d="M${T[0]}L${T.slice(1).join('L')}L${B.reverse().join('L')}Z" fill="${strC}" opacity=".88"/>`;
+  };
   const band = (cx: number, cy: number, len: number, W: number) => brush(cx, cy - len / 2, cx + 1.5, cx + (R3() - 0.5), len, W, 90 + (R3() - 0.5) * 16, strC, 0.9);
   const rosette = (cx: number, cy: number, rr: number) => { const a0 = R3() * 360, arc = (a: number, b: number) => { const p = (t: number) => [cx + Math.cos((t * Math.PI) / 180) * rr, cy + Math.sin((t * Math.PI) / 180) * rr * 0.8]; const [x1, y1] = p(a), [x2, y2] = p(b); return `M${r(x1)},${r(y1)}A${r(rr)} ${r(rr * 0.8)} 0 0 1 ${r(x2)},${r(y2)}`; };
     return `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(rr * 0.75)}" ry="${r(rr * 0.6)}" fill="${dk(c1, 0.2)}"/><path d="${arc(a0, a0 + 110)}${arc(a0 + 140, a0 + 230)}${arc(a0 + 260, a0 + 330)}" fill="none" stroke="${dk(c1, 0.62)}" stroke-width="${r(rr * 0.42)}" stroke-linecap="round"/>`; };
@@ -1033,16 +1042,29 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const td = hind
       ? `M${r(-tw * 0.62)},-8C${r(-tw * 0.8)},${r(L1 * 0.5)} ${r(-sw * 0.7)},${r(L1 + 1)} 0,${r(L1 + 2)}C${r(sw * 0.7)},${r(L1 + 1)} ${r(tw * 0.75)},${r(L1 * 0.45)} ${r(tw * 0.5)},-8`
       : `M${r(-tw / 2)},-7C${r(-tw / 2)},${r(L1 * 0.5)} ${r(-sw * 0.6)},${r(L1)} ${r(-sw * 0.45)},${r(L1 + 2)}Q0,${r(L1 + 4)} ${r(sw * 0.45)},${r(L1 + 2)}C${r(sw * 0.6)},${r(L1)} ${r(tw / 2)},${r(L1 * 0.5)} ${r(tw / 2)},-7`;
-    const tbars = TWD ? brindle(-tw * 0.55, -4, tw * 1.1, L1 * 0.6, 6, 1.2, far ? 0.4 : 0.6) + brindle(-tw * 0.45, L1 * 0.45, tw * 0.9, L1 * 0.6, 4, 1.1, far ? 0.4 : 0.6) : STR ? (TIGER ? [0.35, 0.65] : [0.3, 0.6, 0.88]).map((u) => band((R3() - 0.5) * 2, L1 * u, tw * 1.05, TIGER ? 1.3 : 1.6)).join('') : '';
+    /* 老虎：沿用原本 12 個 R3 亂數（不打亂後面花紋），當作腿紋的抖動 */
+    const tr = TIGER ? Array.from({ length: 12 }, () => R3()) : [];
+    const tbars = TIGER ? (hind ? [0.18, 0.42, 0.66] : [0.3, 0.62]).map((u, j) => wrapS(L1 * u, tw * 1.25, 1.5 * (0.85 + tr[j] * 0.3), -2 + tr[j + 3] * 2, j === 1 ? 0.75 : 1)).join('')
+      + (hind ? `<path d="M${r(tw * 0.35)},${r(L1 * 0.1)}Q${r(-tw * 0.05)},${r(L1 * 0.45)} ${r(tw * 0.15)},${r(L1 * 0.85)}" fill="none" stroke="${C.art.ink}" stroke-width="1" stroke-linecap="round" opacity=".18"/>` : '')
+      : TWD ? brindle(-tw * 0.55, -4, tw * 1.1, L1 * 0.6, 6, 1.2, far ? 0.4 : 0.6) + brindle(-tw * 0.45, L1 * 0.45, tw * 0.9, L1 * 0.6, 4, 1.1, far ? 0.4 : 0.6) : STR ? [0.3, 0.6, 0.88].map((u) => band((R3() - 0.5) * 2, L1 * u, tw * 1.05, 1.6)).join('') : '';
     const thigh = `<defs><clipPath id="${id}tc${i}"><path d="${td}Z"/></clipPath></defs><path d="${td}Z" fill="${col}"/><g clip-path="url(#${id}tc${i})">${tbars}${shadeD(`${td}Z`, 2, -6, far ? 0.1 : 0.15)}</g><path d="${td}" fill="none" ${stk} stroke-linecap="round"/>`;
     /* 腳掌：鹿是分趾的蹄，其他動物有趾縫線（熊、穿山甲加爪） */
     const toe = `stroke="${OL}" stroke-width="1" stroke-linecap="round" opacity="${far ? 0.3 : 0.6}"`;
-    const paw = H === 'deer'
+    /* 老虎大腳掌：前緣三顆趾頭鼓起、偏白，趾縫三條 */
+    const tpw = sw * 1.05, tpx = 2, tpy = L2 - 2.5, tpb = tpy + 3.8;
+    const tpd = `M${r(tpx - tpw * 0.7)},${r(tpb)}C${r(tpx - tpw * 1.1)},${r(tpb)} ${r(tpx - tpw * 1.05)},${r(tpy - 4)} ${r(tpx - tpw * 0.15)},${r(tpy - 4.2)}`
+      + `Q${r(tpx + tpw * 0.25)},${r(tpy - 5.4)} ${r(tpx + tpw * 0.45)},${r(tpy - 3.2)}Q${r(tpx + tpw * 0.8)},${r(tpy - 4)} ${r(tpx + tpw * 0.9)},${r(tpy - 1.2)}`
+      + `C${r(tpx + tpw * 1.25)},${r(tpy + 0.5)} ${r(tpx + tpw * 1.2)},${r(tpb)} ${r(tpx + tpw * 0.75)},${r(tpb)}Z`;
+    const paw = TIGER ? `<path d="${tpd}" fill="${scol}" ${stk} stroke-linejoin="round"/><path d="${tpd}" fill="${C.art.white}" opacity="${far ? 0.15 : 0.35}"/>`
+      + `<path d="M${r(tpx + tpw * 0.45)},${r(tpy - 2.8)}l-0.3,2.4M${r(tpx + tpw * 0.9)},${r(tpy - 0.8)}l-0.6,2" ${toe}/>`
+      : H === 'deer'
       ? `<path d="M${r(-sw / 2)},${r(L2 - 4)}h${r(sw)}v4h${r(-sw)}Z" fill="${dk(c2, 0.4)}"/><path d="M0.5,${r(L2 - 3.5)}v3.5" ${toe}/>`
       : `<ellipse cx="2" cy="${r(L2 - 2.5)}" rx="${r(sw * (TIG ? 0.95 : 0.75))}" ry="${TIG ? 3.8 : 3.2}" fill="${H === 'twbear' && !BPANDA ? dk(c1, 0.3) : H === 'pangolin' ? dk(c1, 0.3) : sockC ? sh(sockC) : scol}" ${stk}/><path d="M${r(2 + sw * 0.15)},${r(L2 - 4)}v2.2M${r(2 + sw * 0.45)},${r(L2 - 3.6)}v2" ${toe}/>${H === 'twbear' || H === 'pangolin' ? `<path d="M${r(2 + sw * 0.6)},${r(L2 - 1.5)}l2.5,0.8M${r(2 + sw * 0.35)},${r(L2 - 0.8)}l2.2,0.9" stroke="${C.art.white}" stroke-width="1.1" stroke-linecap="round" opacity="${far ? 0.3 : 0.75}"/>` : ''}`;
     /* 細節：白襪、腿上的斑紋（虎斑、老虎）、黃金獵犬前腳後側的飾毛、小腿前緣的亮面 */
     const sock = sockC ? `<rect x="${r(-sw / 2 + 1)}" y="${r(L2 * 0.6)}" width="${r(sw - 2)}" height="${r(L2 * 0.4 - 2)}" fill="${sh(sockC)}"/>` : '';
-    const bars = TWD ? [0, 0.3, 0.58, 0.8].map((u) => brindle(-sw / 2, L2 * u - 1, sw, L2 * 0.32, 3, 1.1, far ? 0.4 : 0.6)).join('') : STR ? (TIGER ? [0.3, 0.6] : [0.3, 0.55, 0.8]).map((u) => band((R3() - 0.5), L2 * u, sw * 1.2, TIGER ? 1.1 : 1.3)).join('') : '';
+    /* 老虎小腿：三道環紋越往下越細、最下面一道只畫半截；後側一條白色內側毛 */
+    const bars = TIGER ? `<rect x="${r(-sw / 2)}" y="-2" width="${r(sw * 0.38)}" height="${r(L2)}" fill="${C.art.white}" opacity="${far ? 0.3 : 0.55}"/>` + [0.12, 0.34, 0.56].map((u, j) => wrapS(L2 * u, sw * 1.15, 1.25 * (1 - j * 0.15) * (0.9 + tr[6 + j] * 0.2), -1 + tr[9 + j] * 1.5, j === 2 ? 0.6 : 1)).join('')
+      : TWD ? [0, 0.3, 0.58, 0.8].map((u) => brindle(-sw / 2, L2 * u - 1, sw, L2 * 0.32, 3, 1.1, far ? 0.4 : 0.6)).join('') : STR ? [0.3, 0.55, 0.8].map((u) => band((R3() - 0.5), L2 * u, sw * 1.2, 1.3)).join('') : '';
     const fringe = GOLD && !hind ? `<path d="M${r(-sw / 2)},2${furry(Array.from({ length: 5 }, (_, j) => [r(-sw / 2 - 1), r(2 + j * (L2 * 0.6 / 4))] as [number, number]), -3)}" fill="${scol}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>` : '';
     const shine = far ? '' : `<path d="M${r(sw / 2 - 2)},2V${r(L2 * 0.55)}" stroke="${C.art.white}" stroke-width="1.6" stroke-linecap="round" opacity=".28"/>`;
     const shin = `${fringe}<rect x="${r(-sw / 2)}" y="-2" width="${r(sw)}" height="${r(L2)}" rx="${r(sw / 2)}" fill="${scol}" ${stk}/>${sock}${bars ? `<defs><clipPath id="${id}kc${i}"><rect x="${r(-sw / 2)}" y="-2" width="${r(sw)}" height="${r(L2)}" rx="${r(sw / 2)}"/></clipPath></defs><g clip-path="url(#${id}kc${i})">${bars}</g>` : ''}<path d="M${r(-sw / 2 + sw * 0.2)},1V${r(L2 - 3)}" stroke="${C.art.ink}" stroke-width="${r(sw * 0.3)}" stroke-linecap="round" opacity="${far ? 0.08 : 0.12}"/>${shine}${paw}`;
