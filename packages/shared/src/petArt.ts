@@ -1210,13 +1210,15 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     ? `<g transform="translate(${r(bl * 0.2)},${r(by - bh * 0.35)})"><g id="${id}sw"><path d="M0,0C-8,-4 -28,0 -32,12C-20,14 -6,10 4,4Z" fill="${H === 'magpie' ? c1 : c2}" ${stk}/><path d="M-10,4l-14,6M-6,7l-12,5" stroke="${OL}" stroke-width="1.2" opacity=".6"/></g></g>`
     : p.extra === 'wings' ? `<g transform="translate(${r(-bl * 0.1)},${r(by - bh * 0.9)})"><g id="${id}sw"><path d="M0,0C-6,-14 -22,-16 -26,-6C-18,-6 -10,0 0,0Z" fill="${C.art.white}" ${stk}/></g></g>` : '';
   /* 頭 */
-  const earKind = BIRD ? 'none' : TWD ? 'cat' : TIG || BIGC ? 'bear' : H === 'deer' ? 'leaf' : H === 'pangolin' ? 'tiny' : H === 'hamster' || H === 'macaque' || H === 'twbear' ? 'bear' : H === 'rabbit' ? (p.ears === 'lop' ? 'lop' : 'bunny') : p.ears;
-  const earC = TIGER ? dk(c1, 0.6) : RPAN ? C.art.white : CPT || HIMA ? catD : DAL ? dalC : HUSKY ? dk(c1, 0.5) : BPANDA ? dk(C.art.white, 0.82) : base;
+  /* 靈長類耳朵與正面一致：日本獼猴、金絲猴、紅毛猩猩、長臂猿藏在毛裡不畫；狐猴尖耳；黑猩猩大耳（臉色）、松鼠猴小白耳 */
+  const MQE = H === 'macaque' ? P : '', mqHide = MQE === 'spots' || MQE === 'vmark' || MQE === 'scales' || MQE === 'none';
+  const earKind = BIRD || mqHide ? 'none' : TWD || MQE === 'stripes' ? 'cat' : TIG || BIGC ? 'bear' : H === 'deer' ? 'leaf' : H === 'pangolin' ? 'tiny' : H === 'hamster' || H === 'macaque' || H === 'twbear' ? 'bear' : H === 'rabbit' ? (p.ears === 'lop' ? 'lop' : 'bunny') : p.ears;
+  const earC = MQE === 'solid' ? C.art.hand1 : MQE === 'feather' ? C.art.white : TIGER ? dk(c1, 0.6) : RPAN ? C.art.white : CPT || HIMA ? catD : DAL ? dalC : HUSKY ? dk(c1, 0.5) : BPANDA ? dk(C.art.white, 0.82) : base;
   /* 耳朵位置：熊在頭頂偏後、獼猴在頭的側面、鹿往後斜 */
   const earAt: Record<string, [number, number]> = { twbear: [-0.3, 0.06], macaque: [-0.05, 0.85], deer: [-0.3, 0.12] };
-  const earPos = earAt[H] ?? [0, 0];
+  const earPos = MQE === 'stripes' ? [-0.05, 0.02] : earAt[H] ?? [0, 0];
   /* 頭頂的耳朵畫兩隻：遠側耳朵略小、顏色較深、朝向和近側耳不同（往後斜），只從近側耳旁露出，不超出頭的輪廓；耳朵長在頭側的（獼猴、垂耳兔、穿山甲）只畫近側一隻 */
-  const sideEar = H === 'macaque' || earKind === 'lop' || earKind === 'tiny';
+  const sideEar = (H === 'macaque' && MQE !== 'stripes') || earKind === 'lop' || earKind === 'tiny';
   const ear = (far: boolean) => {
     if (far && sideEar) return '';
     /* 遠側耳朝不同方向：多數往後斜；鹿的葉形耳本來就往後，遠側改為較立起；圓耳往前錯開、往前傾 */
@@ -1225,7 +1227,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const [dx, dy] = earPos;
     /* `${id}en`／`${id}ef` 以耳根為軸轉動（耳朵往後貼＝不安、受驚） */
     const bx = -3, byy = r(-hr * 0.72);
-    return `<g transform="translate(${r(dx * hr + (far ? farDx : 0))},${r(dy * hr + (far ? 1.5 : 0))})"><g transform="translate(${bx},${byy})"><g id="${id}e${far ? 'f' : 'n'}"><g transform="translate(${-bx},${-byy})${far ? ` translate(${bx},${byy}) rotate(${farTilt}) scale(.9) translate(${-bx},${-byy})` : ''}">${TWD ? `<g transform="translate(-1,${r(-hr * 0.6)}) scale(1,1.12) translate(1,${r(hr * 0.6)})">${earIn(far)}</g>` : earIn(far)}${earMark(far)}</g></g></g></g>`;
+    return `<g transform="translate(${r(dx * hr + (far ? farDx : 0))},${r(dy * hr + (far ? 1.5 : 0))})"><g transform="translate(${bx},${byy})"><g id="${id}e${far ? 'f' : 'n'}"><g transform="translate(${-bx},${-byy})${far ? ` translate(${bx},${byy}) rotate(${farTilt}) scale(.9) translate(${-bx},${-byy})` : ''}">${TWD ? `<g transform="translate(-1,${r(-hr * 0.6)}) scale(1,1.12) translate(1,${r(hr * 0.6)})">${earIn(far)}</g>` : MQE === 'stripes' ? `<g transform="translate(-3,${r(-hr * 0.7)}) scale(.68) translate(3,${r(hr * 0.7)})">${earIn(far)}</g>` : earIn(far)}${earMark(far)}</g></g></g></g>`;
   };
   /* 耳朵細節：山貓的黑色耳簇；石虎、老虎、雲豹耳背的白斑 */
   const earMark = (far: boolean) => TIG ? (far ? '' : `<ellipse cx="${r(-6 - hr * 0.02)}" cy="${r(-hr * 0.85)}" rx="1.6" ry="2.2" fill="${C.art.white}"/>`) : earKind !== 'cat' ? '' : (LYNX ? `<path d="M-2.5,${-hr - 11}Q-2,${-hr - 20} -0.5,${-hr - 23}Q0.5,${-hr - 18} 0,${-hr - 11}Z" fill="${C.art.ink}"/>` : '')
@@ -1239,7 +1241,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
       case 'cat': return `<path d="M${-3 + ox},${r(-hr * 0.68)}Q${-1 + ox},${-hr - 6} ${2 + ox},${-hr - 13}Q${6 + ox},${-hr - 4} ${8 + ox},${r(-hr * 0.55)}Z" fill="${col}" ${stk}/>${rim(`M${5.8 + ox},${r(-hr * 0.62)}Q${4.6 + ox},${-hr - 4} ${2.6 + ox},${-hr - 9}`)}${far ? '' : `<path d="M${6.5 + ox},${r(-hr * 0.7)}l2.5,-2M${5.6 + ox},${-hr - 2}l2.4,-1.5" stroke="${C.art.white}" stroke-width="1" stroke-linecap="round" opacity=".8"/>`}${fold(`M${1 + ox},${r(-hr * 0.7)}Q${1.5 + ox},${-hr - 3} ${2 + ox},${-hr - 8}`)}`;
       case 'bunny': return `<g transform="rotate(-18,${-4 + ox},${-hr + 2})"><path d="M${-8 + ox},${-hr + 1}C${-9 + ox},${-hr - 14} ${-6 + ox},${-hr - 28} ${-3 + ox},${-hr - 29}C${0 + ox},${-hr - 28} ${2 + ox},${-hr - 14} ${0 + ox},${-hr + 1}Z" fill="${col}" ${stk}/>${rim(`M${-0.8 + ox},${-hr - 2}C${0.4 + ox},${-hr - 12} ${-0.8 + ox},${-hr - 22} ${-2.6 + ox},${-hr - 26}`, 2.2)}${fold(`M${-5 + ox},${-hr - 4}C${-5.5 + ox},${-hr - 12} ${-5 + ox},${-hr - 20} ${-3.5 + ox},${-hr - 25}`)}</g>`;
       case 'lop': return `<g transform="rotate(14,${-6 + ox},${r(-hr * 0.7)})"><ellipse cx="${-6 + ox}" cy="${r(-hr * 0.1)}" rx="5.5" ry="${r(hr * 0.82)}" fill="${dk(col, 0.1)}" ${stk}/>${fold(`M${-11 + ox},${r(-hr * 0.62)}q5,-4 10,0`)}${fold(`M${-7 + ox},${r(-hr * 0.4)}Q${-8.5 + ox},${r(hr * 0.1)} ${-6.5 + ox},${r(hr * 0.55)}`)}</g>`;
-      case 'bear': { const R0 = hr * 0.33, cx = -4 + ox, cy = -hr * 0.85; return `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(R0 * 0.72)}" ry="${r(R0)}" fill="${col}" ${stk}/>${rim(`M${r(cx + R0 * 0.45)},${r(cy + R0 * 0.55)}Q${r(cx + R0 * 0.75)},${r(cy)} ${r(cx + R0 * 0.35)},${r(cy - R0 * 0.75)}`, 2)}${fold(`M${r(cx - R0 * 0.1)},${r(cy + R0 * 0.5)}Q${r(cx + R0 * 0.1)},${r(cy)} ${r(cx - R0 * 0.05)},${r(cy - R0 * 0.55)}`)}`; }
+      case 'bear': { const R0 = hr * 0.33 * (MQE === 'solid' ? 1.3 : MQE === 'feather' ? 0.75 : 1), cx = -4 + ox, cy = -hr * 0.85; return `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(R0 * 0.72)}" ry="${r(R0)}" fill="${col}" ${stk}/>${rim(`M${r(cx + R0 * 0.45)},${r(cy + R0 * 0.55)}Q${r(cx + R0 * 0.75)},${r(cy)} ${r(cx + R0 * 0.35)},${r(cy - R0 * 0.75)}`, 2)}${fold(`M${r(cx - R0 * 0.1)},${r(cy + R0 * 0.5)}Q${r(cx + R0 * 0.1)},${r(cy)} ${r(cx - R0 * 0.05)},${r(cy - R0 * 0.55)}`)}`; }
       case 'leaf': return `<g transform="rotate(-22,${-1 + ox},${r(-hr * 0.8)})"><path d="M${-1 + ox},${r(-hr * 0.8 - 4)}C${-8 + ox},${r(-hr * 0.8 - 6.5)} ${-17 + ox},${r(-hr * 0.8 - 3.5)} ${-21 + ox},${r(-hr * 0.8)}C${-17 + ox},${r(-hr * 0.8 + 3.5)} ${-8 + ox},${r(-hr * 0.8 + 5)} ${-1 + ox},${r(-hr * 0.8 + 4)}Z" fill="${col}" ${stk}/>${rim(`M${-3 + ox},${r(-hr * 0.8 - 3.4)}C${-9 + ox},${r(-hr * 0.8 - 5.2)} ${-15 + ox},${r(-hr * 0.8 - 3.2)} ${-19 + ox},${r(-hr * 0.8 - 0.8)}`, 1.6)}${fold(`M${-4 + ox},${r(-hr * 0.8 + 1)}H${-16 + ox}`)}</g>`;
       case 'tiny': return `<path d="M${-4 + ox},${r(-hr * 0.5)}q2,-6 6,-4q1,4 -2,6Z" fill="${col}" ${stk}/>`;
       default: return '';
