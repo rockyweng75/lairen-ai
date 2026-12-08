@@ -224,7 +224,7 @@
         }
       ]
     ],
-    "scheme": "lairen",
+    "scheme": ["lairen", "tw.lairen.app"],
     "extra": {
       "unlockPublicKey": "zeaQmuXdvPYZOYTLSJu2STFmU61WXtX-SxPEt-f4WaE",
       "google": {

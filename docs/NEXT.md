@@ -33,7 +33,11 @@
 ## 擁有者待辦
 - repo 公開（之後用 GitHub Pages 發布 docs/legal/ 的隱私權政策網址）
 - Play Console：建立 App（tw.lairen.app）、資料安全、內容分級、封閉測試
-- Google Drive 同步：用開發者帳號建立 Android OAuth 用戶端（tw.lairen.app＋簽署 SHA-1）
+- Google Drive 同步（程式已完成，只差用戶端 ID）：
+  1. Google Cloud Console 建專案 → 啟用 Google Drive API → OAuth 同意畫面（外部、範圍 `drive`、`openid`、`email`；未發布前把測試帳號加進「測試使用者」）
+  2. 憑證 → 建立 OAuth 用戶端「Android」：套件 `tw.lairen.app`、SHA-1 看 Actions「Android APK」執行摘要（debug 與 release 金鑰不同，各建一個用戶端，或先只建 debug）；進階設定開啟「自訂 URI 配置」（登入回跳 `tw.lairen.app:/oauthredirect`）
+  3. 網頁版另建「網頁應用程式」用戶端（已授權來源填網頁版網址）
+  4. repo Settings → Variables 新增 `GOOGLE_ANDROID_CLIENT_ID`（選填 `GOOGLE_WEB_CLIENT_ID`），重新打包即帶入；本機打包則填 app.json `extra.google`
 - Apps Script 回報問題：部署後把網址填入 app.json `extra.feedbackUrl`
 - 新套件名稱：`npx expo prebuild --clean` 重建 APK；安裝前先加密備份
 - 線上打包 APK（`.github/workflows/android-apk.yml`）：

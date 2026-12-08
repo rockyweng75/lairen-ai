@@ -458,3 +458,9 @@
 - 寵物舞台加高到畫面高度一半（比 4:3 高時左右裁切，engine 鏡頭跟著寵物平移 viewBox）
 
 - 寵物舞台 360 度環景：左右拖曳環顧（場景原圖＋鏡像每 800 一圈，用 <use> 接續），放手 6 秒或互動時回到寵物；自訂畫面未解鎖選項改為只顯示鎖頭（提示文字也不顯示等級）
+
+## 2026-12-08 Google 登入與雲端硬碟：打包帶入用戶端 ID
+- app.json scheme 加上 `tw.lairen.app`（expo-auth-session 原生登入回跳 `tw.lairen.app:/oauthredirect`，原本沒有對應的 intent filter，登入後回不到 App）
+- android-apk.yml：repo 變數 `GOOGLE_ANDROID_CLIENT_ID`／`GOOGLE_WEB_CLIENT_ID` 打包時寫入 `extra.google`；debug 與 release 都在執行摘要印出簽署 SHA-1／SHA-256
+- docs/NEXT.md 擁有者待辦：Google Cloud 建用戶端步驟
+- 需實機：登入回跳、權杖更新、雲端硬碟同步
