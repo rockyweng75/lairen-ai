@@ -1083,9 +1083,11 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   else if (pt === 'belly' || pt === 'vmark') pat = `<ellipse cx="${r(pt === 'vmark' ? bl * 0.75 : 0)}" cy="${r(by + bh * 0.85)}" rx="${r(pt === 'vmark' ? bl * 0.35 : bl * 0.85)}" ry="${r(bh * 0.55)}" fill="${pt === 'vmark' && H === 'twbear' ? C.art.white : light}"/>`;
   else if (pt === 'spots') pat = Array.from({ length: 7 }, (_, i) => `<circle cx="${r(-bl * 0.7 + i * bl * 0.24)}" cy="${r(by - bh * 0.35 + (R() - 0.5) * bh * 0.6)}" r="${r(2.4 + R() * 1.8)}" fill="${H === 'deer' ? C.art.white : DAL ? dalC : dk(c1, 0.5)}"/>`).join('');
   else if (TWD) pat = brindle(-bl * 0.95, by - bh * 1.15, bl * 1.9, bh * 1.5, 26, 1.4, 0.65);
-  else if (TIGER) pat = `<ellipse cx="${r(bl * 0.05)}" cy="${r(by + bh * 0.95)}" rx="${r(bl * 0.92)}" ry="${r(bh * 0.42)}" fill="${C.art.white}"/>` + Array.from({ length: 9 }, (_, i) => {
-    const u = -0.8 + (i + 0.5) * 1.6 / 9 + (R3() - 0.5) * 0.06, y0 = by - bh * 1.02 + Math.abs(u) * bh * 0.15, l = bh * (i % 2 ? 0.8 : 1.15) * (0.85 + R3() * 0.25), bend = -2 - R3() * 2;
-    return wedge(bl * u, y0, l, i % 2 ? 2.2 : 3, bend) + (R3() < 0.4 ? wedge(bl * u + 3.5, y0 + l * 0.3, l * 0.5, 1.4, bend - 1) : '');
+  else if (TIGER) pat = `<ellipse cx="${r(bl * 0.05)}" cy="${r(by + bh * 0.95)}" rx="${r(bl * 0.92)}" ry="${r(bh * 0.42)}" fill="${C.art.white}"/>` + Array.from({ length: 11 }, (_, i) => {
+    const u = -0.9 + (i + 0.5) * 1.75 / 11 + (R3() - 0.5) * 0.05, y0 = by - bh * 1.05 + u * u * bh * 0.45, l = bh * (i % 2 ? 0.95 : 1.3) * (0.85 + R3() * 0.2), bend = -2 - R3() * 2;
+    /* 放射狀展開：以背脊上方一點為中心往下散開，越靠前後兩端越斜 */
+    const x = bl * u, ang = -Math.atan2(x, y0 - (by - bh * 3)) * 180 / Math.PI * 1.3;
+    return `<g transform="rotate(${r(ang)},${r(x)},${r(y0)})">${wedge(x, y0, l, i % 2 ? 2.2 : 3, bend * 0.5) + (R3() < 0.4 ? wedge(x + 3.5, y0 + l * 0.3, l * 0.5, 1.4, bend * 0.5 - 1) : '')}</g>`;
   }).join('');
   else if (STR) { const N = TIGER ? 10 : 7; pat = Array.from({ length: N }, (_, i) => { const u = -0.82 + (i + 0.5) * 1.64 / N + (R3() - 0.5) * 0.08, l = bh * (TIGER ? 1.5 : 1.25) * (0.75 + R3() * 0.3); return stripe(bl * u, by - bh * 0.98 + Math.abs(u) * bh * 0.12, l, TIGER ? 3.4 : 2.8, (R3() - 0.5) * 14 + u * 10); }).join('') + (TABBY ? `<path d="M${r(-bl * 0.85)},${r(by - bh * 0.98)}Q0,${r(by - bh * 1.18)} ${r(bl * 0.75)},${r(by - bh * 1.0)}" fill="none" stroke="${strC}" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>` : ''); }
   else if (pt === 'stripes') pat = [-0.6, -0.25, 0.1, 0.45].map((u) => `<path d="M${r(bl * u)},${r(by - bh * 1.1)}q-3,${r(bh * 0.6)} 0,${r(bh * 0.9)}" fill="none" stroke="${dk(c1, 0.45)}" stroke-width="3.2" stroke-linecap="round"/>`).join('');
