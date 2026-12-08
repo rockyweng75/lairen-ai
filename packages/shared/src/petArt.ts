@@ -38,7 +38,7 @@ export const PET_FACE_ICON: Record<PetFace, string> = { happy: '愛心', ok: '',
 export const PET_FACE_LABEL: Record<PetFace, string> = { happy: '心情很好', ok: '看起來還不錯', bored: '有點無聊', sleepy: '想睡覺', dirty: '身上髒髒的', hungry: '肚子餓了', sick: '不太舒服', down: '病倒了' };
 export type PetEyeMode = 'open' | 'happy' | 'closed' | 'love' | 'star' | 'wow' | 'anim';
 export const PET_EYE_MODES = ['open', 'happy', 'closed', 'love', 'star', 'wow'] as const;
-export interface PetMeta { k: number; fy: number; top: number; hw: number; /** 側面圖：趴下時身體往下移多少（已乘 k） */ lie?: number; /** 側面圖：趴下時頭往下放多少（頭的座標，未乘 k） */ lieHead?: number }
+export interface PetMeta { k: number; fy: number; top: number; hw: number; /** 側面圖：趴下時身體往下移多少（已乘 k） */ lie?: number; /** 側面圖：趴下時頭往下放多少（頭的座標，未乘 k） */ lieHead?: number; /** 側面圖（已乘 k）：頭中心 x、頭半徑、背的高度、肚子的高度（互動時算手、食物的位置） */ hx?: number; hr?: number; bt?: number; bb?: number }
 
 const r = (n: number) => Math.round(n * 10) / 10;
 /** 依比例調暗色碼 */
@@ -1146,5 +1146,5 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 趴下：肚子貼地（身體下緣約在 by + 0.8bh）；頭往下放到下巴靠在前腳上（長脖子的鹿頭抬著） */
   const lie = leg - 0.25 * bh, chin = hy + hr * 0.85, rest = -lie - lw * 0.8;
   const lieHead = NECK > 1 ? 2 : Math.max(0, rest - chin);
-  return { svg, meta: { k, fy: r(hy * k), top: r(top * k), hw: r(bl * k), lie: r(lie * k), lieHead: r(lieHead) } };
+  return { svg, meta: { k, fy: r(hy * k), top: r(top * k), hw: r(bl * k), lie: r(lie * k), lieHead: r(lieHead), hx: r(hx * k), hr: r(hr * k), bt: r((by - bh * 0.86) * k), bb: r((by + bh * 0.8) * k) } };
 }
