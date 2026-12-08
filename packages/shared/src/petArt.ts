@@ -1338,7 +1338,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     /* 環尾狐猴：眼睛周圍深色眼斑（與正面一致） */
     is('macaque', 'stripes') ? `<ellipse cx="${r(ex - 0.5)}" cy="${r(ey + 1)}" rx="${r(erx + 3.2)}" ry="${r(ery + 3.6)}" fill="${dk(c1, 0.45)}" transform="rotate(-20,${r(ex - 0.5)},${r(ey + 1)})"/>` : '',
     /* 兔臉（與正面一致）：荷蘭兔白色額帶、英國斑點兔深色眼圈與鼻斑、米克斯眼周色塊 */
-    DUTCH ? `<path d="M${r(-h * 0.1)},${r(-h * 1.05)}Q${r(h * 0.5)},${r(-h * 0.5)} ${r(n1x - 2)},${r(n1y - 1)}L${r(n1x + 2)},${r(h)}L${r(h * 0.1)},${r(h)}Q${r(h * 0.25)},${r(-h * 0.2)} ${r(-h * 0.25)},${r(-h * 1.0)}Z" fill="${C.art.white}"/>` : '',
+    DUTCH ? `<path d="M${r(h * 0.08)},${r(-h * 1.1)}Q${r(h * 0.6)},${r(-h * 0.85)} ${r(n1x - 1)},${r(n1y - 4)}L${r(n1x + 6)},${r(n1y - 4)}L${r(n1x + 6)},${r(h * 1.1)}L${r(ex - erx - 7)},${r(h * 1.1)}Q${r(ex - erx - 6)},${r(ey + ery + 5)} ${r(ex + erx + 2.5)},${r(ey + ery + 2.5)}Q${r(ex + erx + 4)},${r(ey - ery - 3)} ${r(h * 0.2)},${r(-h * 1.05)}Z" fill="${C.art.white}"/>` : '',
     is('rabbit', 'spots') ? `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx + 3)}" ry="${r(ery + 2.6)}" fill="${c1}"/><ellipse cx="${r(n1x - 4)}" cy="${r(n1y + 2)}" rx="3.6" ry="2.6" fill="${c1}"/>` : '',
     is('rabbit', 'none') ? `<ellipse cx="${r(ex - 1)}" cy="${r(ey - 1)}" rx="${r(erx + 5)}" ry="${r(ery + 4)}" fill="${c1}"/>` : '',
     /* 白尾鹿白眼圈；山羌外露的小獠牙（與正面一致） */
