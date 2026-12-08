@@ -1203,7 +1203,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const eagleSide = H === 'raptor' && !['spots', 'scales', 'feather', 'none'].includes(pt);
   const brow = (eagleSide ? `<path d="M${r(ex - 5)},${r(ey - 4.5)}Q${r(ex)},${r(ey - 7.5)} ${r(ex + 6)},${r(ey - 3)}L${r(ex + 5)},${r(ey - 5.5)}Q${r(ex)},${r(ey - 10)} ${r(ex - 5)},${r(ey - 4.5)}Z" fill="${dk(c1, 0.45)}"/>` : '');
   const tuftKinds = ['cat', 'dog', 'leopardcat', 'twbear', 'hamster', 'rabbit'];
-  const tuft = tuftKinds.includes(H) ? `<path d="M${r(-0.55 * h)},${r(0.58 * h)}l2.5,3l1.5,-2.6l2.5,3l1.5,-2.4" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
+  const tuft = tuftKinds.includes(H) && !TIG ? `<path d="M${r(-0.55 * h)},${r(0.58 * h)}l2.5,3l1.5,-2.6l2.5,3l1.5,-2.4" fill="none" stroke="${OL}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>` : '';
   const headFill = BALD || BPANDA ? C.art.white : base;
   /* 眼睛表情（沒有眉毛時靠眼睛表現）：`${id}se_open`／happy／closed／wow／sad，舞台切換顯示 */
   const erx = H === 'twbear' ? 2.9 : 3.4, ery = H === 'twbear' ? 3.4 : 4.2, INKC = C.art.ink;
@@ -1277,10 +1277,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${faceFx}${shadeD(headD, 2.5, -4, 0.12)}<ellipse cx="${r(h * 0.1)}" cy="${r(-h * 0.62)}" rx="${r(h * 0.38)}" ry="${r(h * 0.16)}" fill="${C.art.white}" opacity=".22" transform="rotate(12,${r(h * 0.1)},${r(-h * 0.62)})"/>${tigPad}<g id="${id}smn">${TIG ? tigLip : mouth}</g>${hiss}${tuft}</g>${brow}`;
   /* 駝鹿下巴的垂肉 */
   const dewlap = MOOSE ? `<path d="M${r(chx - 7)},${r(chy - 2)}Q${r(chx - 7)},${r(chy + 9)} ${r(chx - 4)},${r(chy + 10)}Q${r(chx - 1)},${r(chy + 9)} ${r(chx - 1)},${r(chy - 2)}Z" fill="${dk(headFill, 0.1)}" ${stk}/>` : '';
-  /* 老虎：吻部的鬍鬚斑點、頰後往外翹的白色鬃毛、黑色眼線 */
+  /* 老虎：吻部的鬍鬚斑點、黑色眼線 */
   /* 老虎的嘴：鼓起的鬍鬚墊、黑色唇線（上唇往後下垂、嘴角較深）、露出一點犬齒尖、白色下巴 */
   const tigFx = !TIG ? '' : [0, 1, 2].map((rw) => [0, 1, 2].map((c) => `<circle cx="${r(n1x - 5 - c * 2.6 - rw * 0.8)}" cy="${r(n2y - 4 + rw * 1.9)}" r="0.65" fill="${C.art.ink}" opacity=".7"/>`).join('')).join('')
-    + (() => { const pts = Array.from({ length: 5 }, (_, j) => { const u = j / 4; const a = Math.PI * (0.62 + u * 0.3); return [r(Math.cos(a) * h * 0.9 - h * 0.02), r(Math.sin(a) * h * 0.82 + h * 0.05)] as [number, number]; }); return `<path d="M${pts[0][0]},${pts[0][1]}${furry(pts, -4.5)}Z" fill="${C.art.white}"/><path d="M${pts[0][0]},${pts[0][1]}${furry(pts, -4.5)}" fill="none" ${stk}/>`; })()
     + `<path d="M${r(ex - erx - 0.5)},${r(ey + 0.5)}Q${r(ex)},${r(ey + ery + 1.6)} ${r(ex + erx + 2.5)},${r(ey + 1.5)}" fill="none" stroke="${C.art.ink}" stroke-width="1.3" stroke-linecap="round"/>`;
   /* 鼻頭的反光 */
   const shineN = BIRD || H === 'macaque' || PANG ? '' : `<ellipse cx="${r(n1x - nw * 0.35)}" cy="${r(n1y + 0.6)}" rx="1.4" ry="0.7" fill="${C.art.white}" opacity=".6"/>`;
