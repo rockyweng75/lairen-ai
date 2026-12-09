@@ -1420,19 +1420,20 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 側臉輪廓：頭頂→額頭→鼻樑（凹陷處＝止）→鼻尖→下巴→下顎，一筆畫完；吻部長短依動物而不同 */
   const PROF: Record<string, [number, number, number, number, number]> = {
     /* [吻長, 鼻樑高, 下巴高, 額頭凹陷, 臉頰鼓起] × 頭半徑 */
-    cat: [0.16, 0.05, 0.48, 0.06, 0], leopardcat: [0.13, 0.05, 0.58, 0.03, 0.06], dog: [0.32, 0.14, 0.64, 0.2, 0.06],
+    cat: [0.05, 0.16, 0.52, 0.02, 0.1], /* 貓（與正面一致）：短吻、鼻子低在眼睛前下方，臉較扁圓 */ leopardcat: [0.13, 0.05, 0.58, 0.03, 0.06], dog: [0.32, 0.14, 0.64, 0.2, 0.06],
     rabbit: [0.2, -0.02, 0.56, 0, 0.08], hamster: [0.14, 0.04, 0.5, 0, 0.22], twbear: [0.34, 0.1, 0.64, 0.08, 0.08],
     pangolin: [0.42, 0.08, 0.5, 0, 0], macaque: [0.14, 0.22, 0.6, 0.24, 0], deer: [0.85, 0.02, 0.36, 0.04, 0],
   };
   const [pm, pTop, pBot, pStop, pCheek] = TWD ? [0.34, 0.1, 0.56, 0.1, 0] : TIG ? [0.12, 0.06, 0.66, 0.02, 0.1] : PROF[H] ?? PROF.cat, h = hr;
-  const nw = H === 'twbear' ? 6.5 : H === 'dog' ? 5.5 : H === 'deer' ? 5 : 4, nh = H === 'twbear' ? 5 : H === 'dog' ? 4.6 : 3.6;
+  const nw = H === 'twbear' ? 6.5 : H === 'dog' ? 5.5 : H === 'deer' ? 5 : H === 'cat' ? 3.4 : 4, nh = H === 'twbear' ? 5 : H === 'dog' ? 4.6 : H === 'cat' ? 3 : 3.6;
   /* 吻端鈍圓：吻部越高，鼻尖往前鼓得越多 */
-  const n1x = h * (0.9 + pm), n1y = h * pTop, bul = 1.5 + (pBot - pTop) * h * 0.22, n2y = h * (pTop + (pBot - pTop) * 0.55), chx = h * (0.55 + pm * 0.5), chy = h * pBot;
+  const n1x = h * (0.9 + pm), n1y = h * pTop, bul = H === 'cat' ? 1.2 : 1.5 + (pBot - pTop) * h * 0.22, n2y = h * (pTop + (pBot - pTop) * 0.55), chx = h * (H === 'cat' ? 0.7 : 0.55 + pm * 0.5), chy = h * pBot;
+  /* ↑ 貓：下巴往前收在鼻子正下方偏後，臉的前緣接近直立（不是往後斜的長吻） */
   const headD = BIRD ? '' : `M${r(-0.9 * h)},${r(0.35 * h)}C${r(-1.02 * h)},${r(-0.6 * h)} ${r(-0.35 * h)},${r(-1.02 * h)} ${r(0.3 * h)},${r(-0.92 * h)}`
     + `C${r(0.72 * h)},${r(-0.85 * h)} ${r(0.84 * h)},${r((pTop - pStop - 0.32) * h)} ${r(0.88 * h)},${r((pTop - pStop) * h)}`
     + `C${r(0.9 * h + pm * h * 0.4)},${r((pTop - pStop * 0.2) * h)} ${r(n1x - 3)},${r(n1y - 1)} ${r(n1x)},${r(n1y)}`
     + `C${r(n1x + bul)},${r(n1y + (n2y - n1y) * 0.15)} ${r(n1x + bul * 0.8)},${r(n2y - (n2y - n1y) * 0.25)} ${r(n1x - 1)},${r(n2y)}`
-    + `C${r(n1x - 1 - (bul * 0.8 + 1) * 0.9)},${r(n2y + (n2y - n1y) * 0.22)} ${r(chx + 5)},${r(chy)} ${r(chx)},${r(chy)}`
+    + `C${r(n1x - 1 - (bul * 0.8 + 1) * 0.9)},${r(n2y + (n2y - n1y) * 0.22)} ${r(chx + (H === 'cat' ? 1.5 : 5))},${r(chy)} ${r(chx)},${r(chy)}`
     + `C${r(chx - 6)},${r(chy + 4)} ${r(0.1 * h)},${r((0.9 + pCheek) * h)} ${r(-0.35 * h)},${r((0.8 + pCheek * 0.6) * h)}`
     + `C${r(-0.7 * h)},${r(0.7 * h)} ${r(-0.9 * h)},${r(0.55 * h)} ${r(-0.9 * h)},${r(0.35 * h)}Z`;
   /* 熊的吻部顏色與坐姿一致（台灣黑熊、棕熊淺棕，馬來熊、眼鏡熊米黃，貓熊、小熊貓白） */
@@ -1462,7 +1463,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     : BIRD
     ? `<path d="M${r(hr * 0.8)},-4L${r(hr + cfg.sn + (H === 'raptor' ? 0 : 2))},${H === 'raptor' ? 2 : -1}L${r(hr * 0.8)},3Z" fill="${H === 'raptor' ? (BALD ? C.art.pet10 : OWL ? (SNOWY || SCOPS ? dk(C.art.white, 0.35) : C.art.pet6) : dk(C.art.white, 0.6)) : H === 'magpie' ? mBeak : C.art.pet16}" ${stk}/>${H === 'magpie' ? `<path d="M${r(hr * 0.85)},-0.4L${r(hr + cfg.sn - 1)},-0.8" stroke="${dk(mBeak, 0.4)}" stroke-width="1"/><circle cx="${r(hr * 0.95)}" cy="-2.2" r=".8" fill="${dk(mBeak, 0.5)}"/>` : ''}${H === 'raptor' ? `<path d="M${r(hr + cfg.sn - 2)},0q3,2 0,6" fill="none" stroke="${OL}" stroke-width="2"/>` : ''}`
     : H === 'macaque' || H === 'pangolin' ? `<ellipse cx="${r(n1x - 1.5)}" cy="${r(n1y + 2.2)}" rx="${H === 'pangolin' ? 2.2 : 1.6}" ry="${H === 'macaque' ? 1.2 : 2.5}" fill="${H === 'macaque' ? dk(C.art.pet25, 0.45) : C.art.ink}"/>`
-    : `<path d="M${r(n1x - nw)},${r(n1y - 0.6)}Q${r(n1x + bul * 0.6)},${r(n1y - 1.5)} ${r(n1x + bul * 0.85)},${r(n1y + nh * 0.55)}Q${r(n1x + bul * 0.5)},${r(n1y + nh)} ${r(n1x - 1)},${r(n1y + nh)}Q${r(n1x - nw - 1)},${r(n1y + nh * 0.6)} ${r(n1x - nw)},${r(n1y - 0.6)}Z" fill="${TIG ? dk(C.art.pet15, 0.35) : H === 'rabbit' || H === 'hamster' ? c4 : C.art.ink}"/><ellipse cx="${r(n1x + bul * 0.35)}" cy="${r(n1y + nh * 0.55)}" rx="1.1" ry="0.8" fill="${dk(C.art.ink, 0.6)}" opacity="${H === 'rabbit' || H === 'hamster' ? 0.4 : 0}"/><ellipse cx="${r(n1x - nw * 0.4)}" cy="${r(n1y + 0.6)}" rx="${r(nw * 0.3)}" ry="0.9" fill="${C.art.white}" opacity=".45"/>${whisk}`;
+    : `<path d="M${r(n1x - nw)},${r(n1y - 0.6)}Q${r(n1x + bul * 0.6)},${r(n1y - 1.5)} ${r(n1x + bul * 0.85)},${r(n1y + nh * 0.55)}Q${r(n1x + bul * 0.5)},${r(n1y + nh)} ${r(n1x - 1)},${r(n1y + nh)}Q${r(n1x - nw - 1)},${r(n1y + nh * 0.6)} ${r(n1x - nw)},${r(n1y - 0.6)}Z" fill="${TIG ? dk(C.art.pet15, 0.35) : H === 'rabbit' || H === 'hamster' ? c4 : H === 'cat' ? (CPT || (is('cat', 'solid') && p.color === 7) ? dk(catD, 0.25) : C.art.pet15) : C.art.ink}"/><ellipse cx="${r(n1x + bul * 0.35)}" cy="${r(n1y + nh * 0.55)}" rx="1.1" ry="0.8" fill="${dk(C.art.ink, 0.6)}" opacity="${H === 'rabbit' || H === 'hamster' ? 0.4 : 0}"/><ellipse cx="${r(n1x - nw * 0.4)}" cy="${r(n1y + 0.6)}" rx="${r(nw * 0.3)}" ry="0.9" fill="${C.art.white}" opacity=".45"/>${whisk}`;
   const ex = BIRD ? hr * 0.42 : h * (pm > 0.6 ? 0.3 : H === 'macaque' ? 0.55 : 0.4), ey = BIRD ? -hr * 0.12 : h * (pTop - (H === 'macaque' ? 0.3 : 0.22));
   const eyePatch = H === 'twbear' && pt === 'spots' ? `<ellipse cx="${r(ex)}" cy="${r(ey + 1)}" rx="6.5" ry="5.5" fill="${dk(C.art.white, 0.82)}"/>` : '';
   /* 不另外加眉毛（擁有者決定）：表情靠眼睛與姿勢；鷹類有天生的眉骨 */
