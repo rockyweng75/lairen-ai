@@ -1150,6 +1150,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 兔（與正面一致）：英國斑點兔背上一列由大到小的斑點、米克斯白底大色塊、野兔色白肚、雷克斯兔與獅子兔淺色肚子（不畫通用斑點／條紋／鱗片） */
   /* 倉鼠（與正面一致）：黃金鼠白肚；三線鼠淡色身體＋白肚（弧形分界）＋背線；公婆鼠背部較深、白肚有深色分界、粗背線；布丁鼠奶油色＋白肚；熊貓鼠白底＋腰間黑帶；長毛鼠毛束；米克斯白底色塊 */
   else if (H === 'bird' && (pt === 'spots' || pt === 'scales')) pat = '';
+  else if (H === 'bird' && pt === 'stripes') pat = [0, 1, 2, 3].map((k) => `<path d="M${r(-bl * 0.9)},${r(by - bh * (0.85 - k * 0.22))}${Array.from({ length: 8 }, () => `q${r(bl * 0.1)},-2.6 ${r(bl * 0.2)},0`).join('')}" fill="none" stroke="${C.art.ink}" stroke-width="1.3" opacity=".6"/>`).join('');
   else if (H === 'hamster') { const hD = dk(c1, 0.55), wb = (y: number, op: number, edge = '') => { const d = `M${r(-bl * 1.1)},${r(y + 3)}Q${r(-bl * 0.6)},${r(y - 5)} ${r(-bl * 0.2)},${r(y + 2)}Q${r(bl * 0.25)},${r(y - 6)} ${r(bl * 0.65)},${r(y + 1)}Q${r(bl * 0.9)},${r(y - 4)} ${r(bl * 1.1)},${r(y)}`; return `<path d="${d}V${r(by + bh * 2)}H${r(-bl * 1.1)}Z" fill="${C.art.white}" opacity="${op}"/>` + (edge ? `<path d="${d}" fill="none" stroke="${edge}" stroke-width="2" stroke-linecap="round" opacity=".55"/>` : ''); };
     const top = (col: string, op: number) => `<rect x="${r(-bl * 1.2)}" y="${r(by - bh * 2)}" width="${r(bl * 2.4)}" height="${r(bh * 4)}" fill="${col}" opacity="${op}"/>`, dors = (w: number) => `<path d="M${r(-bl * 0.95)},${r(by - bh * 0.92)}Q0,${r(by - bh * 1.12)} ${r(bl * 0.9)},${r(by - bh * 0.95)}" fill="none" stroke="${hD}" stroke-width="${w}" stroke-linecap="round" opacity=".85"/>`;
     pat = pt === 'belly' ? wb(by + bh * 0.25, 0.92)
@@ -1225,7 +1226,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const body = `<g id="${id}sbn">${bodyOf(bodyD, `${id}sc`)}</g>${archD ? `<g id="${id}sba" style="display:none">${bodyOf(archD, `${id}sca`)}</g>` : ''}`;
   /* 翅膀（鳥類；或選了「小翅膀」） */
   const wing = BIRD
-    ? `<g transform="translate(${r(bl * 0.2)},${r(by - bh * 0.35)})"><g id="${id}sw"><path d="M0,0C-8,-4 -28,0 -32,12C-20,14 -6,10 4,4Z" fill="${H === 'magpie' ? c1 : c2}" ${stk}/><path d="M-10,4l-14,6M-6,7l-12,5" stroke="${OL}" stroke-width="1.2" opacity=".6"/></g></g>`
+    ? `<g transform="translate(${r(bl * 0.2)},${r(by - bh * 0.35)})"><g id="${id}sw"><path d="M0,0C-8,-4 -28,0 -32,12C-20,14 -6,10 4,4Z" fill="${H === 'magpie' ? c1 : c2}" ${stk}/><path d="M-10,4l-14,6M-6,7l-12,5" stroke="${OL}" stroke-width="1.2" opacity=".6"/>${BUDG ? [0, 1, 2].map((k) => `<path d="M${-26 + k * 3},${6 + k * 2.5}q3,-3 6,0t6,0t6,0" fill="none" stroke="${C.art.ink}" stroke-width="1.1" opacity=".55"/>`).join('') : ''}</g></g>`
     : p.extra === 'wings' ? `<g transform="translate(${r(-bl * 0.1)},${r(by - bh * 0.9)})"><g id="${id}sw"><path d="M0,0C-6,-14 -22,-16 -26,-6C-18,-6 -10,0 0,0Z" fill="${C.art.white}" ${stk}/></g></g>` : '';
   /* 頭 */
   /* 靈長類耳朵與正面一致：日本獼猴、金絲猴、紅毛猩猩、長臂猿藏在毛裡不畫；狐猴尖耳；黑猩猩大耳（臉色）、松鼠猴小白耳 */
@@ -1396,7 +1397,10 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const birdIn = H !== 'bird' ? '' : [
     JAVA ? `<path d="M${r(-hr * 1.1)},${r(hr * 0.05)}Q${r(-hr * 0.2)},${r(-hr * 0.2)} ${r(hr * 1.1)},${r(-hr * 0.18)}V${r(-hr * 1.1)}H${r(-hr * 1.1)}Z" fill="${dk(c1, 0.7)}"/><path d="M${r(hr * 0.1)},${r(hr * 0.75)}Q${r(hr * 0.6)},${r(hr * 0.5)} ${r(hr * 1.1)},${r(hr * 0.5)}V${r(hr * 1.1)}H${r(hr * 0.1)}Z" fill="${dk(c1, 0.7)}"/>` : '',
     TIEL ? `<ellipse cx="${r(hr * 0.45)}" cy="${r(hr * 0.05)}" rx="${r(hr * 0.8)}" ry="${r(hr * 0.9)}" fill="${C.art.pet10}" opacity=".85"/>` : '',
-    BUDG ? `<ellipse cx="${r(hr * 0.55)}" cy="${r(hr * 0.45)}" rx="${r(hr * 0.65)}" ry="${r(hr * 0.55)}" fill="${C.art.pet10}" opacity=".9"/><circle cx="${r(hr * 0.45)}" cy="${r(hr * 0.8)}" r="1.8" fill="${C.art.ink}"/><circle cx="${r(hr * 0.75)}" cy="${r(hr * 0.72)}" r="1.6" fill="${C.art.ink}"/>` : '',
+    /* 虎皮鸚鵡：頭頂到後腦的波浪橫紋（眼睛以上）、眼睛以下到喉的黃色面罩、喉部一排黑點、鼻蠟膜 */
+    BUDG ? [-0.86, -0.68, -0.5, -0.32].map((v, k) => { const x1 = k < 2 ? hr * 0.85 : hr * 0.05, n = 6, w = (x1 + hr * 1.1) / n; return `<path d="M${r(-hr * 1.1)},${r(hr * v)}${Array.from({ length: n }, () => `q${r(w / 2)},-2.6 ${r(w)},0`).join('')}" fill="none" stroke="${C.art.ink}" stroke-width="1.3" opacity=".7"/>`; }).join('')
+      + `<path d="M${r(-hr * 0.35)},${r(hr * 1.1)}Q${r(-hr * 0.4)},${r(hr * 0.3)} ${r(ex - hr * 0.35)},${r(ey + hr * 0.25)}Q${r(ex + hr * 0.2)},${r(ey + hr * 0.18)} ${r(hr * 1.1)},${r(-hr * 0.15)}V${r(hr * 1.1)}Z" fill="${C.art.pet10}"/>`
+      + [0.0, 0.28, 0.56].map((u) => `<circle cx="${r(hr * u)}" cy="${r(hr * (0.66 - u * 0.1))}" r="1.1" fill="${C.art.ink}"/>`).join('') + `<ellipse cx="${r(hr * 0.86)}" cy="${r(-hr * 0.2)}" rx="2" ry="1.6" fill="${C.palettes[3][1]}"/>` : '',
     LOVE ? `<ellipse cx="${r(hr * 0.5)}" cy="${r(hr * 0.25)}" rx="${r(hr * 0.75)}" ry="${r(hr * 0.8)}" fill="${C.art.pet8}" opacity=".9"/><ellipse cx="${r(hr * 0.55)}" cy="${r(-hr * 0.55)}" rx="${r(hr * 0.4)}" ry="${r(hr * 0.25)}" fill="${C.art.pet20}" opacity=".7"/>` : '',
     QUAK ? `<ellipse cx="${r(hr * 0.45)}" cy="${r(hr * 0.35)}" rx="${r(hr * 0.75)}" ry="${r(hr * 0.75)}" fill="${C.palettes[4][2]}" opacity=".95"/>` : '',
     BMIX ? `<ellipse cx="${r(-hr * 0.35)}" cy="${r(-hr * 0.55)}" rx="${r(hr * 0.45)}" ry="${r(hr * 0.35)}" fill="${C.art.white}"/>` : '',
@@ -1407,7 +1411,6 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     TIEL ? crest(3, 14, C.art.pet10) + `<circle cx="${r(hr * 0.35)}" cy="${r(hr * 0.32)}" r="${r(hr * 0.26)}" fill="${C.art.pet16}"/>` : '',
     COCK ? crest(4, 18, C.art.pet3) : '',
     JAVA ? `<ellipse cx="${r(hr * 0.25)}" cy="${r(hr * 0.35)}" rx="${r(hr * 0.5)}" ry="${r(hr * 0.35)}" fill="${C.art.white}"/>` : '',
-    BUDG ? [0, 1, 2, 3].map((i) => `<path d="M${r(-hr * 0.7 + i * 3)},${r(-hr * 0.55 + i * 3.5)}q${r(hr * 0.4)},-3 ${r(hr * 0.75)},0" fill="none" stroke="${C.art.ink}" stroke-width="1.1" opacity=".7"/>`).join('') : '',
     OWL ? `<path d="M${r(ex - 3)},${r(-hr * 0.85)}Q${r(ex - hr * 0.55)},${r(ey)} ${r(ex - 1)},${r(hr * 0.75)}" fill="none" stroke="${dk(headFill, 0.35)}" stroke-width="1.8" stroke-linecap="round"/>` : '',
     SCOPS ? `<path d="M${r(-hr * 0.1)},${r(-hr * 0.85)}l-3,-8l7,6Z" fill="${headFill}" ${stk}/>` : '',
   ].join('');
