@@ -936,7 +936,7 @@ const SIDE: Record<string, SideCfg> = {
   hamster: { bl: 26, bh: 18, leg: 7, lw: 7, hr: 16, sn: 5, gait: 'walk', sz: 1.62, hs: 1.4 },
   twbear: { bl: 38, bh: 24, leg: 20, lw: 13, hr: 20, sn: 9, gait: 'walk', sz: 1.23, hs: 1.4 },
   leopardcat: { bl: 38, bh: 16, leg: 24, lw: 8, hr: 17, sn: 5, gait: 'walk', sz: 1.28, hs: 1.4 },
-  pangolin: { bl: 38, bh: 20, leg: 12, lw: 9, hr: 13, sn: 13, gait: 'walk', sz: 1.5, hs: 1.3 },
+  pangolin: { bl: 32, bh: 24, leg: 12, lw: 9, hr: 15, sn: 8, gait: 'walk', sz: 1.5, hs: 1.3 },
   macaque: { bl: 30, bh: 17, leg: 24, lw: 7, hr: 18, sn: 6, gait: 'walk', sz: 1.31, hs: 1.4 },
   deer: { bl: 34, bh: 17, leg: 32, lw: 6, hr: 15, sn: 11, gait: 'walk', sz: 1.18, hs: 1.15 },
   bird: { bl: 22, bh: 17, leg: 14, lw: 3, hr: 14, sn: 7, gait: 'bird', sz: 1.86, hs: 1.25 },
@@ -1174,9 +1174,18 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   })() : '';
   const tail = tailPath ? `<g transform="translate(${r(tx)},${r(ty)})"><g id="${id}st"><g id="${id}stn">${tailPath}</g>${tailPuff}</g></g>` : '';
   /* 身體與花紋 */
-  const bodyD = BIRD
+  /* 穿山甲：拱背的高圓頂身體（與正面松果狀一致），背上一圈鱗片凸出成鋸齒外緣 */
+  const pgSeg: number[][][] = [[[-bl, by + bh * 0.55], [-bl * 1.08, by - bh * 0.9], [-bl * 0.3, by - bh * 1.5], [bl * 0.25, by - bh * 1.32]], [[bl * 0.25, by - bh * 1.32], [bl * 0.85, by - bh * 1.15], [bl * 1.08, by - bh * 0.2], [bl * 0.95, by + bh * 0.5]]];
+  const pgBody = H !== 'pangolin' ? '' : `M${r(pgSeg[0][0][0])},${r(pgSeg[0][0][1])}` + pgSeg.map((g) => `C${g.slice(1).map(([x, y]) => `${r(x)},${r(y)}`).join(' ')}`).join('') + `C${r(bl * 0.6)},${r(by + bh * 1.05)} ${r(-bl * 0.7)},${r(by + bh * 1.05)} ${r(-bl)},${r(by + bh * 0.55)}Z`;
+  const pgEdge = H !== 'pangolin' ? '' : pgSeg.flatMap((g, gi) => [0.12, 0.3, 0.48, 0.66, 0.84].filter((t) => !(gi === 1 && t > 0.6)).map((t) => {
+    const u = 1 - t, pt2 = (k: number) => u * u * u * g[0][k] + 3 * u * u * t * g[1][k] + 3 * u * t * t * g[2][k] + t * t * t * g[3][k], dv = (k: number) => 3 * u * u * (g[1][k] - g[0][k]) + 6 * u * t * (g[2][k] - g[1][k]) + 3 * t * t * (g[3][k] - g[2][k]);
+    const dl = Math.hypot(dv(0), dv(1)) || 1, x = pt2(0) + (dv(1) / dl) * 3.5, y = pt2(1) - (dv(0) / dl) * 3.5, ang = Math.atan2(dv(1), dv(0)) * 180 / Math.PI, sc2 = 0.62 * (PGNT ? 1.3 : is('pangolin', 'spots') ? 1.22 : is('pangolin', 'none') ? 1.1 : 1);
+    const d = is('pangolin', 'vmark') ? 'M-11,-12Q-12,1 -6.5,3L-3.5,0.5L0,5L3.5,0.5L6.5,3Q12,1 11,-12Z' : is('pangolin', 'none') ? 'M-11,-12Q-13,4 0,6Q13,4 11,-12Z' : 'M-11,-12Q-12,2 0,5Q12,2 11,-12Z';
+    return `<g transform="translate(${r(x)},${r(y)}) rotate(${r(ang - 180 - 20)}) scale(${r(sc2)})"><path d="${d}" fill="${dk(base, 0.05)}" stroke="${OL}" stroke-width="${r(2.2 / sc2)}" stroke-linejoin="round"/></g>`;
+  })).join('');
+  const bodyD = pgBody || (BIRD
     ? `M${r(bl)},${r(by - bh * 0.6)}C${r(bl * 0.9)},${r(by + bh * 1.1)} ${r(-bl * 0.5)},${r(by + bh * 1.1)} ${r(-bl * 1.05)},${r(by - bh * 0.1)}C${r(-bl * 0.6)},${r(by - bh * 1.05)} ${r(bl * 0.6)},${r(by - bh * 1.3)} ${r(bl)},${r(by - bh * 0.6)}Z`
-    : `M${r(-bl)},${r(by)}C${r(-bl)},${r(by - bh * 1.15)} ${r(bl)},${r(by - bh * 1.15)} ${r(bl)},${r(by)}C${r(bl)},${r(by + bh * 1.05)} ${r(-bl)},${r(by + bh * 1.05)} ${r(-bl)},${r(by)}Z`;
+    : `M${r(-bl)},${r(by)}C${r(-bl)},${r(by - bh * 1.15)} ${r(bl)},${r(by - bh * 1.15)} ${r(bl)},${r(by)}C${r(bl)},${r(by + bh * 1.05)} ${r(-bl)},${r(by + bh * 1.05)} ${r(-bl)},${r(by)}Z`);
   const pt = p.pattern;
   const R = seed(H.length * 97 + pt.length * 13);
   let pat = '', tigRump = '', tigFore = '';
@@ -1278,9 +1287,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   for (let i = 0; i <= 16; i++) { const u = i / 16, w = Math.pow(u, 0.75); archPts.push([-bl * 1.02 + u * bl * 2.04, by - bh * 0.1 - bh * 2.2 * Math.pow(Math.sin(Math.PI * w), 0.9)]); }
   const bellyPts: Array<[number, number]> = [];
   for (let i = 1; i < 8; i++) { const u = 1 - i / 8, w = Math.pow(u, 0.75); bellyPts.push([-bl * 1.02 + u * bl * 2.04, by + bh * 0.55 - bh * 1.05 * Math.sin(Math.PI * w)]); }
-  const archD = BIRD ? '' : `M${r(archPts[0][0])},${r(archPts[0][1])}${furry(archPts, 6)}${furry([archPts[16], ...bellyPts, archPts[0]], 2.5)}Z`;
+  const archD = BIRD || H === 'pangolin' ? '' : `M${r(archPts[0][0])},${r(archPts[0][1])}${furry(archPts, 6)}${furry([archPts[16], ...bellyPts, archPts[0]], 2.5)}Z`;
   const bodyOf = (d: string, cid: string) => `<defs><clipPath id="${cid}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="${base}" ${stk}/><g clip-path="url(#${cid})">${pat}${chest}${shadeD(d, 3, -6)}${PANG || BIRD ? '' : `<ellipse cx="${r(hx - hrE * 0.15)}" cy="${r(hy + hrE * 1.05)}" rx="${r(hrE * 0.75)}" ry="${r(hrE * 0.35)}" fill="${C.art.ink}" opacity=".12"/>`}<path d="${d}" fill="none" stroke="${C.art.white}" stroke-width="5" opacity=".18" transform="translate(-2,-3)"/></g>`;
-  const body = `<g id="${id}sbn">${bodyOf(bodyD, `${id}sc`)}</g>${archD ? `<g id="${id}sba" style="display:none">${bodyOf(archD, `${id}sca`)}</g>` : ''}`;
+  const body = `<g id="${id}sbn">${pgEdge}${bodyOf(bodyD, `${id}sc`)}</g>${archD ? `<g id="${id}sba" style="display:none">${bodyOf(archD, `${id}sca`)}</g>` : ''}`;
   /* 翅膀（鳥類；或選了「小翅膀」） */
   const wing = BIRD
     ? `<g transform="translate(${r(bl * 0.2)},${r(by - bh * 0.35)})"><g id="${id}sw"><path d="M0,0C-8,-4 -28,0 -32,12C-20,14 -6,10 4,4Z" fill="${H === 'magpie' ? mWing : SNOWY ? C.art.white : CSE || BALD ? dk(c2, 0.3) : c2}" ${stk}/><path d="M-10,4l-14,6M-6,7l-12,5" stroke="${OL}" stroke-width="1.2" opacity=".6"/>${mWingFx}${mDet}${BUDG ? [0, 1, 2].map((k) => `<path d="M${-26 + k * 3},${6 + k * 2.5}q3,-3 6,0t6,0t6,0" fill="none" stroke="${C.art.ink}" stroke-width="1.1" opacity=".55"/>`).join('') : ''}</g></g>`
@@ -1343,7 +1352,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     /* [吻長, 鼻樑高, 下巴高, 額頭凹陷, 臉頰鼓起] × 頭半徑 */
     cat: [0.16, 0.05, 0.48, 0.06, 0], leopardcat: [0.13, 0.05, 0.58, 0.03, 0.06], dog: [0.32, 0.14, 0.64, 0.2, 0.06],
     rabbit: [0.2, -0.02, 0.56, 0, 0.08], hamster: [0.14, 0.04, 0.5, 0, 0.22], twbear: [0.34, 0.1, 0.64, 0.08, 0.08],
-    pangolin: [1, 0.14, 0.38, 0, 0], macaque: [0.14, 0.22, 0.6, 0.24, 0], deer: [0.85, 0.02, 0.36, 0.04, 0],
+    pangolin: [0.42, 0.08, 0.5, 0, 0], macaque: [0.14, 0.22, 0.6, 0.24, 0], deer: [0.85, 0.02, 0.36, 0.04, 0],
   };
   const [pm, pTop, pBot, pStop, pCheek] = TWD ? [0.34, 0.1, 0.56, 0.1, 0] : TIG ? [0.12, 0.06, 0.66, 0.02, 0.1] : PROF[H] ?? PROF.cat, h = hr;
   const nw = H === 'twbear' ? 6.5 : H === 'dog' ? 5.5 : H === 'deer' ? 5 : 4, nh = H === 'twbear' ? 5 : H === 'dog' ? 4.6 : 3.6;
