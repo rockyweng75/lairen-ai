@@ -173,8 +173,9 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const INK = C.art.ink;
   const H = p.habit;
   const PANG = H === 'pangolin', MAC = H === 'macaque', DEER = H === 'deer', DOG = H === 'dog', BIRD = H === 'bird' || H === 'magpie' || H === 'raptor';
-  /** 狗的花紋對應名犬特徵：白肚＝柴犬、斑點＝大麥町、條紋＝台灣犬、胸前白 V＝哈士奇、鱗片＝貴賓（泰迪熊剪）、沒有＝米克斯（修長獵犬身形的黃土狗） */
-  const breed = DOG ? p.pattern : '', HUSKY = breed === 'vmark', POODLE = breed === 'scales', LAB = breed === 'solid', GOLD = breed === 'feather', MIX = breed === 'none';
+  /** 狗的花紋對應名犬特徵：白肚＝柴犬、斑點＝大麥町、條紋＝台灣犬（修長獵犬身形、全身虎斑、黑吻、鐮刀尾）、胸前白 V＝哈士奇、鱗片＝貴賓（泰迪熊剪）、沒有＝米克斯（圓胖身形、淡色條紋） */
+  const breed = DOG ? p.pattern : '', HUSKY = breed === 'vmark', POODLE = breed === 'scales', LAB = breed === 'solid', GOLD = breed === 'feather', MIX = breed === 'stripes';
+  /* ↑ 變數名 MIX 沿用舊稱，現在是台灣犬（條紋）的坐姿造型，與側面一致 */
   /** 獼猴的花紋對應猴種：白肚＝台灣獼猴、斑點＝日本獼猴、條紋＝環尾狐猴、胸前白 V＝金絲猴、鱗片＝紅毛猩猩、純色＝黑猩猩、長飾毛＝松鼠猴、沒有＝白掌長臂猿 */
   const mq = MAC ? p.pattern : '', TWM = mq === 'belly', JPM = mq === 'spots', LEM = mq === 'stripes', GSM = mq === 'vmark', ORG = mq === 'scales', CHP = mq === 'solid', SQM = mq === 'feather', GIB = mq === 'none';
   /** 梅花鹿的花紋對應鹿種：斑點＝台灣梅花鹿、白肚＝白尾鹿、條紋＝山羌、胸前白 V＝馴鹿、鱗片＝駝鹿、純色＝水鹿；長飾毛與沒有不提供（舊資料畫成台灣梅花鹿） */
@@ -343,6 +344,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
     puff: `<circle cx="8" cy="-4" r="13" fill="${c[3]}" ${stk}/><path d="M2,-8q4,-4 8,0M4,0q4,-3 8,0" fill="none" stroke="${c[2]}" stroke-width="1.5"/>`,
     none: '',
   };
+  /* 台灣犬（與側面一致）：鐮刀尾——往上翹、尾端微勾向身體 */
+  if (MIX && p.tail !== 'none') tails.long = tails.curl = tails.puff = `<path d="M0,0C20,-3 29,-20 23,-36Q20,-42 14,-40" fill="none" stroke="${OL}" stroke-width="12" stroke-linecap="round"/><path d="M0,0C20,-3 29,-20 23,-36Q20,-42 14,-40" fill="none" stroke="${c[2]}" stroke-width="8" stroke-linecap="round"/><path d="M8,-4Q22,-14 22,-28" fill="none" stroke="${dk(c[1], 0.5)}" stroke-width="1.3" stroke-linecap="round" opacity=".5"/>`;
   if (br && p.tail !== 'none') tails.long = tails.curl = tails.puff = RPAN ? `<path d="M-2,-8C14,-14 30,-10 34,4C37,16 28,24 20,20C14,16 18,8 10,6C4,5 0,6 -2,8Z" fill="${c[1]}" ${stk}/>` + [[12, -11, 13, -3], [22, -8, 22, 2], [30, -2, 26, 8]].map(([x1, y1, x2, y2]) => `<path d="M${x1},${y1}Q${(x1 + x2) / 2 + 4},${(y1 + y2) / 2} ${x2},${y2 + 4}" fill="none" stroke="${bD}" stroke-width="4" stroke-linecap="round" opacity=".8"/>`).join('') : `<ellipse cx="3" cy="-2" rx="7.5" ry="6" fill="${bWhite ? C.art.white : BPANDA ? C.art.white : c[1]}" ${stk}/>`;
   if (wc && p.tail !== 'none') {
     // 貓科尾巴：粗長尾＋依種類的環紋與尾尖（山貓短尾黑尖、獅子尾端毛球）
@@ -426,7 +429,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
       pat += `<ellipse cx="${r(jx)}" cy="${r(jy)}" rx="${r(rx)}" ry="${r(rx * (0.7 + dR(n + 5) * 0.4))}" transform="rotate(${Math.round(dR(n + 6) * 180)} ${r(jx)} ${r(jy)})" fill="${dalC}"/>`;
     }
   }
-  else if (breed === 'stripes') pat = [-1, 1].map((sd) => [-50, -38, -26, -14].map((y) => { const yy = r(y * sy), x = r(sd * (halfAt(yy) + 2)); return `<path d="M${x},${yy}q${-sd * 8},3 ${-sd * 14},1q${-sd * 5},-1 ${-sd * 8},3" fill="none" stroke="${dk(c[2], 0.3)}" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>`; }).join('') + [-1, 1].map((sd) => `<path d="M${r(sd * (hhw + 2))},${r(fy - 4)}q${-sd * 6},2 ${-sd * 10},0" fill="none" stroke="${dk(c[2], 0.3)}" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>`).join('')).join('');
+  else if (breed === 'none') pat = [-1, 1].map((sd) => [-50, -38, -26, -14].map((y) => { const yy = r(y * sy), x = r(sd * (halfAt(yy) + 2)); return `<path d="M${x},${yy}q${-sd * 8},3 ${-sd * 14},1q${-sd * 5},-1 ${-sd * 8},3" fill="none" stroke="${dk(c[2], 0.3)}" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>`; }).join('') + [-1, 1].map((sd) => `<path d="M${r(sd * (hhw + 2))},${r(fy - 4)}q${-sd * 6},2 ${-sd * 10},0" fill="none" stroke="${dk(c[2], 0.3)}" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>`).join('')).join('');
   else if (LAB) pat = `<ellipse cx="0" cy="${r(ny + 10)}" rx="${r(hhw * 0.7)}" ry="16" fill="${c[3]}" opacity=".35"/>`;
   else if (GOLD) { const t = ny + 12, w = hhw * 0.74, tips = [[-0.8, 12], [-0.5, 22], [-0.2, 28], [0.15, 30], [0.48, 22], [0.8, 12]]; let d = `M${r(-w)},${r(t)}Q0,${r(t - 4)} ${r(w)},${r(t)}`; let px = w; for (let k = tips.length - 1; k >= 0; k--) { const [f, dep] = tips[k], tx = f * w, nx = k > 0 ? (f + tips[k - 1][0]) / 2 * w : -w; d += `Q${r((px + tx) / 2)},${r(t + dep * 0.55)} ${r(tx)},${r(t + dep)}Q${r((tx + nx) / 2)},${r(t + dep * 0.55)} ${r(nx)},${r(t + (k > 0 ? 8 : 0))}`; px = nx; } pat = `<path d="${d}Z" fill="${c[3]}" opacity=".8"/>` + [-0.5, -0.15, 0.2, 0.5].map((f, k) => `<path d="M${r(f * w)},${r(t + 4)}C${r(f * w + 2)},${r(t + 10)} ${r(f * w - 1)},${r(t + 16)} ${r(f * w + 1)},${r(t + 20 + (k % 2) * 4)}" fill="none" stroke="${c[2]}" stroke-width="1.2" stroke-linecap="round" opacity=".45"/>`).join(''); }
   else if (HUSKY) {
@@ -1514,7 +1517,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     is('deer', 'belly') ? `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx + 2.4)}" ry="${r(ery + 2.4)}" fill="${C.art.white}"/>` : '',
     /* 柴犬（與正面一致）：裏白——吻部、臉頰下半到喉嚨一片白，眼上一顆白色麻呂眉 */
     SHIBA ? `<path d="M${r(-h * 0.55)},${r(h * 1.1)}L${r(-h * 0.42)},${r(h * 0.62)}Q${r(-h * 0.05)},${r(h * 0.22)} ${r(h * 0.5)},${r(h * 0.22)}Q${r(h * 0.62)},${r(h * 0.12)} ${r(n1x - 4)},${r(n1y + 1)}L${r(n1x + 6)},${r(h * 1.1)}Z" fill="${C.art.white}"/><ellipse cx="${r(ex + 0.5)}" cy="${r(ey - ery - 2.8)}" rx="2.7" ry="1.7" fill="${C.art.white}" stroke="${OL}" stroke-width=".8" stroke-opacity=".6" transform="rotate(-12,${r(ex + 0.5)},${r(ey - ery - 2.8)})"/>` : '',
-    DMIX ? `<ellipse cx="${r(n1x - 2)}" cy="${r((n1y + n2y) / 2 + 1)}" rx="${r(h * 0.28)}" ry="${r((n2y - n1y) * 0.8 + 2.5)}" fill="${dk(c1, 0.6)}"/>` : '',
+    TWD ? `<ellipse cx="${r(n1x - 2)}" cy="${r((n1y + n2y) / 2 + 1)}" rx="${r(h * 0.28)}" ry="${r((n2y - n1y) * 0.8 + 2.5)}" fill="${dk(c1, 0.6)}"/>` : '',
     CHEE ? `<path d="M${r(ex + 1.5)},${r(ey + 3.5)}Q${r(ex + 4)},${r(ey + 9)} ${r(n1x - 5)},${r(mY + 1)}" fill="none" stroke="${C.art.ink}" stroke-width="1.8" stroke-linecap="round"/>` : '',
     /* 老虎的白色臉頰鬃毛與眼上白斑（畫在紋路下面） */
     TIGER ? `<path d="M${r(-h * 0.7)},${r(h * 0.35)}Q${r(-h * 0.2)},${r(h * 0.05)} ${r(h * 0.55)},${r(h * 0.3)}L${r(h * 0.6)},${r(h)}H${r(-h * 0.8)}Z" fill="${C.art.white}"/><ellipse cx="${r(ex + 0.5)}" cy="${r(ey - 6.5)}" rx="3.4" ry="2" fill="${C.art.white}"/>` : '',

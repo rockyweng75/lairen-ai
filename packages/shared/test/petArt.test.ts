@@ -133,8 +133,9 @@ describe('petArt', () => {
     expect(bodyLen(dog({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(dog({ pattern: 'belly' })) * 1.5); // 黃金獵犬：長毛長在外框上（不是外疊）
     expect(dog({ pattern: 'feather', mouth: 'smile' })).toContain(`fill="${C.art.pet15}"/><path d="M0,`); // 黃金獵犬招牌笑臉（吐舌）
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
-    expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
-    expect(dog({ pattern: 'none' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 仿台灣犬：密集斷續波浪直紋
+    expect(legOf(dog({ pattern: 'stripes' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 台灣犬：修長獵犬，腿比較長
+    expect(dog({ pattern: 'stripes' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 台灣犬：密集斷續虎斑
+    expect(dog({ pattern: 'stripes' })).toContain('M0,0C20,-3 29,-20 23,-36'); // 台灣犬：鐮刀尾（與側面一致）
     expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
     expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);
   });
