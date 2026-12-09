@@ -1085,7 +1085,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const front = i % 2 === 0 ? i === 0 : i === 1, far = i % 2 === 1;
     const fr = BIRD ? i === 0 : front;
     const x = BIRD ? (far ? -3 : 3) : (fr ? 1 : -1) * bl * 0.55 + (far ? -3 : 0), y = by + bh * 0.35;
-    const L = -y, sh = (v: string) => far ? dk(v, 0.18) : v, col = sh(BPANDA || RPAN ? limbC : base), scol = sh(limbC || base);
+    const L = -y, sh = (v: string) => far ? dk(v, 0.18) : v, col = sh(BPANDA || RPAN ? limbC : HUSKY && !front ? dk(c1, 0.5) : base), scol = sh(HUSKY && !front ? dk(c1, 0.5) : limbC || base);
     if (BIRD) {
       /* 猛禽黃腳＋黑爪；貓頭鷹腳上覆羽（與正面一致） */
       const L1 = Math.max(6, bh * 0.35), L2 = L - L1 * 0.6, leg2 = dk(H === 'raptor' ? C.art.pet10 : H === 'magpie' ? mLeg : C.art.pet16, far ? 0.25 : 0);
@@ -1195,7 +1195,14 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const d = is('pangolin', 'vmark') ? 'M-11,-12Q-12,1 -6.5,3L-3.5,0.5L0,5L3.5,0.5L6.5,3Q12,1 11,-12Z' : is('pangolin', 'none') ? 'M-11,-12Q-13,4 0,6Q13,4 11,-12Z' : 'M-11,-12Q-12,2 0,5Q12,2 11,-12Z';
     return `<g transform="translate(${r(x)},${r(y)}) rotate(${r(ang - 180 - 20)}) scale(${r(sc2)})"><path d="${d}" fill="${dk(base, 0.05)}" stroke="${OL}" stroke-width="${r(2.2 / sc2)}" stroke-linejoin="round"/></g>`;
   })).join('');
-  const bodyD = pgBody || (BIRD
+  /* 貴賓：身體輪廓本身就是一圈波浪捲毛邊（不另外疊圓圈） */
+  const poodleBody = !POODLE ? '' : (() => {
+    const segs: number[][][] = [[[-bl, by], [-bl, by - bh * 1.15], [bl, by - bh * 1.15], [bl, by]], [[bl, by], [bl, by + bh * 1.05], [-bl, by + bh * 1.05], [-bl, by]]];
+    let d = `M${r(-bl)},${r(by)}`;
+    segs.forEach((g, gi) => { const n = gi === 0 ? 12 : 9, P = (t: number) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * g[0][k] + 3 * u * u * t * g[1][k] + 3 * u * t * t * g[2][k] + t * t * t * g[3][k]); };
+      for (let k = 1; k <= n; k++) { const [x0, y0] = P((k - 1) / n), [x1, y1] = P(k / n), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = x1 - x0, dy = y1 - y0, m = Math.hypot(dx, dy) || 1, rr = m * (gi === 0 ? 0.62 : 0.75); d += `A${r(rr)} ${r(rr)} 0 0 1 ${r(x1)},${r(y1)}`; void mx; void my; } });
+    return d + 'Z'; })();
+  const bodyD = pgBody || poodleBody || (BIRD
     ? `M${r(bl)},${r(by - bh * 0.6)}C${r(bl * 0.9)},${r(by + bh * 1.1)} ${r(-bl * 0.5)},${r(by + bh * 1.1)} ${r(-bl * 1.05)},${r(by - bh * 0.1)}C${r(-bl * 0.6)},${r(by - bh * 1.05)} ${r(bl * 0.6)},${r(by - bh * 1.3)} ${r(bl)},${r(by - bh * 0.6)}Z`
     : `M${r(-bl)},${r(by)}C${r(-bl)},${r(by - bh * 1.15)} ${r(bl)},${r(by - bh * 1.15)} ${r(bl)},${r(by)}C${r(bl)},${r(by + bh * 1.05)} ${r(-bl)},${r(by + bh * 1.05)} ${r(-bl)},${r(by)}Z`);
   const pt = p.pattern;
@@ -1320,8 +1327,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   for (let i = 1; i < 8; i++) { const u = 1 - i / 8, w = Math.pow(u, 0.75); bellyPts.push([-bl * 1.02 + u * bl * 2.04, by + bh * 0.55 - bh * 1.05 * Math.sin(Math.PI * w)]); }
   const archD = BIRD || H === 'pangolin' ? '' : `M${r(archPts[0][0])},${r(archPts[0][1])}${furry(archPts, 6)}${furry([archPts[16], ...bellyPts, archPts[0]], 2.5)}Z`;
   const bodyOf = (d: string, cid: string) => `<defs><clipPath id="${cid}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="${base}" ${stk}/><g clip-path="url(#${cid})">${pat}${chest}${shadeD(d, 3, -6)}${PANG || BIRD ? '' : `<ellipse cx="${r(hx - hrE * 0.15)}" cy="${r(hy + hrE * 1.05)}" rx="${r(hrE * 0.75)}" ry="${r(hrE * 0.35)}" fill="${C.art.ink}" opacity=".12"/>`}<path d="${d}" fill="none" stroke="${C.art.white}" stroke-width="5" opacity=".18" transform="translate(-2,-3)"/></g>`;
-  const poodleEdge = !POODLE ? '' : Array.from({ length: 11 }, (_, i) => { const t = 0.04 + i * 0.092, u = 1 - t, X = (a: number, b: number, c: number, d: number) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; return `<circle cx="${r(X(-bl, -bl, bl, bl))}" cy="${r(X(by, by - bh * 1.15, by - bh * 1.15, by))}" r="5.2" fill="${dk(base, 0.03)}" ${stk}/>`; }).join('');
-  const body = `<g id="${id}sbn">${pgEdge}${poodleEdge}${bodyOf(bodyD, `${id}sc`)}</g>${archD ? `<g id="${id}sba" style="display:none">${bodyOf(archD, `${id}sca`)}</g>` : ''}`;
+  const body = `<g id="${id}sbn">${pgEdge}${bodyOf(bodyD, `${id}sc`)}</g>${archD ? `<g id="${id}sba" style="display:none">${bodyOf(archD, `${id}sca`)}</g>` : ''}`;
   /* 翅膀（鳥類；或選了「小翅膀」） */
   const wing = BIRD
     ? `<g transform="translate(${r(bl * 0.2)},${r(by - bh * 0.35)})"><g id="${id}sw"><path d="M0,0C-8,-4 -28,0 -32,12C-20,14 -6,10 4,4Z" fill="${H === 'magpie' ? mWing : SNOWY ? C.art.white : CSE || BALD ? dk(c2, 0.3) : c2}" ${stk}/><path d="M-10,4l-14,6M-6,7l-12,5" stroke="${OL}" stroke-width="1.2" opacity=".6"/>${mWingFx}${mDet}${BUDG ? [0, 1, 2].map((k) => `<path d="M${-26 + k * 3},${6 + k * 2.5}q3,-3 6,0t6,0t6,0" fill="none" stroke="${C.art.ink}" stroke-width="1.1" opacity=".55"/>`).join('') : ''}</g></g>`
