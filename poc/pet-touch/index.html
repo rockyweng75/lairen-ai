@@ -1,14 +1,17 @@
 <!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>寵物手指互動</title>
+<meta name="claude:search" content="電子寵物的手指互動試玩頁。上方是寵物的小窩場景，可以直接用手指摸頭、搓肚子搔癢，或按下方按鈕後拖食物餵食、拿海綿洗澡、甩球、點掌心擊掌。可切換狗、貓、兔子、鳥。類似觸控式養成遊戲。">
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
-:root{--bg:#F5F6F4;--surface:#FFFFFF;--ink:#1C1F1E;--muted:#5B625F;--border:#E3E6E3;--accent:#0F6B5C;--on:#FFFFFF;--tint:#E3F1EE}
+:root{color-scheme:light dark;--bg:light-dark(#F5F6F4,#121514);--surface:light-dark(#FFFFFF,#1B1F1E);--ink:light-dark(#1C1F1E,#EEF1EF);--muted:light-dark(#5B625F,#9AA39F);--border:light-dark(#E3E6E3,#2F3633);--accent:light-dark(#0F6B5C,#4DB6A3);--on:light-dark(#FFFFFF,#0B1210);--tint:light-dark(#E3F1EE,#16332D)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 #wrap{position:absolute;inset:0 0 auto 0;height:62vh;overflow:hidden}
 svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #bubble{position:absolute;left:16px;right:16px;top:12px;text-align:center;pointer-events:none}
 #bubble span{display:inline-block;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .2s}
 #bubble span.on{opacity:1}
-#panel{position:absolute;inset:62vh 0 0 0;padding:14px 16px;box-sizing:border-box;overflow:auto}
+#panel{position:absolute;inset:62vh 0 0 0;background:var(--bg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;overflow:auto}
 h1{font-size:15px;margin:0 0 4px}
 p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
 .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}

@@ -26,26 +26,29 @@ for (const h of ['dog', 'cat', 'rabbit', 'bird']) {
   inits[h] = { petId: 'demo', parts, scene: { ...DEFAULT_PET_SCENE, time: 'day' }, look: { full: 80, mood: 85, clean: 80 }, stage: 1, sound: true, skin: 0,
     motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[h], favorite: 'fish', balls: PET_BALLS };
 }
-globalThis.__out = { C: petColors, ui: colors.light, inits, foods: PET_FOODS };
+globalThis.__out = { C: petColors, ui: colors.light, uiDark: colors.dark, inits, foods: PET_FOODS };
 `;
 const bundle = esbuild.buildSync({ stdin: { contents: entry, resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', write: false, format: 'cjs', logLevel: 'warning' });
 new Function('require', bundle.outputFiles[0].text)(require);
-const { C, ui, inits, foods } = globalThis.__out;
+const { C, ui, uiDark, inits, foods } = globalThis.__out;
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
 const wrap = (id) => `<g id="${id}W"><use href="#${id}" x="-800"/><use href="#${id}" transform="scale(-1,1)"/><use href="#${id}" transform="translate(800,0) scale(-1,1)"/><use href="#${id}" x="800"/><use href="#${id}" transform="translate(1600,0) scale(-1,1)"/></g>`;
 
 const html = `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>寵物手指互動</title>
+<meta name="claude:search" content="電子寵物的手指互動試玩頁。上方是寵物的小窩場景，可以直接用手指摸頭、搓肚子搔癢，或按下方按鈕後拖食物餵食、拿海綿洗澡、甩球、點掌心擊掌。可切換狗、貓、兔子、鳥。類似觸控式養成遊戲。">
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
-:root{--bg:${ui.bg};--surface:${ui.surface};--ink:${ui.ink};--muted:${ui.muted};--border:${ui.border};--accent:${ui.inventory};--on:${ui.onAccent};--tint:${ui.inventoryTint}}
+:root{color-scheme:light dark;--bg:light-dark(${ui.bg},${uiDark.bg});--surface:light-dark(${ui.surface},${uiDark.surface});--ink:light-dark(${ui.ink},${uiDark.ink});--muted:light-dark(${ui.muted},${uiDark.muted});--border:light-dark(${ui.border},${uiDark.border});--accent:light-dark(${ui.inventory},${uiDark.inventory});--on:light-dark(${ui.onAccent},${uiDark.onAccent});--tint:light-dark(${ui.inventoryTint},${uiDark.inventoryTint})}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 #wrap{position:absolute;inset:0 0 auto 0;height:62vh;overflow:hidden}
 svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #bubble{position:absolute;left:16px;right:16px;top:12px;text-align:center;pointer-events:none}
 #bubble span{display:inline-block;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .2s}
 #bubble span.on{opacity:1}
-#panel{position:absolute;inset:62vh 0 0 0;padding:14px 16px;box-sizing:border-box;overflow:auto}
+#panel{position:absolute;inset:62vh 0 0 0;background:var(--bg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;overflow:auto}
 h1{font-size:15px;margin:0 0 4px}
 p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
 .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
