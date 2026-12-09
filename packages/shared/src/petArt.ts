@@ -232,7 +232,8 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const droop = [30, 10, 0][petFaceGrade(F)], ex = Math.min(28, hhw * 0.7), stk = `stroke="${OL}" stroke-width="2" stroke-linejoin="round"`;
   let back = '', ears = '', antl = '';
   if (p.extra === 'wings' && !BIRD) back = [-1, 1].map((sd) => `<g transform="translate(${r(sd * halfAt(-56) * 0.7)},-56)"><g id="${id}w${sd < 0 ? 'l' : 'r'}"><path d="M0,0C${sd * 20},-24 ${sd * 40},-12 ${sd * 36},6C${sd * 28},2 ${sd * 22},10 ${sd * 13},6C${sd * 8},11 ${sd * 2},8 0,0Z" fill="${C.art.white}" stroke="${C.art.pet1}" stroke-width="2"/><path d="M${sd * 10},-4Q${sd * 20},-8 ${sd * 28},0" fill="none" stroke="${C.art.pet2}" stroke-width="1.5"/></g></g>`).join('');
-  if (p.extra === 'horns') back = [-1, 1].map((sd) => `<path transform="translate(${sd * 16},${eb - 2}) rotate(${sd * 15})" d="M-5,6L0,-14L5,6Z" fill="${C.art.pet3}" ${stk}/>`).join('');
+  /* 小角：兩耳之間的額頭上（畫在耳朵之後、頭之前，不被耳朵擋住） */
+  const hornsF = p.extra !== 'horns' ? '' : [-1, 1].map((sd) => `<path transform="translate(${sd * 9},${r(top + 5)}) rotate(${sd * 14})" d="M-4.5,6Q-2,-6 0,-13Q2,-6 4.5,6Z" fill="${C.art.pet3}" ${stk}/>`).join('');
   if (p.extra === 'antlers' && !DEER) antl = [-1, 1].map((sd) => `<path d="M${sd * 10},${eb + 2}L${sd * 22},${eb - 26}M${sd * 17},${eb - 14}L${sd * 34},${eb - 22}M${sd * 22},${eb - 26}L${sd * 16},${eb - 40}M${sd * 22},${eb - 26}L${sd * 32},${eb - 40}" fill="none" stroke="${C.art.pet4}" stroke-width="4.5" stroke-linecap="round"/>`).join('');
   if (DEER && p.extra === 'antlers') {
     /** 鹿角依鹿種：梅花鹿四叉、白尾鹿往前彎、山羌短角長在毛柄上、馴鹿大而往後掃（眉叉成鏟）、駝鹿寬大掌狀、水鹿粗壯三叉 */
@@ -728,7 +729,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   else if (p.acc === 'hat') acc = `<g transform="translate(6,${top + 4}) rotate(12)"><path d="M-14,2L0,-30L14,2Z" fill="${C.art.pet23}" stroke="${C.art.pet24}" stroke-width="1.2"/><path d="M-9,-8L9,-12M-5,-19L5,-21" stroke="${C.art.pet20}" stroke-width="3"/><circle cx="0" cy="-30" r="4" fill="${C.art.pet20}"/></g>`;
   else if (p.acc === 'flower') acc = `<g transform="translate(${r(ex + 2)},${eb + 6})">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r(6 * Math.cos(a * Math.PI / 180))}" cy="${r(6 * Math.sin(a * Math.PI / 180))}" r="5" fill="${C.art.white}" stroke="${C.art.pet25}"/>`).join('')}<circle r="4" fill="${C.art.pet23}"/></g>`;
   const defs = `<defs><clipPath id="${id}c">${sh}</clipPath><radialGradient id="${id}g" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="${c[3]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>`;
-  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${backWings}${ears}${antl}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${furLines}${mark}${dirt}</g>${POODLE ? `<ellipse cx="0" cy="${r(fy - 2)}" rx="${r(PRX)}" ry="${r(PRY)}" fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5"/>` : ''}${feetSvg}${dogEars}${fur}${muzzle}${cheeks}${whisk}${snout}${nose}<g id="${id}eyes">${eyes}</g>${brow}${faceFx}<g id="${id}mn">${beakC(mouth)}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${beakC(mopen)}</g>${tusk}${arms}${collar}${acc}</g>`;
+  const svg = `<g transform="scale(${k})">${defs}${back}${tail}${backWings}${ears}${antl}<g fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5">${sh}</g><g clip-path="url(#${id}c)">${hl}${pat}${furLines}${mark}${dirt}</g>${POODLE ? `<ellipse cx="0" cy="${r(fy - 2)}" rx="${r(PRX)}" ry="${r(PRY)}" fill="url(#${id}g)" stroke="${OL}" stroke-width="2.5"/>` : ''}${feetSvg}${dogEars}${fur}${hornsF}${muzzle}${cheeks}${whisk}${snout}${nose}<g id="${id}eyes">${eyes}</g>${brow}${faceFx}<g id="${id}mn">${beakC(mouth)}</g><g id="${id}mo"${em === 'anim' ? ' style="display:none"' : ' opacity="0"'}>${beakC(mopen)}</g>${tusk}${arms}${collar}${acc}</g>`;
   return { svg, meta: { k, fy, top, hw } };
 }
 
@@ -1289,7 +1290,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
       : AP === 'scales' ? `<path d="M-1,${b0}L-5,${b0 - 6}C-12,${b0 - 6} -22,${b0 - 10} -26,${b0 - 22}l4,1l0,-5l4,3l1,-5l3,4l2,-4l2,4l3,-2l0,4C-6,${b0 - 14} -3,${b0 - 8} -1,${b0}Z" fill="${antC}" ${stk} stroke-linejoin="round"/>`
       : AP === 'solid' ? antD(`M-2,${b0}C-4,${b0 - 10} -8,${b0 - 18} -10,${b0 - 28}M-5,${b0 - 6}L2,${b0 - 12}M-9,${b0 - 22}L-3,${b0 - 28}`, 2.8)
       : antD(`M-2,${b0}C-4,${-hr - 10} -10,${-hr - 16} -14,${-hr - 24}M-6,${-hr - 10}L4,${-hr - 18}M-10,${-hr - 17}L-4,${-hr - 26}`)
-    : p.extra === 'horns' ? `<path d="M-2,${-hr + 1}l3,-10l4,9Z" fill="${C.art.props11}" ${stk}/>` : p.extra === 'antenna' ? `<path d="M0,${-hr}q2,-12 8,-14" fill="none" stroke="${OL}" stroke-width="2"/><circle cx="8" cy="${-hr - 14}" r="3" fill="${c4}"/>` : '';
+    /* 小角：長在額頭（耳朵前方），近側一支、遠側一支較深，不被耳朵擋住 */
+    : p.extra === 'horns' ? [[hr * 0.1, dk(C.art.pet3, 0.15)], [hr * 0.3, C.art.pet3]].map(([x, col]) => `<path d="M${r((x as number) - 3)},${r(-hr * 0.84)}Q${r((x as number) - 1)},${r(-hr - 5)} ${r((x as number) + 1)},${r(-hr - 8)}Q${r((x as number) + 2)},${r(-hr - 3)} ${r((x as number) + 3)},${r(-hr * 0.86)}Z" fill="${col}" ${stk}/>`).join('') : p.extra === 'antenna' ? `<path d="M0,${-hr}q2,-12 8,-14" fill="none" stroke="${OL}" stroke-width="2"/><circle cx="8" cy="${-hr - 14}" r="3" fill="${c4}"/>` : '';
   /* 側臉輪廓：頭頂→額頭→鼻樑（凹陷處＝止）→鼻尖→下巴→下顎，一筆畫完；吻部長短依動物而不同 */
   const PROF: Record<string, [number, number, number, number, number]> = {
     /* [吻長, 鼻樑高, 下巴高, 額頭凹陷, 臉頰鼓起] × 頭半徑 */
