@@ -20,13 +20,28 @@ export interface PetStageInit {
 export type PetStageCmd =
   | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string }
   | { type: 'motion'; name: string }
-  | { type: 'interact'; kind: 'pat' | 'tickle' | 'five' | 'feed' | 'bath' | 'ball'; food?: string; ball?: string }
+  | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
+  /** 結束進行中的手指互動（餵食、玩球收回；洗澡、擊掌直接結束），不會送 interacted */
+  | { type: 'cancel' }
+  /** 白點示範摸頭或搔癢（寵物先坐好） */
+  | { type: 'tutorial'; kind: 'pat' | 'tickle' }
   | { type: 'sleep'; on: boolean }
   | { type: 'celebrate'; kind: 'level' | 'evolve'; stage?: number }
   | { type: 'sound'; on: boolean }
   | { type: 'skin'; skin: number };
 
-export type PetStageEvent = { type: 'ready' } | { type: 'say'; text: string } | { type: 'sleep'; on: boolean } | { type: 'interacted'; kind: string };
+export type PetInteractKind = 'pat' | 'tickle' | 'five' | 'feed' | 'bath' | 'ball';
+/** 舞台事件：interacted＝手指互動完成（照顧紀錄在這時才記）；busy＝互動開始／結束（null）；grab＝手指按住寵物或互動中（暫停外層捲動）；haptic＝請 App 震動 */
+export type PetStageEvent =
+  | { type: 'ready' }
+  | { type: 'say'; text: string }
+  | { type: 'hint'; text: string }
+  | { type: 'sleep'; on: boolean }
+  | { type: 'interacted'; kind: PetInteractKind }
+  | { type: 'busy'; kind: PetInteractKind | null }
+  | { type: 'grab'; on: boolean }
+  | { type: 'haptic'; kind: PetHapticKind };
+export type PetHapticKind = 'light' | 'medium' | 'heavy' | 'success';
 
 export interface PetStageHandle { send(cmd: PetStageCmd): void }
 export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent) => void; testID?: string }

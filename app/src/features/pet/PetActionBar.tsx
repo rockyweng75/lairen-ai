@@ -9,6 +9,7 @@ import { petColors } from '../../theme/tokens';
 /**
  * 寵物互動的遊戲式操作列（issue 147）：上排分頁圖示、下排道具托盤；字只留圖示下的小標籤。
  * 點食物就餵、點球就丟；寵物的狀態由舞台上的行為呈現，這裡不顯示數值。
+ * 互動改用手指操作（issue 156）：進行中的那一格變「結束」（再按一次收手），其他格暫停。
  */
 export type PetAction = 'pat' | 'tickle' | 'five' | 'bath';
 type Tab = 'play' | 'food' | 'ball' | 'move';
@@ -25,8 +26,12 @@ function Art({ xml, viewBox, size }: { xml: string; viewBox: string; size: numbe
   return <SvgXml xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${xml}</svg>`} width={size} height={size} />;
 }
 
-export function PetActionBar({ favorite, skin, sleeping, sound, motions, onAction, onFeed, onBall, onMotion, onSleep, onSound, onSkin, onCamera }: {
+export function PetActionBar({ favorite, skin, sleeping, sound, motions, busyKey, onCancel, onDemo, onAction, onFeed, onBall, onMotion, onSleep, onSound, onSkin, onCamera }: {
   favorite: PetFood; skin: number; sleeping: boolean; sound: boolean; motions: readonly PetMotion[];
+  /** 進行中的手指互動是哪一格（pat、food-fish、ball-tennis…）；null＝沒有 */
+  busyKey: string | null; onCancel: () => void;
+  /** 白點示範摸頭、搔癢 */
+  onDemo: (k: 'pat' | 'tickle') => void;
   onAction: (a: PetAction) => void; onFeed: (f: PetFood) => void; onBall: (b: PetBall) => void; onMotion: (m: string) => void;
   onSleep: () => void; onSound: (on: boolean) => void; onSkin: (i: number) => void;
   /** 帶出門（相機）；看家人的寵物時沒有 */
@@ -39,14 +44,25 @@ export function PetActionBar({ favorite, skin, sleeping, sound, motions, onActio
     ['food', '餵食', petFoodSvg(favorite, 0, 'tabfood', petColors)],
     ['ball', '玩球', petBallSvg('tennis', petColors)],
   ];
-  const tile = (key: string, label: string, art: React.ReactNode, onPress: () => void, badge?: IconName, selected?: boolean) => (
-    <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={`pet-${key}`}
-      style={({ pressed }) => ({ width: 60, alignItems: 'center', gap: 2, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+  const tile = (key: string, label: string, art: React.ReactNode, onPress: () => void, badge?: IconName, selected?: boolean) => {
+    const active = busyKey === key, paused = !!busyKey && !active;
+    if (active) { label = '結束'; onPress = onCancel; selected = true; }
+    return (
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={active ? `結束${key.startsWith('food') ? '餵食' : key.startsWith('ball') ? '玩球' : HAND[key as PetAction]?.[1] ?? ''}` : label}
+      accessibilityState={{ disabled: paused }} disabled={paused} onPress={onPress} testID={`pet-${key}`}
+      style={({ pressed }) => ({ width: 60, alignItems: 'center', gap: 2, opacity: paused ? 0.4 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <View style={{ width: 54, height: 54, borderRadius: t.radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? t.accentTint : t.c.surface, borderWidth: 2, borderColor: selected ? t.accent : t.c.border }}>
         {art}
         {badge ? <View style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.warning }}><Icon name={badge} size={13} color={t.c.onAccent} /></View> : null}
       </View>
-      <Text style={[t.type.micro, { color: t.c.ink2 }]} numberOfLines={1}>{label}</Text>
+      <Text style={[t.type.micro, { color: active ? t.accent : t.c.ink2 }]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+    );
+  };
+  const pill = (key: string, label: string, onPress: () => void) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityState={{ disabled: !!busyKey }} disabled={!!busyKey} onPress={onPress} testID={`pet-${key}`}
+      style={({ pressed }) => ({ paddingHorizontal: t.space[3], height: 40, borderRadius: t.radius.pill, justifyContent: 'center', alignSelf: 'center', backgroundColor: t.c.surface, borderWidth: 2, borderColor: t.c.border, opacity: busyKey ? 0.4 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <Text style={[t.type.control, { color: t.c.ink }]}>{label}</Text>
     </Pressable>
   );
 
@@ -83,7 +99,9 @@ export function PetActionBar({ favorite, skin, sleeping, sound, motions, onActio
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2], paddingTop: 6, paddingRight: 6 }}>
         {tab === 'play' ? (
           <>
-            {(Object.keys(HAND) as PetAction[]).map((a) => tile(a === 'tickle' ? 'tickle' : a, HAND[a][1], <Art xml={petHandSvg(HAND[a][0], skin, petColors)} viewBox={HAND[a][2]} size={36} />, () => onAction(a)))}
+            {(Object.keys(HAND) as PetAction[]).map((a) => tile(a, HAND[a][1], <Art xml={petHandSvg(HAND[a][0], skin, petColors)} viewBox={HAND[a][2]} size={36} />, () => onAction(a)))}
+            {pill('demo-pat', '示範摸頭', () => onDemo('pat'))}
+            {pill('demo-tickle', '示範搔癢', () => onDemo('tickle'))}
             <View style={{ justifyContent: 'center', gap: 6, paddingLeft: t.space[2] }} accessibilityRole="radiogroup" accessibilityLabel="手的膚色">
               {[0, 1, 2].map((i) => (
                 <Pressable key={i} accessibilityRole="radio" accessibilityLabel={['淺膚色', '中膚色', '深膚色'][i]} accessibilityState={{ selected: skin === i }} onPress={() => onSkin(i)} testID={`pet-skin-${i}`}

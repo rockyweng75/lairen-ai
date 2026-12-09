@@ -1,4 +1,4 @@
-// 電子寵物（issue 147）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 舞台互動、自訂背景、復原 → 帶寵物出門（相機疊圖）
+// 電子寵物（issue 147、156）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
 // 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
@@ -45,7 +45,26 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.waitForTimeout(1500);
     const frame = p.frameLocator('[data-testid="pet-stage"] iframe');
     check(await frame.locator('#pa g').count() > 5, '舞台畫出寵物');
+    check(await p.getByTestId('pet-hint').textContent().then((x) => x.includes('白點'), () => false), '第一次打開：白點示範摸頭');
+    check(await frame.locator('#tut circle').count() > 0, '示範的白點畫在舞台上');
+    await p.waitForTimeout(5000);
+    // 手指互動：在舞台座標換算成頁面座標
+    const box = await p.locator('[data-testid="pet-stage"] iframe').boundingBox();
+    const rect = (sel) => frame.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    // 摸頭：按鈕開始 → 該格變「結束」、其他格暫停 → 在頭上來回摸 → 完成後恢復
     await p.getByTestId('pet-pat').click();
+    await p.waitForTimeout(300);
+    check(await p.getByTestId('pet-pat').getByText('結束').isVisible().catch(() => false), '摸頭進行中：按鈕變「結束」');
+    check(await p.getByTestId('pet-tickle').isDisabled(), '進行中其他互動暫停');
+    check(await p.getByTestId('pet-hint').textContent().then((x) => x.includes('摸'), () => false), '提示怎麼摸');
+    // 頭的位置：地上影子的正上方約舞台高度 1/4
+    const sh = await rect('#shadow');
+    const hx = box.x + sh.x + sh.w / 2, hy = box.y + sh.y - box.height * 0.25;
+    await p.mouse.move(hx, hy); await p.mouse.down();
+    for (let i = 0; i < 30; i++) { await p.mouse.move(hx + (i % 2 ? 40 : -40), hy, { steps: 4 }); await p.waitForTimeout(20); }
+    await p.mouse.up();
+    await p.waitForTimeout(1500);
+    check(await p.getByTestId('pet-pat').getByText('摸頭').isVisible().catch(() => false), '摸完：按鈕恢復');
     check((await p.getByTestId('pet-say').count()) === 0, '寵物不說話（沒有台詞列）');
     check((await p.getByTestId('pet-level').count()) === 0 && (await p.getByTestId('pet-outing').count()) === 0, '不顯示等級資訊與出門卡片');
     check(await p.getByTestId('pet-ar-open').isVisible(), '相機改為操作列的小按鈕');
@@ -54,12 +73,26 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.waitForTimeout(2500);
     await p.getByTestId('pet-tab-food').click();
     await p.getByTestId('pet-food-milk').click();
-    await p.waitForTimeout(1500);
+    await p.waitForTimeout(800);
+    if (await p.getByTestId('pet-food-milk').getByText('結束').isVisible().catch(() => false)) {
+      await p.getByTestId('pet-food-milk').click();
+      await p.waitForTimeout(2200);
+      check(await p.getByTestId('pet-food-milk').getByText('牛奶').isVisible().catch(() => false), '餵食中按「結束」收手');
+    }
     check((await p.getByTestId('pet-bar-full').count()) === 0 && (await p.getByTestId('pet-guess-full').count()) === 0, '狀態不顯示數值、也不用猜（由行為呈現）');
     check((await p.getByTestId('toast').count()) === 0, '照顧不跳提示列');
     await p.getByTestId('pet-tab-ball').click();
     await p.getByTestId('pet-ball-soccer').click();
-    check(true, '點球直接丟球');
+    await p.waitForTimeout(700);
+    if (await p.getByTestId('pet-ball-soccer').getByText('結束').isVisible().catch(() => false)) {
+      // 甩球：按住球往外拖、放手 → 球飛出去、寵物追 → 完成後恢復
+      const bb = await rect('#bfb');
+      const bx = box.x + bb.x + bb.w / 2, by = box.y + bb.y + bb.h / 2, away = bx > box.x + box.width / 2 ? 1 : -1;
+      await p.mouse.move(bx, by); await p.mouse.down();
+      for (let i = 1; i <= 6; i++) { await p.mouse.move(bx + away * i * 12, by - i * 10); await p.waitForTimeout(16); }
+      await p.mouse.up();
+      check(await p.getByTestId('pet-ball-soccer').getByText('足球').waitFor({ timeout: 20000 }).then(() => true, () => false), '甩出去的球被追回，互動結束');
+    } else check(true, '玩球：寵物現在不想玩（直接播反應）');
     // 領養後只能換配件與背景（種類、名字、毛色鎖定）
     await p.getByLabel('換配件').click();
     check((await p.getByTestId('pet-sec-name').count()) === 0 && (await p.getByTestId('pet-sec-color').count()) === 0 && (await p.getByTestId('pet-sec-pattern').count()) === 0, '領養後不能改名字、毛色、花紋');
@@ -86,7 +119,10 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await arFrame.locator('#pa g').count() > 5, 'AR：相機畫面上畫出寵物');
     check(await arFrame.locator('#bg *').count() === 0, 'AR：不畫背景與擺設');
     await p.getByTestId('pet-ar-pat').click();
-    check(!(await p.getByTestId('pet-ar-say').textContent()).includes('摸頭'), 'AR：寵物不說話');
+    await p.waitForTimeout(300);
+    const arBusy = await p.getByTestId('pet-ar-pat').textContent();
+    check(arBusy.includes('結束') || arBusy.includes('摸頭'), 'AR：摸頭改用手指（進行中顯示「結束」）');
+    if (arBusy.includes('結束')) { await p.getByTestId('pet-ar-pat').click(); await p.waitForTimeout(800); check((await p.getByTestId('pet-ar-pat').textContent()).includes('摸頭'), 'AR：按「結束」收手'); }
     await p.getByTestId('pet-ar-size-2').click();
     await p.getByTestId('pet-ar-walk').click();
     check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');

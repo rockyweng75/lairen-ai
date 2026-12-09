@@ -571,3 +571,13 @@
 - 2026-12-09 玳瑁側面：尾巴改淺棕＋捲內側奶油色、吻部縮成小鬍鬚墊，與坐姿一致
 - 2026-12-09 玳瑁側面腿色：前腿淺橘、小腿腳掌淺棕，與坐姿一致
 - 2026-12-09 暹羅側臉：鼻下淺色鬍鬚墊，與坐姿一致
+
+## 2026-12-09 電子寵物手指互動（#156）
+- 互動改用手指：摸頭、搔癢、餵食、洗澡、玩球、擊掌（`app/pet-stage/engine.js`）；預覽 `poc/pet-touch` 確認後搬進正式版並刪除
+- 玩球物理抽成 `app/pet-stage/physics.js`（嵌進舞台 HTML、單元測試）；各球種與地面參數
+- 白點動作教學、第一次自動示範（`pet.prefs.demo`）、操作列「結束」與暫停、舞台上方提示
+- 照顧紀錄改為完成才記；沒效果、過量直接播反應並記（`careStart`、`careDone`）
+- 新增 `expo-haptics`（舞台送 `haptic` 事件）；需 `npx expo prebuild --clean` 重建 APK
+- 舞台事件新增 `hint`、`busy`、`grab`、`haptic`；指令新增 `cancel`、`tutorial`
+- e2e `pet.web.js` 更新；單元測試 `petTouch.test.ts`
+

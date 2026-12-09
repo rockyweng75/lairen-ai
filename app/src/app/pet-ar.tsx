@@ -1,4 +1,4 @@
-import { petCareOutcome, petFavoriteFood, petFrameSvg, petLook, petWalkExp, PET_WALK_DAILY_CAP } from '@home/shared';
+import { petCareOutcome, petFavoriteFood, petFrameSvg, petLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { DeviceMotion, Pedometer } from 'expo-sensors';
@@ -10,7 +10,8 @@ import { BackHeader, Button, Chip, EmptyState, useToast } from '../components';
 import { expoLocator } from '../data/gps';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, petViews, petVitalsOf } from '../data/pet';
-import { careReaction } from '../features/pet/careReact';
+import { careDone, careReaction, careStart, type PendingCare } from '../features/pet/careReact';
+import { petHaptic } from '../features/pet/haptics';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
@@ -18,7 +19,7 @@ import { arAngles, arFoot, arPhotoRect, wrapAngle, type ArAngles } from '../feat
 import { PetStage } from '../features/pet/PetStage';
 import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
 import { DEFAULT_PET_PREFS, loadPetPrefs, type PetPrefs } from '../features/pet/prefs';
-import type { PetStageEvent, PetStageHandle } from '../features/pet/stage';
+import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
 
@@ -107,20 +108,48 @@ export default function PetArScreen() {
     stage.current?.send({ type: 'motion', name: 'hop' });
   };
 
-  // 寵物不說話：舞台的台詞不顯示，這列只放操作提示
-  const onEvent = useCallback((_e: PetStageEvent) => {}, []);
-  /** 出門也算照顧（餵最愛的食物、玩網球）；寵物不說話，用動作表達有沒有效 */
-  const interact = (kind: 'pat' | 'five' | 'feed' | 'ball') => {
-    if (!mine || !me) return;
-    const food = petFavoriteFood(mine.id);
-    const at = new Date().toISOString();
+  // 寵物不說話：舞台的台詞不顯示，這列只放操作提示（手指互動的提示也放這裡）
+  const [busy, setBusy] = useState<PetInteractKind | null>(null);
+  const pending = useRef<PendingCare | null>(null);
+  const onEventRef = useRef<(e: PetStageEvent) => void>(() => {});
+  const onEvent = useCallback((e: PetStageEvent) => onEventRef.current(e), []);
+  onEventRef.current = (e: PetStageEvent) => {
+    if (e.type === 'busy') { setBusy(e.kind); if (!e.kind) pending.current = null; }
+    else if (e.type === 'hint') setLine(e.text);
+    else if (e.type === 'haptic') petHaptic(e.kind);
+    else if (e.type === 'interacted') {
+      // 完成才記照顧；直接摸頭、搔癢也算，沒效果或過量時補播反應
+      const { care: c, fromStage } = careDone(e.kind, pending.current);
+      pending.current = null;
+      const effect = record(c.kind);
+      if (fromStage && mine && (effect === 'none' || effect === 'overdo')) stage.current?.send(careReaction(c.kind, effect, mine.parts.habit, petFavoriteFood(mine.id), 'tennis'));
+    }
+  };
+  const outcome = (kind: PetCareKind) => {
+    if (!mine || !me) return null;
+    const food = petFavoriteFood(mine.id), at = new Date().toISOString();
     const v = petVitalsOf(sync, mine.id, at);
-    if (!v || v.phase === 'dead') return;
+    if (!v || v.phase === 'dead') return null;
     const next = { at, kind, ...(kind === 'feed' ? { food } : {}) };
-    const effect = petCareOutcome(mine.adoptedAt, v.cares, next, food);
-    const m = mutations.carePet(sync, me.id, mine.id, next, { full: status.full, mood: status.mood, clean: status.clean }, at);
+    return { at, next, food, effect: petCareOutcome(mine.adoptedAt, v.cares, next, food) };
+  };
+  const record = (kind: PetCareKind): PetCareEffect => {
+    const r = outcome(kind);
+    if (!r || !mine || !me) return 'none';
+    const m = mutations.carePet(sync, me.id, mine.id, r.next, { full: status.full, mood: status.mood, clean: status.clean }, r.at);
     if (typeof m !== 'string') mutate(m);
-    stage.current?.send(careReaction(kind, effect, mine.parts.habit, food, 'tennis'));
+    return r.effect;
+  };
+  /** 出門也算照顧（餵最愛的食物、玩網球）：有效就用手指互動、完成才記；沒效果或過量直接播反應並記 */
+  const interact = (kind: 'pat' | 'five' | 'feed' | 'ball') => {
+    if (busy === kind) { stage.current?.send({ type: 'cancel' }); return; }
+    if (busy) return;
+    const r = outcome(kind);
+    if (!r || !mine) return;
+    const { cmd, pending: p } = careStart(kind, r.effect, mine.parts.habit, r.food, 'tennis');
+    pending.current = p;
+    if (!p) record(kind);
+    stage.current?.send(cmd);
   };
 
   // ── 散步 ──
@@ -277,10 +306,10 @@ export default function PetArScreen() {
 
       <View style={{ padding: t.space[3], gap: t.space[2] }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], alignItems: 'center' }}>
-          <Button label="摸頭" size="sm" variant="secondary" onPress={() => interact('pat')} testID="pet-ar-pat" />
-          <Button label="擊掌" size="sm" variant="secondary" onPress={() => interact('five')} testID="pet-ar-five" />
-          <Button label="餵食" size="sm" variant="secondary" icon="dining" onPress={() => interact('feed')} testID="pet-ar-feed" />
-          <Button label="丟球" size="sm" variant="secondary" onPress={() => interact('ball')} testID="pet-ar-ball" />
+          <Button label={busy === 'pat' ? '結束' : '摸頭'} size="sm" variant="secondary" disabled={!!busy && busy !== 'pat'} onPress={() => interact('pat')} testID="pet-ar-pat" />
+          <Button label={busy === 'five' ? '結束' : '擊掌'} size="sm" variant="secondary" disabled={!!busy && busy !== 'five'} onPress={() => interact('five')} testID="pet-ar-five" />
+          <Button label={busy === 'feed' ? '結束' : '餵食'} size="sm" variant="secondary" icon="dining" disabled={!!busy && busy !== 'feed'} onPress={() => interact('feed')} testID="pet-ar-feed" />
+          <Button label={busy === 'ball' ? '結束' : '丟球'} size="sm" variant="secondary" disabled={!!busy && busy !== 'ball'} onPress={() => interact('ball')} testID="pet-ar-ball" />
           {SIZES.map(([n], i) => <Chip key={n} role="radio" label={n} selected={size === i} onPress={() => setSize(i)} testID={`pet-ar-size-${i}`} />)}
         </View>
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>

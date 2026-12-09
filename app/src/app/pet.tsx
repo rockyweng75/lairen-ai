@@ -16,10 +16,11 @@ import { useModuleLocks } from '../features/AppLock';
 import { PetThumb, type PetLook } from '../features/pet/PetCard';
 import { PetCustomizeSheet, type PetDraft } from '../features/pet/PetCustomizeSheet';
 import { PetActionBar } from '../features/pet/PetActionBar';
-import { careReaction } from '../features/pet/careReact';
+import { careDone, careReaction, careStart, type PendingCare } from '../features/pet/careReact';
+import { petHaptic } from '../features/pet/haptics';
 import { PetStage } from '../features/pet/PetStage';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, type PetPrefs } from '../features/pet/prefs';
-import type { PetStageEvent, PetStageHandle } from '../features/pet/stage';
+import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
 
@@ -94,28 +95,70 @@ export default function PetScreen() {
     });
   }, [ready, mine?.id, mine?.level.level]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onEvent = useCallback((e: PetStageEvent) => {
+  // 手指互動（issue 156）：進行中的互動、按鈕按下時記下的照顧（完成才寫入）、手指按住時暫停外層捲動、操作提示
+  const [busy, setBusy] = useState<PetInteractKind | null>(null);
+  const [grab, setGrab] = useState(false);
+  const [hint, setHint] = useState('');
+  const pending = useRef<PendingCare | null>(null);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showHint = (text: string) => { setHint(text); if (hintTimer.current) clearTimeout(hintTimer.current); hintTimer.current = setTimeout(() => setHint(''), 3000); };
+  useEffect(() => () => { if (hintTimer.current) clearTimeout(hintTimer.current); }, []);
+  const onEventRef = useRef<(e: PetStageEvent) => void>(() => {});
+  const onEvent = useCallback((e: PetStageEvent) => onEventRef.current(e), []);
+  onEventRef.current = (e: PetStageEvent) => {
     if (e.type === 'ready') setReady(true);
     else if (e.type === 'sleep') setSleeping(e.on);
-  }, []);
+    else if (e.type === 'busy') { setBusy(e.kind); if (!e.kind) { pending.current = null; setHint(''); } }
+    else if (e.type === 'grab') setGrab(e.on);
+    else if (e.type === 'hint') showHint(e.text);
+    else if (e.type === 'haptic') petHaptic(e.kind);
+    else if (e.type === 'interacted') {
+      // 完成才記照顧；直接在舞台上摸、搔癢也算，沒效果或過量時補播反應
+      const { care: c, fromStage } = careDone(e.kind, pending.current);
+      pending.current = null;
+      const effect = record(c.kind, c);
+      if (fromStage && mine && effect !== 'none' && effect !== 'overdo') return;
+      if (fromStage && mine) stage.current?.send(careReaction(c.kind, effect, mine.parts.habit, food, ball));
+    }
+  };
 
   const setPref = (p: PetPrefs) => { setPrefs(p); void savePetPrefs(p); };
-  /** 照顧：先算效果（舞台播有效、拒絕或不舒服的樣子），再記一筆照顧紀錄（不跳提示列） */
-  const care = (kind: PetCareKind, o: { food?: PetFood; ball?: PetBall } = {}): PetCareEffect => {
-    if (!mine || !vitals || !me) return 'none';
-    const f = o.food ?? food, b = o.ball ?? ball;
+  /** 這次照顧的效果（有效、效果小、沒效果、過量）；還不寫入 */
+  const outcome = (kind: PetCareKind, f: PetFood): { at: string; next: { at: string; kind: PetCareKind; food?: PetFood }; effect: PetCareEffect } | null => {
+    if (!mine || !vitals || !me) return null;
     const at = new Date().toISOString();
     const next = { at, kind, ...(kind === 'feed' ? { food: f } : {}) };
-    const effect = petCareOutcome(mine.adoptedAt, vitals.cares, next, favorite);
-    const m = mutations.carePet(sync, me.id, mine.id, next, { full: status.full, mood: status.mood, clean: status.clean }, at);
-    if (typeof m !== 'string') mutate(m);
-    setNowIso(at);
-    const msg = careReaction(kind, effect, mine.parts.habit, f, b);
-    if (msg.type === 'sleep') setSleeping(true);
-    else if (kind !== 'sleep') setSleeping(false);
-    stage.current?.send(msg);
-    return effect;
+    return { at, next, effect: petCareOutcome(mine.adoptedAt, vitals.cares, next, favorite) };
   };
+  /** 寫入一筆照顧紀錄（不跳提示列） */
+  const record = (kind: PetCareKind, o: { food?: PetFood } = {}): PetCareEffect => {
+    const r = outcome(kind, o.food ?? food);
+    if (!r || !mine || !me) return 'none';
+    const m = mutations.carePet(sync, me.id, mine.id, r.next, { full: status.full, mood: status.mood, clean: status.clean }, r.at);
+    if (typeof m !== 'string') mutate(m);
+    setNowIso(r.at);
+    return r.effect;
+  };
+  /** 照顧：先算效果；有效就進入手指互動（完成才記），沒效果、過量或睡覺直接播反應並記一筆 */
+  const care = (kind: PetCareKind, o: { food?: PetFood; ball?: PetBall } = {}) => {
+    if (busy) return;
+    const f = o.food ?? food, b = o.ball ?? ball;
+    const r = outcome(kind, f);
+    if (!r || !mine) return;
+    const { cmd, pending: p } = careStart(kind, r.effect, mine.parts.habit, f, b);
+    pending.current = p;
+    if (!p) record(kind, { food: f });
+    if (cmd.type === 'sleep') setSleeping(true);
+    else if (kind !== 'sleep') setSleeping(false);
+    stage.current?.send(cmd);
+  };
+  const busyKey = busy === 'feed' ? `food-${pending.current?.food ?? food}` : busy === 'ball' ? `ball-${pending.current?.ball ?? ball}` : busy;
+  // 第一次打開自己的寵物：白點示範一次摸頭
+  useEffect(() => {
+    if (!ready || !prefsLoaded || prefs.demo || !mine || viewingOther || dead || down || reduced) return;
+    const id = setTimeout(() => { stage.current?.send({ type: 'tutorial', kind: 'pat' }); showHint('跟著白點：在頭上來回摸'); setPref({ ...prefs, demo: true }); }, 1200);
+    return () => clearTimeout(id);
+  }, [ready, prefsLoaded, mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (d: PetDraft): string | null => {
     if (!me) return '請先加入家庭';
@@ -134,7 +177,7 @@ export default function PetScreen() {
   const leftHours = down && vitals?.downAt ? Math.max(1, Math.ceil(PET_RESCUE_HOURS - (Date.parse(nowIso) - Date.parse(vitals.downAt)) / 3600000)) : 0;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+      <ScrollView scrollEnabled={!grab && !busy} contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title={mine ? (viewingOther ? `${mine.memberName}的${mine.name}` : mine.name) : '電子寵物'} actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />
         {mine && dead ? (
           <Card testID="pet-dead">
@@ -162,6 +205,11 @@ export default function PetScreen() {
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
                   init={{ petId: mine.id, parts: mine.parts, scene: mine.scene, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
               ) : null}
+              {hint ? (
+                <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: t.space[3], left: t.space[3], right: t.space[3], alignItems: 'center' }} testID="pet-hint">
+                  <Text style={[t.type.caption, { color: t.c.ink, backgroundColor: t.c.surface, borderRadius: t.radius.pill, paddingHorizontal: t.space[3], paddingVertical: t.space[1], overflow: 'hidden' }]}>{hint}</Text>
+                </View>
+              ) : null}
             </View>
             {down ? (
               <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.dangerTint }} testID="pet-down">
@@ -170,6 +218,8 @@ export default function PetScreen() {
             ) : null}
             <PetActionBar favorite={favorite} skin={prefs.skin} sleeping={sleeping} sound={prefs.sound}
               motions={[...PET_HABIT_MOTIONS[mine.parts.habit], ...PET_MOTIONS]}
+              busyKey={busyKey} onCancel={() => stage.current?.send({ type: 'cancel' })}
+              onDemo={(k) => { setSleeping(false); stage.current?.send({ type: 'tutorial', kind: k }); showHint(k === 'pat' ? '跟著白點：在頭上來回摸' : '跟著白點：在肚子上快速搓'); }}
               onAction={(a) => care(a)}
               onFeed={(f) => { setFood(f); care('feed', { food: f }); }}
               onBall={(b) => { setBall(b); care('ball', { ball: b }); }}

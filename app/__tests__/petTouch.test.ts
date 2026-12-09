@@ -1,0 +1,96 @@
+/**
+ * 電子寵物手指互動（issue 156）：球的物理、放手速度、照顧紀錄完成才記。
+ */
+import { careDone, careStart } from '../src/features/pet/careReact';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const phy = require('../pet-stage/physics.js') as {
+  PET_BALL_R: number; PET_GROUND_Y: number;
+  PET_BALL_PHY: Record<string, { e: number; mu: number; c: number; k: number; cr: number }>;
+  PET_GROUND_PHY: Record<string, { e: number; cr: number }>;
+  petBallStep(b: Ball, h: number, ph: object, gp: object, lo: number, hi: number): number;
+  petThrowVelocity(trail: Array<{ x: number; y: number; t: number }>, away: number): { vx: number; vy: number };
+};
+interface Ball { bx: number; by: number; vx: number; vy: number; w: number; ang: number }
+
+/** 丟出去一直跑到停（最多 20 秒）；回傳停下的位置、彈跳次數、最高點 */
+function run(kind: string, ground: string, vx: number, vy: number, lo = -1e4, hi = 1e4) {
+  const b: Ball = { bx: 0, by: 150, vx, vy, w: 0, ang: 0 };
+  let bounces = 0, top = b.by, t = 0;
+  const h = 1 / 240;
+  for (; t < 20; t += h) {
+    if (phy.petBallStep(b, h, phy.PET_BALL_PHY[kind], phy.PET_GROUND_PHY[ground], lo, hi) > 90) bounces++;
+    top = Math.min(top, b.by);
+    if (b.by >= phy.PET_GROUND_Y && b.vy === 0 && b.vx === 0) break;
+  }
+  return { ...b, bounces, top, t };
+}
+
+describe('球的物理', () => {
+  it('會落地、彈跳變低，最後停在地上', () => {
+    const r = run('tennis', 'wood', 200, -400);
+    expect(r.by).toBe(phy.PET_GROUND_Y);
+    expect(r.vx).toBe(0);
+    expect(r.bounces).toBeGreaterThan(1);
+    expect(r.t).toBeLessThan(20);
+  });
+
+  it('滾動時接觸點不滑：轉速＝速度÷半徑（順時針為正）', () => {
+    const b: Ball = { bx: 0, by: phy.PET_GROUND_Y, vx: 150, vy: 0, w: 0, ang: 0 };
+    for (let i = 0; i < 120; i++) phy.petBallStep(b, 1 / 240, phy.PET_BALL_PHY.soccer, phy.PET_GROUND_PHY.wood, -1e4, 1e4);
+    expect(b.vx).toBeGreaterThan(0);
+    expect(b.w).toBeCloseTo(b.vx / phy.PET_BALL_R, 3);
+  });
+
+  it('毛線球幾乎不彈、滾不遠；籃球最彈', () => {
+    const yarn = run('yarn', 'wood', 200, -300), basket = run('basket', 'wood', 200, -300);
+    expect(yarn.bounces).toBeLessThan(basket.bounces);
+    expect(Math.abs(yarn.bx)).toBeLessThan(Math.abs(basket.bx));
+  });
+
+  it('沙灘球空氣阻力大：同樣力道丟得比網球近', () => {
+    expect(run('beach', 'wood', 600, -300).bx).toBeLessThan(run('tennis', 'wood', 600, -300).bx);
+  });
+
+  it('草地比木地板吃彈跳、滾得近', () => {
+    const grass = run('tennis', 'grass', 300, -300), wood = run('tennis', 'wood', 300, -300);
+    expect(grass.bx).toBeLessThan(wood.bx);
+    expect(grass.bounces).toBeLessThanOrEqual(wood.bounces);
+  });
+
+  it('撞到邊界會反彈、留在範圍內', () => {
+    const r = run('tennis', 'wood', 800, -100, -50, 120);
+    expect(r.bx).toBeGreaterThanOrEqual(-50);
+    expect(r.bx).toBeLessThanOrEqual(120);
+  });
+});
+
+describe('放手速度', () => {
+  it('依最近的手指軌跡算速度，最快 900', () => {
+    expect(phy.petThrowVelocity([{ x: 0, y: 0, t: 0 }, { x: 30, y: -40, t: 0.1 }], 1)).toEqual({ vx: 300, vy: -400 });
+    const fast = phy.petThrowVelocity([{ x: 0, y: 0, t: 0 }, { x: 300, y: 0, t: 0.1 }], 1);
+    expect(Math.hypot(fast.vx, fast.vy)).toBeCloseTo(900);
+  });
+  it('太慢（像直接放手）就往外輕輕拋', () => {
+    expect(phy.petThrowVelocity([{ x: 0, y: 0, t: 0 }, { x: 1, y: 0, t: 0.1 }], -1)).toEqual({ vx: -70, vy: -60 });
+  });
+});
+
+describe('照顧紀錄完成才記', () => {
+  it('效果好：進入手指互動，記下食物等完成', () => {
+    const r = careStart('feed', 'good', 'cat', 'fish', 'tennis');
+    expect(r.cmd).toMatchObject({ type: 'interact', kind: 'feed', food: 'fish' });
+    expect(r.pending).toEqual({ kind: 'feed', food: 'fish' });
+    expect(careStart('ball', 'weak', 'dog', 'fish', 'yarn').pending).toEqual({ kind: 'ball', ball: 'yarn' });
+  });
+  it('沒效果或過量：直接播反應，不等手勢（立刻記）', () => {
+    expect(careStart('feed', 'overdo', 'cat', 'fish', 'tennis')).toEqual({ cmd: { type: 'motion', name: 'rumble' }, pending: null });
+    expect(careStart('ball', 'none', 'cat', 'fish', 'tennis').pending).toBeNull();
+    expect(careStart('sleep', 'good', 'cat', 'fish', 'tennis').pending).toBeNull();
+  });
+  it('完成時：按鈕開始的用記下的內容；直接在舞台上摸頭也算照顧', () => {
+    expect(careDone('feed', { kind: 'feed', food: 'apple' })).toEqual({ care: { kind: 'feed', food: 'apple' }, fromStage: false });
+    expect(careDone('pat', null)).toEqual({ care: { kind: 'pat' }, fromStage: true });
+    expect(careDone('tickle', { kind: 'feed', food: 'apple' })).toEqual({ care: { kind: 'tickle' }, fromStage: true });
+  });
+});
