@@ -971,11 +971,12 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 老虎（貓科＋條紋）：身體厚實、頭大、腿粗 */
   const TIG = H === 'leopardcat' && p.pattern === 'stripes';
   const PGNT = H === 'pangolin' && p.pattern === 'feather';
-  const bl = cfg.bl * bm[0] * (TWD ? 1.04 : TIG ? 1.06 : PGNT ? 1.12 : 1), bh = cfg.bh * bm[1] * (TWD ? 0.86 : TIG ? 1.12 : PGNT ? 1.1 : 1), leg = cfg.leg * (TWD ? 1.12 : 1), lw = cfg.lw * (TIG ? 1.2 : 1), hr = cfg.hr * (TIG ? 1.12 : 1);
+  const bl = cfg.bl * bm[0] * (TWD ? 1.04 : TIG ? 1.06 : PGNT ? 1.12 : 1), bh = cfg.bh * bm[1] * (TWD ? 0.8 : TIG ? 1.12 : PGNT ? 1.1 : 1), leg = cfg.leg * (TWD ? 1.55 : 1), lw = cfg.lw * (TIG ? 1.2 : TWD ? 0.9 : 1), hr = cfg.hr * (TIG ? 1.12 : TWD ? 0.86 : 1);
+  /* ↑ 台灣犬比例同坐姿（修長獵犬）：頭較小、身體較窄、腿較長，脖子拉長 */
   const by = -(leg + bh * 0.55), PANG = H === 'pangolin';
   /* 穿山甲的頭低低地接在身體前端 */
   /* 鹿、狗有脖子，頭抬高 */
-  const NECK = H === 'deer' ? 1.5 : H === 'dog' ? 0.3 : 0;
+  const NECK = H === 'deer' ? 1.5 : TWD ? 0.7 : H === 'dog' ? 0.3 : 0;
   /* 大頭：頭放大 HS 倍，往上（穿山甲往前）移，不陷進身體；hrE＝放大後的頭半徑 */
   const HS = cfg.hs, hrE = hr * HS;
   const hx = (PANG ? bl * 1.02 + hr * (HS - 1) * 0.6 : NECK ? bl * (0.88 + NECK * 0.06) : bl * 0.82) - (PANG ? 0 : hr * (HS - 1) * 0.1), hy = (PANG ? by + bh * 0.2 : by - bh * 0.75 - hr * (0.35 + NECK)) - (PANG ? hr * (HS - 1) * 0.3 : hr * (HS - 1) * 0.75);
@@ -1388,7 +1389,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const rim = (d: string, w = 1.8) => far ? '' : `<path d="${d}" fill="none" stroke="${c4}" stroke-width="${w}" stroke-linecap="round"/>`;
     const fold = (d: string) => `<path d="${d}" fill="none" stroke="${dk(col, 0.25)}" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>`;
     switch (earKind) {
-      case 'cat': if (H === 'cat') return `<path d="M${-6 + ox},${r(-hr * 0.62)}Q${-3 + ox},${-hr - 3} ${1 + ox},${-hr - 8}Q${7 + ox},${-hr - 2} ${10 + ox},${r(-hr * 0.5)}Z" fill="${col}" ${stk}/>${rim(`M${6.5 + ox},${r(-hr * 0.58)}Q${4.5 + ox},${-hr - 1} ${1.5 + ox},${-hr - 4.5}`)}${fold(`M${-1 + ox},${r(-hr * 0.66)}Q${0 + ox},${-hr - 2} ${1 + ox},${-hr - 5}`)}`;
+      case 'cat': if (H === 'cat' || TWD) return `<path d="M${-6 + ox},${r(-hr * 0.62)}Q${-3 + ox},${-hr - 3} ${1 + ox},${-hr - 8}Q${7 + ox},${-hr - 2} ${10 + ox},${r(-hr * 0.5)}Z" fill="${col}" ${stk}/>${rim(`M${6.5 + ox},${r(-hr * 0.58)}Q${4.5 + ox},${-hr - 1} ${1.5 + ox},${-hr - 4.5}`)}${fold(`M${-1 + ox},${r(-hr * 0.66)}Q${0 + ox},${-hr - 2} ${1 + ox},${-hr - 5}`)}`;
       return `<path d="M${-3 + ox},${r(-hr * 0.68)}Q${-1 + ox},${-hr - 6} ${2 + ox},${-hr - 13}Q${6 + ox},${-hr - 4} ${8 + ox},${r(-hr * 0.55)}Z" fill="${col}" ${stk}/>${rim(`M${5.8 + ox},${r(-hr * 0.62)}Q${4.6 + ox},${-hr - 4} ${2.6 + ox},${-hr - 9}`)}${far ? '' : `<path d="M${6.5 + ox},${r(-hr * 0.7)}l2.5,-2M${5.6 + ox},${-hr - 2}l2.4,-1.5" stroke="${C.art.white}" stroke-width="1" stroke-linecap="round" opacity=".8"/>`}${fold(`M${1 + ox},${r(-hr * 0.7)}Q${1.5 + ox},${-hr - 3} ${2 + ox},${-hr - 8}`)}`;
       /* 兔遠側耳（與正面一致）：一支直立、一支在三分之一處彎過去往後垂 */
       case 'bunny': if (far && H === 'rabbit') return `<g transform="translate(${ox},0)"><path d="M-8,${-hr + 1}C-9,${-hr - 6} -7,${-hr - 12} -3,${-hr - 13}C0,${-hr - 12} 1,${-hr - 6} 0,${-hr + 1}Z" fill="${col}" ${stk}/><path d="M-7,${-hr - 10}C-12,${-hr - 18} -22,${-hr - 14} -24,${-hr - 5}C-23,${-hr - 1} -19,${-hr - 1} -17,${-hr - 5}C-14,${-hr - 10} -8,${-hr - 9} -1,${-hr - 11}Z" fill="${col}" ${stk}/></g>`;
@@ -1618,7 +1619,9 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const d = `M${r(a1x)},${r(a1y)}C${r(a1x + (b1x - a1x) * 0.4)},${r(a1y - 4)} ${r(b1x - 4)},${r(b1y + 10)} ${r(b1x)},${r(b1y)}L${r(b2x)},${r(b2y)}C${r(b2x - 2)},${r(b2y + 10)} ${r(a2x + 2)},${r(a2y - 10)} ${r(a2x)},${r(a2y)}`;
     /* 馴鹿頸下的白色長毛 */
     const ruff = REIN ? (() => { const pts = Array.from({ length: 6 }, (_, j) => { const u = j / 5; return [r(a2x + (b2x - a2x) * u + 3 + Math.sin(u * Math.PI) * 5), r(a2y + (b2y - a2y) * u)] as [number, number]; }); return `<path d="M${r(a2x - 2)},${r(a2y)}L${pts[0][0]},${pts[0][1]}${furry(pts, -5)}L${r(b2x - 2)},${r(b2y)}Z" fill="${C.art.white}" ${stk}/>`; })() : '';
-    return `<path d="${d}Z" fill="${base}"/><path d="${d}" fill="none" ${stk} stroke-linecap="round"/>${ruff}`;
+    /* 台灣犬脖子也有虎斑（剪裁在脖子形狀內） */
+    const nkB = TWD ? `<clipPath id="${id}nk"><path d="${d}Z"/></clipPath><g clip-path="url(#${id}nk)">${brindle(a1x, b1y - 4, a2x - a1x + 8, a2y - b1y + 6, 9, 1.2, 0.6)}</g>` : '';
+    return `<path d="${d}Z" fill="${base}"/>${nkB}<path d="${d}" fill="none" ${stk} stroke-linecap="round"/>${ruff}`;
   })() : '';
   const legsFar = (BIRD ? [1, 0] : [1, 3]).map(legSvg).join(''), legsNear = BIRD ? '' : [0, 2].map(legSvg).join('');
   /* 老虎臀部（i<4）與肩部（i≥9）條紋：身體裡畫到大腿上緣為止，大腿上的部分裁在大腿形狀內、只到大腿中線再多一點——不被大腿蓋斷，也不超出大腿 */
