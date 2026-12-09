@@ -56,6 +56,9 @@ p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
 button{font:inherit;font-size:15px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 4px;cursor:pointer}
 button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
 button.sel{background:var(--tint);border-color:var(--accent)}
+button:disabled{opacity:.4}
+button.main.on{background:var(--surface);color:var(--accent)}
+button:active{transform:scale(.97)}
 </style></head><body>
 <div id="wrap">
 <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="寵物的小窩"><defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs><g id="bg"></g>${wrap('bg')}<g id="props"></g><g id="propsW"><use href="#props" x="-800"/><use href="#props" x="800"/></g><g id="night"></g>${wrap('night')}<g id="amb"></g>${wrap('amb')}<g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" opacity=".16"/><g id="pa"></g><g id="ps" style="display:none"></g></g><g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" opacity=".15"/><g id="bfb"></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g></svg>
@@ -74,13 +77,16 @@ button.sel{background:var(--tint);border-color:var(--accent)}
 <script>
 const ALL=${json(inits)};const FOODS=${json(foods.map((f) => f[0]))};
 const H=(location.hash.slice(1)||'dog');const C=${json(C)};const INIT=ALL[H]||ALL.dog;
-let tm;window.__stageEvent=(m)=>{const el=document.getElementById('say');let text='';
+let tm;window.__stageEvent=(m)=>{if(m.type==='busy'){setBusy(m.kind);return;}const el=document.getElementById('say');let text='';
  if(m.type==='say'||m.type==='hint')text=m.text;
  if(m.type==='interacted')text={pat:'舒服到瞇眼了',tickle:'笑到停不下來',feed:'吃光光了！',bath:'泡泡洗好了，甩一甩',ball:'接到了！',five:'擊掌成功！'}[m.kind]||'';
  if(!text)return;el.textContent=text;el.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>el.classList.remove('on'),2600);};
-let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
+const LBL={feed:'餵食',bath:'洗澡',ball:'玩球',five:'擊掌'};let cur=null;
+/* 互動中：該按鈕變成「結束」，其他按鈕暫停 */
+const setBusy=(k)=>{cur=k;document.querySelectorAll('[data-k]').forEach((b)=>{const me=b.dataset.k===k;b.classList.toggle('on',me);b.textContent=me?'結束':LBL[b.dataset.k];b.disabled=!!k&&!me;});document.querySelectorAll('[data-t]').forEach((b)=>b.disabled=!!k);};
+let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;if(cur===k){window.petCmd({type:'cancel'});return;}const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
 document.querySelectorAll('[data-t]').forEach((b)=>b.onclick=()=>{window.petCmd({type:'tutorial',kind:b.dataset.t});__stageEvent({type:'hint',text:b.dataset.t==='pat'?'跟著白點：在頭上來回摸':'跟著白點：在肚子上快速搓'});});
-setTimeout(()=>{window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
+setTimeout(()=>{if(cur)return;window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
 document.querySelectorAll('[data-h]').forEach((b)=>{if(b.dataset.h===H)b.classList.add('sel');b.onclick=()=>{location.hash=b.dataset.h;location.reload();};});
 </script>
 <script>${art}</script>

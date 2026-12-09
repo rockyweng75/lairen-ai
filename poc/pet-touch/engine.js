@@ -24,8 +24,11 @@
   let manualUntil = 0, drag = null, dragged = false;
   const wrapD = (d) => d - LOOP * Math.round(d / LOOP);
   /* 手指：互動中交給互動（摸頭、搔癢、餵食、洗澡、玩球、擊掌）；按在寵物身上開始摸頭或搔癢；其他情況左右拖曳環顧 */
+  const clientToStage = (x, y) => { const m = SVG.getScreenCTM(); if (!m) return { x: 0, y: 0 }; const pt = SVG.createSVGPoint(); pt.x = x; pt.y = y; const q = pt.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; };
   const toStage = (e) => { const m = SVG.getScreenCTM(); if (!m) return { x: 0, y: 0 }; const pt = SVG.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; };
   let fin = null;
+  /* 輕微震動回饋（不支援就略過） */
+  const buzz = (ms) => { if (RM) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 不支援 */ } };
   SVG.addEventListener('pointerdown', (e) => {
     if (fin) return;
     const q = toStage(e), now = performance.now() / 1000;
@@ -55,7 +58,7 @@
       if (n === 'ball' && g.ph !== 'hold') return false;
       if ((n === 'feed' && g.b >= 3) || (n === 'bath' && g.ph !== 'scrub')) return false;
       g.touch = true; g.ever = true; g.px = g.py = null;
-      if (n === 'five') { const hit = g.ready && Math.hypot(f.x - g.tgx, f.y - g.tgy) < 42; g.tap = { x: f.x, y: f.y, t: f.t0, hit }; if (hit) { g.ph = 'hit'; g.t1 = f.t0; g.hits++; SND.clap(); for (let i = 0; i < 6; i++) spawn('star', g.tgx, g.tgy); if (g.hits === 1) post({ type: 'interacted', kind: 'five' }); } }
+      if (n === 'five') { const hit = g.ready && Math.hypot(f.x - g.tgx, f.y - g.tgy) < 42; g.tap = { x: f.x, y: f.y, t: f.t0, hit }; if (hit) { g.ph = 'hit'; g.t1 = f.t0; g.hits++; SND.clap(); buzz(25); for (let i = 0; i < 6; i++) spawn('star', g.tgx, g.tgy); if (g.hits === 1) post({ type: 'interacted', kind: 'five' }); } }
       return true;
     }
     if (busy()) return false;
@@ -78,12 +81,12 @@
       let vx = (z.x - a.x) / dt, vy = (z.y - a.y) / dt; const sp = Math.hypot(vx, vy);
       if (sp > 900) { vx *= 900 / sp; vy *= 900 / sp; }
       if (sp < 90) { vx = (g.bx >= walkX ? 1 : -1) * 70; vy = -60; }
-      g.vx = vx; g.vy = vy; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop();
+      g.vx = vx; g.vy = vy; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop(); buzz(10);
     }
   }
 
   /* 動作教學：互動開始後一陣子沒碰，就用半透明的手指示範怎麼做；手指一碰就消失。摸頭、搔癢可由 App 要求示範（tutorial） */
-  let tutEl = null, tutDemo = null;
+  let tutEl = null, tutDemo = null, lastBusy = null;
   const lerp = (a, b, q) => a + (b - a) * q;
   function tutPos(kind, u, g) {
     const G = SG(), side = viewSide, dir = act ? faceOf(act) : 1, K = META.k * 1.35, TAU = Math.PI * 2;
@@ -392,7 +395,7 @@
             if (on) {
               pressing = mv > 0.6; g.trav = (g.trav || 0) + mv;
               if (g.trav > 32) {
-                g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; spawn('heart', headX, headTop - 14);
+                g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; buzz(8); spawn('heart', headX, headTop - 14);
                 if (g.n % 3 === 1) ({ cat: SND.purr, dog: SND.pant }[P.habit] || SND.chirp)();
                 if (g.n === 6) { for (let i = 0; i < 3; i++) spawn('heart', headX - 18 + i * 14, headTop - 8); post({ type: 'interacted', kind: 'pat' }); }
               }
@@ -439,6 +442,16 @@
           else { inn = 1 - ease(Math.min(1, T / 0.5)); if (T > 0.5) act.done = true; }
           const tau = -38 * inn, th = (g.th + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 4 : 0)) * inn;
           const eye = g.ph === 'hit' || (g.ph === 'down' && g.hits) ? 'happy' : 'open';
+          if (BIRDS.includes(P.habit) && RS.wg) {
+            /* 鳥：用翅膀擊掌（舉起翅膀，點翅膀尖端） */
+            act.pose = { tilt: -10 * inn, wing: (-g.th - 5 + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 6 : 0)) * inn, hr: 10 * inn, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * 12 };
+            const wb = RS.wg.getBoundingClientRect(), tip = clientToStage(wb.left + wb.width / 2, wb.top + Math.min(10, wb.height * 0.2));
+            g.tgx = tip.x; g.tgy = tip.y; g.ready = g.ph === 'up' && inn > 0.85 && wb.width > 0;
+            if (fin && g.touch) hand('open', fin.x, fin.y);
+            else if (g.tap && t - g.tap.t < 0.35) { const q = g.tap.hit ? 1 : 0; hand('open', g.tap.x + (g.tgx - g.tap.x) * q, g.tap.y + (g.tgy - g.tap.y) * q, 0, 1, 1 - (t - g.tap.t) / 0.35); }
+            em = eye;
+            break;
+          }
           act.pose = { piv: 'hind', tilt: tau, legs: [[th, -10 * inn], [-30 * inn, 20 * inn], [38 * inn, 0], [38 * inn, 0]], hr: 22 * inn, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * 20 };
           const sx0 = 0.55 * G.hw, sy0 = G.bt + 0.73 * (G.bb - G.bt), L = -sy0, a = (th * Math.PI) / 180;
           const [px, py] = rotP(sx0 - Math.sin(a) * L, sy0 + Math.cos(a) * L, -0.55 * G.hw, 0, tau);
@@ -459,7 +472,7 @@
           if (g.b < 3) {
             const near = Math.max(0, 1 - dist / 120); hdx = near * 5; hr = -8 * near; eye = near > 0.25 ? 'wow' : 'open';
             if (dist < 30 && t > (g.cd || 0)) {
-              g.b++; g.cd = t + 0.55; g.ct = t; SND.chomp(0); for (let i = 0; i < 4; i++) spawn('crumb', g.fx, g.fy + 4);
+              g.b++; g.cd = t + 0.55; g.ct = t; SND.chomp(0); buzz(15); for (let i = 0; i < 4; i++) spawn('crumb', g.fx, g.fy + 4);
               if (g.b === 3) { g.tEnd = t; setTimeout(SND.lick, 350); post({ type: 'interacted', kind: 'feed' }); }
             }
             /* 玩家拿過的食物在嘴巴高度附近、但搆不到：走過去（還沒碰過時不動，免得自己吃掉） */
@@ -505,7 +518,7 @@
             const u = (t - g.t1) / 0.5, dir = g.dir; bx = g.bx; by = Gr; const J = jumpS(Math.min(1, u), 30);
             walkX = g.px + (bx - dir * (G.hx + 6) - g.px) * ease(Math.max(0, Math.min(1, (u - 0.22) / 0.6))); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
             act.pose = { tilt: -18 * Math.sin(Math.PI * Math.min(1, u)), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
-            if (u >= 1) { g.ph = 'play'; g.t1 = t; post({ type: 'interacted', kind: 'ball' }); }
+            if (u >= 1) { g.ph = 'play'; g.t1 = t; buzz(20); post({ type: 'interacted', kind: 'ball' }); }
           } else {
             const u = Math.min(1, (t - g.t1) / 2.2), h = P.habit, dir = g.dir, cx = g.cx;
             if (h === 'dog') {
@@ -545,7 +558,7 @@
             }
             hand('sponge', g.sx, g.sy, g.touch && fin && !RM ? Math.sin(t * 20) * 10 : 0, dir);
             act.pose = { eye: catL ? 'sad' : cov > 0 ? 'closed' : 'open', ears: catL ? -32 : -8, hr: 6 };
-            if (g.cells.every((c) => c.c >= 1)) { g.ph = 'shake'; g.t1 = t; SND.splash(); post({ type: 'interacted', kind: 'bath' }); }
+            if (g.cells.every((c) => c.c >= 1)) { g.ph = 'shake'; g.t1 = t; SND.splash(); buzz([20, 60, 20]); post({ type: 'interacted', kind: 'bath' }); }
           } else if (g.ph === 'shake') {
             const T = t - g.t1; for (const c of g.cells) c.c = Math.max(0, 1 - T / 0.6);
             act.pose = { tilt: RM ? 0 : Math.sin(t * 42) * 8, eye: 'closed', ears: RM ? 0 : Math.sin(t * 42) * 20 }; if (Math.random() < 0.6) spawn('drop', walkX, 255 + (G.bt + G.bb) / 2);
@@ -716,6 +729,7 @@
     }
     drawEmote(t, F, sleeping, gait, y);
     tutor(t);
+    { const bk = busy() ? act.n : null; if (bk !== lastBusy) { lastBusy = bk; post({ type: 'busy', kind: bk }); } }
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i], a = (t - f.t0) / f.life;
       if (a >= 1) { f.el.remove(); fx.splice(i, 1); continue; }
@@ -755,7 +769,7 @@
     if (busy()) return false; wake();
     if (RM) { play(kind, { pat: 3.2, tickle: 1.8, five: 1.8, feed: 5, ball: 5, bath: 3.4 }[kind]); return true; }
     play(kind, 1e6); act.g = { touch: false };
-    if (!byTouch) post({ type: 'hint', text: HINT[kind] });
+    if (!byTouch) post({ type: 'hint', text: kind === 'five' && BIRDS.includes(P.habit) ? '點牠舉起的翅膀' : HINT[kind] });
     return true;
   };
   window.petCmd = function (m) {
@@ -794,6 +808,15 @@
         else { play('jump', 1.2); SND.level(); }
         break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
+      case 'cancel': {
+        /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */
+        if (!act || !act.g) break;
+        const g = act.g, now = performance.now() / 1000;
+        if (act.n === 'feed' && g.b < 3) { g.tEnd = now; g.b = 3; g.skip = 1; }
+        else if (act.n === 'five' && g.ph !== 'down') { g.ph = 'down'; g.t1 = now; }
+        else { if (act.n === 'ball') $('ballfx').style.display = 'none'; act.done = true; }
+        break;
+      }
       case 'sound': muted = !m.on; break;
       case 'skin': skin = m.skin; handKey = ''; break;
     }

@@ -19,6 +19,9 @@ p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
 button{font:inherit;font-size:15px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 4px;cursor:pointer}
 button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
 button.sel{background:var(--tint);border-color:var(--accent)}
+button:disabled{opacity:.4}
+button.main.on{background:var(--surface);color:var(--accent)}
+button:active{transform:scale(.97)}
 </style></head><body>
 <div id="wrap">
 <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="寵物的小窩"><defs><clipPath id="winclip"><rect x="120" y="40" width="160" height="130"/></clipPath></defs><g id="bg"></g><g id="bgW"><use href="#bg" x="-800"/><use href="#bg" transform="scale(-1,1)"/><use href="#bg" transform="translate(800,0) scale(-1,1)"/><use href="#bg" x="800"/><use href="#bg" transform="translate(1600,0) scale(-1,1)"/></g><g id="props"></g><g id="propsW"><use href="#props" x="-800"/><use href="#props" x="800"/></g><g id="night"></g><g id="nightW"><use href="#night" x="-800"/><use href="#night" transform="scale(-1,1)"/><use href="#night" transform="translate(800,0) scale(-1,1)"/><use href="#night" x="800"/><use href="#night" transform="translate(1600,0) scale(-1,1)"/></g><g id="amb"></g><g id="ambW"><use href="#amb" x="-800"/><use href="#amb" transform="scale(-1,1)"/><use href="#amb" transform="translate(800,0) scale(-1,1)"/><use href="#amb" x="800"/><use href="#amb" transform="translate(1600,0) scale(-1,1)"/></g><g id="pp"><ellipse id="shadow" cx="0" cy="2" rx="40" ry="6" opacity=".16"/><g id="pa"></g><g id="ps" style="display:none"></g></g><g id="ballfx" style="display:none"><ellipse id="bfs" rx="12" ry="3" opacity=".15"/><g id="bfb"></g></g><g id="held"></g><g id="hand" style="display:none"></g><g id="fx"></g></svg>
@@ -37,13 +40,16 @@ button.sel{background:var(--tint);border-color:var(--accent)}
 <script>
 const ALL={"dog":{"petId":"demo","parts":{"habit":"dog","body":"round","fur":"tuft","ears":"cat","extra":"none","eyes":"round","mouth":"smile","tail":"curl","pattern":"belly","acc":"sprout","color":1},"scene":{"time":"day","season":"spring","weather":"sunny","far":"hill","ground":"grass","props":["bed","bowl","ball","plant"]},"look":{"full":80,"mood":85,"clean":80},"stage":1,"sound":true,"skin":0,"motions":[["look","看看四周",1.6],["wag","搖尾巴",1.6],["walk","走動",2.4],["run","小跑步",2.2],["hop","跳一下",0.7],["wave","揮手",1.6],["dance","跳舞",3],["stretch","伸懶腰",1.6],["spin","開心轉圈",1],["yawn","打哈欠",1.8],["rumble","肚子咕嚕",1.6],["shake","抖灰塵",1.2]],"faceMotions":{"happy":[["bounce","蹦蹦跳",1.6,"（開心得蹦蹦跳）"],["hum","哼歌",2.4,"（哼著歌，搖頭晃腦）"]],"ok":[],"hungry":[["lick","舔嘴巴",2,"（盯著飯碗，舔舔嘴巴）"],["rumble","肚子咕嚕",1.6]],"dirty":[["scratch","抓癢",1.8,"（抓抓抓，好像哪裡癢癢的）"],["shake","抖灰塵",1.2]],"sleepy":[["doze","打瞌睡",3,"（頭一點一點的…又驚醒）"],["yawn","打哈欠",1.8]],"bored":[["sigh","嘆氣",2.2,"唉～"],["kick","撥地板",2.2,"（用腳撥著地板發呆）"]],"sick":[["shiver","發抖",2.2,"（縮成一團，有點發抖）"],["sneeze","打噴嚏",1.6,"哈啾！"]],"down":[]},"habits":[["tuck","夾尾巴",2.4,"夾著尾巴、耳朵往後貼：狗狗覺得不安或做錯事時會這樣"],["playbow","邀玩伸展",1.6,"前低後高，是狗狗邀你一起玩"],["rollover","翻肚",1.4,"翻肚肚！只對信任的人這樣"],["pant","吐舌喘氣",2,"哈哈哈～開心到吐舌頭"],["headtilt","歪頭",1.6,"嗯？你剛剛說什麼？"]],"favorite":"fish","balls":[["tennis","網球",1],["soccer","足球",0.8],["yarn","毛線球",0.25],["beach","沙灘球",1.3],["basket","籃球",1.05]]},"cat":{"petId":"demo","parts":{"habit":"cat","body":"round","fur":"tuft","ears":"cat","extra":"none","eyes":"round","mouth":"cat","tail":"curl","pattern":"belly","acc":"sprout","color":0},"scene":{"time":"day","season":"spring","weather":"sunny","far":"hill","ground":"grass","props":["bed","bowl","ball","plant"]},"look":{"full":80,"mood":85,"clean":80},"stage":1,"sound":true,"skin":0,"motions":[["look","看看四周",1.6],["wag","搖尾巴",1.6],["walk","走動",2.4],["run","小跑步",2.2],["hop","跳一下",0.7],["wave","揮手",1.6],["dance","跳舞",3],["stretch","伸懶腰",1.6],["spin","開心轉圈",1],["yawn","打哈欠",1.8],["rumble","肚子咕嚕",1.6],["shake","抖灰塵",1.2]],"faceMotions":{"happy":[["bounce","蹦蹦跳",1.6,"（開心得蹦蹦跳）"],["hum","哼歌",2.4,"（哼著歌，搖頭晃腦）"]],"ok":[],"hungry":[["lick","舔嘴巴",2,"（盯著飯碗，舔舔嘴巴）"],["rumble","肚子咕嚕",1.6]],"dirty":[["scratch","抓癢",1.8,"（抓抓抓，好像哪裡癢癢的）"],["shake","抖灰塵",1.2]],"sleepy":[["doze","打瞌睡",3,"（頭一點一點的…又驚醒）"],["yawn","打哈欠",1.8]],"bored":[["sigh","嘆氣",2.2,"唉～"],["kick","撥地板",2.2,"（用腳撥著地板發呆）"]],"sick":[["shiver","發抖",2.2,"（縮成一團，有點發抖）"],["sneeze","打噴嚏",1.6,"哈啾！"]],"down":[]},"habits":[["puff","炸毛",2,"嚇一跳！貓咪受驚時會弓背、全身的毛豎起來、尾巴變粗"],["knead","踩踩",2.2,"踩踩～（貓咪放鬆時會踩奶）"],["groom","舔毛洗臉",2.2,"舔舔手、洗洗臉，保持乾淨"],["slowblink","慢眨眼",1.8,"慢慢眨眼＝貓咪說「我信任你」"],["loaf","母雞蹲",2.4,"把手收起來蹲成一顆吐司"]],"favorite":"fish","balls":[["tennis","網球",1],["soccer","足球",0.8],["yarn","毛線球",0.25],["beach","沙灘球",1.3],["basket","籃球",1.05]]},"rabbit":{"petId":"demo","parts":{"habit":"rabbit","body":"round","fur":"tuft","ears":"bunny","extra":"none","eyes":"round","mouth":"cat","tail":"puff","pattern":"belly","acc":"sprout","color":7},"scene":{"time":"day","season":"spring","weather":"sunny","far":"hill","ground":"grass","props":["bed","bowl","ball","plant"]},"look":{"full":80,"mood":85,"clean":80},"stage":1,"sound":true,"skin":0,"motions":[["look","看看四周",1.6],["wag","搖尾巴",1.6],["walk","走動",2.4],["run","小跑步",2.2],["hop","跳一下",0.7],["wave","揮手",1.6],["dance","跳舞",3],["stretch","伸懶腰",1.6],["spin","開心轉圈",1],["yawn","打哈欠",1.8],["rumble","肚子咕嚕",1.6],["shake","抖灰塵",1.2]],"faceMotions":{"happy":[["bounce","蹦蹦跳",1.6,"（開心得蹦蹦跳）"],["hum","哼歌",2.4,"（哼著歌，搖頭晃腦）"]],"ok":[],"hungry":[["lick","舔嘴巴",2,"（盯著飯碗，舔舔嘴巴）"],["rumble","肚子咕嚕",1.6]],"dirty":[["scratch","抓癢",1.8,"（抓抓抓，好像哪裡癢癢的）"],["shake","抖灰塵",1.2]],"sleepy":[["doze","打瞌睡",3,"（頭一點一點的…又驚醒）"],["yawn","打哈欠",1.8]],"bored":[["sigh","嘆氣",2.2,"唉～"],["kick","撥地板",2.2,"（用腳撥著地板發呆）"]],"sick":[["shiver","發抖",2.2,"（縮成一團，有點發抖）"],["sneeze","打噴嚏",1.6,"哈啾！"]],"down":[]},"habits":[["binky","空中扭身跳",1,"開心到在空中扭身（兔子的 binky）"],["nose","動鼻子",1.8,"鼻子動個不停，正在聞味道"],["thump","跺腳",1.4,"跺腳提醒大家注意"],["flop","側躺放鬆",2.6,"突然倒下＝非常放鬆"]],"favorite":"fish","balls":[["tennis","網球",1],["soccer","足球",0.8],["yarn","毛線球",0.25],["beach","沙灘球",1.3],["basket","籃球",1.05]]},"bird":{"petId":"demo","parts":{"habit":"bird","body":"round","fur":"tuft","ears":"none","extra":"none","eyes":"round","mouth":"beak","tail":"long","pattern":"spots","acc":"sprout","color":4},"scene":{"time":"day","season":"spring","weather":"sunny","far":"hill","ground":"grass","props":["bed","bowl","ball","plant"]},"look":{"full":80,"mood":85,"clean":80},"stage":1,"sound":true,"skin":0,"motions":[["look","看看四周",1.6],["wag","搖尾巴",1.6],["walk","走動",2.4],["run","小跑步",2.2],["hop","跳一下",0.7],["wave","揮手",1.6],["dance","跳舞",3],["stretch","伸懶腰",1.6],["spin","開心轉圈",1],["yawn","打哈欠",1.8],["rumble","肚子咕嚕",1.6],["shake","抖灰塵",1.2]],"faceMotions":{"happy":[["bounce","蹦蹦跳",1.6,"（開心得蹦蹦跳）"],["hum","哼歌",2.4,"（哼著歌，搖頭晃腦）"]],"ok":[],"hungry":[["lick","舔嘴巴",2,"（盯著飯碗，舔舔嘴巴）"],["rumble","肚子咕嚕",1.6]],"dirty":[["scratch","抓癢",1.8,"（抓抓抓，好像哪裡癢癢的）"],["shake","抖灰塵",1.2]],"sleepy":[["doze","打瞌睡",3,"（頭一點一點的…又驚醒）"],["yawn","打哈欠",1.8]],"bored":[["sigh","嘆氣",2.2,"唉～"],["kick","撥地板",2.2,"（用腳撥著地板發呆）"]],"sick":[["shiver","發抖",2.2,"（縮成一團，有點發抖）"],["sneeze","打噴嚏",1.6,"哈啾！"]],"down":[]},"habits":[["preen","理羽毛",2.2,"整理羽毛中"],["bob","點頭",1.6,"點點頭，心情不錯"],["sing","唱歌",2.2,"啾啾～唱首歌給你聽"],["flutter","拍翅膀",1.4,"拍拍翅膀伸展一下"]],"favorite":"fish","balls":[["tennis","網球",1],["soccer","足球",0.8],["yarn","毛線球",0.25],["beach","沙灘球",1.3],["basket","籃球",1.05]]}};const FOODS=["onigiri","fish","apple","cookie","milk"];
 const H=(location.hash.slice(1)||'dog');const C={"palettes":[["#86d6bd","#5bb89d","#d8f5ec","#f7c1c9"],["#ecc8a2","#d2a275","#fbeedf","#f4b3a6"],["#f7b6c2","#e48a9c","#fde3e8","#f08aa0"],["#a3cdf2","#73ade0","#e2f0fc","#f4b8c8"],["#cfd3d8","#a6adb5","#f0f2f4","#f2b7c2"],["#f5df7f","#ddc152","#fdf6d6","#f4b39a"],["#c3b1ec","#9d86d8","#eee8fb","#f5b8d0"],["#4d4d56","#303038","#80808c","#d9a0a8"],["#5a97dc","#336fbd","#b4d3f5","#f4b8c8"],["#b88a60","#93673f","#e3c9ab","#f0b0a0"]],"art":{"ink":"#2b2a2a","stage":"#cfe9f7","white":"#ffffff","pet1":"#aab8e0","pet2":"#c9d4f0","pet3":"#ffe3a3","pet4":"#6e4a2a","pet5":"#ff9ab0","pet6":"#f3efe2","pet7":"#7d5d3f","pet8":"#ff8a9a","pet9":"#ff5a77","pet10":"#ffcf3a","pet11":"#fff6b0","pet12":"#7cc4f2","pet13":"#4a9fd8","pet14":"#8a2f3e","pet15":"#ff8fa3","pet16":"#f2a33a","pet17":"#4c9a4a","pet18":"#6cc46a","pet19":"#7fd47c","pet20":"#e2475a","pet21":"#a82a3c","pet22":"#c23246","pet23":"#f7c948","pet24":"#c99a1c","pet25":"#f3c2cf","pet26":"#c9a27c","season1":"#9ad97a","season2":"#7cc263","season3":"#b6e29a","season4":"#8fcf78","season5":"#f7b6cc","season6":"#f396b4","season7":"#7fcc5a","season8":"#5fb043","season9":"#93d673","season10":"#6cbf58","season11":"#4fa64c","season12":"#3d8f3a","season13":"#c9b25e","season14":"#ae943f","season15":"#e0a75c","season16":"#c98a45","season17":"#f08a3c","season18":"#d9622b","season19":"#eef4f7","season20":"#d5e2ea","season21":"#f2f7fa","season22":"#dae6ee","season23":"#e7eef3","scene1":"#7cc8f5","scene2":"#d8f1ff","scene3":"#ee8466","scene4":"#ffd391","scene5":"#121a42","scene6":"#33427a","scene7":"#8c9bab","scene8":"#c7d0d8","scene9":"#a9bfd0","scene10":"#e3ecf2","scene11":"#ffe69a","scene12":"#f4f1d0","scene13":"#fff3a8","scene14":"#ffb36b","scene15":"#9fb4c8","scene16":"#8d6f7a","scene17":"#232c52","scene18":"#ffd97a","scene19":"#8a5a3c","scene20":"#efe3cf","scene21":"#e7c8ad","scene22":"#4f4a66","scene23":"#e58f7a","scene24":"#a8745a","scene25":"#d9a066","scene26":"#c08550","scene27":"#9fc4de","scene28":"#c98bb9","scene29":"#f3d5ea","scene30":"#d9d2c4","scene31":"#0b1030","scene32":"#ff8a50","scene33":"#333344","props1":"#4a5560","props2":"#e6e9ec","props3":"#ffd34d","props4":"#b59cf0","props5":"#f7a823","props6":"#c96f5a","props7":"#f2c9a0","props8":"#e4b386","props9":"#8a5a44","props10":"#7da7d9","props11":"#b5713d","props12":"#c98345","props13":"#e6a76a","props14":"#4a90c2","props15":"#6fb0de","props16":"#d8784f","props17":"#b85f3a","ball1":"#d6e64a","ball2":"#a9b82a","ball3":"#333333","ball4":"#f39bb5","ball5":"#d46d8e","ball6":"#cccccc","ball7":"#c9c9c9","ball8":"#9a4f1c","ball9":"#5a2f12","food1":"#24332b","food2":"#f29a52","food3":"#c8723a","food4":"#b5303f","food5":"#7a4a2a","food6":"#b07a42","food7":"#5a3a24","food8":"#a9c3d6","food9":"#7fb6e0","black":"#000000","hand1":"#f6d2b8","hand2":"#c9937a","hand3":"#d9a27a","hand4":"#a9714c","hand5":"#8d5a3b","hand6":"#5e3a24","hand7":"#d9a820","hand8":"#e8b828","fx1":"#5b4636","fx2":"#ff6b81","fx3":"#e8a920","fx4":"#e6f6ff","fx5":"#8fd0f5","fx6":"#5a4fcf","fx7":"#a08566","fx8":"#e0b35c","stage1":"#7d8a99","stage2":"#4a5684","stage3":"#cfe2f3","stage4":"#f9c3d4","stage5":"#e0b33c","stage6":"#3a3a3a","stage7":"#fff59a","stage8":"#fffbd0"}};const INIT=ALL[H]||ALL.dog;
-let tm;window.__stageEvent=(m)=>{const el=document.getElementById('say');let text='';
+let tm;window.__stageEvent=(m)=>{if(m.type==='busy'){setBusy(m.kind);return;}const el=document.getElementById('say');let text='';
  if(m.type==='say'||m.type==='hint')text=m.text;
  if(m.type==='interacted')text={pat:'舒服到瞇眼了',tickle:'笑到停不下來',feed:'吃光光了！',bath:'泡泡洗好了，甩一甩',ball:'接到了！',five:'擊掌成功！'}[m.kind]||'';
  if(!text)return;el.textContent=text;el.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>el.classList.remove('on'),2600);};
-let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
+const LBL={feed:'餵食',bath:'洗澡',ball:'玩球',five:'擊掌'};let cur=null;
+/* 互動中：該按鈕變成「結束」，其他按鈕暫停 */
+const setBusy=(k)=>{cur=k;document.querySelectorAll('[data-k]').forEach((b)=>{const me=b.dataset.k===k;b.classList.toggle('on',me);b.textContent=me?'結束':LBL[b.dataset.k];b.disabled=!!k&&!me;});document.querySelectorAll('[data-t]').forEach((b)=>b.disabled=!!k);};
+let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;if(cur===k){window.petCmd({type:'cancel'});return;}const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
 document.querySelectorAll('[data-t]').forEach((b)=>b.onclick=()=>{window.petCmd({type:'tutorial',kind:b.dataset.t});__stageEvent({type:'hint',text:b.dataset.t==='pat'?'跟著白點：在頭上來回摸':'跟著白點：在肚子上快速搓'});});
-setTimeout(()=>{window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
+setTimeout(()=>{if(cur)return;window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
 document.querySelectorAll('[data-h]').forEach((b)=>{if(b.dataset.h===H)b.classList.add('sel');b.onclick=()=>{location.hash=b.dataset.h;location.reload();};});
 </script>
 <script>const PET_FACES = ['happy', 'ok', 'bored', 'sleepy', 'dirty', 'hungry', 'sick', 'down'];
@@ -1987,8 +1993,11 @@ function petSideSvg(p, s, id, C) {
   let manualUntil = 0, drag = null, dragged = false;
   const wrapD = (d) => d - LOOP * Math.round(d / LOOP);
   /* 手指：互動中交給互動（摸頭、搔癢、餵食、洗澡、玩球、擊掌）；按在寵物身上開始摸頭或搔癢；其他情況左右拖曳環顧 */
+  const clientToStage = (x, y) => { const m = SVG.getScreenCTM(); if (!m) return { x: 0, y: 0 }; const pt = SVG.createSVGPoint(); pt.x = x; pt.y = y; const q = pt.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; };
   const toStage = (e) => { const m = SVG.getScreenCTM(); if (!m) return { x: 0, y: 0 }; const pt = SVG.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; };
   let fin = null;
+  /* 輕微震動回饋（不支援就略過） */
+  const buzz = (ms) => { if (RM) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 不支援 */ } };
   SVG.addEventListener('pointerdown', (e) => {
     if (fin) return;
     const q = toStage(e), now = performance.now() / 1000;
@@ -2018,7 +2027,7 @@ function petSideSvg(p, s, id, C) {
       if (n === 'ball' && g.ph !== 'hold') return false;
       if ((n === 'feed' && g.b >= 3) || (n === 'bath' && g.ph !== 'scrub')) return false;
       g.touch = true; g.ever = true; g.px = g.py = null;
-      if (n === 'five') { const hit = g.ready && Math.hypot(f.x - g.tgx, f.y - g.tgy) < 42; g.tap = { x: f.x, y: f.y, t: f.t0, hit }; if (hit) { g.ph = 'hit'; g.t1 = f.t0; g.hits++; SND.clap(); for (let i = 0; i < 6; i++) spawn('star', g.tgx, g.tgy); if (g.hits === 1) post({ type: 'interacted', kind: 'five' }); } }
+      if (n === 'five') { const hit = g.ready && Math.hypot(f.x - g.tgx, f.y - g.tgy) < 42; g.tap = { x: f.x, y: f.y, t: f.t0, hit }; if (hit) { g.ph = 'hit'; g.t1 = f.t0; g.hits++; SND.clap(); buzz(25); for (let i = 0; i < 6; i++) spawn('star', g.tgx, g.tgy); if (g.hits === 1) post({ type: 'interacted', kind: 'five' }); } }
       return true;
     }
     if (busy()) return false;
@@ -2041,12 +2050,12 @@ function petSideSvg(p, s, id, C) {
       let vx = (z.x - a.x) / dt, vy = (z.y - a.y) / dt; const sp = Math.hypot(vx, vy);
       if (sp > 900) { vx *= 900 / sp; vy *= 900 / sp; }
       if (sp < 90) { vx = (g.bx >= walkX ? 1 : -1) * 70; vy = -60; }
-      g.vx = vx; g.vy = vy; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop();
+      g.vx = vx; g.vy = vy; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop(); buzz(10);
     }
   }
 
   /* 動作教學：互動開始後一陣子沒碰，就用半透明的手指示範怎麼做；手指一碰就消失。摸頭、搔癢可由 App 要求示範（tutorial） */
-  let tutEl = null, tutDemo = null;
+  let tutEl = null, tutDemo = null, lastBusy = null;
   const lerp = (a, b, q) => a + (b - a) * q;
   function tutPos(kind, u, g) {
     const G = SG(), side = viewSide, dir = act ? faceOf(act) : 1, K = META.k * 1.35, TAU = Math.PI * 2;
@@ -2355,7 +2364,7 @@ function petSideSvg(p, s, id, C) {
             if (on) {
               pressing = mv > 0.6; g.trav = (g.trav || 0) + mv;
               if (g.trav > 32) {
-                g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; spawn('heart', headX, headTop - 14);
+                g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; buzz(8); spawn('heart', headX, headTop - 14);
                 if (g.n % 3 === 1) ({ cat: SND.purr, dog: SND.pant }[P.habit] || SND.chirp)();
                 if (g.n === 6) { for (let i = 0; i < 3; i++) spawn('heart', headX - 18 + i * 14, headTop - 8); post({ type: 'interacted', kind: 'pat' }); }
               }
@@ -2402,6 +2411,16 @@ function petSideSvg(p, s, id, C) {
           else { inn = 1 - ease(Math.min(1, T / 0.5)); if (T > 0.5) act.done = true; }
           const tau = -38 * inn, th = (g.th + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 4 : 0)) * inn;
           const eye = g.ph === 'hit' || (g.ph === 'down' && g.hits) ? 'happy' : 'open';
+          if (BIRDS.includes(P.habit) && RS.wg) {
+            /* 鳥：用翅膀擊掌（舉起翅膀，點翅膀尖端） */
+            act.pose = { tilt: -10 * inn, wing: (-g.th - 5 + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 6 : 0)) * inn, hr: 10 * inn, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * 12 };
+            const wb = RS.wg.getBoundingClientRect(), tip = clientToStage(wb.left + wb.width / 2, wb.top + Math.min(10, wb.height * 0.2));
+            g.tgx = tip.x; g.tgy = tip.y; g.ready = g.ph === 'up' && inn > 0.85 && wb.width > 0;
+            if (fin && g.touch) hand('open', fin.x, fin.y);
+            else if (g.tap && t - g.tap.t < 0.35) { const q = g.tap.hit ? 1 : 0; hand('open', g.tap.x + (g.tgx - g.tap.x) * q, g.tap.y + (g.tgy - g.tap.y) * q, 0, 1, 1 - (t - g.tap.t) / 0.35); }
+            em = eye;
+            break;
+          }
           act.pose = { piv: 'hind', tilt: tau, legs: [[th, -10 * inn], [-30 * inn, 20 * inn], [38 * inn, 0], [38 * inn, 0]], hr: 22 * inn, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * 20 };
           const sx0 = 0.55 * G.hw, sy0 = G.bt + 0.73 * (G.bb - G.bt), L = -sy0, a = (th * Math.PI) / 180;
           const [px, py] = rotP(sx0 - Math.sin(a) * L, sy0 + Math.cos(a) * L, -0.55 * G.hw, 0, tau);
@@ -2422,7 +2441,7 @@ function petSideSvg(p, s, id, C) {
           if (g.b < 3) {
             const near = Math.max(0, 1 - dist / 120); hdx = near * 5; hr = -8 * near; eye = near > 0.25 ? 'wow' : 'open';
             if (dist < 30 && t > (g.cd || 0)) {
-              g.b++; g.cd = t + 0.55; g.ct = t; SND.chomp(0); for (let i = 0; i < 4; i++) spawn('crumb', g.fx, g.fy + 4);
+              g.b++; g.cd = t + 0.55; g.ct = t; SND.chomp(0); buzz(15); for (let i = 0; i < 4; i++) spawn('crumb', g.fx, g.fy + 4);
               if (g.b === 3) { g.tEnd = t; setTimeout(SND.lick, 350); post({ type: 'interacted', kind: 'feed' }); }
             }
             /* 玩家拿過的食物在嘴巴高度附近、但搆不到：走過去（還沒碰過時不動，免得自己吃掉） */
@@ -2468,7 +2487,7 @@ function petSideSvg(p, s, id, C) {
             const u = (t - g.t1) / 0.5, dir = g.dir; bx = g.bx; by = Gr; const J = jumpS(Math.min(1, u), 30);
             walkX = g.px + (bx - dir * (G.hx + 6) - g.px) * ease(Math.max(0, Math.min(1, (u - 0.22) / 0.6))); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
             act.pose = { tilt: -18 * Math.sin(Math.PI * Math.min(1, u)), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
-            if (u >= 1) { g.ph = 'play'; g.t1 = t; post({ type: 'interacted', kind: 'ball' }); }
+            if (u >= 1) { g.ph = 'play'; g.t1 = t; buzz(20); post({ type: 'interacted', kind: 'ball' }); }
           } else {
             const u = Math.min(1, (t - g.t1) / 2.2), h = P.habit, dir = g.dir, cx = g.cx;
             if (h === 'dog') {
@@ -2508,7 +2527,7 @@ function petSideSvg(p, s, id, C) {
             }
             hand('sponge', g.sx, g.sy, g.touch && fin && !RM ? Math.sin(t * 20) * 10 : 0, dir);
             act.pose = { eye: catL ? 'sad' : cov > 0 ? 'closed' : 'open', ears: catL ? -32 : -8, hr: 6 };
-            if (g.cells.every((c) => c.c >= 1)) { g.ph = 'shake'; g.t1 = t; SND.splash(); post({ type: 'interacted', kind: 'bath' }); }
+            if (g.cells.every((c) => c.c >= 1)) { g.ph = 'shake'; g.t1 = t; SND.splash(); buzz([20, 60, 20]); post({ type: 'interacted', kind: 'bath' }); }
           } else if (g.ph === 'shake') {
             const T = t - g.t1; for (const c of g.cells) c.c = Math.max(0, 1 - T / 0.6);
             act.pose = { tilt: RM ? 0 : Math.sin(t * 42) * 8, eye: 'closed', ears: RM ? 0 : Math.sin(t * 42) * 20 }; if (Math.random() < 0.6) spawn('drop', walkX, 255 + (G.bt + G.bb) / 2);
@@ -2679,6 +2698,7 @@ function petSideSvg(p, s, id, C) {
     }
     drawEmote(t, F, sleeping, gait, y);
     tutor(t);
+    { const bk = busy() ? act.n : null; if (bk !== lastBusy) { lastBusy = bk; post({ type: 'busy', kind: bk }); } }
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i], a = (t - f.t0) / f.life;
       if (a >= 1) { f.el.remove(); fx.splice(i, 1); continue; }
@@ -2718,7 +2738,7 @@ function petSideSvg(p, s, id, C) {
     if (busy()) return false; wake();
     if (RM) { play(kind, { pat: 3.2, tickle: 1.8, five: 1.8, feed: 5, ball: 5, bath: 3.4 }[kind]); return true; }
     play(kind, 1e6); act.g = { touch: false };
-    if (!byTouch) post({ type: 'hint', text: HINT[kind] });
+    if (!byTouch) post({ type: 'hint', text: kind === 'five' && BIRDS.includes(P.habit) ? '點牠舉起的翅膀' : HINT[kind] });
     return true;
   };
   window.petCmd = function (m) {
@@ -2757,6 +2777,15 @@ function petSideSvg(p, s, id, C) {
         else { play('jump', 1.2); SND.level(); }
         break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
+      case 'cancel': {
+        /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */
+        if (!act || !act.g) break;
+        const g = act.g, now = performance.now() / 1000;
+        if (act.n === 'feed' && g.b < 3) { g.tEnd = now; g.b = 3; g.skip = 1; }
+        else if (act.n === 'five' && g.ph !== 'down') { g.ph = 'down'; g.t1 = now; }
+        else { if (act.n === 'ball') $('ballfx').style.display = 'none'; act.done = true; }
+        break;
+      }
       case 'sound': muted = !m.on; break;
       case 'skin': skin = m.skin; handKey = ''; break;
     }
