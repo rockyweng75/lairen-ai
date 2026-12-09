@@ -1,7 +1,7 @@
 import { persist } from '../../data/persist';
 
-/** 寵物的裝置設定（不同步）：音效、手的膚色；看過的等級（升級慶祝只播一次） */
-export interface PetPrefs { sound: boolean; skin: number }
+/** 寵物的裝置設定（不同步）：音效、手的膚色、看過手指操作示範；看過的等級（升級慶祝只播一次） */
+export interface PetPrefs { sound: boolean; skin: number; demo?: boolean }
 const PREFS = 'pet.prefs';
 const LOCAL = 'pet.local';
 export const DEFAULT_PET_PREFS: PetPrefs = { sound: true, skin: 0 };
