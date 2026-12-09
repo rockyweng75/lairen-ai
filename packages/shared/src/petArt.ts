@@ -1386,7 +1386,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     + ((LEO || TIGER || CLOUD) && !far ? `<circle cx="0.5" cy="${r(-hr - 4)}" r="1.8" fill="${C.art.white}" opacity=".9"/>` : '');
   const earIn = (far: boolean) => {
     /* 寫實側面：耳朵開口朝前，從側邊看到的是外側毛色；近側耳只在前緣露一條細內耳，遠側耳不露內耳 */
-    const ox = -3, col = far ? dk(earC, 0.2) : earC;
+    const ox = -3, col = far ? dk(CALI ? catD : earC, 0.2) : earC;
+    /* ↑ 三花（與正面一致）：一耳橘、一耳深色——近側橘耳，遠側深色耳 */
     const rim = (d: string, w = 1.8) => far ? '' : `<path d="${d}" fill="none" stroke="${c4}" stroke-width="${w}" stroke-linecap="round"/>`;
     const fold = (d: string) => `<path d="${d}" fill="none" stroke="${dk(col, 0.25)}" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>`;
     switch (earKind) {
@@ -1447,7 +1448,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const hiss = BIRD ? '' : `<g id="${id}smh" style="display:none"><path d="M${r(n1x - 2)},${r(n1y + nh + 0.5)}Q${r(n1x - 1)},${r(n2y + 4)} ${r(n1x - 4)},${r(chy + 1)}Q${r(n1x - 7 - pm * h * 0.3)},${r((n1y + chy) / 2 + 2)} ${r(n1x - 7 - pm * h * 0.4)},${r(n1y + nh + 1)}Z" fill="${dk(C.art.pet15, 0.45)}" stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"/><path d="M${r(n1x - 3)},${r(n1y + nh + 0.8)}l-1,3.6l-1.4,-3.4Z" fill="${C.art.white}"/></g>`;
   /* 猴臉顏色（坐姿同款）：日本獼猴紅、金絲猴藍、紅毛猩猩／長臂猿深色、狐猴與松鼠猴白 */
   const mFace = P === 'spots' ? C.art.pet15 : P === 'vmark' ? C.art.pet12 : P === 'scales' ? dk(C.art.pet26, 0.35) : P === 'solid' ? C.art.hand1 : P === 'stripes' || P === 'feather' ? C.art.white : P === 'none' ? dk(c1, 0.62) : C.art.pet25;
-  const muzzleC = TIGER || RWHITE || HWHITE || SHIBA ? C.art.white : TWD ? dk(c1, 0.12) : H === 'cat' && pt === 'belly' ? C.art.white : H === 'deer' ? C.art.white : H === 'twbear' ? bearMuz : light;
+  const muzzleC = TIGER || RWHITE || HWHITE || SHIBA || CALI ? C.art.white : TWD ? dk(c1, 0.12) : H === 'cat' && pt === 'belly' ? C.art.white : H === 'deer' ? C.art.white : H === 'twbear' ? bearMuz : light;
   const muzzle = BIRD || H === 'pangolin' ? ''
     : H === 'macaque' ? (P === 'scales' ? `<ellipse cx="${r(0.12 * h)}" cy="${r(0.22 * h)}" rx="${r(0.5 * h)}" ry="${r(0.62 * h)}" fill="${dk(c1, 0.1)}" stroke="${OL}" stroke-width="1.2" opacity=".85"/>` : '') + `<path d="M${r(0.05 * h)},${r(-0.45 * h)}C${r(0.6 * h)},${r(-0.55 * h)} ${r(1.2 * h)},${r(-0.3 * h)} ${r(1.2 * h)},${r(0.2 * h)}C${r(1.2 * h)},${r(0.8 * h)} ${r(0.4 * h)},${r(0.9 * h)} ${r(0.1 * h)},${r(0.55 * h)}C${r(-0.1 * h)},${r(0.25 * h)} ${r(-0.12 * h)},${r(-0.2 * h)} ${r(0.05 * h)},${r(-0.45 * h)}Z" fill="${mFace}"${P === 'none' ? ` stroke="${C.art.white}" stroke-width="3"` : ''}/><path d="M${r(0.15 * h)},${r(-0.42 * h)}Q${r(0.55 * h)},${r(-0.6 * h)} ${r(0.92 * h)},${r(-0.28 * h)}" fill="none" stroke="${dk(c1, 0.25)}" stroke-width="3.5" stroke-linecap="round"/>`
     : `<ellipse cx="${r(n1x - pm * h * 0.45 - 4)}" cy="${r((pTop + pBot) * 0.5 * h + 2)}" rx="${r(pm * h * 0.62 + 7)}" ry="${r((pBot - pTop) * h * 0.5 + 2)}" fill="${muzzleC}"/>`;
@@ -1495,7 +1496,8 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     /* 貓頭部花紋（與正面一致）：賓士白色鼻梁紋、三花頭頂兩色塊、米克斯頭上深色塊、玳瑁額頭亮紋 */
     /* 賓士貓（與正面一致）：倒 V 白斑——額頭前緣細細一道沿鼻樑往下，在眼睛前方變寬，蓋住吻部、下半臉到下巴喉嚨（眼睛留在深色區） */
     TUX ? `<path d="M${r(h * 0.84)},${r(-h * 0.66)}Q${r(ex + erx + 1)},${r(ey - ery - 2)} ${r(ex + erx + 2.5)},${r(ey + 1)}Q${r(ex + erx * 0.2)},${r(ey + ery + 5)} ${r(ex - erx - 6)},${r(ey + ery + 6)}Q${r(-h * 0.25)},${r(h * 0.55)} ${r(-h * 0.45)},${r(h * 1.2)}H${r(n1x + 10)}V${r(-h * 0.66)}Z" fill="${C.art.white}"/>` : '',
-    CALI ? `<ellipse cx="${r(-h * 0.45)}" cy="${r(-h * 0.6)}" rx="${r(h * 0.55)}" ry="${r(h * 0.45)}" fill="${c1}"/><ellipse cx="${r(h * 0.2)}" cy="${r(-h * 0.95)}" rx="${r(h * 0.3)}" ry="${r(h * 0.22)}" fill="${catD}"/>` : '',
+    /* 三花側臉（與正面一致）：白臉，橘色塊從耳根蓋過額頭、包住眼睛上方往後到頰側；後腦一小塊深色（接遠側深色耳）；吻部白 */
+    CALI ? `<path d="M${r(-h * 1.1)},${r(-h * 0.2)}L${r(-h * 0.7)},${r(-h * 1.1)}H${r(h * 0.2)}Q${r(ex + 2)},${r(ey - ery - 6)} ${r(ex + erx * 0.4)},${r(ey - ery - 0.5)}Q${r(ex - erx - 4)},${r(ey - ery * 0.2)} ${r(ex - erx - 3)},${r(ey + ery * 0.6)}Q${r(-h * 0.15)},${r(h * 0.12)} ${r(-h * 0.5)},${r(h * 0.08)}Q${r(-h * 0.9)},${r(h * 0.02)} ${r(-h * 1.1)},${r(-h * 0.2)}Z" fill="${c1}"/><ellipse cx="${r(-h * 0.75)}" cy="${r(-h * 0.7)}" rx="${r(h * 0.35)}" ry="${r(h * 0.3)}" fill="${catD}" transform="rotate(-25,${r(-h * 0.75)},${r(-h * 0.7)})"/>` : '',
     CMIX ? `<ellipse cx="${r(-h * 0.3)}" cy="${r(-h * 0.75)}" rx="${r(h * 0.5)}" ry="${r(h * 0.38)}" fill="${catD}"/>` : '',
     is('cat', 'scales') ? `<ellipse cx="${r(-h * 0.55)}" cy="${r(-h * 0.25)}" rx="${r(h * 0.22)}" ry="${r(h * 0.17)}" fill="${c1}"/><ellipse cx="${r(-h * 0.15)}" cy="${r(h * 0.4)}" rx="${r(h * 0.16)}" ry="${r(h * 0.12)}" fill="${dk(c1, 0.2)}"/><path d="M${r(h * 0.1)},${r(-h * 1)}Q${r(h * 0.4)},${r(-h * 0.5)} ${r(n1x - 3)},${r(n1y - 1)}" fill="none" stroke="${c1}" stroke-width="3" stroke-linecap="round"/>` : '',
     /* 布偶貓（與正面一致）：深色面罩在眼周往額頭暈開，吻部到下巴白色（倒 V 白斑的側面） */
