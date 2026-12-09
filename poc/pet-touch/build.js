@@ -51,7 +51,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:
 #panel{position:absolute;inset:62vh 0 0 0;background:var(--bg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;overflow:auto}
 h1{font-size:15px;margin:0 0 4px}
 p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
-.row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 button{font:inherit;font-size:15px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 4px;cursor:pointer}
 button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
 button.sel{background:var(--tint);border-color:var(--accent)}
@@ -62,7 +63,8 @@ button.sel{background:var(--tint);border-color:var(--accent)}
 </div>
 <div id="panel">
 <h1>直接用手指摸牠</h1>
-<p>按住頭來回摸＝摸頭（摸越久越放鬆、會趴下）；在肚子上快速搓＝搔癢（搓夠快會翻肚）。左右拖曳空白處可環顧。</p>
+<p>按住頭來回摸＝摸頭（摸越久越放鬆、會趴下）；在肚子上快速搓＝搔癢（搓夠快會翻肚）。左右拖曳空白處可環顧。不知道怎麼做時，畫面上的白色圓點會示範手指的動作。</p>
+<div class="row two"><button data-t="pat">示範摸頭</button><button data-t="tickle">示範搔癢</button></div>
 <div class="row">
 <button class="main" data-k="feed">餵食</button><button class="main" data-k="bath">洗澡</button><button class="main" data-k="ball">玩球</button><button class="main" data-k="five">擊掌</button>
 </div>
@@ -77,6 +79,8 @@ let tm;window.__stageEvent=(m)=>{const el=document.getElementById('say');let tex
  if(m.type==='interacted')text={pat:'舒服到瞇眼了',tickle:'笑到停不下來',feed:'吃光光了！',bath:'泡泡洗好了，甩一甩',ball:'接到了！',five:'擊掌成功！'}[m.kind]||'';
  if(!text)return;el.textContent=text;el.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>el.classList.remove('on'),2600);};
 let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
+document.querySelectorAll('[data-t]').forEach((b)=>b.onclick=()=>{window.petCmd({type:'tutorial',kind:b.dataset.t});__stageEvent({type:'hint',text:b.dataset.t==='pat'?'跟著白點：在頭上來回摸':'跟著白點：在肚子上快速搓'});});
+setTimeout(()=>{window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
 document.querySelectorAll('[data-h]').forEach((b)=>{if(b.dataset.h===H)b.classList.add('sel');b.onclick=()=>{location.hash=b.dataset.h;location.reload();};});
 </script>
 <script>${art}</script>

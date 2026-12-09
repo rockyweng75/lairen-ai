@@ -69,7 +69,7 @@
   }
   function gestureUp(f) {
     if (!act || !act.g) return;
-    const g = act.g; g.touch = false;
+    const g = act.g; g.touch = false; g.tu = performance.now() / 1000;
     /* 輕點一下頭：冒一顆愛心 */
     if (act.n === 'pat' && f.moved < 8 && !g.n) { const G = SG(); spawn('heart', walkX + faceOf(act) * G.hx, 205); SND.pat(); }
     if (act.n === 'ball' && g.ph === 'hold') {
@@ -80,6 +80,63 @@
       if (sp < 90) { vx = (g.bx >= walkX ? 1 : -1) * 70; vy = -60; }
       g.vx = vx; g.vy = vy; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop();
     }
+  }
+
+  /* 動作教學：互動開始後一陣子沒碰，就用半透明的手指示範怎麼做；手指一碰就消失。摸頭、搔癢可由 App 要求示範（tutorial） */
+  let tutEl = null, tutDemo = null;
+  const lerp = (a, b, q) => a + (b - a) * q;
+  function tutPos(kind, u, g) {
+    const G = SG(), side = viewSide, dir = act ? faceOf(act) : 1, K = META.k * 1.35, TAU = Math.PI * 2;
+    switch (kind) {
+      case 'pat': {
+        const hx = side ? walkX + dir * G.hx : walkX, hy = side ? 255 + G.hy - G.hr * 0.95 : 255 + META.fy * K - 22;
+        return { x: hx + Math.sin(u * TAU * 2) * 22, y: hy, down: true };
+      }
+      case 'tickle': {
+        const by = side ? 255 + (G.bt + G.bb) / 2 : 255 - 22;
+        return { x: walkX + Math.sin(u * TAU * 6) * 16, y: by + Math.cos(u * TAU * 12) * 3, down: true };
+      }
+      case 'feed': {
+        if (g.fx == null || g.mx == null) return null;
+        const q = ease(Math.max(0, Math.min(1, (u - 0.15) / 0.5)));
+        return { x: lerp(g.fx, g.mx, q), y: lerp(g.fy, g.my, q), down: u > 0.1 && u < 0.85 };
+      }
+      case 'bath': {
+        return { x: walkX + Math.sin(u * TAU * 2) * G.hw * 0.65, y: 255 + (G.bt + G.bb) / 2 + Math.cos(u * TAU * 4) * 7, down: true };
+      }
+      case 'ball': {
+        if (g.ph !== 'hold') return null;
+        const away = g.bx >= walkX ? 1 : -1;
+        if (u < 0.35) return { x: g.bx, y: g.by, down: u > 0.15 };
+        if (u < 0.5) { const q = (u - 0.35) / 0.15; return { x: g.bx - away * 25 * q, y: g.by + 10 * q, down: true }; }
+        const q = ease(Math.min(1, (u - 0.5) / 0.12));
+        return { x: g.bx - away * 25 + away * 160 * q, y: g.by + 10 - 80 * q, down: u < 0.62 };
+      }
+      case 'five': {
+        if (!g.ready) return null;
+        return { x: g.tgx, y: g.tgy, down: u > 0.45 && u < 0.6, ring: u > 0.45 ? (u - 0.45) / 0.55 : 0 };
+      }
+    }
+    return null;
+  }
+  function tutor(t) {
+    if (!tutEl) { tutEl = document.createElementNS('http://www.w3.org/2000/svg', 'g'); tutEl.setAttribute('id', 'tut'); tutEl.style.pointerEvents = 'none'; SVG.appendChild(tutEl); }
+    let kind = null, t0 = 0, per = 1.6, g = {};
+    if (fin) tutDemo = null;
+    if (act && act.g && !fin && !act.g.touch) {
+      g = act.g; const n = act.n, idle = t - Math.max(act.t0, g.tu || 0);
+      if (n === 'pat' || n === 'tickle') { if (!g.ever && idle > 0.8) { kind = n; t0 = act.t0 + 0.8; } }
+      else if (n === 'five') { if (g.ph === 'up' && t - g.t1 > (g.hits ? 1.2 : 0.9)) { kind = n; t0 = g.t1; per = 1.2; } }
+      else if (idle > (g.ever ? 3 : 0.8) && !(n === 'feed' && g.b >= 3) && !(n === 'bath' && g.ph !== 'scrub')) { kind = n; t0 = act.t0; per = n === 'ball' ? 1.8 : n === 'bath' ? 2.4 : 2.2; }
+    } else if (tutDemo && !act) {
+      if (t - tutDemo.t0 > 4.8) tutDemo = null; else { kind = tutDemo.kind; t0 = tutDemo.t0; per = 1.6; }
+    }
+    const pos = kind && !RM ? tutPos(kind, ((t - t0) % per) / per, g) : null;
+    if (!pos) { tutEl.style.display = 'none'; return; }
+    tutEl.style.display = '';
+    const ring = pos.ring ? `<circle r="${r(10 + pos.ring * 22)}" fill="none" stroke="${C.art.white}" stroke-width="3" opacity="${r((1 - pos.ring) * 100) / 100}"/>` : '';
+    tutEl.innerHTML = `${ring}<circle r="${pos.down ? 15 : 12}" fill="${C.art.black}" opacity="${pos.down ? 0.18 : 0.08}"/><circle r="${pos.down ? 10 : 11}" fill="${C.art.white}" stroke="${C.art.black}" stroke-opacity=".35" stroke-width="2" opacity="${pos.down ? 0.92 : 0.6}"/>`;
+    tutEl.setAttribute('transform', `translate(${r(pos.x)},${r(pos.y)})`);
   }
   /* 洗澡的泡沫：搓過的地方長出泡沫（跟著寵物） */
   let foamEl = null, foamOn = false;
@@ -395,7 +452,7 @@
           const T = t - act.t0, G = SG(), g = act.g;
           if (g.fx == null) { const d0 = walkX > 200 ? -1 : 1; act.face = d0; g.fx = walkX + d0 * 120; g.fy = 255 + G.hy; g.b = 0; g.last = t; }
           if (Math.abs(g.fx - walkX) > 12) act.face = g.fx > walkX ? 1 : -1;
-          const dir = act.face, mx = walkX + dir * (G.hx + G.hr * 1.15 + 6), my = 255 + G.hy + G.hr * 0.35;
+          const dir = act.face, mx = walkX + dir * (G.hx + G.hr * 1.15 + 6), my = 255 + G.hy + G.hr * 0.35; g.mx = mx; g.my = my;
           if (g.touch && fin && g.b < 3) { g.fx += (fin.x - g.fx) * 0.5; g.fy += (fin.y - g.fy) * 0.5; g.last = t; }
           const dist = Math.hypot(g.fx - mx, g.fy - my);
           let hdx = 0, hr = 0, eye = 'open';
@@ -405,9 +462,9 @@
               g.b++; g.cd = t + 0.55; g.ct = t; SND.chomp(0); for (let i = 0; i < 4; i++) spawn('crumb', g.fx, g.fy + 4);
               if (g.b === 3) { g.tEnd = t; setTimeout(SND.lick, 350); post({ type: 'interacted', kind: 'feed' }); }
             }
-            /* 食物在嘴巴高度附近、但搆不到：走過去 */
+            /* 玩家拿過的食物在嘴巴高度附近、但搆不到：走過去（還沒碰過時不動，免得自己吃掉） */
             const want = Math.max(70, Math.min(330, g.fx - dir * (G.hx + G.hr * 1.15 + 6))), step = want - walkX;
-            if (Math.abs(g.fy - my) < 60 && dist > 30 && dist < 170 && Math.abs(step) > 4) { walkX += Math.sign(step) * Math.min(Math.abs(step), 1.2); act.gait = [9, 26]; } else act.gait = null;
+            if (g.ever && Math.abs(g.fy - my) < 60 && dist > 30 && dist < 170 && Math.abs(step) > 4) { walkX += Math.sign(step) * Math.min(Math.abs(step), 1.2); act.gait = [9, 26]; } else act.gait = null;
             if (g.ct && t - g.ct < 0.25) { hdx = 4; hr = 12; eye = 'happy'; }
             if (g.b < 3 || t - g.ct < 0.1) held(act.food, g.b, g.fx, g.fy);
             hand('hold', g.fx, g.fy, 0, dir);
@@ -658,6 +715,7 @@
       for (const a of amb) a.upd(a.el, t);
     }
     drawEmote(t, F, sleeping, gait, y);
+    tutor(t);
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i], a = (t - f.t0) / f.life;
       if (a >= 1) { f.el.remove(); fx.splice(i, 1); continue; }
@@ -735,6 +793,7 @@
         if (m.kind === 'evolve') { pendingStage = m.stage; play('evolve', 2.4); SND.evolve(); }
         else { play('jump', 1.2); SND.level(); }
         break;
+      case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'sound': muted = !m.on; break;
       case 'skin': skin = m.skin; handKey = ''; break;
     }
