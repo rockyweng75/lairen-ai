@@ -49,8 +49,6 @@ svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:
 #bubble span{display:inline-block;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .2s}
 #bubble span.on{opacity:1}
 #panel{position:absolute;inset:62vh 0 0 0;background:var(--bg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;overflow:auto}
-h1{font-size:15px;margin:0 0 4px}
-p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 button{font:inherit;font-size:15px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 4px;cursor:pointer}
@@ -65,13 +63,10 @@ button:active{transform:scale(.97)}
 <div id="bubble"><span id="say"></span></div>
 </div>
 <div id="panel">
-<h1>直接用手指摸牠</h1>
-<p>按住頭來回摸＝摸頭（摸越久越放鬆、會趴下）；在肚子上快速搓＝搔癢（搓夠快會翻肚）。左右拖曳空白處可環顧。不知道怎麼做時，畫面上的白色圓點會示範手指的動作。</p>
-<div class="row two"><button data-t="pat">示範摸頭</button><button data-t="tickle">示範搔癢</button></div>
 <div class="row">
 <button class="main" data-k="feed">餵食</button><button class="main" data-k="bath">洗澡</button><button class="main" data-k="ball">玩球</button><button class="main" data-k="five">擊掌</button>
 </div>
-<p>餵食：把食物拖到嘴邊咬三口。洗澡：海綿搓到全身是泡沫。玩球：拖著球甩出去，放手的速度決定遠近。擊掌：點牠舉起的掌心，連續三次。</p>
+<div class="row two"><button data-t="pat">示範摸頭</button><button data-t="tickle">示範搔癢</button></div>
 <div class="row" id="pets"><button data-h="dog">狗</button><button data-h="cat">貓</button><button data-h="rabbit">兔子</button><button data-h="bird">鳥</button></div>
 </div>
 <script>
