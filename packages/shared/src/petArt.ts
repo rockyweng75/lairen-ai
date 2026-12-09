@@ -982,7 +982,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const hx = (PANG ? bl * 1.02 + hr * (HS - 1) * 0.6 : NECK ? bl * (0.88 + NECK * 0.06) : bl * 0.82) - (PANG ? 0 : hr * (HS - 1) * 0.1), hy = (PANG ? by + bh * 0.2 : by - bh * 0.75 - hr * (0.35 + NECK)) - (PANG ? hr * (HS - 1) * 0.3 : hr * (HS - 1) * 0.75);
   /* 品種特徵（和坐姿同一套對照：花紋＝品種） */
   const P = p.pattern, is = (h: string, ...ps: string[]) => H === h && ps.includes(P);
-  const TUX = is('cat', 'belly'), CALI = is('cat', 'spots'), TABBY = is('cat', 'stripes'), CPT = is('cat', 'vmark', 'feather'), CMIX = is('cat', 'none'), RAG = is('cat', 'feather');
+  const TUX = is('cat', 'belly'), CALI = is('cat', 'spots'), TABBY = is('cat', 'stripes'), CPT = is('cat', 'vmark', 'feather'), CMIX = is('cat', 'none'), RAG = is('cat', 'feather'), TORTL = is('cat', 'scales');
   const SHIBA = is('dog', 'belly'), DAL = is('dog', 'spots'), HUSKY = is('dog', 'vmark'), POODLE = is('dog', 'scales'), GOLD = is('dog', 'feather'), DMIX = is('dog', 'none');
   const BPANDA = is('twbear', 'spots'), RPAN = is('twbear', 'stripes'), POLAR = is('twbear', 'feather'), BSUN = is('twbear', 'belly'), BTWB = is('twbear', 'vmark'), BSPEC = is('twbear', 'scales'), TEDDY = is('twbear', 'none');
   const CHEE = is('leopardcat', 'belly'), LEO = is('leopardcat', 'spots'), TIGER = is('leopardcat', 'stripes'), LYNX = is('leopardcat', 'vmark'), LIONW = is('leopardcat', 'feather'), CLOUD = is('leopardcat', 'none'), PANTH = is('leopardcat', 'scales'), PUMA = is('leopardcat', 'solid');
@@ -999,7 +999,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const PSUN = is('pangolin', 'belly'), PIND = is('pangolin', 'spots'), PPHI = is('pangolin', 'stripes'), PWHT = is('pangolin', 'vmark'), PCHN = is('pangolin', 'scales'), PBLK = is('pangolin', 'solid'), PTEM = is('pangolin', 'none');
   const pgC = PBLK ? dk(c1, 0.3) : PPHI ? dk(c1, 0.25) : PIND ? dk(c3, 0.06) : PWHT ? dk(c1, 0.15) : PGNT ? dk(c1, 0.1) : c1, pgFace = PSUN || PWHT ? C.art.white : PBLK ? c2 : c3, pgS = PGNT ? 1.3 : PIND ? 1.22 : PTEM ? 1.1 : 1, pgHair = PCHN || PSUN;
   /* 布偶貓（與正面一致）：腿是奶油色＋白手套，不是暹羅的深色腿 */
-  const limbC = RAG ? dk(c3, 0.08) : CPT || HIMA ? catD : BPANDA ? dk(C.art.white, 0.82) : RPAN ? dk(c1, 0.55) : '';
+  const limbC = RAG ? dk(c3, 0.08) : is('cat', 'scales') ? c2 : CPT || HIMA ? catD : BPANDA ? dk(C.art.white, 0.82) : RPAN ? dk(c1, 0.55) : '';
   const sockC = TUX || CALI || CMIX || is('cat', 'feather') || SHIBA ? C.art.white : '';
   /* 虹膜色（坐姿同款）：哈士奇藍、重點色貓藍、鴞與鷹黃、喜馬拉雅兔紅 */
   const iris = is('magpie', 'belly') ? C.art.pet10 : is('magpie', 'feather') ? C.art.pet16 : H === 'leopardcat' || is('macaque', 'stripes') ? C.art.pet16 : HUSKY ? C.palettes[3][1] : CPT ? C.art.pet13 : SCOPS ? C.art.pet16 : is('raptor', 'feather') ? C.art.pet10 : H === 'raptor' && !OWL && !FALC ? C.art.pet10 : HIMA ? C.art.pet9 : '';
@@ -1090,7 +1090,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const front = i % 2 === 0 ? i === 0 : i === 1, far = i % 2 === 1;
     const fr = BIRD ? i === 0 : front;
     const x = BIRD ? (far ? -3 : 3) : (fr ? 1 : -1) * bl * 0.55 + (far ? -3 : 0), y = by + bh * 0.35;
-    const L = -y, sh = (v: string) => far ? dk(v, 0.18) : v, col = sh(BPANDA || RPAN || RAG ? limbC : HUSKY && !front ? dk(c1, 0.5) : base), scol = sh(HUSKY && !front ? dk(c1, 0.5) : limbC || base);
+    const L = -y, sh = (v: string) => far ? dk(v, 0.18) : v, col = sh(TORTL && front ? c1 : BPANDA || RPAN || RAG ? limbC : HUSKY && !front ? dk(c1, 0.5) : base), scol = sh(HUSKY && !front ? dk(c1, 0.5) : limbC || base);
     if (BIRD) {
       /* 猛禽黃腳＋黑爪；貓頭鷹腳上覆羽（與正面一致） */
       const L1 = Math.max(6, bh * 0.35), L2 = L - L1 * 0.6, leg2 = dk(H === 'raptor' ? C.art.pet10 : H === 'magpie' ? mLeg : C.art.pet16, far ? 0.25 : 0);
