@@ -581,3 +581,11 @@
 - 舞台事件新增 `hint`、`busy`、`grab`、`haptic`；指令新增 `cancel`、`tutorial`
 - e2e `pet.web.js` 更新；單元測試 `petTouch.test.ts`
 
+
+## 2026-12-09 電子寵物背景優化（#158）
+- 背景分層（`petSceneLayers`）：天空固定，日月星、雲、遠景、中景、近景、地面依視差位移；每層畫成 800 寬一圈，拿掉鏡像拼接（`gen-pet-stage.js`、`engine.js placeLayers`）
+- 新遠景：海邊、森林（Lv3）、街景（Lv5，騎樓、鐵窗、招牌、水塔、電線、機車）；「窗邊」改為「室內」（沿用 window key）；新地面沙灘、紅磚（球物理參數）
+- 清晨時段只在「依現在時間」5–7 點出現；大氣透視、暗角、清晨黃昏長影子、夜晚光源
+- 雨天地面倒影、水窪、漣漪；雪天積雪；室內雨雪只在窗外；CSS 背景動畫在減少動態時停止
+- 新增背景色 tokens（`pet.art.bg*`），移除不再使用的舊場景色；`checkPet` 檢查場景等級；自訂畫面顯示鎖頭、換遠景帶入地面
+- 預覽 https://claude.ai/artifact/Dvj7fFVo7hDNvuQAkvoyJb；單元測試（所有組合、等級、清晨）與 e2e（解鎖、帶入地面、視差）

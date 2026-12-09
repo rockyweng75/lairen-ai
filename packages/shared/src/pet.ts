@@ -4,7 +4,7 @@
  * 只存 Pet（id＝成員 id）：名字、部位、背景（docs/data-model.md §12）。
  */
 import { addDays } from './stock';
-import type { PetFace } from './petArt';
+import type { PetFace, PetTime } from './petArt';
 
 // ── 部位與背景選項 ─────────────────────────────────
 
@@ -70,8 +70,8 @@ export const PET_SCENE_OPTIONS = {
   time: [['auto', '依現在時間', 1], ['day', '白天', 1], ['dusk', '黃昏', 1], ['night', '夜晚', 1]],
   season: [['spring', '春', 1], ['summer', '夏', 1], ['autumn', '秋', 1], ['winter', '冬', 1]],
   weather: [['sunny', '晴', 1], ['cloudy', '多雲', 1], ['rain', '下雨', 1], ['snow', '下雪', 1]],
-  far: [['hill', '山丘', 1], ['city', '城市', 1], ['window', '窗邊', 1]],
-  ground: [['grass', '草地', 1], ['wood', '木地板', 1], ['carpet', '地毯', 1]],
+  far: [['hill', '山丘', 1], ['city', '城市', 1], ['window', '室內', 1], ['sea', '海邊', 3], ['forest', '森林', 3], ['street', '街景', 5]],
+  ground: [['grass', '草地', 1], ['wood', '木地板', 1], ['carpet', '地毯', 1], ['sand', '沙灘', 1], ['brick', '紅磚', 1]],
 } as const satisfies Record<string, readonly PetOption[]>;
 export type PetSceneKey = keyof typeof PET_SCENE_OPTIONS;
 export const PET_SCENE_LABEL: Record<PetSceneKey, string> = { time: '時段', season: '季節', weather: '天氣', far: '遠景', ground: '地面' };
@@ -115,6 +115,12 @@ export const isPetOptionUnlocked = (key: PetPartKey, v: string, level: number) =
   const need = petOptionLevel(key, v);
   return need != null && level >= need;
 };
+/** 場景選項的解鎖等級（新場景：海邊、森林 Lv.3，街景 Lv.5；「室內」沿用舊的 window key） */
+export const petSceneLevel = (key: PetSceneKey, v: string): number | null => optionOf(PET_SCENE_OPTIONS[key], v)?.[2] ?? null;
+export const isPetSceneUnlocked = (key: PetSceneKey, v: string, level: number) => {
+  const need = petSceneLevel(key, v);
+  return need != null && level >= need;
+};
 export const isPetPropUnlocked = (p: string, level: number) => {
   const o = optionOf(PET_PROPS, p);
   return !!o && level >= o[2];
@@ -135,7 +141,9 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
   if (!Number.isInteger(input.parts.color) || input.parts.color < 0 || input.parts.color >= PET_COLOR_NAMES.length) return '顏色不正確';
   for (const key of Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]) {
     const v = (input.scene as Record<string, unknown>)[key];
-    if (typeof v !== 'string' || !optionOf(PET_SCENE_OPTIONS[key], v)) return `${PET_SCENE_LABEL[key]}的選項不正確`;
+    const o = typeof v === 'string' ? optionOf(PET_SCENE_OPTIONS[key], v) : undefined;
+    if (!o) return `${PET_SCENE_LABEL[key]}的選項不正確`;
+    if (level < o[2]) return `${PET_SCENE_LABEL[key]}「${o[1]}」要 Lv.${o[2]} 才能用`;
   }
   if (!Array.isArray(input.scene.props)) return '擺設不正確';
   for (const p of input.scene.props) {
@@ -327,11 +335,11 @@ export function petFavoriteFood(petId: string): PetFood {
 export const PET_BALLS = [['tennis', '網球', 1], ['soccer', '足球', 0.8], ['yarn', '毛線球', 0.25], ['beach', '沙灘球', 1.3], ['basket', '籃球', 1.05]] as const;
 export type PetBall = (typeof PET_BALLS)[number][0];
 
-/** 依現在時間的時段（台北）：6–16 白天、16–19 黃昏、其他夜晚 */
-export function petTimeOfDay(scene: Pick<PetScene, 'time'>, now: Date = new Date()): 'day' | 'dusk' | 'night' {
+/** 依現在時間的時段（台北）：5–7 清晨（只在「依現在時間」出現）、7–16 白天、16–19 黃昏、其他夜晚 */
+export function petTimeOfDay(scene: Pick<PetScene, 'time'>, now: Date = new Date()): PetTime {
   if (scene.time !== 'auto') return scene.time;
   const h = new Date(now.getTime() + 8 * 3600000).getUTCHours();
-  return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night';
+  return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night';
 }
 
 /** 寵物台詞（只描述狀態與建議，不用罪惡感字眼） */

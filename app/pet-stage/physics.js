@@ -15,7 +15,7 @@ const PET_BALL_PHY = {
   basket: { e: 0.78, mu: 0.5, c: 2 / 3, k: 0.0004, cr: 40 },
 };
 /* 地面：草地吃掉彈跳、滾不遠；地毯更軟；木地板最彈、最會滾（帶出門的相機畫面當木地板） */
-const PET_GROUND_PHY = { grass: { e: 0.85, cr: 2.6 }, carpet: { e: 0.75, cr: 2 }, wood: { e: 1, cr: 0.6 } };
+const PET_GROUND_PHY = { grass: { e: 0.85, cr: 2.6 }, carpet: { e: 0.75, cr: 2 }, wood: { e: 1, cr: 0.6 }, sand: { e: 0.45, cr: 4.5 }, brick: { e: 0.95, cr: 0.9 } };
 
 /**
  * 球走一小步 h 秒（呼叫端用固定步長 1/240 秒切小步）。b＝{ bx, by, vx, vy, w（轉速，順時針為正）, ang }，會直接修改。

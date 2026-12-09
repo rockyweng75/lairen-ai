@@ -1,5 +1,5 @@
 import {
-  applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
+  applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, isPetSceneUnlocked, PET_FAR_GROUND, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
   PET_LOCKED_PARTS,
 } from '@home/shared';
@@ -32,7 +32,8 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const [error, setError] = useState<string>();
   useEffect(() => { if (visible) { setD(initial); setError(undefined); setStep(adopting ? 'type' : 'custom'); setTab('pet'); setSec(adopting ? 'name' : 'acc'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: fixPetPattern({ ...x.parts, [k]: v } as PetParts) }));
-  const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v } as PetScene }));
+  /** 換遠景時一併帶入相配的地面（之後仍可改） */
+  const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v, ...(k === 'far' ? { ground: PET_FAR_GROUND[v as PetScene['far']] } : {}) } as PetScene }));
   const toggleProp = (p: PetProp) => setD((x) => ({ ...x, scene: { ...x.scene, props: x.scene.props.includes(p) ? x.scene.props.filter((y) => y !== p) : [...x.scene.props, p] } }));
   const locked = (need: number) => setError(need > 0 ? '還沒解鎖；一起做家事可以讓寵物長大' : '還沒解鎖');
   const habitName = PET_PART_OPTIONS.habit.find((o) => o[0] === d.parts.habit)?.[1] ?? '';
@@ -108,14 +109,14 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
             return sceneCard(p, name, { ...d.scene, props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
           })}
         </View>
-        {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。窗邊場景的天氣只出現在窗外。')}
+        {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。室內場景的天氣只出現在窗外。')}
       </>
     );
     if (tab === 'scene') {
       const k = sec as PetSceneKey;
       return (
         <View style={row}>
-          {PET_SCENE_OPTIONS[k].map(([v, name], i) => sceneCard(v, name, { ...d.scene, [k]: v } as PetScene, (d.scene as Record<string, unknown>)[k] === v, null, () => setScene(k, v), `pet-${k}-${v}`, i))}
+          {PET_SCENE_OPTIONS[k].map(([v, name, need], i) => { const open = isPetSceneUnlocked(k, v, level); return sceneCard(v, name, { ...d.scene, [k]: v, ...(k === 'far' ? { ground: PET_FAR_GROUND[v as PetScene['far']] } : {}) } as PetScene, (d.scene as Record<string, unknown>)[k] === v, open ? null : need, () => (open ? setScene(k, v) : locked(need)), `pet-${k}-${v}`, i); })}
         </View>
       );
     }
@@ -170,7 +171,7 @@ function ShowcaseCard({ label, selected, need, onPress, testID, width, role, flu
   const t = useTheme();
   return (
     <Pressable accessibilityRole={role} accessibilityLabel={need == null ? label.replace('\n', ' ') : `${label.replace('\n', ' ')}，未解鎖`}
-      accessibilityState={role === 'radio' ? { checked: selected } : { selected }} onPress={onPress} testID={testID}
+      accessibilityState={role === 'radio' ? { checked: selected } : { selected }} aria-checked={role === 'radio' ? selected : undefined} onPress={onPress} testID={testID}
       style={{ width, borderRadius: t.radius.lg, borderWidth: selected ? 2 : 1, borderColor: selected ? t.accent : t.c.border, backgroundColor: selected ? t.accentTint : t.c.surface, overflow: 'hidden', alignItems: 'center', paddingTop: flush ? 0 : t.space[2], paddingBottom: t.space[2], gap: t.space[1] }}>
       <View style={{ opacity: need == null ? 1 : 0.45 }}>{children}</View>
       <Text numberOfLines={2} style={[t.type.caption, { color: selected ? t.accent : t.c.ink2, textAlign: 'center', paddingHorizontal: t.space[1] }]}>{label}</Text>

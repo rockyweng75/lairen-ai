@@ -94,3 +94,15 @@ describe('照顧紀錄完成才記', () => {
     expect(careDone('tickle', { kind: 'feed', food: 'apple' })).toEqual({ care: { kind: 'tickle' }, fromStage: true });
   });
 });
+
+describe('地面物理涵蓋所有地面選項（#158）', () => {
+  it('沙灘最不彈、滾不遠；紅磚接近木地板', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { PET_SCENE_OPTIONS } = require('@home/shared') as { PET_SCENE_OPTIONS: { ground: ReadonlyArray<readonly [string, string, number]> } };
+    for (const [g] of PET_SCENE_OPTIONS.ground) expect(phy.PET_GROUND_PHY[g]).toBeDefined();
+    const sand = run('tennis', 'sand', 300, -200), brick = run('tennis', 'brick', 300, -200), wood = run('tennis', 'wood', 300, -200);
+    expect(sand.bounces).toBeLessThan(brick.bounces);
+    expect(Math.abs(sand.bx)).toBeLessThan(Math.abs(brick.bx));
+    expect(Math.abs(brick.bx)).toBeLessThan(Math.abs(wood.bx) * 1.2);
+  });
+});

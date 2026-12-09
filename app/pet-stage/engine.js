@@ -3,11 +3,12 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
   const RM = INIT.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.documentElement.classList.add('rm'); /* 背景的 CSS 動畫（星星、窗燈、招牌、浪花、燈塔）一起停 */
   const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
   const post = (m) => { const s = JSON.stringify(m); if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s); else if (window.parent !== window) window.parent.postMessage({ petStage: s }, '*'); };
   const seed = (n) => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -173,29 +174,45 @@
     foamEl.setAttribute('transform', `translate(${r(walkX)},255)`);
   }
   const hasProp = (k) => !AR && B.props.includes(k);
-  const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
+  const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
   const gloomy = () => B.weather === 'rain' || B.weather === 'snow';
   const say = (t) => post({ type: 'say', text: t });
 
-  /* 背景 */
+  /* 背景（issue 158）：天空固定在畫面上，其餘各層依視差係數位移，每層 800 一圈（三份接起來） */
+  let SL = null, lastVx = 0;
   function drawBg() {
-    if (AR) { $('bg').innerHTML = ''; $('night').innerHTML = ''; $('props').innerHTML = ''; $('amb').innerHTML = ''; amb = []; return; }
-    const t = tod();
-    const { bg, night } = petSceneSvg(B, t, C);
-    $('bg').innerHTML = bg;
-    $('night').innerHTML = night;
-    drawProps(); buildAmb();
+    if (AR) { for (const id of ['sky', 'night', 'fx', 'props', 'amb', 'ambB', ...PET_LAYERS.map((k) => 'c_' + k)]) $(id).innerHTML = ''; $('refl').style.display = 'none'; amb = []; SL = null; return; }
+    SL = petSceneLayers(B, tod(), C);
+    $('sky').innerHTML = SL.sky;
+    for (const k of PET_LAYERS) $('c_' + k).innerHTML = SL.layers[k];
+    $('night').innerHTML = SL.night; $('fx').innerHTML = SL.fx;
+    $('refl').style.display = SL.refl ? '' : 'none';
+    drawProps(); buildAmb(); placeLayers(lastVx, performance.now());
+  }
+  const mod8 = (a) => ((a % LOOP) + LOOP) % LOOP;
+  /** vx＝目前 viewBox 左緣；係數 f 的層要位移 vx·(1−f)，取讓三份涵蓋畫面的那一份；雲另外慢慢飄 */
+  function placeLayers(vx, now) {
+    lastVx = vx;
+    if (!SL) return;
+    const off = {};
+    for (const k of PET_LAYERS) { const f = petParallax(k, SL.indoor); off[k] = vx - mod8(f * vx + (k === 'clouds' && !RM ? now / 1000 * 3 : 0)); $('L_' + k).setAttribute('transform', `translate(${r(off[k])},0)`); }
+    if (SL.refl) { $('R_mid').setAttribute('transform', `translate(${r(off.mid)},456) scale(1,-1)`); $('R_near').setAttribute('transform', `translate(${r(off.near)},456) scale(1,-1)`); }
+    for (const id of ['fx', 'amb', 'ambB']) $(id).setAttribute('transform', `translate(${r(vx)},0)`);
   }
   function drawProps() { if (AR) return; $('props').innerHTML = petPropsSvg(B, S, tod(), ballX, ballK, C); }
   let amb = [];
   function buildAmb() {
-    const g = $('amb'); g.innerHTML = ''; amb = []; const t = tod(), wt = B.weather, rr = seed(19);
-    if (B.far === 'window') g.setAttribute('clip-path', 'url(#winclip)'); else g.removeAttribute('clip-path');
+    const front = $('amb'), back = $('ambB'); front.innerHTML = ''; back.innerHTML = ''; amb = []; const t = tod(), wt = B.weather, rr = seed(19);
+    /* 室內：雨雪畫在牆後面，只從窗戶看得到；花瓣、蝴蝶、螢火蟲不出現 */
+    const indoor = !!(SL && SL.indoor);
+    let g = indoor ? back : front;
     const add = (html, upd) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'); el.innerHTML = html; g.appendChild(el); amb.push({ el, upd }); upd(el, 0); };
-    const nc = wt === 'sunny' ? 2 : 5, cc = wt === 'rain' ? C.art.stage1 : t === 'night' ? C.art.stage2 : C.art.white;
-    for (let i = 0; i < nc; i++) { const x0 = rr() * 460, y = 30 + rr() * 70, w = 18 + rr() * 18, v = 4 + rr() * 6; add(petCloudSvg(w, cc), (el, tt) => el.setAttribute('transform', `translate(${r(((x0 + tt * v) % 520) - 60)},${r(y)})`)); }
     if (wt === 'rain') for (let i = 0; i < 55; i++) { const x0 = rr() * 440, y0 = rr() * 300, v = 260 + rr() * 80; add(`<path d="M0,0l-3,10" stroke="${C.art.stage3}" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 - y * 0.3)},${r(y)})`); }); }
     if (wt === 'snow') for (let i = 0; i < 45; i++) { const x0 = rr() * 400, y0 = rr() * 300, v = 18 + rr() * 20, ph = rr() * 6, s = 1.5 + rr() * 2; add(`<circle r="${r(s)}" fill="${C.art.white}"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 + Math.sin(tt + ph) * 10)},${r(y)})`); }); }
+    /* 雨滴打在地上的漣漪（近大遠小） */
+    if (wt === 'rain' && !indoor) for (let i = 0; i < 14; i++) { const ph = rr(), sp = 1.4 + rr() * 0.6; let x = rr() * 400, y = 240 + rr() * 58, last = 0; add(`<ellipse fill="none" stroke="${C.art.stage3}" stroke-width=".8"/>`, (el, tt) => { const p = (tt * sp + ph) % 1; if (p < last) { x = Math.random() * 400; y = 240 + Math.random() * 58; } last = p; const s = (y - 228) / 60, e = el.firstChild; e.setAttribute('cx', r(x)); e.setAttribute('cy', r(y)); e.setAttribute('rx', r(2 + p * 9 * s)); e.setAttribute('ry', r(0.6 + p * 2.2 * s)); e.setAttribute('opacity', r(0.6 * (1 - p))); }); }
+    if (indoor) return;
+    g = front;
     if (!gloomy() && (B.season === 'spring' || B.season === 'autumn')) for (let i = 0; i < 9; i++) {
       const x0 = rr() * 400, y0 = rr() * 300, v = 14 + rr() * 14, ph = rr() * 6, col = B.season === 'spring' ? C.art.stage4 : [C.art.season17, C.art.stage5, C.art.season18][i % 3];
       add(B.season === 'spring' ? `<ellipse rx="3.5" ry="2.2" fill="${col}"/>` : `<path d="M0,-5C4,-2 4,3 0,5C-4,3 -4,-2 0,-5Z" fill="${col}"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r((x0 + Math.sin(tt * 0.8 + ph) * 20 + tt * 8) % 400)},${r(y)}) rotate(${r((tt * 60 + ph * 50) % 360)})`); });
@@ -742,6 +759,7 @@
       // 取離寵物最近的那一圈來畫，寵物永遠在主圈
       const vx = camX + LOOP * Math.round((walkX - camX - vw / 2) / LOOP);
       SVG.setAttribute('viewBox', `${r(vx)} 0 ${r(vw)} 300`);
+      placeLayers(vx, now);
     }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
     if (RM) { handOn = false; heldOn = false; }
