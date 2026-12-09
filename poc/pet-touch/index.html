@@ -13,6 +13,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:
 #bubble span.on{opacity:1}
 #panel{position:absolute;inset:62vh 0 0 0;background:var(--bg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;overflow:auto}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.row.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.row.five button{font-size:13px;padding:10px 2px}
 .row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 button{font:inherit;font-size:15px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 4px;cursor:pointer}
 button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
@@ -30,6 +32,7 @@ button:active{transform:scale(.97)}
 <button class="main" data-k="feed">餵食</button><button class="main" data-k="bath">洗澡</button><button class="main" data-k="ball">玩球</button><button class="main" data-k="five">擊掌</button>
 </div>
 <div class="row two"><button data-t="pat">示範摸頭</button><button data-t="tickle">示範搔癢</button></div>
+<div class="row five" id="balls"><button data-b="tennis" class="sel">網球</button><button data-b="soccer">足球</button><button data-b="yarn">毛線球</button><button data-b="beach">沙灘球</button><button data-b="basket">籃球</button></div>
 <div class="row" id="pets"><button data-h="dog">狗</button><button data-h="cat">貓</button><button data-h="rabbit">兔子</button><button data-h="bird">鳥</button></div>
 </div>
 <script>
@@ -41,8 +44,9 @@ let tm;window.__stageEvent=(m)=>{if(m.type==='busy'){setBusy(m.kind);return;}con
  if(!text)return;el.textContent=text;el.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>el.classList.remove('on'),2600);};
 const LBL={feed:'餵食',bath:'洗澡',ball:'玩球',five:'擊掌'};let cur=null;
 /* 互動中：該按鈕變成「結束」，其他按鈕暫停 */
-const setBusy=(k)=>{cur=k;document.querySelectorAll('[data-k]').forEach((b)=>{const me=b.dataset.k===k;b.classList.toggle('on',me);b.textContent=me?'結束':LBL[b.dataset.k];b.disabled=!!k&&!me;});document.querySelectorAll('[data-t]').forEach((b)=>b.disabled=!!k);};
-let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;if(cur===k){window.petCmd({type:'cancel'});return;}const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
+const setBusy=(k)=>{cur=k;document.querySelectorAll('[data-k]').forEach((b)=>{const me=b.dataset.k===k;b.classList.toggle('on',me);b.textContent=me?'結束':LBL[b.dataset.k];b.disabled=!!k&&!me;});document.querySelectorAll('[data-t],[data-b]').forEach((b)=>b.disabled=!!k);};
+let fi=0,BALL='tennis';document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>{BALL=b.dataset.b;document.querySelectorAll('[data-b]').forEach((x)=>x.classList.toggle('sel',x===b));});
+document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;if(cur===k){window.petCmd({type:'cancel'});return;}const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}if(k==='ball'){m.ball=BALL;}window.petCmd(m);});
 document.querySelectorAll('[data-t]').forEach((b)=>b.onclick=()=>{window.petCmd({type:'tutorial',kind:b.dataset.t});__stageEvent({type:'hint',text:b.dataset.t==='pat'?'跟著白點：在頭上來回摸':'跟著白點：在肚子上快速搓'});});
 setTimeout(()=>{if(cur)return;window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
 document.querySelectorAll('[data-h]').forEach((b)=>{if(b.dataset.h===H)b.classList.add('sel');b.onclick=()=>{location.hash=b.dataset.h;location.reload();};});
@@ -2040,12 +2044,12 @@ function petSideSvg(p, s, id, C) {
     /* 輕點一下頭：冒一顆愛心 */
     if (act.n === 'pat' && f.moved < 8 && !g.n) { const G = SG(); spawn('heart', walkX + faceOf(act) * G.hx, 205); SND.pat(); }
     if (act.n === 'ball' && g.ph === 'hold') {
-      /* 放手時的速度＝丟出去的力道與方向（舞台單位／秒，最多 900） */
+      /* 放手時的速度＝丟出去的力道與方向（舞台單位／秒，最多 900）；帶一點順向旋轉 */
       const a = f.trail[0], z = f.trail[f.trail.length - 1], dt = Math.max(0.016, z.t - a.t);
       let vx = (z.x - a.x) / dt, vy = (z.y - a.y) / dt; const sp = Math.hypot(vx, vy);
       if (sp > 900) { vx *= 900 / sp; vy *= 900 / sp; }
       if (sp < 90) { vx = (g.bx >= walkX ? 1 : -1) * 70; vy = -60; }
-      g.vx = vx; g.vy = vy; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop(); buzz(10);
+      g.vx = vx; g.vy = vy; g.w = (vx / BALL_R) * 0.2; g.ph = 'fly'; g.t1 = performance.now() / 1000; SND.hop(); buzz(10);
     }
   }
 
@@ -2104,6 +2108,57 @@ function petSideSvg(p, s, id, C) {
     const ring = pos.ring ? `<circle r="${r(10 + pos.ring * 22)}" fill="none" stroke="${C.art.white}" stroke-width="3" opacity="${r((1 - pos.ring) * 100) / 100}"/>` : '';
     tutEl.innerHTML = `${ring}<circle r="${pos.down ? 15 : 12}" fill="${C.art.black}" opacity="${pos.down ? 0.18 : 0.08}"/><circle r="${pos.down ? 10 : 11}" fill="${C.art.white}" stroke="${C.art.black}" stroke-opacity=".35" stroke-width="2" opacity="${pos.down ? 0.92 : 0.6}"/>`;
     tutEl.setAttribute('transform', `translate(${r(pos.x)},${r(pos.y)})`);
+  }
+
+  /* 球的物理（每種球不同，單位：舞台單位與秒）
+   * e＝彈性係數（落地後垂直速度保留多少）、mu＝與地面的摩擦係數、c＝轉動慣量係數（空心球 2/3、實心 2/5）、
+   * k＝空氣阻力（減速度＝k×速度²，沙灘球很輕會飄）、cr＝滾動阻力（減速度，毛線球滾不遠） */
+  const BALL_R = 12, GRAV = 1400;
+  const BALL_PHY = {
+    tennis: { e: 0.72, mu: 0.45, c: 2 / 3, k: 0.0006, cr: 60 },
+    soccer: { e: 0.62, mu: 0.4, c: 2 / 3, k: 0.0004, cr: 45 },
+    yarn: { e: 0.15, mu: 0.9, c: 2 / 5, k: 0.0012, cr: 420 },
+    beach: { e: 0.7, mu: 0.3, c: 2 / 3, k: 0.006, cr: 35 },
+    basket: { e: 0.78, mu: 0.5, c: 2 / 3, k: 0.0004, cr: 40 },
+  };
+  /* 地面：草地吃掉彈跳、滾不遠；地毯更軟；木地板最彈、最會滾 */
+  const GROUND_PHY = { grass: { e: 0.85, cr: 2.6 }, carpet: { e: 0.75, cr: 2 }, wood: { e: 1, cr: 0.6 } };
+  /* 走一小步；回傳這一步撞擊的速度（給音效與壓扁用） */
+  function ballStep(g, h, ph) {
+    const Gr = 250, R = BALL_R, sp = Math.hypot(g.vx, g.vy), gp = AR ? GROUND_PHY.wood : GROUND_PHY[B.ground] || GROUND_PHY.grass, e = Math.min(0.95, ph.e * gp.e);
+    if (sp > 0) { const d = Math.min(1, ph.k * sp * h); g.vx -= g.vx * d; g.vy -= g.vy * d; }
+    g.vy += GRAV * h; g.bx += g.vx * h; g.by += g.vy * h; g.ang += g.w * h;
+    let hit = 0;
+    if (g.by >= Gr) {
+      g.by = Gr;
+      /* 接觸點的滑動速度＝前進速度－轉速×半徑；摩擦力往消除滑動的方向（庫倫摩擦，最多 mu×正向衝量） */
+      const vs = g.vx - g.w * R, toRoll = vs / (1 + 1 / ph.c);
+      if (g.vy > 90) {
+        hit = g.vy; const jn = (1 + e) * g.vy, jt = Math.max(-ph.mu * jn, Math.min(ph.mu * jn, toRoll));
+        g.vy = -e * g.vy; g.vx -= jt; g.w += jt / (ph.c * R);
+      } else {
+        g.vy = 0; const cap = ph.mu * GRAV * h, jt = Math.max(-cap, Math.min(cap, toRoll));
+        g.vx -= jt; g.w += jt / (ph.c * R);
+        if (Math.abs(g.vx - g.w * R) < 2) { const dv = Math.min(Math.abs(g.vx), ph.cr * gp.cr * h); g.vx -= Math.sign(g.vx) * dv; g.w = g.vx / R; }
+        if (Math.abs(g.vx) < 2) { g.vx = 0; g.w = 0; }
+      }
+    }
+    /* 地面往兩邊延伸（不是牆）；只在很遠的地方擋住，避免球跑出世界 */
+    if (g.bx < -300 || g.bx > 700) { hit = Math.max(hit, Math.abs(g.vx)); g.bx = Math.max(-300, Math.min(700, g.bx)); g.vx = -g.vx * ph.e * 0.8; g.w *= -0.4; }
+    return hit;
+  }
+  /* 畫球：落地那一下壓扁（底部貼著地面）；飛出畫面上方時頂端顯示小箭頭 */
+  let bfoEl = null;
+  function drawBall(bx, by, ang, sq, Gr) {
+    $('ballfx').style.display = '';
+    const k = by >= Gr - 0.5 ? sq * 0.3 : 0;
+    $('bfb').setAttribute('transform', `translate(${r(bx)},${r(by + BALL_R * k)}) scale(${r((1 + k) * 100) / 100},${r((1 - k) * 100) / 100}) rotate(${r((ang * 180) / Math.PI)})`);
+    $('bfs').setAttribute('transform', `translate(${r(bx)},${Gr + 12})`); $('bfs').setAttribute('rx', r(12 * Math.max(0.3, 1 - (Gr - by) / 200)));
+    $('bfs').setAttribute('opacity', r(Math.max(0.05, 0.15 * (1 - (Gr - by) / 300)) * 100) / 100);
+    const bgr = $('ballg'); if (bgr) bgr.style.display = 'none';
+    if (!bfoEl) { bfoEl = document.createElementNS('http://www.w3.org/2000/svg', 'path'); bfoEl.setAttribute('d', 'M0,-7L7,5H-7Z'); bfoEl.setAttribute('fill', C.art.white); bfoEl.setAttribute('stroke', C.art.black); bfoEl.setAttribute('stroke-opacity', '.4'); $('ballfx').appendChild(bfoEl); }
+    bfoEl.style.display = by < -BALL_R ? '' : 'none';
+    bfoEl.setAttribute('transform', `translate(${r(bx)},12)`);
   }
   /* 洗澡的泡沫：搓過的地方長出泡沫（跟著寵物） */
   let foamEl = null, foamOn = false;
@@ -2456,45 +2511,67 @@ function petSideSvg(p, s, id, C) {
           em = eye;
         } break;
         case 'ball': {
-          // 玩球：拖著球甩出去（放手時的速度＝力道與方向）→ 球依物理飛、彈跳、滾 → 寵物追 → 撲上去 → 狗叼回來、貓趴著撥球、其他趴著抱球
-          const G = SG(), g = act.g, Gr = 250, bf = (BALLS.find((x) => x[0] === ballK) || BALLS[0])[2], dt = Math.min(0.033, t - (g.lt || t)); g.lt = t;
-          if (!g.ph) { g.ph = 'hold'; g.cx = Math.max(150, Math.min(250, walkX)); const d0 = walkX > 200 ? -1 : 1; g.bx = walkX + d0 * 80; g.by = 160; g.br = 0; act.face = d0; setTimeout(SND.chirp, 300); }
+          // 玩球：拖著球甩出去（放手時的速度＝力道與方向）→ 球依物理（重力、空氣阻力、彈跳、摩擦與旋轉、滾動阻力）運動 → 寵物追 → 撲上去 → 狗叼回來、貓趴著撥球、其他趴著抱球
+          const G = SG(), g = act.g, Gr = 250, ph = BALL_PHY[ballK] || BALL_PHY.tennis, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+          if (!g.ph) { g.ph = 'hold'; g.cx = Math.max(150, Math.min(250, walkX)); const d0 = walkX > 200 ? -1 : 1; g.bx = walkX + d0 * 80; g.by = 160; g.ang = 0; g.w = 0; g.sq = 0; act.face = d0; setTimeout(SND.chirp, 300); }
           let bx, by; act.gait = null; act.pose = null;
+          g.sq = Math.max(0, g.sq - dt * 8);
           if (g.ph === 'hold') {
-            if (g.touch && fin) { g.bx += (fin.x - g.bx) * 0.6; g.by += (Math.min(Gr, fin.y) - g.by) * 0.6; }
+            if (g.touch && fin) { const nx = g.bx + (fin.x - g.bx) * 0.6; g.ang += (nx - g.bx) / BALL_R; g.bx = nx; g.by += (Math.min(Gr, fin.y) - g.by) * 0.6; }
             bx = g.bx; by = g.by + (g.touch || RM ? 0 : Math.sin(t * 5) * 5);
             hand('hold', bx, by, 0, bx > walkX ? -1 : 1);
             if (Math.abs(bx - walkX) > 10) act.face = bx > walkX ? 1 : -1;
             act.pose = { hr: -18, eye: 'wow', tail: RM ? 0 : Math.sin(t * 16) * 22 }; wag = true;
-          } else if (g.ph === 'fly') {
-            g.vy += 980 * dt; g.bx += g.vx * dt; g.by += g.vy * dt;
-            if (g.by >= Gr) { g.by = Gr; if (g.vy > 70) { g.vy = -g.vy * 0.5 * Math.min(1.2, bf + 0.2); g.vx *= 0.85; if (bf > 0.5) SND.bounce(); } else { g.vy = 0; g.vx *= Math.pow(0.25, dt); } }
-            if (g.bx < 20 || g.bx > 380) { g.bx = Math.max(20, Math.min(380, g.bx)); g.vx = -g.vx * 0.5; }
-            g.br += g.vx * dt * 3;
-            /* 球還在飛就開始追 */
-            const side = g.bx >= walkX ? 1 : -1, tx = g.bx - side * (G.hx + 20), dx = tx - walkX, sp = Math.min(Math.abs(dx), 180 * dt);
-            if (t - g.t1 > 0.25) { walkX += Math.sign(dx) * sp; if (sp > 0.4) act.gait = [16, 40]; }
-            act.face = side; em = 'happy'; wag = true; act.pose = { eye: g.by < Gr - 20 ? 'wow' : 'happy' };
-            if (!RM && act.gait && Math.random() < 0.2) spawn('dust', walkX - side * 30, 252);
-            if (g.by >= Gr && g.vy === 0 && Math.abs(g.vx) < 8 && Math.abs(dx) < 6) { g.ph = 'pounce'; g.t1 = t; g.px = walkX; g.dir = side; }
+          } else if (g.ph === 'fly' || g.ph === 'pounce') {
+            /* 固定步長（1/240 秒）積分，彈跳與摩擦才穩定 */
+            const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+            let hit = 0;
+            for (let i = 0; i < n; i++) hit = Math.max(hit, ballStep(g, h, ph));
+            if (hit > 90) { g.sq = Math.min(1, hit / 700) * (1 - ph.e * 0.5); if (hit > 140 && ph.e > 0.3) SND.bounce(); }
+            /* 撞到寵物：毛很軟，彈回來比較慢；用力打到會嚇一跳 */
+            const spd = Math.hypot(g.vx, g.vy), pcx = walkX, pcy = 255 + (G.bt + G.bb) / 2, pr = G.hw * 0.75 + BALL_R;
+            if (g.ph === 'fly' && t - g.t1 > 0.3 && (g.by < Gr - 1 || spd > 150)) {
+              const dx = g.bx - pcx, dy = g.by - pcy, dd = Math.hypot(dx, dy);
+              if (dd > 0 && dd < pr) {
+                const nx = dx / dd, ny = dy / dd, vn = g.vx * nx + g.vy * ny;
+                if (vn < 0) { g.vx -= 1.35 * vn * nx; g.vy -= 1.35 * vn * ny; g.w *= 0.5; g.bx = pcx + nx * pr; g.by = Math.min(Gr, pcy + ny * pr); if (-vn > 160) { g.bonk = t; SND.chirp(); spawn('text', walkX, 195, '！'); buzz(15); } }
+              }
+            }
+            /* 狗：球在空中經過嘴邊、速度不快就接住 */
+            const side = g.bx >= walkX ? 1 : -1, mx = walkX + side * (G.hx + G.hr * 1.05), my = 255 + G.hy + G.hr * 0.45;
+            if (g.ph === 'fly' && P.habit === 'dog' && g.by < Gr - 8 && spd < 650 && Math.hypot(g.bx - mx, g.by - my) < 22) {
+              g.ph = 'play'; g.t1 = t; g.dir = side; act.face = side; for (let i = 0; i < 5; i++) spawn('star', mx, my); SND.chirp(); buzz(20); post({ type: 'interacted', kind: 'ball' });
+            } else if (g.ph === 'fly') {
+              /* 追球：跑向球（球還在飛就開始跑） */
+              const tx = g.bx - side * (G.hx + 20), dx = tx - walkX, sp = Math.min(Math.abs(dx), 185 * dt);
+              if (t - g.t1 > 0.25 && t - (g.bonk || -9) > 0.6) { walkX += Math.sign(dx) * sp; if (sp > 0.4) act.gait = [16, 40]; }
+              act.face = side; em = 'happy'; wag = true; act.pose = { eye: t - (g.bonk || -9) < 0.6 || g.by < Gr - 20 ? 'wow' : 'happy' };
+              if (!RM && act.gait && Math.random() < 0.2) spawn('dust', walkX - side * 30, 252);
+              /* 球在地上、夠慢、寵物到了：撲上去；滾太久（12 秒）也算停 */
+              if ((g.by >= Gr && g.vy === 0 && Math.abs(g.vx) < 45 && Math.abs(dx) < 10) || t - g.t1 > 12) { g.ph = 'pounce'; g.t2 = t; g.px = walkX; g.dir = side; }
+            } else {
+              const u = (t - g.t2) / 0.5, dir = g.dir; const J = jumpS(Math.min(1, u), 30);
+              if (u > 0.6) { g.vx *= 0.5; g.w = g.vx / BALL_R; }
+              walkX = g.px + (g.bx - dir * (G.hx + 6) - g.px) * ease(Math.max(0, Math.min(1, (u - 0.22) / 0.6))); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
+              act.pose = { tilt: -18 * Math.sin(Math.PI * Math.min(1, u)), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
+              if (u >= 1) { g.ph = 'play'; g.t1 = t; g.vx = g.vy = g.w = 0; g.by = Gr; buzz(20); post({ type: 'interacted', kind: 'ball' }); }
+            }
             bx = g.bx; by = g.by;
-          } else if (g.ph === 'pounce') {
-            const u = (t - g.t1) / 0.5, dir = g.dir; bx = g.bx; by = Gr; const J = jumpS(Math.min(1, u), 30);
-            walkX = g.px + (bx - dir * (G.hx + 6) - g.px) * ease(Math.max(0, Math.min(1, (u - 0.22) / 0.6))); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
-            act.pose = { tilt: -18 * Math.sin(Math.PI * Math.min(1, u)), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
-            if (u >= 1) { g.ph = 'play'; g.t1 = t; buzz(20); post({ type: 'interacted', kind: 'ball' }); }
           } else {
-            const u = Math.min(1, (t - g.t1) / 2.2), h = P.habit, dir = g.dir, cx = g.cx;
-            if (h === 'dog') {
+            /* 球停在擺設範圍外：不管哪種動物都叼回來（擺設只畫在範圍內） */
+            if (g.far == null) g.far = g.bx < 40 || g.bx > 360;
+            const u = Math.min(1, (t - g.t1) / (g.far ? 2.2 + Math.abs(g.cx - walkX) / 120 : 2.2)), hb = P.habit, dir = g.dir, cx = g.cx;
+            if (hb === 'dog' || g.far) {
               const back = cx - walkX; act.face = Math.abs(back) > 3 ? (back > 0 ? 1 : -1) : act.face; walkX += back * 0.05; if (Math.abs(back) > 6) act.gait = [9, 26];
-              const mx = walkX + act.face * (G.hx + G.hr * 1.05), my = 255 + G.hy + G.hr * 0.45;
+              /* 叼著的球跟著轉身動畫（faceShown）移到嘴邊，不會瞬間跳到另一側 */
+              const mx = walkX + faceShown * (G.hx + G.hr * 1.05), my = 255 + G.hy + G.hr * 0.45;
               if (u < 0.85) { bx = mx; by = my; } else { const v = (u - 0.85) / 0.15; bx = mx; by = my + (Gr - my) * v * v; }
               act.pose = { eye: 'happy', tail: RM ? 0 : Math.sin(t * 16) * 22 }; g.fin = bx;
-            } else if (h === 'cat' || h === 'leopardcat') {
+            } else if (hb === 'cat' || hb === 'leopardcat') {
               const sw = Math.max(0, Math.sin(u * Math.PI * 4)), q = ease(Math.min(1, u * 5)); act.face = dir;
               const legs = lieLegs(q); legs[0] = [-74 * q - 40 * sw, 0];
               act.pose = { lie: q, legs, hdy: G.LH * 0.3 * q, eye: sw > 0.2 ? 'happy' : 'open', tail: -72 * q + (RM ? 0 : Math.sin(t * 6) * 10) };
-              bx = walkX + dir * (G.hx + G.hr * 1.5 + sw * 10 + u * 8); by = Gr - sw * 6; g.br += dir * sw * 6; g.fin = bx;
+              const nbx = walkX + dir * (G.hx + G.hr * 1.5 + sw * 10 + u * 8); g.ang += (nbx - (g.fin ?? nbx)) / BALL_R; bx = nbx; by = Gr - sw * 6; g.fin = bx;
             } else {
               const q = ease(Math.min(1, u * 5)); act.face = dir;
               act.pose = { lie: q, legs: lieLegs(q), hdy: G.LH * 0.6 * q, hr: 10 * q, eye: 'happy', tail: -72 * q + (RM ? 0 : Math.sin(t * 8) * 12) };
@@ -2502,10 +2579,7 @@ function petSideSvg(p, s, id, C) {
             }
             if (u >= 1) { ballX = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); $('ballfx').style.display = 'none'; drawProps(); act.done = true; }
           }
-          if (!act.done) {
-            $('ballfx').style.display = ''; $('bfb').setAttribute('transform', `translate(${r(bx)},${r(by)}) rotate(${r(g.br || 0)})`);
-            $('bfs').setAttribute('transform', `translate(${r(bx)},${Gr + 12})`); $('bfs').setAttribute('rx', r(12 * Math.max(0.4, 1 - (Gr - by) / 160))); const bgr = $('ballg'); if (bgr) bgr.style.display = 'none';
-          }
+          if (!act.done) drawBall(bx, by, g.ang, g.ph === 'fly' || g.ph === 'pounce' ? g.sq : 0, Gr);
         } break;
         case 'bath': {
           // 洗澡：拿海綿在身上搓，搓過的地方長出泡沫；全身都是泡沫就甩水 → 香香亮晶晶（貓不喜歡水：耳朵往後貼）

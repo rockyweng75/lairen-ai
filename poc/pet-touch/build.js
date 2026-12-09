@@ -50,6 +50,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:
 #bubble span.on{opacity:1}
 #panel{position:absolute;inset:62vh 0 0 0;background:var(--bg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-sizing:border-box;overflow:auto}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.row.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.row.five button{font-size:13px;padding:10px 2px}
 .row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 button{font:inherit;font-size:15px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 4px;cursor:pointer}
 button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
@@ -67,6 +69,7 @@ button:active{transform:scale(.97)}
 <button class="main" data-k="feed">餵食</button><button class="main" data-k="bath">洗澡</button><button class="main" data-k="ball">玩球</button><button class="main" data-k="five">擊掌</button>
 </div>
 <div class="row two"><button data-t="pat">示範摸頭</button><button data-t="tickle">示範搔癢</button></div>
+<div class="row five" id="balls"><button data-b="tennis" class="sel">網球</button><button data-b="soccer">足球</button><button data-b="yarn">毛線球</button><button data-b="beach">沙灘球</button><button data-b="basket">籃球</button></div>
 <div class="row" id="pets"><button data-h="dog">狗</button><button data-h="cat">貓</button><button data-h="rabbit">兔子</button><button data-h="bird">鳥</button></div>
 </div>
 <script>
@@ -78,8 +81,9 @@ let tm;window.__stageEvent=(m)=>{if(m.type==='busy'){setBusy(m.kind);return;}con
  if(!text)return;el.textContent=text;el.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>el.classList.remove('on'),2600);};
 const LBL={feed:'餵食',bath:'洗澡',ball:'玩球',five:'擊掌'};let cur=null;
 /* 互動中：該按鈕變成「結束」，其他按鈕暫停 */
-const setBusy=(k)=>{cur=k;document.querySelectorAll('[data-k]').forEach((b)=>{const me=b.dataset.k===k;b.classList.toggle('on',me);b.textContent=me?'結束':LBL[b.dataset.k];b.disabled=!!k&&!me;});document.querySelectorAll('[data-t]').forEach((b)=>b.disabled=!!k);};
-let fi=0;document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;if(cur===k){window.petCmd({type:'cancel'});return;}const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}window.petCmd(m);});
+const setBusy=(k)=>{cur=k;document.querySelectorAll('[data-k]').forEach((b)=>{const me=b.dataset.k===k;b.classList.toggle('on',me);b.textContent=me?'結束':LBL[b.dataset.k];b.disabled=!!k&&!me;});document.querySelectorAll('[data-t],[data-b]').forEach((b)=>b.disabled=!!k);};
+let fi=0,BALL='tennis';document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>{BALL=b.dataset.b;document.querySelectorAll('[data-b]').forEach((x)=>x.classList.toggle('sel',x===b));});
+document.querySelectorAll('[data-k]').forEach((b)=>b.onclick=()=>{const k=b.dataset.k;if(cur===k){window.petCmd({type:'cancel'});return;}const m={type:'interact',kind:k};if(k==='feed'){m.food=FOODS[fi++%FOODS.length];}if(k==='ball'){m.ball=BALL;}window.petCmd(m);});
 document.querySelectorAll('[data-t]').forEach((b)=>b.onclick=()=>{window.petCmd({type:'tutorial',kind:b.dataset.t});__stageEvent({type:'hint',text:b.dataset.t==='pat'?'跟著白點：在頭上來回摸':'跟著白點：在肚子上快速搓'});});
 setTimeout(()=>{if(cur)return;window.petCmd({type:'tutorial',kind:'pat'});__stageEvent({type:'hint',text:'跟著白點：在頭上來回摸'});},1500);
 document.querySelectorAll('[data-h]').forEach((b)=>{if(b.dataset.h===H)b.classList.add('sel');b.onclick=()=>{location.hash=b.dataset.h;location.reload();};});
