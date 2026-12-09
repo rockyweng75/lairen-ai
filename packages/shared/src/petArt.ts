@@ -1049,8 +1049,10 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     const x = BIRD ? (far ? -3 : 3) : (fr ? 1 : -1) * bl * 0.55 + (far ? -3 : 0), y = by + bh * 0.35;
     const L = -y, sh = (v: string) => far ? dk(v, 0.18) : v, col = sh(BPANDA || RPAN ? limbC : base), scol = sh(limbC || base);
     if (BIRD) {
-      const L1 = Math.max(6, bh * 0.35), L2 = L - L1 * 0.6, leg2 = dk(C.art.pet16, far ? 0.25 : 0);
-      return `<g transform="translate(${r(x)},${r(y)})"><g id="${id}s${i}"><ellipse cx="0" cy="${r(L1 * 0.3)}" rx="${r(lw + 2.5)}" ry="${r(L1 * 0.65)}" fill="${far ? dk(c3, 0.15) : c3}" ${stk}/><g transform="translate(0,${r(L1 * 0.6)}) rotate(-14)"><g id="${id}k${i}"><path d="M0,0V${r(L2)}M0,${r(L2)}l7,1M0,${r(L2)}l-4,1.5M0,${r(L2)}l3,-1" fill="none" stroke="${leg2}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g>`;
+      /* 猛禽黃腳＋黑爪；貓頭鷹腳上覆羽（與正面一致） */
+      const L1 = Math.max(6, bh * 0.35), L2 = L - L1 * 0.6, leg2 = dk(H === 'raptor' ? C.art.pet10 : C.art.pet16, far ? 0.25 : 0);
+      const RP = H === 'raptor', fthC = dk(SNOWY ? C.art.white : c3, far ? 0.15 : 0), claws = RP ? `<path d="M${r(7.5)},${r(L2 + 1)}l1.2,1.4M${r(-4.6)},${r(L2 + 1.6)}l-1,1.2M${r(3.4)},${r(L2 - 1.2)}l1.2,0.6" stroke="${C.art.ink}" stroke-width="1.4" stroke-linecap="round"/>` : '', fth = RP && OWL ? `<path d="M0,0V${r(L2 * 0.8)}" stroke="${OL}" stroke-width="${r(lw + 5.4)}" stroke-linecap="round"/><path d="M0,0V${r(L2 * 0.8)}" stroke="${fthC}" stroke-width="${r(lw + 3)}" stroke-linecap="round"/>` : '';
+      return `<g transform="translate(${r(x)},${r(y)})"><g id="${id}s${i}"><ellipse cx="0" cy="${r(L1 * 0.3)}" rx="${r(lw + 2.5)}" ry="${r(L1 * 0.65)}" fill="${far ? dk(c3, 0.15) : c3}" ${stk}/><g transform="translate(0,${r(L1 * 0.6)}) rotate(-14)"><g id="${id}k${i}"><path d="M0,0V${r(L2)}M0,${r(L2)}l7,1M0,${r(L2)}l-4,1.5M0,${r(L2)}l3,-1" fill="none" stroke="${leg2}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="round"/>${fth}${claws}</g></g></g></g>`;
     }
     const hind = !front, L1 = L * (hind ? 0.5 : 0.48), L2 = L - L1 + 2;
     const tw = (hind ? 1.55 : 1.15) * lw * (H === 'rabbit' && hind ? 1.3 : 1), sw = lw * 0.9;
@@ -1409,7 +1411,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 猛禽頭部（頭的剪裁內，與正面一致）：大冠鷲深色頭＋眼周黃色裸皮、領角鴞與褐林鴞臉盤、鳳頭蒼鷹灰頭＋白喉中線、倉鴞白色心形臉、遊隼深色頭罩＋鬍鬚紋＋白頰、雪鴞頭上黑點 */
   const disc2 = (col: string, rim: string) => `<ellipse cx="${r(hr * 0.42)}" cy="${r(hr * 0.02)}" rx="${r(hr * 0.62)}" ry="${r(hr * 0.82)}" fill="${col}" stroke="${rim}" stroke-width="2"/>`;
   const raptIn = H !== 'raptor' ? '' : CSE ? `<rect x="${r(-hr * 1.1)}" y="${r(-hr * 1.1)}" width="${r(hr * 2.2)}" height="${r(hr * 2.2)}" fill="${rpD}" opacity=".75"/><path d="M${r(ex - hr * 0.2)},${r(ey - hr * 0.18)}Q${r(hr * 1.0)},${r(ey - hr * 0.15)} ${r(hr * 0.9)},${r(ey + hr * 0.2)}Q${r(ex + hr * 0.1)},${r(ey + hr * 0.35)} ${r(ex - hr * 0.2)},${r(ey - hr * 0.18)}Z" fill="${C.art.pet10}"/>`
-    : SCOPS ? disc2(c3, rpD) : BROWN ? disc2(dk(c1, 0.1), rpD) + `<path d="M${r(ex - hr * 0.3)},${r(ey - hr * 0.3)}Q${r(ex + hr * 0.1)},${r(ey - hr * 0.42)} ${r(hr * 0.95)},${r(ey - hr * 0.2)}" fill="none" stroke="${C.art.white}" stroke-width="2.4" stroke-linecap="round"/>`
+    : SCOPS ? disc2(c3, rpD) + `<path d="M${r(-hr * 0.05)},${r(hr * 0.72)}Q${r(hr * 0.45)},${r(hr * 0.98)} ${r(hr * 0.95)},${r(hr * 0.62)}" fill="none" stroke="${C.art.white}" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>` : BROWN ? disc2(dk(c1, 0.1), rpD) + `<path d="M${r(ex - hr * 0.3)},${r(ey - hr * 0.3)}Q${r(ex + hr * 0.1)},${r(ey - hr * 0.42)} ${r(hr * 0.95)},${r(ey - hr * 0.2)}" fill="none" stroke="${C.art.white}" stroke-width="2.4" stroke-linecap="round"/>`
     : BARN ? `<path d="M${r(hr * 0.15)},${r(-hr * 0.75)}Q${r(hr * 0.5)},${r(-hr * 0.55)} ${r(hr * 0.75)},${r(-hr * 0.8)}Q${r(hr * 1.2)},${r(-hr * 0.2)} ${r(hr * 0.75)},${r(hr * 0.6)}Q${r(hr * 0.45)},${r(hr * 0.9)} ${r(hr * 0.1)},${r(hr * 0.6)}Q${r(-hr * 0.15)},${r(-hr * 0.1)} ${r(hr * 0.15)},${r(-hr * 0.75)}Z" fill="${C.art.white}" stroke="${rpD}" stroke-width="1.8"/>`
     : CGH ? `<rect x="${r(-hr * 1.1)}" y="${r(-hr * 1.1)}" width="${r(hr * 2.2)}" height="${r(hr * 2.2)}" fill="${C.palettes[4][1]}"/><path d="M${r(hr * 0.05)},${r(hr * 1.1)}Q${r(hr * 0.3)},${r(hr * 0.35)} ${r(hr * 1.1)},${r(hr * 0.3)}V${r(hr * 1.1)}Z" fill="${C.art.white}"/><path d="M${r(hr * 0.55)},${r(hr * 0.45)}V${r(hr * 1.0)}" stroke="${C.art.ink}" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`
     : FALC ? `<path d="M${r(-hr * 1.1)},${r(hr * 0.5)}Q${r(-hr * 0.2)},${r(hr * 0.25)} ${r(ex - hr * 0.25)},${r(hr * 0.15)}L${r(ex - hr * 0.05)},${r(hr * 0.85)}L${r(ex + hr * 0.18)},${r(hr * 0.85)}L${r(ex + hr * 0.12)},${r(ey + hr * 0.15)}Q${r(hr * 1.0)},${r(ey + hr * 0.1)} ${r(hr * 1.1)},${r(-hr * 0.1)}V${r(-hr * 1.1)}H${r(-hr * 1.1)}Z" fill="${rpD}"/>`
@@ -1426,12 +1428,14 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     BMIX ? `<ellipse cx="${r(-hr * 0.35)}" cy="${r(-hr * 0.55)}" rx="${r(hr * 0.45)}" ry="${r(hr * 0.35)}" fill="${C.art.white}"/>` : '',
   ].join('');
   /* 眼圈：文鳥紅眼圈、愛情鳥與鳳頭鸚鵡白眼圈 */
-  const birdRing = JAVA || LOVE || COCK ? `<circle cx="${r(ex)}" cy="${r(ey)}" r="${r(hr * 0.24)}" fill="none" stroke="${JAVA ? C.art.pet20 : C.art.white}" stroke-width="${JAVA ? 2.2 : 2.6}"/>` : '';
+  const birdRing = JAVA || LOVE || COCK || FALC || CSE ? `<circle cx="${r(ex)}" cy="${r(ey)}" r="${r(hr * 0.24)}" fill="none" stroke="${JAVA ? C.art.pet20 : FALC || CSE ? C.art.pet10 : C.art.white}" stroke-width="${JAVA ? 2.2 : 2.6}"/>` : '';
   const birdFx = !BIRD ? '' : [
     TIEL ? crest(3, 14, C.art.pet10) + `<circle cx="${r(hr * 0.35)}" cy="${r(hr * 0.32)}" r="${r(hr * 0.26)}" fill="${C.art.pet16}"/>` : '',
     COCK ? crest(4, 18, C.art.pet3) : '',
     JAVA ? `<ellipse cx="${r(hr * 0.25)}" cy="${r(hr * 0.35)}" rx="${r(hr * 0.5)}" ry="${r(hr * 0.35)}" fill="${C.art.white}"/>` : '',
     OWL ? `<path d="M${r(ex - 3)},${r(-hr * 0.85)}Q${r(ex - hr * 0.55)},${r(ey)} ${r(ex - 1)},${r(hr * 0.75)}" fill="none" stroke="${dk(headFill, 0.35)}" stroke-width="1.8" stroke-linecap="round"/>` : '',
+    /* 大冠鷲眼前到嘴基的黃色裸皮 */
+    CSE ? `<path d="M${r(ex + hr * 0.12)},${r(ey - hr * 0.26)}Q${r(hr * 0.75)},${r(-hr * 0.32)} ${r(hr * 0.86)},-4L${r(hr * 0.86)},3Q${r(hr * 0.65)},${r(ey + hr * 0.36)} ${r(ex + hr * 0.12)},${r(ey + hr * 0.26)}Z" fill="${C.art.pet10}"/>` : '',
     /* 大冠鷲黑白冠羽、鳳頭蒼鷹短冠羽（後腦） */
     CSE || CGH ? `<path d="M${r(-hr * 0.55)},${r(-hr * 0.78)}Q${r(-hr * 1.15)},${r(-hr * 1.05)} ${r(-hr * 1.35)},${r(-hr * 0.75)}Q${r(-hr * 1.0)},${r(-hr * 0.55)} ${r(-hr * 0.8)},${r(-hr * 0.45)}Z" fill="${CSE ? dk(c1, 0.7) : C.palettes[4][1]}" ${stk}/>${CSE ? `<path d="M${r(-hr * 0.75)},${r(-hr * 0.7)}Q${r(-hr * 1.05)},${r(-hr * 0.85)} ${r(-hr * 1.25)},${r(-hr * 0.75)}" fill="none" stroke="${C.art.white}" stroke-width="1.4" stroke-linecap="round"/>` : ''}` : '',
     SCOPS ? `<path d="M${r(-hr * 0.1)},${r(-hr * 0.85)}l-3,-8l7,6Z" fill="${headFill}" ${stk}/>` : '',
