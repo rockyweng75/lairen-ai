@@ -19,6 +19,7 @@
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
 - #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot：需 `npx expo prebuild --clean` 重建 APK
 - #147 電子寵物與帶寵物出門：已合併；待實機確認舞台動畫、AR 轉動方向與比例、合照位置、計步與定位（見 handoff「電子寵物」）。改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
+- #155 寵物美術正側一致（各品種造型、側面動作與躺姿）：已合併；待實機確認舞台側面走路、躺姿與互動動作、各品種在小尺寸下是否清楚。後續可做：米克斯狗側面毛紋、台灣犬大腿寬度、貴賓頭部、格狀小圖腿長
 - #144 使用教學：官網步驟與費用待擁有者實機對照修正（`packages/shared/src/guides.ts`，改完更新 `verifiedAt`）
 - #59 硬體證明：部分手機的葉憑證有效期間異常，實機若驗證失敗先看「憑證已過期或尚未生效」
 - Dependabot：#66～#76、#119；@noble 1→2 為大版本，需驗證加密相容（舊資料可解密）後才合併
