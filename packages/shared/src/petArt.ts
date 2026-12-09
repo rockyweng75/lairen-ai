@@ -1150,8 +1150,10 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     stub: `<ellipse cx="-3" cy="-1" rx="6" ry="5" fill="${BPANDA ? C.art.white : base}" ${stk}/>`,
     flag: `<path d="M0,0Q-8,-6 -6,-14Q2,-12 2,-2Z" fill="${C.art.white}" ${stk}/><path d="M-1,-2Q-5,-7 -4,-12" stroke="${dk(c2, 0.4)}" stroke-width="2" fill="none"/>`,
     thick: H === 'pangolin' ? (() => { const tl = PBLK ? 1.2 : PSUN ? 1.15 : PTEM ? 0.8 : 1, tw = PTEM || PGNT ? 1.2 : 1;
-      const plates = [[-30, 2, 5.5], [-21, -1, 7], [-11, -3, 8.5], [-1, -4, 9.5]].map(([x, y, w]) => `<path d="M${x + w},${r(y - w * 0.6)}Q${r(x - w * 0.3)},${r(y - w * 0.7)} ${x - w},${y}Q${r(x - w * 0.3)},${r(y + w * 0.7)} ${x + w},${r(y + w * 0.6)}" fill="${pgC}" stroke="${OL}" stroke-width="1.4"/>`).join('');
-      return `<g transform="${PBLK ? 'rotate(24) ' : ''}scale(${tl},${tw})"><path d="M4,-9Q-30,-13 -42,6Q-26,6 4,11Z" fill="${PBLK ? dk(c2, 0.3) : dk(pgC, 0.12)}" ${stk}/>${plates}</g>`; })()
+      const plates = [[-32, 3, 5.5], [-23, 0, 7], [-13, -2, 8.5], [-2, -3, 9.5], [9, -2, 10]].map(([x, y, w]) => `<path d="M${x + w},${r(y - w * 0.6)}Q${r(x - w * 0.3)},${r(y - w * 0.7)} ${x - w},${y}Q${r(x - w * 0.3)},${r(y + w * 0.7)} ${x + w},${r(y + w * 0.6)}" fill="${pgC}" stroke="${OL}" stroke-width="1.4"/>`).join('');
+      /* 尾根往身體裡收（上緣順著背線延伸、下緣接腹部），鱗片剪裁在尾巴輪廓內，接合處沒有硬邊 */
+      const tD = 'M20,2C14,-9 2,-12 -10,-11C-24,-10 -36,-4 -43,6C-30,9 -14,11 2,11C10,11 16,8 20,2Z';
+      return `<g transform="${PBLK ? 'rotate(24) ' : ''}scale(${tl},${tw})"><defs><clipPath id="${id}ptc"><path d="${tD}"/></clipPath></defs><path d="${tD}" fill="${PBLK ? dk(c2, 0.3) : dk(pgC, 0.12)}" ${stk}/><g clip-path="url(#${id}ptc)">${plates}</g><path d="${tD}" fill="none" ${stk}/></g>`; })()
       : `<path d="M4,-8Q-30,-12 -40,8Q-26,4 4,10Z" fill="${dk(c1, 0.12)}" ${stk}/>${[-6, -16, -26].map((x) => `<path d="M${x},-7q-4,7 0,13" fill="none" stroke="${OL}" stroke-width="1.5"/>`).join('')}`,
     feather: birdTail(),
     none: '',
