@@ -64,6 +64,17 @@ const HAMSTER_SHAPE: PetShape = { head: { w: 0.86, cy: -58, ry: 26, p: 2 }, body
 const EAGLE_SHAPE: PetShape = { head: { w: 0.6, cy: -96, ry: 19, p: 2.3 }, body: { w: 0.98, cy: -50, ry: 44, taper: 0.55 }, fy: -97, eb: -110, ny: -78, w: 0.96 };
 /** 貓頭鷹：大圓頭幾乎和身體連成一體、沒有脖子 */
 const OWL_SHAPE: PetShape = { head: { w: 0.94, cy: -66, ry: 28, p: 2.2 }, body: { w: 1, cy: -36, ry: 36, taper: 0.22 }, fy: -66, eb: -88, ny: -42, w: 1 };
+/** 猛禽各品種頭型（正面 w／ry／p、側面寬高倍率與超橢圓指數）：白頭海鵰大而頂平、游隼小圓頭、大冠鷲寬頭、鳳頭蒼鷹小頭；雪鴞最圓最大、倉鴞寬而頂平、領角鴞較小偏方、褐林鴞大圓頭 */
+export const RAPTOR_HEAD: Record<string, { w: number; ry: number; p: number; sx: number; sy: number; sp: number }> = {
+  vmark: { w: 0.68, ry: 21, p: 2.8, sx: 1.1, sy: 0.9, sp: 2.8 },
+  solid: { w: 0.55, ry: 18, p: 2, sx: 0.96, sy: 0.96, sp: 2 },
+  belly: { w: 0.65, ry: 20, p: 2.5, sx: 1.06, sy: 0.92, sp: 2.5 },
+  stripes: { w: 0.53, ry: 17.5, p: 2.3, sx: 0.98, sy: 0.88, sp: 2.3 },
+  feather: { w: 1, ry: 30, p: 2, sx: 1.14, sy: 1.1, sp: 2 },
+  scales: { w: 0.93, ry: 27, p: 2.9, sx: 1.08, sy: 1.02, sp: 2.9 },
+  spots: { w: 0.84, ry: 25, p: 2.7, sx: 1, sy: 0.98, sp: 2.7 },
+  none: { w: 0.97, ry: 29, p: 2.05, sx: 1.12, sy: 1.06, sp: 2.05 },
+};
 const BIRD_SHAPE: PetShape = { head: { w: 0.62, cy: -84, ry: 18 }, body: { w: 1, cy: -46, ry: 34, taper: 0.4 }, fy: -84, eb: -96, ny: -68, w: 1 };
 /** 寵物鳥：圓頭與水滴身體連成一體（鸚鵡、文鳥的胖胖坐姿） */
 const PETBIRD_SHAPE: PetShape = { head: { w: 0.7, cy: -80, ry: 22 }, body: { w: 0.98, cy: -42, ry: 37, taper: 0.42 }, fy: -82, eb: -96, ny: -64, w: 0.98 };
@@ -213,7 +224,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, F = petFaceOf(s);
   /** 表情的各部位（一次只有一個主要表情） */
   const HAPPY = F === 'happy', CALM = F === 'happy' || F === 'ok' || F === 'sleepy', LID = F === 'sleepy' || F === 'sick', OMOUTH = F === 'hungry';
-  const shape = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : OWL ? OWL_SHAPE : EAGLE ? EAGLE_SHAPE : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
+  const shape = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : rp ? (() => { const b = OWL ? OWL_SHAPE : EAGLE_SHAPE, k = RAPTOR_HEAD[rp]; return k ? { ...b, head: { ...b.head, w: k.w, ry: k.ry, p: k.p } } : b; })() : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
   const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD || CLONG ? [shape.ny * sy + 4, -4] : LONGH ? [-40 * sy, -3] : SNOWY || POLAR ? [-50 * sy, -4] : undefined);
   const sh = `<path d="${bodyD}"/>`;
@@ -1453,8 +1464,11 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     return `<path d="M${r(mx - 3.4)},${r(ly + 0.3)}l1.1,3.2l1.4,-3Z" fill="${C.art.white}" stroke="${C.art.ink}" stroke-width=".8" stroke-linejoin="round"/>`
       + `<path d="M${r(n1x - 1.5)},${r(n1y + nh)}L${r(mx)},${r(ly)}Q${r(mx - back * 0.45)},${r(ly + 2.6)} ${r(mx - back)},${r(ly - 0.2)}" fill="none" stroke="${C.art.ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   })();
+  /* 猛禽側面頭型：依品種的寬高與超橢圓指數（頂平的鷹、圓的鴞） */
+  const rhk = H === 'raptor' ? RAPTOR_HEAD[pt] : undefined;
+  const bhD = rhk ? 'M' + Array.from({ length: 48 }, (_, i) => { const t = (i / 48) * Math.PI * 2, cx = Math.cos(t), cy = Math.sin(t); return `${r(hr * rhk.sx * Math.sign(cx) * Math.abs(cx) ** (2 / rhk.sp))},${r(hr * 0.95 * rhk.sy * Math.sign(cy) * Math.abs(cy) ** (2 / rhk.sp))}`; }).join('L') + 'Z' : `M${r(-hr)},0a${r(hr)} ${r(hr * 0.95)} 0 1 0 ${r(hr * 2)} 0a${r(hr)} ${r(hr * 0.95)} 0 1 0 ${r(-hr * 2)} 0Z`;
   const headShape = BIRD
-    ? `<defs><clipPath id="${id}hc"><ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}"/></clipPath></defs><ellipse cx="0" cy="0" rx="${r(hr)}" ry="${r(hr * 0.95)}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${mgHead}${birdIn}${shadeD(`M${r(-hr)},0a${r(hr)} ${r(hr * 0.95)} 0 1 0 ${r(hr * 2)} 0a${r(hr)} ${r(hr * 0.95)} 0 1 0 ${r(-hr * 2)} 0Z`, 2, -3.5, 0.12)}<ellipse cx="${r(-hr * 0.1)}" cy="${r(-hr * 0.6)}" rx="${r(hr * 0.4)}" ry="${r(hr * 0.16)}" fill="${C.art.white}" opacity=".22"/></g>${birdFx}${birdRing}${brow}`
+    ? `<defs><clipPath id="${id}hc"><path d="${bhD}"/></clipPath></defs><path d="${bhD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${mgHead}${birdIn}${shadeD(bhD, 2, -3.5, 0.12)}<ellipse cx="${r(-hr * 0.1)}" cy="${r(-hr * 0.6)}" rx="${r(hr * 0.4)}" ry="${r(hr * 0.16)}" fill="${C.art.white}" opacity=".22"/></g>${birdFx}${birdRing}${brow}`
     : `<defs><clipPath id="${id}hc"><path d="${headD}"/></clipPath></defs><path d="${headD}" fill="${headFill}" ${stk}/><g clip-path="url(#${id}hc)">${muzzle}${faceFx}${shadeD(headD, 2.5, -4, 0.12)}<ellipse cx="${r(h * 0.1)}" cy="${r(-h * 0.62)}" rx="${r(h * 0.38)}" ry="${r(h * 0.16)}" fill="${C.art.white}" opacity=".22" transform="rotate(12,${r(h * 0.1)},${r(-h * 0.62)})"/>${tigPad}<g id="${id}smn">${TIG ? tigLip : mouth}</g>${hiss}${tuft}</g>${brow}`;
   /* 駝鹿下巴的垂肉 */
   const dewlap = MOOSE ? `<path d="M${r(chx - 7)},${r(chy - 2)}Q${r(chx - 7)},${r(chy + 9)} ${r(chx - 4)},${r(chy + 10)}Q${r(chx - 1)},${r(chy + 9)} ${r(chx - 1)},${r(chy - 2)}Z" fill="${dk(headFill, 0.1)}" ${stk}/>` : '';
