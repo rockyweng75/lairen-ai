@@ -8,7 +8,7 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { BottomSheet, Button, FormField, SegmentedControl } from '../../components';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
-import { PetSceneImage, PetThumb } from './PetCard';
+import { PetSceneImage, PetThumb, type PetLook } from './PetCard';
 
 type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props';
 
@@ -20,7 +20,7 @@ export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
  */
 export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage }: {
   visible: boolean; onClose: () => void; initial: PetDraft; level: number; adopting: boolean;
-  onSave: (d: PetDraft) => string | null; look: { full: number; mood: number; clean: number }; stage: number;
+  onSave: (d: PetDraft) => string | null; look: PetLook; stage: number;
 }) {
   const t = useTheme();
   const { width: winW } = useWindowDimensions();
@@ -62,7 +62,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   );
   const sceneCard = (key: string, label: string, scene: PetScene, selected: boolean, need: number | null, onPress: () => void, testID: string, i: number, role: 'radio' | 'button' = 'radio') => (
     <ShowcaseCard key={key} label={label} selected={selected} need={need} onPress={onPress} testID={testID} width={sceneW} role={role} flush>
-      <PetSceneImage id={`s${i}${sec.slice(0, 3)}`} parts={d.parts} scene={scene} look={look} stage={stage} time={petTimeOfDay(scene)} height={Math.round(sceneW * 0.75)} />
+      <PetSceneImage id={`s${i}${sec.slice(0, 3)}`} parts={d.parts} scene={scene} look={look} stage={stage} time={petTimeOfDay(scene)} height={Math.round(sceneW * 0.75)} emote={false} />
     </ShowcaseCard>
   );
   const partChips = (k: PetPartKey) => (
@@ -134,7 +134,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       header={<>
         <View style={{ alignItems: 'center' }} testID="pet-preview">
           {step === 'custom' && tab === 'scene'
-            ? <PetSceneImage id="preview" parts={d.parts} scene={d.scene} look={look} stage={stage} time={now} height={120} />
+            ? <PetSceneImage id="preview" parts={d.parts} scene={d.scene} look={look} stage={stage} time={now} height={120} emote={false} />
             : <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />}
         </View>
         {step === 'type' ? <Text style={[t.type.label, { color: t.c.ink2, textAlign: 'center' }]}>第 1 步：選寵物類型</Text> : <>

@@ -55,7 +55,7 @@ describe('petArt', () => {
     for (const em of PET_EYE_MODES) expect(svg).toContain(`id="pe_${em}"`);
     expect(meta.k).toBe(1);
   });
-  it('狀態反映在外觀：髒污、眼淚、餓的嘴', () => {
+  it('狀態反映在外觀：髒污', () => {
     const sad = petSvg(DEFAULT_PET_PARTS, { full: 10, mood: 10, clean: 10, stage: 1 }, 'x', 'open', C).svg;
     const ok = petSvg(DEFAULT_PET_PARTS, look, 'x', 'open', C).svg;
     expect(sad).toContain(C.art[Object.keys(C.art).find((k) => C.art[k] === '#7d5d3f')!]);
@@ -133,8 +133,9 @@ describe('petArt', () => {
     expect(bodyLen(dog({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(dog({ pattern: 'belly' })) * 1.5); // 黃金獵犬：長毛長在外框上（不是外疊）
     expect(dog({ pattern: 'feather', mouth: 'smile' })).toContain(`fill="${C.art.pet15}"/><path d="M0,`); // 黃金獵犬招牌笑臉（吐舌）
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
-    expect(legOf(dog({ pattern: 'none' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 米克斯：修長獵犬，腿比較長
-    expect(dog({ pattern: 'none' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 仿台灣犬：密集斷續波浪直紋
+    expect(legOf(dog({ pattern: 'stripes' }))).toBeLessThan(legOf(dog({ pattern: 'belly' })) - 10); // 台灣犬：修長獵犬，腿比較長
+    expect(dog({ pattern: 'stripes' }).split('stroke-linejoin="round" opacity').length).toBeGreaterThan(40); // 台灣犬：密集斷續虎斑
+    expect(dog({ pattern: 'stripes' })).toContain('M0,0C20,-3 29,-20 23,-36'); // 台灣犬：鐮刀尾（與側面一致）
     expect(dog({ pattern: 'vmark' })).toContain(`fill="${C.palettes[3][1]}"`); // 哈士奇藍眼
     expect(dog({ pattern: 'belly' })).not.toContain(`fill="${C.palettes[3][1]}"`);
   });
@@ -235,7 +236,7 @@ describe('petArt', () => {
     for (const v of PET_PART_OPTIONS.pattern) expect(bad(wcat({ pattern: v[0] }, 'anim'))).toBe(false);
     expect(PET_PATTERN_BREED.leopardcat?.spots).toBe('石虎');
     expect(PET_PATTERN_BREED.leopardcat?.none).toBe('雲豹');
-    expect(wcat({ pattern: 'stripes' })).toContain(`fill="${C.art.ink}" opacity=".85"`); // 老虎：黑色條紋
+    expect(wcat({ pattern: 'stripes' })).toContain(`fill="${C.art.ink}" opacity=".88"`); // 老虎：黑色條紋
     expect(wcat({ pattern: 'feather' }).length).toBeGreaterThan(wcat({ pattern: 'solid' }).length); // 獅子：鬃毛
   });
   it('穿山甲：花紋對應種類，每種外觀都不同', () => {

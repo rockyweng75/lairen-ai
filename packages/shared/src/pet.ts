@@ -4,6 +4,7 @@
  * 只存 Pet（id＝成員 id）：名字、部位、背景（docs/data-model.md §12）。
  */
 import { addDays } from './stock';
+import type { PetFace } from './petArt';
 
 // ── 部位與背景選項 ─────────────────────────────────
 
@@ -360,6 +361,21 @@ export const PET_MOTIONS: readonly PetMotion[] = [
   ['look', '看看四周', 1.6], ['wag', '搖尾巴', 1.6], ['walk', '走動', 2.4], ['run', '小跑步', 2.2], ['hop', '跳一下', 0.7], ['wave', '揮手', 1.6], ['dance', '跳舞', 3],
   ['stretch', '伸懶腰', 1.6], ['spin', '開心轉圈', 1], ['yawn', '打哈欠', 1.8], ['rumble', '肚子咕嚕', 1.6], ['shake', '抖灰塵', 1.2],
 ];
+
+/**
+ * 狀態的對應動作（舞台待機時依主要表情穿插；表情一變也會先做一次）：台詞只描述樣子，不說原因。
+ * 普通沒有額外動作；病倒時躺著不動。
+ */
+export const PET_FACE_MOTIONS: Record<PetFace, readonly PetMotion[]> = {
+  happy: [['bounce', '蹦蹦跳', 1.6, '（開心得蹦蹦跳）'], ['hum', '哼歌', 2.4, '（哼著歌，搖頭晃腦）']],
+  ok: [],
+  hungry: [['lick', '舔嘴巴', 2, '（盯著飯碗，舔舔嘴巴）'], ['rumble', '肚子咕嚕', 1.6]],
+  dirty: [['scratch', '抓癢', 1.8, '（抓抓抓，好像哪裡癢癢的）'], ['shake', '抖灰塵', 1.2]],
+  sleepy: [['doze', '打瞌睡', 3, '（頭一點一點的…又驚醒）'], ['yawn', '打哈欠', 1.8]],
+  bored: [['sigh', '嘆氣', 2.2, '唉～'], ['kick', '撥地板', 2.2, '（用腳撥著地板發呆）']],
+  sick: [['shiver', '發抖', 2.2, '（縮成一團，有點發抖）'], ['sneeze', '打噴嚏', 1.6, '哈啾！']],
+  down: [],
+};
 
 /** 參考真實動物的習性動作（含台灣原生動物） */
 export const PET_HABIT_MOTIONS: Record<PetHabit, readonly PetMotion[]> = {
