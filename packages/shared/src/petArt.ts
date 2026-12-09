@@ -620,7 +620,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   }
   const hl = shade + `<ellipse cx="${r(hw * 0.35)}" cy="-4" rx="${r(hw)}" ry="20" fill="${c[2]}" opacity=".3"/>` + (p.fur === 'smooth' ? `<ellipse cx="${r(-hw * 0.38)}" cy="${r(top * 0.72)}" rx="10" ry="6" fill="${C.art.white}" opacity=".8" transform="rotate(-25 ${r(-hw * 0.38)} ${r(top * 0.72)})"/>` : '');
   let fur = '';
-  if (p.fur === 'tuft' && !wc && !br && !MAC && !DEER && !rb) fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
+  if (p.fur === 'tuft' && !wc && !br && !MAC && !DEER && !rb && !hm) fur = `<path d="M-2,${top + 4}c-6,-12 4,-22 11,-15c-7,-2 -10,4 -5,11" fill="${c[1]}" ${stk}/>`;
   // 黃金獵犬長毛：柔軟往下垂的波浪毛束（不是尖刺），身側由上而下層層覆蓋
   if (GOLD) fur = `<path d="M-7,${r(top + 4)}C-5,${r(top - 3)} -1,${r(top - 3)} 0,${r(top + 2)}C1,${r(top - 4)} 6,${r(top - 3)} 7,${r(top + 4)}" fill="none" stroke="${OL}" stroke-width="1.6" stroke-linecap="round"/>`;
   else if (POODLE) { const rx = PRX, ry = PRY; fur = [200, 225, 250, 270, 290, 315, 340].map((deg) => { const t = deg * Math.PI / 180, x = Math.cos(t) * (rx - 4), y = fy - 2 + Math.sin(t) * (ry - 4); return `<path d="M${r(x - 3)},${r(y)}a3,3 0 1,1 3.5,2.6" fill="none" stroke="${c[2]}" stroke-width="1.3" stroke-linecap="round" opacity=".5"/>`; }).join(''); }
@@ -966,7 +966,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const OWL = is('raptor', 'spots', 'scales', 'feather', 'none'), SCOPS = is('raptor', 'spots'), BALD = is('raptor', 'vmark'), FALC = is('raptor', 'solid');
   const catD = dk(c1, 0.5), dalC = dk(c2, 0.55);
   /* 底色：大麥町、北極熊白底 */
-  const RWHITE = is('rabbit', 'spots', 'vmark', 'none'), base = DAL || POLAR || BPANDA || RWHITE ? C.art.white : c1;
+  const RWHITE = is('rabbit', 'spots', 'vmark', 'none'), HWHITE = is('hamster', 'scales', 'none'), base = DAL || POLAR || BPANDA || RWHITE || HWHITE ? C.art.white : c1;
   /* 四肢顏色：重點色（暹羅、喜馬拉雅）與貓熊的腳是深色；白襪（賓士、三花、米克斯貓、布偶）只有腳掌附近白 */
   const limbC = CPT || HIMA ? catD : BPANDA ? dk(C.art.white, 0.82) : RPAN ? dk(c1, 0.55) : '';
   const sockC = TUX || CALI || CMIX || is('cat', 'feather') || SHIBA ? C.art.white : '';
@@ -1144,10 +1144,21 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   let pat = '', tigRump = '', tigFore = '';
   const tigTh: string[] = [];
   if (H === 'pangolin') pat = [0, 1, 2].map((row) => Array.from({ length: 6 }, (_, i) => `<path d="M${r(-bl + 6 + i * 13 + (row % 2) * 6)},${r(by - bh + 6 + row * 11)}q6,9 12,0" fill="none" stroke="${OL}" stroke-width="1.6"/>`).join('')).join('');
-  else if (pt === 'belly' || pt === 'vmark') pat = `<ellipse cx="${r(pt === 'vmark' ? bl * 0.75 : 0)}" cy="${r(by + bh * 0.85)}" rx="${r(pt === 'vmark' ? bl * 0.35 : bl * 0.85)}" ry="${r(bh * 0.55)}" fill="${pt === 'vmark' && H === 'twbear' ? C.art.white : light}"/>`;
+  else if ((pt === 'belly' || pt === 'vmark') && H !== 'hamster') pat = `<ellipse cx="${r(pt === 'vmark' ? bl * 0.75 : 0)}" cy="${r(by + bh * 0.85)}" rx="${r(pt === 'vmark' ? bl * 0.35 : bl * 0.85)}" ry="${r(bh * 0.55)}" fill="${pt === 'vmark' && H === 'twbear' ? C.art.white : light}"/>`;
   /* 靈長類（與正面一致）：身上不畫斑點、條紋、鱗片；狐猴、日本獼猴白／淺肚，紅毛猩猩長毛垂下 */
   else if (H === 'deer' && (pt === 'stripes' || pt === 'scales')) pat = '';
   /* 兔（與正面一致）：英國斑點兔背上一列由大到小的斑點、米克斯白底大色塊、野兔色白肚、雷克斯兔與獅子兔淺色肚子（不畫通用斑點／條紋／鱗片） */
+  /* 倉鼠（與正面一致）：黃金鼠白肚；三線鼠淡色身體＋白肚（弧形分界）＋背線；公婆鼠背部較深、白肚有深色分界、粗背線；布丁鼠奶油色＋白肚；熊貓鼠白底＋腰間黑帶；長毛鼠毛束；米克斯白底色塊 */
+  else if (H === 'hamster') { const hD = dk(c1, 0.55), wb = (y: number, op: number, edge = '') => { const d = `M${r(-bl * 1.1)},${r(y + 3)}Q${r(-bl * 0.6)},${r(y - 5)} ${r(-bl * 0.2)},${r(y + 2)}Q${r(bl * 0.25)},${r(y - 6)} ${r(bl * 0.65)},${r(y + 1)}Q${r(bl * 0.9)},${r(y - 4)} ${r(bl * 1.1)},${r(y)}`; return `<path d="${d}V${r(by + bh * 2)}H${r(-bl * 1.1)}Z" fill="${C.art.white}" opacity="${op}"/>` + (edge ? `<path d="${d}" fill="none" stroke="${edge}" stroke-width="2" stroke-linecap="round" opacity=".55"/>` : ''); };
+    const top = (col: string, op: number) => `<rect x="${r(-bl * 1.2)}" y="${r(by - bh * 2)}" width="${r(bl * 2.4)}" height="${r(bh * 4)}" fill="${col}" opacity="${op}"/>`, dors = (w: number) => `<path d="M${r(-bl * 0.95)},${r(by - bh * 0.92)}Q0,${r(by - bh * 1.12)} ${r(bl * 0.9)},${r(by - bh * 0.95)}" fill="none" stroke="${hD}" stroke-width="${w}" stroke-linecap="round" opacity=".85"/>`;
+    pat = pt === 'belly' ? wb(by + bh * 0.25, 0.92)
+      : pt === 'spots' ? top(C.art.white, 0.58) + wb(by + bh * 0.1, 0.9) + dors(1.8)
+      : pt === 'stripes' ? top(dk(c1, 0.22), 0.55) + wb(by + bh * 0.2, 1, hD) + dors(4.2)
+      : pt === 'vmark' ? top(c3, 0.55) + wb(by + bh * 0.35, 0.8)
+      : pt === 'scales' ? `<path d="M${r(-bl * 0.35)},${r(by - bh * 1.5)}Q${r(-bl * 0.25)},${r(by)} ${r(-bl * 0.35)},${r(by + bh * 1.5)}H${r(bl * 0.15)}Q${r(bl * 0.05)},${r(by)} ${r(bl * 0.15)},${r(by - bh * 1.5)}Z" fill="${hD}"/>`
+      : pt === 'feather' ? `<ellipse cx="0" cy="${r(by + bh * 0.9)}" rx="${r(bl * 0.88)}" ry="${r(bh * 0.5)}" fill="${c3}" opacity=".55"/>` + Array.from({ length: 7 }, (_, i) => `<path d="M${r(-bl * 0.8 + i * bl * 0.27)},${r(by - bh * 0.5 + (i % 2) * 3)}q-2,5 1,${r(bh * 0.9)}" fill="none" stroke="${c2}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`).join('')
+      : pt === 'none' ? `<ellipse cx="${r(-bl * 0.45)}" cy="${r(by - bh * 0.4)}" rx="${r(bl * 0.4)}" ry="${r(bh * 0.65)}" fill="${c1}"/><ellipse cx="${r(bl * 0.35)}" cy="${r(by + bh * 0.1)}" rx="${r(bl * 0.18)}" ry="${r(bh * 0.35)}" fill="${hD}"/>`
+      : ''; }
   else if (H === 'rabbit') pat = pt === 'spots' ? Array.from({ length: 7 }, (_, i) => `<circle cx="${r(bl * (0.55 - i * 0.24))}" cy="${r(by - bh * (0.75 - i * 0.03) + (i % 2) * 2)}" r="${r(3.8 - i * 0.25)}" fill="${c1}"/>`).join('') + [0, 1, 2].map((i) => `<circle cx="${r(bl * (0.45 - i * 0.4))}" cy="${r(by + bh * 0.05)}" r="${r(2.6 - i * 0.3)}" fill="${c1}"/>`).join('')
     : pt === 'none' ? `<ellipse cx="${r(-bl * 0.4)}" cy="${r(by - bh * 0.45)}" rx="${r(bl * 0.38)}" ry="${r(bh * 0.6)}" fill="${c1}"/><ellipse cx="${r(bl * 0.45)}" cy="${r(by - bh * 0.6)}" rx="${r(bl * 0.22)}" ry="${r(bh * 0.4)}" fill="${catD}"/>`
     : `<ellipse cx="0" cy="${r(by + bh * 0.9)}" rx="${r(bl * 0.88)}" ry="${r(bh * 0.5)}" fill="${pt === 'stripes' ? C.art.white : c3}" opacity="${pt === 'stripes' ? 0.9 : 0.6}"/>`;
@@ -1188,7 +1199,6 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
       : `<path d="M${r(x0)},${r(y0)}Q${r(x0 + 3)},${r(yb + th)} ${r(x1)},${r(y1 + th * 0.6)}L${r(x1)},${r(y1 - th * 0.4)}Q${r(x0 + 6)},${r(yb - th)} ${r(x0 + th * 0.8)},${r(y0 - 1)}Z" fill="${BSUN ? C.art.pet23 : C.art.pet6}"/>`; }
   if (TEDDY) pat = `<ellipse cx="${r(bl * 0.15)}" cy="${r(by + bh * 0.45)}" rx="${r(bl * 0.5)}" ry="${r(bh * 0.55)}" fill="${c3}" stroke="${dk(c1, 0.35)}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/><path d="M${r(-bl * 0.9)},${r(by - bh * 0.95)}Q0,${r(by - bh * 1.15)} ${r(bl * 0.85)},${r(by - bh * 0.9)}" fill="none" stroke="${dk(c1, 0.35)}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>`;
   if (RPAN) pat = `<ellipse cx="0" cy="${r(by + bh * 0.9)}" rx="${r(bl * 0.9)}" ry="${r(bh * 0.5)}" fill="${dk(c1, 0.55)}"/>`;
-  if (DJUN) pat = `<path d="M${r(-bl * 0.9)},${r(by - bh * 0.75)}Q0,${r(by - bh * 1.15)} ${r(bl * 0.8)},${r(by - bh * 0.8)}" fill="none" stroke="${dk(c1, 0.55)}" stroke-width="3.2" stroke-linecap="round"/>`;
   if (CLOUD) pat = [[-0.5, -0.5], [0.05, -0.65], [0.5, -0.3], [-0.2, 0.05]].map(([u, v]) => `<ellipse cx="${r(bl * u)}" cy="${r(by + bh * v)}" rx="${r(bl * 0.2)}" ry="${r(bh * 0.24)}" fill="${dk(c1, 0.25)}" stroke="${dk(c1, 0.6)}" stroke-width="1.8"/>`).join('');
   /* 獵豹：白肚＋全身實心小黑點；花豹：淺肚＋梅花斑（中心較深、外圈斷開的黑環）；美洲獅、獅子：淺色肚子 */
   if (CHEE) pat = `<ellipse cx="0" cy="${r(by + bh * 0.95)}" rx="${r(bl * 0.9)}" ry="${r(bh * 0.45)}" fill="${C.art.white}"/>` + Array.from({ length: 36 }, (_, i) => { const u = -0.9 + ((i % 9) + 0.5 + (R() - 0.5) * 0.7 + (Math.floor(i / 9) % 2) * 0.5) * 1.8 / 9.5, v = -1.0 + (Math.floor(i / 9) + 0.5 + (R() - 0.5) * 0.6) * 1.35 / 4; return `<circle cx="${r(bl * u)}" cy="${r(by + bh * v)}" r="${r(1.3 + R() * 0.6)}" fill="${C.art.ink}" opacity=".85"/>`; }).join('');
@@ -1218,7 +1228,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 靈長類耳朵與正面一致：日本獼猴、金絲猴、紅毛猩猩、長臂猿藏在毛裡不畫；狐猴尖耳；黑猩猩大耳（臉色）、松鼠猴小白耳 */
   const MQE = H === 'macaque' ? P : '', mqHide = MQE === 'spots' || MQE === 'vmark' || MQE === 'scales' || MQE === 'none';
   const earKind = BIRD || mqHide ? 'none' : TWD || MQE === 'stripes' ? 'cat' : TIG || BIGC ? 'bear' : H === 'deer' ? 'leaf' : H === 'pangolin' ? 'tiny' : H === 'hamster' || H === 'macaque' || H === 'twbear' ? 'bear' : H === 'rabbit' ? (p.ears === 'lop' ? 'lop' : 'bunny') : p.ears;
-  const earC = is('rabbit', 'spots', 'none') ? c1 : MQE === 'solid' ? C.art.hand1 : MQE === 'feather' ? C.art.white : TIGER ? dk(c1, 0.6) : RPAN ? C.art.white : CPT || HIMA ? catD : DAL ? dalC : HUSKY ? dk(c1, 0.5) : BPANDA ? dk(C.art.white, 0.82) : base;
+  const earC = is('rabbit', 'spots', 'none') ? c1 : is('hamster', 'scales') ? dk(c1, 0.55) : is('hamster', 'none') ? c1 : MQE === 'solid' ? C.art.hand1 : MQE === 'feather' ? C.art.white : TIGER ? dk(c1, 0.6) : RPAN ? C.art.white : CPT || HIMA ? catD : DAL ? dalC : HUSKY ? dk(c1, 0.5) : BPANDA ? dk(C.art.white, 0.82) : base;
   /* 耳朵位置：熊在頭頂偏後、獼猴在頭的側面、鹿往後斜 */
   const earAt: Record<string, [number, number]> = { twbear: [-0.3, 0.06], macaque: [-0.05, 0.85], deer: [-0.3, 0.12] };
   const earPos = MQE === 'stripes' ? [-0.05, 0.02] : earAt[H] ?? [0, 0];
@@ -1294,7 +1304,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const hiss = BIRD ? '' : `<g id="${id}smh" style="display:none"><path d="M${r(n1x - 2)},${r(n1y + nh + 0.5)}Q${r(n1x - 1)},${r(n2y + 4)} ${r(n1x - 4)},${r(chy + 1)}Q${r(n1x - 7 - pm * h * 0.3)},${r((n1y + chy) / 2 + 2)} ${r(n1x - 7 - pm * h * 0.4)},${r(n1y + nh + 1)}Z" fill="${dk(C.art.pet15, 0.45)}" stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"/><path d="M${r(n1x - 3)},${r(n1y + nh + 0.8)}l-1,3.6l-1.4,-3.4Z" fill="${C.art.white}"/></g>`;
   /* 猴臉顏色（坐姿同款）：日本獼猴紅、金絲猴藍、紅毛猩猩／長臂猿深色、狐猴與松鼠猴白 */
   const mFace = P === 'spots' ? C.art.pet15 : P === 'vmark' ? C.art.pet12 : P === 'scales' ? dk(C.art.pet26, 0.35) : P === 'solid' ? C.art.hand1 : P === 'stripes' || P === 'feather' ? C.art.white : P === 'none' ? dk(c1, 0.62) : C.art.pet25;
-  const muzzleC = TIGER || RWHITE ? C.art.white : TWD ? dk(c1, 0.12) : H === 'cat' && pt === 'belly' ? C.art.white : H === 'deer' ? C.art.white : H === 'twbear' ? bearMuz : light;
+  const muzzleC = TIGER || RWHITE || HWHITE ? C.art.white : TWD ? dk(c1, 0.12) : H === 'cat' && pt === 'belly' ? C.art.white : H === 'deer' ? C.art.white : H === 'twbear' ? bearMuz : light;
   const muzzle = BIRD || H === 'pangolin' ? ''
     : H === 'macaque' ? (P === 'scales' ? `<ellipse cx="${r(0.12 * h)}" cy="${r(0.22 * h)}" rx="${r(0.5 * h)}" ry="${r(0.62 * h)}" fill="${dk(c1, 0.1)}" stroke="${OL}" stroke-width="1.2" opacity=".85"/>` : '') + `<path d="M${r(0.05 * h)},${r(-0.45 * h)}C${r(0.6 * h)},${r(-0.55 * h)} ${r(1.2 * h)},${r(-0.3 * h)} ${r(1.2 * h)},${r(0.2 * h)}C${r(1.2 * h)},${r(0.8 * h)} ${r(0.4 * h)},${r(0.9 * h)} ${r(0.1 * h)},${r(0.55 * h)}C${r(-0.1 * h)},${r(0.25 * h)} ${r(-0.12 * h)},${r(-0.2 * h)} ${r(0.05 * h)},${r(-0.45 * h)}Z" fill="${mFace}"${P === 'none' ? ` stroke="${C.art.white}" stroke-width="3"` : ''}/><path d="M${r(0.15 * h)},${r(-0.42 * h)}Q${r(0.55 * h)},${r(-0.6 * h)} ${r(0.92 * h)},${r(-0.28 * h)}" fill="none" stroke="${dk(c1, 0.25)}" stroke-width="3.5" stroke-linecap="round"/>`
     : `<ellipse cx="${r(n1x - pm * h * 0.45 - 4)}" cy="${r((pTop + pBot) * 0.5 * h + 2)}" rx="${r(pm * h * 0.62 + 7)}" ry="${r((pBot - pTop) * h * 0.5 + 2)}" fill="${muzzleC}"/>`;
@@ -1341,6 +1351,12 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
     DUTCH ? `<path d="M${r(h * 0.08)},${r(-h * 1.1)}Q${r(h * 0.6)},${r(-h * 0.85)} ${r(n1x - 1)},${r(n1y - 4)}L${r(n1x + 6)},${r(n1y - 4)}L${r(n1x + 6)},${r(h * 1.1)}L${r(ex - erx - 7)},${r(h * 1.1)}Q${r(ex - erx - 6)},${r(ey + ery + 5)} ${r(ex + erx + 2.5)},${r(ey + ery + 2.5)}Q${r(ex + erx + 4)},${r(ey - ery - 3)} ${r(h * 0.2)},${r(-h * 1.05)}Z" fill="${C.art.white}"/>` : '',
     is('rabbit', 'spots') ? `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx + 3)}" ry="${r(ery + 2.6)}" fill="${c1}"/><ellipse cx="${r(n1x - 4)}" cy="${r(n1y + 2)}" rx="3.6" ry="2.6" fill="${c1}"/>` : '',
     is('rabbit', 'none') ? `<ellipse cx="${r(ex - 1)}" cy="${r(ey - 1)}" rx="${r(erx + 5)}" ry="${r(ery + 4)}" fill="${c1}"/>` : '',
+    /* 倉鼠頭部色調同身體：三線鼠淡色、公婆鼠較深、布丁鼠奶油色；三線鼠、公婆鼠頭頂背線延伸 */
+    is('hamster', 'spots', 'stripes', 'vmark') ? `<rect x="${r(-h * 2)}" y="${r(-h * 2)}" width="${r(h * 4)}" height="${r(h * 4)}" fill="${P === 'spots' ? C.art.white : P === 'stripes' ? dk(c1, 0.22) : c3}" opacity=".55"/>` + (P === 'vmark' ? '' : `<path d="M${r(-h * 0.9)},${r(-h * 0.35)}Q${r(-h * 0.5)},${r(-h * 1.0)} ${r(h * 0.2)},${r(-h * 0.98)}" fill="none" stroke="${dk(c1, 0.55)}" stroke-width="${P === 'stripes' ? 3.4 : 1.6}" stroke-linecap="round" opacity=".85"/>`) : '',
+    /* 倉鼠臉（與正面一致）：白色頰囊（黃金、三線、公婆、布丁）、熊貓鼠黑眼斑、米克斯眼周色塊 */
+    is('hamster', 'belly', 'spots', 'stripes', 'vmark') ? `<ellipse cx="${r(ex - 1)}" cy="${r(ey + ery + 6)}" rx="${r(h * 0.32)}" ry="${r(h * 0.24)}" fill="${C.art.white}" opacity=".8"/>` : '',
+    is('hamster', 'scales') ? `<ellipse cx="${r(ex)}" cy="${r(ey + 0.5)}" rx="${r(erx + 2.4)}" ry="${r(ery + 2)}" fill="${dk(c1, 0.55)}" transform="rotate(-15,${r(ex)},${r(ey)})"/>` : '',
+    is('hamster', 'none') ? `<ellipse cx="${r(ex - 1)}" cy="${r(ey - 1)}" rx="${r(erx + 5)}" ry="${r(ery + 4.5)}" fill="${c1}"/>` : '',
     /* 白尾鹿白眼圈；山羌外露的小獠牙（與正面一致） */
     is('deer', 'belly') ? `<ellipse cx="${r(ex)}" cy="${r(ey)}" rx="${r(erx + 2.4)}" ry="${r(ery + 2.4)}" fill="${C.art.white}"/>` : '',
     SHIBA ? `<ellipse cx="${r(h * 0.35)}" cy="${r(h * 0.5)}" rx="${r(h * 0.5)}" ry="${r(h * 0.3)}" fill="${C.art.white}"/>` : '',
