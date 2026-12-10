@@ -1,4 +1,5 @@
-import { mealSummary, normalizeMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealSettings, type MealSummary } from '@home/shared';
+import { dayInfo, mealSummary, normalizeMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealRoundLike, type MealSettings, type MealSummary, type RoundReplyLike } from '@home/shared';
+import { billCalendar } from './bills';
 import { getRow, liveRows, type SyncState } from './sync';
 
 /**
@@ -19,3 +20,10 @@ export function mealView(s: SyncState, date: string, meal: Meal): MealSummary {
 
 /** 晚餐轉盤（#65）連動：當晚預計用餐人數（#65 尚未實作，先提供給之後接） */
 export const portionsFor = (s: SyncState, date: string, meal: Meal = 'Dinner') => mealView(s, date, meal).portions;
+
+/** 這天是不是假日（週末、國定假日、彈性放假；補班日算平日）：有辦公日曆快取時依日曆，沒有時只看週末 */
+export const mealDayOff = (date: string) => dayInfo(date, billCalendar()).off;
+
+/** 臨時統計（飲料、宵夜）：mealRound＋每人一筆 mealRoundReply */
+export const mealRounds = (s: SyncState): MealRoundLike[] => liveRows<MealRoundLike>(s, 'mealRound');
+export const roundReplies = (s: SyncState): RoundReplyLike[] => liveRows<RoundReplyLike>(s, 'mealRoundReply');

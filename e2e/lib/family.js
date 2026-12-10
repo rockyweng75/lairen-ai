@@ -1,6 +1,7 @@
 // 兩位成員的家（#80 共用）：爸爸 A 建立家庭並連上中繼，媽媽 B 用邀請碼加入。
 // family(browser, { app, relay, modules }) → { A, B, errs }
 const { acceptConsent } = require('./consent');
+const { hh } = require('./household');
 
 const BLOCK = ['https://api.open-meteo.com/**', 'https://air-quality-api.open-meteo.com/**', 'https://vipmbr.cpc.com.tw/**', 'https://data.gov.tw/**', 'https://www.dgpa.gov.tw/**', 'https://invoice.etax.nat.gov.tw/**', 'https://data.fda.gov.tw/**'];
 
@@ -28,13 +29,13 @@ async function family(browser, { app, relay, clock } = {}) {
   await A.getByTestId('items-skip').click();
   await A.getByTestId('home-scan').waitFor();
   await A.goto(`${app}/household`);
-  await A.getByTestId('setup-relay').click();
+  await (await hh(A, 'sync')).getByTestId('setup-relay').click();
   await A.getByTestId('relay-url').fill(relay);
   await A.getByTestId('relay-secret').fill('test-secret');
   await A.getByTestId('relay-save').click();
   await A.getByText('已連上家裡的伺服器，開始同步').waitFor();
   await A.goto(`${app}/household`);
-  await A.getByTestId('invite-open').click();
+  await (await hh(A, 'family')).getByTestId('invite-open').click();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await B.goto(`${app}/`);

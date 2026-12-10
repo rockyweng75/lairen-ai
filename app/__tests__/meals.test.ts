@@ -1,5 +1,6 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { mealView } from '../src/data/meals';
+import { mealRounds, mealView, roundReplies } from '../src/data/meals';
+import { roundSummary } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { candidates, mealReminderList, myNotifications, rulesOf } from '../src/data/notifications';
 import { mealAsks, suggestionsFor } from '../src/data/suggest';
@@ -18,9 +19,9 @@ function device() {
   const clock = new HlcClock('d', undefined, () => (t += 10));
   return {
     get s(): SyncState { return { entities: m.entities }; },
-    run<T extends Mutation | string>(mu: T): Exclude<T, string> {
+    run<T extends Mutation | string>(mu: T, author = 'm'): Exclude<T, string> {
       if (typeof mu === 'string') throw new Error(mu);
-      (mu as Mutation).ops.forEach((o, i) => applyOp(m, { ...o, id: `d-${seq + 1}-${i}`, device: 'd', seq: ++seq, hlc: clock.tick(), author: 'm' } as Op));
+      (mu as Mutation).ops.forEach((o, i) => applyOp(m, { ...o, id: `d-${seq + 1}-${i}`, device: 'd', seq: ++seq, hlc: clock.tick(), author } as Op));
       return mu as Exclude<T, string>;
     },
   };
@@ -117,5 +118,64 @@ describe('用餐確認（#80 ①）', () => {
     d.run(m.undo);
     expect(mealReminderList(d.s, TUE, at('08:00')).some((r) => r.key.includes(':Lunch:'))).toBe(false);
     expect(mutations.saveMealHabit(d.s, 'dad', [{ weekday: 2, meal: 'Dinner', status: 'Late' }])).toBe('請選擇晚到時間');
+  });
+});
+
+describe('平日／假日餐別', () => {
+  it('平日只統計晚餐、假日三餐：提醒與建議依當天；早餐截止 07:00 後不能當天未回覆提醒', () => {
+    const d = home();
+    d.run(mutations.saveMealSettings(d.s, { meals: ['Dinner'], holidayMeals: ['Breakfast', 'Lunch', 'Dinner'] }));
+    const SAT = '2026-12-05';
+    const sat = mealReminderList(d.s, SAT, at('05:00', SAT)).filter((r) => r.key.includes(SAT) && r.key.endsWith(':dad')).map((r) => r.key);
+    expect(sat).toEqual([`meal:${SAT}:Breakfast:dad`, `meal:${SAT}:Lunch:dad`, `meal:${SAT}:Dinner:dad`]);
+    const tue = mealReminderList(d.s, TUE, at('05:00')).filter((r) => r.key.includes(TUE) && r.key.endsWith(':dad')).map((r) => r.key);
+    expect(tue).toEqual([`meal:${TUE}:Dinner:dad`]);
+    expect(mealAsks(d.s, 'dad', at('08:00', SAT)).map((a) => a.meal)).toEqual(['Lunch', 'Dinner']);
+    // 早餐截止後當天仍可改（記 afterCutoff）
+    const m = d.run(mutations.replyMeal(d.s, { date: SAT, meal: 'Breakfast', memberId: 'dad', status: 'Skip' }, at('07:30', SAT), SAT, 'dad'));
+    expect((m.ops[0] as unknown as { fields: { afterCutoff: boolean } }).fields.afterCutoff).toBe(true);
+  });
+  it('假日可以不統計；平日假日都不選回到預設', () => {
+    const d = home();
+    expect(typeof mutations.saveMealSettings(d.s, { meals: ['Dinner'], holidayMeals: [] })).toBe('object');
+    // 都不選時正規化回預設（只有晚餐），不會整個關掉
+    const m = d.run(mutations.saveMealSettings(d.s, { meals: [], holidayMeals: [] }));
+    expect((m.ops[0] as unknown as { fields: { meals: string[]; holidayMeals: string[] } }).fields).toMatchObject({ meals: ['Dinner'], holidayMeals: ['Dinner'] });
+  });
+});
+
+describe('臨時統計（飲料、宵夜）', () => {
+  it('發起 → 家人回覆品項與份數 → 合併清單；只改自己的；截止後不能回覆；通知未回覆者', () => {
+    const d = home();
+    expect(mutations.createRound({ kind: 'Drink', title: '要訂飲料嗎？', date: TUE, deadline: '15:00' }, null)).toBe('請先加入家庭');
+    const c = d.run(mutations.createRound({ kind: 'Drink', title: '要訂飲料嗎？', date: TUE, deadline: '15:00', note: '五十嵐' }, 'mom', at('14:00')), 'mom');
+    const id = c.roundId;
+    d.run(mutations.replyRound(d.s, { roundId: id, want: true, item: '珍奶半糖少冰', qty: 2 }, at('14:05'), TUE, 'dad'));
+    const r2 = d.run(mutations.replyRound(d.s, { roundId: id, want: true, item: '珍奶半糖少冰' }, at('14:06'), TUE, 'kid'));
+    expect(mutations.replyRound(d.s, { roundId: id, want: true, qty: 0 }, at('14:07'), TUE, 'mom')).toContain('份數');
+    const sum = roundSummary(id, ['mom', 'dad', 'kid'], roundReplies(d.s));
+    expect(sum).toMatchObject({ want: 2, total: 3, pending: 1 });
+    expect(sum.lines[0]).toMatchObject({ item: '珍奶半糖少冰', qty: 3 });
+    // 媽媽是發起人，不通知；未回覆的只有媽媽 → 沒有通知對象
+    const iso = (h: string) => new Date(at(h)).toISOString();
+    expect(myNotifications(d.s, { id: 'kid', role: 'Member' as const }, TUE, iso('14:10')).some((n) => n.key === `round:${id}`)).toBe(false);
+    d.run(r2.undo);
+    expect(myNotifications(d.s, { id: 'kid', role: 'Member' as const }, TUE, iso('14:10')).find((x) => x.key === `round:${id}`)?.title).toBe('媽媽：要訂飲料嗎？');
+    expect(myNotifications(d.s, dad, TUE, iso('14:10')).some((x) => x.key === `round:${id}`)).toBe(false);
+    expect(mutations.replyRound(d.s, { roundId: id, want: false }, at('15:00'), TUE, 'kid')).toContain('截止');
+    expect(myNotifications(d.s, { id: 'kid', role: 'Member' as const }, TUE, iso('15:01')).some((x) => x.key === `round:${id}`)).toBe(false);
+  });
+  it('只有發起人或管理者能結束、刪除；刪除可復原', () => {
+    const d = home();
+    const { roundId } = d.run(mutations.createRound({ kind: 'Snack', title: '誰要吃宵夜？', date: TUE, deadline: '22:00' }, 'dad', at('20:00')), 'dad');
+    expect(mutations.closeRound(d.s, roundId, true, { id: 'kid', role: 'Member' })).toContain('發起人');
+    d.run(mutations.closeRound(d.s, roundId, true, dad));
+    expect(mutations.replyRound(d.s, { roundId, want: true }, at('20:10'), TUE, 'kid')).toContain('截止');
+    d.run(mutations.closeRound(d.s, roundId, false, mom));
+    expect(typeof mutations.replyRound(d.s, { roundId, want: true }, at('20:11'), TUE, 'kid')).toBe('object');
+    d.run(mutations.deleteRound(d.s, roundId, mom));
+    expect(mealRounds(d.s)).toHaveLength(0);
+    d.run(mutations.restoreRound(roundId));
+    expect(mealRounds(d.s)).toHaveLength(1);
   });
 });

@@ -55,7 +55,7 @@ export function useMealReply() {
       return false;
     }
     mutate(m);
-    const st = mealReplyState(date, mealSettingsOf(sync), now, today);
+    const st = mealReplyState(date, mealSettingsOf(sync), now, today, meal);
     const when = date === today ? MEAL_TONIGHT[meal] : `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${MEAL_LABEL[meal]}`;
     toast.show({ aboveNav, message: `已回覆${when}${status === 'Late' ? `晚到 ${arriveAt}` : MEAL_STATUS_LABEL[status]}${st === 'afterCutoff' ? '・已通知掌廚' : ''}`, onUndo: async () => mutate(m.undo) });
     return true;

@@ -197,12 +197,23 @@
 - 每人每餐一筆，只能回覆自己的（`replyMeal` 傳入目前成員，在 mutation 內驗證；同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
 - 截止後回覆規則（`mealReplyState`）：截止前自由回覆；截止後當天仍可改，狀態或晚到時間有變就記 AfterCutoff 並通知掌廚者；過了那天不能回覆
 **MealHabit**（`mealHabit`，id＝成員）：Rules[]＝{ Weekday 0–6、Meal、Status、ArriveAt? }；同一天同一餐只能一個習慣（`saveMealHabit`，只改自己的）
-**MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（要確認的餐別，預設只有晚餐）、Cutoff（截止時間，預設 16:00）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）
+**MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（平日要統計的餐別）、HolidayMeals（假日要統計的餐別，可為空＝假日不統計；舊資料沒有時沿用平日）、Cutoff（晚餐截止，預設 16:00）、Cutoffs（各餐截止，沒設定時早餐 07:00、午餐 10:30、晚餐用 Cutoff）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）
+- 餐別：早餐（Breakfast）、午餐、晚餐；平日與假日都不選時回到預設（只有晚餐）
+- 假日（`mealDayOff`）：週末、國定假日、彈性放假，補班日算平日；有辦公日曆快取（#49）時依日曆，沒有時只看週末。提醒、建議卡、今天頁卡片只看當天要統計的餐別（`mealsOn`）；當天不統計時今天頁不顯示用餐卡
+- 現在這一餐（`currentMeal`）：早餐 10:00、午餐 14:00、晚餐 22:00 後算過了
 - 人數（`mealSummary`）：回覆優先 → 沒回覆時依習慣（UseHabits 關閉則不看）→ 都沒有＝未回覆（不計入）；準備份數＝吃＋晚到；「M 份留到幾點」＝晚到人數與最晚的晚到時間；掌廚者看到 `cookLine`「準備 4 人份、1 份留到 20:30、1 人未回覆」
 - 畫面：家庭計劃「吃飯」分頁（今天／明天、餐別、三格人數、每人回覆、掌廚卡、我的習慣、用餐設定）；今天頁（#63 之前＝倉管首頁）卡片：現在這一餐的人數＋自己一鍵回覆，掌廚另見份量；家庭計劃停用或上鎖時不顯示
 - 推播：截止前 30 分鐘提醒未回覆者（key `meal:<日期>:<餐>:<成員>`，只給本人，依習慣的不提醒，截止後消失，今天與明天預排）；推播內「吃」「不吃」按鈕直接寫入回覆（不開 App）；截止後有人改變回覆通知掌廚者（`meal:chg:…`，不通知本人）
 - 主動提醒（#109）：今天還沒截止、自己沒回覆（也沒有習慣）→ 建議卡「今晚在家吃嗎？」一鍵「回來吃／不吃」，可復原
 - 連動：晚餐轉盤（#65）尚未實作，先提供 `portionsFor(s, 日期)` 給之後帶入份量
+
+### 臨時統計（飲料、宵夜，`@home/shared` meals）
+**MealRound**（`mealRound`）：Kind（Drink 飲料／Snack 宵夜／Other）、Title（≤30 字，預設「要訂飲料嗎？」「誰要吃宵夜？」）、Date（發起當天）、Deadline（HH:MM）、Note?（店家或說明 ≤60 字）、Closed、StartedAt（毫秒）；發起人＝建立紀錄的作者（createdBy，不可偽造）
+**RoundReply**（`mealRoundReply`，id＝`統計:成員`）：Want（要／不要）、Item?（品項 ≤40 字）、Qty（1～20）、RepliedAt；每人一筆、只改自己的
+- 任何成員都能發起；截止、提前結束（Closed）或過了那天不能回覆（`roundOpen`）；發起人或管理者可結束、重新開放、刪除（軟刪除可復原），在 mutation 內驗證
+- 彙總（`roundSummary`）：要／不要／未回覆人數、總份數；訂購清單同品項合併（不分大小寫與前後空白），沒寫品項歸「沒指定」；發起人可複製清單文字（`roundOrderText`）
+- 通知（`roundNotices`，key `round:<id>`，只給本人）：進行中、還沒回覆的人（不含發起人），發起時立即推播，截止後消失
+- 畫面：吃飯分頁「臨時統計」區塊（今天與明天），不送線上模型
 
 ### 出席意願調查（#80 ②，`@home/shared` polls）
 **Poll**（`poll`）：Title、Options[]＝{ Id（o1、o2…）、Label、Date?、Time? }（日期時段或自由文字，2–10 個）、Multi（單／複選）、AllowMaybe、AllowGuests（帶人數 0–20）、Deadline（台北 YYYY-MM-DDTHH:MM）、Status（Open／Closed／Adopted）、AdoptedOption?、PlanEventId?、AdoptedDate?、AdoptedAt?、Note?、NudgedOn?／NudgedAt?（提醒未回覆）；發起人＝建立紀錄的作者（createdBy）

@@ -11,8 +11,8 @@ import { persist } from './persist';
 import { liveRows, type SyncState } from './sync';
 import type { LockKey } from './moduleLock';
 import type { PrivateOpener } from './bills';
-import { MEAL_TONIGHT, mealCutoffAt, type MealAsk } from '@home/shared';
-import { mealSettingsOf, mealView } from './meals';
+import { cutoffOf, MEAL_TONIGHT, mealCutoffAt, mealsOn, type MealAsk } from '@home/shared';
+import { mealDayOff, mealSettingsOf, mealView } from './meals';
 import { daysLeftLabel, nthLabel } from '@home/shared';
 import { anniversaryViews } from './anniversaries';
 
@@ -30,11 +30,12 @@ export function mealAsks(s: SyncState, memberId: string, nowMs: number): MealAsk
   const today = todayTaipei(new Date(nowMs));
   const st = mealSettingsOf(s);
   const out: MealAsk[] = [];
-  for (const meal of st.meals) {
-    if (nowMs >= mealCutoffAt(today, st.cutoff)) continue;
+  for (const meal of mealsOn(st, mealDayOff(today))) {
+    const cutoff = cutoffOf(st, meal);
+    if (nowMs >= mealCutoffAt(today, cutoff)) continue;
     const row = mealView(s, today, meal).rows.find((r) => r.memberId === memberId);
     if (!row || row.source !== 'none') continue;
-    out.push({ key: `meal:${today}:${meal}:${memberId}`, date: today, meal, title: `${MEAL_TONIGHT[meal]}在家吃嗎？`, body: `${st.cutoff} 截止・掌廚要知道準備幾人份` });
+    out.push({ key: `meal:${today}:${meal}:${memberId}`, date: today, meal, title: `${MEAL_TONIGHT[meal]}在家吃嗎？`, body: `${cutoff} 截止・掌廚要知道準備幾人份` });
   }
   return out;
 }
