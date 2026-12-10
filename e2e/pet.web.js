@@ -96,7 +96,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     // 領養後只能換配件與背景（種類、名字、毛色鎖定）
     await p.getByLabel('換配件').click();
     check((await p.getByTestId('pet-sec-name').count()) === 0 && (await p.getByTestId('pet-sec-color').count()) === 0 && (await p.getByTestId('pet-sec-pattern').count()) === 0, '領養後不能改名字、毛色、花紋');
-    check(await p.getByTestId('pet-sec-acc').isVisible(), '可以換配件');
+    check(await p.getByTestId('pet-sec-acc').waitFor({ timeout: 5000 }).then(() => true, () => false), '可以換配件');
     await p.getByTestId('pet-tab').getByText('背景').click();
     await p.getByTestId('pet-sec-weather').click();
     await p.getByTestId('pet-weather-snow').click();

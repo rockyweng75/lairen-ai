@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -240,6 +240,8 @@
     /* 側面走路圖（坐姿以外的移動） */
     const side = petSideSvg(P, S, 'q', C);
     $('ps').innerHTML = side.svg; SMETA = side.meta; SK = SIDE_K[P.habit] || 1.08;
+    /* 坐↔走的轉身中間格（轉身六影格）：1＝坐著轉頭（正面縮放），2～4＝側面身體＋轉角頭（側面縮放） */
+    $('pt').innerHTML = [1, 2, 3, 4].map((i) => `<g id="pt${i}" style="display:none">${petTurnSvg(P, S, 't' + i, C, i)}</g>`).join('');
     RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad', 'fierce', 'dizzy'].map((m) => [m, $('qse_' + m)])), mn: $('qsmn'), mh: $('qsmh'), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
@@ -315,7 +317,7 @@
     const l = (w - 0.82) / 0.18, q = 0.15 * Math.sin(Math.PI * (0.5 + 0.5 * l)); return { y: 0, sx: 1 + q * 0.5, sy: 1 - q };
   };
   /* 坐姿↔側面的過渡、側面轉身、趴下的過渡；lieAmt＝側面目前趴下的程度（起身過渡用） */
-  let vWant = false, vT0 = -9, vLie = 0, lieAmt = 0, viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
+  let vWant = false, vT0 = -9, vLie = 0, vTurn = false, vTurnBack = false, vTurnD = 1, turnShown = 0, lieAmt = 0, viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
@@ -666,13 +668,20 @@
     /* 躺：睡覺、病倒、趴著的動作；側面動作：抓癢、撥地板 */
     const an = act ? act.n : '', lie = sleeping && !act ? (F === 'down' ? 'down' : 'sleep') : LIE_ACT[an] ? an : '', sideAct = SIDE_ACT[an] ? an : '';
     const gait = (act && IA_SIDE[an] && (act.gait || [0, 0])) || (act && IA[an] && act.gait) || (act && ((act.to != null && SIDE_GAIT[an]) || (SIDE_POSE[an] && [0, 0]))) || ((lie || sideAct) && [0, 0]);
-    /* 坐姿↔側面的過渡（不再整段淡入淡出）：
-       坐→走：正面先蹲低蓄力 0.14 秒 → 換側面，從半蹲站起來 0.2 秒
-       走→坐：側面後腳坐下、身體往後仰 0.2 秒（趴著的先撐起來 0.3 秒）→ 換正面，坐好時微微回彈 0.22 秒
-       換圖那一下只交疊 0.06 秒 */
-    const wantSide = !!gait;
-    if (wantSide !== vWant) { vWant = wantSide; vLie = !wantSide && viewSide ? lieAmt : 0; vT0 = viewSide === wantSide ? -9 : t; }
-    const PRE = wantSide ? 0.14 : 0.2 + (vLie > 0.05 ? 0.3 : 0), POST = wantSide ? 0.2 : 0.22, vu = RM ? 99 : t - vT0;
+    /* 坐姿↔側面的過渡：
+       坐↔走（轉身六影格）：依序播 4 張轉身中間格（每格 PET_TURN_SEC 秒），邊轉邊走；走→坐倒著播
+       其他（互動、洗澡、玩球、趴下、抓癢）維持：坐→側面 正面先蹲低 0.14 秒 → 換側面從半蹲站起來 0.2 秒；
+       側面→坐 後腳坐下、身體往後仰 0.2 秒（趴著的先撐起來 0.3 秒）→ 換正面，坐好時微微回彈 0.22 秒；換圖那一下只交疊 0.06 秒 */
+    const wantSide = !!gait, walkGait = !!(act && act.to != null && SIDE_GAIT[an] && !IA[an]);
+    if (wantSide !== vWant) {
+      vWant = wantSide; vLie = !wantSide && viewSide ? lieAmt : 0; vT0 = viewSide === wantSide ? -9 : t;
+      vTurn = !RM && vT0 > 0 && (wantSide ? walkGait : vTurnBack && vLie < 0.05);
+      vTurnD = wantSide ? (walkGait && act.to < act.from ? -1 : 1) : faceShown >= 0 ? 1 : -1;
+    }
+    if (wantSide) vTurnBack = walkGait;
+    const TURN = PET_TURN_FRAMES * PET_TURN_SEC;
+    const PRE = vTurn ? 0 : wantSide ? 0.14 : 0.2 + (vLie > 0.05 ? 0.3 : 0), POST = vTurn ? 0 : wantSide ? 0.2 : 0.22, vu = RM ? 99 : t - vT0;
+    const turning = vTurn && vu < TURN;
     const showSide = vu < PRE ? !wantSide : wantSide;
     if (showSide !== viewSide) { viewSide = showSide; viewT = t; }
     const postQ = vu >= PRE && vu < PRE + POST ? 1 - (vu - PRE) / POST : 0;
@@ -693,6 +702,10 @@
     const xf = RM ? 1 : Math.min(1, (t - viewT) / 0.06);
     $('pa').style.display = !viewSide || xf < 1 ? '' : 'none'; $('ps').style.display = viewSide || xf < 1 ? '' : 'none';
     $('pa').style.opacity = viewSide ? r(1 - xf) : r(xf); $('ps').style.opacity = viewSide ? r(xf) : r(1 - xf);
+    /* 轉身中間格：蓋住正面與側面，依時間換格（朝走的方向鏡像） */
+    const tf = turning ? (wantSide ? 1 + Math.min(3, Math.floor(vu / PET_TURN_SEC)) : 4 - Math.min(3, Math.floor(vu / PET_TURN_SEC))) : 0;
+    if (tf !== turnShown) { for (let i = 1; i <= 4; i++) { const el = $('pt' + i); if (el) el.style.display = i === tf ? '' : 'none'; } $('pt').style.display = tf ? '' : 'none'; turnShown = tf; }
+    if (tf) { $('pa').style.display = 'none'; $('ps').style.display = 'none'; const sc = tf === 1 ? 1.35 : SK; $('pt').setAttribute('transform', `scale(${r(vTurnD * sc * 100) / 100},${r(sc * 100) / 100})`); }
     /* 開始躺下的時間（睡覺、病倒慢慢趴下） */
     if (lie !== lieKey) { lieKey = lie; lieT0 = t; }
     if (gait) {
