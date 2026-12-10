@@ -32,7 +32,7 @@ export const LIFE_CATEGORIES: readonly LifeCategoryMeta[] = [
   { id: 'invoice', label: '發票', desc: '開獎後自動對獎', on: true, href: '/life/invoice', cards: ['invoice'] },
   { id: 'suspension', label: '停班停課', desc: '有公告時今天頁頂部一律顯示（安全資訊）', on: true, href: '/life/suspension', cards: ['suspension'], safety: true },
   { id: 'air', label: '空氣品質', desc: '附在目前天氣裡（模型推估）', on: false, href: null, cards: ['air'] },
-  { id: 'rail', label: '車班', desc: '台鐵／高鐵時刻與公車到站', on: false, href: '/life/transit', cards: ['rail'], needs: 'tdx' },
+  { id: 'rail', label: '車班', desc: '台鐵／高鐵時刻與公車到站', on: false, href: null, cards: ['rail'], needs: 'tdx' },
 ];
 const META = new Map(LIFE_CATEGORIES.map((c) => [c.id, c]));
 export const lifeCategoryMeta = (id: LifeCategoryId) => META.get(id)!;

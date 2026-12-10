@@ -666,3 +666,4 @@
 - weather 加 sunrise／sunset、`sunscreenWindow`；rules 加 uv／sunset／festival 提醒（`addTodo` 可帶時間）
 - App：頁首分類列（ModuleHeader 生活資訊改橫向 Chip＋自訂）、油價／發票／停班停課頁改模組頁首、`/life/almanac`、自訂面板加分類與宜忌開關、今天頁節氣卡與日出日落
 - 空品改預設關閉（CAMS 標示只在開空品時出現）；e2e life、life-more、life-icons、life-timeout 對應調整
+- 擁有者指示：分類列移除車班（`rail` 無 href），車班頁從今天頁車班卡進入

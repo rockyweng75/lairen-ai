@@ -144,8 +144,8 @@ function cpc() {
   if (after) fail('改期後降雨提醒還在');
 
   // 車班：沒填 TDX 金鑰（車班改版後時刻表需要金鑰或訂閱）→ 顯示路線與「需要金鑰」提示，不發請求
-  // issue 64：車班分類需要 TDX 金鑰，沒填時分類列不出現；直接開車班頁仍顯示路線與提示
-  if (await A.getByTestId('tab-rail').count()) fail('沒有 TDX 金鑰時分類列不應有車班');
+  // issue 64：分類列不放車班；直接開車班頁仍顯示路線與需要金鑰提示
+  if (await A.getByTestId('tab-rail').count()) fail('分類列不應有車班');
   await A.goto('http://localhost:8081/life/transit');
   await A.getByTestId('life-transit').waitFor();
   await A.locator('[data-testid^="rail-"]').first().waitFor();

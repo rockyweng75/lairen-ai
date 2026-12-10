@@ -76,7 +76,7 @@ export const MODULE_SECTIONS: Record<string, Array<{ key: string; label: string;
   ledger: [{ key: 'index', label: '總覽', href: '/ledger' }, { key: 'bills', label: '固定支出', href: '/ledger/bills' }, { key: 'report', label: '報表', href: '/ledger/report' }, { key: 'budget', label: '預算', href: '/ledger/budget' }],
   plans: [{ key: 'index', label: '月曆', href: '/plans' }, { key: 'todos', label: '待辦', href: '/plans/todos' }, { key: 'meals', label: '吃飯', href: '/plans/meals' }, { key: 'goals', label: '目標', href: '/plans/goals' }],
   vehicle: [{ key: 'index', label: '總覽', href: '/vehicle' }, { key: 'insurance', label: '保險', href: '/vehicle/insurance' }, { key: 'booking', label: '調配', href: '/vehicle/booking' }, { key: 'stats', label: '統計', href: '/vehicle/stats' }],
-  life: [{ key: 'index', label: '今天', href: '/life' }, { key: 'transit', label: '車班', href: '/life/transit' }, { key: 'settings', label: '設定', href: '/life/settings' }],
+  life: [{ key: 'index', label: '今天', href: '/life' }, { key: 'settings', label: '設定', href: '/life/settings' }],
 };
 
 /** 目前網址是哪個模組的哪個子頁（不是子頁的，例如 /life/oil，回傳 null） */

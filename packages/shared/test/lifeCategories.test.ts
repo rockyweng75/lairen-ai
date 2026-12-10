@@ -24,6 +24,11 @@ describe('#64 生活資訊分類', () => {
     const cats = lifeCategories(prefs, { tdxReady: false });
     expect(lifeSections(cats).map((s) => s.label)).toEqual(['今天', '節氣', '發票', '油價', '停班停課', '設定']);
   });
+  it('車班不放在分類列（開著也一樣，從今天頁車班卡進入）', () => {
+    const cats = lifeCategories([{ id: 'rail', on: true }], { tdxReady: true });
+    expect(categoryOn(cats, 'rail')).toBe(true);
+    expect(lifeSections(cats).some((s) => s.label === '車班')).toBe(false);
+  });
   it('卡片：關掉天氣就不顯示天氣卡；停班停課是安全資訊一律顯示；和你家有關不受影響', () => {
     const cats = lifeCategories([{ id: 'weather', on: false }, { id: 'suspension', on: false }], { tdxReady: false });
     expect(cardAllowed(cats, 'weather')).toBe(false);
