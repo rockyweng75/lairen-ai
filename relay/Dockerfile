@@ -1,7 +1,8 @@
 # 來人 AI 同步中繼：NAS 建議用 docker-compose.yml（docs/nas-relay.md）；映像 ghcr.io/rockyweng75/lairen-relay
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY package.json tsconfig.json ./
+# 不複製 package.json：裡面的 @home/shared 是 workspace 套件（只給測試用），npm 上沒有
+COPY tsconfig.json ./
 RUN npm install --omit=optional --no-audit --no-fund ws@^8.18.0 qrcode@^1.5.4 typescript@~5.6.3 @types/node@^22 @types/ws@^8 @types/qrcode@^1.5.5
 COPY src ./src
 RUN npx tsc -p tsconfig.json
