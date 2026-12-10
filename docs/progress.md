@@ -622,3 +622,9 @@
 - 全家電費需要每台電器的功率與時數，沒有智慧家電很難填準；改成買新電器前評估：`checkDevice`／`deviceMonthKwh`／`evaluateDevice`／`compareDevices`（累進電價差額、N 年總花費、回本年數），移除 `estimatePower`
 - 移除 `asset.powerW` 與 `mutations.setAssetPower`（尚未合併，無舊資料）；`tools.power` 改存 {base, years, candidates}
 - e2e `tools.web.js` 改測兩台冷氣比較
+
+## 2026-12-10：用餐統計平日／假日設定＋臨時統計（飲料、宵夜）
+- `@home/shared` meals：新增早餐；`MealSettings.holidayMeals`、`cutoffs`；`mealsOn`／`allMeals`／`cutoffOf`／`weekendOff`；`currentMeal` 今天不統計回傳 null；`mealReplyState` 依餐別截止；`mealReminders` 接 `isOff`
+- 臨時統計：`validateRound`／`validateRoundReply`／`roundOpen`／`roundSummary`／`roundOrderText`／`roundNotices`；App `mutations.createRound`／`replyRound`／`closeRound`／`deleteRound`／`restoreRound`，`features/MealRounds.tsx`
+- App：`mealDayOff`（辦公日曆快取，補班算平日）；用餐設定表單改平日／假日＋各餐截止；今天頁卡片當天不統計時隱藏；通知 `round:` 只給本人
+- e2e：`lib/family.js` 跟上家庭與設定分頁（先切到同步／家人分頁）；`meal.web.js` 加假日設定與臨時統計
