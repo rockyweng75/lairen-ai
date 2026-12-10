@@ -1,10 +1,10 @@
-import { cookLine, currentMeal, MEAL_TONIGHT, mealReplyState } from '@home/shared';
+import { cookLine, currentMeal, cutoffOf, MEAL_TONIGHT, mealReplyState } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card } from '../components';
 import { Icon } from '../components/Icon';
-import { mealSettingsOf, mealView } from '../data/meals';
+import { mealDayOff, mealSettingsOf, mealView } from '../data/meals';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useTheme } from '../theme';
@@ -20,12 +20,13 @@ export function MealTodayCard() {
   const { sync, me } = useSession();
   const today = useToday();
   const settings = mealSettingsOf(sync);
-  const meal = currentMeal(settings, Date.now(), today);
-  const view = useMemo(() => mealView(sync, today, meal), [sync, today, meal]);
+  const meal = currentMeal(settings, Date.now(), today, mealDayOff(today));
+  const view = useMemo(() => (meal ? mealView(sync, today, meal) : null), [sync, today, meal]);
   const { reply, sheet } = useMealReply();
-  if (!me) return null;
+  // 今天沒有要確認的餐（例：假日不統計）不顯示
+  if (!me || !meal || !view) return null;
   const mine = view.rows.find((r) => r.memberId === me.id);
-  const state = mealReplyState(today, settings, Date.now(), today);
+  const state = mealReplyState(today, settings, Date.now(), today, meal);
   return (
     <Card testID="home-meal">
       <Pressable accessibilityRole="button" onPress={() => router.push(`/plans/meals?date=${today}&meal=${meal}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID="home-meal-open">
@@ -35,7 +36,7 @@ export function MealTodayCard() {
       </Pressable>
       {settings.cooks.includes(me.id) ? <Text style={[t.type.caption, { color: t.c.plansStrong }]} testID="home-meal-cook">{cookLine(view)}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-        <Text style={[t.type.caption, { color: t.c.muted, flex: 1 }]}>{mine?.source === 'reply' ? '我已回覆' : mine?.source === 'habit' ? '依習慣・可改' : state === 'open' ? `${settings.cutoff} 前回覆` : '還沒回覆'}</Text>
+        <Text style={[t.type.caption, { color: t.c.muted, flex: 1 }]}>{mine?.source === 'reply' ? '我已回覆' : mine?.source === 'habit' ? '依習慣・可改' : state === 'open' ? `${cutoffOf(settings, meal)} 前回覆` : '還沒回覆'}</Text>
         <ReplyChips status={mine?.status ?? null} arriveAt={mine?.arriveAt ?? null} onPick={(s) => reply(today, meal, s, true)} testID="home-meal" />
       </View>
       {sheet}

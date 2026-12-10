@@ -606,3 +606,25 @@
 - `pet-ar.tsx`：放下時記世界方向與遠近倍數；DeviceMotion 20ms；合照預覽時 `CameraView active=false` 並取消感測訂閱
 - 單元測試 3 則；待實機確認（handoff「電子寵物」）
 - AR 表情與狀態：`pet-ar.tsx` 改用 `petVitalsLook`（原本是全家平均、表情固定）、ready 後 `update`／`sleep` 同步舞台；狀態標籤 `pet-ar-status`；合照表情 `AR_PHOTO_EYES`／`arPhotoEye`（`pet-ar-eye-*`）
+
+## 2026-12-10 修正：幼年／少年期轉身時頭身分離
+- `petSvg` 的 `headOnly` 裁切框沒乘成長階段縮放 `k`（0.62／0.82），頭被切掉下半部、看起來浮在身體上；成年 k＝1 沒事。所有動物都受影響（擁有者回報熊）
+- 裁切 rect／ellipse 加 `transform="scale(k)"`；單元測試；重新產生 stageHtml
+
+## 2026-12-10 日常小工具第 1 批（#65-A）
+- 排程：#65-A → #65-B → #64-A → #64-B → #55（docs/NEXT.md「待排程 issue」）
+- `@home/shared` `tools.ts`：`compareOffers`／`offerPerItemBase`／`versusHistory`（比價）、`splitBill`（分帳）、`TAIPOWER_TIERS`／`monthlyBill`／`estimatePower`（電費，台電網站雲端連不到，`TAIPOWER_CHECKED` 待擁有者查證）、`TIMER_PRESETS`／`timerLeft`
+- App：`/tools`（index、compare、split、power、timers）、今天頁入口 `home-tools`、`READY_AREAS` 加 `tools`；`asset.powerW` 與 `mutations.setAssetPower`；`features/tools/store.ts`（裝置資料）；`notifyPush` 加 `scheduleTimer`／`cancelTimer`，排定提醒改成只取消非 `timer-*`
+- 油耗沿用車輛統計；計時器連設備記使用次數未做（需新設備事件類型）
+- 測試：shared `tools.test.ts`（8）、app `tools.test.ts`（1）；e2e `tools.web.js` 全過（雲端用靜態匯出＋SPA 伺服器跑；`expo start` 開發伺服器在建立家庭步驟會卡住）
+
+## 2026-12-10：電費試算改為新設備耗電評估（#65-A）
+- 全家電費需要每台電器的功率與時數，沒有智慧家電很難填準；改成買新電器前評估：`checkDevice`／`deviceMonthKwh`／`evaluateDevice`／`compareDevices`（累進電價差額、N 年總花費、回本年數），移除 `estimatePower`
+- 移除 `asset.powerW` 與 `mutations.setAssetPower`（尚未合併，無舊資料）；`tools.power` 改存 {base, years, candidates}
+- e2e `tools.web.js` 改測兩台冷氣比較
+
+## 2026-12-10：用餐統計平日／假日設定＋臨時統計（飲料、宵夜）
+- `@home/shared` meals：新增早餐；`MealSettings.holidayMeals`、`cutoffs`；`mealsOn`／`allMeals`／`cutoffOf`／`weekendOff`；`currentMeal` 今天不統計回傳 null；`mealReplyState` 依餐別截止；`mealReminders` 接 `isOff`
+- 臨時統計：`validateRound`／`validateRoundReply`／`roundOpen`／`roundSummary`／`roundOrderText`／`roundNotices`；App `mutations.createRound`／`replyRound`／`closeRound`／`deleteRound`／`restoreRound`，`features/MealRounds.tsx`
+- App：`mealDayOff`（辦公日曆快取，補班算平日）；用餐設定表單改平日／假日＋各餐截止；今天頁卡片當天不統計時隱藏；通知 `round:` 只給本人
+- e2e：`lib/family.js` 跟上家庭與設定分頁（先切到同步／家人分頁）；`meal.web.js` 加假日設定與臨時統計

@@ -4,7 +4,7 @@ import {
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PawPrint, Footprints, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
   Search, SendHorizontal, Server, Settings, ShieldCheck, ShoppingBasket, ShoppingCart, Smartphone, Sparkles, Square, SquareCheck, SquareParking, Star,
-  Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, CloudFog, CloudDrizzle, CloudSnow, CloudLightning, CloudRainWind, SunMedium, Leaf, CalendarOff, Phone, PhoneCall, MessageSquare, MessageCircle, Mail, BookUser, Share2, Link, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, type LucideIcon,
+  Tag, Target, Trash2, Bed, Bus, CloudRain, CloudSun, Droplets, KeyRound, Siren, Sun, Thermometer, TrainFront, Umbrella, Wind, CloudFog, CloudDrizzle, CloudSnow, CloudLightning, CloudRainWind, SunMedium, Leaf, CalendarOff, Phone, PhoneCall, MessageSquare, MessageCircle, Mail, BookUser, Share2, Link, TrendingDown, TrendingUp, TriangleAlert, Undo2, User, Users, Utensils, Wallet, Wifi, Wrench, X, Zap, Calculator, Timer, Scale, Split, type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useTheme } from '../theme';
@@ -34,6 +34,7 @@ const ICONS = {
   cash: Banknote, card: CreditCard, mobilePay: Smartphone, bank: Landmark, more: Ellipsis,
   // 電子寵物（issue 147）
   pet: PawPrint, walk: Footprints,
+  tools: Calculator, timer: Timer, compare: Scale, split: Split,
   // 同步與成員
   cloud: Cloud, server: Server, wifi: Wifi, network: Network, user: User, admin: ShieldCheck,
   // 生活資訊

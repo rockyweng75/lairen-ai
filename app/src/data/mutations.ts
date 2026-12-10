@@ -18,7 +18,7 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
-import { MEAL_LABEL, MEAL_STATUS_LABEL, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
+import { MEAL_LABEL, MEAL_STATUS_LABEL, todayTaipei, roundOpen, roundReplyId, validateRound, validateRoundReply, type MealRoundLike, type RoundKind, type RoundReplyLike, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
 import { checkPet, checkPetLock, checkPetWalk, normalizePet, PET_CARE_DAILY_CAP, PET_CARE_KINDS, PET_FOODS, petDays, type PetCareKind, type PetFam, type PetParts, type PetScene } from '@home/shared';
@@ -756,7 +756,7 @@ export const mutations = {
     // 每人只回覆自己的（沒有伺服器可擋，驗證在這裡）
     if (!me || input.memberId !== me) return '只能回覆自己的用餐';
     const settings = mealSettingsOf(s);
-    const state = mealReplyState(input.date, settings, nowMs, today);
+    const state = mealReplyState(input.date, settings, nowMs, today, input.meal);
     if (state === 'closed') return '已經過了那一餐，不能再回覆';
     const err = validateMealReply({ status: input.status, arriveAt: input.arriveAt ?? null });
     if (err) return err;
@@ -785,6 +785,50 @@ export const mutations = {
       label: '更新用餐習慣', ops: [create('mealHabit', memberId, { memberId, rules: clean })],
       undo: { label: '復原用餐習慣', ops: [prev ? create('mealHabit', memberId, { memberId, rules: prev.rules }) : del('mealHabit', memberId)] },
     };
+  },
+  // ── 臨時統計（飲料、宵夜）──
+  /** 發起臨時統計（任何成員）；發起人＝建立紀錄的作者（createdBy，同調查） */
+  createRound(input: { kind: RoundKind; title: string; date: string; deadline: string; note?: string | null }, me: string | null, nowMs: number = Date.now()): (Mutation & { roundId: string; undo: Mutation }) | string {
+    if (!me) return '請先加入家庭';
+    const err = validateRound(input);
+    if (err) return err;
+    if (!roundOpen({ date: input.date, deadline: input.deadline }, nowMs, todayTaipei(new Date(nowMs)))) return '截止時間已經過了';
+    const roundId = uuid();
+    const fields: Omit<MealRoundLike, 'id' | 'createdBy'> & Record<string, unknown> = { kind: input.kind, title: input.title.trim(), date: input.date, deadline: input.deadline, note: input.note?.trim() || null, closed: false, startedAt: nowMs };
+    return { label: `發起${input.title.trim()}`, ops: [create('mealRound', roundId, fields)], roundId, undo: { label: '復原統計', ops: [del('mealRound', roundId)] } };
+  },
+  /** 回覆臨時統計：只改自己的；截止或結束後不能回覆 */
+  replyRound(s: SyncState, input: { roundId: string; want: boolean; item?: string | null; qty?: number }, nowMs: number, today: string, me: string | null): (Mutation & { undo: Mutation }) | string {
+    if (!me) return '請先加入家庭';
+    const round = getRow<MealRoundLike>(s, 'mealRound', input.roundId);
+    if (!round) return '找不到這個統計';
+    if (!roundOpen(round, nowMs, today)) return '已經截止，不能再回覆';
+    const err = validateRoundReply(input);
+    if (err) return err;
+    const id = roundReplyId(input.roundId, me);
+    const prev = getRow<RoundReplyLike>(s, 'mealRoundReply', id);
+    const fields: RoundReplyLike = { roundId: input.roundId, memberId: me, want: input.want, item: input.want ? input.item?.trim() || null : null, qty: input.want ? input.qty ?? 1 : 0, repliedAt: nowMs };
+    const undo: Mutation = prev
+      ? { label: '復原回覆', ops: [create('mealRoundReply', id, { roundId: prev.roundId, memberId: prev.memberId, want: prev.want, item: prev.item ?? null, qty: prev.qty ?? 0, repliedAt: prev.repliedAt ?? nowMs })] }
+      : { label: '復原回覆', ops: [del('mealRoundReply', id)] };
+    return { label: input.want ? '回覆要' : '回覆不要', ops: [create('mealRoundReply', id, { ...fields })], undo };
+  },
+  /** 提前結束或重新開放（發起人或管理者） */
+  closeRound(s: SyncState, roundId: string, closed: boolean, me: { id: string; role: string } | null): Mutation | string {
+    const round = getRow<MealRoundLike>(s, 'mealRound', roundId);
+    if (!round) return '找不到這個統計';
+    if (!me || (round.createdBy !== me.id && me.role !== 'Admin')) return '只有發起人或管理者可以結束';
+    return { label: closed ? '結束統計' : '重新開放統計', ops: [patch('mealRound', roundId, { closed })] };
+  },
+  /** 刪除臨時統計（軟刪除，發起人或管理者） */
+  deleteRound(s: SyncState, roundId: string, me: { id: string; role: string } | null): Mutation | string {
+    const round = getRow<MealRoundLike>(s, 'mealRound', roundId);
+    if (!round) return '找不到這個統計';
+    if (!me || (round.createdBy !== me.id && me.role !== 'Admin')) return '只有發起人或管理者可以刪除';
+    return { label: '刪除統計', ops: [del('mealRound', roundId)] };
+  },
+  restoreRound(roundId: string): Mutation {
+    return { label: '復原統計', ops: [restore('mealRound', roundId)] };
   },
   // ── 出席意願調查（#80 ②）──
   /** 發起調查（建立後只能延長、結束、採用；選項不再修改，避免已投的票對不上）；發起人＝建立紀錄的作者 */
