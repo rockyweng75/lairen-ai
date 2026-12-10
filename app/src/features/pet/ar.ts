@@ -112,3 +112,15 @@ export function arPhotoRect(r: Rect, view: Size, photo: Size): Rect {
   const ox = (view.w - photo.w * s) / 2, oy = (view.h - photo.h * s) / 2;
   return { x: (r.x - ox) / s, y: (r.y - oy) / s, w: r.w / s, h: r.h / s };
 }
+
+/** 合照可選的表情（auto＝跟著寵物目前的狀態） */
+export const AR_PHOTO_EYES: Array<[ArPhotoEye, string]> = [['auto', '跟著狀態'], ['happy', '開心'], ['open', '睜眼'], ['closed', '閉眼'], ['love', '愛心'], ['star', '星星'], ['wow', '驚訝']];
+export type ArPhotoEye = 'auto' | 'open' | 'happy' | 'closed' | 'love' | 'star' | 'wow';
+
+/** 合照的眼睛：自動時依目前表情（開心→笑眼、想睡／不舒服／病倒→閉眼、其他→睜眼） */
+export function arPhotoEye(pick: ArPhotoEye, face: string): Exclude<ArPhotoEye, 'auto'> {
+  if (pick !== 'auto') return pick;
+  if (face === 'happy') return 'happy';
+  if (face === 'sleepy' || face === 'sick' || face === 'down') return 'closed';
+  return 'open';
+}

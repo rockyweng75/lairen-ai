@@ -1,7 +1,7 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { familyPetStatus, petChores, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/data/pet';
-import { AR_DEPTH_MAX, AR_DEPTH_MIN, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/features/pet/ar';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/features/pet/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/features/pet/places';
 import { areaModule, MODULE_ROUTE } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
@@ -267,6 +267,15 @@ describe('帶寵物出門（issue 147）', () => {
     expect(arDepthScale({ yaw: 0, pitch: -0.8 })).toBeGreaterThan(1);
     expect(arDepthScale({ yaw: 0, pitch: 0.2 })).toBe(AR_DEPTH_MIN);
     expect(arDepthScale({ yaw: 0, pitch: -1.5 })).toBe(AR_DEPTH_MAX);
+  });
+
+  it('合照表情：自動跟著目前狀態，也可以自選', () => {
+    expect(arPhotoEye('auto', 'happy')).toBe('happy');
+    expect(arPhotoEye('auto', 'sleepy')).toBe('closed');
+    expect(arPhotoEye('auto', 'down')).toBe('closed');
+    expect(arPhotoEye('auto', 'hungry')).toBe('open');
+    expect(arPhotoEye('love', 'hungry')).toBe('love');
+    expect(AR_PHOTO_EYES[0][0]).toBe('auto');
   });
 
   it('相機疊圖：One-Euro 慢動作壓抖、快轉跟得上；yaw 跨 ±180° 連續', () => {

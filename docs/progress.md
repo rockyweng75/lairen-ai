@@ -605,3 +605,4 @@
 - `features/pet/ar.ts`：`arFocal`（cover 裁切後的焦距）、`arAnchor`／`arFoot` 透視投影（轉到背後放畫面外）、`arDepthScale` 遠近縮放、`oneEuro`／`arSmoother` 濾波（yaw 跨 ±180° 連續）
 - `pet-ar.tsx`：放下時記世界方向與遠近倍數；DeviceMotion 20ms；合照預覽時 `CameraView active=false` 並取消感測訂閱
 - 單元測試 3 則；待實機確認（handoff「電子寵物」）
+- AR 表情與狀態：`pet-ar.tsx` 改用 `petVitalsLook`（原本是全家平均、表情固定）、ready 後 `update`／`sleep` 同步舞台；狀態標籤 `pet-ar-status`；合照表情 `AR_PHOTO_EYES`／`arPhotoEye`（`pet-ar-eye-*`）

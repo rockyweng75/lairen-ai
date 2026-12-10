@@ -1,4 +1,4 @@
-import { petCareOutcome, petFavoriteFood, petFrameSvg, petLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
+import { PET_FACE_LABEL, PET_HABIT_MOTIONS, petCareOutcome, petFaceOf, petFavoriteFood, petFrameSvg, petLook, petVitalsLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { DeviceMotion, Pedometer } from 'expo-sensors';
@@ -15,7 +15,8 @@ import { petHaptic } from '../features/pet/haptics';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
-import { arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoRect, arSmoother, type ArAngles } from '../features/pet/ar';
+import { AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, type ArAngles, type ArPhotoEye } from '../features/pet/ar';
+import type { PetLook } from '../features/pet/PetCard';
 import { PetStage } from '../features/pet/PetStage';
 import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
 import { DEFAULT_PET_PREFS, loadPetPrefs, type PetPrefs } from '../features/pet/prefs';
@@ -41,8 +42,16 @@ export default function PetArScreen() {
   const today = useToday();
   const { hidden } = useModuleLocks();
   const status = useMemo(() => familyPetStatus(sync, today, hidden), [sync, today, hidden]);
-  const look = petLook(status);
   const mine = useMemo(() => petViews(sync, today).find((p) => p.id === me?.id) ?? null, [sync, today, me?.id]);
+  // 自己這隻的生理狀態與表情（和寵物頁相同；每分鐘重算）
+  const [nowIso, setNowIso] = useState(() => new Date().toISOString());
+  useEffect(() => { const id = setInterval(() => setNowIso(new Date().toISOString()), 60000); return () => clearInterval(id); }, []);
+  const vitals = useMemo(() => (mine ? petVitalsOf(sync, mine.id, nowIso) : null), [sync, mine?.id, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
+  const look: PetLook = vitals ? petVitalsLook(vitals) : petLook(status);
+  const face = petFaceOf(look);
+  const down = vitals?.phase === 'down';
+  const dead = vitals?.phase === 'dead';
+  const [ready, setReady] = useState(false);
   const [perm, requestPerm] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const stage = useRef<PetStageHandle>(null);
@@ -120,7 +129,8 @@ export default function PetArScreen() {
   const onEventRef = useRef<(e: PetStageEvent) => void>(() => {});
   const onEvent = useCallback((e: PetStageEvent) => onEventRef.current(e), []);
   onEventRef.current = (e: PetStageEvent) => {
-    if (e.type === 'busy') { setBusy(e.kind); if (!e.kind) pending.current = null; }
+    if (e.type === 'ready') setReady(true);
+    else if (e.type === 'busy') { setBusy(e.kind); if (!e.kind) pending.current = null; }
     else if (e.type === 'hint') setLine(e.text);
     else if (e.type === 'haptic') petHaptic(e.kind);
     else if (e.type === 'interacted') {
@@ -157,6 +167,13 @@ export default function PetArScreen() {
     if (!p) record(kind);
     stage.current?.send(cmd);
   };
+
+  // 外型、狀態變了 → 更新舞台（不重新載入）；病倒時躺著
+  useEffect(() => {
+    if (!ready || !mine) return;
+    stage.current?.send({ type: 'update', parts: mine.parts, look, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite: petFavoriteFood(mine.id) });
+  }, [ready, mine?.parts, look.full, look.mood, look.clean, look.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) stage.current?.send({ type: 'sleep', on: !!down }); }, [ready, down]);
 
   // ── 散步 ──
   const [walk, setWalk] = useState<{ start: number } | null>(null);
@@ -259,7 +276,18 @@ export default function PetArScreen() {
       setSaving(false);
     }
   };
-  const frameXml = useMemo(() => (mine ? petFrameSvg(mine.parts, { ...look, stage: mine.level.stage }, petColors, 'happy') : ''), [mine, look]);
+  const [eye, setEye] = useState<ArPhotoEye>('auto');
+  const frameXml = useMemo(() => (mine ? petFrameSvg(mine.parts, { ...look, stage: mine.level.stage }, petColors, arPhotoEye(eye, face)) : ''), [mine, look.full, look.mood, look.clean, look.face, face, eye]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (mine && dead) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], gap: t.space[3] }}>
+        <BackHeader title="帶寵物出門" />
+        <EmptyState text={`${mine.name}已經離開了，無法帶牠出門`} icon="pet" />
+        <Button label="回寵物頁" onPress={() => router.replace('/pet' as never)} testID="pet-ar-back" />
+      </SafeAreaView>
+    );
+  }
 
   if (!mine) {
     return (
@@ -301,6 +329,9 @@ export default function PetArScreen() {
         <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], right: t.space[3], top: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], opacity: 0.94 }} accessibilityLiveRegion="polite" testID="pet-ar-say">
           <Text style={[t.type.body, { color: t.c.ink }]}>{line}</Text>
         </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], bottom: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.pill, paddingHorizontal: t.space[3], paddingVertical: t.space[1], opacity: 0.94 }} testID="pet-ar-status">
+          <Text style={[t.type.caption, { color: down ? t.c.danger : t.c.ink }]}>{mine.name}{down ? '病倒了，回家好好照顧牠' : PET_FACE_LABEL[face]}</Text>
+        </View>
         {walk ? (
           <View pointerEvents="none" style={{ position: 'absolute', right: t.space[3], bottom: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], alignItems: 'flex-end' }} testID="pet-ar-walk-live">
             <Text style={[t.type.title, { color: t.c.ink }]}>{steps.toLocaleString('en-US')} 步</Text>
@@ -340,6 +371,9 @@ export default function PetArScreen() {
               </View>
             </View>
           ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: t.space[2], paddingHorizontal: t.space[4] }} accessibilityRole="radiogroup" accessibilityLabel="合照表情">
+            {AR_PHOTO_EYES.map(([k, n]) => <Chip key={k} role="radio" label={n} selected={eye === k} onPress={() => setEye(k)} testID={`pet-ar-eye-${k}`} />)}
+          </View>
           <View style={{ flexDirection: 'row', gap: t.space[3], paddingHorizontal: t.space[4], alignSelf: 'stretch' }}>
             <View style={{ flex: 1 }}><Button label="重拍" variant="secondary" onPress={() => setPhoto(null)} block testID="pet-ar-retake" /></View>
             <View style={{ flex: 1 }}><Button label="存到相簿" onPress={savePhoto} loading={saving} block testID="pet-ar-save" /></View>
