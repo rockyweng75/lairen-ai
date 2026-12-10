@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, efficiency, fixedReminders, nextInspectionDue, inspectionMonthEnd, autoInspectionStep, nextService, suggestInspectionMonths, validateInspectionEvery, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
+import { addMonths, efficiency, fixedReminders, nextInspectionDue, inspectionMonthEnd, autoInspectionStep, inspectionDueFromMonth, validateInspectionMonth, nextService, suggestInspectionMonths, validateInspectionEvery, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
 
 let n = 0;
 const rec = (p: Partial<RecordLike>): RecordLike => ({ id: `r${++n}`, vehicleId: 'v', type: 'Fuel', date: '2026-01-01', odometer: null, amount: 1000, liters: null, fullTank: true, note: '', isRegularService: false, ...p });
@@ -98,6 +98,18 @@ describe('驗車週期', () => {
     expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Gasoline', year: 2024 })).toBe('2029-04-30');
     expect(nextInspectionDue('2026-04-30', undefined, '2026-04-10')).toBe('2027-04-30');
     expect(autoInspectionStep('EV', 2015, '2026-04-30')).toBe(6);
+  });
+  it('固定驗車月份算出最近一期', () => {
+    expect(inspectionDueFromMonth(12, '2026-12-10', 12)).toBe('2026-12-31');
+    expect(inspectionDueFromMonth(4, '2026-12-10', 12)).toBe('2027-04-30');
+    expect(inspectionDueFromMonth(4, '2026-12-10', 6)).toBe('2027-04-30');
+    expect(inspectionDueFromMonth(4, '2026-08-10', 6)).toBe('2026-10-31');
+    expect(inspectionDueFromMonth(4, '2026-08-10', null, { kind: 'Gasoline', year: 2015 })).toBe('2026-10-31');
+    expect(inspectionDueFromMonth(4, '2026-08-10', null, { kind: 'Gasoline', year: 2023 })).toBe('2028-04-30');
+    expect(inspectionDueFromMonth(4, '2026-08-10', null, { kind: 'Motorcycle', year: 2010 })).toBe('2027-04-30');
+    expect(inspectionDueFromMonth(null, '2026-08-10', 12)).toBeNull();
+    expect(validateInspectionMonth(13)).toMatch('1–12');
+    expect(validateInspectionMonth(4)).toBeNull();
   });
   it('驗車月份轉月底', () => {
     expect(inspectionMonthEnd('2027-02-01')).toBe('2027-02-28');

@@ -1,8 +1,8 @@
 import { estimateFuelCost, FUEL_LABEL, oilHistory, oilView, type FuelKey, type OilPrice } from '@home/shared';
-import { energyType, energyUnit, NEEDS_ODOMETER, addMonths, autoInspectionStep, inspectionMonthEnd, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
+import { energyType, energyUnit, NEEDS_ODOMETER, autoInspectionStep, inspectionDueFromMonth, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, formatMonth, FormField, Icon, isIsoDate, SegmentedControl } from '../components';
+import { Switch, Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, DateField, formatMonth, FormField, isIsoDate, SegmentedControl } from '../components';
 import { lifeFetcher, loadLifeSettings } from '../data/life';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
@@ -15,42 +15,18 @@ import { ReceiptPhotoField } from './ReceiptPhoto';
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
 const stepText = (n: number) => (n === 6 ? '每半年' : n === 12 ? '每年' : `每 ${n} 個月`);
-/** 驗車週期說明：智慧判讀依車種與出廠年說明目前與之後的週期 */
-function inspectionHint(kind: VehicleKind, year: number | null, every: number | null, due: string, today: string): string {
-  if (every === 0) return '驗完不再提醒，下次要自己設定月份';
-  if (every) return `驗完自動排${stepText(every)}後的同月並提醒`;
-  if (!year) return '智慧判讀：預設每年；填出廠年會依車齡自動調整（滿 10 年汽車每半年）';
-  const at = due || inspectionMonthEnd(today);
-  const step = autoInspectionStep(kind, year, at);
-  if (Number(at.slice(0, 4)) - year < 5) return `智慧判讀：出廠未滿 5 年免驗車，${year + 5} 年起${kind === 'Motorcycle' ? '每年排氣定檢' : '每年驗車'}`;
+/** 驗車說明：下一期月份＋週期判讀 */
+function inspectionHint(kind: VehicleKind, year: number | null, every: number | null, month: number | null, today: string): string {
+  if (!month) return '選驗車月份（通常是行照上的發照月），到期前會提醒';
+  const due = inspectionDueFromMonth(month, today, every, { kind, year })!;
+  const next = `下一期 ${formatMonth(due)}`;
+  if (every === 0) return `${next}；驗完不再提醒`;
+  if (every) return `${next}；之後${stepText(every)}，月份固定不變`;
+  if (!year) return `${next}；智慧判讀預設每年，填出廠年會依車齡調整`;
+  const step = autoInspectionStep(kind, year, due);
+  if (Number(due.slice(0, 4)) - year < 5) return `${next}；出廠未滿 5 年免驗車，${year + 5} 年起${kind === 'Motorcycle' ? '每年排氣定檢' : '每年驗車'}`;
   const later = kind !== 'Motorcycle' && step === 12 ? `，${year + 10} 年起每半年` : '';
-  return `智慧判讀：依車齡目前${stepText(step)}${later}，驗完自動排下一次`;
-}
-
-/** 驗車月份：只選年月，存成月底 */
-function MonthField({ value, onChange, today }: { value: string; onChange: (v: string) => void; today: string }) {
-  const t = useTheme();
-  const shift = (n: number) => onChange(inspectionMonthEnd(addMonths(`${(value || today).slice(0, 7)}-01`, n)));
-  const arrow = (icon: 'back' | 'forward', n: number, label: string) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => shift(n)} testID={`vehicle-insp-${icon === 'back' ? 'prev' : 'next'}`} style={{ width: t.size.touch, height: t.size.touch, borderRadius: t.radius.md, backgroundColor: t.c.surfaceSubtle, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={t.c.ink} />
-    </Pressable>
-  );
-  return (
-    <View style={{ gap: t.space[1] }}>
-      <Text style={[t.type.label, { color: t.c.ink2 }]}>下次驗車月份（選填）</Text>
-      {value ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-          {arrow('back', -1, '上個月')}
-          <Text testID="vehicle-insp-month" style={[t.type.bodyStrong, { color: t.c.ink, minWidth: 110, textAlign: 'center' }]}>{formatMonth(value)}</Text>
-          {arrow('forward', 1, '下個月')}
-          <Button label="清除" variant="outline" size="sm" onPress={() => onChange('')} testID="vehicle-insp-clear" />
-        </View>
-      ) : (
-        <Button label="選擇月份" variant="secondary" size="sm" icon="calendar" onPress={() => onChange(inspectionMonthEnd(today))} testID="vehicle-insp-set" />
-      )}
-    </View>
-  );
+  return `${next}；智慧判讀：依車齡目前${stepText(step)}${later}`;
 }
 
 /** 新增／編輯車輛：共用車才出現在「調配」；新車依車種勾選建議的保養項目 */
@@ -58,7 +34,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
   const t = useTheme();
   const { mutate } = useSession();
   const today = todayTaipei();
-  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionDue: '', inspectionEvery: null as number | null, warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
+  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionMonth: null as number | null, inspectionEvery: null as number | null, warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
   const [f, setF] = useState(blank);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string>();
@@ -67,7 +43,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
     setError(undefined);
     setF(editing ? {
       name: editing.name, model: editing.model ?? '', year: editing.year ? String(editing.year) : '', plate: editing.plate ?? '', kind: editing.kind, odometer: String(editing.odometer), shared: !!editing.shared,
-      inspectionDue: editing.inspectionDue ?? '', inspectionEvery: editing.inspectionEveryMonths ?? null, warrantyUntil: editing.warrantyUntil ?? '', warrantyKm: editing.warrantyKm ? String(editing.warrantyKm) : '', extWarrantyUntil: editing.extWarrantyUntil ?? '', extWarrantyKm: editing.extWarrantyKm ? String(editing.extWarrantyKm) : '',
+      inspectionMonth: editing.inspectionMonth ?? (editing.inspectionDue ? Number(editing.inspectionDue.slice(5, 7)) : null), inspectionEvery: editing.inspectionEveryMonths ?? null, warrantyUntil: editing.warrantyUntil ?? '', warrantyKm: editing.warrantyKm ? String(editing.warrantyKm) : '', extWarrantyUntil: editing.extWarrantyUntil ?? '', extWarrantyKm: editing.extWarrantyKm ? String(editing.extWarrantyKm) : '',
       displacement: editing.displacement ? String(editing.displacement) : '', business: editing.use === 'business',
     } : blank);
     setPicked(new Set(presetsFor('Gasoline').slice(0, 3).map((p) => p.key)));
@@ -75,10 +51,10 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const presets = presetsFor(f.kind);
   const save = () => {
-    for (const d of [f.inspectionDue, f.warrantyUntil, f.extWarrantyUntil]) if (d && !isIsoDate(d)) return setError('日期格式不正確');
+    for (const d of [f.warrantyUntil, f.extWarrantyUntil]) if (d && !isIsoDate(d)) return setError('日期格式不正確');
     const m = mutations.saveVehicle(editing, {
       name: f.name, model: f.model.trim(), year: num(f.year), plate: f.plate, kind: f.kind, odometer: Number(f.odometer) || 0, shared: f.shared,
-      inspectionDue: f.inspectionDue || null, inspectionEveryMonths: f.inspectionEvery, warrantyUntil: f.warrantyUntil || null, warrantyKm: num(f.warrantyKm), extWarrantyUntil: f.extWarrantyUntil || null, extWarrantyKm: num(f.extWarrantyKm),
+      inspectionMonth: f.inspectionMonth, inspectionEveryMonths: f.inspectionEvery, warrantyUntil: f.warrantyUntil || null, warrantyKm: num(f.warrantyKm), extWarrantyUntil: f.extWarrantyUntil || null, extWarrantyKm: num(f.extWarrantyKm),
       displacement: f.kind === 'EV' ? null : num(f.displacement), use: f.business ? 'business' : 'private',
     }, today, editing ? [] : presets.filter((p) => picked.has(p.key)));
     if (typeof m === 'string') return setError(m);
@@ -122,13 +98,16 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
           </View>
         </>
       ) : null}
-      <MonthField value={f.inspectionDue} onChange={(v) => set({ inspectionDue: v })} today={today} />
       <View style={{ gap: t.space[1] }}>
+        <Text style={[t.type.label, { color: t.c.ink2 }]}>驗車月份（選填）</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <Chip key={m} role="radio" label={`${m} 月`} selected={f.inspectionMonth === m} onPress={() => set({ inspectionMonth: f.inspectionMonth === m ? null : m })} testID={`vehicle-insp-m${m}`} />)}
+        </View>
         <Text style={[t.type.label, { color: t.c.ink2 }]}>驗車週期</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
           {([[null, '智慧判讀'], [12, '每年'], [6, '每半年'], [0, '不重複']] as const).map(([n, label]) => <Chip key={label} role="radio" label={label} selected={f.inspectionEvery === n} onPress={() => set({ inspectionEvery: n })} testID={`vehicle-insp-${n ?? 'auto'}`} />)}
         </View>
-        <Text style={[t.type.caption, { color: t.c.muted }]}>{inspectionHint(f.kind, num(f.year), f.inspectionEvery, f.inspectionDue, today)}</Text>
+        <Text style={[t.type.caption, { color: t.c.muted }]}>{inspectionHint(f.kind, num(f.year), f.inspectionEvery, f.inspectionMonth, today)}</Text>
       </View>
       <Text style={[t.type.label, { color: t.c.ink2 }]}>保固（選填，到期日與里程先到為準）</Text>
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>

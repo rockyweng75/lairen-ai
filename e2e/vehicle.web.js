@@ -36,8 +36,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('vehicle-name').fill('家用車');
   await A.getByTestId('vehicle-odometer').fill('48210');
   await A.getByTestId('vehicle-preset-wiper').click(); // 加選雨刷（預設已勾機油、機油濾芯、輪胎）
-  await A.getByTestId('vehicle-insp-set').click(); // 驗車月份：本月
-  console.log('inspection month:', await A.getByTestId('vehicle-insp-month').textContent());
+  await A.getByTestId(`vehicle-insp-m${Number(today.slice(5, 7))}`).click(); // 驗車月份：本月
   await A.getByTestId('vehicle-insp-12').click(); // 每年驗車
   await A.waitForTimeout(400);
   await shot(A, 'v1-vehicle-sheet');

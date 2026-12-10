@@ -293,10 +293,10 @@
 以「什麼時候到期」為主記錄每台車的保險與保修；家裡共用的車可以預約調配（#38）。頁首分段：總覽、保險、調配、統計（#63 前為底部選單）。
 
 **Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
-- InspectionDue?（下次驗車月份，只選年月，存成該月最後一天 `inspectionMonthEnd`）、InspectionEveryMonths?（驗車週期：null／未設＝智慧判讀（預設）、0＝不重複、1–60＝固定月數）
+- InspectionMonth?（固定驗車月份 1–12，通常是發照月；表單只選月份）、InspectionDue?（下一期，由 `inspectionDueFromMonth` 算出：本月還沒驗算本月，否則下一個該月；每半年時該月與 6 個月後輪流；存成月底 `inspectionMonthEnd`；月份與週期沒改時儲存不變動）、InspectionEveryMonths?（驗車週期：null／未設＝智慧判讀（預設）、0＝不重複、1–60＝固定月數）
   - 智慧判讀（`autoInspectionStep`，依驗車當時車齡）：不知道出廠年→每年；出廠未滿 5 年→跳到滿 5 年的同月；機車每年；汽車半年後滿 10 年→每半年，否則每年（台灣規定：汽車滿 5 年每年 1 次、滿 10 年每年 2 次，機車滿 5 年每年排氣定檢）
   - 完成驗車（「接下來」左滑「完成驗車」或完成驗車待辦）：`nextInspectionDue` 從原驗車月按週期往後推到本月之後（逾期驗車不改基準；本月驗完算本期完成）；不重複就清掉；可復原。通知 key 含到期日，每一期都會重新提醒
-  - 設定固定週期需先選下次驗車月份；畫面顯示「YYYY 年 M 月底前」
+  - 設定固定週期需先選驗車月份；畫面顯示「YYYY 年 M 月底前」
 - 保單一鍵續保（`quickRenewPolicy`）：「接下來」保單到期左滑「已續保」或完成續保待辦，沿用 `renewalDraft` 順延一期（保單號碼清空、保費沿用上一期；待辦填金額就當新保費，不另記支出），舊保單標記已續保；新一期到期前依提醒天數再通知；可復原（`undoRenewPolicy`）
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用

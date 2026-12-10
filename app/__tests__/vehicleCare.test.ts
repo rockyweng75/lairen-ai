@@ -162,7 +162,7 @@ describe('車輛轉成待辦', () => {
 describe('驗車週期', () => {
   it('只記月份；固定週期往後推、可復原；不重複就清掉', () => {
     const d = device();
-    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: null, inspectionEveryMonths: 12 }, today)).toMatch('先選下次驗車月份');
+    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: null, inspectionEveryMonths: 12 }, today)).toMatch('先選驗車月份');
     expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: '2026-12-20', inspectionEveryMonths: 61 }, today)).toMatch('1–60');
     const v = newCar(d, { inspectionDue: '2026-12-20', inspectionEveryMonths: 12 });
     expect(v().inspectionDue).toBe('2026-12-31');
@@ -175,6 +175,18 @@ describe('驗車週期', () => {
     d.run(mutations.completeInspection(once(), today));
     expect(once().inspectionDue).toBeNull();
     expect(mutations.completeInspection(once(), today)).toMatch('沒有設定驗車日');
+  });
+  it('固定驗車月份：算出最近一期，月份週期沒改就不動', () => {
+    const d = device();
+    const v = newCar(d, { year: 2019, inspectionMonth: 4, inspectionEveryMonths: null });
+    expect(v()).toMatchObject({ inspectionMonth: 4, inspectionDue: '2027-04-30' });
+    d.run(mutations.completeInspection(v(), '2027-04-10'));
+    expect(v().inspectionDue).toBe('2028-04-30');
+    d.run(mutations.saveVehicle(v(), { name: '家用車', model: '', year: 2019, plate: '', kind: 'Gasoline', odometer: 48210, inspectionMonth: 4, inspectionEveryMonths: null }, today));
+    expect(v().inspectionDue).toBe('2028-04-30');
+    d.run(mutations.saveVehicle(v(), { name: '家用車', model: '', year: 2019, plate: '', kind: 'Gasoline', odometer: 48210, inspectionMonth: 12, inspectionEveryMonths: null }, today));
+    expect(v().inspectionDue).toBe('2026-12-31');
+    expect(mutations.saveVehicle(v(), { name: '家用車', model: '', year: 2019, plate: '', kind: 'Gasoline', odometer: 48210, inspectionMonth: 13 }, today)).toMatch('1–12');
   });
   it('智慧判讀：依車齡排下一次', () => {
     const d = device();

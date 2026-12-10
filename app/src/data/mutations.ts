@@ -1,4 +1,4 @@
-import { addDays, allocateUse, inspectionMonthEnd, nextInspectionDue, validateInspectionEvery, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
+import { addDays, allocateUse, inspectionDueFromMonth, inspectionMonthEnd, nextInspectionDue, validateInspectionEvery, validateInspectionMonth, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
@@ -1058,9 +1058,11 @@ export const mutations = {
       name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; shared?: boolean;
       /** #81 排氣量（cc）與用途：估算牌照稅、燃料費 */
       displacement?: number | null; use?: VehicleUse | null;
-      warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue: string | null;
-      /** 驗車週期（月）；null＝不重複 */
+      warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue?: string | null;
+      /** 驗車週期（月）；null＝智慧判讀、0＝不重複 */
       inspectionEveryMonths?: number | null;
+      /** 固定驗車月份：有給時由它算下次驗車日（月份與週期沒變就保留原本的下次驗車日） */
+      inspectionMonth?: number | null;
       /** 舊欄位（#38 前）；新車不再使用，改用保養項目與保單 */
       serviceEveryKm?: number | null; serviceEveryMonths?: number | null; lastServiceKm?: number | null; lastServiceDate?: string | null; insuranceExpiry?: string | null;
     },
@@ -1074,7 +1076,14 @@ export const mutations = {
     if (fields.displacement != null && !(fields.displacement > 0 && fields.displacement < 20000)) return '排氣量需在 1–19,999 cc';
     const everyErr = validateInspectionEvery(fields.inspectionEveryMonths);
     if (everyErr) return everyErr;
-    if (fields.inspectionEveryMonths && !fields.inspectionDue) return '設定驗車週期請先選下次驗車月份';
+    const monthErr = validateInspectionMonth(fields.inspectionMonth);
+    if (monthErr) return monthErr;
+    if ('inspectionMonth' in fields) {
+      const month = fields.inspectionMonth ?? null;
+      const same = existing && existing.inspectionDue && (existing.inspectionMonth ?? Number(existing.inspectionDue.slice(5, 7))) === month && (existing.inspectionEveryMonths ?? null) === (fields.inspectionEveryMonths ?? null);
+      fields = { ...fields, inspectionMonth: month, inspectionDue: same ? existing.inspectionDue : inspectionDueFromMonth(month, today, fields.inspectionEveryMonths, fields) };
+    }
+    if (fields.inspectionEveryMonths && !fields.inspectionDue) return '設定驗車週期請先選驗車月份';
     const f = { ...fields, ...(fields.inspectionDue ? { inspectionDue: inspectionMonthEnd(fields.inspectionDue) } : {}), name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
     if (existing) {
       const { odometer, ...rest } = f;
