@@ -1,4 +1,4 @@
-import { fetchWeather, formatNtd, oilHistory, oilView, type FuelKey, type ModuleKey } from '@home/shared';
+import { categoriesOf, categoryOn, fetchWeather, formatNtd, oilHistory, oilView, type FuelKey, type ModuleKey } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -25,8 +25,10 @@ function useLifeCard(on: boolean, today: string): Card | null {
       try {
         const settings = await loadLifeSettings();
         const home = settings.locations[0];
-        const f = home ? (await fetchWeather(lifeFetcher, home, 'cacheOnly'))?.data ?? null : null;
-        const oil = oilView(await oilHistory(lifeFetcher), today);
+        // #64 關閉的分類（天氣、油價）摘要也不顯示
+        const cats = categoriesOf(settings, true);
+        const f = home && categoryOn(cats, 'weather') ? (await fetchWeather(lifeFetcher, home, 'cacheOnly'))?.data ?? null : null;
+        const oil = categoryOn(cats, 'oil') ? oilView(await oilHistory(lifeFetcher), today) : null;
         const hourPrefix = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 13);
         const hour = f?.hourly.find((h) => h.time.slice(0, 13) === hourPrefix) ?? f?.hourly[0];
         const day = f?.daily.find((d) => d.date === today);
@@ -35,7 +37,7 @@ function useLifeCard(on: boolean, today: string): Card | null {
         if (alive) setCard({
           label: home?.label ? `生活資訊・${home.label}` : NAME.life,
           value: hour ? `${Math.round(hour.temp)}°${day ? ` 降雨 ${day.rainProb}%` : ''}` : '天氣・車班・油價',
-          note: price != null ? `本週 ${fuel} 無鉛 ${price}` : home ? '尚未更新' : '還沒設定地區',
+          note: price != null ? `本週 ${fuel} 無鉛 ${price}` : !categoryOn(cats, 'weather') && !categoryOn(cats, 'oil') ? '節氣・發票・停班停課' : home ? '尚未更新' : '還沒設定地區',
         });
       } catch {
         if (alive) setCard({ label: NAME.life, value: '天氣・車班・油價', note: '尚未更新' });

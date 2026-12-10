@@ -143,7 +143,7 @@ describe('#87 同時請求上限 3', () => {
 });
 
 describe('#87 refreshLife 逐一通知', () => {
-  const settings: LifeSettings = { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95' };
+  const settings: LifeSettings = { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95', categories: [{ id: 'air', on: true }] };
 
   it('天氣卡住 30 秒：其他來源先完成並各自通知，天氣 10 秒逾時後通知 timeout', async () => {
     vi.setSystemTime(Date.parse('2026-11-22T13:00:00+08:00')); // 週日下午：油價該抓

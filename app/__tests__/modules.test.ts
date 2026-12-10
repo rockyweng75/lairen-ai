@@ -75,7 +75,8 @@ describe('模組切換與停用居家倉管', () => {
     expect(sectionsFor('/ledger/bills')?.value).toBe('bills');
     expect(sectionsFor('/plans/todos')?.options.map((o) => o.label)).toEqual(['月曆', '待辦', '吃飯', '目標']);
     expect(sectionsFor('/life/transit')?.value).toBe('transit');
-    expect(sectionsFor('/life/oil')).toBeNull();
+    expect(sectionsFor('/life/oil')?.value).toBe('');
+    expect(sectionsFor('/life/xyz')).toBeNull();
     expect(sectionsFor('/home')).toBeNull();
   });
 

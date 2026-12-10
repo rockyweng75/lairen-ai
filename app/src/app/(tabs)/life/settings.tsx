@@ -1,4 +1,4 @@
-import { accessModeOf, FUEL_KEYS, FUEL_LABEL, PAID_PLATFORM_IDS, stationName, todayTaipei, type FuelKey, type LifeLocation, type LifeSettings } from '@home/shared';
+import { accessModeOf, FUEL_KEYS, FUEL_LABEL, PAID_PLATFORM_IDS, stationName, tdxReady, todayTaipei, type FuelKey, type LifeLocation, type LifeSettings } from '@home/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
@@ -144,7 +144,7 @@ export default function LifeSettingsScreen() {
       }} />
       <RailSheet visible={railSheet} hasTdxKey={!!life.tdx.rail && !('blocked' in life.tdx.rail)} onClose={() => setRailSheet(false)} onSave={(r) => { void save({ ...s, rails: [...s.rails, r] }, '已新增路線', s); setRailSheet(false); }} />
       <SourceSheet row={openRow} life={life} settings={s} onClose={() => setSource(null)} onSaveSettings={(next) => save(next)} />
-      <CardsSheet visible={cardsSheet} settings={s} onClose={() => setCardsSheet(false)} onSave={(next) => void save(next)} />
+      <CardsSheet visible={cardsSheet} settings={s} tdx={tdxReady(life.tdx.rail) || tdxReady(life.tdx.bus)} onClose={() => setCardsSheet(false)} onSave={(next) => void save(next)} />
       <BusSheet visible={busSheet} onClose={() => setBusSheet(false)} onSave={(b) => { void save({ ...s, buses: [...s.buses, b] }, `已新增站牌「${b.name}」`, s); setBusSheet(false); }} />
     </SafeAreaView>
   );

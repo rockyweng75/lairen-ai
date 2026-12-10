@@ -80,10 +80,16 @@ export const MODULE_SECTIONS: Record<string, Array<{ key: string; label: string;
 };
 
 /** 目前網址是哪個模組的哪個子頁（不是子頁的，例如 /life/oil，回傳 null） */
-export function sectionsFor(pathname: string): { module: string; value: string; options: Array<{ key: string; label: string; href: string }> } | null {
+const LIFE_PAGES = ['/life/transit', '/life/oil', '/life/invoice', '/life/suspension', '/life/almanac'];
+
+export function sectionsFor(pathname: string, lifeOptions?: Array<{ key: string; label: string; href: string }> | null): { module: string; value: string; options: Array<{ key: string; label: string; href: string }> } | null {
   const path = pathname.split('?')[0].replace(/\/+$/, '') || '/';
   const module = path.split('/')[1] ?? '';
-  const options = MODULE_SECTIONS[module];
+  // #64 生活資訊：分類列依使用者開啟的分類
+  const options = module === 'life' && lifeOptions ? lifeOptions : MODULE_SECTIONS[module];
   const hit = options?.find((o) => o.href === path);
-  return options && hit ? { module, value: hit.key, options } : null;
+  if (options && hit) return { module, value: hit.key, options };
+  // 生活資訊的分類頁（例：沒開的車班）仍顯示分類列，只是不選取任何一項
+  if (module === 'life' && options && LIFE_PAGES.includes(path)) return { module, value: '', options };
+  return null;
 }

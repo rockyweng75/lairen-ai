@@ -64,11 +64,19 @@ function diffRatio(a, b) {
   await A.getByTestId('items-skip').click();
   await A.getByTestId('home-scan').waitFor();
 
+  // issue 64：空品分類預設關閉，先到「自訂」打開
+  await A.goto('http://localhost:8081/life');
+  await A.getByTestId('tab-customize').click();
+  await A.getByTestId('cat-on-air').click();
+  await A.waitForTimeout(300);
   await A.goto('http://localhost:8081/life');
   await A.getByTestId('life-stats').waitFor({ timeout: 20000 });
   await A.getByTestId('oil-95').waitFor({ timeout: 10000 });
   await A.waitForTimeout(800);
 
+  // issue 100：開了空品才附 CAMS 標示
+  const wsrc = await A.getByTestId('life-weather-source').textContent();
+  if (!/Generated using Copernicus Atmosphere Monitoring Service Information 20\d\d/.test(wsrc)) fail(`開空品時天氣卡應附 CAMS 標示：${wsrc}`);
   // 無障礙標籤：圖示旁只有數值，標籤要唸出完整意思
   const labels = ['紫外線指數 7，高', '降雨機率 60%', '空氣品質指標 120，對敏感族群不健康，模型推估', '風速每秒 3.2 公尺，2 級'];
   for (const l of labels) {

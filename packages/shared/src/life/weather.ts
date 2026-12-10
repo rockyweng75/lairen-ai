@@ -3,7 +3,7 @@ import { taipeiDate, taipeiTime } from './time';
 
 /** Open-Meteo Forecast（免金鑰；timezone=Asia/Taipei）。欄位見 https://open-meteo.com/en/docs */
 export const FORECAST_HOURLY = ['temperature_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'relative_humidity_2m', 'weather_code', 'wind_gusts_10m', 'wind_speed_10m', 'uv_index'] as const;
-export const FORECAST_DAILY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max', 'precipitation_sum', 'wind_gusts_10m_max', 'uv_index_max'] as const;
+export const FORECAST_DAILY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max', 'precipitation_sum', 'wind_gusts_10m_max', 'uv_index_max', 'sunrise', 'sunset'] as const;
 
 export function forecastUrl(lat: number, lon: number): string {
   const q = [
@@ -17,10 +17,13 @@ export function forecastUrl(lat: number, lon: number): string {
 export interface HourWeather { time: string; temp: number; feels: number | null; rainProb: number; rain: number; humidity: number; code: number; gust: number | null;
   /** #102 平均風速（m/s）、紫外線指數；舊快取沒有這兩欄時是 null（畫面不顯示） */
   wind?: number | null; uv?: number | null }
-export interface DayWeather { date: string; code: number; max: number; min: number; rainProb: number; rainSum: number; gustMax: number | null; uvMax?: number | null }
+export interface DayWeather { date: string; code: number; max: number; min: number; rainProb: number; rainSum: number; gustMax: number | null; uvMax?: number | null;
+  /** #64 日出日落（HH:mm，台北時間；舊快取沒有時 null） */
+  sunrise?: string | null; sunset?: string | null }
 export interface Forecast { hourly: HourWeather[]; daily: DayWeather[] }
 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const hhmm = (v: unknown) => (typeof v === 'string' && /T\d\d:\d\d/.test(v) ? v.slice(11, 16) : null);
 const numOrNull = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** 解析 Open-Meteo 回應（時間是 Asia/Taipei 的 YYYY-MM-DDTHH:mm） */
@@ -41,8 +44,17 @@ export function parseForecast(text: string): Forecast {
     daily: dt.map((date, i) => ({
       date, code: num(d.weather_code?.[i]), max: num(d.temperature_2m_max?.[i]), min: num(d.temperature_2m_min?.[i]),
       rainProb: num(d.precipitation_probability_max?.[i]), rainSum: num(d.precipitation_sum?.[i]), gustMax: numOrNull(d.wind_gusts_10m_max?.[i]), uvMax: numOrNull(d.uv_index_max?.[i]),
+      sunrise: hhmm(d.sunrise?.[i]), sunset: hhmm(d.sunset?.[i]),
     })),
   };
+}
+
+/** #64 防曬時段：某天紫外線 ≥ 3（中量以上）的第一個到最後一個小時；沒有時 null */
+export function sunscreenWindow(f: Forecast, date: string): { from: string; to: string; peak: number } | null {
+  const hs = f.hourly.filter((h) => h.time.startsWith(date) && (h.uv ?? 0) >= 3);
+  if (!hs.length) return null;
+  const last = hs[hs.length - 1].time.slice(11, 13);
+  return { from: hs[0].time.slice(11, 16), to: `${String(Number(last) + 1).padStart(2, '0')}:00`, peak: Math.max(...hs.map((h) => h.uv ?? 0)) };
 }
 
 /** WMO 天氣代碼 → 中文 */

@@ -1,3 +1,4 @@
+import { lastYearFestival, upcomingFestivals } from './almanac';
 import { dailyAqi, type AirQuality } from './airQuality';
 import type { Holiday } from './calendar';
 import type { OilView } from './oil';
@@ -49,10 +50,12 @@ export const DISASTER_SUPPLIES: ReadonlyArray<{ name: string; keys: string[]; un
   { name: '行動電源', keys: ['行動電源'], unit: '個' },
 ];
 export const DEHUMID_KEYS = ['除濕盒', '除濕包', '除濕劑'];
+/** #64 防曬用品（紫外線過量且存量不足時提醒加採購） */
+export const SUNSCREEN_SUPPLIES: ReadonlyArray<{ name: string; keys: string[]; unit: string }> = [{ name: '防曬乳', keys: ['防曬'], unit: '瓶' }];
 
 export type LifeTipAction =
   | { type: 'reschedule'; event: LifeEvent; suggest: string | null }
-  | { type: 'addTodo'; title: string; date: string }
+  | { type: 'addTodo'; title: string; date: string; /** 有時間就在那個時間提醒（HH:mm） */ time?: string }
   | { type: 'addShopping'; items: Array<{ name: string; itemId: string | null; unit: string }> }
   | { type: 'openDue' }
   | { type: 'open'; route: string }
@@ -60,7 +63,7 @@ export type LifeTipAction =
 
 export interface LifeTip {
   id: string;
-  kind: 'rain' | 'quilt' | 'humid' | 'storm' | 'cold' | 'hot' | 'oilUp' | 'air' | 'mask' | 'holiday';
+  kind: 'rain' | 'quilt' | 'humid' | 'storm' | 'cold' | 'hot' | 'oilUp' | 'air' | 'mask' | 'holiday' | 'uv' | 'sunset' | 'festival';
   title: string;
   body: string;
   actionLabel: string | null;
@@ -109,6 +112,10 @@ export interface TipInput {
   air?: AirQuality | null;
   /** #49 連假（辦公日曆） */
   holidays?: Holiday[];
+  /** #64 現在時間（HH:mm，台北）：日落前收衣服提醒用 */
+  nowTime?: string;
+  /** #64 過去的採購（入庫）紀錄：節日前依去年同節日採購建議加採購 */
+  purchases?: Array<{ itemId: string; name: string; unit: string; date: string }>;
 }
 
 /** 「和你家有關」提醒卡 */
@@ -187,6 +194,34 @@ export function lifeTips(input: TipInput): LifeTip[] {
       id: `holiday:${h.from}`, kind: 'holiday', title: `${h.from.slice(5).replace('-', '/')}–${h.to.slice(5).replace('-', '/')} 連假（${h.days} 天）`,
       body: inside.length ? `連假期間有 ${inside.length} 個安排：${inside.slice(0, 2).map((e) => e.title).join('、')}` : '連假前記得採購、檢查存量',
       actionLabel: '看清單', action: { type: 'open', route: '/shopping' },
+    });
+  }
+  // #64 紫外線過量（≥ 8）且防曬用品存量不足 → 加採購
+  const tdUv = f?.daily.find((d) => d.date === today);
+  if (tdUv?.uvMax != null && tdUv.uvMax >= 8) {
+    const short = shortages(items, SUNSCREEN_SUPPLIES);
+    if (short.length) tips.push({ id: `uv:${today}`, kind: 'uv', title: `今天紫外線${Math.round(tdUv.uvMax) >= 11 ? '危險' : '過量'}（${Math.round(tdUv.uvMax)}）`, body: '外出記得防曬；防曬用品存量不足', actionLabel: '加進採購清單', action: { type: 'addShopping', items: short } });
+  }
+  // #64 日落前 30 分鐘收衣服（今天不太會下雨時；按了才設提醒）
+  if (tdUv?.sunset && input.nowTime && tdUv.rainProb < LIFE_RULES.rainProb) {
+    const [h, m] = tdUv.sunset.split(':').map(Number);
+    const at = h * 60 + m - 30;
+    const remind = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+    if (input.nowTime < remind) tips.push({ id: `sunset:${today}`, kind: 'sunset', title: `日落 ${tdUv.sunset}，記得收衣服`, body: `${remind} 提醒收衣服`, actionLabel: '設提醒', action: { type: 'addTodo', title: '收衣服', date: today, time: remind } });
+  }
+  // #64 節日前 7 天：依去年同節日前一週到隔天的採購紀錄建議加採購（沒紀錄不顯示）
+  for (const fest of upcomingFestivals(today, 3).filter((x) => x.days <= 7)) {
+    const last = lastYearFestival(fest.name, fest.date);
+    if (!last) continue;
+    const from = shiftDate(last, -7);
+    const to = shiftDate(last, 1);
+    const seenIds = new Set<string>();
+    const bought = (input.purchases ?? []).filter((p) => p.date >= from && p.date <= to && !seenIds.has(p.itemId) && seenIds.add(p.itemId));
+    if (!bought.length) continue;
+    tips.push({
+      id: `festival:${fest.name}:${fest.date}`, kind: 'festival', title: `${fest.name}${fest.days === 0 ? '是今天' : `還有 ${fest.days} 天`}（${fest.date.slice(5).replace('-', '/')}）`,
+      body: `去年${fest.name}前買過：${bought.slice(0, 4).map((b) => b.name).join('、')}${bought.length > 4 ? ` 等 ${bought.length} 樣` : ''}`,
+      actionLabel: '加進採購清單', action: { type: 'addShopping', items: bought.map((b) => ({ name: b.name, itemId: b.itemId, unit: b.unit })) },
     });
   }
   // 油價：漲價前提醒加油

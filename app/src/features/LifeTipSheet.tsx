@@ -64,7 +64,7 @@ export function LifeTipSheet({ tip, forecast, onClose }: { tip: LifeTip | null; 
       return;
     }
     if (a.type === 'addTodo') {
-      const m = mutations.savePlan(null, { kind: 'Todo', title: a.title, startDate: a.date, endDate: null, allDay: true, startTime: null, repeat: 'None', remind: 'None', assignees: [] });
+      const m = mutations.savePlan(null, { kind: 'Todo', title: a.title, startDate: a.date, endDate: null, allDay: !a.time, startTime: a.time ?? null, repeat: 'None', remind: a.time ? 'OnTime' : 'None', assignees: [] });
       if (typeof m === 'string') { setError(m); return; }
       done({ ...m, undo: mutations.deletePlan(m.ids!.id) }, `已加入待辦「${a.title}」`);
       return;
@@ -98,7 +98,7 @@ export function LifeTipSheet({ tip, forecast, onClose }: { tip: LifeTip | null; 
           {a.items.map((i) => <Chip key={i.name} label={i.name} icon={picked.has(i.name) ? 'checked' : 'unchecked'} selected={picked.has(i.name)} onPress={() => setPicked((p) => { const n = new Set(p); if (n.has(i.name)) n.delete(i.name); else n.add(i.name); return n; })} testID={`life-supply-${i.name}`} />)}
         </View>
       ) : null}
-      {a.type === 'addTodo' ? <Text style={[t.type.caption, { color: t.c.muted }]}>會在家庭計劃 {md(a.date)} 加一個待辦。</Text> : null}
+      {a.type === 'addTodo' ? <Text style={[t.type.caption, { color: t.c.muted }]}>會在家庭計劃 {md(a.date)}{a.time ? ` ${a.time}` : ''} 加一個待辦{a.time ? '，時間到會提醒' : ''}。</Text> : null}
       {error ? <Notice text={error} /> : null}
     </BottomSheet>
   );

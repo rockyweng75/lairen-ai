@@ -101,7 +101,7 @@ describe('lifeFetcher：快取、去重、預算、退避', () => {
   it('第一次同時發出的多個請求，用量都有記到（不互相覆蓋狀態）', async () => {
     const c = clock('2026-11-19T08:00');
     const f = createLifeFetcher({ fetch: async () => { throw new Error('offline'); }, store: memoryLifeStore(), now: c.now });
-    await refreshLife(f, { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95' }, {}, c.now(), 'manual');
+    await refreshLife(f, { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95', categories: [{ id: 'air', on: true }] }, {}, c.now(), 'manual');
     const used = await f.usage();
     expect(used.weather).toBe(1);
     expect(used.airQuality).toBe(1);
