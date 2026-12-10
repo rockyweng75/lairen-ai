@@ -100,7 +100,7 @@ function cpc() {
   // issue 100：卡片底部資料來源列；Open-Meteo 附 CC BY 標示
   const wsrc = await A.getByTestId('life-weather-source').textContent();
   console.log('weather source:', wsrc);
-  if (!/資料來源：Open-Meteo.*\d\d:\d\d 更新/.test(wsrc) || !wsrc.includes('Weather data by Open-Meteo.com')) fail('天氣卡沒有資料來源列');
+  if (!/資料來源：Open-Meteo.*\d\d:\d\d 更新/.test(wsrc) || !wsrc.includes('Weather data by Open-Meteo.com') || !/Generated using Copernicus Atmosphere Monitoring Service Information 20\d\d/.test(wsrc)) fail('天氣卡沒有資料來源列或 CAMS 標示');
   const osrc = await A.getByTestId('life-oil-source').textContent();
   if (!/資料來源：台灣中油・.*起生效/.test(osrc)) fail(`油價卡沒有資料來源列：${osrc}`);
   await shot('life1-today');

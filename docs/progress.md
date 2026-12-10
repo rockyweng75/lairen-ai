@@ -659,3 +659,4 @@
 - `SourceCredit` 元件：今天頁天氣、一週、車班、發票、油價卡片與油價／發票／停班停課／車班頁底部來源列
 - 開放原始碼授權「公開資料」與設定「資料來源」明細列出授權連結、App 的處理、查證日期；單元測試對齊隱私權政策 §3.2
 - e2e：life.web.js、legal.web.js 補來源列與授權欄位檢查
+- 審 PR #166：空品加 Copernicus CAMS 標示「Generated using Copernicus Atmosphere Monitoring Service Information [年份]」（`sourceAttributions`，擁有者提供文字）

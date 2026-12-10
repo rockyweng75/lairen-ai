@@ -147,7 +147,7 @@ export function dataSourceLicenses(): DataSourceLicense[] {
       same.active ||= s.active;
       continue;
     }
-    rows.push({ id: s.id, name: s.name, provider: s.provider, license: s.license, licenseName: s.licenseName, licenseUrl: s.licenseUrl, attributionText: s.attributionText, processing: s.processing, checkedAt: s.checkedAt, active: s.active, docs: [...s.docs] });
+    rows.push({ id: s.id, name: s.name, provider: s.provider, license: s.license, licenseName: s.licenseName, licenseUrl: s.licenseUrl, attributionText: s.attributionText?.replace('{year}', String(new Date().getFullYear())), processing: s.processing, checkedAt: s.checkedAt, active: s.active, docs: [...s.docs] });
   }
   // 內建在程式裡的資料（執行時不抓）
   rows.push({ id: 'traStations', name: '台鐵車站清單（內建）', provider: '國營臺灣鐵路公司（政府資料開放平臺 33425「臺鐵車站基本資料集」）', license: '政府資料開放授權條款第 1 版', licenseName: '政府資料開放授權條款第 1 版', licenseUrl: 'https://data.gov.tw/license', processing: '內建在 App 裡供選車站，執行時不連線', checkedAt: LIFE_SOURCES.tdxTimetable.checkedAt, active: true, docs: ['https://data.gov.tw/dataset/33425'] });

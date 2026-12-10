@@ -36,7 +36,7 @@ export interface LifeSource {
   // ── #100 資料來源標示（服務條款第 10 條）：畫面一律從這裡讀 ──
   /** 卡片「資料來源：○○」顯示的簡稱 */
   attribution: string;
-  /** 授權要求的標示文字（例：Open-Meteo 的 CC BY 標示）；有就顯示並可點開 attributionUrl */
+  /** 授權要求的標示文字（Open-Meteo 的 CC BY、Copernicus CAMS；{year} 換成資料年份）；有就顯示並可點開 attributionUrl */
   attributionText?: string;
   attributionUrl?: string;
   /** 授權名稱與條款網址（沒有正式條款網址時 null） */
@@ -114,7 +114,7 @@ export const LIFE_SOURCES: Record<LifeSourceId, LifeSource> = {
     docs: ['https://open-meteo.com/en/docs/air-quality-api'],
     limits: '同 Open-Meteo（與天氣共用每日 10,000 次）；台灣解析度約 45 公里、每 3 小時一筆，屬模型推估',
     dailyBudget: 80, byok: false,
-    attribution: 'Open-Meteo（CAMS）', attributionText: 'Weather data by Open-Meteo.com', attributionUrl: 'https://open-meteo.com/', licenseName: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', checkedAt: LIFE_CHECKED_AT, processing: '換算成目前空品指數，標示為模型推估', privacyName: 'Open-Meteo', active: true,
+    attribution: 'Open-Meteo（CAMS）', attributionText: 'Generated using Copernicus Atmosphere Monitoring Service Information {year}', attributionUrl: 'https://atmosphere.copernicus.eu/', licenseName: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', checkedAt: LIFE_CHECKED_AT, processing: '換算成目前空品指數，標示為模型推估', privacyName: 'Open-Meteo', active: true,
   },
   cwaAlert: {
     id: 'cwaAlert', name: '天氣特報（選用）', provider: '中央氣象署開放資料平臺',
@@ -221,10 +221,16 @@ export function sourceCredit(ids: readonly LifeSourceId[], at?: number | null, n
   const when = note ?? (at ? `${new Date(at + 8 * HOUR).toISOString().slice(11, 16)} 更新` : '');
   return `資料來源：${names}${when ? `・${when}` : ''}`;
 }
-/** 需要另外顯示授權標示的來源（目前只有 Open-Meteo 的 CC BY） */
-export function sourceAttribution(ids: readonly LifeSourceId[]): { text: string; url: string } | null {
-  const s = ids.map((id) => LIFE_SOURCES[id]).find((x) => x.attributionText && x.attributionUrl);
-  return s ? { text: s.attributionText!, url: s.attributionUrl! } : null;
+/** 需要另外顯示授權標示的來源（Open-Meteo 的 CC BY、空品的 Copernicus CAMS）；{year} 換成資料年份（台北時間），重複的只列一次 */
+export function sourceAttributions(ids: readonly LifeSourceId[], at?: number | null): Array<{ text: string; url: string }> {
+  const year = new Date((at ?? Date.now()) + 8 * HOUR).getUTCFullYear();
+  const out: Array<{ text: string; url: string }> = [];
+  for (const s of ids.map((id) => LIFE_SOURCES[id])) {
+    if (!s.attributionText || !s.attributionUrl) continue;
+    const text = s.attributionText.replace('{year}', String(year));
+    if (!out.some((x) => x.text === text)) out.push({ text, url: s.attributionUrl });
+  }
+  return out;
 }
 
 /** 停水停電：台水、北水處、台電目前查不到可確認的免申請結構化資料（2026-11-19），本版不實作 */
