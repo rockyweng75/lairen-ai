@@ -297,6 +297,7 @@
   - 建議週期（`suggestInspectionMonths`）：汽車出廠滿 5 年每年 1 次、滿 10 年每年 2 次；機車出廠滿 5 年每年排氣定檢；未滿 5 年免驗
   - 完成驗車（「接下來」左滑「完成驗車」或完成驗車待辦）：`nextInspectionDue` 從原到期日按週期往後推到今天之後（逾期驗車不改基準）；不重複就清掉；可復原。通知 key 含到期日，每一期都會重新提醒
   - 設定週期需先填下次驗車日
+- 保單一鍵續保（`quickRenewPolicy`）：「接下來」保單到期左滑「已續保」或完成續保待辦，沿用 `renewalDraft` 順延一期（保單號碼清空、保費沿用上一期；待辦填金額就當新保費，不另記支出），舊保單標記已續保；新一期到期前依提醒天數再通知；可復原（`undoRenewPolicy`）
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
 **VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?

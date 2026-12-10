@@ -8,7 +8,7 @@ import type { InvoiceParsed, PlanEventLike, Remind, ShoppingScope, SourceRef, Tr
 import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
-import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
+import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, renewalDraft, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
 import type { DeviceClaim, DeviceIdentity, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import { isShareableService, keyShareGrantId, HOUSEHOLD_RULE_ID, normalizeHouseholdRule, type HouseholdSecurityRule } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
@@ -1216,6 +1216,20 @@ export const mutations = {
     if (typeof m === 'string') return m;
     return { ...m, label: `續保${POLICY_KIND_LABEL[p.kind]}`, ops: [...m.ops, patch('vehiclePolicy', p.id, { renewedBy: m.policyId })] };
   },
+  /**
+   * 一鍵續保（「接下來」左滑「已續保」、完成續保待辦）：沿用目前保單順延一期，保單號碼清空；
+   * 保費沿用上一期（premium 有給就用新的），記入家計簿。復原用 undoRenewPolicy。
+   */
+  quickRenewPolicy(s: SyncState, p: PolicyRow, v: VehicleRow, memberId: string | null, premium?: number | null): (Mutation & { policyId: string; endDate: string }) | string {
+    if (p.renewedBy) return '這張保單已續保';
+    const d = renewalDraft(p);
+    const fields = { kind: d.kind, insurer: d.insurer, policyNo: '', coverage: d.coverage, startDate: d.startDate, endDate: d.endDate, premium: premium ?? d.premium, agentName: d.agentName, agentPhone: d.agentPhone, remindDays: [...d.remindDays] };
+    const m = mutations.renewPolicy(s, p, v, fields, memberId);
+    return typeof m === 'string' ? m : { ...m, endDate: d.endDate };
+  },
+  undoRenewPolicy(m: Mutation & { policyId: string }, oldId: string): Mutation {
+    return { label: '復原續保', ops: [...m.ops.filter((o) => o.kind === 'create').map((o) => del(o.entity, o.entityId)), patch('vehiclePolicy', oldId, { renewedBy: null })] };
+  },
   /** 刪除保單：保費紀錄與家計簿一併刪除；續保來的保單刪除時，舊保單恢復為目前有效 */
   deletePolicy(s: SyncState, p: PolicyRow): Mutation {
     const ops: OpDraft[] = [del('vehiclePolicy', p.id)];
@@ -1356,6 +1370,14 @@ export const mutations = {
     if (key === 'inspection' && v && !v.isDeleted && v.inspectionDue) {
       const m = mutations.completeInspection(v, input.date);
       if (typeof m !== 'string') ops.push(...m.ops);
+    }
+    // 續保待辦完成＝一鍵續保：金額當作新一期保費（不另記一筆）
+    const pol = key === 'policy' && v && !v.isDeleted ? getRow<PolicyRow>(s, 'vehiclePolicy', e.source!.id!.split(':')[2]) : undefined;
+    if (pol && !pol.isDeleted && !pol.renewedBy) {
+      const m = mutations.quickRenewPolicy(s, pol, v!, memberId, input.amount || null);
+      if (typeof m === 'string') return m;
+      ops.push(...m.ops);
+      return { label: '完成待辦', ops };
     }
     if (input.amount) {
       if (!v || v.isDeleted) return '找不到這台車';

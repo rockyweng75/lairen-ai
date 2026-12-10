@@ -185,6 +185,30 @@ describe('驗車週期', () => {
   });
 });
 
+describe('強制險一鍵續保', () => {
+  it('順延一年、保費沿用並可復原；完成續保待辦也會續保', () => {
+    const d = device();
+    const v = newCar(d);
+    const { policyId } = d.run(mutations.savePolicy(d.s, null, v(), policyFields, 'm')) as unknown as { policyId: string };
+    const p = () => policiesOf(d.s, v().id).find((x) => x.id === policyId)!;
+    const m = mutations.quickRenewPolicy(d.s, p(), v(), 'm');
+    if (typeof m === 'string') throw new Error(m);
+    expect(m.endDate).toBe('2027-12-31');
+    d.run(m);
+    const cur = policiesOf(d.s, v().id).find((x) => x.id === m.policyId)!;
+    expect(cur).toMatchObject({ startDate: '2027-01-01', endDate: '2027-12-31', premium: 900, policyNo: '', insurer: '富邦' });
+    expect(mutations.quickRenewPolicy(d.s, p(), v(), 'm')).toMatch('已續保');
+    d.run(mutations.undoRenewPolicy(m, policyId));
+    expect(p().renewedBy).toBeNull();
+    // 轉成待辦再完成：金額當新保費
+    d.run(mutations.vehicleTodo(d.s, v(), { key: `policy:${policyId}`, label: '強制險到期', date: '2026-12-31' }, today));
+    const todo = todoViews(d.s, null, today)[0];
+    d.run(mutations.completeVehicleTodo(d.s, todo.event, todo.due!, { amount: 1100, type: 'Insurance', date: today }, 'm'));
+    expect(p().renewedBy).toBeTruthy();
+    expect(policiesOf(d.s, v().id).find((x) => x.id === p().renewedBy)!.premium).toBe(1100);
+  });
+});
+
 describe('助手快速里程', () => {
   const { parseOdometerCommand } = jest.requireActual('../src/data/vehicle') as typeof import('../src/data/vehicle');
   const list = [{ id: 'a', name: '家用車', odometer: 48210 }, { id: 'b', name: '機車', odometer: 12000 }];

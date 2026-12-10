@@ -1,5 +1,5 @@
 import { LinkedContacts } from '../../../features/contacts/LinkedContacts';
-import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nextInspectionDue, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
+import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nextInspectionDue, POLICY_KIND_LABEL, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -27,7 +27,7 @@ const km = (n: number) => `${Math.round(n).toLocaleString('en-US')} km`;
 export default function VehicleOverview() {
   const t = useTheme();
   const toast = useToast();
-  const { sync, mutate } = useSession();
+  const { sync, mutate, me } = useSession();
   const today = useToday();
   const { list, current: v, select } = useSelectedVehicle();
   const [vehicleSheet, setVehicleSheet] = useState<{ editing: boolean } | null>(null);
@@ -94,6 +94,14 @@ export default function VehicleOverview() {
     mutate(m);
     toast.show({ message: next ? `已完成驗車，下次 ${formatDate(next)}` : '已完成驗車', onUndo: async () => mutate(mutations.undoInspection(v.id, prev)) });
   };
+  const renewed = (u: Upcoming) => {
+    const p = policiesOf(sync, v.id).find((x) => x.id === u.refId);
+    if (!p) return;
+    const m = mutations.quickRenewPolicy(sync, p, v, me?.id ?? null);
+    if (typeof m === 'string') return toast.show({ message: m });
+    mutate(m);
+    toast.show({ message: `已續保${POLICY_KIND_LABEL[p.kind]}，下次到期 ${formatDate(m.endDate)}${p.premium ? '，保費沿用上一期' : ''}`, onUndo: async () => mutate(mutations.undoRenewPolicy(m, p.id)) });
+  };
   const openUpcoming = (u: Upcoming) => {
     if (u.kind === 'policy') router.push('/vehicle/insurance');
     else if (u.kind === 'service') setLogOpen(true);
@@ -154,7 +162,7 @@ export default function VehicleOverview() {
         </View>
 
         <Section title="接下來" testID="vehicle-next">
-          {!upcoming.length ? <EmptyState icon="calendar" text="新增保單、保養項目或驗車日期後，到期前會提醒你。" /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : upcoming.some((u) => u.kind === 'inspection') ? <SwipeHint text="向左滑可完成驗車" /> : null}
+          {!upcoming.length ? <EmptyState icon="calendar" text="新增保單、保養項目或驗車日期後，到期前會提醒你。" /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : upcoming.some((u) => u.kind === 'inspection' || u.kind === 'policy') ? <SwipeHint text="向左滑可完成驗車、續保" /> : null}
           <SwipeGroup>
             {upcoming.map((u) => {
               const body = (
@@ -170,6 +178,7 @@ export default function VehicleOverview() {
               );
               const acts = [
                 ...(u.kind === 'inspection' ? [{ label: '完成驗車', icon: 'check' as const, onPress: doneInspection }] : []),
+                ...(u.kind === 'policy' ? [{ label: '已續保', icon: 'check' as const, onPress: () => renewed(u) }] : []),
                 ...(plansOn ? [{ label: '轉成待辦', icon: 'todo' as const, color: t.c.info, onPress: () => toTodo(u) }] : []),
               ];
               return acts.length ? (
