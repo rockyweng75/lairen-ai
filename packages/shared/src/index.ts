@@ -51,3 +51,4 @@ export * from './pet';
 export * from './petArt';
 export * from './petVitals';
 export * from './tools';
+export * from './dishes';

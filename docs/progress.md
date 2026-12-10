@@ -632,3 +632,9 @@
 ## 2026-12-10：新設備耗電評估移除電費，只算度數
 - 擁有者指示：移除台電電價（`TAIPOWER_*`、`monthlyBill`、`isSummerMonth`）、家裡每月用電、售價、N 年總花費與回本年數；改 `deviceYearKwh`、`compareDevices`（最省電、一年多幾度）
 - `tools.power` 只存 {candidates}；e2e `tools.web.js` 改測一年多幾度
+
+## 2026-12-10：日常小工具第 2 批（#65-B）晚餐轉盤、家常菜庫、我的菜色、剩食料理
+- `@home/shared` `dishes.ts`＋`data/dishes.json`（83 道，zod 驗證；tsconfig 開 resolveJsonModule）：`nameScore`／`findItem`、`checkIngredients`、`dishAllowed`／`dishWeight`／`pickWeighted`、`leftoverDishes`、`frequentEateries`、`validateDish`、`recipeSearchUrl`
+- App：`data/dishes.ts`（`myDishes`／`allDishes`／`stockItems`／`expiringNames`）；mutations `saveDish`／`deleteDish`／`restoreDish`／`dinnerShopping`／`cookDish`；畫面 `/tools/dinner`、`/tools/dishes`、`/tools/leftovers`；裝置 `tools.dinner`
+- 測試：shared `dishes.test.ts`、app `dinner.test.ts`；e2e `tools.web.js` 加我的菜色 → 轉盤 → 加採購 → 復原 → 剩食料理
+- 未做：AI 產生材料

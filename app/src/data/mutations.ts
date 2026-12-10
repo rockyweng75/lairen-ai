@@ -18,6 +18,7 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
+import { validateDish, type Dish } from '@home/shared';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, todayTaipei, roundOpen, roundReplyId, validateRound, validateRoundReply, type MealRoundLike, type RoundKind, type RoundReplyLike, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
@@ -785,6 +786,70 @@ export const mutations = {
       label: '更新用餐習慣', ops: [create('mealHabit', memberId, { memberId, rules: clean })],
       undo: { label: '復原用餐習慣', ops: [prev ? create('mealHabit', memberId, { memberId, rules: prev.rules }) : del('mealHabit', memberId)] },
     };
+  },
+  // ── 晚餐轉盤：我的菜色、缺的加採購、煮好了用掉材料（#65）──
+  /** 新增或修改我的菜色（家庭共用）；從內建複製時帶 from */
+  saveDish(existing: Dish | null, fields: Omit<Dish, 'id'>): (Mutation & { dishId: string; undo: Mutation }) | string {
+    const err = validateDish(fields);
+    if (err) return err;
+    const clean = {
+      name: fields.name.trim(), cat: fields.cat, serves: fields.serves, tags: fields.tags.filter((t) => typeof t === 'string').slice(0, 5),
+      ingredients: fields.ingredients.map((i) => ({ name: i.name.trim(), qty: i.qty, unit: i.unit.trim(), seasoning: i.seasoning ?? null })),
+      from: fields.from ?? null, ai: !!fields.ai,
+    };
+    if (existing && !existing.id.startsWith('builtin:')) {
+      const { id: _id, ...prev } = existing;
+      return { label: `更新「${clean.name}」`, dishId: existing.id, ops: [create('dish', existing.id, clean)], undo: { label: '復原菜色', ops: [create('dish', existing.id, { ...prev })] } };
+    }
+    const dishId = uuid();
+    return { label: `加入我的菜色「${clean.name}」`, dishId, ops: [create('dish', dishId, clean)], undo: { label: '復原菜色', ops: [del('dish', dishId)] } };
+  },
+  deleteDish(id: string): Mutation {
+    return { label: '刪除菜色', ops: [del('dish', id)] };
+  },
+  restoreDish(id: string): Mutation {
+    return { label: '復原菜色', ops: [restore('dish', id)] };
+  },
+  /** 缺的材料加採購（已在清單上的略過）；lines 由使用者確認過數量 */
+  dinnerShopping(s: SyncState, dishName: string, lines: Array<{ itemId: string | null; name: string; quantity: number; unit: string }>): (Mutation & { undo: Mutation }) | string {
+    const pending = liveRows<ShoppingRow>(s, 'shopping').filter((r) => r.status === 'Pending');
+    const ops: OpDraft[] = [];
+    for (const l of lines) {
+      if (!(l.quantity > 0) || !l.name.trim()) continue;
+      if (pending.some((r) => (l.itemId ? r.itemId === l.itemId : r.name === l.name.trim()))) continue;
+      ops.push(create('shopping', uuid(), { itemId: l.itemId, name: l.name.trim(), quantity: l.quantity, unit: l.unit, source: 'Manual', status: 'Pending', checked: false, sourceRef: { module: 'tools', kind: 'dish', id: dishName, label: dishName } }));
+    }
+    if (!ops.length) return '缺的材料都已在採購清單上';
+    return { label: `加入採購清單 ${ops.length} 項`, ops, undo: { label: '復原加入採購清單', ops: ops.map((o) => del('shopping', o.entityId)) } };
+  },
+  /**
+   * 煮好了，用掉材料：多樣材料一起扣庫存（FEFO），同一個 operationId；復原用 undoTransaction(txId) 一起撤銷。
+   * lines 的數量由使用者確認過（可改）；庫存不足的那樣直接回傳錯誤，不部分寫入。
+   */
+  cookDish(s: SyncState, dishName: string, lines: Array<{ itemId: string; quantity: number; unit: string }>): (Mutation & { txId: string }) | string {
+    // 同一物品出現在多樣材料：先換成基本單位合併，避免重複分配同一批
+    const merged = new Map<string, number>();
+    for (const l of lines) {
+      if (!(l.quantity > 0)) continue;
+      const item = getRow<ItemRow>(s, 'item', l.itemId);
+      if (!item) return '找不到物品';
+      const q = toBase(l.quantity, item.baseUnit, item.conversions, l.unit);
+      if (q == null) return `「${item.name}」沒有「${l.unit}」這個單位`;
+      merged.set(item.id, (merged.get(item.id) ?? 0) + q);
+    }
+    const use = [...merged];
+    if (!use.length) return '沒有要扣的材料';
+    const operationId = uuid();
+    const ops: OpDraft[] = [];
+    let txId: string | null = null;
+    for (const [itemId, q] of use) {
+      const item = getRow<ItemRow>(s, 'item', itemId)!;
+      const m = mutations.transaction(s, item, { type: 'Use', quantity: Math.round(q * 1000) / 1000, unit: item.baseUnit, reason: `煮${dishName}`, operationId });
+      if (typeof m === 'string') return `「${item.name}」${m}`;
+      txId = txId ?? m.txId;
+      ops.push(...m.ops);
+    }
+    return { label: `煮好${dishName}，用掉 ${use.length} 樣材料`, txId: txId!, ops };
   },
   // ── 臨時統計（飲料、宵夜）──
   /** 發起臨時統計（任何成員）；發起人＝建立紀錄的作者（createdBy，同調查） */
