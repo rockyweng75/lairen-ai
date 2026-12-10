@@ -4,9 +4,17 @@
  */
 export interface ArAngles { yaw: number; pitch: number }
 export interface Rect { x: number; y: number; w: number; h: number }
+export interface Size { w: number; h: number }
 
-/** 手機大約的水平視角（弧度，約 60°）；畫面寬度 ÷ 這個值＝每弧度幾點 */
-export const AR_FOV = 1.05;
+/** 主鏡頭感光元件長邊的視角（弧度，約 66°）與長寬比（4:3） */
+export const AR_LONG_FOV = 1.15;
+export const AR_SENSOR_ASPECT = 4 / 3;
+/** 深度縮放的基準俯角（約 30°，站著看前方 2～3 公尺的地面）與上下限 */
+export const AR_DEPTH_REF = 0.52;
+export const AR_DEPTH_MIN = 0.35;
+export const AR_DEPTH_MAX = 1.6;
+/** 超過這個角度就當作在畫面外（避免 tan 爆掉） */
+const AR_MAX_OFF = 1.4;
 
 /** 角度差換到 -π～π */
 export const wrapAngle = (a: number) => {
@@ -29,15 +37,77 @@ export function arAngles(r: { alpha: number; beta: number; gamma: number }): ArA
   return { yaw: Math.atan2(dx, dy), pitch: Math.asin(Math.max(-1, Math.min(1, dz))) };
 }
 
-/** 寵物腳底在畫面上的位置：錨點（放下時的位置與姿態）＋之後的轉動量 */
-export function arFoot(anchor: { x: number; y: number; a: ArAngles | null }, now: ArAngles | null, width: number): { x: number; y: number } {
-  if (!anchor.a || !now) return { x: anchor.x, y: anchor.y };
-  const k = width / AR_FOV;
-  return { x: anchor.x - wrapAngle(now.yaw - anchor.a.yaw) * k, y: anchor.y + (now.pitch - anchor.a.pitch) * k };
+/**
+ * 相機預覽（cover 縮放）的焦距，單位是畫面點數。
+ * 感光元件長邊對齊畫面長邊；預覽被裁切時視角跟著變窄，所以由預覽大小推算，不寫死視角。
+ */
+export function arFocal(view: Size, longFov = AR_LONG_FOV, aspect = AR_SENSOR_ASPECT): number {
+  const portrait = view.h >= view.w;
+  const sw = portrait ? 1 : aspect, sh = portrait ? aspect : 1; // 感光元件（短邊＝1）
+  const s = Math.max(view.w / sw, view.h / sh);
+  return (s * aspect / 2) / Math.tan(longFov / 2);
+}
+
+/** 畫面上的點 → 世界方向（放下寵物時記下，之後只看手機轉了多少） */
+export function arAnchor(p: { x: number; y: number }, at: ArAngles, view: Size, f: number): ArAngles {
+  return { yaw: wrapAngle(at.yaw + Math.atan((p.x - view.w / 2) / f)), pitch: at.pitch - Math.atan((p.y - view.h / 2) / f) };
+}
+
+/** 世界方向 → 寵物腳底在畫面上的位置（透視投影；轉太遠時放到畫面外） */
+export function arFoot(world: ArAngles, now: ArAngles, view: Size, f: number): { x: number; y: number } {
+  const dy = wrapAngle(world.yaw - now.yaw), dp = world.pitch - now.pitch;
+  const off = (d: number) => (Math.abs(d) < AR_MAX_OFF ? f * Math.tan(d) : Math.sign(d) * view.w * 3);
+  return { x: view.w / 2 + off(dy), y: view.h / 2 - off(dp) };
+}
+
+/**
+ * 遠近縮放：寵物站在地上，往下看的角度越小代表越遠、畫得越小。
+ * 地面距離 ∝ 1 / tan(俯角)，所以大小 ∝ tan(俯角)；以基準俯角為 1。
+ */
+export function arDepthScale(world: ArAngles): number {
+  const dep = -world.pitch;
+  if (dep <= 0.02) return AR_DEPTH_MIN;
+  return Math.max(AR_DEPTH_MIN, Math.min(AR_DEPTH_MAX, Math.tan(Math.min(dep, 1.3)) / Math.tan(AR_DEPTH_REF)));
+}
+
+/**
+ * One-Euro 濾波（Casiez 2012）：慢慢轉時多平滑（不抖），快轉時少平滑（不拖）。
+ * t 以毫秒計；minCutoff、dCutoff 以 Hz 計。
+ */
+export function oneEuro(minCutoff = 1.2, beta = 0.6, dCutoff = 1) {
+  let x: number | null = null, dx = 0, last = 0;
+  const alpha = (cutoff: number, dt: number) => { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); };
+  return {
+    filter(v: number, t: number): number {
+      if (x == null) { x = v; last = t; return v; }
+      const dt = Math.max(1e-3, Math.min(0.5, (t - last) / 1000));
+      last = t;
+      const ad = alpha(dCutoff, dt);
+      dx = dx + ad * ((v - x) / dt - dx);
+      const a = alpha(minCutoff + beta * Math.abs(dx), dt);
+      x = x + a * (v - x);
+      return x;
+    },
+    reset() { x = null; dx = 0; },
+  };
+}
+
+/** 平滑手機姿態：yaw 先展開成連續值再濾波，避免跨過 ±180° 時跳動 */
+export function arSmoother(minCutoff?: number, beta?: number) {
+  const fy = oneEuro(minCutoff, beta), fp = oneEuro(minCutoff, beta);
+  let unwrapped: number | null = null, prevRaw = 0;
+  return {
+    next(raw: ArAngles, t: number): ArAngles {
+      unwrapped = unwrapped == null ? raw.yaw : unwrapped + wrapAngle(raw.yaw - prevRaw);
+      prevRaw = raw.yaw;
+      return { yaw: wrapAngle(fy.filter(unwrapped, t)), pitch: fp.filter(raw.pitch, t) };
+    },
+    reset() { unwrapped = null; fy.reset(); fp.reset(); },
+  };
 }
 
 /** 相機預覽（cover 縮放）上的方框 → 照片像素座標 */
-export function arPhotoRect(r: Rect, view: { w: number; h: number }, photo: { w: number; h: number }): Rect {
+export function arPhotoRect(r: Rect, view: Size, photo: Size): Rect {
   const s = Math.max(view.w / photo.w, view.h / photo.h);
   const ox = (view.w - photo.w * s) / 2, oy = (view.h - photo.h * s) / 2;
   return { x: (r.x - ox) / s, y: (r.y - oy) / s, w: r.w / s, h: r.h / s };

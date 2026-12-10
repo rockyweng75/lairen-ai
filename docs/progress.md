@@ -600,3 +600,8 @@
 - 舞台 `#pt` 播放轉身格，只用在坐↔走（邊轉邊走、走→坐倒播），減少動態時不播
 - 補畫（#161）：猛禽、梅花鹿頭寬不小於側臉；穿山甲用變窄側面頭；鳥類轉角頭不畫耳朵（#161 待決問題先採此做法）
 - 預覽 https://claude.ai/artifact/UJsPR4FDcSo7jvLWeEcXGt；單元測試（所有習性 × 4 格、頭寬規則、只畫頭／身體）
+
+## 2026-12-10 帶寵物出門 AR 優化
+- `features/pet/ar.ts`：`arFocal`（cover 裁切後的焦距）、`arAnchor`／`arFoot` 透視投影（轉到背後放畫面外）、`arDepthScale` 遠近縮放、`oneEuro`／`arSmoother` 濾波（yaw 跨 ±180° 連續）
+- `pet-ar.tsx`：放下時記世界方向與遠近倍數；DeviceMotion 20ms；合照預覽時 `CameraView active=false` 並取消感測訂閱
+- 單元測試 3 則；待實機確認（handoff「電子寵物」）

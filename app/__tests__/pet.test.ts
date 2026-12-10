@@ -1,7 +1,7 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { familyPetStatus, petChores, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/data/pet';
-import { arAngles, arFoot, arPhotoRect, wrapAngle } from '../src/features/pet/ar';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/features/pet/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/features/pet/places';
 import { areaModule, MODULE_ROUTE } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
@@ -232,13 +232,54 @@ describe('帶寵物出門（issue 147）', () => {
     const lookUp = arAngles({ alpha: 0, beta: Math.PI / 2 + 0.2, gamma: 0 });
     expect(lookUp.pitch).toBeCloseTo(0.2);
     expect(wrapAngle(3 * Math.PI / 2)).toBeCloseTo(-Math.PI / 2);
-    const anchor = { x: 200, y: 400, a: { yaw: 0, pitch: 0 } };
-    expect(arFoot(anchor, { yaw: 0.1, pitch: 0 }, 420).x).toBeLessThan(200);
-    expect(arFoot(anchor, { yaw: 0, pitch: 0.1 }, 420).y).toBeGreaterThan(400);
-    expect(arFoot({ ...anchor, a: null }, { yaw: 1, pitch: 1 }, 420)).toEqual({ x: 200, y: 400 });
-    // 預覽 400×600、照片 3000×4000（cover：寬度裁切）
+    const view = { w: 400, h: 700 }, f = arFocal(view), at = { yaw: 0, pitch: 0 };
+    const world = arAnchor({ x: 250, y: 500 }, at, view, f);
+    // 沒轉動時回到原點；往右轉寵物往左、往上看寵物往下
+    expect(arFoot(world, at, view, f).x).toBeCloseTo(250);
+    expect(arFoot(world, at, view, f).y).toBeCloseTo(500);
+    expect(arFoot(world, { yaw: 0.1, pitch: 0 }, view, f).x).toBeLessThan(250);
+    expect(arFoot(world, { yaw: 0, pitch: 0.1 }, view, f).y).toBeGreaterThan(500);
+    // 跨過 ±180° 不會跳
+    const w2 = arAnchor({ x: 200, y: 350 }, { yaw: Math.PI - 0.05, pitch: 0 }, view, f);
+    expect(arFoot(w2, { yaw: -Math.PI + 0.05, pitch: 0 }, view, f).x).toBeCloseTo(200 - f * Math.tan(0.1));
+    // 轉到背後：放到畫面外
+    expect(arFoot(world, { yaw: Math.PI, pitch: 0 }, view, f).x).toBeLessThan(-view.w);
+        // 預覽 400×600、照片 3000×4000（cover：寬度裁切）
     const r = arPhotoRect({ x: 100, y: 300, w: 200, h: 150 }, { w: 400, h: 600 }, { w: 3000, h: 4000 });
     expect(r.w).toBeCloseTo(200 / 0.15);
     expect(r.y).toBeCloseTo(2000);
+  });
+
+  it('相機疊圖：視角依預覽裁切推算；直立時水平視角比長邊窄', () => {
+    const portrait = arFocal({ w: 300, h: 400 }); // 剛好 3:4，不裁切
+    const hFov = 2 * Math.atan(150 / portrait);
+    expect(hFov).toBeGreaterThan(0.75);
+    expect(hFov).toBeLessThan(0.95);
+    expect(2 * Math.atan(200 / portrait)).toBeCloseTo(1.15);
+    // 預覽更細長（cover 裁掉左右）→ 焦距變大、水平視角更窄
+    expect(arFocal({ w: 300, h: 650 })).toBeGreaterThan(portrait);
+    expect(arFocal({ w: 400, h: 300 })).toBeCloseTo(arFocal({ w: 300, h: 400 }));
+  });
+
+  it('相機疊圖：遠近縮放，越接近水平越遠越小，有上下限', () => {
+    expect(arDepthScale({ yaw: 0, pitch: -0.52 })).toBeCloseTo(1);
+    expect(arDepthScale({ yaw: 0, pitch: -0.3 })).toBeLessThan(1);
+    expect(arDepthScale({ yaw: 0, pitch: -0.8 })).toBeGreaterThan(1);
+    expect(arDepthScale({ yaw: 0, pitch: 0.2 })).toBe(AR_DEPTH_MIN);
+    expect(arDepthScale({ yaw: 0, pitch: -1.5 })).toBe(AR_DEPTH_MAX);
+  });
+
+  it('相機疊圖：One-Euro 慢動作壓抖、快轉跟得上；yaw 跨 ±180° 連續', () => {
+    const slow = oneEuro();
+    let out = 0;
+    for (let i = 0; i < 50; i++) out = slow.filter(i % 2 ? 0.01 : -0.01, i * 20);
+    expect(Math.abs(out)).toBeLessThan(0.005);
+    const fast = oneEuro();
+    for (let i = 0; i <= 10; i++) out = fast.filter(i * 0.1, i * 20);
+    expect(out).toBeGreaterThan(0.7);
+    const s = arSmoother();
+    s.next({ yaw: Math.PI - 0.01, pitch: 0 }, 0);
+    const y = s.next({ yaw: -Math.PI + 0.01, pitch: 0 }, 20).yaw;
+    expect(Math.abs(wrapAngle(y - Math.PI))).toBeLessThan(0.03);
   });
 });

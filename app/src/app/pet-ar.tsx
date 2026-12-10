@@ -15,7 +15,7 @@ import { petHaptic } from '../features/pet/haptics';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
-import { arAngles, arFoot, arPhotoRect, wrapAngle, type ArAngles } from '../features/pet/ar';
+import { arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoRect, arSmoother, type ArAngles } from '../features/pet/ar';
 import { PetStage } from '../features/pet/PetStage';
 import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
 import { DEFAULT_PET_PREFS, loadPetPrefs, type PetPrefs } from '../features/pet/prefs';
@@ -53,20 +53,24 @@ export default function PetArScreen() {
   const [cam, setCam] = useState({ w: 0, h: 0 });
   const [motionOn, setMotionOn] = useState(false);
 
-  // 位置：腳底在相機畫面的座標＝錨點＋手機轉動量
+  // 位置：放下時把畫面上的點換成世界方向，之後依手機轉動量做透視投影；離越遠畫越小
   const pos = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const angles = useRef<ArAngles | null>(null);
-  const anchor = useRef<{ x: number; y: number; a: ArAngles | null } | null>(null);
+  const anchor = useRef<{ x: number; y: number; world: ArAngles | null } | null>(null);
   const foot = useRef({ x: 0, y: 0 });
-  const box = useMemo(() => { const w = cam.w * SIZES[size][1]; return { w, h: w * 0.75 }; }, [cam.w, size]);
+  const [depth, setDepth] = useState(1);
+  const focal = useMemo(() => (cam.w ? arFocal(cam) : 1), [cam]);
+  const box = useMemo(() => { const w = cam.w * SIZES[size][1] * depth; return { w, h: w * 0.75 }; }, [cam.w, size, depth]);
 
   const place = useCallback(() => {
     if (!cam.w) return;
-    const a = anchor.current ?? { x: cam.w / 2, y: cam.h * 0.82, a: null };
-    const f = arFoot(a, angles.current, cam.w);
+    if (!anchor.current) anchor.current = { x: cam.w / 2, y: cam.h * 0.82, world: null };
+    const a = anchor.current;
+    if (!a.world && angles.current) { a.world = arAnchor(a, angles.current, cam, focal); setDepth(arDepthScale(a.world)); }
+    const f = a.world && angles.current ? arFoot(a.world, angles.current, cam, focal) : { x: a.x, y: a.y };
     foot.current = f;
     pos.setValue({ x: f.x - box.w * FOOT.x, y: f.y - box.h * FOOT.y });
-  }, [cam.w, cam.h, box.w, box.h, pos]);
+  }, [cam, focal, box.w, box.h, pos]);
   const placeRef = useRef(place);
   placeRef.current = place;
   useEffect(() => { place(); }, [place]);
@@ -74,36 +78,38 @@ export default function PetArScreen() {
   useEffect(() => { void loadPetPrefs().then(setPrefs).catch(() => setPrefs(DEFAULT_PET_PREFS)); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
 
-  // 手機轉動（只在這個畫面開著時訂閱）
+  // 手機轉動（只在這個畫面開著、且沒在看合照時訂閱）
+  const [photo, setPhoto] = useState<{ uri: string; w: number; h: number; rect: { x: number; y: number; w: number; h: number } } | null>(null);
+  const photoOpen = !!photo;
   useEffect(() => {
+    if (photoOpen) return;
     let sub: { remove(): void } | null = null;
     let alive = true;
+    const smooth = arSmoother();
     void (async () => {
       try {
         if (!(await DeviceMotion.isAvailableAsync())) return;
         const p = await DeviceMotion.requestPermissionsAsync().catch(() => null);
         if (!alive || (p && !p.granted)) return;
-        DeviceMotion.setUpdateInterval(50);
+        DeviceMotion.setUpdateInterval(20);
         sub = DeviceMotion.addListener((e) => {
           if (!e.rotation) return;
-          const raw = arAngles(e.rotation);
-          const prev = angles.current;
-          angles.current = prev ? { yaw: prev.yaw + wrapAngle(raw.yaw - prev.yaw) * 0.3, pitch: prev.pitch + (raw.pitch - prev.pitch) * 0.3 } : raw;
-          if (anchor.current && !anchor.current.a) anchor.current = { ...anchor.current, a: angles.current };
+          angles.current = smooth.next(arAngles(e.rotation), Date.now());
           placeRef.current();
         });
         setMotionOn(true);
       } catch { /* 沒有感測器：寵物固定在畫面上 */ }
     })();
     return () => { alive = false; sub?.remove(); };
-  }, []);
+  }, [photoOpen]);
 
   const onCamLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setCam({ w: width, h: height });
   };
   const putDown = (x: number, y: number) => {
-    anchor.current = { x, y, a: angles.current };
+    anchor.current = { x, y, world: null };
+    if (!angles.current) setDepth(1);
     placeRef.current();
     stage.current?.send({ type: 'motion', name: 'hop' });
   };
@@ -225,7 +231,6 @@ export default function PetArScreen() {
 
   // ── 合照 ──
   const shot = useRef<ComponentRef<typeof View>>(null);
-  const [photo, setPhoto] = useState<{ uri: string; w: number; h: number; rect: { x: number; y: number; w: number; h: number } } | null>(null);
   const [saving, setSaving] = useState(false);
   const takePhoto = async () => {
     try {
@@ -283,7 +288,7 @@ export default function PetArScreen() {
           </View>
         ) : (
           <>
-            <CameraView ref={camera} style={{ flex: 1 }} facing="back" />
+            <CameraView ref={camera} style={{ flex: 1 }} facing="back" active={!photo} />
             <Pressable style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} accessibilityLabel="把寵物放在這裡" onPress={(e) => putDown(e.nativeEvent.locationX, e.nativeEvent.locationY)} testID="pet-ar-place" />
           </>
         )}
