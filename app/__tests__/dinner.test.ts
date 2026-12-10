@@ -92,3 +92,17 @@ describe('晚餐轉盤（#65-B）', () => {
     expect(myDishes(d.s)).toHaveLength(1);
   });
 });
+
+describe('計時器連到設備（#65 §6）', () => {
+  it('洗衣結束記一筆使用一次，可復原；非使用中的設備不能記', () => {
+    const d = device();
+    const a = d.run(mutations.createAsset({ name: '洗衣機', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: null }));
+    const asset = itemViews(d.s).find((i) => i.asset?.id === a.assetId)!.asset!;
+    const m = d.run(mutations.assetUse(asset, TODAY, '洗衣 50 分鐘'));
+    const events = () => liveRows<{ type: string }>(d.s, 'assetEvent');
+    expect(events().map((e) => e.type)).toEqual(['Use']);
+    d.run(m.undo);
+    expect(events()).toHaveLength(0);
+    expect(mutations.assetUse({ ...asset, status: 'Repairing' }, TODAY, 'x')).toContain('使用中');
+  });
+});

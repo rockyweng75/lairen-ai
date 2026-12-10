@@ -297,10 +297,20 @@ export const mutations = {
   updateAsset(assetId: string, fields: Partial<Pick<AssetRow, 'locationId' | 'serialNumber' | 'purchaseDate' | 'warrantyUntil'>>): Mutation {
     return { label: '更新設備資料', ops: [patch('asset', assetId, fields)] };
   },
+  /** 計時器（#65）洗衣、烘衣結束時記一筆「使用一次」（用於保養次數）；undo 刪掉這筆 */
+  assetUse(asset: AssetRow, eventDate: string, description: string): (Mutation & { undo: Mutation }) | string {
+    if (asset.status !== 'InUse') return '這台設備不是使用中';
+    const id = uuid();
+    return {
+      label: '記錄使用一次',
+      ops: [create('assetEvent', id, { assetId: asset.id, type: 'Use', eventDate, description: description.slice(0, 50), cost: null, income: null, sourceMessageId: null })],
+      undo: { label: '復原使用紀錄', ops: [del('assetEvent', id)] },
+    };
+  },
   assetEvent(
     s: SyncState,
     asset: AssetRow,
-    input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number; replacedByItemId?: string | null },
+    input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell' | 'Use'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number; replacedByItemId?: string | null },
   ): Mutation | string {
     const id = uuid();
     if (input.replacedByItemId && input.replacedByItemId === asset.itemId) return '不能替換成自己';

@@ -1,20 +1,22 @@
-import { BUILTIN_DISHES, DISH_CAT_LABEL, DISH_CATS, DISH_TAGS, isSeasoning, type Dish, type DishCat, type Ingredient } from '@home/shared';
+import { BUILTIN_DISHES, DISH_AI_SYSTEM, DISH_CAT_LABEL, DISH_CATS, DISH_TAGS, isSeasoning, parseDishAi, type Dish, type DishCat, type Ingredient } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BackHeader, BottomSheet, Button, Chip, FormField, Screen, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { myDishes } from '../../data/dishes';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
+import { useTextModel } from '../../features/useTextModel';
 import { useTheme } from '../../theme';
 
 interface IngDraft { name: string; qty: string; unit: string; seasoning: boolean }
-interface Draft { existing: Dish | null; from: string | null; name: string; cat: DishCat; serves: number; tags: string[]; ing: IngDraft[] }
+interface Draft { existing: Dish | null; from: string | null; name: string; cat: DishCat; serves: number; tags: string[]; ing: IngDraft[]; ai: boolean }
 
 const toDraft = (d: Dish | null, copy = false): Draft => ({
   existing: copy ? null : d,
   from: copy && d ? d.id : d?.from ?? null,
   name: d?.name ?? '', cat: d?.cat ?? 'main', serves: d?.serves ?? 3, tags: d ? [...d.tags] : [],
   ing: d ? d.ingredients.map((i) => ({ name: i.name, qty: String(i.qty), unit: i.unit, seasoning: isSeasoning(i) })) : [{ name: '', qty: '', unit: '', seasoning: false }],
+  ai: !copy && !!d?.ai,
 });
 
 /**
@@ -29,13 +31,15 @@ export default function ToolDishes() {
   const [err, setErr] = useState<string>();
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState('');
+  const model = useTextModel();
+  const [asking, setAsking] = useState(false);
   const builtin = BUILTIN_DISHES.filter((d) => !q.trim() || d.name.includes(q.trim()) || d.ingredients.some((i) => i.name.includes(q.trim())));
 
   const open = (d: Draft) => { setErr(undefined); setDraft(d); };
   const save = () => {
     if (!draft) return;
     const ingredients: Ingredient[] = draft.ing.filter((i) => i.name.trim() || i.qty.trim()).map((i) => ({ name: i.name, qty: Number(i.qty), unit: i.unit, seasoning: i.seasoning }));
-    const m = mutations.saveDish(draft.existing, { name: draft.name, cat: draft.cat, serves: draft.serves, tags: draft.tags, ingredients, from: draft.from });
+    const m = mutations.saveDish(draft.existing, { name: draft.name, cat: draft.cat, serves: draft.serves, tags: draft.tags, ingredients, from: draft.from, ai: draft.ai });
     if (typeof m === 'string') return setErr(m);
     mutate(m);
     setDraft(null);
@@ -44,6 +48,22 @@ export default function ToolDishes() {
   const remove = (d: Dish) => {
     mutate(mutations.deleteDish(d.id));
     toast.show({ message: `已刪除「${d.name}」`, onUndo: async () => mutate(mutations.restoreDish(d.id)) });
+  };
+  /** AI 產生材料：只送菜名；結果填進表單，使用者確認後按儲存才寫入 */
+  const generate = async () => {
+    if (!draft || !draft.name.trim()) return setErr('先輸入菜名');
+    setAsking(true);
+    setErr(undefined);
+    try {
+      const r = await model.ask(DISH_AI_SYSTEM, draft.name.trim());
+      const d = parseDishAi(r.text, draft.name);
+      if (!d) return setErr('AI 的回覆看不懂，請再試一次或自己填');
+      setDraft({ ...draft, cat: d.cat, serves: d.serves, tags: d.tags, ing: d.ingredients.map((i) => ({ name: i.name, qty: String(i.qty), unit: i.unit, seasoning: isSeasoning(i) })), ai: true });
+    } catch (e) {
+      setErr(`AI 產生失敗：${(e as Error).message}`);
+    } finally {
+      setAsking(false);
+    }
   };
   const setIng = (i: number, patch: Partial<IngDraft>) => draft && setDraft({ ...draft, ing: draft.ing.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
 
@@ -85,6 +105,13 @@ export default function ToolDishes() {
         {draft ? (
           <View style={{ gap: t.space[3] }}>
             <FormField label="菜名" value={draft.name} onChangeText={(v) => setDraft({ ...draft, name: v })} placeholder="例：阿嬤的滷肉" testID="dish-name" />
+            {model.available && !draft.from ? (
+              <View style={{ gap: t.space[1] }}>
+                <Button label={asking ? 'AI 產生中…' : `用 AI 產生材料（${model.label}）`} icon="sync" variant="outline" size="sm" disabled={asking} onPress={() => void generate()} testID="dish-ai" />
+                <Text style={[t.type.micro, { color: t.c.muted }]}>只送出菜名。產生後請確認材料，按「儲存」才會寫入。</Text>
+              </View>
+            ) : null}
+            {draft.ai ? <Text style={[t.type.caption, { color: t.c.cautionStrong }]} testID="dish-ai-note">AI 產生的材料，請確認數量與單位</Text> : null}
             <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
               {DISH_CATS.map((c) => <Chip key={c} role="radio" label={DISH_CAT_LABEL[c]} selected={draft.cat === c} onPress={() => setDraft({ ...draft, cat: c })} testID={`dish-cat-${c}`} />)}
             </View>

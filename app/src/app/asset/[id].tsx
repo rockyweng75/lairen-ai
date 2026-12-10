@@ -1,6 +1,6 @@
 import { LinkedContacts } from '../../features/contacts/LinkedContacts';
 import {
-  addDays, ASSET_EVENT_LABEL, ASSET_STATUS_LABEL, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, locationPath, todayTaipei, warrantyState,
+  addDays, ASSET_EVENT_LABEL, usesSinceMaintenance, ASSET_STATUS_LABEL, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, locationPath, todayTaipei, warrantyState,
   type AssetEventType, type DocumentType, type SourceRef,
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -237,6 +237,7 @@ export default function AssetDetail() {
         <CircleShareSection itemId={item.id} itemName={item.name} />
 
         <Section title="紀錄">
+          {usesSinceMaintenance(events) > 0 ? <Text style={[t.type.caption, { color: t.c.ink2 }]} testID="asset-uses">上次保養後使用 {usesSinceMaintenance(events)} 次（計時器記錄）</Text> : null}
           {!events.length ? <EmptyState icon="service" text="還沒有紀錄。保養、維修、更換耗材都會記在這裡。" /> : null}
           {events.map((e) => (
             <View key={e.id} style={{ flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.c.divider }}>

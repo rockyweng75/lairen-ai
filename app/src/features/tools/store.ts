@@ -2,7 +2,7 @@ import { DEFAULT_WHEEL_PREFS, TIMER_MAX, type DeviceCandidate, type WheelPrefs }
 import { persist } from '../../data/persist';
 
 /** 小工具的裝置資料（#65，不同步）：進行中的計時器、新設備耗電評估的候選設備 */
-export interface RunningTimer { id: string; label: string; minutes: number; endsAt: number; /** 已排定時間到通知 */ notified: boolean }
+export interface RunningTimer { id: string; label: string; minutes: number; endsAt: number; /** 已排定時間到通知 */ notified: boolean; /** 洗衣、烘衣連到的設備（結束時可記一筆使用） */ assetId?: string | null }
 export interface PowerPrefs {
   candidates: DeviceCandidate[];
 }

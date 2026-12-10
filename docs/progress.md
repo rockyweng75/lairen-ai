@@ -638,3 +638,8 @@
 - App：`data/dishes.ts`（`myDishes`／`allDishes`／`stockItems`／`expiringNames`）；mutations `saveDish`／`deleteDish`／`restoreDish`／`dinnerShopping`／`cookDish`；畫面 `/tools/dinner`、`/tools/dishes`、`/tools/leftovers`；裝置 `tools.dinner`
 - 測試：shared `dishes.test.ts`、app `dinner.test.ts`；e2e `tools.web.js` 加我的菜色 → 轉盤 → 加採購 → 復原 → 剩食料理
 - 未做：AI 產生材料
+
+## 2026-12-10：#65 收尾：AI 產生材料、剩食問 AI、計時器連設備
+- `features/useTextModel.ts`：小工具共用文字模型（手機上的 AI 優先、線上模型經 guardOnlineCall；助手「只用內建規則」時不提供）
+- `@home/shared` dishes：`DISH_AI_SYSTEM`／`parseDishAi`、`LEFTOVER_AI_SYSTEM`／`parseLeftoverAi`／`leftoverAiInput`（只送菜名或食材名稱）
+- 設備事件新增 `Use`（使用一次）、`usesSinceMaintenance`、`TIMER_ASSET_KEYWORDS`；mutations `assetUse`；計時器 `RunningTimer.assetId`、「記一次使用」；設備詳情顯示上次保養後使用次數

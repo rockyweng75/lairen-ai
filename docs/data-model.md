@@ -108,7 +108,7 @@
 - 首頁「該補貨了」列出已用完與快用完（低於安全存量的仍列在「庫存不足」）；通知中心以「庫存不足」類別通知，主要動作「加入採購清單」
 
 **AssetEvent**（設備生命週期）
-- AssetId、Type（Repair / Maintenance / ConsumableReplace / Dispose / Sell）
+- AssetId、Type（Repair / Maintenance / ConsumableReplace / Dispose / Sell / Use）；Use＝使用一次（#65 計時器洗衣、烘衣結束時記，不出現在新增紀錄的選項）
 - EventDate、Description、Cost?、Income?（轉賣）
 - LedgerEntryId?、SourceMessageId?
 - 耗材更換時產生對應 StockTransaction（Use）
@@ -636,12 +636,13 @@
   - 缺的加採購 `dinnerShopping`（確認數量；已在清單略過；可復原）；煮好了用掉材料 `cookDish`（確認數量；同一物品換成基本單位合併；FEFO；同一 operationId，`undoTransaction` 一次復原；任一樣不足就不寫入）
   - 看作法：只開愛料理搜尋連結（`recipeSearchUrl`），不抓、不存網站內容
 - **家常菜庫**：`packages/shared/src/data/dishes.json`（83 道，只有菜名、分類、份量、材料、標籤，不收錄作法文字），以 zod `DishesFile` 驗證
-- **我的菜色**（`dish`，家庭共用）：Name、Cat（主菜／青菜／湯／飯麵）、Serves（1～12）、Tags（素、辣、快速）、Ingredients[]＝{ Name、Qty、Unit、Seasoning? }、From?（複製自內建 `builtin:<菜名>`，轉盤不再列內建那道）、Ai；`saveDish`／`deleteDish`（軟刪除可復原）驗證在 `validateDish`。AI 產生材料尚未實作
-- **剩食料理**：7 天內到期且有庫存的物品 → `leftoverDishes` 依用到的快到期食材多、缺的少排序（純規則，不送線上模型）
+- **我的菜色**（`dish`，家庭共用）：Name、Cat（主菜／青菜／湯／飯麵）、Serves（1～12）、Tags（素、辣、快速）、Ingredients[]＝{ Name、Qty、Unit、Seasoning? }、From?（複製自內建 `builtin:<菜名>`，轉盤不再列內建那道）、Ai；`saveDish`／`deleteDish`（軟刪除可復原）驗證在 `validateDish`
+  - AI 產生材料（有手機上的 AI 或線上模型、助手不是「只用內建規則」時；`features/useTextModel.ts` 本機優先）：**只送菜名**，回覆以 `parseDishAi`（zod）解析後填入表單並標「AI 產生」，使用者確認後按儲存才寫入
+- **剩食料理**：7 天內到期且有庫存的物品 → `leftoverDishes` 依用到的快到期食材多、缺的少排序（純規則）；有 AI 時可「問 AI」，**只送食材名稱**（最多 10 樣，不含數量與到期日，`leftoverAiInput`），建議只顯示（看作法連結），不寫入
 - **賣場比價**：2～4 個選項換算每單位價格（容量每 100 ml、重量每 100 g、入／抽／捲等每 1 個，只能和同單位比）；選了物品就換成物品基本單位，和採購明細的單價比（上次、平均、最低，差幾 %）；可把最划算的選項加採購（`addShopping`）
 - **分帳**：平均／依比例／各付各的；份額都是整數、加總等於總額，零頭由第 1 位（付款的人）吸收，可取整到 10 元；「記進家計簿」記共用帳餐飲：只記我們這份，或整筆＋代墊備註（`addEntry`，可復原）
 - **新設備耗電評估**（原「電費試算」；只算度數，不算電費）：候選設備以「功率×每天時數×30 天」或能源標章「年耗電量」換算；使用月份全年 12 個月或只有夏天（6～9 月）4 個月；顯示每月與一年度數，兩台以上標示最省電、其他台一年多幾度（`compareDevices`）。驗證在 `checkDevice`；只存裝置 `tools.power`，不同步
-- **計時器**：最多 8 個同時；只存裝置 `tools.timers`；時間到發本機通知（id `timer-*`，排定提醒時不會被取消）；網頁版只在畫面開著時倒數。洗衣、烘衣連到設備記使用次數尚未做（需要新的設備事件類型）
+- **計時器**：最多 8 個同時；只存裝置 `tools.timers`；時間到發本機通知（id `timer-*`，排定提醒時不會被取消）；網頁版只在畫面開著時倒數。洗衣、烘衣自動連到名稱含「洗衣／洗脫」「烘衣／乾衣／烘乾」的使用中設備，時間到按「記一次使用」新增 AssetEvent `Use`（`assetUse`，可復原）；設備詳情顯示「上次保養後使用 N 次」（`usesSinceMaintenance`）
 - **油耗**：沿用車輛統計（§7 加滿到加滿、每公里成本）
 
 ## 衍生規則

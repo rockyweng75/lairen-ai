@@ -100,3 +100,19 @@ describe('我的菜色驗證與看作法', () => {
     expect(recipeSearchUrl('番茄炒蛋')).toBe('https://icook.tw/search/%E7%95%AA%E8%8C%84%E7%82%92%E8%9B%8B');
   });
 });
+
+describe('AI 產生（只送菜名或食材名稱）', () => {
+  it('解析材料：容錯 cat／serves，過濾未知標籤，標記 AI', async () => {
+    const { parseDishAi, parseLeftoverAi, leftoverAiInput } = await import('../src/dishes');
+    const d = parseDishAi('好的：{"cat":"main","serves":"4","tags":["快速","下飯"],"ingredients":[{"name":"雞蛋","qty":3,"unit":"顆"},{"name":"鹽","qty":"1","unit":"匙"}]}', ' 金沙蛋 ');
+    expect(d).toMatchObject({ name: '金沙蛋', cat: 'main', serves: 4, tags: ['快速'], ai: true });
+    expect(d!.ingredients[1]).toEqual({ name: '鹽', qty: 1, unit: '匙' });
+    expect(parseDishAi('{"cat":"x","ingredients":[]}', 'x')).toBeNull();
+    expect(parseDishAi('不知道', 'x')).toBeNull();
+    expect(parseDishAi('{"cat":"dessert","ingredients":[{"name":"糯米","qty":1,"unit":"杯"}]}', '湯圓')!.cat).toBe('main');
+    const l = parseLeftoverAi('{"dishes":[{"name":"番茄炒蛋","uses":["番茄","牛肉"]}]}', ['番茄', '雞蛋']);
+    expect(l).toEqual([{ name: '番茄炒蛋', uses: ['番茄'] }]);
+    expect(parseLeftoverAi('{}', [])).toBeNull();
+    expect(leftoverAiInput(['番茄', '雞蛋'])).toBe('快到期的食材：番茄、雞蛋');
+  });
+});

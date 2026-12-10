@@ -87,3 +87,18 @@ describe('計時器', () => {
     expect(timerLeft(0, 5000)).toEqual({ sec: 0, text: '0:00' });
   });
 });
+
+describe('計時器連到設備', () => {
+  it('上次保養後使用幾次', async () => {
+    const { usesSinceMaintenance } = await import('../src/assets');
+    expect(usesSinceMaintenance([])).toBe(0);
+    expect(usesSinceMaintenance([{ type: 'Use', eventDate: '2026-12-01' }, { type: 'Use', eventDate: '2026-12-02' }])).toBe(2);
+    expect(usesSinceMaintenance([
+      { type: 'Use', eventDate: '2026-12-01', createdAt: 'a' },
+      { type: 'Maintenance', eventDate: '2026-12-03', createdAt: 'b' },
+      { type: 'Use', eventDate: '2026-12-03', createdAt: 'c' },
+      { type: 'Use', eventDate: '2026-12-05', createdAt: 'd' },
+      { type: 'Repair', eventDate: '2026-12-06', createdAt: 'e' },
+    ])).toBe(2);
+  });
+});

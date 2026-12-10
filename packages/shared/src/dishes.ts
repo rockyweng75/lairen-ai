@@ -215,3 +215,48 @@ export function validateDish(d: Pick<Dish, 'name' | 'cat' | 'serves' | 'ingredie
 
 /** 看作法：外部食譜網站搜尋（只開連結，不抓、不存內容） */
 export const recipeSearchUrl = (name: string) => `https://icook.tw/search/${encodeURIComponent(name.trim())}`;
+
+// ── AI 產生（有本機 AI 或線上模型時；只送菜名或食材名稱，data-model §8）────────
+export const DISH_AI_SYSTEM = [
+  '你是台灣家常菜助理。使用者給一個菜名，回覆這道菜的材料清單 JSON，不要作法、不要其他文字。',
+  '格式：{"cat":"main|veg|soup|rice","serves":3,"tags":["素"|"辣"|"快速"],"ingredients":[{"name":"雞蛋","qty":3,"unit":"顆"}]}',
+  '材料名稱用台灣常見說法，單位用 顆、根、把、g、ml、匙、片、塊、盒、包 等；調味料也列出。最多 15 樣。',
+].join('\n');
+
+export const LEFTOVER_AI_SYSTEM = [
+  '你是台灣家常菜助理。使用者給幾樣快到期的食材名稱，推薦 3～5 道能用到這些食材的台灣家常菜。',
+  '只回覆 JSON，不要作法：{"dishes":[{"name":"菜名","uses":["用到的食材"]}]}',
+].join('\n');
+
+const jsonOf = (text: string): unknown => {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+};
+
+const AiDish = z.object({
+  cat: z.enum(['main', 'veg', 'soup', 'rice']).catch('main'),
+  serves: z.coerce.number().int().min(1).max(12).catch(3),
+  tags: z.array(z.string()).catch([]),
+  ingredients: z.array(z.object({ name: z.string().min(1).max(20), qty: z.coerce.number().positive().max(10000), unit: z.string().min(1).max(6) })).min(1).max(20),
+});
+
+/** 解析 AI 產生的材料：不合格回傳 null；標記 ai＝true，使用者確認後才存成我的菜色 */
+export function parseDishAi(text: string, name: string): Omit<Dish, 'id'> | null {
+  const r = AiDish.safeParse(jsonOf(text));
+  if (!r.success) return null;
+  const tags = r.data.tags.filter((t): t is (typeof DISH_TAGS)[number] => (DISH_TAGS as readonly string[]).includes(t));
+  return { name: name.trim().slice(0, 20), cat: r.data.cat, serves: r.data.serves, tags, ingredients: r.data.ingredients.map((i) => ({ name: i.name.trim(), qty: i.qty, unit: i.unit.trim() })), ai: true, from: null };
+}
+
+const AiLeftover = z.object({ dishes: z.array(z.object({ name: z.string().min(1).max(20), uses: z.array(z.string()).catch([]) })).min(1).max(8) });
+
+/** 解析剩食 AI 建議（只顯示，不寫入）；uses 只保留真的在清單裡的食材 */
+export function parseLeftoverAi(text: string, expiring: readonly string[]): Array<{ name: string; uses: string[] }> | null {
+  const r = AiLeftover.safeParse(jsonOf(text));
+  if (!r.success) return null;
+  return r.data.dishes.map((d) => ({ name: d.name.trim(), uses: d.uses.filter((u) => expiring.some((e) => nameScore(u, e) > 0)) })).slice(0, 5);
+}
+
+/** 剩食問 AI 的送出內容：只有食材名稱（最多 10 樣），不含數量、到期日 */
+export const leftoverAiInput = (expiring: readonly string[]) => `快到期的食材：${expiring.slice(0, 10).join('、')}`;
