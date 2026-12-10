@@ -14,3 +14,4 @@ export * from './identity';
 export * from './relaySign';
 export * from './attestation';
 export * from './householdSecurity';
+export * from './relayPairing';

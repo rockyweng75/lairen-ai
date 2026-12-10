@@ -168,16 +168,15 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     id: 'relay', group: 'sync', title: '家裡的伺服器（自架同步）', summary: '用 NAS 或常開的電腦當同步中繼，資料不經過任何雲端。',
-    cost: 'free', minutes: 30, needs: ['NAS 或常開的電腦（能跑 Docker）'], sendsTo: '家裡的伺服器（只有加密資料）', settingsHref: '/household?setup=relay', verifiedAt: VERIFIED,
+    cost: 'free', minutes: 15, needs: ['NAS 或常開的電腦（能跑 Docker）'], sendsTo: '家裡的伺服器（只有加密資料）', settingsHref: '/household?setup=relay', verifiedAt: VERIFIED,
     steps: [
-      { text: '在 NAS 或電腦安裝 Docker（Synology 用 Container Manager）' },
-      { text: '下載來人原始碼，在資料夾裡建立映像檔', code: 'docker build -t home-relay relay' },
-      { text: '啟動中繼，管理密碼自己取', code: 'docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET=自訂管理密碼 home-relay' },
-      { text: '查這台電腦在家裡網路的 IP（例 192.168.1.10）' },
-      { text: '回到來人：家庭與設定 → 同步方式 →「家裡的伺服器（自架）」，網址填 IP 加埠號，管理密碼填剛剛的 RELAY_SECRET', code: 'http://192.168.1.10:8787', button: '連線並開始同步' },
+      { text: '在 NAS 安裝 Docker（Synology 用 Container Manager、QNAP 用 Container Station）' },
+      { text: '建立專案，貼上這份 docker-compose 內容後啟動（完整內容見下方連結）', code: 'image: ghcr.io/rockyweng75/lairen-relay:latest' },
+      { text: '手機連家裡 Wi-Fi，用瀏覽器開 NAS 的設定網頁（IP 換成 NAS 的）', code: 'http://192.168.1.10:8787/setup' },
+      { text: '回到來人：家庭與設定 → 同步 →「家裡的伺服器」，掃描設定網頁上的 QR Code', button: '掃描中繼 QR Code' },
     ],
-    links: [{ label: '下載 Docker', url: 'https://www.docker.com/get-started/' }],
-    notes: ['http 網址只能在家裡 Wi-Fi 同步；外出也要同步需要 https，之後會補上教學。', '管理密碼只在登記新家庭時用到，家人加入不需要。'],
+    links: [{ label: 'NAS 安裝與外出連線教學', url: 'https://github.com/rockyweng75/lairen-ai/blob/main/docs/nas-relay.md' }, { label: '下載 Docker', url: 'https://www.docker.com/get-started/' }],
+    notes: ['QR Code 只有伺服器位址與 10 分鐘的一次性配對碼，不含家庭金鑰；家人之後用「邀請家人」加入即可。', 'http 網址只能在家裡 Wi-Fi 同步；外出也要同步請設定 Tailscale 等 https 網址（教學見連結），App 會自動切換。'],
   },
   {
     id: 'invite', group: 'sync', title: '邀請家人', summary: '讓家人的手機加入你的家，一起看庫存、待辦與帳單。',

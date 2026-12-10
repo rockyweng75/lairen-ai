@@ -1,5 +1,6 @@
 import type { Envelope, SnapshotEnvelope, Transport } from './engine';
 import { signRelayRequest, type RelaySigner } from './relaySign';
+import { markRelayActive, parseRelayHealth, relayActiveUrl, relayCandidates, type RelayHealth } from './relayPairing';
 
 /**
  * 管道 B：家裡自架的同步中繼。中繼只存加密批次與照片，不理解內容。
@@ -20,17 +21,23 @@ export interface RelayCfg {
 }
 
 const relayPath = (cfg: RelayCfg, path: string) => `/h/${encodeURIComponent(cfg.householdId)}${path}`;
-const relayBase = (cfg: RelayCfg) => cfg.url.replace(/\/+$/, '');
+const relayBase = (cfg: RelayCfg) => relayActiveUrl(cfg.url);
 
 /** 送出（有簽章設定就簽：路徑從 /h/ 開始，反向代理去掉前綴後中繼看到的一樣） */
 async function relayFetch(f: typeof fetch, cfg: RelayCfg, path: string, init: RequestInit = {}): Promise<Response> {
   const full = relayPath(cfg, path);
-  const sig = cfg.sign ? await signRelayRequest(cfg.sign, init.method ?? 'GET', full, (init.body as Uint8Array | string | undefined) ?? null) : {};
-  try {
-    return await f(relayBase(cfg) + full, { ...init, headers: { Authorization: `Bearer ${cfg.token}`, ...sig, ...((init.headers as Record<string, string>) ?? {}) } });
-  } catch {
-    throw new RelayError('連不上同步伺服器', 0);
+  // #105 區網／外網位址：連不上時試另一個（每次重新簽章，nonce 不重複）
+  for (const base of relayCandidates(cfg.url)) {
+    const sig = cfg.sign ? await signRelayRequest(cfg.sign, init.method ?? 'GET', full, (init.body as Uint8Array | string | undefined) ?? null) : {};
+    try {
+      const res = await f(base + full, { ...init, headers: { Authorization: `Bearer ${cfg.token}`, ...sig, ...((init.headers as Record<string, string>) ?? {}) } });
+      markRelayActive(cfg.url, base);
+      return res;
+    } catch {
+      /* 試下一個位址 */
+    }
   }
+  throw new RelayError('連不上同步伺服器', 0);
 }
 
 /** 中繼回 401 的原因：signature required＝家庭只接受簽章、unknown device／pending＝這台還沒登記或等家人核准 */
@@ -112,18 +119,19 @@ export async function relayRotations(cfg: RelayCfg, f: typeof fetch = fetch): Pr
 }
 
 /** 第一次設定：在中繼登記家庭（自架伺服器可設定管理密碼） */
-export async function registerHousehold(url: string, householdId: string, token: string, adminSecret?: string, f: typeof fetch = fetch) {
+export async function registerHousehold(url: string, householdId: string, token: string, adminSecret?: string, f: typeof fetch = fetch, pairCode?: string) {
   let res: Response;
   try {
     res = await f(`${url.replace(/\/+$/, '')}/h/${encodeURIComponent(householdId)}/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(adminSecret ? { 'X-Relay-Secret': adminSecret } : {}) },
+      // #105 掃中繼設定網頁的 QR：用一次性配對碼代替管理密碼
+      headers: { 'Content-Type': 'application/json', ...(adminSecret ? { 'X-Relay-Secret': adminSecret } : {}), ...(pairCode ? { 'X-Relay-Pair': pairCode } : {}) },
       body: JSON.stringify({ token }),
     });
   } catch {
     throw new RelayError('連不上同步伺服器，請確認網址與網路', 0);
   }
-  if (res.status === 403) throw new RelayError('伺服器管理密碼不正確', 403);
+  if (res.status === 403) throw new RelayError(pairCode ? '配對碼不正確或已過期，請重新整理中繼的設定網頁' : '伺服器管理密碼不正確', 403);
   if (res.status === 429) throw new RelayError('嘗試太多次，請稍後再試', 429);
   if (res.status === 409) throw new RelayError('這個家庭已在伺服器登記過', 409);
   if (!res.ok) throw new RelayError('登記失敗', res.status);
@@ -178,4 +186,19 @@ export async function removeRelayDevice(cfg: RelayCfg, deviceId: string, f: type
 /** 家庭的「只接受簽章」（要由已登記的裝置簽章才能改，偷到權杖也關不掉） */
 export async function setRelaySignedOnly(cfg: RelayCfg, signedOnly: boolean, f: typeof fetch = fetch): Promise<void> {
   await relayJson(f, cfg, '/policy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signedOnly }) });
+}
+
+/** #105 中繼健康檢查（版本、剩餘空間）；連不上回 null */
+export async function relayHealth(url: string, f: typeof fetch = fetch): Promise<RelayHealth | null> {
+  for (const base of relayCandidates(url)) {
+    try {
+      const r = await f(`${base}/health`);
+      if (!r.ok) continue;
+      markRelayActive(url, base);
+      return parseRelayHealth(await r.json());
+    } catch {
+      /* 試下一個 */
+    }
+  }
+  return null;
 }

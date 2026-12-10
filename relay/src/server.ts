@@ -3,6 +3,8 @@ import { promises as fs } from 'fs';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 import * as path from 'path';
 import { WebSocket, WebSocketServer } from 'ws';
+import { countHouseholds, diskOf, fromLan, lanHost, pairCodes, setupPage } from './pairing';
+import { RELAY_VERSION } from './version';
 
 /**
  * 家裡自架同步中繼（管道 B）。
@@ -25,6 +27,10 @@ export interface RelayOptions {
   rateLimit?: { requests?: number; authFailures?: number };
   /** 放在反向代理後面時才設 true：改用 X-Forwarded-For 的第一個位址當來源 IP */
   trustProxy?: boolean;
+  /** #105 外出用的外網位址（例 Tailscale 的 https 網址）：放進配對 QR */
+  publicUrl?: string;
+  /** #105 設定網頁（/setup，只限家裡網路）；預設開啟 */
+  setupPage?: boolean;
   /** 測試用：目前時間 */
   now?: () => number;
 }
@@ -122,6 +128,7 @@ export function createRelay(opts: RelayOptions): Server {
     const b = Buffer.from(sha(opts.adminSecret), 'hex');
     return timingSafeEqual(a, b);
   };
+  const pairs = pairCodes(now);
   const rooms = new Map<string, Set<WebSocket>>();
   /** 同一家庭的換權杖依序處理（compare-and-swap：兩台同時換只有一台成功） */
   const locks = new Map<string, Promise<unknown>>();
@@ -283,14 +290,23 @@ export function createRelay(opts: RelayOptions): Server {
   const server = createServer(async (req, res) => {
     try {
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret, X-Lairen-Device, X-Lairen-Ts, X-Lairen-Nonce, X-Lairen-Sig', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, HEAD, OPTIONS' });
+        res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Relay-Secret, X-Relay-Pair, X-Lairen-Device, X-Lairen-Ts, X-Lairen-Nonce, X-Lairen-Sig', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, HEAD, OPTIONS' });
         return res.end();
       }
       const ip = clientIp(req);
       const wait = requestLimit.hit(ip) || authLimit.blocked(ip);
       if (wait) return tooMany(res, wait);
       const url = new URL(req.url ?? '/', 'http://relay');
-      if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼' });
+      if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼', version: RELAY_VERSION, disk: await diskOf(opts.dataDir) });
+      // #105 設定網頁：只限家裡網路直接連線（經過反向代理或通道的一律拒絕），每次開啟產生新的一次性配對碼
+      if (url.pathname === '/setup' && req.method === 'GET') {
+        if (opts.setupPage === false || !fromLan(req.socket.remoteAddress, req.headers)) return json(res, 403, { error: 'setup page is LAN only' });
+        const host = lanHost(req.headers.host);
+        const p = host ? pairs.issue() : null;
+        const html = await setupPage({ host, publicUrl: opts.publicUrl, code: p?.code ?? null, exp: p?.exp ?? null, disk: await diskOf(opts.dataDir), households: await countHouseholds(opts.dataDir) });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:" });
+        return res.end(html);
+      }
       // ── 親友圈（#95）：/c/<家庭>/<圈>/feed（發布內容）、/c/<家庭>/<圈>/reader（唯讀權杖）
       // 寫入＝這個家庭目前的完整同步權杖；讀取發布內容＝完整權杖或圈唯讀權杖；唯讀權杖不能寫入
       const cm = url.pathname.match(/^\/c\/([^/]+)\/([^/]+)\/(feed|reader)$/);
@@ -359,7 +375,9 @@ export function createRelay(opts: RelayOptions): Server {
       if (!ID.test(hid)) return json(res, 400, { error: 'bad household id' });
 
       if (action === 'register' && req.method === 'POST') {
-        if (!secretOk(req.headers['x-relay-secret'])) {
+        // #105 一次性配對碼可代替管理密碼（用一次就失效）
+        const pair = req.headers['x-relay-pair'];
+        if (pair !== undefined ? !pairs.consume(pair) : !secretOk(req.headers['x-relay-secret'])) {
           authLimit.hit(ip);
           return json(res, 403, { error: 'admin secret required' });
         }

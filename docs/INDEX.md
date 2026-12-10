@@ -49,7 +49,7 @@
 - L874 回報問題與診斷日誌（#86）
 - L887 使用聲明與法律文件（#90）
 
-## docs/security.md（58 KB，422 行）
+## docs/security.md（59 KB，431 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -78,27 +78,28 @@
   - L225 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）
   - L230 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
   - L237 8.7 邀請碼與配對碼
-  - L244 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
-  - L251 8.9 語音喚醒（依 #57 補充）
-  - L256 8.10 新增的原生套件
-  - L266 8.11 Android 權限最小化（PR #78、#79）
-  - L271 8.12 模組上鎖（#94，`app/src/data/moduleLock.ts`、`app/src/data/pin.ts`、`@home/shared` `pinLock.ts`、`app/src/features/ModuleLock.tsx`）
-  - L289 8.13 位置（#92，天氣「目前位置」）
-- L299 9. 回報問題與診斷日誌（#86，需統籌確認）
-  - L303 9.1 資料流
-  - L314 9.2 不記與不送
-  - L321 9.3 已知限制
-- L328 10. 自備金鑰分享給家人（#93，需統籌確認）
-- L340 11. 親友圈（#95，需統籌確認）
-- L353 12. 線上模型送出範圍的最後過濾（#112）
-- L366 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
-- L382 14. 安全等級（#59，需統籌確認）
-  - L384 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
-  - L396 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
-  - L406 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
-  - L415 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
+  - L244 8.7.1 NAS 中繼配對（#105）
+  - L253 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
+  - L260 8.9 語音喚醒（依 #57 補充）
+  - L265 8.10 新增的原生套件
+  - L275 8.11 Android 權限最小化（PR #78、#79）
+  - L280 8.12 模組上鎖（#94，`app/src/data/moduleLock.ts`、`app/src/data/pin.ts`、`@home/shared` `pinLock.ts`、`app/src/features/ModuleLock.tsx`）
+  - L298 8.13 位置（#92，天氣「目前位置」）
+- L308 9. 回報問題與診斷日誌（#86，需統籌確認）
+  - L312 9.1 資料流
+  - L323 9.2 不記與不送
+  - L330 9.3 已知限制
+- L337 10. 自備金鑰分享給家人（#93，需統籌確認）
+- L349 11. 親友圈（#95，需統籌確認）
+- L362 12. 線上模型送出範圍的最後過濾（#112）
+- L375 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
+- L391 14. 安全等級（#59，需統籌確認）
+  - L393 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
+  - L405 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
+  - L415 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
+  - L424 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
 
-## docs/sync-design.md（31 KB，253 行）
+## docs/sync-design.md（31 KB，254 行）
 
 - L6 1. 核心原則
 - L13 2. 變更紀錄（Op）
@@ -114,11 +115,11 @@
 - L169 5. 三種管道
   - L171 A. 共用雲端資料夾（Google 雲端硬碟）
   - L199 B. 家裡自架（同步中繼）
-  - L209 C. 同網路直連
-- L216 6. 對既有程式的影響
-- L226 7. 實作順序（取代原 M2 之前插入）
-- L236 8. 實作狀態（2026-11-13）
-- L250 9. 待確認
+  - L210 C. 同網路直連
+- L217 6. 對既有程式的影響
+- L227 7. 實作順序（取代原 M2 之前插入）
+- L237 8. 實作狀態（2026-11-13）
+- L251 9. 待確認
 
 ## docs/handoff.md（50 KB，494 行）
 
@@ -163,7 +164,7 @@
   - L99 部署步驟（擁有者操作）
 - L117 6. 測試
 
-## docs/progress.md（110 KB，670 行）
+## docs/progress.md（111 KB，679 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -215,3 +216,4 @@
 - L647 2026-12-10：車輛驗車週期提醒
 - L657 2026-12-10：生活資訊資料來源標示（#100）
 - L664 2026-12-10：生活資訊分類、日出日落、節氣與農民曆（#64-A）
+- L671 2026-12-10：NAS 當同步中繼（#105-A）

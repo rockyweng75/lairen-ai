@@ -14,7 +14,8 @@
 
 ## 目前狀態
 - main 已含 #86～#141（回報問題、法律文件、GPS 天氣、模組上鎖、家人共用金鑰、親友圈、整合補強、助手意圖、統一入口、連結指令、來人啊語氣、生活資訊圖示 #102、家庭通訊錄 #106、主動提醒 #109、家庭計劃用餐／調查／紀念日／手機月曆 #80、固定支出 #81、隱私權政策 1.2.2 補手機月曆、首頁「今天」與底部分頁統一 #63、安全等級「最高」／中繼裝置簽章／硬體證明／信任的自架環境 #59、線上打包 APK #143、App 內使用教學 #144、debug APK 打包進 JS、電子寵物與帶寵物出門 #147／PR #146、寵物手指互動 #156／PR #157、寵物背景與轉場 #158、四格轉身 #160／#161（PR #159）、AR 優化與寵物表情狀態（PR #162）、轉身頭身分離修正＋小工具第 1 批 #65-A＋用餐平日／假日設定與臨時統計（PR #163）、小工具第 2 批 #65-B＋驗車固定月份與智慧判讀＋保單一鍵續保與 1／2／3 年期（PR #164，#65 已關閉））
-- 待審 PR：#64-A 生活資訊分類、日出日落、節氣與農民曆（#100 已合併並關閉）
+- 待審 PR：#64-A 生活資訊分類、日出日落、節氣與農民曆＋#105-A NAS 中繼（同一個 PR #167；#100 已合併並關閉）
+- #105 映像第一次發布到 GHCR 後，擁有者需到 GitHub Packages 把 `lairen-relay` 設為公開
 - 待確認：#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
 - #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics：需 `npx expo prebuild --clean` 重建 APK
@@ -35,7 +36,7 @@
 2. ~~#65-B 晚餐轉盤、家常菜庫、我的菜色、剩食料理、AI 產生材料、計時器連設備；驗車固定月份、保單一鍵續保與期數~~（PR #164 已合併；待實機：轉盤動畫、計時器通知與記一次使用、驗車月份與左滑完成、一鍵續保、倉管上鎖時三個小工具）
 3. ~~#100 生活資訊資料來源標示~~（PR #166 已合併；#64-B 新增臺灣銀行來源時要補齊同樣欄位並查證條款）
 4. ~~#64-A 生活資訊分類擴充、紫外線與日出日落、節氣與農民曆~~（PR 待審；待實機：分類列捲動、收衣服提醒、節日採購提醒）
-5. #105-A NAS 中繼（擁有者 2026-12-10 指示提前）：Docker 映像發布到 GHCR（CI workflow）＋docker-compose.yml、首次啟動自動產生 RELAY_SECRET 存 DATA_DIR、`/health` 加版本與剩餘空間、區網限定設定網頁顯示配對 QR（位址＋一次性配對碼 10 分鐘，不含家庭金鑰）、App 掃描加入中繼、區網／外網兩組位址自動切換、App 中繼狀態與過舊提示、docs/nas-relay.md（Synology／QNAP、Tailscale／Cloudflare Tunnel／轉 port＋DDNS）、docs/security.md
+5. ~~#105-A NAS 中繼~~（PR #167 待審；待實機：Synology／QNAP 安裝、掃描配對、Tailscale 外出切換）（擁有者 2026-12-10 指示提前）：Docker 映像發布到 GHCR（CI workflow）＋docker-compose.yml、首次啟動自動產生 RELAY_SECRET 存 DATA_DIR、`/health` 加版本與剩餘空間、區網限定設定網頁顯示配對 QR（位址＋一次性配對碼 10 分鐘，不含家庭金鑰）、App 掃描加入中繼、區網／外網兩組位址自動切換、App 中繼狀態與過舊提示、docs/nas-relay.md（Synology／QNAP、Tailscale／Cloudflare Tunnel／轉 port＋DDNS）、docs/security.md
 6. #105-B mDNS：relay 廣播 `_lairen._tcp`（雲端可做＋單元測試）；App「家裡找到的中繼」需原生 NSD 模組（雲端無法建置，實機驗證）；Synology／QNAP 安裝、Tailscale 需擁有者實機
 7. #64-B 匯率與金價（先查證臺灣銀行使用條款）、國道路況、助手查詢意圖
 8. #55 支持開發（自由贊助、集資目標）、未來計畫、許願板（Apps Script 與 #86 共用；Play Billing 需擁有者建商品與服務帳號）

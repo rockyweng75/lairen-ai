@@ -2,12 +2,14 @@
 
 只存放 App 用家庭金鑰加密過的變更紀錄與照片，**看不到任何內容**。
 
+**NAS 一鍵安裝與手機配對：見 [docs/nas-relay.md](../docs/nas-relay.md)**（映像 `ghcr.io/rockyweng75/lairen-relay`、`docker-compose.yml`）。
+
 ```bash
-docker build -t home-relay relay
-docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET=自訂管理密碼 home-relay
+docker compose -f relay/docker-compose.yml up -d    # 或自行建置：docker build -t lairen-relay relay
 ```
 
-- App：家庭 → 同步方式 → 家裡的伺服器，輸入網址與管理密碼。**建議用 HTTPS**（見下方「自架 TLS」）
+- 配對：在家裡網路用瀏覽器開 `http://<IP>:8787/setup`，App「家庭與設定 → 同步 → 家裡的伺服器 → 掃描中繼 QR Code」
+- 也可手動：App 輸入網址與管理密碼（`data/relay-secret` 或 `RELAY_SECRET`）。**建議用 HTTPS**（見下方「自架 TLS」）
 - `http://` 只接受家裡的網路（`192.168.x.x`、`10.x.x.x`、`172.16–31.x.x`、`127.0.0.1`），App 會提示「同一個 Wi-Fi 上的人可能看到同步權杖」；外部網址（公網）一律要 HTTPS。正式版 Android 預設放行區網明文（app.json `extra.allowLanCleartext: true`），由 App 內檢查只允許私有網段；想在系統層完全禁止明文可改成 `false` 重新打包（#57、PR #78）
 - 在外面使用：透過 Tailscale 等方式連回家
 - 備份：備份 `/data` 這個 volume 即可（內容是密文）
@@ -18,7 +20,10 @@ docker run -d --name home-relay -p 8787:8787 -v home-relay:/data -e RELAY_SECRET
 |---|---|---|
 | `PORT` | 8787 | 監聽埠 |
 | `DATA_DIR` | `./data` | 資料夾（只有密文與權杖雜湊） |
-| `RELAY_SECRET` | 無 | 登記新家庭需要的管理密碼（建議一定要設） |
+| `RELAY_SECRET` | 無 | 登記新家庭需要的管理密碼（優先於自動產生的） |
+| `AUTO_SECRET` | 映像 `1` | 沒設 `RELAY_SECRET` 時自動產生管理密碼存 `DATA_DIR/relay-secret`（權限 600） |
+| `PUBLIC_URL` | 無 | 外出用網址（https），放進配對 QR，App 在家裡網路連不上時自動改用 |
+| `SETUP_PAGE` | 開啟 | `0`＝關閉設定網頁 `/setup`（只限家裡網路直接連線） |
 | `RATE_LIMIT_PER_MIN` | 1200 | 每個來源 IP 每分鐘的請求上限（同一個 Wi-Fi 的家人共用一個 IP），0＝關閉 |
 | `AUTH_FAIL_LIMIT_PER_MIN` | 30 | 每個來源 IP 每分鐘權杖或管理密碼錯誤的上限；超過後一分鐘內該 IP 全部回 429 |
 | `TRUST_PROXY` | 未設 | 放在反向代理後面時設 `1`，改用 `X-Forwarded-For` 判斷來源 IP（沒有代理時不要設，否則可被偽造） |

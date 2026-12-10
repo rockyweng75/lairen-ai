@@ -6,6 +6,8 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
+import { relayAltOf } from './relayAlt';
+import { setRelayAlternates } from '@home/shared';
 import { APP_NAME, decryptBackup, encryptBackup, checkUrlPolicy, INVITE_QR_TTL_MS, inviteFreshness, todayTaipei, type BackupPart, type HouseholdBackup, type InvitePayload } from '@home/shared';
 import { attestationExclusions, basicLevelAllowed, INVITE_LONG_TTL_MS, selfHostEligible, trustedSelfHostActive, type DeviceTrust, type HouseholdSecurityRule } from '@home/shared';
 import { attestationRevocations, householdDeviceTrust, householdRuleOf, readSelfHostMark, writeSelfHostMark } from './householdRules';
@@ -65,7 +67,10 @@ interface Session {
   syncStatus: SyncStatusInfo;
   syncNow: () => Promise<void>;
   /** 設定家裡的同步中繼 */
-  configureRelay: (url: string, adminSecret?: string) => Promise<void>;
+  /** issue 105 opts.pair：掃中繼設定網頁 QR 的一次性配對碼（代替管理密碼）；opts.alt：外出用的外網位址 */
+  configureRelay: (url: string, adminSecret?: string, opts?: { pair?: string; alt?: string }) => Promise<void>;
+  /** issue 105 改這台裝置記住的外網位址（空字串＝移除） */
+  setRelayAlt: (alt: string) => Promise<void>;
   /** 連結 Google 雲端硬碟資料夾（先登入 Google）；folder 為 null 時建立新資料夾 */
   configureDrive: (folderId: string | null) => Promise<{ name: string }>;
   disableSync: () => Promise<void>;
@@ -474,7 +479,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, profile?.householdId, secret?.sync, doSync, scheduleSync, removed]);
 
-  const configureRelay = useCallback(async (url: string, adminSecret?: string) => {
+  const configureRelay = useCallback(async (url: string, adminSecret?: string, opts?: { pair?: string; alt?: string }) => {
     const p = profileRef.current;
     const sec = secretRef.current;
     if (!p?.householdId || !sec) throw new Error('尚未建立家庭');
@@ -482,10 +487,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // #57：只允許 HTTPS；http:// 只限私有網段（畫面另外提示同步權杖會明文傳送）
     const policy = checkUrlPolicy(clean, 'sync');
     if (!policy.ok) throw new Error(policy.reason);
+    const alt = relayAltOf(opts?.alt);
     const token = toBase64Url(random(24));
-    await registerHousehold(clean, p.householdId, token, adminSecret?.trim() || undefined);
-    await saveSecret(p.householdId, { ...sec, sync: { kind: 'relay', url: clean, token } });
+    await registerHousehold(clean, p.householdId, token, adminSecret?.trim() || undefined, fetch, opts?.pair);
+    setRelayAlternates(clean, alt);
+    await saveSecret(p.householdId, { ...sec, sync: { kind: 'relay', url: clean, token, ...(alt ? { alt } : {}) } });
   }, [saveSecret]);
+
+  const setRelayAlt = useCallback(async (altIn: string) => {
+    const p = profileRef.current;
+    const sec = secretRef.current;
+    if (!p?.householdId || sec?.sync?.kind !== 'relay') return;
+    const alt = relayAltOf(altIn);
+    const { alt: _old, ...rest } = sec.sync;
+    setRelayAlternates(rest.url, alt);
+    await saveSecret(p.householdId, { ...sec, sync: { ...rest, ...(alt ? { alt } : {}) } });
+  }, [saveSecret]);
+
+  // issue 105 區網／外網兩組位址：同步、照片、即時通知連不上時自動改用另一個
+  useEffect(() => {
+    const sy = secret?.sync;
+    if (sy?.kind === 'relay') setRelayAlternates(sy.url, sy.alt);
+  }, [secret?.sync]);
 
   const configureDrive = useCallback(async (folderId: string | null) => {
     const p = profileRef.current;
@@ -1019,7 +1042,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       household: hh ? { id: hh.id, name: hh.name, role: me?.role ?? 'Member' } : null,
       mutate: (m) => commit(m),
       createHousehold, leaveHousehold, allOps, receiveOps,
-      secret, syncStatus, syncNow: doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember,
+      secret, syncStatus, syncNow: doSync, configureRelay, setRelayAlt, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember,
       sealPersonal: (v) => sealJson(personalKeyNow()!, v, random),
       openPersonal: (sealed) => {
         // 新版到舊版（移除裝置後的新帳目用新版，舊帳目用舊版）；這台自己的金鑰作為備援（收到轉交前在這台記的個人帳）
@@ -1051,7 +1074,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     // version 觸發重新計算（mat 為就地更新）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign, householdSecurity]);
+  }, [status, profile, version, commit, createHousehold, leaveHousehold, allOps, receiveOps, secret, syncStatus, doSync, configureRelay, setRelayAlt, configureDrive, disableSync, joinWithInvite, exportBackup, restoreFromBackup, removeMember, deviceInviteCode, newInviteCode, removeMyDevice, lastSeenByDevice, setKeyShare, setKeyShareOptOut, identityHooks, relaySign, householdSecurity]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
