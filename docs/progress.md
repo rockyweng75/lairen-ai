@@ -606,3 +606,7 @@
 - `pet-ar.tsx`：放下時記世界方向與遠近倍數；DeviceMotion 20ms；合照預覽時 `CameraView active=false` 並取消感測訂閱
 - 單元測試 3 則；待實機確認（handoff「電子寵物」）
 - AR 表情與狀態：`pet-ar.tsx` 改用 `petVitalsLook`（原本是全家平均、表情固定）、ready 後 `update`／`sleep` 同步舞台；狀態標籤 `pet-ar-status`；合照表情 `AR_PHOTO_EYES`／`arPhotoEye`（`pet-ar-eye-*`）
+
+## 2026-12-10 修正：幼年／少年期轉身時頭身分離
+- `petSvg` 的 `headOnly` 裁切框沒乘成長階段縮放 `k`（0.62／0.82），頭被切掉下半部、看起來浮在身體上；成年 k＝1 沒事。所有動物都受影響（擁有者回報熊）
+- 裁切 rect／ellipse 加 `transform="scale(k)"`；單元測試；重新產生 stageHtml

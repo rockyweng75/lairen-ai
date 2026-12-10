@@ -363,6 +363,14 @@ describe('轉身影格', () => {
     expect(tags(t.svg)).toBe(0);
     expect(t.meta.ex).toBeGreaterThan(petSvg(p, look, 'p', 'open', C).meta.ex ?? 0);
   });
+  it('轉角頭的裁切框乘上成長階段縮放（幼年頭不被切掉下半部）', () => {
+    const p = { ...DEFAULT_PET_PARTS, habit: 'twbear' } as PetParts;
+    for (const [stage, k] of [[0, 0.62], [1, 0.82], [2, 1]] as const) {
+      const svg = petSvg(p, { ...look, stage }, 'p', 'open', C, { turn: 0.7, headOnly: true }).svg;
+      const clip = svg.slice(svg.indexOf('<clipPath id="pho">'), svg.indexOf('</clipPath>', svg.indexOf('<clipPath id="pho">')));
+      expect(clip.match(new RegExp(`transform="scale\\(${k}\\)"`, 'g'))).toHaveLength(2);
+    }
+  });
   it('鳥類轉角頭不畫耳朵', () => {
     const p = { ...DEFAULT_PET_PARTS, habit: 'bird' } as PetParts;
     const withEars = petSvg(p, look, 'p', 'open', C, { turn: 1 }).svg, head = petSvg(p, look, 'p', 'open', C, { turn: 1, headOnly: true }).svg;
