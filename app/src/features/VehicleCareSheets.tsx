@@ -1,4 +1,4 @@
-import {
+import { POLICY_TERMS, policyEndFor, policyTermYears,
   addDays, checkBooking, CLAIM_STATUS_LABEL, completeOdometer, DEFAULT_POLICY_REMIND, DURATION_PRESETS, formatSlot, isDateTime, ODOMETER_STEPS, POLICY_KIND_LABEL, presetEnd, presetsFor,
   renewalDraft, serviceItemStatus, todayTaipei, type ClaimStatus, type PolicyKind,
 } from '@home/shared';
@@ -145,7 +145,7 @@ export function PolicySheet({ visible, vehicle, editing, renewFrom, onClose, onD
   const t = useTheme();
   const { sync, mutate, me } = useSession();
   const today = todayTaipei();
-  const blank = { kind: 'Compulsory' as PolicyKind, insurer: '', policyNo: '', coverage: '', startDate: today, endDate: addDays(today, 364), premium: '', agentName: '', agentPhone: '', remindDays: [...DEFAULT_POLICY_REMIND], photo: null as string | null };
+  const blank = { kind: 'Compulsory' as PolicyKind, insurer: '', policyNo: '', coverage: '', startDate: today, endDate: policyEndFor(today, 1), premium: '', agentName: '', agentPhone: '', remindDays: [...DEFAULT_POLICY_REMIND], photo: null as string | null };
   const [f, setF] = useState(blank);
   const [photoUri, setPhotoUri] = useState<string | undefined>();
   const [error, setError] = useState<string>();
@@ -176,6 +176,7 @@ export function PolicySheet({ visible, vehicle, editing, renewFrom, onClose, onD
     onDone(renewFrom ? `已續保${POLICY_KIND_LABEL[f.kind]}，到期 ${formatDate(f.endDate)}` : editing ? '已更新保單' : `已新增${POLICY_KIND_LABEL[f.kind]}${fields.premium ? '，保費記入家計簿「交通・保險」' : ''}`);
     onClose();
   };
+  const term = isIsoDate(f.startDate) && isIsoDate(f.endDate) ? policyTermYears(f.startDate, f.endDate) : null;
   const toggleDay = (d: number) => set({ remindDays: f.remindDays.includes(d) ? f.remindDays.filter((x) => x !== d) : [...f.remindDays, d] });
   return (
     <BottomSheet visible={visible} onClose={onClose} title={renewFrom ? '續保' : editing ? '編輯保單' : '新增保單'} testID="policy-sheet" footer={<Button label={renewFrom ? '續保' : '儲存'} block onPress={save} testID="policy-save" />}>
@@ -186,8 +187,12 @@ export function PolicySheet({ visible, vehicle, editing, renewFrom, onClose, onD
       </View>
       <FormField label="險種說明（選填）" value={f.coverage} onChangeText={(v) => set({ coverage: v })} placeholder="例：乙式車體、第三人責任 300 萬" />
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>
-        <View style={{ flex: 1 }}><DateField label="生效日" value={f.startDate} onChange={(v) => set({ startDate: v })} quick={false} testID="policy-start" /></View>
+        <View style={{ flex: 1 }}><DateField label="生效日" value={f.startDate} onChange={(v) => set(term && isIsoDate(v) ? { startDate: v, endDate: policyEndFor(v, term) } : { startDate: v })} quick={false} testID="policy-start" /></View>
         <View style={{ flex: 1 }}><DateField label="到期日" value={f.endDate} onChange={(v) => set({ endDate: v })} quick={false} testID="policy-end" /></View>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+        {POLICY_TERMS.map((n) => <Chip key={n} role="radio" label={`${n} 年期`} selected={term === n} onPress={() => isIsoDate(f.startDate) && set({ endDate: policyEndFor(f.startDate, n) })} testID={`policy-term-${n}`} />)}
+        {!term ? <Chip role="radio" label="自訂" selected onPress={() => undefined} testID="policy-term-custom" /> : null}
       </View>
       <FormField label="保費（選填）" value={f.premium} onChangeText={(v) => set({ premium: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="NT$，填了會記入家計簿" error={error} testID="policy-premium" />
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>

@@ -651,3 +651,4 @@
 - 保單一鍵續保：mutations `quickRenewPolicy`／`undoRenewPolicy`；「接下來」左滑「已續保」；完成續保待辦自動續保（金額當新保費）
 - 驗車改只選月份（存月底，`inspectionMonthEnd`）；週期預設智慧判讀（`autoInspectionStep`，null＝自動、0＝不重複）；表單改月份選擇器
 - 驗車改選固定月份（`inspectionMonth`，chips 1–12 月），下一期由 `inspectionDueFromMonth` 算出，不再選年月
+- 保單多種期數：表單 1／2／3 年期 chips（`policyEndFor`、`policyTermYears`），續保依原期數順延（`renewalDraft` 整月期）

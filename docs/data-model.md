@@ -302,7 +302,8 @@
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
 **VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?
 - 到期狀態：進入提醒天數內「快到期」，過了「已過期」（`@home/shared` `policyStatus`）
-- 續保：沿用目前保單建立下一期（起訖日順延一年，其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
+- 期數：表單可選 1／2／3 年期（`POLICY_TERMS`、`policyEndFor`＝生效日加 N 年前一天；改生效日時到期日跟著期數走），不是整年就顯示「自訂」
+- 續保：沿用目前保單建立下一期（整月期保單順延同樣月數，如 2 年期順延 2 年、半年期順延半年；其他維持相同天數；其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
 - 保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算）；修改保費同步更新、清空保費時刪除
 **VehicleClaim**（理賠）：PolicyId、Date、Reason、Amount?、Status（Open 處理中 / Closed 已結案）
 **ServiceItem**（保養項目，取代單一 ServiceEveryKm/Months）：VehicleId、Name、EveryKm?、EveryMonths?、LastKm、LastDate

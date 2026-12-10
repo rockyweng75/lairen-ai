@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkBooking, completeOdometer, currentPolicies, legacyPolicyId, legacyVehicleDrafts, nextAvailable, overdueForNext, policyStatus, presetEnd,
-  renewalDraft, serviceItemStatus, upcomingFor, bookingState, inUseNow, warrantyStatus, validatePolicy, type BookingLike, type PolicyLike, type VehicleLike,
+  renewalDraft, policyEndFor, policyTermYears, serviceItemStatus, upcomingFor, bookingState, inUseNow, warrantyStatus, validatePolicy, type BookingLike, type PolicyLike, type VehicleLike,
 } from '../src';
 
 const policy = (p: Partial<PolicyLike> = {}): PolicyLike => ({
@@ -24,6 +24,15 @@ describe('保單', () => {
     expect(renewalDraft(policy({ startDate: '2026-03-16', endDate: '2027-03-15' }))).toMatchObject({ startDate: '2027-03-16', endDate: '2028-03-15' });
     const list = [policy({ renewedBy: 'p2' }), policy({ id: 'p2', ...next })];
     expect(currentPolicies(list).map((p) => p.id)).toEqual(['p2']);
+  });
+  it('多種期數：1／2／3 年期，續保順延同樣年數', () => {
+    expect(policyEndFor('2026-03-16', 2)).toBe('2028-03-15');
+    expect(policyTermYears('2026-03-16', '2028-03-15')).toBe(2);
+    expect(policyTermYears('2024-02-29', '2027-02-28')).toBe(3);
+    expect(policyTermYears('2026-01-01', '2026-06-30')).toBeNull();
+    expect(renewalDraft(policy({ startDate: '2025-01-01', endDate: '2026-12-31' }))).toMatchObject({ startDate: '2027-01-01', endDate: '2028-12-31' });
+    expect(renewalDraft(policy({ startDate: '2024-01-01', endDate: '2026-12-31' }))).toMatchObject({ startDate: '2027-01-01', endDate: '2029-12-31' });
+    expect(renewalDraft(policy({ startDate: '2026-07-01', endDate: '2026-12-31' }))).toMatchObject({ startDate: '2027-01-01', endDate: '2027-06-30' });
   });
   it('驗證', () => {
     expect(validatePolicy({ startDate: '2026-01-01', endDate: '2025-12-31', premium: null, remindDays: [30] })).toMatch('早於');
