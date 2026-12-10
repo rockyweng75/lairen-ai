@@ -14,11 +14,21 @@ export const ASSET_STATUSES = ['InUse', 'Repairing', 'Disposed', 'Sold'] as cons
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = { InUse: '使用中', Repairing: '維修中', Disposed: '已丟棄', Sold: '已轉賣' };
 
-export const ASSET_EVENT_TYPES = ['Repair', 'Maintenance', 'ConsumableReplace', 'Dispose', 'Sell'] as const;
+export const ASSET_EVENT_TYPES = ['Repair', 'Maintenance', 'ConsumableReplace', 'Dispose', 'Sell', 'Use'] as const;
 export type AssetEventType = (typeof ASSET_EVENT_TYPES)[number];
 export const ASSET_EVENT_LABEL: Record<AssetEventType, string> = {
-  Repair: '維修', Maintenance: '保養', ConsumableReplace: '更換耗材', Dispose: '丟棄', Sell: '轉賣',
+  Repair: '維修', Maintenance: '保養', ConsumableReplace: '更換耗材', Dispose: '丟棄', Sell: '轉賣', Use: '使用一次',
 };
+
+/** 上次保養（或更換耗材）之後使用了幾次（#65 計時器洗衣、烘衣結束時記的「使用一次」） */
+export function usesSinceMaintenance(events: readonly { type: string; eventDate: string; createdAt?: string }[]): number {
+  const key = (e: { eventDate: string; createdAt?: string }) => `${e.eventDate}|${e.createdAt ?? ''}`;
+  const last = events.filter((e) => e.type === 'Maintenance' || e.type === 'ConsumableReplace').map(key).sort().pop();
+  return events.filter((e) => e.type === 'Use' && (!last || key(e) > last)).length;
+}
+
+/** 計時器預設對應的設備：名稱含關鍵字（洗衣、烘衣）的使用中設備 */
+export const TIMER_ASSET_KEYWORDS: Record<string, string[]> = { wash: ['洗衣', '洗脫'], dry: ['烘衣', '乾衣', '烘乾'] };
 
 /** 事件造成的狀態變化 */
 export function statusAfterEvent(current: AssetStatus, type: AssetEventType): AssetStatus {

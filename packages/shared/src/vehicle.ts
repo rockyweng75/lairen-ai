@@ -27,6 +27,10 @@ export interface VehicleLike {
   lastServiceDate: string | null;
   insuranceExpiry: string | null;
   inspectionDue: string | null;
+  /** 驗車週期（月）：null／未設＝智慧判讀（依車種與車齡）、0＝不重複、其他＝固定月數；驗車日只記月份，存成該月最後一天 */
+  inspectionEveryMonths?: number | null;
+  /** 固定驗車月份（1–12，通常是發照月）；下次驗車日由此算出 */
+  inspectionMonth?: number | null;
   /** 資料版本：2＝保單與保養項目已移轉成新結構（#38） */
   schema?: number;
   /** 家裡共用的車：才出現在「調配」 */
@@ -117,6 +121,68 @@ export function nextService(v: VehicleLike, today: string) {
 }
 
 export interface Reminder { key: string; label: string; date: string; daysLeft: number; window?: string }
+
+/**
+ * 建議驗車週期（月，台灣規定）：汽車出廠滿 5 年每年 1 次、滿 10 年每年 2 次；
+ * 機車出廠滿 5 年每年排氣定檢（電動機車免）。未滿 5 年或不知道出廠年回 null。
+ */
+export function suggestInspectionMonths(kind: VehicleKind, year: number | null | undefined, today: string): number | null {
+  if (!year) return null;
+  const age = Number(today.slice(0, 4)) - year;
+  if (age < 5) return null;
+  if (kind === 'Motorcycle') return 12;
+  return age >= 10 ? 6 : 12;
+}
+export function validateInspectionEvery(n: number | null | undefined): string | null {
+  if (n == null || n === 0) return null;
+  return Number.isInteger(n) && n >= 1 && n <= 60 ? null : '驗車週期需在 1–60 個月';
+}
+/** 驗車只記月份：任何日期轉成該月最後一天（月底前驗完即可） */
+export function inspectionMonthEnd(iso: string): string {
+  const [y, m] = iso.split('-').map(Number);
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, '0')}-${String(dim).padStart(2, '0')}`;
+}
+/**
+ * 智慧判讀：這次驗車（月份 at）之後隔幾個月再驗。
+ * 不知道出廠年→每年；出廠未滿 5 年→跳到滿 5 年的同月；機車每年；汽車半年後已滿 10 年→每半年，否則每年。
+ */
+export function autoInspectionStep(kind: VehicleKind, year: number | null | undefined, at: string): number {
+  if (!year) return 12;
+  const y = Number(at.slice(0, 4));
+  if (y - year < 5) return (year + 5 - y) * 12;
+  if (kind === 'Motorcycle') return 12;
+  return Number(addMonths(at, 6).slice(0, 4)) - year >= 10 ? 6 : 12;
+}
+/**
+ * 固定驗車月份 → 最近一期（本月還沒過就算本月）。每半年（或智慧判讀汽車滿 10 年）時該月與 6 個月後輪流；
+ * 智慧判讀出廠未滿 5 年時排到滿 5 年那年的這個月。
+ */
+export function inspectionDueFromMonth(month: number | null | undefined, today: string, everyMonths: number | null | undefined, car?: { kind: VehicleKind; year?: number | null }): string | null {
+  if (!month) return null;
+  const y = Number(today.slice(0, 4));
+  const year = car?.year ?? null;
+  const half = everyMonths === 6 || (everyMonths == null && !!year && car?.kind !== 'Motorcycle' && y - year >= 10);
+  const months = half ? [month, ((month + 5) % 12) + 1] : [month];
+  const at = (yy: number, mm: number) => inspectionMonthEnd(`${yy}-${String(mm).padStart(2, '0')}-01`);
+  if (everyMonths == null && year && y - year < 5) return at(year + 5, month);
+  const ym = today.slice(0, 7);
+  return [y, y + 1].flatMap((yy) => months.map((mm) => at(yy, mm))).filter((d) => d.slice(0, 7) >= ym).sort()[0];
+}
+export function validateInspectionMonth(n: number | null | undefined): string | null {
+  return n == null || (Number.isInteger(n) && n >= 1 && n <= 12) ? null : '驗車月份需在 1–12 月';
+}
+/**
+ * 完成驗車後的下次驗車月份（月底）：從原本的驗車月按週期往後推到本月之後（逾期驗車不改變基準）。
+ * everyMonths：0＝不重複（回 null）、null／undefined＝智慧判讀（需 car）、其他＝固定月數。
+ */
+export function nextInspectionDue(due: string | null, everyMonths: number | null | undefined, today: string, car?: { kind: VehicleKind; year?: number | null }): string | null {
+  if (everyMonths === 0) return null;
+  let d = inspectionMonthEnd(due ?? today);
+  do d = inspectionMonthEnd(addMonths(`${d.slice(0, 7)}-01`, everyMonths || autoInspectionStep(car?.kind ?? 'Gasoline', car?.year, d)));
+  while (d.slice(0, 7) <= today.slice(0, 7)); // 這個月剛驗完，本月這一期算已完成
+  return d;
+}
 
 /** 固定提醒：牌照稅 4/1–4/30（營業用另有 10/1–10/31）、公路養管費 7/1–7/31（有油箱的車）、強制險到期、驗車 */
 export function fixedReminders(v: VehicleLike, today: string): Reminder[] {

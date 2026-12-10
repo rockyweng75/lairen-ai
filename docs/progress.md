@@ -628,3 +628,28 @@
 - 臨時統計：`validateRound`／`validateRoundReply`／`roundOpen`／`roundSummary`／`roundOrderText`／`roundNotices`；App `mutations.createRound`／`replyRound`／`closeRound`／`deleteRound`／`restoreRound`，`features/MealRounds.tsx`
 - App：`mealDayOff`（辦公日曆快取，補班算平日）；用餐設定表單改平日／假日＋各餐截止；今天頁卡片當天不統計時隱藏；通知 `round:` 只給本人
 - e2e：`lib/family.js` 跟上家庭與設定分頁（先切到同步／家人分頁）；`meal.web.js` 加假日設定與臨時統計
+
+## 2026-12-10：新設備耗電評估移除電費，只算度數
+- 擁有者指示：移除台電電價（`TAIPOWER_*`、`monthlyBill`、`isSummerMonth`）、家裡每月用電、售價、N 年總花費與回本年數；改 `deviceYearKwh`、`compareDevices`（最省電、一年多幾度）
+- `tools.power` 只存 {candidates}；e2e `tools.web.js` 改測一年多幾度
+
+## 2026-12-10：日常小工具第 2 批（#65-B）晚餐轉盤、家常菜庫、我的菜色、剩食料理
+- `@home/shared` `dishes.ts`＋`data/dishes.json`（83 道，zod 驗證；tsconfig 開 resolveJsonModule）：`nameScore`／`findItem`、`checkIngredients`、`dishAllowed`／`dishWeight`／`pickWeighted`、`leftoverDishes`、`frequentEateries`、`validateDish`、`recipeSearchUrl`
+- App：`data/dishes.ts`（`myDishes`／`allDishes`／`stockItems`／`expiringNames`）；mutations `saveDish`／`deleteDish`／`restoreDish`／`dinnerShopping`／`cookDish`；畫面 `/tools/dinner`、`/tools/dishes`、`/tools/leftovers`；裝置 `tools.dinner`
+- 測試：shared `dishes.test.ts`、app `dinner.test.ts`；e2e `tools.web.js` 加我的菜色 → 轉盤 → 加採購 → 復原 → 剩食料理
+- 未做：AI 產生材料
+
+## 2026-12-10：#65 收尾：AI 產生材料、剩食問 AI、計時器連設備
+- `features/useTextModel.ts`：小工具共用文字模型（手機上的 AI 優先、線上模型經 guardOnlineCall；助手「只用內建規則」時不提供）
+- `@home/shared` dishes：`DISH_AI_SYSTEM`／`parseDishAi`、`LEFTOVER_AI_SYSTEM`／`parseLeftoverAi`／`leftoverAiInput`（只送菜名或食材名稱）
+- 設備事件新增 `Use`（使用一次）、`usesSinceMaintenance`、`TIMER_ASSET_KEYWORDS`；mutations `assetUse`；計時器 `RunningTimer.assetId`、「記一次使用」；設備詳情顯示上次保養後使用次數
+
+## 2026-12-10：車輛驗車週期提醒
+- `@home/shared` vehicle：`inspectionEveryMonths`、`suggestInspectionMonths`（台灣規定）、`nextInspectionDue`、`validateInspectionEvery`
+- mutations：`saveVehicle` 驗證週期、`completeInspection`／`undoInspection`；`completeVehicleTodo` 完成驗車待辦時排下一次
+- 車輛表單「驗車週期」chips 與建議說明；總覽「接下來」驗車左滑「完成驗車」；e2e vehicle.web.js 補驗車流程
+- 保單一鍵續保：mutations `quickRenewPolicy`／`undoRenewPolicy`；「接下來」左滑「已續保」；完成續保待辦自動續保（金額當新保費）
+- 驗車改只選月份（存月底，`inspectionMonthEnd`）；週期預設智慧判讀（`autoInspectionStep`，null＝自動、0＝不重複）；表單改月份選擇器
+- 驗車改選固定月份（`inspectionMonth`，chips 1–12 月），下一期由 `inspectionDueFromMonth` 算出，不再選年月
+- 保單多種期數：表單 1／2／3 年期 chips（`policyEndFor`、`policyTermYears`），續保依原期數順延（`renewalDraft` 整月期）
+- 審 PR #164：晚餐轉盤、剩食料理、計時器在居家倉管上鎖或未開啟時不讀庫存／設備（剩食不送食材給 AI）；家計簿上鎖時不列外食常去

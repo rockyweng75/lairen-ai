@@ -1,11 +1,12 @@
 import { LinkedContacts } from '../../../features/contacts/LinkedContacts';
-import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
+import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nextInspectionDue, POLICY_KIND_LABEL, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
-import { formatDate } from '../../../components/DateField';
+import type { SwipeAction } from '../../../components/SwipeRow';
+import { formatDate, formatMonth } from '../../../components/DateField';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
 import { RecordSheet, VehicleSheet } from '../../../features/VehicleSheets';
 import { LogServiceSheet, QuickOdometerSheet, ServiceItemSheet } from '../../../features/VehicleCareSheets';
@@ -26,7 +27,7 @@ const km = (n: number) => `${Math.round(n).toLocaleString('en-US')} km`;
 export default function VehicleOverview() {
   const t = useTheme();
   const toast = useToast();
-  const { sync, mutate } = useSession();
+  const { sync, mutate, me } = useSession();
   const today = useToday();
   const { list, current: v, select } = useSelectedVehicle();
   const [vehicleSheet, setVehicleSheet] = useState<{ editing: boolean } | null>(null);
@@ -84,6 +85,22 @@ export default function VehicleOverview() {
     mutate(m);
     const id = m.ids!.id;
     toast.show({ message: `已轉成待辦「${v.name}${u.label}」`, onUndo: async () => mutate(mutations.deletePlan(id)) });
+  };
+  const doneInspection = () => {
+    const m = mutations.completeInspection(v, today);
+    if (typeof m === 'string') return toast.show({ message: m });
+    const prev = v.inspectionDue;
+    const next = nextInspectionDue(prev, v.inspectionEveryMonths, today, v);
+    mutate(m);
+    toast.show({ message: next ? `已完成驗車，下次 ${formatMonth(next)}` : '已完成驗車', onUndo: async () => mutate(mutations.undoInspection(v.id, prev)) });
+  };
+  const renewed = (u: Upcoming) => {
+    const p = policiesOf(sync, v.id).find((x) => x.id === u.refId);
+    if (!p) return;
+    const m = mutations.quickRenewPolicy(sync, p, v, me?.id ?? null);
+    if (typeof m === 'string') return toast.show({ message: m });
+    mutate(m);
+    toast.show({ message: `已續保${POLICY_KIND_LABEL[p.kind]}，下次到期 ${formatDate(m.endDate)}${p.premium ? '，保費沿用上一期' : ''}`, onUndo: async () => mutate(mutations.undoRenewPolicy(m, p.id)) });
   };
   const openUpcoming = (u: Upcoming) => {
     if (u.kind === 'policy') router.push('/vehicle/insurance');
@@ -145,7 +162,7 @@ export default function VehicleOverview() {
         </View>
 
         <Section title="接下來" testID="vehicle-next">
-          {!upcoming.length ? <EmptyState icon="calendar" text="新增保單、保養項目或驗車日期後，到期前會提醒你。" /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : null}
+          {!upcoming.length ? <EmptyState icon="calendar" text="新增保單、保養項目或驗車日期後，到期前會提醒你。" /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : upcoming.some((u) => u.kind === 'inspection' || u.kind === 'policy') ? <SwipeHint text="向左滑可完成驗車、續保" /> : null}
           <SwipeGroup>
             {upcoming.map((u) => {
               const body = (
@@ -153,14 +170,19 @@ export default function VehicleOverview() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{u.label}{u.window ? `（${u.window}）` : ''}</Text>
                     <Text style={[t.type.caption, { color: u.status === 'over' ? t.c.danger : u.status === 'soon' ? t.c.warning : t.c.muted }]}>
-                      {[u.date ? `${u.kind === 'service' || u.kind === 'warranty' ? '約 ' : ''}${formatDate(u.date)}` : null, u.daysLeft != null ? (u.daysLeft < 0 ? `已過 ${-u.daysLeft} 天` : u.daysLeft === 0 ? '今天' : `${u.daysLeft} 天後`) : null, u.kmLeft != null ? (u.kmLeft >= 0 ? `還有 ${km(u.kmLeft)}` : `超過 ${km(-u.kmLeft)}`) : null].filter(Boolean).join('・')}
+                      {[u.date ? (u.kind === 'inspection' ? `${formatMonth(u.date)}底前` : `${u.kind === 'service' || u.kind === 'warranty' ? '約 ' : ''}${formatDate(u.date)}`) : null, u.daysLeft != null ? (u.daysLeft < 0 ? `已過 ${-u.daysLeft} 天` : u.daysLeft === 0 ? '今天' : `${u.daysLeft} 天後`) : null, u.kmLeft != null ? (u.kmLeft >= 0 ? `還有 ${km(u.kmLeft)}` : `超過 ${km(-u.kmLeft)}`) : null].filter(Boolean).join('・')}
                     </Text>
                   </View>
                   {u.status === 'over' ? <Badge label="已過期" tone="danger" /> : u.status === 'soon' ? <Badge label="快到了" tone="warning" /> : null}
                 </View>
               );
-              return plansOn ? (
-                <SwipeRow key={u.key} id={u.key} testID={`upcoming-${u.kind}-${u.label}`} onPress={() => openUpcoming(u)} actions={[{ label: '轉成待辦', icon: 'todo', onPress: () => toTodo(u) }]}>
+              const acts = [
+                ...(u.kind === 'inspection' ? [{ label: '完成驗車', icon: 'check' as const, onPress: doneInspection }] : []),
+                ...(u.kind === 'policy' ? [{ label: '已續保', icon: 'check' as const, onPress: () => renewed(u) }] : []),
+                ...(plansOn ? [{ label: '轉成待辦', icon: 'todo' as const, color: t.c.info, onPress: () => toTodo(u) }] : []),
+              ];
+              return acts.length ? (
+                <SwipeRow key={u.key} id={u.key} testID={`upcoming-${u.kind}-${u.label}`} onPress={() => openUpcoming(u)} actions={acts as [SwipeAction]}>
                   {body}
                 </SwipeRow>
               ) : (

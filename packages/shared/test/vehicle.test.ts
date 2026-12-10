@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, efficiency, fixedReminders, nextService, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
+import { addMonths, efficiency, fixedReminders, nextInspectionDue, inspectionMonthEnd, autoInspectionStep, inspectionDueFromMonth, validateInspectionMonth, nextService, suggestInspectionMonths, validateInspectionEvery, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
 
 let n = 0;
 const rec = (p: Partial<RecordLike>): RecordLike => ({ id: `r${++n}`, vehicleId: 'v', type: 'Fuel', date: '2026-01-01', odometer: null, amount: 1000, liters: null, fullTank: true, note: '', isRegularService: false, ...p });
@@ -69,5 +69,57 @@ describe('車輛', () => {
     expect(s.fullMonths).toBe(2);
     expect(s.monthlyKm).toBe(600);
     expect(s.groups).toEqual({ energy: 5000, maintenance: 0, fees: 3000, parking: 0 });
+  });
+});
+
+describe('驗車週期', () => {
+  it('依車種與出廠年建議週期', () => {
+    expect(suggestInspectionMonths('Gasoline', 2023, '2026-12-10')).toBeNull();
+    expect(suggestInspectionMonths('Gasoline', 2020, '2026-12-10')).toBe(12);
+    expect(suggestInspectionMonths('EV', 2015, '2026-12-10')).toBe(6);
+    expect(suggestInspectionMonths('Motorcycle', 2010, '2026-12-10')).toBe(12);
+    expect(suggestInspectionMonths('Gasoline', null, '2026-12-10')).toBeNull();
+  });
+  it('固定週期：依原驗車月往後推到今天之後，存成月底', () => {
+    expect(nextInspectionDue('2026-12-20', 12, '2026-12-10')).toBe('2027-12-31');
+    expect(nextInspectionDue('2026-06-30', 6, '2026-12-20')).toBe('2027-06-30');
+    expect(nextInspectionDue('2025-03-31', 6, '2026-12-10')).toBe('2027-03-31');
+    expect(nextInspectionDue('2026-08-31', 6, '2026-12-10')).toBe('2027-02-28');
+    expect(nextInspectionDue('2026-12-31', 0, '2026-12-10')).toBeNull();
+  });
+  it('智慧判讀：依驗車當時的車齡決定間隔', () => {
+    // 未滿 10 年每年；半年後滿 10 年起每半年
+    expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Gasoline', year: 2019 })).toBe('2027-04-30');
+    expect(nextInspectionDue('2026-10-31', null, '2026-10-10', { kind: 'Gasoline', year: 2017 })).toBe('2027-04-30');
+    expect(nextInspectionDue('2027-04-30', null, '2027-04-10', { kind: 'Gasoline', year: 2017 })).toBe('2027-10-31');
+    // 機車滿 10 年仍每年
+    expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Motorcycle', year: 2010 })).toBe('2027-04-30');
+    // 未滿 5 年跳到滿 5 年的同月；不知道出廠年每年
+    expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Gasoline', year: 2024 })).toBe('2029-04-30');
+    expect(nextInspectionDue('2026-04-30', undefined, '2026-04-10')).toBe('2027-04-30');
+    expect(autoInspectionStep('EV', 2015, '2026-04-30')).toBe(6);
+  });
+  it('固定驗車月份算出最近一期', () => {
+    expect(inspectionDueFromMonth(12, '2026-12-10', 12)).toBe('2026-12-31');
+    expect(inspectionDueFromMonth(4, '2026-12-10', 12)).toBe('2027-04-30');
+    expect(inspectionDueFromMonth(4, '2026-12-10', 6)).toBe('2027-04-30');
+    expect(inspectionDueFromMonth(4, '2026-08-10', 6)).toBe('2026-10-31');
+    expect(inspectionDueFromMonth(4, '2026-08-10', null, { kind: 'Gasoline', year: 2015 })).toBe('2026-10-31');
+    expect(inspectionDueFromMonth(4, '2026-08-10', null, { kind: 'Gasoline', year: 2023 })).toBe('2028-04-30');
+    expect(inspectionDueFromMonth(4, '2026-08-10', null, { kind: 'Motorcycle', year: 2010 })).toBe('2027-04-30');
+    expect(inspectionDueFromMonth(null, '2026-08-10', 12)).toBeNull();
+    expect(validateInspectionMonth(13)).toMatch('1–12');
+    expect(validateInspectionMonth(4)).toBeNull();
+  });
+  it('驗車月份轉月底', () => {
+    expect(inspectionMonthEnd('2027-02-01')).toBe('2027-02-28');
+    expect(inspectionMonthEnd('2028-02-10')).toBe('2028-02-29');
+  });
+  it('週期需在 1–60 個月（0＝不重複）', () => {
+    expect(validateInspectionEvery(null)).toBeNull();
+    expect(validateInspectionEvery(0)).toBeNull();
+    expect(validateInspectionEvery(12)).toBeNull();
+    expect(validateInspectionEvery(61)).toMatch('1–60');
+    expect(validateInspectionEvery(1.5)).toMatch('1–60');
   });
 });

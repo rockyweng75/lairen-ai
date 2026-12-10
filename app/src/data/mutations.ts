@@ -1,4 +1,4 @@
-import { addDays, allocateUse, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
+import { addDays, allocateUse, inspectionDueFromMonth, inspectionMonthEnd, nextInspectionDue, validateInspectionEvery, validateInspectionMonth, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
@@ -8,7 +8,7 @@ import type { InvoiceParsed, PlanEventLike, Remind, ShoppingScope, SourceRef, Tr
 import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
-import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
+import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, renewalDraft, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
 import type { DeviceClaim, DeviceIdentity, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import { isShareableService, keyShareGrantId, HOUSEHOLD_RULE_ID, normalizeHouseholdRule, type HouseholdSecurityRule } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
@@ -18,6 +18,7 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
+import { validateDish, type Dish } from '@home/shared';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, todayTaipei, roundOpen, roundReplyId, validateRound, validateRoundReply, type MealRoundLike, type RoundKind, type RoundReplyLike, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
@@ -296,10 +297,20 @@ export const mutations = {
   updateAsset(assetId: string, fields: Partial<Pick<AssetRow, 'locationId' | 'serialNumber' | 'purchaseDate' | 'warrantyUntil'>>): Mutation {
     return { label: '更新設備資料', ops: [patch('asset', assetId, fields)] };
   },
+  /** 計時器（#65）洗衣、烘衣結束時記一筆「使用一次」（用於保養次數）；undo 刪掉這筆 */
+  assetUse(asset: AssetRow, eventDate: string, description: string): (Mutation & { undo: Mutation }) | string {
+    if (asset.status !== 'InUse') return '這台設備不是使用中';
+    const id = uuid();
+    return {
+      label: '記錄使用一次',
+      ops: [create('assetEvent', id, { assetId: asset.id, type: 'Use', eventDate, description: description.slice(0, 50), cost: null, income: null, sourceMessageId: null })],
+      undo: { label: '復原使用紀錄', ops: [del('assetEvent', id)] },
+    };
+  },
   assetEvent(
     s: SyncState,
     asset: AssetRow,
-    input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number; replacedByItemId?: string | null },
+    input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell' | 'Use'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number; replacedByItemId?: string | null },
   ): Mutation | string {
     const id = uuid();
     if (input.replacedByItemId && input.replacedByItemId === asset.itemId) return '不能替換成自己';
@@ -786,6 +797,70 @@ export const mutations = {
       undo: { label: '復原用餐習慣', ops: [prev ? create('mealHabit', memberId, { memberId, rules: prev.rules }) : del('mealHabit', memberId)] },
     };
   },
+  // ── 晚餐轉盤：我的菜色、缺的加採購、煮好了用掉材料（#65）──
+  /** 新增或修改我的菜色（家庭共用）；從內建複製時帶 from */
+  saveDish(existing: Dish | null, fields: Omit<Dish, 'id'>): (Mutation & { dishId: string; undo: Mutation }) | string {
+    const err = validateDish(fields);
+    if (err) return err;
+    const clean = {
+      name: fields.name.trim(), cat: fields.cat, serves: fields.serves, tags: fields.tags.filter((t) => typeof t === 'string').slice(0, 5),
+      ingredients: fields.ingredients.map((i) => ({ name: i.name.trim(), qty: i.qty, unit: i.unit.trim(), seasoning: i.seasoning ?? null })),
+      from: fields.from ?? null, ai: !!fields.ai,
+    };
+    if (existing && !existing.id.startsWith('builtin:')) {
+      const { id: _id, ...prev } = existing;
+      return { label: `更新「${clean.name}」`, dishId: existing.id, ops: [create('dish', existing.id, clean)], undo: { label: '復原菜色', ops: [create('dish', existing.id, { ...prev })] } };
+    }
+    const dishId = uuid();
+    return { label: `加入我的菜色「${clean.name}」`, dishId, ops: [create('dish', dishId, clean)], undo: { label: '復原菜色', ops: [del('dish', dishId)] } };
+  },
+  deleteDish(id: string): Mutation {
+    return { label: '刪除菜色', ops: [del('dish', id)] };
+  },
+  restoreDish(id: string): Mutation {
+    return { label: '復原菜色', ops: [restore('dish', id)] };
+  },
+  /** 缺的材料加採購（已在清單上的略過）；lines 由使用者確認過數量 */
+  dinnerShopping(s: SyncState, dishName: string, lines: Array<{ itemId: string | null; name: string; quantity: number; unit: string }>): (Mutation & { undo: Mutation }) | string {
+    const pending = liveRows<ShoppingRow>(s, 'shopping').filter((r) => r.status === 'Pending');
+    const ops: OpDraft[] = [];
+    for (const l of lines) {
+      if (!(l.quantity > 0) || !l.name.trim()) continue;
+      if (pending.some((r) => (l.itemId ? r.itemId === l.itemId : r.name === l.name.trim()))) continue;
+      ops.push(create('shopping', uuid(), { itemId: l.itemId, name: l.name.trim(), quantity: l.quantity, unit: l.unit, source: 'Manual', status: 'Pending', checked: false, sourceRef: { module: 'tools', kind: 'dish', id: dishName, label: dishName } }));
+    }
+    if (!ops.length) return '缺的材料都已在採購清單上';
+    return { label: `加入採購清單 ${ops.length} 項`, ops, undo: { label: '復原加入採購清單', ops: ops.map((o) => del('shopping', o.entityId)) } };
+  },
+  /**
+   * 煮好了，用掉材料：多樣材料一起扣庫存（FEFO），同一個 operationId；復原用 undoTransaction(txId) 一起撤銷。
+   * lines 的數量由使用者確認過（可改）；庫存不足的那樣直接回傳錯誤，不部分寫入。
+   */
+  cookDish(s: SyncState, dishName: string, lines: Array<{ itemId: string; quantity: number; unit: string }>): (Mutation & { txId: string }) | string {
+    // 同一物品出現在多樣材料：先換成基本單位合併，避免重複分配同一批
+    const merged = new Map<string, number>();
+    for (const l of lines) {
+      if (!(l.quantity > 0)) continue;
+      const item = getRow<ItemRow>(s, 'item', l.itemId);
+      if (!item) return '找不到物品';
+      const q = toBase(l.quantity, item.baseUnit, item.conversions, l.unit);
+      if (q == null) return `「${item.name}」沒有「${l.unit}」這個單位`;
+      merged.set(item.id, (merged.get(item.id) ?? 0) + q);
+    }
+    const use = [...merged];
+    if (!use.length) return '沒有要扣的材料';
+    const operationId = uuid();
+    const ops: OpDraft[] = [];
+    let txId: string | null = null;
+    for (const [itemId, q] of use) {
+      const item = getRow<ItemRow>(s, 'item', itemId)!;
+      const m = mutations.transaction(s, item, { type: 'Use', quantity: Math.round(q * 1000) / 1000, unit: item.baseUnit, reason: `煮${dishName}`, operationId });
+      if (typeof m === 'string') return `「${item.name}」${m}`;
+      txId = txId ?? m.txId;
+      ops.push(...m.ops);
+    }
+    return { label: `煮好${dishName}，用掉 ${use.length} 樣材料`, txId: txId!, ops };
+  },
   // ── 臨時統計（飲料、宵夜）──
   /** 發起臨時統計（任何成員）；發起人＝建立紀錄的作者（createdBy，同調查） */
   createRound(input: { kind: RoundKind; title: string; date: string; deadline: string; note?: string | null }, me: string | null, nowMs: number = Date.now()): (Mutation & { roundId: string; undo: Mutation }) | string {
@@ -983,7 +1058,11 @@ export const mutations = {
       name: string; model: string; year: number | null; plate: string; kind: VehicleKind; odometer: number; shared?: boolean;
       /** #81 排氣量（cc）與用途：估算牌照稅、燃料費 */
       displacement?: number | null; use?: VehicleUse | null;
-      warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue: string | null;
+      warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue?: string | null;
+      /** 驗車週期（月）；null＝智慧判讀、0＝不重複 */
+      inspectionEveryMonths?: number | null;
+      /** 固定驗車月份：有給時由它算下次驗車日（月份與週期沒變就保留原本的下次驗車日） */
+      inspectionMonth?: number | null;
       /** 舊欄位（#38 前）；新車不再使用，改用保養項目與保單 */
       serviceEveryKm?: number | null; serviceEveryMonths?: number | null; lastServiceKm?: number | null; lastServiceDate?: string | null; insuranceExpiry?: string | null;
     },
@@ -995,7 +1074,17 @@ export const mutations = {
     if (!(fields.odometer >= 0)) return '請輸入里程';
     for (const k of ['warrantyKm', 'extWarrantyKm'] as const) if (fields[k] != null && !(fields[k]! > 0)) return '保固里程需大於 0';
     if (fields.displacement != null && !(fields.displacement > 0 && fields.displacement < 20000)) return '排氣量需在 1–19,999 cc';
-    const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
+    const everyErr = validateInspectionEvery(fields.inspectionEveryMonths);
+    if (everyErr) return everyErr;
+    const monthErr = validateInspectionMonth(fields.inspectionMonth);
+    if (monthErr) return monthErr;
+    if ('inspectionMonth' in fields) {
+      const month = fields.inspectionMonth ?? null;
+      const same = existing && existing.inspectionDue && (existing.inspectionMonth ?? Number(existing.inspectionDue.slice(5, 7))) === month && (existing.inspectionEveryMonths ?? null) === (fields.inspectionEveryMonths ?? null);
+      fields = { ...fields, inspectionMonth: month, inspectionDue: same ? existing.inspectionDue : inspectionDueFromMonth(month, today, fields.inspectionEveryMonths, fields) };
+    }
+    if (fields.inspectionEveryMonths && !fields.inspectionDue) return '設定驗車週期請先選驗車月份';
+    const f = { ...fields, ...(fields.inspectionDue ? { inspectionDue: inspectionMonthEnd(fields.inspectionDue) } : {}), name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
     if (existing) {
       const { odometer, ...rest } = f;
       // 里程只能透過更新里程或紀錄往上調整
@@ -1006,6 +1095,15 @@ export const mutations = {
     const ops: OpDraft[] = [create('vehicle', id, { ...f, odometerAt: today, schema: VEHICLE_SCHEMA, serviceEveryKm: null, serviceEveryMonths: null, lastServiceKm: null, lastServiceDate: null, insuranceExpiry: null })];
     for (const p of presets) ops.push(create('serviceItem', uuid(), { vehicleId: id, name: p.name, everyKm: p.everyKm, everyMonths: p.everyMonths, lastKm: f.odometer, lastDate: today }));
     return { label: `新增「${f.name}」`, ops, ids: { id } };
+  },
+  /** 完成驗車：下次驗車月按週期（或依車齡智慧判讀）往後推，不重複就清掉；復原用 undoInspection */
+  completeInspection(v: VehicleRow, today: string): Mutation | string {
+    if (!v.inspectionDue) return '這台車沒有設定驗車日';
+    const next = nextInspectionDue(v.inspectionDue, v.inspectionEveryMonths, today, v);
+    return { label: '完成驗車', ops: [patch('vehicle', v.id, { inspectionDue: next })] };
+  },
+  undoInspection(vehicleId: string, prevDue: string | null): Mutation {
+    return { label: '復原驗車', ops: [patch('vehicle', vehicleId, { inspectionDue: prevDue })] };
   },
   deleteVehicle(id: string): Mutation {
     return { label: '刪除車輛', ops: [del('vehicle', id)] };
@@ -1126,6 +1224,20 @@ export const mutations = {
     const m = mutations.savePolicy(s, null, v, fields, memberId);
     if (typeof m === 'string') return m;
     return { ...m, label: `續保${POLICY_KIND_LABEL[p.kind]}`, ops: [...m.ops, patch('vehiclePolicy', p.id, { renewedBy: m.policyId })] };
+  },
+  /**
+   * 一鍵續保（「接下來」左滑「已續保」、完成續保待辦）：沿用目前保單順延一期，保單號碼清空；
+   * 保費沿用上一期（premium 有給就用新的），記入家計簿。復原用 undoRenewPolicy。
+   */
+  quickRenewPolicy(s: SyncState, p: PolicyRow, v: VehicleRow, memberId: string | null, premium?: number | null): (Mutation & { policyId: string; endDate: string }) | string {
+    if (p.renewedBy) return '這張保單已續保';
+    const d = renewalDraft(p);
+    const fields = { kind: d.kind, insurer: d.insurer, policyNo: '', coverage: d.coverage, startDate: d.startDate, endDate: d.endDate, premium: premium ?? d.premium, agentName: d.agentName, agentPhone: d.agentPhone, remindDays: [...d.remindDays] };
+    const m = mutations.renewPolicy(s, p, v, fields, memberId);
+    return typeof m === 'string' ? m : { ...m, endDate: d.endDate };
+  },
+  undoRenewPolicy(m: Mutation & { policyId: string }, oldId: string): Mutation {
+    return { label: '復原續保', ops: [...m.ops.filter((o) => o.kind === 'create').map((o) => del(o.entity, o.entityId)), patch('vehiclePolicy', oldId, { renewedBy: null })] };
   },
   /** 刪除保單：保費紀錄與家計簿一併刪除；續保來的保單刪除時，舊保單恢復為目前有效 */
   deletePolicy(s: SyncState, p: PolicyRow): Mutation {
@@ -1261,9 +1373,22 @@ export const mutations = {
   /** 完成車輛待辦並記支出（金額選填）：記成對應類型的車輛紀錄，一併記入家計簿 */
   completeVehicleTodo(s: SyncState, e: PlanEventLike, occurrence: string, input: { amount: number | null; type: RecordType; date: string }, memberId: string | null): Mutation | string {
     const ops: OpDraft[] = [...mutations.completeTodo(e.id, occurrence, memberId).ops];
+    const [vid, key] = e.source?.id?.split(':') ?? [];
+    const v = vid ? getRow<VehicleRow>(s, 'vehicle', vid) : undefined;
+    // 驗車待辦完成＝完成驗車：下次驗車日依週期往後推
+    if (key === 'inspection' && v && !v.isDeleted && v.inspectionDue) {
+      const m = mutations.completeInspection(v, input.date);
+      if (typeof m !== 'string') ops.push(...m.ops);
+    }
+    // 續保待辦完成＝一鍵續保：金額當作新一期保費（不另記一筆）
+    const pol = key === 'policy' && v && !v.isDeleted ? getRow<PolicyRow>(s, 'vehiclePolicy', e.source!.id!.split(':')[2]) : undefined;
+    if (pol && !pol.isDeleted && !pol.renewedBy) {
+      const m = mutations.quickRenewPolicy(s, pol, v!, memberId, input.amount || null);
+      if (typeof m === 'string') return m;
+      ops.push(...m.ops);
+      return { label: '完成待辦', ops };
+    }
     if (input.amount) {
-      const vid = e.source?.id?.split(':')[0];
-      const v = vid ? getRow<VehicleRow>(s, 'vehicle', vid) : undefined;
       if (!v || v.isDeleted) return '找不到這台車';
       const m = mutations.addRecord(v, { type: input.type, date: input.date, odometer: NEEDS_ODOMETER.includes(input.type) ? v.odometer : null, amount: input.amount, liters: null, fullTank: false, note: e.title.replace(v.name, ''), isRegularService: false }, memberId);
       if (typeof m === 'string') return m;

@@ -108,7 +108,7 @@
 - 首頁「該補貨了」列出已用完與快用完（低於安全存量的仍列在「庫存不足」）；通知中心以「庫存不足」類別通知，主要動作「加入採購清單」
 
 **AssetEvent**（設備生命週期）
-- AssetId、Type（Repair / Maintenance / ConsumableReplace / Dispose / Sell）
+- AssetId、Type（Repair / Maintenance / ConsumableReplace / Dispose / Sell / Use）；Use＝使用一次（#65 計時器洗衣、烘衣結束時記，不出現在新增紀錄的選項）
 - EventDate、Description、Cost?、Income?（轉賣）
 - LedgerEntryId?、SourceMessageId?
 - 耗材更換時產生對應 StockTransaction（Use）
@@ -293,12 +293,17 @@
 以「什麼時候到期」為主記錄每台車的保險與保修；家裡共用的車可以預約調配（#38）。頁首分段：總覽、保險、調配、統計（#63 前為底部選單）。
 
 **Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
-- InspectionDue?（出廠滿 5 年每年驗車）
+- InspectionMonth?（固定驗車月份 1–12，通常是發照月；表單只選月份）、InspectionDue?（下一期，由 `inspectionDueFromMonth` 算出：本月還沒驗算本月，否則下一個該月；每半年時該月與 6 個月後輪流；存成月底 `inspectionMonthEnd`；月份與週期沒改時儲存不變動）、InspectionEveryMonths?（驗車週期：null／未設＝智慧判讀（預設）、0＝不重複、1–60＝固定月數）
+  - 智慧判讀（`autoInspectionStep`，依驗車當時車齡）：不知道出廠年→每年；出廠未滿 5 年→跳到滿 5 年的同月；機車每年；汽車半年後滿 10 年→每半年，否則每年（台灣規定：汽車滿 5 年每年 1 次、滿 10 年每年 2 次，機車滿 5 年每年排氣定檢）
+  - 完成驗車（「接下來」左滑「完成驗車」或完成驗車待辦）：`nextInspectionDue` 從原驗車月按週期往後推到本月之後（逾期驗車不改基準；本月驗完算本期完成）；不重複就清掉；可復原。通知 key 含到期日，每一期都會重新提醒
+  - 設定固定週期需先選驗車月份；畫面顯示「YYYY 年 M 月底前」
+- 保單一鍵續保（`quickRenewPolicy`）：「接下來」保單到期左滑「已續保」或完成續保待辦，沿用 `renewalDraft` 順延一期（保單號碼清空、保費沿用上一期；待辦填金額就當新保費，不另記支出），舊保單標記已續保；新一期到期前依提醒天數再通知；可復原（`undoRenewPolicy`）
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
 **VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?
 - 到期狀態：進入提醒天數內「快到期」，過了「已過期」（`@home/shared` `policyStatus`）
-- 續保：沿用目前保單建立下一期（起訖日順延一年，其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
+- 期數：表單可選 1／2／3 年期（`POLICY_TERMS`、`policyEndFor`＝生效日加 N 年前一天；改生效日時到期日跟著期數走），不是整年就顯示「自訂」
+- 續保：沿用目前保單建立下一期（整月期保單順延同樣月數，如 2 年期順延 2 年、半年期順延半年；其他維持相同天數；其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
 - 保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算）；修改保費同步更新、清空保費時刪除
 **VehicleClaim**（理賠）：PolicyId、Date、Reason、Amount?、Status（Open 處理中 / Closed 已結案）
 **ServiceItem**（保養項目，取代單一 ServiceEveryKm/Months）：VehicleId、Name、EveryKm?、EveryMonths?、LastKm、LastDate
@@ -631,10 +636,18 @@
 
 ## 13. 日常小工具（#65，`@home/shared` tools）
 入口：今天頁「小工具」→ `/tools`。全部在手機上計算、不連網；寫入一律走 mutations、確認後才寫、可復原。
+- **晚餐轉盤**：候選來源（裝置 `tools.dinner`，可多選）：內建家常菜庫、我的菜色、外食常去（共用家計簿餐飲類近 90 天備註第一個詞出現 2 次以上，不讀個人帳）；排除（分類、只抽素食、不吃關鍵字，比對菜名／標籤／材料）也存在裝置。權重 `dishWeight`：基本 1、每用到一樣 7 天內到期食材 +2、最近 7 天抽過 ×0.2
+  - 材料對照庫存 `checkIngredients`：依今晚用餐人數（家庭計劃開啟時 `portionsFor`，否則菜色份量）換算；品名比對 `nameScore`（完全相同或同義 2、互相包含 1，至少 2 字）；調味料（`SEASONINGS`，我的菜色可逐項改）視為有；單位能換算比數量（有／不夠／沒有），換算不了標「有（單位不同）」
+  - 缺的加採購 `dinnerShopping`（確認數量；已在清單略過；可復原）；煮好了用掉材料 `cookDish`（確認數量；同一物品換成基本單位合併；FEFO；同一 operationId，`undoTransaction` 一次復原；任一樣不足就不寫入）
+  - 看作法：只開愛料理搜尋連結（`recipeSearchUrl`），不抓、不存網站內容
+- **家常菜庫**：`packages/shared/src/data/dishes.json`（83 道，只有菜名、分類、份量、材料、標籤，不收錄作法文字），以 zod `DishesFile` 驗證
+- **我的菜色**（`dish`，家庭共用）：Name、Cat（主菜／青菜／湯／飯麵）、Serves（1～12）、Tags（素、辣、快速）、Ingredients[]＝{ Name、Qty、Unit、Seasoning? }、From?（複製自內建 `builtin:<菜名>`，轉盤不再列內建那道）、Ai；`saveDish`／`deleteDish`（軟刪除可復原）驗證在 `validateDish`
+  - AI 產生材料（有手機上的 AI 或線上模型、助手不是「只用內建規則」時；`features/useTextModel.ts` 本機優先）：**只送菜名**，回覆以 `parseDishAi`（zod）解析後填入表單並標「AI 產生」，使用者確認後按儲存才寫入
+- **剩食料理**：7 天內到期且有庫存的物品 → `leftoverDishes` 依用到的快到期食材多、缺的少排序（純規則）；有 AI 時可「問 AI」，**只送食材名稱**（最多 10 樣，不含數量與到期日，`leftoverAiInput`），建議只顯示（看作法連結），不寫入
 - **賣場比價**：2～4 個選項換算每單位價格（容量每 100 ml、重量每 100 g、入／抽／捲等每 1 個，只能和同單位比）；選了物品就換成物品基本單位，和採購明細的單價比（上次、平均、最低，差幾 %）；可把最划算的選項加採購（`addShopping`）
 - **分帳**：平均／依比例／各付各的；份額都是整數、加總等於總額，零頭由第 1 位（付款的人）吸收，可取整到 10 元；「記進家計簿」記共用帳餐飲：只記我們這份，或整筆＋代墊備註（`addEntry`，可復原）
-- **新設備耗電評估**（原「電費試算」：全家用電需要智慧家電才準，改為買新電器前評估）：候選設備以「功率×每天時數×30 天」或能源標章「年耗電量」平均到使用月份（全年 12 個月／只有夏月 4 個月）；每年多付電費＝家裡每月用電 base（選填，預設 300 度）加上這台後的累進電費差額，夏月 4 個月＋非夏月 8 個月；有售價算 N 年（5／10／15）總花費，較省電但較貴的那台算回本年數（`compareDevices`）。驗證在 `checkDevice`；全部只存裝置 `tools.power`，不同步。台電住宅非時間電價累進級距常數 `TAIPOWER_TIERS`（夏月 6～9 月），`TAIPOWER_CHECKED` 為擁有者查證日期（目前未查證）
-- **計時器**：最多 8 個同時；只存裝置 `tools.timers`；時間到發本機通知（id `timer-*`，排定提醒時不會被取消）；網頁版只在畫面開著時倒數。洗衣、烘衣連到設備記使用次數尚未做（需要新的設備事件類型）
+- **新設備耗電評估**（原「電費試算」；只算度數，不算電費）：候選設備以「功率×每天時數×30 天」或能源標章「年耗電量」換算；使用月份全年 12 個月或只有夏天（6～9 月）4 個月；顯示每月與一年度數，兩台以上標示最省電、其他台一年多幾度（`compareDevices`）。驗證在 `checkDevice`；只存裝置 `tools.power`，不同步
+- **計時器**：最多 8 個同時；只存裝置 `tools.timers`；時間到發本機通知（id `timer-*`，排定提醒時不會被取消）；網頁版只在畫面開著時倒數。洗衣、烘衣自動連到名稱含「洗衣／洗脫」「烘衣／乾衣／烘乾」的使用中設備，時間到按「記一次使用」新增 AssetEvent `Use`（`assetUse`，可復原）；設備詳情顯示「上次保養後使用 N 次」（`usesSinceMaintenance`）
 - **油耗**：沿用車輛統計（§7 加滿到加滿、每公里成本）
 
 ## 衍生規則

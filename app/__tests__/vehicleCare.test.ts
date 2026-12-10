@@ -159,6 +159,78 @@ describe('車輛轉成待辦', () => {
   });
 });
 
+describe('驗車週期', () => {
+  it('只記月份；固定週期往後推、可復原；不重複就清掉', () => {
+    const d = device();
+    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: null, inspectionEveryMonths: 12 }, today)).toMatch('先選驗車月份');
+    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: '2026-12-20', inspectionEveryMonths: 61 }, today)).toMatch('1–60');
+    const v = newCar(d, { inspectionDue: '2026-12-20', inspectionEveryMonths: 12 });
+    expect(v().inspectionDue).toBe('2026-12-31');
+    const before = v();
+    d.run(mutations.completeInspection(before, today));
+    expect(v().inspectionDue).toBe('2027-12-31');
+    d.run(mutations.undoInspection(before.id, '2026-12-31'));
+    expect(v().inspectionDue).toBe('2026-12-31');
+    const once = newCar(d, { name: '機車', inspectionDue: '2026-12-20', inspectionEveryMonths: 0 });
+    d.run(mutations.completeInspection(once(), today));
+    expect(once().inspectionDue).toBeNull();
+    expect(mutations.completeInspection(once(), today)).toMatch('沒有設定驗車日');
+  });
+  it('固定驗車月份：算出最近一期，月份週期沒改就不動', () => {
+    const d = device();
+    const v = newCar(d, { year: 2019, inspectionMonth: 4, inspectionEveryMonths: null });
+    expect(v()).toMatchObject({ inspectionMonth: 4, inspectionDue: '2027-04-30' });
+    d.run(mutations.completeInspection(v(), '2027-04-10'));
+    expect(v().inspectionDue).toBe('2028-04-30');
+    d.run(mutations.saveVehicle(v(), { name: '家用車', model: '', year: 2019, plate: '', kind: 'Gasoline', odometer: 48210, inspectionMonth: 4, inspectionEveryMonths: null }, today));
+    expect(v().inspectionDue).toBe('2028-04-30');
+    d.run(mutations.saveVehicle(v(), { name: '家用車', model: '', year: 2019, plate: '', kind: 'Gasoline', odometer: 48210, inspectionMonth: 12, inspectionEveryMonths: null }, today));
+    expect(v().inspectionDue).toBe('2026-12-31');
+    expect(mutations.saveVehicle(v(), { name: '家用車', model: '', year: 2019, plate: '', kind: 'Gasoline', odometer: 48210, inspectionMonth: 13 }, today)).toMatch('1–12');
+  });
+  it('智慧判讀：依車齡排下一次', () => {
+    const d = device();
+    const old = newCar(d, { year: 2016, inspectionDue: '2026-11-01' });
+    d.run(mutations.completeInspection(old(), today));
+    expect(old().inspectionDue).toBe('2027-05-31');
+    const mid = newCar(d, { year: 2019, inspectionDue: '2026-11-01' });
+    d.run(mutations.completeInspection(mid(), today));
+    expect(mid().inspectionDue).toBe('2027-11-30');
+  });
+  it('完成驗車待辦也會排下一次', () => {
+    const d = device();
+    const v = newCar(d, { inspectionDue: '2026-12-01', inspectionEveryMonths: 6 });
+    d.run(mutations.vehicleTodo(d.s, v(), { key: 'inspection', label: '驗車', date: '2026-12-31' }, today));
+    const todo = todoViews(d.s, null, today)[0];
+    d.run(mutations.completeVehicleTodo(d.s, todo.event, todo.due!, { amount: null, type: 'Tax', date: '2026-12-02' }, 'm'));
+    expect(v().inspectionDue).toBe('2027-06-30');
+  });
+});
+
+describe('強制險一鍵續保', () => {
+  it('順延一年、保費沿用並可復原；完成續保待辦也會續保', () => {
+    const d = device();
+    const v = newCar(d);
+    const { policyId } = d.run(mutations.savePolicy(d.s, null, v(), policyFields, 'm')) as unknown as { policyId: string };
+    const p = () => policiesOf(d.s, v().id).find((x) => x.id === policyId)!;
+    const m = mutations.quickRenewPolicy(d.s, p(), v(), 'm');
+    if (typeof m === 'string') throw new Error(m);
+    expect(m.endDate).toBe('2027-12-31');
+    d.run(m);
+    const cur = policiesOf(d.s, v().id).find((x) => x.id === m.policyId)!;
+    expect(cur).toMatchObject({ startDate: '2027-01-01', endDate: '2027-12-31', premium: 900, policyNo: '', insurer: '富邦' });
+    expect(mutations.quickRenewPolicy(d.s, p(), v(), 'm')).toMatch('已續保');
+    d.run(mutations.undoRenewPolicy(m, policyId));
+    expect(p().renewedBy).toBeNull();
+    // 轉成待辦再完成：金額當新保費
+    d.run(mutations.vehicleTodo(d.s, v(), { key: `policy:${policyId}`, label: '強制險到期', date: '2026-12-31' }, today));
+    const todo = todoViews(d.s, null, today)[0];
+    d.run(mutations.completeVehicleTodo(d.s, todo.event, todo.due!, { amount: 1100, type: 'Insurance', date: today }, 'm'));
+    expect(p().renewedBy).toBeTruthy();
+    expect(policiesOf(d.s, v().id).find((x) => x.id === p().renewedBy)!.premium).toBe(1100);
+  });
+});
+
 describe('助手快速里程', () => {
   const { parseOdometerCommand } = jest.requireActual('../src/data/vehicle') as typeof import('../src/data/vehicle');
   const list = [{ id: 'a', name: '家用車', odometer: 48210 }, { id: 'b', name: '機車', odometer: 12000 }];

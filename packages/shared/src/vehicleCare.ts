@@ -46,12 +46,23 @@ export function policyStatus(p: Pick<PolicyLike, 'endDate' | 'remindDays'>, toda
   return { daysLeft, status: daysLeft < 0 ? 'over' : daysLeft <= lead ? 'soon' : 'ok' };
 }
 
-/** 續保：沿用目前保單建立下一期（起訖日順延一年，其餘帶入可改） */
+/** 保單期數：台灣強制險常見 1、2 年期（機車另有 3 年期） */
+export const POLICY_TERMS = [1, 2, 3] as const;
+/** N 年期保單的到期日：生效日加 N 年前一天 */
+export const policyEndFor = (start: string, years: number) => addDays(addMonths(start, 12 * years), -1);
+/** 起訖日剛好是幾年期（差 1 天內也算）；不是整年回 null */
+export function policyTermYears(start: string, end: string): number | null {
+  for (const n of POLICY_TERMS) if (Math.abs(days(policyEndFor(start, n), end)) <= 1) return n;
+  return null;
+}
+
+/** 續保：沿用目前保單建立下一期（整月期保單順延同樣月數，其他維持相同天數；其餘帶入可改） */
 export function renewalDraft(p: PolicyLike): Omit<PolicyLike, 'id'> {
-  const span = days(p.startDate, p.endDate);
   const start = addDays(p.endDate, 1);
-  // 一年期保單順延一年；其他長度維持相同天數
-  const end = span >= 364 && span <= 366 ? addDays(addMonths(start, 12), -1) : addDays(start, span);
+  // 整月期（1–36 個月，含 1／2／3 年期與半年期）順延同樣月數；其他維持相同天數
+  let months: number | null = null;
+  for (let n = 1; n <= 36 && months == null; n++) if (Math.abs(days(addDays(addMonths(p.startDate, n), -1), p.endDate)) <= 1) months = n;
+  const end = months ? addDays(addMonths(start, months), -1) : addDays(start, days(p.startDate, p.endDate));
   const { id: _id, renewedBy: _r, ...rest } = p;
   return { ...rest, startDate: start, endDate: end };
 }
