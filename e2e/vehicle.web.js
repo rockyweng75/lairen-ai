@@ -36,11 +36,30 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('vehicle-name').fill('家用車');
   await A.getByTestId('vehicle-odometer').fill('48210');
   await A.getByTestId('vehicle-preset-wiper').click(); // 加選雨刷（預設已勾機油、機油濾芯、輪胎）
+  await A.getByTestId('vehicle-insp-due').fill(addDays(today, 10));
+  await A.getByTestId('vehicle-insp-12').click(); // 每年驗車
   await A.waitForTimeout(400);
   await shot(A, 'v1-vehicle-sheet');
   await A.getByTestId('vehicle-save').click();
   await A.getByTestId('vehicle-odo').waitFor();
   console.log('service items:', await A.locator('[data-testid^="svcitem-detail-"]').count());
+  // ── 驗車週期：完成後自動排下一次（＋1 年），可復原 ──
+  {
+    await A.getByTestId('upcoming-inspection-驗車-card').scrollIntoViewIfNeeded();
+    const box = await A.getByTestId('upcoming-inspection-驗車-card').boundingBox();
+    await A.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
+    await A.mouse.down();
+    for (let i = 1; i <= 16; i++) await A.mouse.move(box.x + box.width * 0.7 - i * 15, box.y + box.height / 2);
+    await A.mouse.up();
+    await A.waitForTimeout(400);
+  }
+  await A.getByTestId('upcoming-inspection-驗車-action-0').focus();
+  await A.waitForTimeout(400);
+  await shot(A, 'v1b-inspection-swipe');
+  await A.getByTestId('upcoming-inspection-驗車-action-0').click();
+  console.log('inspection done:', await A.getByText(/已完成驗車，下次/).textContent());
+  await A.getByText('復原').click();
+  await A.getByText(/10 天後/).first().waitFor();
 
   // ── 保單 → 續保 ──
   await A.getByTestId('tab-insurance').click();

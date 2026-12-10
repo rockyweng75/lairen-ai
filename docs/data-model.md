@@ -293,7 +293,10 @@
 以「什麼時候到期」為主記錄每台車的保險與保修；家裡共用的車可以預約調配（#38）。頁首分段：總覽、保險、調配、統計（#63 前為底部選單）。
 
 **Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
-- InspectionDue?（出廠滿 5 年每年驗車）
+- InspectionDue?（下次驗車日）、InspectionEveryMonths?（驗車週期，月；null＝不重複，1–60）
+  - 建議週期（`suggestInspectionMonths`）：汽車出廠滿 5 年每年 1 次、滿 10 年每年 2 次；機車出廠滿 5 年每年排氣定檢；未滿 5 年免驗
+  - 完成驗車（「接下來」左滑「完成驗車」或完成驗車待辦）：`nextInspectionDue` 從原到期日按週期往後推到今天之後（逾期驗車不改基準）；不重複就清掉；可復原。通知 key 含到期日，每一期都會重新提醒
+  - 設定週期需先填下次驗車日
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
 **VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?

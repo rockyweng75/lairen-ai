@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, efficiency, fixedReminders, nextService, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
+import { addMonths, efficiency, fixedReminders, nextInspectionDue, nextService, suggestInspectionMonths, validateInspectionEvery, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
 
 let n = 0;
 const rec = (p: Partial<RecordLike>): RecordLike => ({ id: `r${++n}`, vehicleId: 'v', type: 'Fuel', date: '2026-01-01', odometer: null, amount: 1000, liters: null, fullTank: true, note: '', isRegularService: false, ...p });
@@ -69,5 +69,27 @@ describe('車輛', () => {
     expect(s.fullMonths).toBe(2);
     expect(s.monthlyKm).toBe(600);
     expect(s.groups).toEqual({ energy: 5000, maintenance: 0, fees: 3000, parking: 0 });
+  });
+});
+
+describe('驗車週期', () => {
+  it('依車種與出廠年建議週期', () => {
+    expect(suggestInspectionMonths('Gasoline', 2023, '2026-12-10')).toBeNull();
+    expect(suggestInspectionMonths('Gasoline', 2020, '2026-12-10')).toBe(12);
+    expect(suggestInspectionMonths('EV', 2015, '2026-12-10')).toBe(6);
+    expect(suggestInspectionMonths('Motorcycle', 2010, '2026-12-10')).toBe(12);
+    expect(suggestInspectionMonths('Gasoline', null, '2026-12-10')).toBeNull();
+  });
+  it('完成驗車後依原到期日往後推到今天之後', () => {
+    expect(nextInspectionDue('2026-12-20', 12, '2026-12-10')).toBe('2027-12-20');
+    expect(nextInspectionDue('2026-06-15', 6, '2026-12-20')).toBe('2027-06-15');
+    expect(nextInspectionDue('2025-03-01', 6, '2026-12-10')).toBe('2027-03-01');
+    expect(nextInspectionDue('2026-12-20', null, '2026-12-10')).toBeNull();
+  });
+  it('週期需在 1–60 個月', () => {
+    expect(validateInspectionEvery(null)).toBeNull();
+    expect(validateInspectionEvery(12)).toBeNull();
+    expect(validateInspectionEvery(0)).toMatch('1–60');
+    expect(validateInspectionEvery(1.5)).toMatch('1–60');
   });
 });

@@ -643,3 +643,8 @@
 - `features/useTextModel.ts`：小工具共用文字模型（手機上的 AI 優先、線上模型經 guardOnlineCall；助手「只用內建規則」時不提供）
 - `@home/shared` dishes：`DISH_AI_SYSTEM`／`parseDishAi`、`LEFTOVER_AI_SYSTEM`／`parseLeftoverAi`／`leftoverAiInput`（只送菜名或食材名稱）
 - 設備事件新增 `Use`（使用一次）、`usesSinceMaintenance`、`TIMER_ASSET_KEYWORDS`；mutations `assetUse`；計時器 `RunningTimer.assetId`、「記一次使用」；設備詳情顯示上次保養後使用次數
+
+## 2026-12-10：車輛驗車週期提醒
+- `@home/shared` vehicle：`inspectionEveryMonths`、`suggestInspectionMonths`（台灣規定）、`nextInspectionDue`、`validateInspectionEvery`
+- mutations：`saveVehicle` 驗證週期、`completeInspection`／`undoInspection`；`completeVehicleTodo` 完成驗車待辦時排下一次
+- 車輛表單「驗車週期」chips 與建議說明；總覽「接下來」驗車左滑「完成驗車」；e2e vehicle.web.js 補驗車流程

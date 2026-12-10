@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, FormField, Notice } from '../components';
 import { mutations } from '../data/mutations';
+import { getRow } from '../data/sync';
+import type { VehicleRow } from '../data/vehicle';
 import type { PlanRow } from '../data/plans';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
@@ -27,8 +29,15 @@ export function VehicleTodoSheet({ todo, onClose, onDone }: { todo: { event: Pla
   const save = () => {
     const m = mutations.completeVehicleTodo(sync, todo.event, todo.due, { amount: amount ? Number(amount) : null, type, date: todayTaipei() }, me?.id ?? null);
     if (typeof m === 'string') return setError(m);
+    const v = getRow<VehicleRow>(sync, 'vehicle', todo.event.source?.id?.split(':')[0] ?? '');
+    const advanced = v && m.ops.some((o) => o.entity === 'vehicle');
+    const prevDue = v?.inspectionDue ?? null;
     mutate(m);
-    onDone(amount ? `已完成「${todo.event.title}」，並記入家計簿「交通」` : `已完成「${todo.event.title}」`, () => mutate({ label: '復原', ops: m.ops.filter((o) => o.kind === 'create').map((o) => ({ entity: o.entity, entityId: o.entityId, kind: 'delete' as const })) }));
+    const msg = amount ? `已完成「${todo.event.title}」，並記入家計簿「交通」` : `已完成「${todo.event.title}」`;
+    onDone(advanced && v.inspectionEveryMonths ? `${msg}，下次驗車已排好` : msg, () => mutate({ label: '復原', ops: [
+      ...m.ops.filter((o) => o.kind === 'create').map((o) => ({ entity: o.entity, entityId: o.entityId, kind: 'delete' as const })),
+      ...(advanced ? mutations.undoInspection(v.id, prevDue).ops : []),
+    ] }));
     onClose();
   };
   return (

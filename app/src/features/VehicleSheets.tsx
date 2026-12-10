@@ -1,5 +1,5 @@
 import { estimateFuelCost, FUEL_LABEL, oilHistory, oilView, type FuelKey, type OilPrice } from '@home/shared';
-import { energyType, energyUnit, NEEDS_ODOMETER, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
+import { energyType, energyUnit, NEEDS_ODOMETER, presetsFor, RECORD_LABEL, suggestInspectionMonths, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl } from '../components';
@@ -14,12 +14,21 @@ import { ReceiptPhotoField } from './ReceiptPhoto';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
+/** 驗車週期說明：依出廠年給建議 */
+function inspectionHint(kind: VehicleKind, year: number | null, today: string): string {
+  const n = suggestInspectionMonths(kind, year, today);
+  const base = '完成驗車後自動排下一次並提醒';
+  if (!year) return `${base}；填出廠年可給建議`;
+  if (n == null) return `出廠未滿 5 年免驗車，${year + 5} 年起${kind === 'Motorcycle' ? '每年排氣定檢' : '每年驗車'}`;
+  return `建議${n === 6 ? '每半年' : '每年'}（${kind === 'Motorcycle' ? '機車出廠滿 5 年每年排氣定檢' : n === 6 ? '出廠滿 10 年每年 2 次' : '出廠滿 5 年每年 1 次'}）；${base}`;
+}
+
 /** 新增／編輯車輛：共用車才出現在「調配」；新車依車種勾選建議的保養項目 */
 export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: boolean; editing: VehicleRow | null; onClose: () => void; onSaved: (msg: string, id?: string) => void }) {
   const t = useTheme();
   const { mutate } = useSession();
   const today = todayTaipei();
-  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionDue: '', warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
+  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionDue: '', inspectionEvery: null as number | null, warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
   const [f, setF] = useState(blank);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string>();
@@ -28,7 +37,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
     setError(undefined);
     setF(editing ? {
       name: editing.name, model: editing.model ?? '', year: editing.year ? String(editing.year) : '', plate: editing.plate ?? '', kind: editing.kind, odometer: String(editing.odometer), shared: !!editing.shared,
-      inspectionDue: editing.inspectionDue ?? '', warrantyUntil: editing.warrantyUntil ?? '', warrantyKm: editing.warrantyKm ? String(editing.warrantyKm) : '', extWarrantyUntil: editing.extWarrantyUntil ?? '', extWarrantyKm: editing.extWarrantyKm ? String(editing.extWarrantyKm) : '',
+      inspectionDue: editing.inspectionDue ?? '', inspectionEvery: editing.inspectionEveryMonths ?? null, warrantyUntil: editing.warrantyUntil ?? '', warrantyKm: editing.warrantyKm ? String(editing.warrantyKm) : '', extWarrantyUntil: editing.extWarrantyUntil ?? '', extWarrantyKm: editing.extWarrantyKm ? String(editing.extWarrantyKm) : '',
       displacement: editing.displacement ? String(editing.displacement) : '', business: editing.use === 'business',
     } : blank);
     setPicked(new Set(presetsFor('Gasoline').slice(0, 3).map((p) => p.key)));
@@ -39,7 +48,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
     for (const d of [f.inspectionDue, f.warrantyUntil, f.extWarrantyUntil]) if (d && !isIsoDate(d)) return setError('日期格式不正確');
     const m = mutations.saveVehicle(editing, {
       name: f.name, model: f.model.trim(), year: num(f.year), plate: f.plate, kind: f.kind, odometer: Number(f.odometer) || 0, shared: f.shared,
-      inspectionDue: f.inspectionDue || null, warrantyUntil: f.warrantyUntil || null, warrantyKm: num(f.warrantyKm), extWarrantyUntil: f.extWarrantyUntil || null, extWarrantyKm: num(f.extWarrantyKm),
+      inspectionDue: f.inspectionDue || null, inspectionEveryMonths: f.inspectionEvery, warrantyUntil: f.warrantyUntil || null, warrantyKm: num(f.warrantyKm), extWarrantyUntil: f.extWarrantyUntil || null, extWarrantyKm: num(f.extWarrantyKm),
       displacement: f.kind === 'EV' ? null : num(f.displacement), use: f.business ? 'business' : 'private',
     }, today, editing ? [] : presets.filter((p) => picked.has(p.key)));
     if (typeof m === 'string') return setError(m);
@@ -83,7 +92,14 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
           </View>
         </>
       ) : null}
-      <DateField label="下次驗車（選填）" value={f.inspectionDue} onChange={(v) => set({ inspectionDue: v })} quick={false} />
+      <DateField label="下次驗車（選填）" value={f.inspectionDue} onChange={(v) => set({ inspectionDue: v })} quick={false} testID="vehicle-insp-due" />
+      <View style={{ gap: t.space[1] }}>
+        <Text style={[t.type.label, { color: t.c.ink2 }]}>驗車週期</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {([[null, '不重複'], [12, '每年'], [6, '每半年']] as const).map(([n, label]) => <Chip key={label} role="radio" label={label} selected={f.inspectionEvery === n} onPress={() => set({ inspectionEvery: n })} testID={`vehicle-insp-${n ?? 0}`} />)}
+        </View>
+        <Text style={[t.type.caption, { color: t.c.muted }]}>{inspectionHint(f.kind, num(f.year), today)}</Text>
+      </View>
       <Text style={[t.type.label, { color: t.c.ink2 }]}>保固（選填，到期日與里程先到為準）</Text>
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>
         <View style={{ flex: 3 }}><DateField label="原廠保固到期" value={f.warrantyUntil} onChange={(v) => set({ warrantyUntil: v })} quick={false} /></View>

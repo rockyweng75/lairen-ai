@@ -1,4 +1,4 @@
-import { addDays, allocateUse, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
+import { addDays, allocateUse, nextInspectionDue, validateInspectionEvery, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
@@ -1059,6 +1059,8 @@ export const mutations = {
       /** #81 排氣量（cc）與用途：估算牌照稅、燃料費 */
       displacement?: number | null; use?: VehicleUse | null;
       warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue: string | null;
+      /** 驗車週期（月）；null＝不重複 */
+      inspectionEveryMonths?: number | null;
       /** 舊欄位（#38 前）；新車不再使用，改用保養項目與保單 */
       serviceEveryKm?: number | null; serviceEveryMonths?: number | null; lastServiceKm?: number | null; lastServiceDate?: string | null; insuranceExpiry?: string | null;
     },
@@ -1070,6 +1072,9 @@ export const mutations = {
     if (!(fields.odometer >= 0)) return '請輸入里程';
     for (const k of ['warrantyKm', 'extWarrantyKm'] as const) if (fields[k] != null && !(fields[k]! > 0)) return '保固里程需大於 0';
     if (fields.displacement != null && !(fields.displacement > 0 && fields.displacement < 20000)) return '排氣量需在 1–19,999 cc';
+    const everyErr = validateInspectionEvery(fields.inspectionEveryMonths);
+    if (everyErr) return everyErr;
+    if (fields.inspectionEveryMonths && !fields.inspectionDue) return '設定驗車週期請先填下次驗車日';
     const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
     if (existing) {
       const { odometer, ...rest } = f;
@@ -1081,6 +1086,15 @@ export const mutations = {
     const ops: OpDraft[] = [create('vehicle', id, { ...f, odometerAt: today, schema: VEHICLE_SCHEMA, serviceEveryKm: null, serviceEveryMonths: null, lastServiceKm: null, lastServiceDate: null, insuranceExpiry: null })];
     for (const p of presets) ops.push(create('serviceItem', uuid(), { vehicleId: id, name: p.name, everyKm: p.everyKm, everyMonths: p.everyMonths, lastKm: f.odometer, lastDate: today }));
     return { label: `新增「${f.name}」`, ops, ids: { id } };
+  },
+  /** 完成驗車：下次驗車日按週期往後推（不重複就清掉）；復原用 undoInspection */
+  completeInspection(v: VehicleRow, today: string): Mutation | string {
+    if (!v.inspectionDue) return '這台車沒有設定驗車日';
+    const next = nextInspectionDue(v.inspectionDue, v.inspectionEveryMonths, today);
+    return { label: '完成驗車', ops: [patch('vehicle', v.id, { inspectionDue: next })] };
+  },
+  undoInspection(vehicleId: string, prevDue: string | null): Mutation {
+    return { label: '復原驗車', ops: [patch('vehicle', vehicleId, { inspectionDue: prevDue })] };
   },
   deleteVehicle(id: string): Mutation {
     return { label: '刪除車輛', ops: [del('vehicle', id)] };
@@ -1336,9 +1350,14 @@ export const mutations = {
   /** 完成車輛待辦並記支出（金額選填）：記成對應類型的車輛紀錄，一併記入家計簿 */
   completeVehicleTodo(s: SyncState, e: PlanEventLike, occurrence: string, input: { amount: number | null; type: RecordType; date: string }, memberId: string | null): Mutation | string {
     const ops: OpDraft[] = [...mutations.completeTodo(e.id, occurrence, memberId).ops];
+    const [vid, key] = e.source?.id?.split(':') ?? [];
+    const v = vid ? getRow<VehicleRow>(s, 'vehicle', vid) : undefined;
+    // 驗車待辦完成＝完成驗車：下次驗車日依週期往後推
+    if (key === 'inspection' && v && !v.isDeleted && v.inspectionDue) {
+      const m = mutations.completeInspection(v, input.date);
+      if (typeof m !== 'string') ops.push(...m.ops);
+    }
     if (input.amount) {
-      const vid = e.source?.id?.split(':')[0];
-      const v = vid ? getRow<VehicleRow>(s, 'vehicle', vid) : undefined;
       if (!v || v.isDeleted) return '找不到這台車';
       const m = mutations.addRecord(v, { type: input.type, date: input.date, odometer: NEEDS_ODOMETER.includes(input.type) ? v.odometer : null, amount: input.amount, liters: null, fullTank: false, note: e.title.replace(v.name, ''), isRegularService: false }, memberId);
       if (typeof m === 'string') return m;
