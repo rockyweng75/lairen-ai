@@ -40,8 +40,10 @@ export function SourceSheet({ row, life, settings, onClose, onSaveSettings }: {
           <View key={id} style={{ gap: 2, paddingTop: t.space[2], borderTopWidth: 1, borderTopColor: t.c.border }} testID={`source-detail-${id}`}>
             <Text style={[t.type.label, { color: t.c.ink }]}>{src.name}・{src.provider}</Text>
             <Text style={[t.type.caption, { color: t.c.ink2 }]}>授權：{src.license}</Text>
+            {src.attributionText ? <Text style={[t.type.caption, { color: t.c.ink2 }]}>標示：{src.attributionText.replace('{year}', String(new Date().getFullYear()))}</Text> : null}
+            <Text style={[t.type.caption, { color: t.c.ink2 }]}>App 的處理：{src.processing}</Text>
             <Text style={[t.type.caption, { color: t.c.ink2 }]}>限制：{src.limits}</Text>
-            {src.docs.slice(0, 2).map((url) => (
+            {[...(src.licenseUrl ? [src.licenseUrl] : []), ...src.docs.slice(0, 2)].map((url) => (
               <Pressable key={url} accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 }}>
                 <Icon name="open" size={14} color={t.accent} />
                 <Text style={[t.type.caption, { color: t.accent }]} numberOfLines={1}>{url.replace(/^https?:\/\//, '')}</Text>

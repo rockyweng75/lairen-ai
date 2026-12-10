@@ -130,6 +130,7 @@ const check = (ok, name) => { results.push([!!ok, name]); console.log(`${ok ? '�
     await A.getByTestId('source-weather').waitFor();
     check(/CC BY 4\.0/.test(await A.getByTestId('source-weather').textContent()), '公開資料來源列出 Open-Meteo（CC BY 4.0）');
     check(/政府資料開放授權條款/.test(await A.getByTestId('source-oil').textContent()), '公開資料來源列出政府資料開放授權條款');
+    check(/App 的處理：/.test(await A.getByTestId('source-oil').textContent()) && /查證日期：\d{4}-/.test(await A.getByTestId('source-oil').textContent()), '公開資料來源列出 App 的處理與查證日期');
 
     // 3. 離開家庭後同意紀錄保留（同意的是這台裝置）
     await A.goto('http://localhost:8081/household');

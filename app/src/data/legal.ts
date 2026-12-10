@@ -132,18 +132,24 @@ export function searchLicenses(list: LicensePackage[], query: string): LicensePa
 
 // ── 公開資料來源與授權（依 @home/shared LIFE_SOURCES 現有出處）───────────────
 
-export interface DataSourceLicense { id: string; name: string; provider: string; license: string; docs: string[] }
+export interface DataSourceLicense { id: string; name: string; provider: string; license: string; licenseName: string; licenseUrl: string | null; attributionText?: string; processing: string; checkedAt: string; active: boolean; docs: string[] }
 
-/** 生活資訊等公開資料：同一提供者與授權合併成一列；權杖端點不列 */
+/** 生活資訊等公開資料（issue 100：一律讀 LIFE_SOURCES）：同一提供者與授權合併成一列；權杖端點不列 */
 export function dataSourceLicenses(): DataSourceLicense[] {
   const rows: DataSourceLicense[] = [];
   for (const s of Object.values(LIFE_SOURCES)) {
     if (s.id === 'tdxToken') continue;
     const same = rows.find((r) => r.provider === s.provider && r.license === s.license);
-    if (same) { same.name += `、${s.name}`; continue; }
-    rows.push({ id: s.id, name: s.name, provider: s.provider, license: s.license, docs: [...s.docs] });
+    if (same) {
+      same.name += `、${s.name}`;
+      if (!same.processing.includes(s.processing)) same.processing += `；${s.processing}`;
+      for (const d of s.docs) if (!same.docs.includes(d)) same.docs.push(d);
+      same.active ||= s.active;
+      continue;
+    }
+    rows.push({ id: s.id, name: s.name, provider: s.provider, license: s.license, licenseName: s.licenseName, licenseUrl: s.licenseUrl, attributionText: s.attributionText?.replace('{year}', String(new Date().getFullYear())), processing: s.processing, checkedAt: s.checkedAt, active: s.active, docs: [...s.docs] });
   }
   // 內建在程式裡的資料（執行時不抓）
-  rows.push({ id: 'traStations', name: '台鐵車站清單（內建）', provider: '國營臺灣鐵路公司（政府資料開放平臺 33425「臺鐵車站基本資料集」）', license: '政府資料開放授權條款第 1 版', docs: ['https://data.gov.tw/dataset/33425'] });
+  rows.push({ id: 'traStations', name: '台鐵車站清單（內建）', provider: '國營臺灣鐵路公司（政府資料開放平臺 33425「臺鐵車站基本資料集」）', license: '政府資料開放授權條款第 1 版', licenseName: '政府資料開放授權條款第 1 版', licenseUrl: 'https://data.gov.tw/license', processing: '內建在 App 裡供選車站，執行時不連線', checkedAt: LIFE_SOURCES.tdxTimetable.checkedAt, active: true, docs: ['https://data.gov.tw/dataset/33425'] });
   return rows;
 }

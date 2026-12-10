@@ -24,6 +24,7 @@ import { useModuleVisible } from '../../../features/ModuleLock';
 import { kindState, type LifeJobProgress } from '../../../data/lifeRefresh';
 import { useSession } from '../../../data/session';
 import { GpsAskCard, GpsStatus } from '../../../features/GpsLocation';
+import { SourceCredit } from '../../../features/SourceCredit';
 import { useTheme } from '../../../theme';
 import { HeroStat, IconBox, TileHeader } from '../../../features/LifeTiles';
 import { LIFE_STAT_ICON, TREND_ICON, WEATHER_ICON } from '../../../features/icons';
@@ -145,6 +146,7 @@ export default function LifeToday() {
                 </View>
               ))}
             </View> : null}
+            <SourceCredit ids={show('air') && aqNow?.aqi != null ? ['weather', 'airQuality'] : ['weather']} at={w?.at} color={t.c.onLifeHero} testID="life-weather-source" />
           </View>
         ) : pendingOrFailed(weatherJob) ? <CardStatus id="weather" title="天氣" job={weatherJob} onRetry={retry} /> : (
           <Card testID="life-weather-empty"><Text style={[t.type.body, { color: t.c.muted }]}>還沒有天氣資料。下拉可更新；到「設定」選天氣地點。</Text></Card>
@@ -168,7 +170,7 @@ export default function LifeToday() {
         ) : null),
     rail: () => (s && s.rails.length ? (
           <Card testID="life-rail-card">
-            <TileHeader icon={LIFE_STAT_ICON.rail} fg={t.c.info} bg={t.c.infoTint} value="常用車班" source="下一班車・TDX" iconLabel="常用車班"
+            <TileHeader icon={LIFE_STAT_ICON.rail} fg={t.c.info} bg={t.c.infoTint} value="常用車班" source="下一班車" iconLabel="常用車班"
               right={<Pressable accessibilityRole="link" onPress={() => router.push('/life/transit' as never)}><Text style={[t.type.label, { color: t.accent }]}>全部 ›</Text></Pressable>} />
             {s.rails.map((r) => {
               const res = life.rails[r.id];
@@ -187,6 +189,7 @@ export default function LifeToday() {
                 </View>
               );
             })}
+            <SourceCredit ids={['tdxTimetable']} at={Math.max(0, ...s.rails.map((r) => life.rails[r.id]?.at ?? 0)) || null} testID="life-rail-source" />
           </Card>
         ) : null),
     invoice: () => (draw && lottery ? (
@@ -196,6 +199,7 @@ export default function LifeToday() {
             <View style={{ flex: 1 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{lottery.wins.length ? `${periodLabel(draw.period)}發票中了 ${lottery.wins.length} 張・共 $${lottery.total.toLocaleString('en-US')}` : lottery.checked ? `${periodLabel(draw.period)} ${lottery.checked} 張都沒中` : `${periodLabel(draw.period)}已開獎`}</Text>
               <Text style={[t.type.caption, { color: t.c.ink2 }]}>{lottery.wins.length ? `領獎到 ${claimWindow(draw.period).to.replace(/-/g, '/')}` : lottery.checked ? '下期再加油' : '掃發票或登錄採購後會自動對獎'}</Text>
+              <SourceCredit ids={['invoice']} testID="life-invoice-source" />
             </View>
             <Text style={[t.type.label, { color: t.accent }]}>{lottery.wins.length ? '看中獎 ›' : '對獎 ›'}</Text>
           </Pressable>
@@ -214,7 +218,7 @@ export default function LifeToday() {
     oil: () => (!oil && !life.oil.length && pendingOrFailed(oilJob) ? <CardStatus id="oil" title="本週油價" job={oilJob} onRetry={retry} /> : <Pressable accessibilityRole="button" onPress={() => router.push('/life/oil' as never)} testID="life-oil">
           <Card style={{ gap: t.space[2] }}>
             <TileHeader icon={LIFE_STAT_ICON.oil} fg={t.c.warning} bg={t.c.warningTint} iconLabel="油價" testID="life-oil-head"
-              value={oil?.upcoming ? '下週油價' : '本週油價'} source={oil ? `中油・${oil.current.effective.slice(5).replace('-', '/')} 起` : '中油'} />
+              value={oil?.upcoming ? '下週油價' : '本週油價'} source={oil ? `${oil.current.effective.slice(5).replace('-', '/')} 起` : null} />
             <OilTrend view={oil} hist={life.oil} fuel={life.settings?.fuel ?? null} />
             {oil ? (
               <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -238,6 +242,7 @@ export default function LifeToday() {
               </View>
             ) : <Text style={[t.type.caption, { color: t.c.muted }]}>每週日 12:30 後更新下週油價。</Text>}
             {oil?.fillUpBefore ? <Text style={[t.type.caption, { color: t.c.warning }]}>下週漲價，週日晚上前加油</Text> : null}
+            <SourceCredit ids={['oil']} note={oil ? `${oil.current.effective.slice(5).replace('-', '/')} 起生效` : undefined} testID="life-oil-source" />
           </Card>
         </Pressable>),
     week: () => (f ? (
@@ -253,6 +258,7 @@ export default function LifeToday() {
                 </View>
               </View>
             ))}
+            <SourceCredit ids={['weather']} at={w?.at} testID="life-week-source" />
           </Section>
         ) : null),
   };

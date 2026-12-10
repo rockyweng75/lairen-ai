@@ -9,6 +9,7 @@ import { localInvoices, setClaimed } from '../../../data/life';
 import { isModuleOn } from '../../../data/modules';
 import { mutations } from '../../../data/mutations';
 import { useSession } from '../../../data/session';
+import { SourceCredit } from '../../../features/SourceCredit';
 import { useTheme } from '../../../theme';
 
 const fmtNo = (n: string) => `${n.slice(0, 2)}-${n.slice(2)}`;
@@ -83,6 +84,7 @@ export default function LifeInvoice() {
             </Section>
           </>
         )}
+        <SourceCredit ids={['invoice']} testID="invoice-source" />
         <Text style={[t.type.micro, { color: t.c.muted }]}>只下載中獎號碼，你的發票不上傳；個人帳的發票只在本人手機對獎。</Text>
       </ScrollView>
       <BottomSheet visible={!!confirm} onClose={() => setConfirm(null)} title="標記已領獎" testID="invoice-claim-sheet"

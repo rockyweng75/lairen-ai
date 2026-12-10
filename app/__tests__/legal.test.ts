@@ -208,6 +208,17 @@ describe('開放原始碼授權清單', () => {
     expect(rows.filter((r) => /政府資料開放授權條款/.test(r.license)).length).toBeGreaterThan(3);
     expect(rows.find((r) => r.id === 'traStations')).toBeTruthy();
   });
+  it('issue 100：每列都有授權名稱、App 的處理、查證日期；Open-Meteo 附 CC BY 標示與條款網址；暫停的來源標示出來', () => {
+    const rows = dataSourceLicenses();
+    for (const r of rows) {
+      expect(r.licenseName).toBeTruthy();
+      expect(r.processing).toBeTruthy();
+      expect(r.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+    const om = rows.find((r) => r.provider === 'Open-Meteo')!;
+    expect(om).toMatchObject({ attributionText: 'Weather data by Open-Meteo.com', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' });
+    expect(rows.find((r) => r.id === 'recall')?.active).toBe(false);
+  });
 });
 
 describe('issue 106 隱私權政策：通訊錄資料', () => {
