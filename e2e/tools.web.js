@@ -1,4 +1,4 @@
-// 日常小工具（#65-A）：今天頁「小工具」→ 賣場比價（最划算、單位不同類）→ 分帳（平均、記進家計簿、復原）→ 新設備耗電評估（兩台比較、回本年數）→ 計時器（開始、取消、復原）
+// 日常小工具（#65-A）：今天頁「小工具」→ 賣場比價（最划算、單位不同類）→ 分帳（平均、記進家計簿、復原）→ 新設備耗電評估（兩台比較度數）→ 計時器（開始、取消、復原）
 // 用法：網頁版（8081）啟動後執行 node e2e/tools.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
@@ -51,22 +51,21 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByText('復原').click();
     await back();
 
-    // 新設備耗電評估：兩台冷氣比較 → 最省電、回本年數
+    // 新設備耗電評估：兩台冷氣比較 → 最省電、多幾度
     await p.getByTestId('tools-power').click();
-    const addDev = async (name, w, price) => {
+    const addDev = async (name, w) => {
       await p.getByTestId('power-add').click();
       await p.getByTestId('power-name').fill(name);
       await p.getByTestId('power-watts').fill(w);
       await p.getByTestId('power-hours').fill('8');
       await p.getByTestId('power-season-summer').click();
-      await p.getByTestId('power-price').fill(price);
       await p.getByTestId('power-save').click();
     };
-    await addDev('定頻', '1200', '20000');
-    await addDev('變頻', '800', '26000');
+    await addDev('定頻', '1200');
+    await addDev('變頻', '800');
     check((await p.getByTestId('power-year-1').textContent()).includes('768'), '耗電評估：800 W 夏月一年 768 度');
-    check(await p.getByText('最省電').isVisible(), '耗電評估：標示最省電');
-    check((await p.getByTestId('power-payback').textContent()).includes('年回本'), '耗電評估：回本年數');
+    check(await p.getByText('最省電', { exact: true }).isVisible(), '耗電評估：標示最省電');
+    check((await p.getByTestId('power-more-0').textContent()).includes('384'), '耗電評估：定頻一年多 384 度');
     await back();
 
     // 計時器：泡麵 3 分 → 倒數 → 取消 → 復原

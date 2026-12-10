@@ -20,7 +20,7 @@ export default function ToolsHome() {
       </SettingsGroup>
       <SettingsGroup title="家裡" testID="tools-home">
         <SettingsRow icon="timer" label="計時器" detail="煮飯、燉煮、洗衣、烘衣，可同時多個" onPress={() => go('/tools/timers')} testID="tools-timers" />
-        <SettingsRow icon="utility" label="新設備耗電評估" detail="買電器前比一比：每年多付多少電費、幾年回本" onPress={() => go('/tools/power')} testID="tools-power" />
+        <SettingsRow icon="utility" label="新設備耗電評估" detail="買電器前比一比：一年用幾度、哪台最省電" onPress={() => go('/tools/power')} testID="tools-power" />
         {isModuleOn(sync, 'vehicle') ? <SettingsRow icon="fuel" label="油耗" detail="在車輛「統計」看每公升公里數與每公里成本" onPress={() => go('/vehicle/stats')} testID="tools-fuel" /> : null}
       </SettingsGroup>
       <Text style={[t.type.caption, { color: t.c.muted }]}>小工具只在這台手機上計算，不連網。</Text>

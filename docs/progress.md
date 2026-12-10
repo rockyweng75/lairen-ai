@@ -628,3 +628,7 @@
 - 臨時統計：`validateRound`／`validateRoundReply`／`roundOpen`／`roundSummary`／`roundOrderText`／`roundNotices`；App `mutations.createRound`／`replyRound`／`closeRound`／`deleteRound`／`restoreRound`，`features/MealRounds.tsx`
 - App：`mealDayOff`（辦公日曆快取，補班算平日）；用餐設定表單改平日／假日＋各餐截止；今天頁卡片當天不統計時隱藏；通知 `round:` 只給本人
 - e2e：`lib/family.js` 跟上家庭與設定分頁（先切到同步／家人分頁）；`meal.web.js` 加假日設定與臨時統計
+
+## 2026-12-10：新設備耗電評估移除電費，只算度數
+- 擁有者指示：移除台電電價（`TAIPOWER_*`、`monthlyBill`、`isSummerMonth`）、家裡每月用電、售價、N 年總花費與回本年數；改 `deviceYearKwh`、`compareDevices`（最省電、一年多幾度）
+- `tools.power` 只存 {candidates}；e2e `tools.web.js` 改測一年多幾度

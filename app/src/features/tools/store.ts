@@ -4,10 +4,6 @@ import { persist } from '../../data/persist';
 /** 小工具的裝置資料（#65，不同步）：進行中的計時器、新設備耗電評估的候選設備 */
 export interface RunningTimer { id: string; label: string; minutes: number; endsAt: number; /** 已排定時間到通知 */ notified: boolean }
 export interface PowerPrefs {
-  /** 家裡每月用電（度）；null＝用預設估計 */
-  base: number | null;
-  /** 比較幾年的總花費 */
-  years: number;
   candidates: DeviceCandidate[];
 }
 
@@ -23,8 +19,6 @@ export const saveTimers = (v: RunningTimer[]) => persist.write(TIMERS, v.slice(0
 export async function loadPowerPrefs(): Promise<PowerPrefs> {
   const v = await persist.read<Partial<PowerPrefs>>(POWER).catch(() => null);
   return {
-    base: typeof v?.base === 'number' ? v.base : null,
-    years: typeof v?.years === 'number' ? v.years : 10,
     candidates: Array.isArray(v?.candidates) ? v!.candidates.filter((c) => c && typeof c.name === 'string') : [],
   };
 }
