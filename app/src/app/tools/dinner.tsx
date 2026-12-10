@@ -10,6 +10,7 @@ import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
 import { loadDinner, saveDinner, type DinnerPrefs, type DinnerSource } from '../../features/tools/store';
+import { useModuleVisible } from '../../features/ModuleLock';
 import { useTheme } from '../../theme';
 
 type Pick = { kind: 'dish'; dish: Dish } | { kind: 'eatout'; name: string; count: number };
@@ -35,11 +36,15 @@ export default function ToolDinner() {
   useEffect(() => { void loadDinner().then(setDp); return () => { if (timer.current) clearInterval(timer.current); }; }, []);
   const update = (v: DinnerPrefs) => { setDp(v); void saveDinner(v); };
 
-  const items = useMemo(() => stockItems(sync), [sync]);
+  // 倉管上鎖或未開啟：不讀庫存與到期日；家計簿上鎖：不列外食常去
+  const visible = useModuleVisible();
+  const invOk = isModuleOn(sync, 'inventory') && visible('inventory');
+  const ledgerOk = visible('ledger');
+  const items = useMemo(() => (invOk ? stockItems(sync) : []), [sync, invOk]);
   const expiring = useMemo(() => expiringNames(items, today), [items, today]);
   const dishes = useMemo(() => allDishes(sync), [sync]);
-  const eatout = useMemo(() => frequentEateries(liveRows<{ date?: string; category?: string; note?: string; type?: string; ownerUserId?: string | null; sealed?: string }>(sync, 'entry')
-    .filter((e) => !e.sealed && !e.ownerUserId && e.date && e.category).map((e) => ({ date: e.date!, category: e.category!, note: e.note ?? '', type: e.type })), today), [sync, today]);
+  const eatout = useMemo(() => !ledgerOk ? [] : frequentEateries(liveRows<{ date?: string; category?: string; note?: string; type?: string; ownerUserId?: string | null; sealed?: string }>(sync, 'entry')
+    .filter((e) => !e.sealed && !e.ownerUserId && e.date && e.category).map((e) => ({ date: e.date!, category: e.category!, note: e.note ?? '', type: e.type })), today), [sync, today, ledgerOk]);
   const people = useMemo(() => (isModuleOn(sync, 'plans') ? portionsFor(sync, today) : 0), [sync, today]);
 
   const recent = (dp?.recent ?? []).filter((r) => r.date >= new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10)).map((r) => r.name);
@@ -138,15 +143,16 @@ export default function ToolDinner() {
             return (
               <View key={`${c.ingredient.name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID={`dinner-ing-${c.ingredient.name}`}>
                 <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{c.ingredient.name} {fmt(c.need)} {c.ingredient.unit}{c.item && c.item.name !== c.ingredient.name ? `（${c.item.name}）` : ''}</Text>
-                <Badge label={st.label} tone={st.tone} />
+                {invOk ? <Badge label={st.label} tone={st.tone} /> : null}
               </View>
             );
           })}
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-            {missing.length ? <Button label={`缺的加採購（${missing.length}）`} icon="add" variant="secondary" onPress={() => setConfirm({ kind: 'shop', rows: missing.map((c) => ({ ...c, qty: fmt(c.missing) })) })} testID="dinner-shop" /> : null}
-            {usable.length ? <Button label="煮好了，用掉材料" icon="check" variant="secondary" onPress={() => setConfirm({ kind: 'cook', rows: usable.map((c) => ({ ...c, qty: fmt(c.status === 'short' ? c.need - c.missing : c.need) })) })} testID="dinner-cook" /> : null}
+            {invOk && missing.length ? <Button label={`缺的加採購（${missing.length}）`} icon="add" variant="secondary" onPress={() => setConfirm({ kind: 'shop', rows: missing.map((c) => ({ ...c, qty: fmt(c.missing) })) })} testID="dinner-shop" /> : null}
+            {invOk && usable.length ? <Button label="煮好了，用掉材料" icon="check" variant="secondary" onPress={() => setConfirm({ kind: 'cook', rows: usable.map((c) => ({ ...c, qty: fmt(c.status === 'short' ? c.need - c.missing : c.need) })) })} testID="dinner-cook" /> : null}
             <Button label="看作法" icon="open" variant="outline" onPress={() => void Linking.openURL(recipeSearchUrl(dish.name)).catch(() => 0)} testID="dinner-recipe" />
           </View>
+          {!invOk ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="dinner-inv-locked">居家倉管已上鎖或未開啟，不對照庫存</Text> : null}
           <Text style={[t.type.micro, { color: t.c.muted }]}>看作法會開啟愛料理的搜尋結果；App 不抓取也不儲存網站內容。調味料預設視為家裡有。</Text>
         </Card>
       ) : null}

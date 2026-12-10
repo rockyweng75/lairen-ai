@@ -5,6 +5,8 @@ import { BackHeader, Button, Card, EmptyState, Screen } from '../../components';
 import { allDishes, expiringNames, stockItems } from '../../data/dishes';
 import { useSession } from '../../data/session';
 import { useTextModel } from '../../features/useTextModel';
+import { isModuleOn } from '../../data/modules';
+import { useModuleVisible } from '../../features/ModuleLock';
 import { useTheme } from '../../theme';
 
 /**
@@ -15,7 +17,10 @@ export default function ToolLeftovers() {
   const t = useTheme();
   const { sync } = useSession();
   const today = todayTaipei();
-  const items = useMemo(() => stockItems(sync), [sync]);
+  // 倉管上鎖或未開啟：不讀庫存，也不會送食材名稱給 AI
+  const visible = useModuleVisible();
+  const invOk = isModuleOn(sync, 'inventory') && visible('inventory');
+  const items = useMemo(() => (invOk ? stockItems(sync) : []), [sync, invOk]);
   const expiring = useMemo(() => expiringNames(items, today), [items, today]);
   const list = useMemo(() => {
     const d = allDishes(sync);
@@ -38,7 +43,9 @@ export default function ToolLeftovers() {
   return (
     <Screen>
       <BackHeader title="剩食料理" />
-      {!expiring.length ? (
+      {!invOk ? (
+        <EmptyState icon="dining" text="居家倉管已上鎖或未開啟。解鎖後才會列出快到期的食材。" actionIcon={null} testID="leftovers-locked" />
+      ) : !expiring.length ? (
         <EmptyState icon="dining" text="沒有快到期的食材。物品有設定到期日時，7 天內到期的會列在這裡，並推薦用得到的菜。" actionIcon={null} testID="leftovers-empty" />
       ) : (
         <>

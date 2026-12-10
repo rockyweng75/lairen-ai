@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { BackHeader, Button, Card, Chip, EmptyState, FormField, Notice, Screen, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { itemViews } from '../../data/inventory';
+import { isModuleOn } from '../../data/modules';
 import { mutations } from '../../data/mutations';
 import { cancelTimer, pushSupported, scheduleTimer } from '../../data/notifyPush';
 import { useSession } from '../../data/session';
+import { useModuleVisible } from '../../features/ModuleLock';
 import { loadTimers, saveTimers, type RunningTimer } from '../../features/tools/store';
 import { useTheme } from '../../theme';
 
@@ -23,7 +25,10 @@ export default function ToolTimers() {
   const [label, setLabel] = useState('');
   const [noPerm, setNoPerm] = useState(false);
   const { sync, mutate } = useSession();
-  const assets = useMemo(() => itemViews(sync).filter((i) => i.asset && i.asset.status === 'InUse'), [sync]);
+  // 倉管上鎖或未開啟：不連設備
+  const visible = useModuleVisible();
+  const invOk = isModuleOn(sync, 'inventory') && visible('inventory');
+  const assets = useMemo(() => (invOk ? itemViews(sync).filter((i) => i.asset && i.asset.status === 'InUse') : []), [sync, invOk]);
   const assetFor = (key: string) => {
     const kw = TIMER_ASSET_KEYWORDS[key];
     return kw ? assets.find((a) => kw.some((k) => a.name.includes(k))) ?? null : null;

@@ -652,3 +652,4 @@
 - 驗車改只選月份（存月底，`inspectionMonthEnd`）；週期預設智慧判讀（`autoInspectionStep`，null＝自動、0＝不重複）；表單改月份選擇器
 - 驗車改選固定月份（`inspectionMonth`，chips 1–12 月），下一期由 `inspectionDueFromMonth` 算出，不再選年月
 - 保單多種期數：表單 1／2／3 年期 chips（`policyEndFor`、`policyTermYears`），續保依原期數順延（`renewalDraft` 整月期）
+- 審 PR #164：晚餐轉盤、剩食料理、計時器在居家倉管上鎖或未開啟時不讀庫存／設備（剩食不送食材給 AI）；家計簿上鎖時不列外食常去
