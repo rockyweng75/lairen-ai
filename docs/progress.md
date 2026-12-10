@@ -617,3 +617,8 @@
 - App：`/tools`（index、compare、split、power、timers）、今天頁入口 `home-tools`、`READY_AREAS` 加 `tools`；`asset.powerW` 與 `mutations.setAssetPower`；`features/tools/store.ts`（裝置資料）；`notifyPush` 加 `scheduleTimer`／`cancelTimer`，排定提醒改成只取消非 `timer-*`
 - 油耗沿用車輛統計；計時器連設備記使用次數未做（需新設備事件類型）
 - 測試：shared `tools.test.ts`（8）、app `tools.test.ts`（1）；e2e `tools.web.js` 全過（雲端用靜態匯出＋SPA 伺服器跑；`expo start` 開發伺服器在建立家庭步驟會卡住）
+
+## 2026-12-10：電費試算改為新設備耗電評估（#65-A）
+- 全家電費需要每台電器的功率與時數，沒有智慧家電很難填準；改成買新電器前評估：`checkDevice`／`deviceMonthKwh`／`evaluateDevice`／`compareDevices`（累進電價差額、N 年總花費、回本年數），移除 `estimatePower`
+- 移除 `asset.powerW` 與 `mutations.setAssetPower`（尚未合併，無舊資料）；`tools.power` 改存 {base, years, candidates}
+- e2e `tools.web.js` 改測兩台冷氣比較

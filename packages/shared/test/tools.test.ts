@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareOffers, estimatePower, isSummerMonth, monthlyBill, offerPerItemBase, splitBill, timerLeft, unitInfo, versusHistory } from '../src/tools';
+import { checkDevice, compareDevices, compareOffers, deviceMonthKwh, evaluateDevice, isSummerMonth, monthlyBill, offerPerItemBase, splitBill, timerLeft, unitInfo, versusHistory } from '../src/tools';
 
 describe('賣場比價', () => {
   it('換算每 100 ml 並找出最划算；l 與 ml 可互比', () => {
@@ -50,7 +50,7 @@ describe('分帳', () => {
   });
 });
 
-describe('電費試算', () => {
+describe('新設備耗電評估', () => {
   it('累進級距：夏月與非夏月', () => {
     expect(isSummerMonth(6)).toBe(true);
     expect(isSummerMonth(10)).toBe(false);
@@ -61,13 +61,43 @@ describe('電費試算', () => {
     expect(monthlyBill(0, true)).toBe(0);
     expect(monthlyBill(1200, true)).toBeGreaterThan(monthlyBill(1200, false));
   });
-  it('依功率與時數估算，最耗電的排前面', () => {
-    const e = estimatePower([{ id: 'a', name: '冷氣', watts: 1000, hoursPerDay: 8 }, { id: 'b', name: '冰箱', watts: 150, hoursPerDay: 24 }, { id: 'c', name: '沒填', watts: 0, hoursPerDay: 5 }], 7);
-    expect(e.totalKwh).toBe(348);
-    expect(e.rows.map((r) => r.id)).toEqual(['a', 'b']);
-    expect(e.rows[0].kwh).toBe(240);
-    expect(e.bill).toBe(monthlyBill(348, true));
-    expect(e.rows.reduce((n, r) => n + r.cost, 0)).toBeCloseTo(e.bill, -1);
+  it('新設備：功率×時數或年耗電量，算多付的累進電費', () => {
+    const ac = { id: 'a', name: '冷氣', watts: 1000, hoursPerDay: 8, season: 'summer' as const };
+    expect(deviceMonthKwh(ac)).toBe(240);
+    expect(deviceMonthKwh({ id: 'f', name: '冰箱', yearKwh: 360, season: 'all' })).toBe(30);
+    expect(deviceMonthKwh({ id: 's', name: '冷氣', yearKwh: 800, season: 'summer' })).toBe(200);
+    const e = evaluateDevice(ac, 300);
+    expect(e.summerMonthCost).toBe(monthlyBill(540, true) - monthlyBill(300, true));
+    expect(e.otherMonthCost).toBe(0);
+    expect(e.yearCost).toBe(e.summerMonthCost * 4);
+    expect(e.yearKwh).toBe(960);
+    // 家裡用電越多，同一台多付越多
+    expect(evaluateDevice(ac, 700).yearCost).toBeGreaterThan(evaluateDevice(ac, 100).yearCost);
+    const fridge = evaluateDevice({ id: 'f', name: '冰箱', yearKwh: 360, season: 'all' }, 300);
+    expect(fridge.yearCost).toBe(fridge.summerMonthCost * 4 + fridge.otherMonthCost * 8);
+  });
+  it('比較候選設備：最省電、總花費最低、回本年數', () => {
+    const r = compareDevices([
+      { id: 'a', name: '便宜款', watts: 1200, hoursPerDay: 8, price: 20000, season: 'summer' },
+      { id: 'b', name: '變頻款', watts: 800, hoursPerDay: 8, price: 26000, season: 'summer' },
+    ], 300, 10);
+    expect(r.leastPower).toBe(1);
+    const saved = r.rows[0].yearCost - r.rows[1].yearCost;
+    expect(r.payback).toEqual({ efficient: 1, cheaper: 0, years: Math.round((6000 / saved) * 10) / 10 });
+    expect(r.rows[0].total).toBe(20000 + r.rows[0].yearCost * 10);
+    expect(r.leastTotal).toBe(r.rows[0].total! < r.rows[1].total! ? 0 : 1);
+    const one = compareDevices([{ id: 'a', name: 'x', yearKwh: 100, season: 'all' }]);
+    expect(one.leastPower).toBeNull();
+    expect(one.payback).toBeNull();
+    expect(one.rows[0].total).toBeNull();
+  });
+  it('驗證候選設備', () => {
+    expect(checkDevice({ name: '', watts: 100, hoursPerDay: 1, season: 'all' })).toContain('名稱');
+    expect(checkDevice({ name: 'a', watts: 0, hoursPerDay: 1, season: 'all' })).toContain('功率');
+    expect(checkDevice({ name: 'a', watts: 100, hoursPerDay: 30, season: 'all' })).toContain('時數');
+    expect(checkDevice({ name: 'a', yearKwh: 0, season: 'all' })).toContain('年耗電量');
+    expect(checkDevice({ name: 'a', yearKwh: 300, price: -1, season: 'all' })).toContain('售價');
+    expect(checkDevice({ name: 'a', yearKwh: 300, season: 'all' })).toBeNull();
   });
 });
 

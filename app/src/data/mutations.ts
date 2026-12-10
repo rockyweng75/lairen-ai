@@ -296,11 +296,6 @@ export const mutations = {
   updateAsset(assetId: string, fields: Partial<Pick<AssetRow, 'locationId' | 'serialNumber' | 'purchaseDate' | 'warrantyUntil'>>): Mutation {
     return { label: '更新設備資料', ops: [patch('asset', assetId, fields)] };
   },
-  /** 設備功率（W，#65 電費試算）；null＝清除 */
-  setAssetPower(assetId: string, watts: number | null): Mutation | string {
-    if (watts != null && !(Number.isFinite(watts) && watts > 0 && watts <= 20000)) return '功率需介於 1～20000 W';
-    return { label: '更新設備功率', ops: [patch('asset', assetId, { powerW: watts == null ? null : Math.round(watts) })] };
-  },
   assetEvent(
     s: SyncState,
     asset: AssetRow,

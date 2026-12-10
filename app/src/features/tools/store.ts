@@ -1,13 +1,14 @@
-import { TIMER_MAX } from '@home/shared';
+import { TIMER_MAX, type DeviceCandidate } from '@home/shared';
 import { persist } from '../../data/persist';
 
-/** 小工具的裝置資料（#65，不同步）：進行中的計時器、電費試算的使用時數與自訂電器 */
+/** 小工具的裝置資料（#65，不同步）：進行中的計時器、新設備耗電評估的候選設備 */
 export interface RunningTimer { id: string; label: string; minutes: number; endsAt: number; /** 已排定時間到通知 */ notified: boolean }
 export interface PowerPrefs {
-  /** 每台設備（asset id）每天使用時數 */
-  hours: Record<string, number>;
-  /** 沒建成設備的電器 */
-  extra: Array<{ id: string; name: string; watts: number; hoursPerDay: number }>;
+  /** 家裡每月用電（度）；null＝用預設估計 */
+  base: number | null;
+  /** 比較幾年的總花費 */
+  years: number;
+  candidates: DeviceCandidate[];
 }
 
 const TIMERS = 'tools.timers';
@@ -21,6 +22,10 @@ export const saveTimers = (v: RunningTimer[]) => persist.write(TIMERS, v.slice(0
 
 export async function loadPowerPrefs(): Promise<PowerPrefs> {
   const v = await persist.read<Partial<PowerPrefs>>(POWER).catch(() => null);
-  return { hours: v?.hours ?? {}, extra: Array.isArray(v?.extra) ? v!.extra : [] };
+  return {
+    base: typeof v?.base === 'number' ? v.base : null,
+    years: typeof v?.years === 'number' ? v.years : 10,
+    candidates: Array.isArray(v?.candidates) ? v!.candidates.filter((c) => c && typeof c.name === 'string') : [],
+  };
 }
 export const savePowerPrefs = (v: PowerPrefs) => persist.write(POWER, v).catch(() => {});

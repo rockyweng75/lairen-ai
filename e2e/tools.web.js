@@ -51,16 +51,22 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByText('復原').click();
     await back();
 
-    // 電費：新增 1000 W 每天 8 小時
+    // 新設備耗電評估：兩台冷氣比較 → 最省電、回本年數
     await p.getByTestId('tools-power').click();
-    await p.getByTestId('power-summer').click();
-    await p.getByTestId('power-add').click();
-    await p.getByTestId('power-extra-name').fill('冷氣');
-    await p.getByTestId('power-extra-watts').fill('1000');
-    await p.getByTestId('power-extra-hours').fill('8');
-    await p.getByTestId('power-extra-save').click();
-    check((await p.getByTestId('power-kwh').textContent()).includes('240'), '電費：每月 240 度');
-    check((await p.getByTestId('power-bill').textContent()).includes('NT$'), '電費：顯示每月電費');
+    const addDev = async (name, w, price) => {
+      await p.getByTestId('power-add').click();
+      await p.getByTestId('power-name').fill(name);
+      await p.getByTestId('power-watts').fill(w);
+      await p.getByTestId('power-hours').fill('8');
+      await p.getByTestId('power-season-summer').click();
+      await p.getByTestId('power-price').fill(price);
+      await p.getByTestId('power-save').click();
+    };
+    await addDev('定頻', '1200', '20000');
+    await addDev('變頻', '800', '26000');
+    check((await p.getByTestId('power-year-1').textContent()).includes('768'), '耗電評估：800 W 夏月一年 768 度');
+    check(await p.getByText('最省電').isVisible(), '耗電評估：標示最省電');
+    check((await p.getByTestId('power-payback').textContent()).includes('年回本'), '耗電評估：回本年數');
     await back();
 
     // 計時器：泡麵 3 分 → 倒數 → 取消 → 復原

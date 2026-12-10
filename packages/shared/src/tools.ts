@@ -99,7 +99,7 @@ export function splitBill(input: SplitInput): { shares: number[] } | { error: st
   return { shares };
 }
 
-// ── 電費試算 ─────────────────────────────────────
+// ── 新設備耗電評估 ─────────────────────────────────────
 /**
  * 台電住宅用電（非時間電價）累進級距，每月度數上限與每度單價 [上限, 夏月, 非夏月]。
  * 出處：台電電價表（2024-04-01 起實施）；雲端無法連到台電網站，擁有者需對照最新電價表更新 TAIPOWER_CHECKED。
@@ -127,24 +127,91 @@ export function monthlyBill(kwh: number, summer: boolean): number {
   return Math.round(sum);
 }
 
-export interface Appliance { id: string; name: string; watts: number; hoursPerDay: number }
-export interface PowerEstimate {
-  totalKwh: number;
-  bill: number;
-  /** 依耗電排序；cost＝依整體平均單價分攤 */
-  rows: Array<Appliance & { kwh: number; share: number; cost: number }>;
+/** 家裡每月用電（度）沒填時的估計值 */
+export const POWER_BASE_DEFAULT = 300;
+export type DeviceSeason = 'all' | 'summer';
+/** 新設備耗電評估的候選設備：功率×每天時數，或能源標章的年耗電量（擇一） */
+export interface DeviceCandidate {
+  id: string;
+  name: string;
+  watts?: number | null;
+  hoursPerDay?: number | null;
+  /** 能源標章「年耗電量」（度／年） */
+  yearKwh?: number | null;
+  /** 售價（選填，用來算總花費與回本年數） */
+  price?: number | null;
+  /** all＝全年使用；summer＝只在夏月（6～9 月，例：冷氣） */
+  season: DeviceSeason;
+}
+export interface DeviceEval { monthKwh: number; yearKwh: number; summerMonthCost: number; otherMonthCost: number; yearCost: number }
+
+/** 驗證候選設備；回傳錯誤訊息或 null */
+export function checkDevice(c: Omit<DeviceCandidate, 'id'>): string | null {
+  if (!c.name.trim()) return '請輸入名稱';
+  if (c.yearKwh != null) {
+    if (!(c.yearKwh > 0 && c.yearKwh <= 20000)) return '年耗電量需介於 1～20000 度';
+  } else {
+    if (!(c.watts != null && c.watts > 0 && c.watts <= 20000)) return '功率需介於 1～20000 W';
+    if (!(c.hoursPerDay != null && c.hoursPerDay > 0 && c.hoursPerDay <= 24)) return '每天時數需介於 0～24';
+  }
+  if (c.price != null && !(c.price >= 0 && c.price <= 10_000_000)) return '售價需介於 0～10,000,000';
+  return null;
 }
 
-/** 依設備功率與每日使用時數估算每月度數與電費（30 天） */
-export function estimatePower(list: Appliance[], month: number, days = 30): PowerEstimate {
-  const rows = list.filter((a) => a.watts > 0 && a.hoursPerDay > 0).map((a) => ({ ...a, kwh: Math.round(((a.watts * Math.min(24, a.hoursPerDay) * days) / 1000) * 10) / 10 }));
-  const totalKwh = Math.round(rows.reduce((n, r) => n + r.kwh, 0) * 10) / 10;
-  const bill = monthlyBill(totalKwh, isSummerMonth(month));
-  const avg = totalKwh > 0 ? bill / totalKwh : 0;
-  return {
-    totalKwh, bill,
-    rows: rows.map((r) => ({ ...r, share: totalKwh > 0 ? Math.round((r.kwh / totalKwh) * 1000) / 1000 : 0, cost: Math.round(r.kwh * avg) })).sort((a, b) => b.kwh - a.kwh),
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** 使用月份的每月度數：年耗電量平均到使用月份；否則功率×時數×30 天 */
+export function deviceMonthKwh(c: DeviceCandidate): number {
+  const months = c.season === 'summer' ? 4 : 12;
+  if (c.yearKwh != null && c.yearKwh > 0) return r1(c.yearKwh / months);
+  if (!c.watts || !c.hoursPerDay) return 0;
+  return r1((c.watts * Math.min(24, c.hoursPerDay) * 30) / 1000);
+}
+
+/**
+ * 一台新設備每年「多付」的電費：家裡原本每月 base 度，加上這台後的累進電費差額
+ * （同樣的度數，家裡用電越多、落在越貴的級距，多付越多）。夏月 4 個月、非夏月 8 個月。
+ */
+export function evaluateDevice(c: DeviceCandidate, baseKwh: number = POWER_BASE_DEFAULT): DeviceEval {
+  const m = deviceMonthKwh(c);
+  const base = Math.max(0, baseKwh);
+  const summerMonthCost = monthlyBill(base + m, true) - monthlyBill(base, true);
+  const otherMonthCost = c.season === 'summer' ? 0 : monthlyBill(base + m, false) - monthlyBill(base, false);
+  return { monthKwh: m, yearKwh: r1(m * (c.season === 'summer' ? 4 : 12)), summerMonthCost, otherMonthCost, yearCost: summerMonthCost * 4 + otherMonthCost * 8 };
+}
+
+export interface DeviceCompare {
+  rows: Array<DeviceEval & { id: string; total: number | null }>;
+  /** 一年電費最低（只有一台時為 null） */
+  leastPower: number | null;
+  /** 售價＋years 年電費最低（有售價的至少兩台才有） */
+  leastTotal: number | null;
+  /** 較省電但較貴的那台，多花的錢幾年用電費省回來 */
+  payback: { efficient: number; cheaper: number; years: number } | null;
+}
+
+/** 比較候選設備：一年電費、years 年總花費、回本年數 */
+export function compareDevices(list: DeviceCandidate[], baseKwh: number = POWER_BASE_DEFAULT, years = 10): DeviceCompare {
+  const rows = list.map((c) => {
+    const e = evaluateDevice(c, baseKwh);
+    return { ...e, id: c.id, total: c.price != null ? Math.round(c.price + e.yearCost * years) : null };
+  });
+  const argmin = (xs: Array<number | null>) => {
+    let best: number | null = null;
+    xs.forEach((x, i) => { if (x != null && (best == null || x < xs[best]!)) best = i; });
+    return best;
   };
+  const leastPower = rows.length > 1 ? argmin(rows.map((r) => r.yearCost)) : null;
+  const priced = rows.filter((r) => r.total != null).length;
+  const leastTotal = priced > 1 ? argmin(rows.map((r) => r.total)) : null;
+  let payback: DeviceCompare['payback'] = null;
+  const cheaper = argmin(list.map((c) => c.price ?? null));
+  if (leastPower != null && cheaper != null && leastPower !== cheaper && list[leastPower].price != null) {
+    const extra = list[leastPower].price! - list[cheaper].price!;
+    const saved = rows[cheaper].yearCost - rows[leastPower].yearCost;
+    if (extra > 0 && saved > 0) payback = { efficient: leastPower, cheaper, years: r1(extra / saved) };
+  }
+  return { rows, leastPower, leastTotal, payback };
 }
 
 // ── 計時器 ───────────────────────────────────────
