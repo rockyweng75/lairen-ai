@@ -192,6 +192,11 @@ export default function Today() {
           return <QuickAction key={k} icon={q.icon} label={q.label} onPress={() => quickPress(k)} testID={q.testID} tint={c.tint} color={c.color} />;
         })}
       </View>
+      <Pressable onPress={() => router.push('/tools' as never)} accessibilityRole="button" accessibilityLabel="小工具：比價、分帳、計時器、電費" testID="home-tools"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], alignSelf: 'flex-start', paddingVertical: t.space[1] }}>
+        <Icon name="tools" size={18} color={t.c.ink2} />
+        <Text style={[t.type.label, { color: t.c.ink2 }]}>小工具：比價・分帳・計時器・電費</Text>
+      </Pressable>
       {me && deviceRevoked ? <Notice testID="device-revoked-home" text="這台裝置已被移除，已停止同步。本機資料保留；要清除，請到「家庭」選「離開家庭」。" /> : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
       {/* ＃109 主動提醒：最多 3 張；待處理不重複列出 */}

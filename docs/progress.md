@@ -610,3 +610,10 @@
 ## 2026-12-10 修正：幼年／少年期轉身時頭身分離
 - `petSvg` 的 `headOnly` 裁切框沒乘成長階段縮放 `k`（0.62／0.82），頭被切掉下半部、看起來浮在身體上；成年 k＝1 沒事。所有動物都受影響（擁有者回報熊）
 - 裁切 rect／ellipse 加 `transform="scale(k)"`；單元測試；重新產生 stageHtml
+
+## 2026-12-10 日常小工具第 1 批（#65-A）
+- 排程：#65-A → #65-B → #64-A → #64-B → #55（docs/NEXT.md「待排程 issue」）
+- `@home/shared` `tools.ts`：`compareOffers`／`offerPerItemBase`／`versusHistory`（比價）、`splitBill`（分帳）、`TAIPOWER_TIERS`／`monthlyBill`／`estimatePower`（電費，台電網站雲端連不到，`TAIPOWER_CHECKED` 待擁有者查證）、`TIMER_PRESETS`／`timerLeft`
+- App：`/tools`（index、compare、split、power、timers）、今天頁入口 `home-tools`、`READY_AREAS` 加 `tools`；`asset.powerW` 與 `mutations.setAssetPower`；`features/tools/store.ts`（裝置資料）；`notifyPush` 加 `scheduleTimer`／`cancelTimer`，排定提醒改成只取消非 `timer-*`
+- 油耗沿用車輛統計；計時器連設備記使用次數未做（需新設備事件類型）
+- 測試：shared `tools.test.ts`（8）、app `tools.test.ts`（1）；e2e `tools.web.js` 全過（雲端用靜態匯出＋SPA 伺服器跑；`expo start` 開發伺服器在建立家庭步驟會卡住）

@@ -23,14 +23,36 @@ async function ensure(): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
+/** 取消排定的提醒（保留小工具計時器 timer-*） */
+async function cancelReminders() {
+  const all = await Notifications.getAllScheduledNotificationsAsync().catch(() => null);
+  if (!all) { await Notifications.cancelAllScheduledNotificationsAsync(); return; }
+  await Promise.all(all.filter((n) => !n.identifier.startsWith(TIMER_PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+}
+
+const TIMER_PREFIX = 'timer-';
+/** 小工具計時器（#65）：時間到通知；回傳是否排定成功（沒有通知權限回傳 false） */
+export async function scheduleTimer(id: string, at: number, title: string, body: string): Promise<boolean> {
+  if (!(await (ready ??= ensure()))) return false;
+  await Notifications.scheduleNotificationAsync({
+    identifier: TIMER_PREFIX + id,
+    content: { title, body, data: { url: '/tools/timers' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Math.max(at, Date.now() + 1000)), channelId: 'reminders' },
+  });
+  return true;
+}
+export async function cancelTimer(id: string): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(TIMER_PREFIX + id).catch(() => undefined);
+}
+
 /** 重新排定本機推播（全部取消後重排，規則或資料改變後下一次提醒即生效） */
 export async function schedulePushes(list: PlannedPush[]): Promise<void> {
   if (!list.length) {
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    await cancelReminders();
     return;
   }
   if (!(await (ready ??= ensure()))) return;
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await cancelReminders();
   const now = Date.now();
   for (const p of list.slice(0, 30)) {
     await Notifications.scheduleNotificationAsync({
