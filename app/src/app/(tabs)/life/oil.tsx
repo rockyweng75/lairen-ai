@@ -10,6 +10,7 @@ import { useLife } from '../../../features/useLife';
 import { vehicleFuels } from '../../../data/life';
 import { isModuleOn } from '../../../data/modules';
 import { useSession } from '../../../data/session';
+import { SourceCredit } from '../../../features/SourceCredit';
 import { useTheme } from '../../../theme';
 import { useToday } from '../../../data/today';
 
@@ -71,7 +72,8 @@ export default function LifeOil() {
             <Text style={[t.type.caption, { color: t.c.muted }]}>新安裝時從中油歷史牌價補齊最近幾週（只抓一次），之後每週抓一次累積。</Text>
           </Section>
         ) : null}
-        <Text style={[t.type.micro, { color: t.c.muted }]}>資料：台灣中油公開牌價（政府資料開放授權條款）。中油每週日中午公布、週一 0 時生效。</Text>
+        <SourceCredit ids={['oil', 'oilHistory']} testID="oil-source" />
+        <Text style={[t.type.micro, { color: t.c.muted }]}>中油每週日中午公布、週一 0 時生效。</Text>
       </ScrollView>
     </SafeAreaView>
   );

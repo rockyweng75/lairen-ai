@@ -653,3 +653,9 @@
 - 驗車改選固定月份（`inspectionMonth`，chips 1–12 月），下一期由 `inspectionDueFromMonth` 算出，不再選年月
 - 保單多種期數：表單 1／2／3 年期 chips（`policyEndFor`、`policyTermYears`），續保依原期數順延（`renewalDraft` 整月期）
 - 審 PR #164：晚餐轉盤、剩食料理、計時器在居家倉管上鎖或未開啟時不讀庫存／設備（剩食不送食材給 AI）；家計簿上鎖時不列外食常去
+
+## 2026-12-10：生活資訊資料來源標示（#100）
+- `LIFE_SOURCES` 加 attribution、licenseName／licenseUrl、checkedAt、processing、privacyName、active；`sourceCredit`、`sourceAttribution`
+- `SourceCredit` 元件：今天頁天氣、一週、車班、發票、油價卡片與油價／發票／停班停課／車班頁底部來源列
+- 開放原始碼授權「公開資料」與設定「資料來源」明細列出授權連結、App 的處理、查證日期；單元測試對齊隱私權政策 §3.2
+- e2e：life.web.js、legal.web.js 補來源列與授權欄位檢查

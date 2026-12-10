@@ -8,6 +8,7 @@ import { useLife } from '../../../features/useLife';
 import { lifeEvents, stockList } from '../../../data/life';
 import { isModuleOn } from '../../../data/modules';
 import { useSession } from '../../../data/session';
+import { SourceCredit } from '../../../features/SourceCredit';
 import { useTheme } from '../../../theme';
 import { useToday } from '../../../data/today';
 
@@ -72,6 +73,7 @@ export default function LifeSuspension() {
           </Section>
         ) : null}
         <Button label="看人事總處原公告" icon="open" variant="outline" size="sm" onPress={() => void Linking.openURL('https://www.dgpa.gov.tw/typh/daily/nds.html')} />
+        <SourceCredit ids={['suspension']} at={life.suspension?.at} testID="suspension-source" />
         <Text style={[t.type.micro, { color: t.c.muted }]}>有公告時每 30 分鐘、沒公告每 6 小時最多查 1 次，只在開 App 時查。</Text>
       </ScrollView>
       <LifeTipSheet tip={tip} forecast={null} onClose={() => setTip(null)} />

@@ -97,6 +97,12 @@ function cpc() {
   const tipText = await A.getByTestId('life-tip-rain').textContent();
   console.log('rain tip:', tipText);
   if (!tipText.includes('降雨 80%')) fail('降雨提醒不對');
+  // issue 100：卡片底部資料來源列；Open-Meteo 附 CC BY 標示
+  const wsrc = await A.getByTestId('life-weather-source').textContent();
+  console.log('weather source:', wsrc);
+  if (!/資料來源：Open-Meteo.*\d\d:\d\d 更新/.test(wsrc) || !wsrc.includes('Weather data by Open-Meteo.com')) fail('天氣卡沒有資料來源列');
+  const osrc = await A.getByTestId('life-oil-source').textContent();
+  if (!/資料來源：台灣中油・.*起生效/.test(osrc)) fail(`油價卡沒有資料來源列：${osrc}`);
   await shot('life1-today');
 
   // 降雨提醒 → 確認面板 → 改期（按了才寫入）→ 提示列可復原

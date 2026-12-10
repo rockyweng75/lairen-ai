@@ -421,6 +421,10 @@
 | 天氣特報 | 氣象署 W-C0033-001 | BYOK | 48 | 30 分鐘 |
 - 沒填氣象署授權碼時，用 Open-Meteo 日雨量 ≥ 80 mm 或陣風 ≥ 17.2 m/s 提醒「可能有大雨／強風」
 - 設定頁列出資料來源、授權與限制；天氣卡標示「Weather data by Open-Meteo.com（CC BY 4.0）」
+- 資料來源標示（#100，服務條款第 10 條）：`LIFE_SOURCES` 每個來源有 `attribution`（卡片簡稱）、`attributionText`／`attributionUrl`（授權要求的標示，目前只有 Open-Meteo）、`licenseName`／`licenseUrl`、`checkedAt`、`processing`（App 怎麼處理）、`privacyName`（隱私權政策 §3.2 名稱）、`active`（false＝暫停抓取，如食品回收）；畫面一律從這裡讀
+  - 今天頁卡片底部（天氣、未來一週、常用車班、發票、油價）與油價／發票／停班停課／車班頁：`SourceCredit`＝「資料來源：○○・HH:mm 更新」（`sourceCredit`；油價用生效日），Open-Meteo 另列「Weather data by Open-Meteo.com」可點開
+  - 開放原始碼授權「公開資料」分頁與設定「資料來源」明細：授權名稱與條款連結、標示、App 的處理、查證日期、暫停狀態
+  - 單元測試確認啟用中的來源都列在隱私權政策 §3.2
 
 **請求排程器 `lifeFetcher`**（`@home/shared` life/fetcher，純函式＋可注入 fetch、時鐘、儲存）：所有對外請求都經過它
 - TTL 內一律用快取；同一資料同時只發一個請求（其餘等結果）

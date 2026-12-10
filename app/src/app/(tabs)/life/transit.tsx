@@ -13,6 +13,7 @@ import { kindState } from '../../../data/lifeRefresh';
 import { mutations } from '../../../data/mutations';
 import { itemsInRange } from '../../../data/plans';
 import { useSession } from '../../../data/session';
+import { SourceCredit } from '../../../features/SourceCredit';
 import { useTheme } from '../../../theme';
 
 const railLabel = (r: LifeRail) => `${r.kind === 'TRA' ? '台鐵' : '高鐵'}・${stationName(r.kind, r.from)} → ${stationName(r.kind, r.to)}`;
@@ -134,7 +135,8 @@ export default function LifeTransit() {
             })}
           </Section>
         ) : null}
-        <Text style={[t.type.micro, { color: t.c.muted }]}>站牌、路線只存在這支手機；查詢時只送站牌與路線代碼，不送你的位置。資料：交通部 TDX。</Text>
+        <Text style={[t.type.micro, { color: t.c.muted }]}>站牌、路線只存在這支手機；查詢時只送站牌與路線代碼，不送你的位置。</Text>
+        <SourceCredit ids={['tdxTimetable', 'tdxBus']} testID="transit-source" />
       </ScrollView>
     </SafeAreaView>
   );

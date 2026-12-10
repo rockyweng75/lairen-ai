@@ -74,8 +74,12 @@ export default function Licenses() {
             <View testID={`source-${s.id}`} style={{ backgroundColor: t.c.surface, borderColor: t.c.border, borderWidth: 1, borderRadius: t.radius.lg, padding: t.space[3], gap: t.space[1] }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{s.name}</Text>
               <Text style={[t.type.caption, { color: t.c.ink2 }]}>{s.provider}</Text>
-              <Text style={[t.type.caption, { color: t.c.ink2 }]}>{`授權：${s.license}`}</Text>
-              <LegalMarkdown source={s.docs.map((d) => `- <${d}>`).join('\n')} />
+              <Text style={[t.type.caption, { color: t.c.ink2 }]}>{`授權：${s.licenseName}`}</Text>
+              {s.license !== s.licenseName ? <Text style={[t.type.caption, { color: t.c.muted }]}>{s.license}</Text> : null}
+              {s.attributionText ? <Text style={[t.type.caption, { color: t.c.ink2 }]}>{`標示：${s.attributionText}`}</Text> : null}
+              <Text style={[t.type.caption, { color: t.c.ink2 }]} testID={`source-${s.id}-processing`}>{`App 的處理：${s.processing}`}</Text>
+              <Text style={[t.type.micro, { color: t.c.muted }]}>{`查證日期：${s.checkedAt}${s.active ? '' : '・目前暫停連線'}`}</Text>
+              <LegalMarkdown source={[...(s.licenseUrl ? [s.licenseUrl] : []), ...s.docs].map((d) => `- <${d}>`).join('\n')} />
             </View>
           )}
         />
