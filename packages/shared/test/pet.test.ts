@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPetPreset, checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, petExp, petFavoriteFood, petGrade, petLevel, petMoodLine, petTeaser, petStatus, petTimeOfDay, weekStartOf, type PetChore } from '../src/pet';
+import { applyPetPreset, checkPet, isPetSceneUnlocked, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, petExp, petFavoriteFood, petGrade, petLevel, petMoodLine, petTeaser, petStatus, petTimeOfDay, weekStartOf, type PetChore } from '../src/pet';
 
 describe('petStatus', () => {
   it('依公式推算三項狀態', () => {
@@ -82,6 +82,16 @@ describe('checkPet', () => {
     expect(checkPet({ ...ok, parts: { ...DEFAULT_PET_PARTS, acc: 'hat' } }, 2)).toContain('Lv.3');
     expect(checkPet({ ...ok, parts: { ...DEFAULT_PET_PARTS, acc: 'hat' } }, 3)).toBeNull();
     expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, props: ['lamp'] } }, 1)).toContain('Lv.4');
+    // 新場景：海邊、森林 Lv.3、街景 Lv.5；室內（舊 window）、沙灘、紅磚 Lv.1
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, far: 'sea' } }, 2)).toBe('遠景「海邊」要 Lv.3 才能用');
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, far: 'forest' } }, 3)).toBeNull();
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, far: 'street' } }, 4)).toContain('Lv.5');
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, far: 'street' } }, 5)).toBeNull();
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, far: 'window', ground: 'brick' } }, 1)).toBeNull();
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, ground: 'sand' } }, 1)).toBeNull();
+    expect(isPetSceneUnlocked('far', 'sea', 3)).toBe(true);
+    expect(isPetSceneUnlocked('far', 'sea', 2)).toBe(false);
+    expect(normalizePet(undefined, { far: 'window' } as never).scene.far).toBe('window');
   });
   it('不存在的選項', () => {
     expect(checkPet({ ...ok, parts: { ...DEFAULT_PET_PARTS, ears: 'x' as never } }, 9)).toBe('耳朵的選項不正確');
@@ -110,6 +120,9 @@ describe('其他', () => {
     expect(petFavoriteFood('m1')).toBe(petFavoriteFood('m1'));
   });
   it('依現在時間的時段（台北）', () => {
+    expect(petTimeOfDay({ time: 'auto' }, new Date('2026-12-04T21:30:00Z'))).toBe('dawn'); // 台北 5:30
+    expect(petTimeOfDay({ time: 'auto' }, new Date('2026-12-04T23:00:00Z'))).toBe('day'); // 台北 7:00
+    expect(petTimeOfDay({ time: 'auto' }, new Date('2026-12-04T20:59:00Z'))).toBe('night'); // 台北 4:59
     expect(petTimeOfDay({ time: 'auto' }, new Date('2026-12-05T02:00:00Z'))).toBe('day');
     expect(petTimeOfDay({ time: 'auto' }, new Date('2026-12-05T09:00:00Z'))).toBe('dusk');
     expect(petTimeOfDay({ time: 'auto' }, new Date('2026-12-05T14:00:00Z'))).toBe('night');

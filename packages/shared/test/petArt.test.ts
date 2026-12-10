@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyPetPreset, checkPet, fixPetPattern, isPetPatternHidden, normalizePet, CAT_PATTERN_BREED, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, DOG_PATTERN_BREED, PET_BALLS, PET_COLOR_NAMES, PET_FOODS, PET_PART_OPTIONS, PET_PATTERN_BREED, PET_PROPS, PET_SCENE_OPTIONS, type PetParts, type PetScene } from '../src/pet';
-import { petSideSvg, petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSvg, petThumbSvg, PET_EYE_MODES, type PetArtColors } from '../src/petArt';
+import { petSideSvg, petBallSvg, petCardSvg, petDarken, petFoodSvg, petFxSvg, petHandSvg, petPropsSvg, petSceneSvg, petSceneLayers, petParallax, petSvg, petThumbSvg, petTurnSvg, petTurnHeadScale, PET_TURN_HEAD, PET_TURN_FRAMES, PET_EYE_MODES, PET_FAR_GROUND, PET_LAYERS, type PetArtColors } from '../src/petArt';
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
 const C: PetArtColors = { palettes: tokens.pet.palettes.map((p: { value: string[] }) => p.value), art: tokens.pet.art };
@@ -300,11 +300,28 @@ describe('petArt', () => {
     expect(dr({ color: 2 })).toBe(dr({ color: 5 })); // 毛色依鹿種固定
   });
   it('所有背景組合與擺設', () => {
-    for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['day', 'dusk', 'night'] as const) {
+    for (const [key, opts] of Object.entries(PET_SCENE_OPTIONS)) for (const [v] of opts) for (const t of ['dawn', 'day', 'dusk', 'night'] as const) {
       const sc = { ...DEFAULT_PET_SCENE, [key]: v, props: PET_PROPS.map((p) => p[0]) } as PetScene;
       const { bg, night } = petSceneSvg(sc, t, C);
       expect(bad(bg + night + petPropsSvg(sc, { full: 20, clean: 20 }, t, 200, 'tennis', C))).toBe(false);
     }
+  });
+  it('背景分層：每種遠景 × 天氣 × 季節 × 時段都畫得出來，顏色全部來自 tokens', () => {
+    for (const [far] of PET_SCENE_OPTIONS.far) for (const [weather] of PET_SCENE_OPTIONS.weather) for (const [season] of PET_SCENE_OPTIONS.season) for (const t of ['dawn', 'day', 'dusk', 'night'] as const) {
+      const sc = { ...DEFAULT_PET_SCENE, far, weather, season, ground: PET_FAR_GROUND[far] } as PetScene;
+      const s = petSceneLayers(sc, t, C);
+      const all = s.sky + PET_LAYERS.map((k) => s.layers[k]).join('') + s.night + s.fx;
+      expect(bad(all)).toBe(false);
+      expect(s.indoor).toBe(far === 'window');
+      expect(s.refl).toBe(weather === 'rain' && far !== 'window');
+      for (const k of ['far', 'mid', 'ground'] as const) if (s.layers[k]) expect(s.layers[k]).toMatch(/<\w/);
+    }
+    for (const [ground] of PET_SCENE_OPTIONS.ground) expect(bad(petSceneLayers({ ...DEFAULT_PET_SCENE, ground }, 'day', C).layers.ground)).toBe(false);
+    expect(PET_LAYERS.map((k) => petParallax(k, false))).toEqual([0.03, 0.12, 0.3, 0.6, 0.8, 1]);
+    expect(petParallax('mid', true)).toBe(0.92);
+    expect(PET_FAR_GROUND).toMatchObject({ sea: 'sand', street: 'brick', window: 'wood' });
+    // 不同卡片的漸層 id 不撞名
+    expect(petSceneSvg(DEFAULT_PET_SCENE, 'day', C, 'a').bg).toContain('id="asky"');
   });
   it('手、食物、球、特效、卡片', () => {
     for (const tp of ['pat', 'poke', 'open', 'hold', 'sponge']) for (const s of [0, 1, 2]) expect(bad(petHandSvg(tp, s, C))).toBe(false);
@@ -312,5 +329,43 @@ describe('petArt', () => {
     for (const [k] of PET_BALLS) expect(bad(petBallSvg(k, C))).toBe(false);
     for (const k of ['heart', 'star', 'z', 'bubble', 'note', 'tongue']) expect(petFxSvg(k, C)).not.toBe('');
     expect(bad(petCardSvg(DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, look, 'night', C))).toBe(false);
+  });
+});
+
+describe('轉身影格', () => {
+  const tags = (svg: string) => (svg.match(/<g[\s>]/g) ?? []).length - (svg.match(/<\/g>/g) ?? []).length;
+  it('每種習性 1–4 格都畫得出來，<g> 成對', () => {
+    expect(PET_TURN_FRAMES).toBe(4);
+    for (const [habit] of PET_PART_OPTIONS.habit) for (const f of [1, 2, 3, 4] as const) {
+      const svg = petTurnSvg({ ...DEFAULT_PET_PARTS, habit } as PetParts, look, 't', C, f);
+      expect(bad(svg), `${habit}/${f}`).toBe(false);
+      expect(tags(svg), `${habit}/${f}`).toBe(0);
+    }
+  });
+  it('量測表涵蓋所有習性；頭寬逐格變窄且不小於側臉 95%', () => {
+    for (const [habit] of PET_PART_OPTIONS.habit) {
+      const H = PET_TURN_HEAD[habit];
+      expect(H, habit).toBeDefined();
+      const k = petTurnHeadScale(habit), w3 = k.x3 * H[1], w4 = k.x4 * H[2];
+      expect(w3, habit).toBeGreaterThanOrEqual(w4);
+      expect(w4, habit).toBeGreaterThanOrEqual(H[3] * 0.95 - 1e-9);
+    }
+  });
+  it('側面可只畫身體或只畫頭；眼睛位置有回傳', () => {
+    const p = DEFAULT_PET_PARTS as PetParts;
+    const full = petSideSvg(p, look, 'q', C), body = petSideSvg(p, look, 'q', C, { head: 'none' }), head = petSideSvg(p, look, 'q', C, { head: 'only' });
+    expect(body.svg).not.toContain('id="qse_open"');
+    expect(head.svg).toContain('id="qse_open"');
+    expect(head.svg).not.toContain('id="qs0"');
+    expect(full.meta.ex).toBeTypeOf('number');
+    expect(full.meta.ey).toBeTypeOf('number');
+    const t = petSvg(p, look, 'p', 'open', C, { turn: 1, headOnly: true });
+    expect(tags(t.svg)).toBe(0);
+    expect(t.meta.ex).toBeGreaterThan(petSvg(p, look, 'p', 'open', C).meta.ex ?? 0);
+  });
+  it('鳥類轉角頭不畫耳朵', () => {
+    const p = { ...DEFAULT_PET_PARTS, habit: 'bird' } as PetParts;
+    const withEars = petSvg(p, look, 'p', 'open', C, { turn: 1 }).svg, head = petSvg(p, look, 'p', 'open', C, { turn: 1, headOnly: true }).svg;
+    expect(head.length).toBeLessThan(withEars.length);
   });
 });

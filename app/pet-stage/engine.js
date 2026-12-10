@@ -3,11 +3,12 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petCloudSvg, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
   const RM = INIT.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.documentElement.classList.add('rm'); /* 背景的 CSS 動畫（星星、窗燈、招牌、浪花、燈塔）一起停 */
   const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
   const post = (m) => { const s = JSON.stringify(m); if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s); else if (window.parent !== window) window.parent.postMessage({ petStage: s }, '*'); };
   const seed = (n) => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -54,7 +55,7 @@
   /* 碰到寵物或互動進行中：不讓頁面跟著上下捲動（其他位置照常捲動）；App 收到 grab 也會暫停外層捲動 */
   /* 寵物的範圍（舞台座標）：坐姿用 META、側面用 SMETA；回傳 null＝沒碰到，否則 0（頭頂）～1（腳底） */
   const petHit = (cx, cy) => {
-    const q = clientToStage(cx, cy), K = META.k * 1.35, hw = viewSide ? SMETA.hw * 1.08 : META.hw * K, top = 255 + (viewSide ? SMETA.top * 1.08 : META.top * K);
+    const q = clientToStage(cx, cy), K = META.k * 1.35, hw = viewSide ? SMETA.hw * SK : META.hw * K, top = 255 + (viewSide ? SMETA.top * SK : META.top * K);
     if (Math.abs(q.x - walkX) > hw + 10 || q.y < top - 10 || q.y > 265) return null;
     return (q.y - top) / (255 - top);
   };
@@ -173,29 +174,45 @@
     foamEl.setAttribute('transform', `translate(${r(walkX)},255)`);
   }
   const hasProp = (k) => !AR && B.props.includes(k);
-  const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 6 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
+  const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
   const gloomy = () => B.weather === 'rain' || B.weather === 'snow';
   const say = (t) => post({ type: 'say', text: t });
 
-  /* 背景 */
+  /* 背景（issue 158）：天空固定在畫面上，其餘各層依視差係數位移，每層 800 一圈（三份接起來） */
+  let SL = null, lastVx = 0;
   function drawBg() {
-    if (AR) { $('bg').innerHTML = ''; $('night').innerHTML = ''; $('props').innerHTML = ''; $('amb').innerHTML = ''; amb = []; return; }
-    const t = tod();
-    const { bg, night } = petSceneSvg(B, t, C);
-    $('bg').innerHTML = bg;
-    $('night').innerHTML = night;
-    drawProps(); buildAmb();
+    if (AR) { for (const id of ['sky', 'night', 'fx', 'props', 'amb', 'ambB', ...PET_LAYERS.map((k) => 'c_' + k)]) $(id).innerHTML = ''; $('refl').style.display = 'none'; amb = []; SL = null; return; }
+    SL = petSceneLayers(B, tod(), C);
+    $('sky').innerHTML = SL.sky;
+    for (const k of PET_LAYERS) $('c_' + k).innerHTML = SL.layers[k];
+    $('night').innerHTML = SL.night; $('fx').innerHTML = SL.fx;
+    $('refl').style.display = SL.refl ? '' : 'none';
+    drawProps(); buildAmb(); placeLayers(lastVx, performance.now());
+  }
+  const mod8 = (a) => ((a % LOOP) + LOOP) % LOOP;
+  /** vx＝目前 viewBox 左緣；係數 f 的層要位移 vx·(1−f)，取讓三份涵蓋畫面的那一份；雲另外慢慢飄 */
+  function placeLayers(vx, now) {
+    lastVx = vx;
+    if (!SL) return;
+    const off = {};
+    for (const k of PET_LAYERS) { const f = petParallax(k, SL.indoor); off[k] = vx - mod8(f * vx + (k === 'clouds' && !RM ? now / 1000 * 3 : 0)); $('L_' + k).setAttribute('transform', `translate(${r(off[k])},0)`); }
+    if (SL.refl) { $('R_mid').setAttribute('transform', `translate(${r(off.mid)},456) scale(1,-1)`); $('R_near').setAttribute('transform', `translate(${r(off.near)},456) scale(1,-1)`); }
+    for (const id of ['fx', 'amb', 'ambB']) $(id).setAttribute('transform', `translate(${r(vx)},0)`);
   }
   function drawProps() { if (AR) return; $('props').innerHTML = petPropsSvg(B, S, tod(), ballX, ballK, C); }
   let amb = [];
   function buildAmb() {
-    const g = $('amb'); g.innerHTML = ''; amb = []; const t = tod(), wt = B.weather, rr = seed(19);
-    if (B.far === 'window') g.setAttribute('clip-path', 'url(#winclip)'); else g.removeAttribute('clip-path');
+    const front = $('amb'), back = $('ambB'); front.innerHTML = ''; back.innerHTML = ''; amb = []; const t = tod(), wt = B.weather, rr = seed(19);
+    /* 室內：雨雪畫在牆後面，只從窗戶看得到；花瓣、蝴蝶、螢火蟲不出現 */
+    const indoor = !!(SL && SL.indoor);
+    let g = indoor ? back : front;
     const add = (html, upd) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'); el.innerHTML = html; g.appendChild(el); amb.push({ el, upd }); upd(el, 0); };
-    const nc = wt === 'sunny' ? 2 : 5, cc = wt === 'rain' ? C.art.stage1 : t === 'night' ? C.art.stage2 : C.art.white;
-    for (let i = 0; i < nc; i++) { const x0 = rr() * 460, y = 30 + rr() * 70, w = 18 + rr() * 18, v = 4 + rr() * 6; add(petCloudSvg(w, cc), (el, tt) => el.setAttribute('transform', `translate(${r(((x0 + tt * v) % 520) - 60)},${r(y)})`)); }
     if (wt === 'rain') for (let i = 0; i < 55; i++) { const x0 = rr() * 440, y0 = rr() * 300, v = 260 + rr() * 80; add(`<path d="M0,0l-3,10" stroke="${C.art.stage3}" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 - y * 0.3)},${r(y)})`); }); }
     if (wt === 'snow') for (let i = 0; i < 45; i++) { const x0 = rr() * 400, y0 = rr() * 300, v = 18 + rr() * 20, ph = rr() * 6, s = 1.5 + rr() * 2; add(`<circle r="${r(s)}" fill="${C.art.white}"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 + Math.sin(tt + ph) * 10)},${r(y)})`); }); }
+    /* 雨滴打在地上的漣漪（近大遠小） */
+    if (wt === 'rain' && !indoor) for (let i = 0; i < 14; i++) { const ph = rr(), sp = 1.4 + rr() * 0.6; let x = rr() * 400, y = 240 + rr() * 58, last = 0; add(`<ellipse fill="none" stroke="${C.art.stage3}" stroke-width=".8"/>`, (el, tt) => { const p = (tt * sp + ph) % 1; if (p < last) { x = Math.random() * 400; y = 240 + Math.random() * 58; } last = p; const s = (y - 228) / 60, e = el.firstChild; e.setAttribute('cx', r(x)); e.setAttribute('cy', r(y)); e.setAttribute('rx', r(2 + p * 9 * s)); e.setAttribute('ry', r(0.6 + p * 2.2 * s)); e.setAttribute('opacity', r(0.6 * (1 - p))); }); }
+    if (indoor) return;
+    g = front;
     if (!gloomy() && (B.season === 'spring' || B.season === 'autumn')) for (let i = 0; i < 9; i++) {
       const x0 = rr() * 400, y0 = rr() * 300, v = 14 + rr() * 14, ph = rr() * 6, col = B.season === 'spring' ? C.art.stage4 : [C.art.season17, C.art.stage5, C.art.season18][i % 3];
       add(B.season === 'spring' ? `<ellipse rx="3.5" ry="2.2" fill="${col}"/>` : `<path d="M0,-5C4,-2 4,3 0,5C-4,3 -4,-2 0,-5Z" fill="${col}"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r((x0 + Math.sin(tt * 0.8 + ph) * 20 + tt * 8) % 400)},${r(y)}) rotate(${r((tt * 60 + ph * 50) % 360)})`); });
@@ -208,6 +225,9 @@
   }
 
   let R = {}, RS = { eyes: {}, legs: [], knees: [] }, SMETA = { k: 1, lie: 0, lieHead: 0, top: -60, hw: 40 };
+  /* 側面圖的縮放：讓站著的高度和正面坐著差不多（依實測的正側高度比），切換時不會忽大忽小 */
+  const SIDE_K = { cat: 0.93, dog: 0.88, rabbit: 0.86, hamster: 0.81, bird: 0.95, raptor: 0.81, twbear: 0.89, leopardcat: 0.98, pangolin: 1.08, magpie: 1.08, macaque: 0.93, deer: 1.01 };
+  let SK = 1.08;
   function drawPet() {
     const out = petSvg(P, S, 'p', 'anim', C);
     META = out.meta;
@@ -219,7 +239,9 @@
     try { const bb = R.tw && R.tw.getBBox(); R.tsd = bb && bb.x + bb.width / 2 < 0 ? -1 : 1; } catch (e) { R.tsd = 1; }
     /* 側面走路圖（坐姿以外的移動） */
     const side = petSideSvg(P, S, 'q', C);
-    $('ps').innerHTML = side.svg; SMETA = side.meta;
+    $('ps').innerHTML = side.svg; SMETA = side.meta; SK = SIDE_K[P.habit] || 1.08;
+    /* 坐↔走的轉身中間格（轉身六影格）：1＝坐著轉頭（正面縮放），2～4＝側面身體＋轉角頭（側面縮放） */
+    $('pt').innerHTML = [1, 2, 3, 4].map((i) => `<g id="pt${i}" style="display:none">${petTurnSvg(P, S, 't' + i, C, i)}</g>`).join('');
     RS = { eyes: Object.fromEntries(['open', 'happy', 'closed', 'wow', 'sad', 'fierce', 'dizzy'].map((m) => [m, $('qse_' + m)])), mn: $('qsmn'), mh: $('qsmh'), bn: $('qsbn'), ba: $('qsba'), tn: $('qstn'), tp: $('qstp'), en: $('qen'), ef: $('qef'), legs: [0, 1, 2, 3].map((i) => $('qs' + i)), knees: [0, 1, 2, 3].map((i) => $('qk' + i)), tl: $('qst'), wg: $('qsw'), hd: $('qsh') };
     $('shadow').setAttribute('rx', r(56 * META.k));
     drawProps();
@@ -279,10 +301,10 @@
   const LIE_ACT = { doze: 1, sigh: 1, shiver: 1 };
   const SIDE_ACT = { scratch: 1, kick: 1 };
   const BIRDS = ['bird', 'magpie', 'raptor'];
-  /* 互動都用側面圖（站著、趴著或翻肚）做 */
-  const IA = { pat: 1, tickle: 1, five: 1, feed: 1, bath: 1, ball: 1 };
-  /* 側面圖的位置（寵物面向右、腳底為 0，已含舞台的 1.08 倍）；k＝頭的群組內座標換算成畫面的倍數 */
-  const SG = () => { const s = 1.08, m = SMETA; return { hx: (m.hx || 30) * s, hy: (m.fy || -50) * s, hr: (m.hr || 20) * s, bt: (m.bt || -45) * s, bb: (m.bb || -15) * s, hw: (m.hw || 40) * s, lie: (m.lie || 0) * s, k: (m.k || 1) * s * (m.hs || 1), LH: m.lieHead || 0 }; };
+  /* 互動：摸頭、搔癢、擊掌、餵食正面坐著做；洗澡、玩球用側面圖（IA_SIDE） */
+  const IA = { pat: 1, tickle: 1, five: 1, feed: 1, bath: 1, ball: 1 }, IA_SIDE = { bath: 1, ball: 1 };
+  /* 側面圖的位置（寵物面向右、腳底為 0，已含舞台的縮放 SK）；k＝頭的群組內座標換算成畫面的倍數 */
+  const SG = () => { const s = SK, m = SMETA; return { hx: (m.hx || 30) * s, hy: (m.fy || -50) * s, hr: (m.hr || 20) * s, bt: (m.bt || -45) * s, bb: (m.bb || -15) * s, hw: (m.hw || 40) * s, lie: (m.lie || 0) * s, k: (m.k || 1) * s * (m.hs || 1), LH: m.lieHead || 0 }; };
   /* 趴下時四隻腳的角度 [大腿, 膝]（鹿的前腳折起） */
   const lieLegs = (q) => [0, 1, 2, 3].map((i) => (i >= 2 ? [-70 * q, 140 * q] : P.habit === 'deer' ? [-40 * q, 125 * q] : [-74 * q, 4 * q]));
   /* 以 (px,py) 為軸順時針轉 deg 度 */
@@ -294,8 +316,8 @@
     if (w < 0.82) { const a = (w - 0.22) / 0.6, st = 0.1 * Math.abs(Math.cos(Math.PI * a)); return { y: -h * Math.sin(Math.PI * a), sx: 1 - st * 0.5, sy: 1 + st }; }
     const l = (w - 0.82) / 0.18, q = 0.15 * Math.sin(Math.PI * (0.5 + 0.5 * l)); return { y: 0, sx: 1 + q * 0.5, sy: 1 - q };
   };
-  /* 坐姿↔側面淡入淡出、側面轉身、趴下的過渡 */
-  let viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
+  /* 坐姿↔側面的過渡、側面轉身、趴下的過渡；lieAmt＝側面目前趴下的程度（起身過渡用） */
+  let vWant = false, vT0 = -9, vLie = 0, vTurn = false, vTurnBack = false, vTurnD = 1, turnShown = 0, lieAmt = 0, viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
@@ -337,7 +359,7 @@
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
-    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
+    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
     if (!act && !sleeping && t > idleNext) {
@@ -403,115 +425,117 @@
         case 'dance': walkX = act.from + Math.sin(p * Math.PI * 4) * 18; y = -Math.abs(Math.sin(p * Math.PI * 8)) * 8; aL = 70 + Math.sin(t * 10) * 40; aR = -70 - Math.sin(t * 10) * 40; em = 'happy'; mopen = true; wag = true; rot = Math.sin(p * Math.PI * 8) * 6; flap = Math.sin(t * 25) * 20; if (Math.random() < 0.05) spawn('note', walkX + (Math.random() - 0.5) * 60, 195); break;
         case 'rumble': sy *= 1 - 0.05 * Math.abs(Math.sin(p * Math.PI * 6)); em = 'open'; rot = Math.sin(p * Math.PI * 6) * 2; if (Math.random() < 0.03) spawn('sweat', walkX + 26, 205); break;
         case 'shake': rot = Math.sin(t * 40) * 8; em = 'closed'; if (Math.random() < 0.3) spawn('dust', walkX + (Math.random() - 0.5) * 50, 225); break;
-        /* 手指互動（側面圖）：每個 case 依手指（fin）與互動狀態 act.g 設定 act.pose、act.face、act.gait；結束時設 act.done */
+        /* 手指互動：摸頭、搔癢、擊掌、餵食用正面坐姿；洗澡、玩球用側面圖（act.pose、act.face、act.gait）；結束時設 act.done */
         case 'pat': {
-          // 摸頭：手指在頭上來回撫摸，摸著的時候慢慢趴下、耳朵往後貼；放開就起身
-          const T = t - act.t0, G = SG(), dir = faceOf(act), g = act.g, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+          // 摸頭：手指在頭頂來回撫摸，摸著時瞇眼、身體放鬆往手的方向靠、耳朵往兩邊貼；放開就坐正
+          const T = t - act.t0, g = act.g, K = META.k * 1.35, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
           g.ie = (g.ie || 0) + ((g.touch ? 1 : 0) - (g.ie || 0)) * Math.min(1, dt * 5);
-          const ie = ease(g.ie), LH = G.LH * 0.4 * ie;
-          const headX = walkX + dir * G.hx, headTop = 255 + G.lie * ie + G.hy + LH * G.k - G.hr * 0.95;
+          const ie = ease(g.ie), headTop = 255 + META.top * K, faceY = 255 + META.fy * K, hw = META.hw * K;
           g.sq = Math.max(0, (g.sq || 0) - dt * 2.5);
           let pressing = false;
           if (g.touch && fin) {
-            const on = Math.abs(fin.x - headX) < G.hr * 1.9 && fin.y > headTop - 55 && fin.y < headTop + G.hr * 1.7;
+            const on = Math.abs(fin.x - walkX) < hw && fin.y > headTop - 55 && fin.y < faceY + 8;
             const mv = g.px == null ? 0 : Math.abs(fin.x - g.px) + Math.abs(fin.y - g.py) * 0.5;
             if (on) {
               pressing = mv > 0.6; g.trav = (g.trav || 0) + mv;
               if (g.trav > 32) {
-                g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; buzz('light'); spawn('heart', headX, headTop - 14);
+                g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; buzz('light'); spawn('heart', walkX + (Math.random() - 0.5) * 30, headTop - 12);
                 if (g.n % 3 === 1) ({ cat: SND.purr, dog: SND.pant }[P.habit] || SND.chirp)();
-                if (g.n === 6) { for (let i = 0; i < 3; i++) spawn('heart', headX - 18 + i * 14, headTop - 8); post({ type: 'interacted', kind: 'pat' }); }
+                if (g.n === 6) { for (let i = 0; i < 3; i++) spawn('heart', walkX - 18 + i * 18, headTop - 6); post({ type: 'interacted', kind: 'pat' }); }
               }
             }
-            hand('pat', fin.x, on ? headTop + 2 : fin.y, Math.max(-14, Math.min(14, (fin.x - (g.px ?? fin.x)) * -2)), dir);
+            g.lean = (g.lean || 0) + (Math.max(-1, Math.min(1, (fin.x - walkX) / hw)) - (g.lean || 0)) * Math.min(1, dt * 6);
+            hand('pat', fin.x, on ? headTop + 8 : fin.y, Math.max(-14, Math.min(14, (fin.x - (g.px ?? fin.x)) * -2)), 1);
             g.px = fin.x; g.py = fin.y;
-          } else g.px = g.py = null;
-          act.pose = { lie: ie, legs: lieLegs(ie), hdy: LH, hr: 4 + g.sq * 9, eye: g.n ? 'happy' : 'open', ears: -10 - g.sq * 24, tail: -72 * ie + (RM ? 0 : Math.sin(t * (g.n ? 14 : 6)) * 14) };
-          em = g.n ? 'happy' : 'open'; wag = !!g.n;
+          } else { g.px = g.py = null; g.lean = (g.lean || 0) * (1 - Math.min(1, dt * 4)); }
+          rot = (g.lean || 0) * 7 * ie; y = 1.5 * ie;
+          sy *= 1 - 0.05 * ie - 0.05 * g.sq; sx *= 1 + 0.03 * ie + 0.03 * g.sq;
+          em = g.n ? 'happy' : ie > 0.5 ? 'closed' : 'open'; earA = 22 * Math.max(ie * 0.7, g.sq);
+          wag = !!g.n; aL = aR = 0;
           const hf = $('hf'); if (hf) hf.setAttribute('transform', `scale(1,${pressing ? 0.88 : 1})`);
           if (!g.touch && ((g.ever && g.ie < 0.03) || (!g.ever && T > 8))) act.done = true;
         } break;
         case 'tickle': {
-          // 搔癢：手指在肚子上快速搓，搓得夠快就翻肚、四腳亂踢；停下來或放開就翻回來
-          const T = t - act.t0, G = SG(), dir = faceOf(act), g = act.g, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+          // 搔癢：手指在肚子上快速搓，搓得夠快就笑得扭來扭去、歪向一邊、腳亂踢；停下來或放開就坐正
+          const T = t - act.t0, g = act.g, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+          if (!g.side) g.side = Math.random() < 0.5 ? -1 : 1;
           if (g.touch && fin) { if (g.px != null) g.en = Math.min(1.4, (g.en || 0) + Math.hypot(fin.x - g.px, fin.y - g.py) / 110); g.px = fin.x; g.py = fin.y; } else g.px = g.py = null;
           g.en = Math.max(0, (g.en || 0) - dt * 0.9);
           g.rolled = g.rolled ? g.touch || g.en > 0.12 : g.en > 0.3;
           g.inn = (g.inn || 0) + ((g.rolled ? 1 : 0) - (g.inn || 0)) * Math.min(1, dt * 6);
           const inn = ease(g.inn), kick = RM ? 0 : Math.min(1, g.en);
-          if (g.en > 0.45 && t > (g.gt || 0)) { g.gt = t + 1.3; SND.giggle(); if (!g.said) { g.said = 1; spawn('text', walkX - dir * 44, 200, BIRDS.includes(P.habit) ? '啾啾！' : '嘻嘻'); post({ type: 'interacted', kind: 'tickle' }); } }
-          if (g.touch && fin) hand('poke', fin.x, fin.y, 0, dir);
+          if (g.en > 0.45 && t > (g.gt || 0)) { g.gt = t + 1.3; SND.giggle(); if (!g.said) { g.said = 1; spawn('text', walkX - g.side * 50, 200, BIRDS.includes(P.habit) ? '啾啾！' : '嘻嘻'); post({ type: 'interacted', kind: 'tickle' }); } }
+          if (g.touch && fin) hand('poke', fin.x, fin.y, 0, 1);
           if (BIRDS.includes(P.habit)) {
-            /* 鳥：不翻肚，原地拍翅膀、跳一跳 */
-            const hop = RM ? 0 : Math.abs(Math.sin(T * 9)) * 14 * Math.min(1, g.en);
-            y = -hop; em = 'happy';
-            act.pose = { wing: -40 + Math.sin(t * 40) * 35 * Math.min(1, g.en * 2), hr: -8 * Math.min(1, g.en), eye: g.en > 0.2 ? 'happy' : 'open', tail: Math.sin(t * 20) * 12 * Math.min(1, g.en) };
-            if (!RM && g.en > 0.4 && Math.random() < 0.08) spawn('feather', walkX + (Math.random() - 0.5) * 30, 255 + G.bt - hop);
+            /* 鳥：原地拍翅膀、跳一跳 */
+            y = -(RM ? 0 : Math.abs(Math.sin(T * 9)) * 14 * Math.min(1, g.en));
+            const fl = Math.sin(t * 40) * 35 * Math.min(1, g.en * 2); aL = 60 + fl; aR = -60 - fl; flap = fl;
+            em = g.en > 0.2 ? 'happy' : 'open'; mopen = g.en > 0.3;
+            if (!RM && g.en > 0.4 && Math.random() < 0.08) spawn('feather', walkX + (Math.random() - 0.5) * 30, 225 + y);
           } else {
-            act.pose = { tilt: 165 * inn, dy: -G.bb * inn, legs: [0, 1, 2, 3].map((i) => [Math.sin(T * 22 + i * 1.7) * 28 * kick * inn, (25 + Math.sin(T * 22 + i) * 20 * kick) * inn]), hdy: ((G.bt - G.hy + G.hr * 1.1) / G.k) * inn, hr: -140 * inn, eye: g.en > 0.2 ? 'happy' : 'open', tail: RM ? 0 : Math.sin(t * 18) * 25 * Math.min(1, g.en + 0.2) };
-            em = 'happy'; wag = g.en > 0.2;
+            const w = Math.sin(T * 26);
+            rot = w * 6 * kick + g.side * 16 * inn; y = -Math.abs(Math.sin(T * 13)) * 5 * kick;
+            sx *= 1 + 0.04 * kick * w; sy *= 1 - 0.05 * inn;
+            aL = -50 - Math.sin(T * 20) * 35 * kick; aR = 50 + Math.sin(T * 20 + 1) * 35 * kick;
+            fL = Math.max(0, Math.sin(T * 22)) * 8 * kick; fR = Math.max(0, -Math.sin(T * 22)) * 8 * kick;
+            em = g.en > 0.2 ? 'happy' : 'open'; mopen = g.en > 0.3; wag = g.en > 0.2;
           }
           if (!g.touch && ((g.ever && g.inn < 0.03 && g.en < 0.05) || (!g.ever && T > 8))) act.done = true;
         } break;
         case 'five': {
-          // 擊掌：用後腳站起來舉起前腳，點到掌心就擊掌；連續三次，每次高度不同；4.5 秒沒點就放下
-          const G = SG(), dir = faceOf(act), g = act.g;
-          if (g.ph == null) { g.ph = 'up'; g.t1 = t; g.hits = 0; g.th = -97; }
-          const T = t - g.t1, TH = [-97, -72, -120][g.hits % 3];
+          // 擊掌：坐高一點、舉起前腳（鳥舉翅膀），點到掌心就擊掌；連續三次，每次高度不同；4.5 秒沒點就放下
+          const g = act.g, K = META.k * 1.35;
+          if (g.ph == null) { g.ph = 'up'; g.t1 = t; g.hits = 0; g.th = 0; }
+          const T = t - g.t1, TH = [-125, -100, -150][g.hits % 3];
           g.th += (TH - g.th) * 0.12;
           let inn = 1;
           if (g.ph === 'up') { inn = ease(Math.min(1, (t - act.t0) / 0.5)); if (T > 4.5) { g.ph = 'down'; g.t1 = t; if (!g.hits) say('沒擊到…下次再來！'); } }
           else if (g.ph === 'hit') { if (T > 0.55) { g.ph = g.hits >= 3 ? 'down' : 'up'; g.t1 = t; } }
           else { inn = 1 - ease(Math.min(1, T / 0.5)); if (T > 0.5) act.done = true; }
-          const tau = -38 * inn, th = (g.th + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 4 : 0)) * inn;
           const eye = g.ph === 'hit' || (g.ph === 'down' && g.hits) ? 'happy' : 'open';
-          if (BIRDS.includes(P.habit) && RS.wg) {
-            /* 鳥：用翅膀擊掌（舉起翅膀，點翅膀尖端） */
-            act.pose = { tilt: -10 * inn, wing: (-g.th - 5 + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 6 : 0)) * inn, hr: 10 * inn, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * 12 };
-            const wb = RS.wg.getBoundingClientRect(), tip = clientToStage(wb.left + wb.width / 2, wb.top + Math.min(10, wb.height * 0.2));
-            g.tgx = tip.x; g.tgy = tip.y; g.ready = g.ph === 'up' && inn > 0.85 && wb.width > 0;
-            if (fin && g.touch) hand('open', fin.x, fin.y);
-            else if (g.tap && t - g.tap.t < 0.35) { const q = g.tap.hit ? 1 : 0; hand('open', g.tap.x + (g.tgx - g.tap.x) * q, g.tap.y + (g.tgy - g.tap.y) * q, 0, 1, 1 - (t - g.tap.t) / 0.35); }
-            em = eye;
-            break;
-          }
-          act.pose = { piv: 'hind', tilt: tau, legs: [[th, -10 * inn], [-30 * inn, 20 * inn], [38 * inn, 0], [38 * inn, 0]], hr: 22 * inn, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * 20 };
-          const sx0 = 0.55 * G.hw, sy0 = G.bt + 0.73 * (G.bb - G.bt), L = -sy0, a = (th * Math.PI) / 180;
-          const [px, py] = rotP(sx0 - Math.sin(a) * L, sy0 + Math.cos(a) * L, -0.55 * G.hw, 0, tau);
-          g.tgx = walkX + dir * (px + 10); g.tgy = 255 + py; g.ready = g.ph === 'up' && inn > 0.85;
+          y = -[6, 2, 11][g.hits % 3] * inn; sy *= 1 + 0.05 * inn; rot = -4 * inn;
+          aR = (g.th + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 5 : 0)) * inn; aL = 10 * inn;
+          if (g.ph === 'hit') { const q = Math.min(1, T / 0.2); sy *= 1 - 0.05 * Math.sin(Math.PI * q); mopen = true; }
+          /* 掌心：舉起那隻前腳（翅膀）的最上緣（上一格畫好的位置） */
+          const el = R.ar, wb = el && el.getBoundingClientRect();
+          if (wb && wb.width > 0) { const tip = clientToStage(wb.left + wb.width / 2, wb.top + Math.min(8, wb.height * 0.2)); g.tgx = tip.x; g.tgy = tip.y; }
+          else { g.tgx = walkX + META.hw * K * 0.8; g.tgy = 255 + META.top * K; }
+          g.ready = g.ph === 'up' && inn > 0.85;
           if (fin && g.touch) hand('open', fin.x, fin.y);
           else if (g.tap && t - g.tap.t < 0.35) { const q = g.tap.hit ? 1 : 0; hand('open', g.tap.x + (g.tgx - g.tap.x) * q, g.tap.y + (g.tgy - g.tap.y) * q, 0, 1, 1 - (t - g.tap.t) / 0.35); }
-          em = eye;
+          em = eye; wag = eye === 'happy';
         } break;
         case 'feed': {
-          // 餵食：把手上的食物拖到嘴邊，碰到就咬一口，咬三口吃完；食物在附近時寵物會走過來、伸頭
-          const T = t - act.t0, G = SG(), g = act.g;
-          if (g.fx == null) { const d0 = walkX > 200 ? -1 : 1; act.face = d0; g.fx = walkX + d0 * 120; g.fy = 255 + G.hy; g.b = 0; g.last = t; }
-          if (Math.abs(g.fx - walkX) > 12) act.face = g.fx > walkX ? 1 : -1;
-          const dir = act.face, mx = walkX + dir * (G.hx + G.hr * 1.15 + 6), my = 255 + G.hy + G.hr * 0.35; g.mx = mx; g.my = my;
+          // 餵食：把食物拖到嘴邊，碰到就咬一口，三口吃完；食物在旁邊搆不到時走過去（走路時轉側面，到了再坐下）
+          const g = act.g, K = META.k * 1.35, mx = walkX, my = 255 + (META.fy + 16) * K; g.mx = mx; g.my = my;
+          if (g.fx == null) { const d0 = walkX > 200 ? -1 : 1; g.fx = walkX + d0 * 110; g.fy = my - 6; g.b = 0; g.last = t; }
           if (g.touch && fin && g.b < 3) { g.fx += (fin.x - g.fx) * 0.5; g.fy += (fin.y - g.fy) * 0.5; g.last = t; }
           const dist = Math.hypot(g.fx - mx, g.fy - my);
-          let hdx = 0, hr = 0, eye = 'open';
+          let eye = 'open';
           if (g.b < 3) {
-            const near = Math.max(0, 1 - dist / 120); hdx = near * 5; hr = -8 * near; eye = near > 0.25 ? 'wow' : 'open';
+            const near = Math.max(0, 1 - dist / 120);
+            look = Math.max(-5, Math.min(5, (g.fx - walkX) / 15)); rot = Math.max(-8, Math.min(8, (g.fx - walkX) / 12)) * near;
+            eye = near > 0.25 ? 'wow' : 'open'; mopen = near > 0.55;
             if (dist < 30 && t > (g.cd || 0)) {
               g.b++; g.cd = t + 0.55; g.ct = t; SND.chomp(0); buzz('medium'); for (let i = 0; i < 4; i++) spawn('crumb', g.fx, g.fy + 4);
               if (g.b === 3) { g.tEnd = t; setTimeout(SND.lick, 350); post({ type: 'interacted', kind: 'feed' }); }
             }
-            /* 玩家拿過的食物在嘴巴高度附近、但搆不到：走過去（還沒碰過時不動，免得自己吃掉） */
-            const want = Math.max(70, Math.min(330, g.fx - dir * (G.hx + G.hr * 1.15 + 6))), step = want - walkX;
-            if (g.ever && Math.abs(g.fy - my) < 60 && dist > 30 && dist < 170 && Math.abs(step) > 4) { walkX += Math.sign(step) * Math.min(Math.abs(step), 1.2); act.gait = [9, 26]; } else act.gait = null;
-            if (g.ct && t - g.ct < 0.25) { hdx = 4; hr = 12; eye = 'happy'; }
+            /* 玩家拿過的食物在嘴巴高度附近、但搆不到：走過去（還沒碰過時不動，免得自己吃掉）；起步要差夠遠，免得一直轉身 */
+            const step = Math.max(70, Math.min(330, g.fx)) - walkX;
+            if (g.ever && Math.abs(g.fy - my) < 60 && dist > 30 && dist < 170 && Math.abs(step) > (g.walking ? 4 : 28)) { g.walking = true; walkX += Math.sign(step) * Math.min(Math.abs(step), 1.2); act.gait = [9, 26]; act.face = step > 0 ? 1 : -1; }
+            else { g.walking = false; act.gait = null; }
+            if (g.ct && t - g.ct < 0.25) { const q = (t - g.ct) / 0.25; sy *= 1 - 0.06 * Math.sin(Math.PI * q); sx *= 1 + 0.04 * Math.sin(Math.PI * q); mopen = q < 0.5; eye = 'happy'; }
             if (g.b < 3 || t - g.ct < 0.1) held(act.food, g.b, g.fx, g.fy);
-            hand('hold', g.fx, g.fy, 0, dir);
+            hand('hold', g.fx, g.fy, 0, g.fx >= walkX ? 1 : -1);
             if (!g.touch && t - g.last > 15) { g.tEnd = t; g.b = 3; g.skip = 1; }
           } else {
-            const T2 = t - g.tEnd; act.gait = null;
+            const T2 = t - g.tEnd, dir = g.fx >= walkX ? 1 : -1; act.gait = null;
             if (T2 < 0.6) { const q = ease(T2 / 0.6); hand('open', g.fx + dir * 220 * q, g.fy - 20 * q); }
-            eye = g.skip ? 'open' : 'happy'; wag = !g.skip; if (!g.skip && act.fav && Math.random() < 0.08) spawn('heart', walkX + (Math.random() - 0.5) * 40, 200);
+            eye = g.skip ? 'open' : 'happy'; wag = !g.skip; if (!g.skip) mopen = T2 < 1 && Math.floor(t * 8) % 2 === 0;
+            if (!g.skip && act.fav && Math.random() < 0.08) spawn('heart', walkX + (Math.random() - 0.5) * 40, 200);
             if (T2 > 1.8) act.done = true;
           }
-          act.pose = { hdx, hr, eye, tail: RM ? 0 : Math.sin(t * (eye === 'happy' ? 16 : 6)) * (eye === 'happy' ? 22 : 8) };
+          act.pose = { eye: g.walking ? 'open' : eye };
           em = eye;
         } break;
         case 'ball': {
@@ -643,13 +667,45 @@
     if (em === 'open' && F !== 'down' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
     /* 躺：睡覺、病倒、趴著的動作；側面動作：抓癢、撥地板 */
     const an = act ? act.n : '', lie = sleeping && !act ? (F === 'down' ? 'down' : 'sleep') : LIE_ACT[an] ? an : '', sideAct = SIDE_ACT[an] ? an : '';
-    const gait = (act && IA[an] && (act.gait || [0, 0])) || (act && ((act.to != null && SIDE_GAIT[an]) || (SIDE_POSE[an] && [0, 0]))) || ((lie || sideAct) && [0, 0]);
-    /* 坐姿與側面之間淡入淡出 0.18 秒，切換那一下身體微微壓扁 */
-    if (!!gait !== viewSide) { viewSide = !!gait; viewT = t; }
-    const va = RM ? 1 : Math.min(1, (t - viewT) / 0.18);
-    if (va < 1) { sy *= 1 - 0.05 * Math.sin(Math.PI * va); sx *= 1 + 0.025 * Math.sin(Math.PI * va); }
-    $('pa').style.display = !viewSide || va < 1 ? '' : 'none'; $('ps').style.display = viewSide || va < 1 ? '' : 'none';
-    $('pa').style.opacity = viewSide ? r(1 - va) : r(va); $('ps').style.opacity = viewSide ? r(va) : r(1 - va);
+    const gait = (act && IA_SIDE[an] && (act.gait || [0, 0])) || (act && IA[an] && act.gait) || (act && ((act.to != null && SIDE_GAIT[an]) || (SIDE_POSE[an] && [0, 0]))) || ((lie || sideAct) && [0, 0]);
+    /* 坐姿↔側面的過渡：
+       坐↔走（轉身六影格）：依序播 4 張轉身中間格（每格 PET_TURN_SEC 秒），邊轉邊走；走→坐倒著播
+       其他（互動、洗澡、玩球、趴下、抓癢）維持：坐→側面 正面先蹲低 0.14 秒 → 換側面從半蹲站起來 0.2 秒；
+       側面→坐 後腳坐下、身體往後仰 0.2 秒（趴著的先撐起來 0.3 秒）→ 換正面，坐好時微微回彈 0.22 秒；換圖那一下只交疊 0.06 秒 */
+    const wantSide = !!gait, walkGait = !!(act && act.to != null && SIDE_GAIT[an] && !IA[an]);
+    if (wantSide !== vWant) {
+      vWant = wantSide; vLie = !wantSide && viewSide ? lieAmt : 0; vT0 = viewSide === wantSide ? -9 : t;
+      vTurn = !RM && vT0 > 0 && (wantSide ? walkGait : vTurnBack && vLie < 0.05);
+      vTurnD = wantSide ? (walkGait && act.to < act.from ? -1 : 1) : faceShown >= 0 ? 1 : -1;
+    }
+    if (wantSide) vTurnBack = walkGait;
+    const TURN = PET_TURN_FRAMES * PET_TURN_SEC;
+    const PRE = vTurn ? 0 : wantSide ? 0.14 : 0.2 + (vLie > 0.05 ? 0.3 : 0), POST = vTurn ? 0 : wantSide ? 0.2 : 0.22, vu = RM ? 99 : t - vT0;
+    const turning = vTurn && vu < TURN;
+    const showSide = vu < PRE ? !wantSide : wantSide;
+    if (showSide !== viewSide) { viewSide = showSide; viewT = t; }
+    const postQ = vu >= PRE && vu < PRE + POST ? 1 - (vu - PRE) / POST : 0;
+    if (wantSide && vu < PRE) { const q = Math.sin((Math.PI / 2) * (vu / PRE)); sy *= 1 - 0.1 * q; sx *= 1 + 0.06 * q; }
+    else if (wantSide && postQ) sy *= 1 - 0.12 * ease(postQ);
+    else if (!wantSide && postQ) { const w = 1 - postQ, b = Math.sin(w * Math.PI * 1.5) * (1 - w); sy *= 1 - 0.09 * b; sx *= 1 + 0.05 * b; }
+    if (!wantSide && vu < PRE && viewSide) {
+      /* 側面坐下：趴著的先撐起來，再後腳折起、以後腳為軸身體往後仰 */
+      const G = SG(), d = faceShown >= 0 ? 1 : -1, up = vLie > 0.05 ? 0.3 : 0;
+      const lieQ = up ? vLie * (1 - ease(Math.min(1, vu / up))) : 0, sitQ = ease(Math.max(0, Math.min(1, (vu - up) / 0.2)));
+      const setL = (i, a, b) => { if (RS.legs[i]) RS.legs[i].setAttribute('transform', `rotate(${r(a)})`); if (RS.knees[i]) RS.knees[i].setAttribute('transform', `rotate(${r(b)})`); };
+      const LL = lieLegs(lieQ);
+      for (let i = 0; i < 4; i++) { const hind = i >= 2; setL(i, LL[i][0] + (hind ? -58 * sitQ : 0), LL[i][1] + (hind ? 110 * sitQ : 0)); }
+      if (RS.hd) RS.hd.setAttribute('transform', `translate(0,${r((G.LH || 0) * lieQ)}) rotate(${r(-8 * sitQ)})`);
+      if (RS.tl) RS.tl.setAttribute('transform', `rotate(${r(-72 * lieQ - 25 * sitQ)})`);
+      $('ps').setAttribute('transform', `translate(0,${r(lieQ * G.lie + 6 * sitQ)}) rotate(${r(-d * 20 * sitQ)},${r(-d * 0.55 * G.hw)},0) scale(${r(d * SK * 100) / 100},${r(SK * 100) / 100})`);
+    }
+    const xf = RM ? 1 : Math.min(1, (t - viewT) / 0.06);
+    $('pa').style.display = !viewSide || xf < 1 ? '' : 'none'; $('ps').style.display = viewSide || xf < 1 ? '' : 'none';
+    $('pa').style.opacity = viewSide ? r(1 - xf) : r(xf); $('ps').style.opacity = viewSide ? r(xf) : r(1 - xf);
+    /* 轉身中間格：蓋住正面與側面，依時間換格（朝走的方向鏡像） */
+    const tf = turning ? (wantSide ? 1 + Math.min(3, Math.floor(vu / PET_TURN_SEC)) : 4 - Math.min(3, Math.floor(vu / PET_TURN_SEC))) : 0;
+    if (tf !== turnShown) { for (let i = 1; i <= 4; i++) { const el = $('pt' + i); if (el) el.style.display = i === tf ? '' : 'none'; } $('pt').style.display = tf ? '' : 'none'; turnShown = tf; }
+    if (tf) { $('pa').style.display = 'none'; $('ps').style.display = 'none'; const sc = tf === 1 ? 1.35 : SK; $('pt').setAttribute('transform', `scale(${r(vTurnD * sc * 100) / 100},${r(sc * 100) / 100})`); }
     /* 開始躺下的時間（睡覺、病倒慢慢趴下） */
     if (lie !== lieKey) { lieKey = lie; lieT0 = t; }
     if (gait) {
@@ -674,7 +730,7 @@
       else if (dir !== faceCur) { faceFrom = faceShown; faceCur = dir; turnT = t; }
       { const u = RM ? 1 : Math.min(1, (t - turnT) / 0.22), k0 = faceFrom + (dir - faceFrom) * ease(u); faceShown = (k0 >= 0 ? 1 : -1) * Math.max(0.12, Math.abs(k0)); if (u >= 1) faceShown = dir; }
       const tk = faceShown;
-      $('ps').setAttribute('transform', `scale(${r(tk * sx * 108) / 100},${r(sy * 108) / 100})`);
+      $('ps').setAttribute('transform', `scale(${r(tk * sx * SK * 100) / 100},${r(sy * SK * 100) / 100})`); lieAmt = 0;
       /* 大腿依相位前後擺；腳往前收的那半步膝蓋彎起來 */
       RS.legs.forEach((el, i) => { if (!el) return; const pair = hopG ? (i < 2 ? 0 : Math.PI * 0.6) : i === 0 || i === 3 ? 0 : Math.PI; const hindL = i >= 2; el.setAttribute('transform', `rotate(${r(Math.sin(ph + pair) * A + (stiff && hindL ? 12 : 0))})`); const kn = RS.knees[i]; if (kn) kn.setAttribute('transform', `rotate(${r(Math.max(0, -Math.cos(ph + pair)) * A * 1.3 - (stiff && hindL ? 20 : 0))})`); });
       if (RS.hd) RS.hd.setAttribute('transform', `translate(${arch ? 2 : 0},${r((RM ? 0 : Math.sin(ph * 2) * 1.2) + (sad ? 2 : 0) + (arch ? 5 : 0))}) rotate(${sad ? 10 : 0})`);
@@ -690,7 +746,7 @@
         const q = act ? Math.min(1, (t - act.t0) / act.d) : 0, inn = act ? Math.min(1, q * 6, (1 - q) * 6) : RM ? 1 : ease(Math.min(1, (t - lieT0) / 0.5));
         const syL = 1 + (RM ? 0 : 0.03 * Math.sin((t * 2 * Math.PI) / (lie === 'sleep' || lie === 'down' ? 3.6 : 2.8)));
         const shake = lie === 'shiver' && !RM ? Math.sin(t * 70) * 0.025 : 0;
-        $('ps').setAttribute('transform', `translate(0,${r((SMETA.lie || 0) * 1.08 * inn)}) scale(${r(tk * (1 + shake) * 108) / 100},${r(syL * 108) / 100})`);
+        $('ps').setAttribute('transform', `translate(0,${r((SMETA.lie || 0) * SK * inn)}) scale(${r(tk * (1 + shake) * SK * 100) / 100},${r(syL * SK * 100) / 100})`); lieAmt = inn;
         /* 長腿的鹿前腳也折在胸前（不往前伸） */
         const foldF = P.habit === 'deer';
         if (!bird) RS.legs.forEach((el, i) => { const hind = i >= 2; setT(el, `rotate(${r((hind ? -70 : foldF ? -40 : lie === 'down' ? -84 : -74) * inn)})`); setT(RS.knees[i], `rotate(${r((hind ? 140 : foldF ? 125 : 4) * inn)})`); });
@@ -708,7 +764,7 @@
       } else if (QP) {
         /* 互動的姿勢：趴下（lie）、整個身體轉動（tilt，以身體中心或後腳為軸）、腳、頭、眼睛、耳朵、尾巴 */
         const G = SG(), piv = QP.piv === 'hind' ? [-dir * 0.55 * G.hw, 0] : [0, (G.bt + G.bb) / 2];
-        if (QP.lie || QP.tilt || QP.dy) $('ps').setAttribute('transform', `translate(0,${r((QP.lie || 0) * G.lie + (QP.dy || 0))}) rotate(${r(dir * (QP.tilt || 0))},${r(piv[0])},${r(piv[1])}) scale(${r(tk * sx * 108) / 100},${r(sy * 108) / 100})`);
+        if (QP.lie || QP.tilt || QP.dy) $('ps').setAttribute('transform', `translate(0,${r((QP.lie || 0) * G.lie + (QP.dy || 0))}) rotate(${r(dir * (QP.tilt || 0))},${r(piv[0])},${r(piv[1])}) scale(${r(tk * sx * SK * 100) / 100},${r(sy * SK * 100) / 100})`); lieAmt = QP.lie || 0;
         if (QP.legs) QP.legs.forEach(([a, b], i) => { setT(RS.legs[i], `rotate(${r(a)})`); setT(RS.knees[i], `rotate(${r(b)})`); });
         if (QP.hdx != null || QP.hdy != null || QP.hr != null) setT(RS.hd, `translate(${r(QP.hdx || 0)},${r(QP.hdy || 0)}) rotate(${r(QP.hr || 0)})`);
         if (QP.eye) eyeTo(QP.eye);
@@ -742,6 +798,7 @@
       // 取離寵物最近的那一圈來畫，寵物永遠在主圈
       const vx = camX + LOOP * Math.round((walkX - camX - vw / 2) / LOOP);
       SVG.setAttribute('viewBox', `${r(vx)} 0 ${r(vw)} 300`);
+      placeLayers(vx, now);
     }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
     if (RM) { handOn = false; heldOn = false; }
@@ -762,7 +819,7 @@
       const sadF = g === 0 && !sleeping, catL = P.habit === 'cat' || P.habit === 'leopardcat';
       const frightF = em === 'wow' || (catL && act && act.n === 'bath' && (t - act.t0) / act.d < 0.65);
       if (R.tw) R.tw.setAttribute('transform', sadF && !wag ? `rotate(${R.tsd * 65}) scale(.8)` : `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
-      if (R.el) [[R.el, -1], [R.er, 1]].forEach(([el, sd]) => { if (!el) return; const a = frightF ? 35 : 0; el.setAttribute('transform', a ? `rotate(${sd * a},${el.dataset.bx},${el.dataset.by})` : ''); });
+      if (R.el) [[R.el, -1], [R.er, 1]].forEach(([el, sd]) => { if (!el) return; const a = frightF ? 35 : earA; el.setAttribute('transform', a ? `rotate(${sd * a},${el.dataset.bx},${el.dataset.by})` : ''); });
       if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
       if (R.fl) { R.fl.setAttribute('transform', `translate(0,${r(-fL)})`); R.fr.setAttribute('transform', `translate(0,${r(-fR)})`); }
       if (R.ar) R.ar.setAttribute('transform', `rotate(${r(aR)})`);
@@ -796,7 +853,7 @@
     const sc = RM || F === 'down' ? 1 : Math.min(1, ph / 0.25) * (ph > 2.7 ? Math.max(0, (3 - ph) / 0.3) : 1);
     /* 病倒時趴著（側面圖）：放在頭的上方 */
     const side = !!gait, dir = walkX < 200 ? 1 : -1, k = META.k * 1.35;
-    const ex = side ? walkX + dir * SMETA.hw * 1.08 * 0.9 : walkX + META.hw * k * 0.72 + 14, ey = side ? 255 + y + (SMETA.top + (SMETA.lie || 0)) * 1.08 + 4 : 255 + y + META.top * k - 10;
+    const ex = side ? walkX + dir * SMETA.hw * SK * 0.9 : walkX + META.hw * k * 0.72 + 14, ey = side ? 255 + y + (SMETA.top + (SMETA.lie || 0)) * SK + 4 : 255 + y + META.top * k - 10;
     emoEl.style.display = '';
     emoEl.setAttribute('transform', `translate(${r(ex)},${r(ey + (RM ? 0 : Math.sin(t * 3) * 1.5))}) scale(${r(sc * 140) / 100})`);
   }

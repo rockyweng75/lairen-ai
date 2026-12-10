@@ -96,13 +96,28 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     // 領養後只能換配件與背景（種類、名字、毛色鎖定）
     await p.getByLabel('換配件').click();
     check((await p.getByTestId('pet-sec-name').count()) === 0 && (await p.getByTestId('pet-sec-color').count()) === 0 && (await p.getByTestId('pet-sec-pattern').count()) === 0, '領養後不能改名字、毛色、花紋');
-    check(await p.getByTestId('pet-sec-acc').isVisible(), '可以換配件');
+    check(await p.getByTestId('pet-sec-acc').waitFor({ timeout: 5000 }).then(() => true, () => false), '可以換配件');
     await p.getByTestId('pet-tab').getByText('背景').click();
     await p.getByTestId('pet-sec-weather').click();
     await p.getByTestId('pet-weather-snow').click();
+    // 新場景依等級解鎖（#158）：海邊 Lv.3 還沒解鎖；室內 Lv.1，換遠景時帶入木地板
+    await p.getByTestId('pet-sec-far').click();
+    await p.getByTestId('pet-far-sea').click();
+    check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('還沒解鎖'), () => false), '海邊還沒解鎖');
+    await p.getByTestId('pet-far-window').click();
+    await p.getByTestId('pet-sec-ground').click();
+    check(await p.getByTestId('pet-ground-wood').getAttribute('aria-checked').then((x) => x === 'true', () => false), '換成室內時自動帶入木地板');
     await p.getByTestId('pet-save').click();
     await p.getByText('已更換背景').waitFor();
     await p.waitForTimeout(800);
+    check(await frame.locator('#c_mid *').count() > 20 && await frame.locator('#c_ground *').count() > 5, '背景分層畫出室內與地板');
+    // 拖曳環景：遠的層移動得比地面慢（視差）
+    const tx = (id) => frame.locator(id).getAttribute('transform').then((x) => Number(/translate\(([-\d.]+)/.exec(x || '')?.[1] ?? 0));
+    const f0 = await tx('#L_far'), m0 = await tx('#L_mid');
+    await p.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.15); await p.mouse.down();
+    await p.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.15, { steps: 12 }); await p.mouse.up();
+    await p.waitForTimeout(200);
+    check((await tx('#L_far')) !== f0 || (await tx('#L_mid')) !== m0, '拖曳時各層依視差位移');
     await p.screenshot({ path: 'e2e/pet-snow.png' });
     await p.getByText('復原').click();
     await p.waitForTimeout(500);
@@ -117,7 +132,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.waitForTimeout(1500);
     const arFrame = p.frameLocator('[data-testid="pet-ar-pet"] iframe');
     check(await arFrame.locator('#pa g').count() > 5, 'AR：相機畫面上畫出寵物');
-    check(await arFrame.locator('#bg *').count() === 0, 'AR：不畫背景與擺設');
+    check(await arFrame.locator('#c_ground *').count() === 0 && await arFrame.locator('#sky *').count() === 0, 'AR：不畫背景與擺設');
     await p.getByTestId('pet-ar-pat').click();
     await p.waitForTimeout(300);
     const arBusy = await p.getByTestId('pet-ar-pat').textContent();
