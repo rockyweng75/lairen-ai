@@ -1,7 +1,8 @@
 import { availableModules, type ModuleKey } from '@home/shared';
 import { useIsFocused, usePathname, useRouter } from 'expo-router';
 import { ReactNode, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useLifeSections } from '../data/lifeSections';
 import { enabledModuleKeys, MODULE_ROUTE, moduleSummaries, sectionsFor } from '../data/modules';
 import { SegmentedControl } from './SegmentedControl';
 import { maskSummaries } from '../data/moduleLock';
@@ -10,6 +11,7 @@ import { useSession } from '../data/session';
 import { MODULE_ICON } from '../features/icons';
 import { useTheme } from '../theme';
 import { BottomSheet } from './BottomSheet';
+import { Chip } from './Chip';
 import { Icon, IconTile, type IconName } from './Icon';
 import { SyncStatus } from './SyncStatus';
 
@@ -29,7 +31,9 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
   // 背景分頁（例：切到家計簿時仍掛著的今天頁）不跟著目前網址顯示分段
   const pathname = usePathname();
   const focused = useIsFocused();
-  const sections = focused ? sectionsFor(pathname) : null;
+  const lifeOptions = useLifeSections();
+  const sections = focused ? sectionsFor(pathname, lifeOptions) : null;
+  const go = (key: string) => { const o = sections?.options.find((x) => x.key === key); if (o && key !== sections!.value) router.replace(o.href as never); };
   return (
     <View style={{ gap: t.space[2] }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
@@ -45,9 +49,14 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
       {right}
       <ModuleSwitcher visible={open} onClose={() => setOpen(false)} />
     </View>
-    {sections ? (
-      <SegmentedControl value={sections.value} options={sections.options.map((o) => ({ value: o.key, label: o.label }))} testID="tab"
-        onChange={(v) => { const o = sections.options.find((x) => x.key === v); if (o && v !== sections.value) router.replace(o.href as never); }} />
+    {sections && sections.module === 'life' ? (
+      // #64 生活資訊分類列：今天＋開啟的分類＋設定＋自訂（可橫向捲動）
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2], paddingVertical: 2 }} testID="tab">
+        {sections.options.map((o) => <Chip key={o.key} role="radio" label={o.label} selected={o.key === sections.value} onPress={() => go(o.key)} testID={`tab-${o.key}`} />)}
+        <Chip label="自訂" icon="customize" onPress={() => router.replace(`/life?customize=${Date.now()}` as never)} testID="tab-customize" />
+      </ScrollView>
+    ) : sections ? (
+      <SegmentedControl value={sections.value} options={sections.options.map((o) => ({ value: o.key, label: o.label }))} testID="tab" onChange={go} />
     ) : null}
     </View>
   );

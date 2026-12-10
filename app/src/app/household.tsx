@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
+import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, parseRelayPair, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { GuideLink } from '../features/GuideSheet';
@@ -12,6 +12,8 @@ import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
 import { MODULE_ROUTE } from '../data/modules';
 import { DriveSheet } from '../features/DriveSheet';
+import { InviteScanner } from '../features/InviteScanner';
+import { RelayStatus } from '../features/RelayStatus';
 import { SensitiveGate, useSensitiveScreen } from '../features/AppLock';
 import { useTheme } from '../theme';
 
@@ -42,6 +44,8 @@ export default function HouseholdSettings() {
   const [relaySheet, setRelaySheet] = useState(false);
   const [relayUrl, setRelayUrl] = useState('http://');
   const [relaySecret, setRelaySecret] = useState('');
+  const [relayAlt, setRelayAltInput] = useState('');
+  const [relayScan, setRelayScan] = useState(false);
   const [relayError, setRelayError] = useState<string | null>(null);
   const [relayBusy, setRelayBusy] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -68,7 +72,24 @@ export default function HouseholdSettings() {
     }
   }, [inviteOpen, invite, inviteUsed, nowMs]); // eslint-disable-line react-hooks/exhaustive-deps
   const inviteCode = invite?.code ?? null;
-  const relayPolicy = relayUrl.trim().length > 'http://'.length ? checkUrlPolicy(relayUrl.trim(), 'sync') : null;
+  // issue 105 貼上中繼設定網頁的配對內容（或掃描 QR）也可以
+  const relayPair = parseRelayPair(relayUrl);
+  const relayPolicy = relayPair ? null : relayUrl.trim().length > 'http://'.length ? checkUrlPolicy(relayUrl.trim(), 'sync') : null;
+  const connectRelay = async (pairText?: string) => {
+    const pair = parseRelayPair(pairText ?? relayUrl);
+    setRelayBusy(true);
+    setRelayError(null);
+    try {
+      if (pair) await configureRelay(pair.lan, undefined, { pair: pair.code, alt: pair.wan ?? relayAlt });
+      else await configureRelay(relayUrl, relaySecret, { alt: relayAlt });
+      setRelaySheet(false);
+      toast.show({ message: '已連上家裡的伺服器，開始同步' });
+    } catch (e) {
+      setRelayError(e instanceof Error ? e.message : '連線失敗');
+    } finally {
+      setRelayBusy(false);
+    }
+  };
   // 首次設定選了同步方式：?setup=drive|relay 直接打開對應的設定
   const { setup, tab: tabParam } = useLocalSearchParams<{ setup?: string; tab?: string }>();
   const [tab, setTab] = useState<HhTab>(HH_TABS.some((x) => x.value === tabParam) ? (tabParam as HhTab) : setup ? 'sync' : 'family');
@@ -117,6 +138,18 @@ export default function HouseholdSettings() {
     }
   };
   const leaveReason = me ? checkAdminRetention(asMembers, { kind: 'leave', userId: me.id }) : null;
+
+  if (relayScan) {
+    return (
+      <InviteScanner hint="對準 NAS 設定網頁上的 QR Code" fallback="改用手動輸入"
+        onScanned={(v) => {
+          setRelayScan(false);
+          if (!parseRelayPair(v)) { setRelayError('這不是同步中繼的 QR Code，請開啟 NAS 的設定網頁（/setup）'); return; }
+          void connectRelay(v);
+        }}
+        onCancel={() => setRelayScan(false)} />
+    );
+  }
 
   return (
     <Screen>
@@ -192,6 +225,7 @@ export default function HouseholdSettings() {
               <Badge label={syncStatus.live ? '即時同步' : syncStatus.state === 'offline' ? '離線' : syncStatus.state === 'error' ? '失敗' : '已連線'} tone={syncStatus.state === 'error' ? 'danger' : syncStatus.state === 'offline' ? 'warning' : 'ok'} />
             </View>
             <Text selectable style={[t.type.caption, { color: t.c.muted }]}>{secret.sync.kind === 'relay' ? secret.sync.url : `資料夾 ${secret.sync.folderId}`}</Text>
+            {secret.sync.kind === 'relay' ? <RelayStatus url={secret.sync.url} alt={secret.sync.alt} syncedAt={syncStatus.lastSyncAt} /> : null}
             <Text style={[t.type.caption, { color: t.c.muted }]} testID="last-sync">
               {syncStatus.lastSyncAt ? `上次同步 ${new Date(syncStatus.lastSyncAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '尚未同步'}
               {syncStatus.message ? `・${syncStatus.message}` : ''}
@@ -282,26 +316,19 @@ export default function HouseholdSettings() {
             block
             loading={relayBusy}
             testID="relay-save"
-            onPress={async () => {
-              setRelayBusy(true);
-              setRelayError(null);
-              try {
-                await configureRelay(relayUrl, relaySecret);
-                setRelaySheet(false);
-                toast.show({ message: '已連上家裡的伺服器，開始同步' });
-              } catch (e) {
-                setRelayError(e instanceof Error ? e.message : '連線失敗');
-              } finally {
-                setRelayBusy(false);
-              }
-            }}
+            onPress={() => void connectRelay()}
           />
         }
       >
-        <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼（見 relay/README.md），輸入它的網址。</Text>
+        <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼，用瀏覽器開它的設定網頁（http://NAS 的 IP:8787/setup），掃描上面的 QR Code。</Text>
+        <Button label="掃描中繼 QR Code" icon="qr" block onPress={() => { setRelayError(null); setRelayScan(true); }} testID="relay-scan" />
         <GuideLink id="relay" label="怎麼架設？" />
+        <Text style={[t.type.caption, { color: t.c.muted }]}>或手動輸入</Text>
         <FormField label="網址" value={relayUrl} onChangeText={setRelayUrl} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8787" testID="relay-url" />
-        <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
+        {relayPair ? <Notice tone="info" text={`已讀到配對內容：${relayPair.lan}${relayPair.wan ? `、外出用 ${relayPair.wan}` : ''}`} testID="relay-pair-read" /> : (
+          <FormField label="管理密碼（伺服器有設定才需要）" value={relaySecret} onChangeText={setRelaySecret} secureTextEntry testID="relay-secret" />
+        )}
+        {relayPair?.wan ? null : <FormField label="外出用網址（選填）" value={relayAlt} onChangeText={setRelayAltInput} autoCapitalize="none" keyboardType="url" placeholder="https://nas.example.ts.net" testID="relay-alt-url" />}
         {relayPolicy && relayPolicy.ok && relayPolicy.plaintext && !householdSecurity.trustedActive ? <Notice text={relayPolicy.warning} testID="relay-plaintext" /> : null}
         {relayPolicy && !relayPolicy.ok ? <Text style={[t.type.caption, { color: t.c.muted }]}>{relayPolicy.reason}</Text> : null}
         <Text style={[t.type.caption, { color: t.c.muted }]}>建議用 HTTPS（自架 TLS 或 Tailscale）。http:// 只能用在家裡的網路（192.168.x.x、10.x.x.x 等），連線前會提示；外部網址一律需要 https://。</Text>

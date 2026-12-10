@@ -4,9 +4,10 @@ import {
   currentHour, dayOf, every3h, FUEL_KEYS, FUEL_LABEL, findDistrict, lifeTips, oilView, taipeiTime, todayTaipei, weatherKey, weatherText, WEEKDAY_ZH, weekdayOfDate, alertFor,
   filterTips, lifeCardOn, lifeCards, mainLifeCards, nextDepartures, stationName, type LifeCardId, type LifeTip,
   aqiTone, lifeA11y, trendOf, uvLevel, weatherKind, windLevel,
+  almanacOf, cardAllowed, categoriesOf, categoryOn, sunscreenWindow, tdxReady, upcomingFestivals,
 } from '@home/shared';
-import { useRouter } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, EmptyState, ModuleHeader, Notice, Section } from '../../../components';
@@ -16,7 +17,7 @@ import { Icon, type IconName } from '../../../components/Icon';
 import { LifeTipSheet } from '../../../features/LifeTipSheet';
 import { OilTrend } from '../../../features/OilTrend';
 import { useLife } from '../../../features/useLife';
-import { lifeErrorText, lifeEvents, localInvoices, recallItems, stockList } from '../../../data/life';
+import { lifeErrorText, lifeEvents, localInvoices, purchaseList, recallItems, stockList } from '../../../data/life';
 import { RecallSheet } from '../../../features/RecallSheet';
 import type { RecallHit } from '@home/shared';
 import { isModuleOn } from '../../../data/modules';
@@ -57,7 +58,7 @@ function CardStatus({ id, title, job, onRetry }: { id: string; title: string; jo
   );
 }
 
-const TIP_ICON: Record<LifeTip['kind'], IconName> = { rain: 'umbrella', quilt: 'quilt', humid: 'humidity', storm: 'alert', cold: 'temp', hot: 'temp', oilUp: 'fuel', air: 'wind', mask: 'alert', holiday: 'calendar' };
+const TIP_ICON: Record<LifeTip['kind'], IconName> = { rain: 'umbrella', quilt: 'quilt', humid: 'humidity', storm: 'alert', cold: 'temp', hot: 'temp', oilUp: 'fuel', air: 'wind', mask: 'alert', holiday: 'calendar', uv: 'uv', sunset: 'clear', festival: 'shopping' };
 
 /** 生活資訊・今天：卡片（天氣、和你家有關、車班、發票、油價、未來一週…）依使用者自訂的開關與順序顯示 */
 export default function LifeToday() {
@@ -72,23 +73,32 @@ export default function LifeToday() {
   const [tip, setTip] = useState<LifeTip | null>(null);
   const [customize, setCustomize] = useState(false);
   const cards = useMemo(() => lifeCards(life.settings?.cards), [life.settings?.cards]);
-  const show = (id: LifeCardId) => lifeCardOn(cards, id);
+  // #64 分類：關閉的分類卡片不顯示（停班停課是安全資訊，一律可顯示）
+  const cats = useMemo(() => (life.settings ? categoriesOf(life.settings, tdxReady(life.tdx.rail) || tdxReady(life.tdx.bus)) : null), [life.settings, life.tdx]);
+  const catOn = (id: Parameters<typeof categoryOn>[1]) => !cats || categoryOn(cats, id);
+  const show = (id: LifeCardId) => lifeCardOn(cards, id) && (!cats || cardAllowed(cats, id));
+  const params = useLocalSearchParams<{ customize?: string }>();
+  useEffect(() => { if (params.customize) setCustomize(true); }, [params.customize]);
   const now = Date.now();
   const today = todayTaipei();
   const home = life.settings?.locations[0] ?? null;
-  const w = home ? life.weather[weatherKey(home)] : undefined;
+  const w = home && catOn('weather') ? life.weather[weatherKey(home)] : undefined;
   const f = w?.data ?? null;
   const cur = f ? currentHour(f, now) : null;
   const td = f ? dayOf(f, today) : null;
   const county = home ? findDistrict(home.district)?.county ?? null : null;
   const alert = alertFor(life.alerts?.data ?? null, county);
-  const oil = useMemo(() => oilView(life.oil, today), [life.oil, today]);
-  const airData = home ? life.air[home.district]?.data ?? null : null;
+  const oil = useMemo(() => (catOn('oil') ? oilView(life.oil, today) : null), [life.oil, today, cats]); // eslint-disable-line react-hooks/exhaustive-deps
+  const airData = home && catOn('air') ? life.air[home.district]?.data ?? null : null;
   const aqNow = airData ? currentAir(airData, now) : null;
   // issue 102 紫外線：今天最高（晚上目前這小時是 0，看最高值比較有用）；舊快取沒有這欄時不顯示
   const uvNow = td?.uvMax ?? cur?.uv ?? null;
   const holidays = useMemo(() => longHolidays(life.calendar), [life.calendar]);
-  const tips = useMemo(() => filterTips(lifeTips({ forecast: f, today, events: on('plans') ? lifeEvents(sync, today) : [], items: on('inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays }), life.settings?.hiddenTips), [f, today, sync, oil, life.settings, alert, airData, holidays, visible]);
+  // #64 節氣與農民曆（手機計算）
+  const alm = useMemo(() => almanacOf(today), [today]);
+  const fest = useMemo(() => upcomingFestivals(today, 1)[0] ?? null, [today]);
+  const sun = f && td ? { rise: td.sunrise ?? null, set: td.sunset ?? null, uv: sunscreenWindow(f, today) } : null;
+  const tips = useMemo(() => filterTips(lifeTips({ forecast: f, today, events: on('plans') ? lifeEvents(sync, today) : [], items: on('inventory') ? stockList(sync) : [], oil, fuel: life.settings?.fuel ?? null, alert, air: airData, holidays, nowTime: taipeiTime(now), purchases: on('inventory') ? purchaseList(sync, today) : [] }), life.settings?.hiddenTips), [f, today, sync, oil, life.settings, alert, airData, holidays, visible, Math.floor(now / 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   // #49 停班停課、發票對獎、回收警示
   const sus = life.suspension?.data ?? null;
   const susHit = sus?.active ? affected(sus) : [];
@@ -146,6 +156,11 @@ export default function LifeToday() {
                 </View>
               ))}
             </View> : null}
+            {sun && (sun.rise || sun.set || sun.uv) ? (
+              <Text style={[t.type.caption, { color: t.c.onLifeHero }]} testID="life-sun">
+                {[sun.rise ? `日出 ${sun.rise}` : null, sun.set ? `日落 ${sun.set}` : null, sun.uv ? `防曬 ${sun.uv.from}–${sun.uv.to}` : null].filter(Boolean).join('・')}
+              </Text>
+            ) : null}
             <SourceCredit ids={show('air') && aqNow?.aqi != null ? ['weather', 'airQuality'] : ['weather']} at={w?.at} color={t.c.onLifeHero} testID="life-weather-source" />
           </View>
         ) : pendingOrFailed(weatherJob) ? <CardStatus id="weather" title="天氣" job={weatherJob} onRetry={retry} /> : (
@@ -153,6 +168,19 @@ export default function LifeToday() {
         )),
     hourly: () => null,
     air: () => null,
+    almanac: () => (alm ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/life/almanac' as never)} testID="life-almanac">
+            <Card style={{ gap: t.space[2] }}>
+              <TileHeader icon="calendar" fg={t.c.info} bg={t.c.infoTint} iconLabel="節氣與農民曆" testID="life-almanac-head"
+                value={`農曆${alm.lunar}`} source={`${alm.year.name}年（${alm.year.zodiac}）・${alm.day}日`} />
+              <Text style={[t.type.body, { color: t.c.ink2 }]} testID="life-almanac-term">
+                {alm.termToday ? `今天${alm.termToday}` : `${alm.current.name}・${alm.next.days} 天後${alm.next.name}（${alm.next.date.slice(5).replace('-', '/')}）`}
+                {fest && !(fest.name === alm.next.name && fest.date === alm.next.date) ? `・${fest.days === 0 ? `今天${fest.name}` : `${fest.name}還有 ${fest.days} 天`}` : ''}
+              </Text>
+              {life.settings?.yiJi !== false ? <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1} testID="life-almanac-yiji">宜 {alm.yi.join('、')}　忌 {alm.ji.join('、')}</Text> : null}
+            </Card>
+          </Pressable>
+        ) : null),
     tips: () => (tips.length ? (
           <Section title="和你家有關" icon="tip" testID="life-tips">
             {tips.map((x) => (
@@ -281,7 +309,7 @@ export default function LifeToday() {
         refreshControl={<RefreshControl refreshing={life.busy} onRefresh={() => void life.refresh('manual')} tintColor={t.accent} />}
         testID="life-today"
       >
-        <ModuleHeader title="生活資訊" right={<Button icon="customize" label="自訂" size="sm" variant="outline" onPress={() => setCustomize(true)} testID="life-customize" />} />
+        <ModuleHeader title="生活資訊" />
         <Text style={[t.type.caption, { color: t.c.muted, marginTop: -t.space[2] }]} testID="life-updated">{home ? `${home.label}・${home.district}` : ''}{w?.at ? `・${taipeiTime(w.at)} 更新` : ''}</Text>
         {life.on && life.settings ? <GpsAskCard gps={life.gps} /> : null}
         <GpsStatus gps={life.gps} />
@@ -294,11 +322,10 @@ export default function LifeToday() {
           return <View key={id} style={{ gap: t.space[3] }} testID={`life-card-${id}`}>{node}</View>;
         })}
         {!mainLifeCards(cards).some(show) ? <EmptyState icon="weather" text="今天頁沒有要顯示的卡片。" actionLabel="自訂今天頁" onAction={() => setCustomize(true)} testID="life-cards-empty" /> : null}
-        <Text style={[t.type.micro, { color: t.c.muted }]}>天氣與空品：Weather data by Open-Meteo.com（CC BY 4.0，空品為 CAMS 模型推估）。油價：台灣中油公開牌價。</Text>
       </ScrollView>
       <LifeTipSheet tip={tip} forecast={f} onClose={() => setTip(null)} />
       <RecallSheet hit={recall} onClose={() => setRecall(null)} />
-      {s ? <CardsSheet visible={customize} settings={s} onClose={() => setCustomize(false)} onSave={(next) => void saveLifeSettings(next)} /> : null}
+      {s ? <CardsSheet visible={customize} settings={s} tdx={tdxReady(life.tdx.rail) || tdxReady(life.tdx.bus)} onClose={() => setCustomize(false)} onSave={(next) => void saveLifeSettings(next)} /> : null}
     </SafeAreaView>
   );
 }

@@ -5,7 +5,7 @@ import { OilTrend } from '../../../features/OilTrend';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Card, Chip, EmptyState, Section } from '../../../components';
+import { Card, Chip, EmptyState, Section, ModuleHeader } from '../../../components';
 import { useLife } from '../../../features/useLife';
 import { vehicleFuels } from '../../../data/life';
 import { isModuleOn } from '../../../data/modules';
@@ -29,7 +29,7 @@ export default function LifeOil() {
   const max = Math.max(...prices);
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
-      <BackHeader title="油價" />
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[4] }}><ModuleHeader title="生活資訊" /></View>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 80, gap: t.space[3] }} testID="life-oil-page">
         <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
           {FUEL_KEYS.map((k) => <Chip key={k} role="radio" label={FUEL_LABEL[k]} selected={fuel === k} onPress={() => setFuel(k)} testID={`oil-fuel-${k}`} />)}

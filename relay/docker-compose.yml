@@ -1,0 +1,15 @@
+# 來人 AI 同步中繼（NAS 一鍵安裝，教學見 docs/nas-relay.md）
+# Synology Container Manager／QNAP Container Station：建立專案，貼上這份內容即可
+services:
+  lairen-relay:
+    image: ghcr.io/rockyweng75/lairen-relay:latest
+    container_name: lairen-relay
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=Asia/Taipei
+      # 外出用網址（選填，例 Tailscale 的 https 網址）：會放進配對 QR Code
+      # - PUBLIC_URL=https://nas.example.ts.net

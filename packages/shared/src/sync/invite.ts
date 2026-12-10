@@ -3,7 +3,8 @@ import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
 
 /** 同步方式設定（存在每台裝置，跟著邀請碼給家人） */
 export type SyncConfig =
-  | { kind: 'relay'; url: string; token: string }
+  /** #105 alt：外出用的外網位址（家裡網路連不上時自動改用） */
+  | { kind: 'relay'; url: string; token: string; alt?: string }
   | { kind: 'gdrive'; folderId: string }
   | { kind: 'lan' };
 

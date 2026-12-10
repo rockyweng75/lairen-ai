@@ -660,3 +660,19 @@
 - 開放原始碼授權「公開資料」與設定「資料來源」明細列出授權連結、App 的處理、查證日期；單元測試對齊隱私權政策 §3.2
 - e2e：life.web.js、legal.web.js 補來源列與授權欄位檢查
 - 審 PR #166：空品加 Copernicus CAMS 標示「Generated using Copernicus Atmosphere Monitoring Service Information [年份]」（`sourceAttributions`，擁有者提供文字）
+
+## 2026-12-10：生活資訊分類、日出日落、節氣與農民曆（#64-A）
+- `@home/shared` life/categories（分類開關、排序、TDX 鎖定、`lifeSections`）、life/almanac（節氣、干支、建除宜忌、節日）；`refreshLife` 關閉分類不請求
+- weather 加 sunrise／sunset、`sunscreenWindow`；rules 加 uv／sunset／festival 提醒（`addTodo` 可帶時間）
+- App：頁首分類列（ModuleHeader 生活資訊改橫向 Chip＋自訂）、油價／發票／停班停課頁改模組頁首、`/life/almanac`、自訂面板加分類與宜忌開關、今天頁節氣卡與日出日落
+- 空品改預設關閉（CAMS 標示只在開空品時出現）；e2e life、life-more、life-icons、life-timeout 對應調整
+- 擁有者指示：分類列移除車班（`rail` 無 href），車班頁從今天頁車班卡進入
+
+## 2026-12-10：NAS 當同步中繼（#105-A）
+- relay 0.2.0：`/health` 加版本與剩餘空間；`/setup` 設定網頁（只限家裡網路直接連線，配對 QR＋一次性配對碼 10 分鐘）；登記家庭可用 `X-Relay-Pair` 代替管理密碼；`AUTO_SECRET` 自動產生管理密碼；`PUBLIC_URL`
+- Docker：Dockerfile 加 qrcode、HEALTHCHECK、AUTO_SECRET；`relay/docker-compose.yml`；workflow `relay-image.yml`（PR 只建置、main 發布 GHCR amd64＋arm64）
+- `@home/shared` sync/relayPairing：QR 編解碼、健康檢查、區網／外網位址自動切換（relayTransport、relayHealth）；`SyncConfig.alt`
+- App：家裡的伺服器「掃描中繼 QR Code」（也可貼上配對內容）、外出用網址欄位與修改、伺服器狀態（經由哪個網路、版本、剩餘空間、過舊／空間不足提示）
+- 測試：relay pairing.test.ts、shared relayPairing.test.ts、app relayAlt.test.ts；e2e `nas-pair.web.js`（relay、relay-sign 回歸通過）
+- 雲端 Docker Hub 回 429，映像未能在本機建置；已用 tsc 產物實跑確認，CI workflow 會建置
+- 文件：docs/nas-relay.md、security §8.7.1、relay/README、sync-design

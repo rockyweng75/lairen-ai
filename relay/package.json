@@ -1,6 +1,6 @@
 {
   "name": "relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "居家倉管 家裡自架同步中繼：只存加密批次與照片，不理解內容",
@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "qrcode": "^1.5.4",
     "ws": "^8.18.0"
   },
   "devDependencies": {
@@ -21,6 +22,7 @@
     "@types/ws": "^8.5.13",
     "ts-node": "^10.9.2",
     "typescript": "~5.6.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "@types/qrcode": "^1.5.6"
   }
 }

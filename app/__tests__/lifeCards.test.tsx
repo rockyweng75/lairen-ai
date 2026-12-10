@@ -5,7 +5,7 @@ import { ThemeProvider } from '../src/theme';
 
 async function setup(settings: LifeSettings = DEFAULT_LIFE_SETTINGS) {
   const saved: LifeSettings[] = [];
-  await render(<ThemeProvider scheme="light"><CardsSheet visible settings={settings} onClose={() => {}} onSave={(n) => saved.push(n)} /></ThemeProvider>);
+  await render(<ThemeProvider scheme="light"><CardsSheet visible settings={settings} tdx={false} onClose={() => {}} onSave={(n) => saved.push(n)} /></ThemeProvider>);
   return saved;
 }
 
@@ -37,5 +37,20 @@ describe('自訂今天頁', () => {
     await setup({ ...DEFAULT_LIFE_SETTINGS, cards: [{ id: 'weather', on: false }] });
     const sw = screen.getByTestId('card-on-hourly');
     expect(sw.props.disabled ?? sw.props.enabled === false).toBe(true);
+  });
+});
+
+describe('自訂生活資訊：分類（issue 64）', () => {
+  it('關掉油價分類；車班沒有 TDX 金鑰時鎖住', async () => {
+    const saved = await setup();
+    await fireEvent(screen.getByTestId('cat-on-oil'), 'valueChange', false);
+    expect(saved[0].categories?.find((c) => c.id === 'oil')?.on).toBe(false);
+    expect(screen.getByTestId('cat-locked-rail')).toBeTruthy();
+  });
+
+  it('關掉宜忌', async () => {
+    const saved = await setup();
+    await fireEvent(screen.getByTestId('yiji-on'), 'valueChange', false);
+    expect(saved[0].yiJi).toBe(false);
   });
 });

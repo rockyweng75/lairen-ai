@@ -19,3 +19,5 @@ export * from './layout';
 export * from './schedule';
 export * from './gps';
 export * from './levels';
+export * from './almanac';
+export * from './categories';

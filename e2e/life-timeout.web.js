@@ -81,8 +81,8 @@ function cpc() {
   if (!loadingText.includes('更新中')) fail('天氣卡應顯示「更新中…」');
   await shot('life-timeout-1-loading');
   // 可以操作其他畫面（不被卡住）
-  await A.getByTestId('tab-transit').click();
-  await A.getByTestId('life-transit').waitFor({ timeout: 3000 }).catch(() => fail('天氣更新中時仍應能切到車班頁'));
+  await A.getByTestId('tab-oil').click();
+  await A.getByTestId('life-oil-page').waitFor({ timeout: 3000 }).catch(() => fail('天氣更新中時仍應能切到油價頁'));
   await A.getByTestId('tab-index').click();
   await A.getByTestId('life-today').waitFor();
 

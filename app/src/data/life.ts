@@ -6,7 +6,7 @@ import {
 import { Platform } from 'react-native';
 import { diag } from './diagLog';
 import { recordSubscriptionUsage, subscriptionUrl } from './entitlement';
-import { itemViews } from './inventory';
+import { itemViews, type TxRow } from './inventory';
 import { persist } from './persist';
 import { loadGps } from './gps';
 import { readSecret, writeSecret } from './secrets';
@@ -158,6 +158,21 @@ export function lifeEvents(s: SyncState, today = todayTaipei()): Array<LifeEvent
 /** 防災物品、除濕盒存量比對用 */
 export function stockList(s: SyncState): StockLike[] {
   return itemViews(s).filter((i) => i.trackingType !== 'Asset').map((i) => ({ id: i.id, name: i.name, stock: i.stock, safetyStock: i.safetyStock ?? null, tags: i.tags }));
+}
+
+/** #64 節日採購建議用：近兩年的入庫（採購）紀錄（只有名稱、單位與日期；倉管上鎖時呼叫端傳空陣列） */
+export function purchaseList(s: SyncState, today: string): Array<{ itemId: string; name: string; unit: string; date: string }> {
+  const items = new Map(itemViews(s).map((i) => [i.id, i]));
+  const since = `${Number(today.slice(0, 4)) - 2}${today.slice(4)}`;
+  const out: Array<{ itemId: string; name: string; unit: string; date: string }> = [];
+  for (const t of liveRows<TxRow>(s, 'transaction')) {
+    if (t.type !== 'In') continue;
+    const it = items.get(t.itemId);
+    const date = t.occurredOn ?? t.createdAt.slice(0, 10);
+    if (!it || date < since) continue;
+    out.push({ itemId: it.id, name: it.name, unit: t.inputUnit || it.baseUnit, date });
+  }
+  return out;
 }
 
 /** 家裡車輛的油品（依車種：汽油車預設 95；機車 92；電動車不顯示） */

@@ -1,6 +1,7 @@
-import { LIFE_CARDS, LIFE_TIP_GROUPS, lifeCardOn, lifeCards, mainLifeCards, moveLifeCard, toggleLifeCard, type LifeCardId, type LifeSettings } from '@home/shared';
+import { type LifeCategoryState, LIFE_CARDS, categoriesOf, lifeCategoryMeta, moveCategory, toggleCategory,  LIFE_TIP_GROUPS, lifeCardOn, lifeCards, mainLifeCards, moveLifeCard, toggleLifeCard, type LifeCardId, type LifeSettings } from '@home/shared';
 import { Fragment } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { BottomSheet, Button, Chip } from '../../components';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
@@ -11,9 +12,10 @@ const META = new Map(LIFE_CARDS.map((c) => [c.id, c]));
  * 自訂今天頁：每張卡片可開關、上移下移（附屬的逐 3 小時、空品只能開關）；「和你家有關」可關掉不想看的提醒。
  * 改了立即生效（存在這台裝置）。
  */
-export function CardsSheet({ visible, settings, onClose, onSave }: { visible: boolean; settings: LifeSettings; onClose: () => void; onSave: (next: LifeSettings) => void }) {
+export function CardsSheet({ visible, settings, tdx, onClose, onSave }: { visible: boolean; settings: LifeSettings; tdx: boolean; onClose: () => void; onSave: (next: LifeSettings) => void }) {
   const t = useTheme();
   const cards = lifeCards(settings.cards);
+  const cats = categoriesOf(settings, tdx);
   const main = mainLifeCards(cards);
   const hidden = new Set(settings.hiddenTips ?? []);
   const set = (next: Partial<LifeSettings>) => onSave({ ...settings, ...next });
@@ -46,10 +48,48 @@ export function CardsSheet({ visible, settings, onClose, onSave }: { visible: bo
     );
   };
 
+  // issue 64 分類：關掉的分類不顯示分頁、不請求資料；需要金鑰的先鎖住
+  const catRow = (c: LifeCategoryState, i: number) => {
+    const m = lifeCategoryMeta(c.id);
+    return (
+      <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }} testID={`cat-row-${c.id}`}>
+        <View style={{ flex: 1 }}>
+          <Text style={[t.type.body, { color: t.c.ink }]}>{m.label}</Text>
+          {c.locked ? (
+            <Pressable accessibilityRole="link" onPress={() => { onClose(); router.push('/life/settings' as never); }} testID={`cat-locked-${c.id}`}>
+              <Text style={[t.type.caption, { color: t.accent }]}>需要 TDX 金鑰・到「資料來源」填寫後才能開</Text>
+            </Pressable>
+          ) : <Text style={[t.type.caption, { color: t.c.muted }]}>{m.desc}</Text>}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`上移「${m.label}」`} disabled={i === 0} onPress={() => set({ categories: moveCategory(cats, c.id, -1) })} hitSlop={6} testID={`cat-up-${c.id}`}
+          style={{ padding: t.space[2], borderRadius: t.radius.pill, opacity: i === 0 ? 0.3 : 1 }}>
+          <Icon name="moveUp" size={18} color={t.c.ink2} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`下移「${m.label}」`} disabled={i === cats.length - 1} onPress={() => set({ categories: moveCategory(cats, c.id, 1) })} hitSlop={6} testID={`cat-down-${c.id}`}
+          style={{ padding: t.space[2], borderRadius: t.radius.pill, opacity: i === cats.length - 1 ? 0.3 : 1 }}>
+          <Icon name="moveDown" size={18} color={t.c.ink2} />
+        </Pressable>
+        <Switch value={c.on} disabled={c.locked} onValueChange={(v) => set({ categories: toggleCategory(cats, c.id, v) })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={`開啟「${m.label}」`} testID={`cat-on-${c.id}`} />
+      </View>
+    );
+  };
+
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="自訂今天頁" testID="cards-sheet"
-      footer={<Button label="恢復預設" variant="outline" block onPress={() => set({ cards: undefined, hiddenTips: undefined })} testID="cards-reset" />}>
-      <Text style={[t.type.caption, { color: t.c.muted }]}>只影響畫面；推播提醒與資料查詢照常（到「資料來源」調整）。</Text>
+    <BottomSheet visible={visible} onClose={onClose} title="自訂生活資訊" testID="cards-sheet"
+      footer={<Button label="恢復預設" variant="outline" block onPress={() => set({ cards: undefined, hiddenTips: undefined, categories: undefined, yiJi: undefined })} testID="cards-reset" />}>
+      <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>分類</Text>
+      <Text style={[t.type.caption, { color: t.c.muted }]}>關掉的分類不顯示、也不會去抓資料。停班停課屬安全資訊，一律保留。</Text>
+      {cats.map(catRow)}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch }} testID="yiji-row">
+        <View style={{ flex: 1 }}>
+          <Text style={[t.type.body, { color: t.c.ink }]}>顯示宜忌</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>農民曆的宜與忌，僅供參考</Text>
+        </View>
+        <Switch value={settings.yiJi !== false} onValueChange={(v) => set({ yiJi: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="顯示宜忌" testID="yiji-on" />
+      </View>
+      <View style={{ height: 1, backgroundColor: t.c.divider }} />
+      <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>今天頁卡片</Text>
+      <Text style={[t.type.caption, { color: t.c.muted }]}>只影響畫面；推播提醒照常（到「資料來源」調整）。</Text>
       {main.map((id, i) => (
         <Fragment key={id}>
           {row(id, i)}

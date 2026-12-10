@@ -76,14 +76,20 @@ export const MODULE_SECTIONS: Record<string, Array<{ key: string; label: string;
   ledger: [{ key: 'index', label: '總覽', href: '/ledger' }, { key: 'bills', label: '固定支出', href: '/ledger/bills' }, { key: 'report', label: '報表', href: '/ledger/report' }, { key: 'budget', label: '預算', href: '/ledger/budget' }],
   plans: [{ key: 'index', label: '月曆', href: '/plans' }, { key: 'todos', label: '待辦', href: '/plans/todos' }, { key: 'meals', label: '吃飯', href: '/plans/meals' }, { key: 'goals', label: '目標', href: '/plans/goals' }],
   vehicle: [{ key: 'index', label: '總覽', href: '/vehicle' }, { key: 'insurance', label: '保險', href: '/vehicle/insurance' }, { key: 'booking', label: '調配', href: '/vehicle/booking' }, { key: 'stats', label: '統計', href: '/vehicle/stats' }],
-  life: [{ key: 'index', label: '今天', href: '/life' }, { key: 'transit', label: '車班', href: '/life/transit' }, { key: 'settings', label: '設定', href: '/life/settings' }],
+  life: [{ key: 'index', label: '今天', href: '/life' }, { key: 'settings', label: '設定', href: '/life/settings' }],
 };
 
 /** 目前網址是哪個模組的哪個子頁（不是子頁的，例如 /life/oil，回傳 null） */
-export function sectionsFor(pathname: string): { module: string; value: string; options: Array<{ key: string; label: string; href: string }> } | null {
+const LIFE_PAGES = ['/life/transit', '/life/oil', '/life/invoice', '/life/suspension', '/life/almanac'];
+
+export function sectionsFor(pathname: string, lifeOptions?: Array<{ key: string; label: string; href: string }> | null): { module: string; value: string; options: Array<{ key: string; label: string; href: string }> } | null {
   const path = pathname.split('?')[0].replace(/\/+$/, '') || '/';
   const module = path.split('/')[1] ?? '';
-  const options = MODULE_SECTIONS[module];
+  // #64 生活資訊：分類列依使用者開啟的分類
+  const options = module === 'life' && lifeOptions ? lifeOptions : MODULE_SECTIONS[module];
   const hit = options?.find((o) => o.href === path);
-  return options && hit ? { module, value: hit.key, options } : null;
+  if (options && hit) return { module, value: hit.key, options };
+  // 生活資訊的分類頁（例：沒開的車班）仍顯示分類列，只是不選取任何一項
+  if (module === 'life' && options && LIFE_PAGES.includes(path)) return { module, value: '', options };
+  return null;
 }

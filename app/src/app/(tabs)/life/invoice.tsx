@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Card, EmptyState, Notice, Section, SegmentedControl, useToast } from '../../../components';
+import { BottomSheet, Button, Card, EmptyState, Notice, Section, SegmentedControl, useToast, ModuleHeader } from '../../../components';
 import { useLife } from '../../../features/useLife';
 import { localInvoices, setClaimed } from '../../../data/life';
 import { isModuleOn } from '../../../data/modules';
@@ -53,7 +53,7 @@ export default function LifeInvoice() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
-      <BackHeader title="發票對獎" />
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[4] }}><ModuleHeader title="生活資訊" /></View>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 80, gap: t.space[3] }} testID="life-invoice">
         {!draw || !result ? <EmptyState icon="receipt" text="還沒有中獎號碼。單數月 25 日下午開獎後第一次開 App 會自動取得。" /> : (
           <>

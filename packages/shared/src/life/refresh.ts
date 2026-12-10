@@ -1,3 +1,4 @@
+import { categoryOn, lifeCategories, type LifeCategoryId, type LifeCategoryPref } from './categories';
 import type { LifeCardPref } from './layout';
 import { fetchAirQuality } from './airQuality';
 import { refreshCalendar } from './calendar';
@@ -31,6 +32,10 @@ export interface LifeSettings {
   cards?: LifeCardPref[];
   /** 「和你家有關」關掉的提醒分組（LIFE_TIP_GROUPS 的 id） */
   hiddenTips?: string[];
+  /** #64 分類開關與順序（見 categories.ts lifeCategories；關閉的不發請求） */
+  categories?: LifeCategoryPref[];
+  /** #64 農民曆顯示宜忌（預設開） */
+  yiJi?: boolean;
   /** @deprecated 舊版 TDX 模式（'provider'＝訂閱）；改用 accessModes，讀取用 accessModeOf */
   tdxMode?: string;
 }
@@ -38,6 +43,11 @@ export interface LifeSettings {
 export interface LifeKeys { tdx?: TdxKeys | null; cwa?: string | null; /** Open-Meteo 商用金鑰 */ openMeteo?: string | null }
 
 export const DEFAULT_LIFE_SETTINGS: LifeSettings = { locations: [{ id: 'home', label: '家', district: '臺北市大安區' }], rails: [], buses: [], fuel: '95', push: true };
+
+/** 有 TDX 金鑰或訂閱（車班分類才能開） */
+export const tdxReady = (a: TdxAccessArg) => !!a && !('blocked' in a);
+/** 這台裝置的分類狀態（舊版已設常用車班、站牌時車班預設開） */
+export const categoriesOf = (s: LifeSettings, tdx: boolean) => lifeCategories(s.categories, { tdxReady: tdx, hasRails: s.rails.length > 0 || s.buses.length > 0 });
 
 export const weatherKey = (loc: LifeLocation) => `weather.${loc.district}`;
 
@@ -92,22 +102,25 @@ function summarize(job: LifeJob, value: unknown): LifeJobDone {
 export async function refreshLife(f: LifeFetcher, s: LifeSettings, keys: LifeKeys, nowMs: number, mode: LifeMode = 'auto', access: RefreshAccess = {}, hooks: RefreshHooks = {}): Promise<LifeJobDone[]> {
   const rail = 'rail' in access ? access.rail : keys.tdx;
   const today = taipeiDate(nowMs);
+  // #64：關閉的分類不發任何請求；停班停課（安全資訊）與辦公日曆（連假、補班）照常
+  const cats = categoriesOf(s, tdxReady(rail));
+  const on = (id: LifeCategoryId) => categoryOn(cats, id);
   const seen = new Set<string>();
   const jobs: Array<[LifeJob, () => Promise<unknown> | null]> = [];
   for (const loc of s.locations) {
     if (seen.has(loc.district)) continue;
     seen.add(loc.district);
-    jobs.push([{ id: `weather:${loc.district}`, kind: 'weather' }, () => fetchWeather(f, loc, mode, access.weather)]);
+    if (on('weather')) jobs.push([{ id: `weather:${loc.district}`, kind: 'weather' }, () => fetchWeather(f, loc, mode, access.weather)]);
     // #49 空品與天氣同一次排程
-    jobs.push([{ id: `air:${loc.district}`, kind: 'air' }, () => fetchAirQuality(f, loc.district, mode, access.air)]);
+    if (on('air')) jobs.push([{ id: `air:${loc.district}`, kind: 'air' }, () => fetchAirQuality(f, loc.district, mode, access.air)]);
   }
-  for (const r of s.rails) jobs.push([{ id: `rail:${r.id}`, kind: 'rail' }, () => fetchRail(f, r.kind, r.from, r.to, today, mode, rail, nowMs)]);
-  jobs.push([{ id: 'oil', kind: 'oil' }, () => refreshOil(f, nowMs)]);
-  if (keys.cwa) { const k = keys.cwa; jobs.push([{ id: 'cwa', kind: 'cwa' }, () => fetchCwaAlerts(f, k, mode)]); }
+  if (on('rail')) for (const r of s.rails) jobs.push([{ id: `rail:${r.id}`, kind: 'rail' }, () => fetchRail(f, r.kind, r.from, r.to, today, mode, rail, nowMs)]);
+  if (on('oil')) jobs.push([{ id: 'oil', kind: 'oil' }, () => refreshOil(f, nowMs)]);
+  if (keys.cwa && on('weather')) { const k = keys.cwa; jobs.push([{ id: 'cwa', kind: 'cwa' }, () => fetchCwaAlerts(f, k, mode)]); }
   // #49 發票中獎號碼（開獎時程）、辦公日曆（一年一次）、停班停課（有公告 30 分鐘／沒公告 6 小時，只在開 App 時）
   // 食品回收暫停：食藥署資料集 62 的 json 匯出實際是 12 MB 以上的 ZIP（2026-11-20 實測），無法解析且太耗流量
+  if (on('invoice')) jobs.push([{ id: 'invoice', kind: 'invoice' }, () => refreshDraws(f, nowMs)]);
   jobs.push(
-    [{ id: 'invoice', kind: 'invoice' }, () => refreshDraws(f, nowMs)],
     [{ id: 'calendar', kind: 'calendar' }, () => refreshCalendar(f, nowMs)],
     [{ id: 'suspension', kind: 'suspension' }, () => fetchSuspension(f, mode)],
   );
@@ -130,6 +143,7 @@ export async function pollBuses(f: LifeFetcher, s: LifeSettings, keys: LifeKeys,
   const out: Record<string, LifeResult<BusEta[]>> = {};
   const access = busAccess !== undefined ? busAccess : keys.tdx;
   if (!access || 'blocked' in access) return out;
+  if (!categoryOn(categoriesOf(s, true), 'rail')) return out;
   for (const b of s.buses) out[b.id] = await fetchBusEta(f, access, b.city, b.stationId, nowMs, mode);
   return out;
 }

@@ -1,5 +1,5 @@
 import {
-  cachedCalendar, cachedDraws, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, taipeiDate, weatherKey,
+  cachedCalendar, cachedDraws, categoriesOf, tdxReady, fetchAirQuality, fetchCwaAlerts, fetchRail, fetchRecalls, fetchSuspension, fetchWeather, oilHistory, taipeiDate, weatherKey,
   type AirQuality, type CalendarDay, type InvoiceDraw, type RecallNotice, type Suspension,
   type CwaAlert, type Departure, type Forecast, type LifeKeys, type LifeResult, type LifeSettings, type LifeSourceId, type OilPrice,
   type Entitlement, type MeteoAccessArg, type SubscriptionUsage, type TdxAccessArg, type GpsState, GPS_INITIAL,
@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { emitLifeChange, lifeFetcher, loadClaimed, loadEffectiveLifeKeys, loadLifeSettings, loadRecallIgnored, onLifeChange, setLifeEnabled } from '../data/life';
 import { loadGps, updateGps } from '../data/gps';
+import { setLifeCategories } from '../data/lifeSections';
 import { lifeAuto, lifeJobs, meteoAccessFor, onLifeProgress, runLifeRefresh, tdxAccessFor, whenLifeReady, type LifeJobProgress } from '../data/lifeRefresh';
 import { loadEntitlement, loadSubscriptionUsage } from '../data/entitlement';
 import { isModuleOn } from '../data/modules';
@@ -129,6 +130,8 @@ export function useLife() {
         again.current = false;
         const [settings, eff, gps] = await Promise.all([loadLifeSettings(), loadEffectiveLifeKeys(), loadGps()]);
         const rest = await readAll(settings, eff.keys, Date.now());
+        // #64 分類列（頁首）跟著設定與金鑰更新
+        setLifeCategories(categoriesOf(settings, tdxReady(rest.tdx.rail) || tdxReady(rest.tdx.bus)));
         if (alive.current) setData({ settings, keys: eff.keys, ownKeys: eff.own, sharedBy: eff.sharedBy, gps, ...rest });
       } while (again.current && alive.current);
     })().finally(() => { reading.current = null; });

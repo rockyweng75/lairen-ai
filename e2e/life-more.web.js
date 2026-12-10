@@ -80,6 +80,11 @@ const recall = JSON.stringify([{ 標題名稱: '回收部分「潔淨牌」洗�
   await A.getByTestId('trip-save').click();
   await A.getByTestId('trip-banner').waitFor();
 
+  // issue 64：空品分類預設關閉，先到「自訂」打開
+  await A.goto('http://localhost:8081/life');
+  await A.getByTestId('tab-customize').click();
+  await A.getByTestId('cat-on-air').click();
+  await A.waitForTimeout(300);
   // 今天頁：停班課橫幅、中獎卡、回收警示
   await A.goto('http://localhost:8081/life');
   await A.getByTestId('life-invoice-card').waitFor({ timeout: 15000 });

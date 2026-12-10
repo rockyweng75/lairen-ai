@@ -5,7 +5,7 @@ import type { LifeTip } from './rules';
  * 只影響畫面顯示；查詢仍依「資料來源」設定（推播與桌面小工具也用同一份資料）。
  * 設定存在這台裝置（LifeSettings.cards／hiddenTips），不同步。
  */
-export type LifeCardId = 'suspension' | 'weather' | 'hourly' | 'air' | 'tips' | 'rail' | 'invoice' | 'recall' | 'oil' | 'week';
+export type LifeCardId = 'suspension' | 'weather' | 'hourly' | 'air' | 'almanac' | 'tips' | 'rail' | 'invoice' | 'recall' | 'oil' | 'week';
 
 export interface LifeCardMeta { id: LifeCardId; label: string; desc: string; /** 預設是否顯示 */ on: boolean; /** 附在另一張卡片裡（只能開關，跟著該卡片排序） */ partOf?: LifeCardId }
 
@@ -15,6 +15,7 @@ export const LIFE_CARDS: readonly LifeCardMeta[] = [
   { id: 'weather', label: '目前天氣', desc: '溫度、今天高低溫、降雨機率、濕度', on: true },
   { id: 'hourly', label: '逐 3 小時', desc: '附在目前天氣下方', on: true, partOf: 'weather' },
   { id: 'air', label: '空氣品質', desc: '附在目前天氣裡（模型推估）', on: true, partOf: 'weather' },
+  { id: 'almanac', label: '節氣與農民曆', desc: '農曆、節氣、節日倒數（宜忌可在設定關閉）', on: true },
   { id: 'tips', label: '和你家有關', desc: '降雨撞行程、曬棉被、除濕、連假等提醒', on: true },
   { id: 'rail', label: '常用車班', desc: '每條常用路線的下一班車', on: false },
   { id: 'invoice', label: '發票對獎', desc: '開獎後顯示中獎結果', on: true },
@@ -36,6 +37,9 @@ export const LIFE_TIP_GROUPS: ReadonlyArray<{ id: string; label: string; kinds: 
   { id: 'air', label: '空品與口罩', kinds: ['air', 'mask'] },
   { id: 'oilUp', label: '油價調漲', kinds: ['oilUp'] },
   { id: 'holiday', label: '連假', kinds: ['holiday'] },
+  { id: 'uv', label: '紫外線防曬', kinds: ['uv'] },
+  { id: 'sunset', label: '日落收衣服', kinds: ['sunset'] },
+  { id: 'festival', label: '節日採購', kinds: ['festival'] },
 ];
 
 /**

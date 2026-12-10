@@ -241,6 +241,15 @@
 - 舊版 App 產生的邀請沒有 `exp`：**1.0 前接受**（過渡，避免家人沒更新就加不進來），**1.0 起拒收**（擁有者決定，PR #78；程式 `inviteFreshness` 留 `TODO(1.0)`）
 - 限制：邀請 QR 本身含家庭金鑰，期限只擋住「事後才拿到截圖或文字的人」；兩人同時用同一組加入（還沒同步到對方）都會成功；真正的防線仍是面對面出示＋移除成員時換金鑰（#52）
 
+### 8.7.1 NAS 中繼配對（#105）
+- 中繼設定網頁 `/setup` 只回應家裡網路的直接連線：來源 IP 必須是私有網段，且不能帶 `X-Forwarded-For`、`Forwarded`、`X-Real-IP`、`CF-Connecting-IP`、`True-Client-IP`、`Tailscale-User-Login`（反向代理、Cloudflare Tunnel、Tailscale serve 在本機轉送時來源是 127.0.0.1，靠這些標頭擋掉）；`SETUP_PAGE=0` 可關閉
+- 配對 QR＝中繼位址（Host 為私有 IP 才產生）＋選填外網位址＋一次性配對碼；**不含家庭金鑰、同步權杖、管理密碼**
+- 配對碼 8 碼（去掉易混淆字元）、10 分鐘、用一次就失效、只放記憶體（重啟失效）、同時最多 5 組；錯誤計入權杖錯誤限流（每 IP 每分鐘 30 次）。它的權限只等於「用管理密碼登記一個新家庭」，不能讀寫任何已登記的家庭
+- 管理密碼：`RELAY_SECRET` 優先；Docker 映像預設 `AUTO_SECRET=1`，自動產生 24 bytes 隨機值存 `DATA_DIR/relay-secret`（權限 600），不顯示在網頁
+- 設定網頁：`Cache-Control: no-store`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、CSP `default-src 'none'`（不載入外部資源）
+- 外網位址（`alt`）存在同步設定（裝置 `household.<id>`），跟邀請碼給家人；同樣套用 §8.5 網址政策（外網一律 https）。連不上時依序試兩個位址，請求每次重新簽章
+- `/health` 公開回傳版本與剩餘空間（不含家庭數）；家庭數只顯示在設定網頁
+
 ### 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
 - `redact()` 遮成 `[已遮蔽:種類]`：`sk-…`、`Bearer`、`AIza…`、JWT、GitHub／Slack 權杖、PEM 私鑰、`homeinv1:`／`homeinvbak1:`、網址或 JSON 的 `token=`／`key=`／`apikey=`／`secret=`／`password=`、40 字以上的 base64url／hex 長字串、電子發票號碼、Email、台灣手機與市話、金額（`NT$`、`$`、`元`）；可用 `keep` 保留特定種類
 - `installLogGuards()`（開 App 時）：正式版 `console.log`／`info`／`debug` 不輸出；`warn`／`error` 遮蔽後才輸出並記錄；全域錯誤（手機 `ErrorUtils`、網頁 `error`／`unhandledrejection`）也記錄

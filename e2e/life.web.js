@@ -18,7 +18,7 @@ function forecast() {
   const rp = days.map((d) => (d === sat ? 80 : 10));
   const time = []; const H = { temperature_2m: [], apparent_temperature: [], precipitation_probability: [], precipitation: [], relative_humidity_2m: [], weather_code: [], wind_gusts_10m: [] };
   days.forEach((d, i) => { for (let h = 0; h < 24; h++) { time.push(`${d}T${String(h).padStart(2, '0')}:00`); H.temperature_2m.push(20 + (h > 8 && h < 17 ? 4 : 0)); H.apparent_temperature.push(21); H.precipitation_probability.push(rp[i]); H.precipitation.push(0); H.relative_humidity_2m.push(75); H.weather_code.push(rp[i] > 50 ? 61 : 2); H.wind_gusts_10m.push(5); } });
-  return JSON.stringify({ timezone: 'Asia/Taipei', hourly: { time, ...H }, daily: { time: days, weather_code: rp.map((p) => (p > 50 ? 61 : 2)), temperature_2m_max: days.map(() => 24), temperature_2m_min: days.map(() => 18), precipitation_probability_max: rp, precipitation_sum: rp.map(() => 1), wind_gusts_10m_max: days.map(() => 6) } });
+  return JSON.stringify({ timezone: 'Asia/Taipei', hourly: { time, ...H }, daily: { time: days, weather_code: rp.map((p) => (p > 50 ? 61 : 2)), temperature_2m_max: days.map(() => 24), temperature_2m_min: days.map(() => 18), precipitation_probability_max: rp, precipitation_sum: rp.map(() => 1), wind_gusts_10m_max: days.map(() => 6), sunrise: days.map((d) => `${d}T06:30`), sunset: days.map((d) => `${d}T17:10`) } });
 }
 /** 台鐵：05:00–23:00 每小時一班臺北 → 新竹 */
 function tra() {
@@ -97,13 +97,39 @@ function cpc() {
   const tipText = await A.getByTestId('life-tip-rain').textContent();
   console.log('rain tip:', tipText);
   if (!tipText.includes('降雨 80%')) fail('降雨提醒不對');
-  // issue 100：卡片底部資料來源列；Open-Meteo 附 CC BY 標示
+  // issue 100：卡片底部資料來源列；Open-Meteo 附 CC BY 標示（issue 64 起空品預設關閉，CAMS 標示只在開空品時出現）
   const wsrc = await A.getByTestId('life-weather-source').textContent();
   console.log('weather source:', wsrc);
-  if (!/資料來源：Open-Meteo.*\d\d:\d\d 更新/.test(wsrc) || !wsrc.includes('Weather data by Open-Meteo.com') || !/Generated using Copernicus Atmosphere Monitoring Service Information 20\d\d/.test(wsrc)) fail('天氣卡沒有資料來源列或 CAMS 標示');
+  if (!/資料來源：Open-Meteo.*\d\d:\d\d 更新/.test(wsrc) || !wsrc.includes('Weather data by Open-Meteo.com') || wsrc.includes('Copernicus')) fail('天氣卡資料來源列不對（空品關閉時不應有 CAMS 標示）');
   const osrc = await A.getByTestId('life-oil-source').textContent();
   if (!/資料來源：台灣中油・.*起生效/.test(osrc)) fail(`油價卡沒有資料來源列：${osrc}`);
   await shot('life1-today');
+
+  // issue 64-A：日出日落、節氣卡 → 節氣頁；自訂分類（關掉油價 → 分類列與今天頁都不見）
+  const sun = await A.getByTestId('life-sun').textContent();
+  console.log('sun:', sun);
+  if (!/日出 \d\d:\d\d・日落 \d\d:\d\d/.test(sun)) fail('沒有日出日落');
+  const term = await A.getByTestId('life-almanac-term').textContent();
+  console.log('almanac:', term);
+  await A.getByTestId('tab-almanac').click();
+  await A.getByTestId('life-almanac-page').waitFor();
+  if (!(await A.getByTestId('almanac-terms').textContent()).includes('冬至')) fail('節氣頁沒有二十四節氣');
+  await shot('life1b-almanac');
+  await A.getByTestId('tab-customize').click();
+  await A.getByTestId('cards-sheet').waitFor();
+  await A.getByTestId('cat-on-oil').click();
+  await A.waitForTimeout(500);
+  await shot('life1c-customize');
+  await A.keyboard.press('Escape');
+  await A.goto('http://localhost:8081/life');
+  await A.getByTestId('life-temp').waitFor({ timeout: 15000 });
+  await A.waitForTimeout(500);
+  if (await A.getByTestId('tab-oil').count() || await A.getByTestId('oil-95').count()) fail('關掉油價分類後不應顯示');
+  await A.getByTestId('tab-customize').click();
+  await A.getByTestId('cat-on-oil').click();
+  await A.waitForTimeout(300);
+  await A.goto('http://localhost:8081/life');
+  await A.getByTestId('oil-95').waitFor({ timeout: 10000 });
 
   // 降雨提醒 → 確認面板 → 改期（按了才寫入）→ 提示列可復原
   await A.getByTestId('life-tip-rain').click();
@@ -118,7 +144,9 @@ function cpc() {
   if (after) fail('改期後降雨提醒還在');
 
   // 車班：沒填 TDX 金鑰（車班改版後時刻表需要金鑰或訂閱）→ 顯示路線與「需要金鑰」提示，不發請求
-  await A.getByTestId('tab-transit').click();
+  // issue 64：分類列不放車班；直接開車班頁仍顯示路線與需要金鑰提示
+  if (await A.getByTestId('tab-rail').count()) fail('分類列不應有車班');
+  await A.goto('http://localhost:8081/life/transit');
   await A.getByTestId('life-transit').waitFor();
   await A.locator('[data-testid^="rail-"]').first().waitFor();
   const rail = await A.locator('[data-testid^="rail-"]').first().textContent();
