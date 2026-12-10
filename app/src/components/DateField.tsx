@@ -35,6 +35,9 @@ export function DateField({ label, value, onChange, error, hint, quick = true, t
   );
 }
 
+/** 2027-04-30 → 2027 年 4 月 */
+export const formatMonth = (iso: string) => `${Number(iso.slice(0, 4))} 年 ${Number(iso.slice(5, 7))} 月`;
+
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 /** 2026-11-13 → 2026/11/13（五） */
 export function formatDate(iso: string) {

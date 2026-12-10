@@ -160,28 +160,38 @@ describe('車輛轉成待辦', () => {
 });
 
 describe('驗車週期', () => {
-  it('完成驗車往後推、可復原；不重複就清掉', () => {
+  it('只記月份；固定週期往後推、可復原；不重複就清掉', () => {
     const d = device();
-    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: null, inspectionEveryMonths: 12 }, today)).toMatch('先填下次驗車日');
-    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: '2026-12-20', inspectionEveryMonths: 0 }, today)).toMatch('1–60');
+    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: null, inspectionEveryMonths: 12 }, today)).toMatch('先選下次驗車月份');
+    expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: '2026-12-20', inspectionEveryMonths: 61 }, today)).toMatch('1–60');
     const v = newCar(d, { inspectionDue: '2026-12-20', inspectionEveryMonths: 12 });
+    expect(v().inspectionDue).toBe('2026-12-31');
     const before = v();
     d.run(mutations.completeInspection(before, today));
-    expect(v().inspectionDue).toBe('2027-12-20');
-    d.run(mutations.undoInspection(before.id, '2026-12-20'));
-    expect(v().inspectionDue).toBe('2026-12-20');
-    const once = newCar(d, { name: '機車', inspectionDue: '2026-12-20' });
+    expect(v().inspectionDue).toBe('2027-12-31');
+    d.run(mutations.undoInspection(before.id, '2026-12-31'));
+    expect(v().inspectionDue).toBe('2026-12-31');
+    const once = newCar(d, { name: '機車', inspectionDue: '2026-12-20', inspectionEveryMonths: 0 });
     d.run(mutations.completeInspection(once(), today));
     expect(once().inspectionDue).toBeNull();
     expect(mutations.completeInspection(once(), today)).toMatch('沒有設定驗車日');
   });
+  it('智慧判讀：依車齡排下一次', () => {
+    const d = device();
+    const old = newCar(d, { year: 2016, inspectionDue: '2026-11-01' });
+    d.run(mutations.completeInspection(old(), today));
+    expect(old().inspectionDue).toBe('2027-05-31');
+    const mid = newCar(d, { year: 2019, inspectionDue: '2026-11-01' });
+    d.run(mutations.completeInspection(mid(), today));
+    expect(mid().inspectionDue).toBe('2027-11-30');
+  });
   it('完成驗車待辦也會排下一次', () => {
     const d = device();
     const v = newCar(d, { inspectionDue: '2026-12-01', inspectionEveryMonths: 6 });
-    d.run(mutations.vehicleTodo(d.s, v(), { key: 'inspection', label: '驗車', date: '2026-12-01' }, today));
+    d.run(mutations.vehicleTodo(d.s, v(), { key: 'inspection', label: '驗車', date: '2026-12-31' }, today));
     const todo = todoViews(d.s, null, today)[0];
     d.run(mutations.completeVehicleTodo(d.s, todo.event, todo.due!, { amount: null, type: 'Tax', date: '2026-12-02' }, 'm'));
-    expect(v().inspectionDue).toBe('2027-06-01');
+    expect(v().inspectionDue).toBe('2027-06-30');
   });
 });
 

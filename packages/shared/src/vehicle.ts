@@ -27,7 +27,7 @@ export interface VehicleLike {
   lastServiceDate: string | null;
   insuranceExpiry: string | null;
   inspectionDue: string | null;
-  /** 驗車週期（月）：完成驗車後下次驗車日往後推；null＝不重複 */
+  /** 驗車週期（月）：null／未設＝智慧判讀（依車種與車齡）、0＝不重複、其他＝固定月數；驗車日只記月份，存成該月最後一天 */
   inspectionEveryMonths?: number | null;
   /** 資料版本：2＝保單與保養項目已移轉成新結構（#38） */
   schema?: number;
@@ -132,14 +132,35 @@ export function suggestInspectionMonths(kind: VehicleKind, year: number | null |
   return age >= 10 ? 6 : 12;
 }
 export function validateInspectionEvery(n: number | null | undefined): string | null {
-  if (n == null) return null;
+  if (n == null || n === 0) return null;
   return Number.isInteger(n) && n >= 1 && n <= 60 ? null : '驗車週期需在 1–60 個月';
 }
-/** 完成驗車後的下次驗車日：從原本的到期日按週期往後推到今天之後（逾期驗車不改變週期基準）；不重複回 null */
-export function nextInspectionDue(due: string | null, everyMonths: number | null | undefined, today: string): string | null {
-  if (!everyMonths) return null;
-  let d = due ?? today;
-  do d = addMonths(d, everyMonths); while (d <= today);
+/** 驗車只記月份：任何日期轉成該月最後一天（月底前驗完即可） */
+export function inspectionMonthEnd(iso: string): string {
+  const [y, m] = iso.split('-').map(Number);
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, '0')}-${String(dim).padStart(2, '0')}`;
+}
+/**
+ * 智慧判讀：這次驗車（月份 at）之後隔幾個月再驗。
+ * 不知道出廠年→每年；出廠未滿 5 年→跳到滿 5 年的同月；機車每年；汽車半年後已滿 10 年→每半年，否則每年。
+ */
+export function autoInspectionStep(kind: VehicleKind, year: number | null | undefined, at: string): number {
+  if (!year) return 12;
+  const y = Number(at.slice(0, 4));
+  if (y - year < 5) return (year + 5 - y) * 12;
+  if (kind === 'Motorcycle') return 12;
+  return Number(addMonths(at, 6).slice(0, 4)) - year >= 10 ? 6 : 12;
+}
+/**
+ * 完成驗車後的下次驗車月份（月底）：從原本的驗車月按週期往後推到本月之後（逾期驗車不改變基準）。
+ * everyMonths：0＝不重複（回 null）、null／undefined＝智慧判讀（需 car）、其他＝固定月數。
+ */
+export function nextInspectionDue(due: string | null, everyMonths: number | null | undefined, today: string, car?: { kind: VehicleKind; year?: number | null }): string | null {
+  if (everyMonths === 0) return null;
+  let d = inspectionMonthEnd(due ?? today);
+  do d = inspectionMonthEnd(addMonths(`${d.slice(0, 7)}-01`, everyMonths || autoInspectionStep(car?.kind ?? 'Gasoline', car?.year, d)));
+  while (d.slice(0, 7) <= today.slice(0, 7)); // 這個月剛驗完，本月這一期算已完成
   return d;
 }
 

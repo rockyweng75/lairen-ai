@@ -1,4 +1,4 @@
-import { addDays, allocateUse, nextInspectionDue, validateInspectionEvery, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
+import { addDays, allocateUse, inspectionMonthEnd, nextInspectionDue, validateInspectionEvery, checkModuleToggle, isValidCarrier, ITEM_TEMPLATES, MODULE_REGISTRY, toBase, type ModuleKey, type OpDraft } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { AssetEventRow, AssetRow, batchViews, ItemRow, ScheduleRow, TxRow } from './inventory';
 import { autoShoppingDraft, hasPendingShopping, type EntryFields, type EntryView, type PurchaseLineRow, type ShoppingRow } from './ledger';
@@ -1074,8 +1074,8 @@ export const mutations = {
     if (fields.displacement != null && !(fields.displacement > 0 && fields.displacement < 20000)) return '排氣量需在 1–19,999 cc';
     const everyErr = validateInspectionEvery(fields.inspectionEveryMonths);
     if (everyErr) return everyErr;
-    if (fields.inspectionEveryMonths && !fields.inspectionDue) return '設定驗車週期請先填下次驗車日';
-    const f = { ...fields, name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
+    if (fields.inspectionEveryMonths && !fields.inspectionDue) return '設定驗車週期請先選下次驗車月份';
+    const f = { ...fields, ...(fields.inspectionDue ? { inspectionDue: inspectionMonthEnd(fields.inspectionDue) } : {}), name: fields.name.trim(), plate: fields.plate.trim().toUpperCase(), shared: !!fields.shared };
     if (existing) {
       const { odometer, ...rest } = f;
       // 里程只能透過更新里程或紀錄往上調整
@@ -1087,10 +1087,10 @@ export const mutations = {
     for (const p of presets) ops.push(create('serviceItem', uuid(), { vehicleId: id, name: p.name, everyKm: p.everyKm, everyMonths: p.everyMonths, lastKm: f.odometer, lastDate: today }));
     return { label: `新增「${f.name}」`, ops, ids: { id } };
   },
-  /** 完成驗車：下次驗車日按週期往後推（不重複就清掉）；復原用 undoInspection */
+  /** 完成驗車：下次驗車月按週期（或依車齡智慧判讀）往後推，不重複就清掉；復原用 undoInspection */
   completeInspection(v: VehicleRow, today: string): Mutation | string {
     if (!v.inspectionDue) return '這台車沒有設定驗車日';
-    const next = nextInspectionDue(v.inspectionDue, v.inspectionEveryMonths, today);
+    const next = nextInspectionDue(v.inspectionDue, v.inspectionEveryMonths, today, v);
     return { label: '完成驗車', ops: [patch('vehicle', v.id, { inspectionDue: next })] };
   },
   undoInspection(vehicleId: string, prevDue: string | null): Mutation {

@@ -649,3 +649,4 @@
 - mutations：`saveVehicle` 驗證週期、`completeInspection`／`undoInspection`；`completeVehicleTodo` 完成驗車待辦時排下一次
 - 車輛表單「驗車週期」chips 與建議說明；總覽「接下來」驗車左滑「完成驗車」；e2e vehicle.web.js 補驗車流程
 - 保單一鍵續保：mutations `quickRenewPolicy`／`undoRenewPolicy`；「接下來」左滑「已續保」；完成續保待辦自動續保（金額當新保費）
+- 驗車改只選月份（存月底，`inspectionMonthEnd`）；週期預設智慧判讀（`autoInspectionStep`，null＝自動、0＝不重複）；表單改月份選擇器

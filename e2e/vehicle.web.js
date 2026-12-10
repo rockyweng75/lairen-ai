@@ -36,7 +36,8 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('vehicle-name').fill('家用車');
   await A.getByTestId('vehicle-odometer').fill('48210');
   await A.getByTestId('vehicle-preset-wiper').click(); // 加選雨刷（預設已勾機油、機油濾芯、輪胎）
-  await A.getByTestId('vehicle-insp-due').fill(addDays(today, 10));
+  await A.getByTestId('vehicle-insp-set').click(); // 驗車月份：本月
+  console.log('inspection month:', await A.getByTestId('vehicle-insp-month').textContent());
   await A.getByTestId('vehicle-insp-12').click(); // 每年驗車
   await A.waitForTimeout(400);
   await shot(A, 'v1-vehicle-sheet');
@@ -59,7 +60,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('upcoming-inspection-驗車-action-0').click();
   console.log('inspection done:', await A.getByText(/已完成驗車，下次/).textContent());
   await A.getByText('復原').click();
-  await A.getByText(/10 天後/).first().waitFor();
+  await A.getByText(/年 [0-9]+ 月底前/).first().waitFor(); // 復原後回到本月
 
   // ── 保單 → 續保 ──
   await A.getByTestId('tab-insurance').click();

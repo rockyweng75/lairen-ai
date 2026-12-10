@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
 import type { SwipeAction } from '../../../components/SwipeRow';
-import { formatDate } from '../../../components/DateField';
+import { formatDate, formatMonth } from '../../../components/DateField';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
 import { RecordSheet, VehicleSheet } from '../../../features/VehicleSheets';
 import { LogServiceSheet, QuickOdometerSheet, ServiceItemSheet } from '../../../features/VehicleCareSheets';
@@ -90,9 +90,9 @@ export default function VehicleOverview() {
     const m = mutations.completeInspection(v, today);
     if (typeof m === 'string') return toast.show({ message: m });
     const prev = v.inspectionDue;
-    const next = nextInspectionDue(prev, v.inspectionEveryMonths, today);
+    const next = nextInspectionDue(prev, v.inspectionEveryMonths, today, v);
     mutate(m);
-    toast.show({ message: next ? `已完成驗車，下次 ${formatDate(next)}` : '已完成驗車', onUndo: async () => mutate(mutations.undoInspection(v.id, prev)) });
+    toast.show({ message: next ? `已完成驗車，下次 ${formatMonth(next)}` : '已完成驗車', onUndo: async () => mutate(mutations.undoInspection(v.id, prev)) });
   };
   const renewed = (u: Upcoming) => {
     const p = policiesOf(sync, v.id).find((x) => x.id === u.refId);
@@ -170,7 +170,7 @@ export default function VehicleOverview() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{u.label}{u.window ? `（${u.window}）` : ''}</Text>
                     <Text style={[t.type.caption, { color: u.status === 'over' ? t.c.danger : u.status === 'soon' ? t.c.warning : t.c.muted }]}>
-                      {[u.date ? `${u.kind === 'service' || u.kind === 'warranty' ? '約 ' : ''}${formatDate(u.date)}` : null, u.daysLeft != null ? (u.daysLeft < 0 ? `已過 ${-u.daysLeft} 天` : u.daysLeft === 0 ? '今天' : `${u.daysLeft} 天後`) : null, u.kmLeft != null ? (u.kmLeft >= 0 ? `還有 ${km(u.kmLeft)}` : `超過 ${km(-u.kmLeft)}`) : null].filter(Boolean).join('・')}
+                      {[u.date ? (u.kind === 'inspection' ? `${formatMonth(u.date)}底前` : `${u.kind === 'service' || u.kind === 'warranty' ? '約 ' : ''}${formatDate(u.date)}`) : null, u.daysLeft != null ? (u.daysLeft < 0 ? `已過 ${-u.daysLeft} 天` : u.daysLeft === 0 ? '今天' : `${u.daysLeft} 天後`) : null, u.kmLeft != null ? (u.kmLeft >= 0 ? `還有 ${km(u.kmLeft)}` : `超過 ${km(-u.kmLeft)}`) : null].filter(Boolean).join('・')}
                     </Text>
                   </View>
                   {u.status === 'over' ? <Badge label="已過期" tone="danger" /> : u.status === 'soon' ? <Badge label="快到了" tone="warning" /> : null}

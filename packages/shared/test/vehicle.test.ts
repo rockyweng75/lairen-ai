@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, efficiency, fixedReminders, nextInspectionDue, nextService, suggestInspectionMonths, validateInspectionEvery, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
+import { addMonths, efficiency, fixedReminders, nextInspectionDue, inspectionMonthEnd, autoInspectionStep, nextService, suggestInspectionMonths, validateInspectionEvery, validateOdometer, validateRecord, vehicleStats, type RecordLike, type VehicleLike } from '../src/vehicle';
 
 let n = 0;
 const rec = (p: Partial<RecordLike>): RecordLike => ({ id: `r${++n}`, vehicleId: 'v', type: 'Fuel', date: '2026-01-01', odometer: null, amount: 1000, liters: null, fullTank: true, note: '', isRegularService: false, ...p });
@@ -80,16 +80,34 @@ describe('驗車週期', () => {
     expect(suggestInspectionMonths('Motorcycle', 2010, '2026-12-10')).toBe(12);
     expect(suggestInspectionMonths('Gasoline', null, '2026-12-10')).toBeNull();
   });
-  it('完成驗車後依原到期日往後推到今天之後', () => {
-    expect(nextInspectionDue('2026-12-20', 12, '2026-12-10')).toBe('2027-12-20');
-    expect(nextInspectionDue('2026-06-15', 6, '2026-12-20')).toBe('2027-06-15');
-    expect(nextInspectionDue('2025-03-01', 6, '2026-12-10')).toBe('2027-03-01');
-    expect(nextInspectionDue('2026-12-20', null, '2026-12-10')).toBeNull();
+  it('固定週期：依原驗車月往後推到今天之後，存成月底', () => {
+    expect(nextInspectionDue('2026-12-20', 12, '2026-12-10')).toBe('2027-12-31');
+    expect(nextInspectionDue('2026-06-30', 6, '2026-12-20')).toBe('2027-06-30');
+    expect(nextInspectionDue('2025-03-31', 6, '2026-12-10')).toBe('2027-03-31');
+    expect(nextInspectionDue('2026-08-31', 6, '2026-12-10')).toBe('2027-02-28');
+    expect(nextInspectionDue('2026-12-31', 0, '2026-12-10')).toBeNull();
   });
-  it('週期需在 1–60 個月', () => {
+  it('智慧判讀：依驗車當時的車齡決定間隔', () => {
+    // 未滿 10 年每年；半年後滿 10 年起每半年
+    expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Gasoline', year: 2019 })).toBe('2027-04-30');
+    expect(nextInspectionDue('2026-10-31', null, '2026-10-10', { kind: 'Gasoline', year: 2017 })).toBe('2027-04-30');
+    expect(nextInspectionDue('2027-04-30', null, '2027-04-10', { kind: 'Gasoline', year: 2017 })).toBe('2027-10-31');
+    // 機車滿 10 年仍每年
+    expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Motorcycle', year: 2010 })).toBe('2027-04-30');
+    // 未滿 5 年跳到滿 5 年的同月；不知道出廠年每年
+    expect(nextInspectionDue('2026-04-30', null, '2026-04-10', { kind: 'Gasoline', year: 2024 })).toBe('2029-04-30');
+    expect(nextInspectionDue('2026-04-30', undefined, '2026-04-10')).toBe('2027-04-30');
+    expect(autoInspectionStep('EV', 2015, '2026-04-30')).toBe(6);
+  });
+  it('驗車月份轉月底', () => {
+    expect(inspectionMonthEnd('2027-02-01')).toBe('2027-02-28');
+    expect(inspectionMonthEnd('2028-02-10')).toBe('2028-02-29');
+  });
+  it('週期需在 1–60 個月（0＝不重複）', () => {
     expect(validateInspectionEvery(null)).toBeNull();
+    expect(validateInspectionEvery(0)).toBeNull();
     expect(validateInspectionEvery(12)).toBeNull();
-    expect(validateInspectionEvery(0)).toMatch('1–60');
+    expect(validateInspectionEvery(61)).toMatch('1–60');
     expect(validateInspectionEvery(1.5)).toMatch('1–60');
   });
 });

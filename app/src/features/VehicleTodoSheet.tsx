@@ -36,7 +36,7 @@ export function VehicleTodoSheet({ todo, onClose, onDone }: { todo: { event: Pla
     const renewedOld = m.ops.find((o) => o.entity === 'vehiclePolicy' && o.kind === 'patch');
     mutate(m);
     const msg = amount ? `已完成「${todo.event.title}」，並記入家計簿「交通」` : `已完成「${todo.event.title}」`;
-    onDone(renewedOld ? `已完成「${todo.event.title}」，已續保下一期` : advanced && v.inspectionEveryMonths ? `${msg}，下次驗車已排好` : msg, () => mutate({ label: '復原', ops: [
+    onDone(renewedOld ? `已完成「${todo.event.title}」，已續保下一期` : advanced && v.inspectionEveryMonths !== 0 ? `${msg}，下次驗車已排好` : msg, () => mutate({ label: '復原', ops: [
       ...m.ops.filter((o) => o.kind === 'create').map((o) => ({ entity: o.entity, entityId: o.entityId, kind: 'delete' as const })),
       ...(advanced && !renewedOld ? mutations.undoInspection(v.id, prevDue).ops : []),
       ...(renewedOld ? [{ entity: 'vehiclePolicy', entityId: renewedOld.entityId, kind: 'patch' as const, fields: { renewedBy: null } }] : []),
