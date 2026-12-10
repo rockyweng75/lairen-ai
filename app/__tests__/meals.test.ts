@@ -148,6 +148,7 @@ describe('臨時統計（飲料、宵夜）', () => {
   it('發起 → 家人回覆品項與份數 → 合併清單；只改自己的；截止後不能回覆；通知未回覆者', () => {
     const d = home();
     expect(mutations.createRound({ kind: 'Drink', title: '要訂飲料嗎？', date: TUE, deadline: '15:00' }, null)).toBe('請先加入家庭');
+    expect(mutations.createRound({ kind: 'Drink', title: '要訂飲料嗎？', date: TUE, deadline: '13:00' }, 'mom', at('14:00'))).toBe('截止時間已經過了');
     const c = d.run(mutations.createRound({ kind: 'Drink', title: '要訂飲料嗎？', date: TUE, deadline: '15:00', note: '五十嵐' }, 'mom', at('14:00')), 'mom');
     const id = c.roundId;
     d.run(mutations.replyRound(d.s, { roundId: id, want: true, item: '珍奶半糖少冰', qty: 2 }, at('14:05'), TUE, 'dad'));

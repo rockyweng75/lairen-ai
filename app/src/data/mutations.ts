@@ -18,7 +18,7 @@ import { cleanContact, validateContact, type ContactFields } from '@home/shared'
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
 import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
-import { MEAL_LABEL, MEAL_STATUS_LABEL, roundOpen, roundReplyId, validateRound, validateRoundReply, type MealRoundLike, type RoundKind, type RoundReplyLike, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
+import { MEAL_LABEL, MEAL_STATUS_LABEL, todayTaipei, roundOpen, roundReplyId, validateRound, validateRoundReply, type MealRoundLike, type RoundKind, type RoundReplyLike, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
 import { checkPet, checkPetLock, checkPetWalk, normalizePet, PET_CARE_DAILY_CAP, PET_CARE_KINDS, PET_FOODS, petDays, type PetCareKind, type PetFam, type PetParts, type PetScene } from '@home/shared';
@@ -792,6 +792,7 @@ export const mutations = {
     if (!me) return '請先加入家庭';
     const err = validateRound(input);
     if (err) return err;
+    if (!roundOpen({ date: input.date, deadline: input.deadline }, nowMs, todayTaipei(new Date(nowMs)))) return '截止時間已經過了';
     const roundId = uuid();
     const fields: Omit<MealRoundLike, 'id' | 'createdBy'> & Record<string, unknown> = { kind: input.kind, title: input.title.trim(), date: input.date, deadline: input.deadline, note: input.note?.trim() || null, closed: false, startedAt: nowMs };
     return { label: `發起${input.title.trim()}`, ops: [create('mealRound', roundId, fields)], roundId, undo: { label: '復原統計', ops: [del('mealRound', roundId)] } };
