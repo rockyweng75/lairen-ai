@@ -250,6 +250,9 @@
 - 外網位址（`alt`）存在同步設定（裝置 `household.<id>`），跟邀請碼給家人；同樣套用 §8.5 網址政策（外網一律 https）。連不上時依序試兩個位址，請求每次重新簽章
 - `/health` 公開回傳版本與剩餘空間（不含家庭數）；家庭數只顯示在設定網頁
 
+- #105-B 區網廣播（mDNS `_lairen._tcp`）：TXT 只有版本、中繼代號（8 碼，`DATA_DIR/relay-id`）與設定網頁路徑，不含密碼或配對碼；`MDNS=0` 關閉。App 只收私有網段 IPv4（`foundRelays`）。**同一個 Wi-Fi 上的人可廣播假的中繼**：自動找到的仍要輸入設定網頁上的配對碼並核對代號；即使連到假的中繼，它只拿到家庭金鑰加密的密文與這個家庭的同步權杖（看不到內容），風險是資料不同步，不是外洩
+- Android 原生模組 `expo-lan-discovery` 新增一般權限 `ACCESS_WIFI_STATE`、`CHANGE_WIFI_MULTICAST_STATE`（搜尋期間持有 MulticastLock，結束即釋放），不需要位置權限
+
 ### 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
 - `redact()` 遮成 `[已遮蔽:種類]`：`sk-…`、`Bearer`、`AIza…`、JWT、GitHub／Slack 權杖、PEM 私鑰、`homeinv1:`／`homeinvbak1:`、網址或 JSON 的 `token=`／`key=`／`apikey=`／`secret=`／`password=`、40 字以上的 base64url／hex 長字串、電子發票號碼、Email、台灣手機與市話、金額（`NT$`、`$`、`元`）；可用 `keep` 保留特定種類
 - `installLogGuards()`（開 App 時）：正式版 `console.log`／`info`／`debug` 不輸出；`warn`／`error` 遮蔽後才輸出並記錄；全域錯誤（手機 `ErrorUtils`、網頁 `error`／`unhandledrejection`）也記錄

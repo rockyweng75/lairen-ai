@@ -57,3 +57,25 @@ describe('#105 區網／外網位址自動切換', () => {
     expect(await relayHealth(LAN, fakeFetch([], []))).toBeNull();
   });
 });
+
+describe('#105-B 區網找到的中繼', () => {
+  it('只收私有網段 IPv4、代號正確的；同代號只留一筆；版本過舊標示', async () => {
+    const { foundRelays, normalizePairCode } = await import('../src');
+    const list = foundRelays([
+      { name: 'a', host: '192.168.1.10', port: 8787, txt: { v: RELAY_LATEST_VERSION, id: 'ab12cd34', setup: '/setup' } },
+      { name: 'a6', host: '192.168.1.10', port: 8787, txt: { v: RELAY_LATEST_VERSION, id: 'ab12cd34' } },
+      { name: 'old', host: '10.0.0.5', port: 8787, txt: { v: '0.1.0', id: '00ff00ff' } },
+      { name: 'public', host: '8.8.8.8', port: 8787, txt: { id: '11111111' } },
+      { name: 'v6', host: 'fe80::1', port: 8787, txt: { id: '22222222' } },
+      { name: 'loop', host: '127.0.0.1', port: 8787, txt: { id: '33333333' } },
+      { name: 'noid', host: '192.168.1.11', port: 8787, txt: {} },
+      { name: 'badport', host: '192.168.1.12', port: 0, txt: { id: '44444444' } },
+    ]);
+    expect(list).toEqual([
+      { id: '00ff00ff', url: 'http://10.0.0.5:8787', version: '0.1.0', outdated: true, setup: false },
+      { id: 'ab12cd34', url: 'http://192.168.1.10:8787', version: RELAY_LATEST_VERSION, outdated: false, setup: true },
+    ]);
+    expect(normalizePairCode(' abcd 2345 ')).toBe('ABCD2345');
+    expect(normalizePairCode('abc')).toBeNull();
+  });
+});

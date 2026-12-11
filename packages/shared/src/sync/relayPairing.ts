@@ -1,4 +1,5 @@
 import { compareVersion } from '../legal';
+import { isPrivateHost } from '../security';
 
 /**
  * #105 NAS 中繼：配對 QR、版本、健康檢查、區網／外網位址切換。
@@ -8,7 +9,7 @@ import { compareVersion } from '../legal';
 /** 中繼設定網頁 QR 的開頭（與 relay/src/pairing.ts 相同） */
 export const RELAY_PAIR_PREFIX = 'LAIRENRELAY1:';
 /** 目前發布的中繼版本；比這個舊就提示更新映像（與 relay/src/version.ts 相同） */
-export const RELAY_LATEST_VERSION = '0.2.0';
+export const RELAY_LATEST_VERSION = '0.3.0';
 
 export interface RelayPair {
   /** 家裡網路的位址（例 http://192.168.1.10:8787） */
@@ -115,3 +116,39 @@ export function relayCandidates(primary: string): string[] {
 export const markRelayActive = (primary: string, url: string) => { active.set(norm(primary), norm(url)); };
 /** 測試用 */
 export function resetRelayAlternates() { alternates.clear(); active.clear(); }
+
+// ── #105-B 區網自動找到中繼（mDNS `_lairen._tcp`） ─────────────────
+/** 原生模組回傳的服務（未驗證） */
+export interface DiscoveredService { name?: string; host?: string; port?: number; txt?: Record<string, string> }
+export interface FoundRelay {
+  /** 中繼代號（設定網頁上也有，核對用） */
+  id: string;
+  url: string;
+  version: string | null;
+  outdated: boolean;
+  setup: boolean;
+}
+
+/**
+ * 整理區網找到的中繼：只收私有網段 IPv4（http 只允許家裡網路）、代號格式正確的；同一個代號只留一筆。
+ * 注意：同一個 Wi-Fi 上的人也能廣播假的中繼，所以仍要輸入設定網頁上的配對碼，並核對代號。
+ */
+export function foundRelays(list: readonly DiscoveredService[]): FoundRelay[] {
+  const out = new Map<string, FoundRelay>();
+  for (const s of list) {
+    const id = s.txt?.id;
+    const host = (s.host ?? '').trim();
+    const port = Number(s.port);
+    if (!id || !/^[a-f0-9]{8}$/.test(id) || !/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('127.') || !isPrivateHost(host)) continue;
+    if (!Number.isInteger(port) || port < 1 || port > 65535 || out.has(id)) continue;
+    const v = s.txt?.v && /^\d+\.\d+\.\d+$/.test(s.txt.v) ? s.txt.v : null;
+    out.set(id, { id, url: `http://${host}:${port}`, version: v, outdated: !v || compareVersion(v, RELAY_LATEST_VERSION) < 0, setup: s.txt?.setup === '/setup' });
+  }
+  return [...out.values()].sort((a, b) => a.url.localeCompare(b.url));
+}
+
+/** 使用者輸入的配對碼：去空白、轉大寫；格式不對回 null */
+export function normalizePairCode(input: string): string | null {
+  const c = input.replace(/[\s-]/g, '').toUpperCase();
+  return /^[A-Z0-9]{8}$/.test(c) ? c : null;
+}

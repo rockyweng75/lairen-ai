@@ -676,3 +676,9 @@
 - 測試：relay pairing.test.ts、shared relayPairing.test.ts、app relayAlt.test.ts；e2e `nas-pair.web.js`（relay、relay-sign 回歸通過）
 - 雲端 Docker Hub 回 429，映像未能在本機建置；已用 tsc 產物實跑確認，CI workflow 會建置
 - 文件：docs/nas-relay.md、security §8.7.1、relay/README、sync-design
+
+## 2026-12-11：NAS 中繼區網自動找到（#105-B）
+- relay 0.3.0：mDNS 廣播 `_lairen._tcp`（bonjour-service，TXT：版本、中繼代號、設定網頁路徑）、中繼代號 `DATA_DIR/relay-id`（設定網頁、`/health` 顯示）、`MDNS=0` 關閉；docker-compose 改 `network_mode: host`
+- `@home/shared` `foundRelays`（只收私有網段 IPv4、代號正確、去重、過舊標示）、`normalizePairCode`
+- 原生模組 `app/modules/expo-lan-discovery`（Android NsdManager、MulticastLock、依序解析）；App「家裡找到的伺服器」：點選 → 輸入 8 碼配對碼 → 配對
+- 測試：relay mdns.test.ts（含同機廣播搜尋，CI 略過）、shared foundRelays、app relayDiscovery.test.tsx；原生模組需實機

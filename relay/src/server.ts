@@ -31,6 +31,8 @@ export interface RelayOptions {
   publicUrl?: string;
   /** #105 設定網頁（/setup，只限家裡網路）；預設開啟 */
   setupPage?: boolean;
+  /** #105-B 中繼代號（區網廣播與設定網頁顯示） */
+  relayId?: string;
   /** 測試用：目前時間 */
   now?: () => number;
 }
@@ -297,13 +299,13 @@ export function createRelay(opts: RelayOptions): Server {
       const wait = requestLimit.hit(ip) || authLimit.blocked(ip);
       if (wait) return tooMany(res, wait);
       const url = new URL(req.url ?? '/', 'http://relay');
-      if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼', version: RELAY_VERSION, disk: await diskOf(opts.dataDir) });
+      if (url.pathname === '/health') return json(res, 200, { ok: true, name: '居家倉管同步中繼', version: RELAY_VERSION, ...(opts.relayId ? { id: opts.relayId } : {}), disk: await diskOf(opts.dataDir) });
       // #105 設定網頁：只限家裡網路直接連線（經過反向代理或通道的一律拒絕），每次開啟產生新的一次性配對碼
       if (url.pathname === '/setup' && req.method === 'GET') {
         if (opts.setupPage === false || !fromLan(req.socket.remoteAddress, req.headers)) return json(res, 403, { error: 'setup page is LAN only' });
         const host = lanHost(req.headers.host);
         const p = host ? pairs.issue() : null;
-        const html = await setupPage({ host, publicUrl: opts.publicUrl, code: p?.code ?? null, exp: p?.exp ?? null, disk: await diskOf(opts.dataDir), households: await countHouseholds(opts.dataDir) });
+        const html = await setupPage({ relayId: opts.relayId, host, publicUrl: opts.publicUrl, code: p?.code ?? null, exp: p?.exp ?? null, disk: await diskOf(opts.dataDir), households: await countHouseholds(opts.dataDir) });
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:" });
         return res.end(html);
       }

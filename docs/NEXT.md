@@ -18,7 +18,7 @@
 - #105 映像第一次發布到 GHCR 後，擁有者需到 GitHub Packages 把 `lairen-relay` 設為公開
 - 待確認：#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
-- #133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics：需 `npx expo prebuild --clean` 重建 APK
+- #105-B 新增原生模組 expo-lan-discovery（app/modules）、#133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics：需 `npx expo prebuild --clean` 重建 APK
 - #147 電子寵物與帶寵物出門：已合併；待實機確認舞台動畫、AR 轉動方向與比例、合照位置、計步與定位（見 handoff「電子寵物」）。改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
 - #156 寵物手指互動：已合併；待實機確認舞台與頁面捲動的手勢協調、震動、擊掌位置、甩球手感、AR 手勢（見 handoff「電子寵物」#156）
 - PR #162 AR 優化（透視投影、遠近縮放、One-Euro 濾波、看合照時暫停相機）與表情狀態（自己寵物的生理狀態、病倒躺著、合照選表情）：已合併；待實機確認（見 handoff「電子寵物」）
@@ -37,7 +37,7 @@
 3. ~~#100 生活資訊資料來源標示~~（PR #166 已合併；#64-B 新增臺灣銀行來源時要補齊同樣欄位並查證條款）
 4. ~~#64-A 生活資訊分類擴充、紫外線與日出日落、節氣與農民曆~~（PR #167 已合併；待實機：分類列捲動、收衣服提醒、節日採購提醒）
 5. ~~#105-A NAS 中繼~~（PR #167 已合併；待實機：Synology／QNAP 安裝、掃描配對、Tailscale 外出切換）（擁有者 2026-12-10 指示提前）：Docker 映像發布到 GHCR（CI workflow）＋docker-compose.yml、首次啟動自動產生 RELAY_SECRET 存 DATA_DIR、`/health` 加版本與剩餘空間、區網限定設定網頁顯示配對 QR（位址＋一次性配對碼 10 分鐘，不含家庭金鑰）、App 掃描加入中繼、區網／外網兩組位址自動切換、App 中繼狀態與過舊提示、docs/nas-relay.md（Synology／QNAP、Tailscale／Cloudflare Tunnel／轉 port＋DDNS）、docs/security.md
-6. #105-B mDNS：relay 廣播 `_lairen._tcp`（雲端可做＋單元測試）；App「家裡找到的中繼」需原生 NSD 模組（雲端無法建置，實機驗證）；Synology／QNAP 安裝、Tailscale 需擁有者實機
+6. ~~#105-B mDNS~~（PR 待審；待實機：Android 搜尋、NAS host 網路廣播）：relay 廣播 `_lairen._tcp`（雲端可做＋單元測試）；App「家裡找到的中繼」需原生 NSD 模組（雲端無法建置，實機驗證）；Synology／QNAP 安裝、Tailscale 需擁有者實機
 7. #64-B 匯率與金價（先查證臺灣銀行使用條款）、國道路況、助手查詢意圖
 8. #55 支持開發（自由贊助、集資目標）、未來計畫、許願板（Apps Script 與 #86 共用；Play Billing 需擁有者建商品與服務帳號）
 9. #165 車輛：保費分期繳、電動機車免驗、強制險過期警示、新車驗車與強制險建議（決定事項已定，見 issue）

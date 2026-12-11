@@ -8,19 +8,27 @@
 映像：`ghcr.io/rockyweng75/lairen-relay:latest`（amd64、arm64 都有）。內容就是 `relay/docker-compose.yml`：
 
 ```yaml
+# 來人 AI 同步中繼（NAS 一鍵安裝，教學見 docs/nas-relay.md）
+# Synology Container Manager／QNAP Container Station：建立專案，貼上這份內容即可
 services:
   lairen-relay:
     image: ghcr.io/rockyweng75/lairen-relay:latest
     container_name: lairen-relay
     restart: unless-stopped
-    ports:
-      - "8787:8787"
+    # host 網路：App 才能在家裡網路自動找到中繼（mDNS），中繼直接用 NAS 的 8787 埠
+    # 不想用 host 網路時：刪掉 network_mode，改成 ports: ["8787:8787"]（只能掃 QR Code 配對）
+    network_mode: host
     volumes:
       - ./data:/data
     environment:
       - TZ=Asia/Taipei
+      # 外出用網址（選填，例 Tailscale 的 https 網址）：會放進配對 QR Code
       # - PUBLIC_URL=https://nas.example.ts.net
+      # 關閉區網廣播
+      # - MDNS=0
 ```
+
+`network_mode: host` 讓 App 在家裡網路自動找到中繼（mDNS 廣播只在 host 網路傳得出去）；不想用 host 網路就照註解改成 `ports`，配對改用掃 QR Code。
 
 ### Synology（DSM 7.2 以上，Container Manager）
 1. 套件中心安裝「Container Manager」
@@ -39,16 +47,18 @@ curl -O https://raw.githubusercontent.com/rockyweng75/lairen-ai/main/relay/docke
 docker compose up -d
 ```
 
-第一次啟動會自動產生管理密碼，存在 `data/relay-secret`（平常用不到，配對用 QR Code）。
+第一次啟動會自動產生管理密碼（`data/relay-secret`，平常用不到）與中繼代號（`data/relay-id`，8 碼，設定網頁與 App 都會顯示，核對是同一台）。
 
 ## 2. 用手機配對（每個家庭一次）
 
 1. 手機連家裡的 Wi-Fi，用瀏覽器開 `http://<NAS 的 IP>:8787/setup`（NAS 的 IP 在 DSM／QTS 的「網路」設定裡，例如 192.168.1.10）
 2. App：「家庭與設定 → 同步 → 家裡的伺服器 →『掃描中繼 QR Code』」對準網頁上的 QR Code
+   - 或（Android 新版 APK）在同一個畫面的「家裡找到的伺服器」點選代號和設定網頁相同的那台，輸入網頁上的 8 碼配對碼
 3. 看到「已連上家裡的伺服器，開始同步」就完成；之後用「邀請家人」加入的家人會自動用同一台中繼
 
 - QR Code 只有中繼位址與一次性配對碼（10 分鐘、用一次就失效），**不含家庭金鑰**；過期就重新整理網頁
 - 設定網頁只能在家裡網路直接開啟，經過反向代理、Tailscale serve 或 Cloudflare Tunnel 的請求一律拒絕
+- 同一個 Wi-Fi 上的人也能廣播假的中繼，所以自動找到的也一定要輸入配對碼，並核對中繼代號
 - 一定要用 IP 開網頁（不要用 `nas.local` 名稱），QR Code 上的位址手機才連得到
 
 ## 3. 外出也要同步
@@ -85,9 +95,10 @@ App 會同時記住「家裡網路」與「外出用」兩個位址，家裡網�
 
 ## 5. 環境變數
 
-見 `relay/README.md`。NAS 相關：`PUBLIC_URL`（外出用網址，放進 QR）、`SETUP_PAGE=0`（關閉設定網頁）、`AUTO_SECRET`（映像預設 1）、`RELAY_SECRET`（自訂管理密碼，優先於自動產生的）。
+見 `relay/README.md`。NAS 相關：`PUBLIC_URL`（外出用網址，放進 QR）、`SETUP_PAGE=0`（關閉設定網頁）、`MDNS=0`（關閉區網廣播）、`AUTO_SECRET`（映像預設 1）、`RELAY_SECRET`（自訂管理密碼，優先於自動產生的）。
 
-## 6. 尚未完成（#105-B）
+## 6. 需擁有者實機確認
 
-- 區網自動找到中繼（mDNS `_lairen._tcp`）：App 需要原生模組，實機驗證後推出；目前用設定網頁的 QR Code 配對
-- 需擁有者實機確認：Synology／QNAP 安裝步驟與畫面名稱、Tailscale serve、映像第一次發布後在 GitHub Packages 設為公開
+- Synology／QNAP 安裝步驟與畫面名稱、host 網路下的區網廣播、Tailscale serve
+- Android「家裡找到的伺服器」（新增原生模組 `expo-lan-discovery`，需 `npx expo prebuild --clean` 重新打包）：各廠牌手機搜尋、Wi-Fi 省電模式
+- 映像第一次發布後在 GitHub Packages 設為公開（已完成可略過）

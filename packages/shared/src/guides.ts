@@ -173,7 +173,7 @@ export const GUIDES: readonly Guide[] = [
       { text: '在 NAS 安裝 Docker（Synology 用 Container Manager、QNAP 用 Container Station）' },
       { text: '建立專案，貼上這份 docker-compose 內容後啟動（完整內容見下方連結）', code: 'image: ghcr.io/rockyweng75/lairen-relay:latest' },
       { text: '手機連家裡 Wi-Fi，用瀏覽器開 NAS 的設定網頁（IP 換成 NAS 的）', code: 'http://192.168.1.10:8787/setup' },
-      { text: '回到來人：家庭與設定 → 同步 →「家裡的伺服器」，掃描設定網頁上的 QR Code', button: '掃描中繼 QR Code' },
+      { text: '回到來人：家庭與設定 → 同步 →「家裡的伺服器」，掃描設定網頁上的 QR Code（Android 也可在「家裡找到的伺服器」點選後輸入配對碼）', button: '掃描中繼 QR Code' },
     ],
     links: [{ label: 'NAS 安裝與外出連線教學', url: 'https://github.com/rockyweng75/lairen-ai/blob/main/docs/nas-relay.md' }, { label: '下載 Docker', url: 'https://www.docker.com/get-started/' }],
     notes: ['QR Code 只有伺服器位址與 10 分鐘的一次性配對碼，不含家庭金鑰；家人之後用「邀請家人」加入即可。', 'http 網址只能在家裡 Wi-Fi 同步；外出也要同步請設定 Tailscale 等 https 網址（教學見連結），App 會自動切換。'],

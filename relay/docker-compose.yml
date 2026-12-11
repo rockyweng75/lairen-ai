@@ -5,11 +5,14 @@ services:
     image: ghcr.io/rockyweng75/lairen-relay:latest
     container_name: lairen-relay
     restart: unless-stopped
-    ports:
-      - "8787:8787"
+    # host 網路：App 才能在家裡網路自動找到中繼（mDNS），中繼直接用 NAS 的 8787 埠
+    # 不想用 host 網路時：刪掉 network_mode，改成 ports: ["8787:8787"]（只能掃 QR Code 配對）
+    network_mode: host
     volumes:
       - ./data:/data
     environment:
       - TZ=Asia/Taipei
       # 外出用網址（選填，例 Tailscale 的 https 網址）：會放進配對 QR Code
       # - PUBLIC_URL=https://nas.example.ts.net
+      # 關閉區網廣播
+      # - MDNS=0
