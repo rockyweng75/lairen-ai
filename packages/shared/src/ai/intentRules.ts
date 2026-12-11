@@ -24,7 +24,7 @@ const amountOf = (t: string): number | null => {
   return all.length ? all[all.length - 1] : null;
 };
 const hasQuantityUnit = (t: string) => new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})(?!費)`).test(t.replace(/\d+(\.\d+)?\s*公升/g, ''));
-const isQuestion = (t: string) => /[?嗎呢]|如何|怎樣|怎麼樣|多少|幾|會不會|有沒有|要不要|是不是|查|看看/.test(t);
+const isQuestion = (t: string) => /[?嗎呢]|如何|怎樣|怎麼樣|多少|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
 
 // ── 開畫面 ──
 const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|顯示|查看|叫出)\s*/;
@@ -72,7 +72,9 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['invoice', /發票.*(中|對獎|兌獎|開獎)|對發票|中獎號碼|統一發票/],
   ['alert', /特報|警報|颱風(?!假)/],
   ['rain', /下雨|帶傘|降雨|雨傘/],
-  ['air', /空氣|空品|AQI|PM2\.?5|紫外線/i],
+  ['uv', /紫外線|防曬|曬不曬/],
+  ['air', /空氣|空品|AQI|PM2\.?5/i],
+  ['sun', /日出|日落|天亮|天黑|太陽.*(出來|下山)/],
   ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度/],
   ['oil', /油價|(?:汽油|柴油|92|95|98).*(多少|漲|降|價)/],
   ['fx', /匯率|美元|美金|日圓|日幣|歐元|人民幣|港幣/],
@@ -80,6 +82,9 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['rail', /火車|台鐵|高鐵|班車|車次/],
   ['bus', /公車|客運/],
   ['holiday', /放假|連假|補班|國定假日|上班日|補假/],
+  // 節日問哪天（清明、冬至同時是節氣，問「哪天」算節日）
+  ['festival', /(春節|過年|元宵|清明|端午|七夕|中元|中秋|重陽|冬至|除夕).*(哪天|哪一天|幾號|什麼時候|幾月|還有幾天|還有多久)|下一個節日|最近的?節日/],
+  ['almanac', /節氣|農曆|農民曆|黃曆|宜忌|(今天|明天|後天)?(宜|忌)什麼|適合.*(搬家|嫁娶|開工|動土)/],
 ];
 function lifeRule(t: string, today: string): Intent | null {
   for (const [topic, re] of LIFE) {

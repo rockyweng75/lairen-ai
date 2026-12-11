@@ -682,3 +682,9 @@
 - `@home/shared` `foundRelays`（只收私有網段 IPv4、代號正確、去重、過舊標示）、`normalizePairCode`
 - 原生模組 `app/modules/expo-lan-discovery`（Android NsdManager、MulticastLock、依序解析）；App「家裡找到的伺服器」：點選 → 輸入 8 碼配對碼 → 配對
 - 測試：relay mdns.test.ts（含同機廣播搜尋，CI 略過）、shared foundRelays、app relayDiscovery.test.tsx；原生模組需實機
+
+## 2026-12-11：助手生活查詢（#64-B，僅助手查詢）
+- 意圖主題加 `uv`、`sun`、`almanac`、`festival`；`holiday` 改為讀辦公日曆快取回答（下一個連假、補班、某天放假與否）
+- 規則：紫外線從空氣品質拆出；節日須問「哪天／幾號／什麼時候」才算（問放假仍歸放假）；問句判斷加「什麼、哪」
+- 農曆表修正：ICU 在新月接近午夜時差一天，用 Meeus 新月公式比對 1901–2099，修正 8 個月份（2027 春節 2/6、2030 春節 2/3 等；1929 年前與 2057-09 不修），見 scripts/gen-lunar-table.js
+- 匯率與金價（待查證臺灣銀行條款）、國道路況不在本次範圍

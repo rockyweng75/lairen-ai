@@ -34,6 +34,23 @@ for (let ms = START; ; ms += DAY) {
   }
   monthLen++;
 }
+// ICU 的農曆在新月接近午夜（台灣時間）時會差一天。以下是用 Meeus 新月公式（含行星修正項、ΔT）算出、
+// 台灣時間的正確初一（新月離午夜 2–14 分鐘）；1929 年前大陸曆法用北京地方時，ICU 結果是對的，不修；
+// 2057-09-28 只差 1 分鐘，無法確定，不修。2027 春節 2/6、2030 春節 2/3、1954 春節 2/3 與公開曆表相符。
+const FIX_MONTH_START = ['1954-02-03', '1955-02-22', '1999-01-17', '2012-08-17', '2018-11-08', '2027-02-06', '2030-02-03', '2070-03-12'];
+{
+  const flat = [];
+  let at = START;
+  for (const y of years) y.months.forEach((len, i) => { flat.push({ y, i, start: at }); at += len * DAY; });
+  for (const iso of FIX_MONTH_START) {
+    const want = Date.parse(`${iso}T00:00:00Z`);
+    const k = flat.findIndex((m) => Math.abs(m.start - want) === DAY);
+    if (k < 1) throw new Error(`找不到要修正的月份 ${iso}`);
+    const d = (flat[k].start - want) / DAY; // 1＝表上晚一天：前一個月少一天、這個月多一天
+    flat[k - 1].y.months[flat[k - 1].i] -= d;
+    flat[k].y.months[flat[k].i] += d;
+  }
+}
 // 每年一個數字：位元 0–12＝第 1..13 個月是否 30 天（依實際順序，含閏月）、位元 13–16＝閏幾月（0＝沒有）
 const codes = years.map((y) => {
   if (y.months.length !== (y.leap ? 13 : 12)) throw new Error(`${y.year} 月數不對`);
@@ -43,7 +60,7 @@ const codes = years.map((y) => {
 });
 const out = `/**
  * 農曆月份表（自動產生，勿手改：node scripts/gen-lunar-table.js）
- * 來源：Node 內建 ICU 的農曆（chinese calendar，UTC+8，與台灣中央氣象署相同）。
+ * 來源：Node 內建 ICU 的農曆（chinese calendar，UTC+8，與台灣中央氣象署相同），新月接近午夜的 8 個月份另行修正（見產生器 FIX_MONTH_START）。
  * 範圍：農曆 ${years[0].year}–${years[years.length - 1].year} 年；${years[0].year} 年正月初一＝1901-02-19。
  * 每年一個數字：位元 0–12＝第 1..13 個月（依實際順序，含閏月）是否 30 天、位元 13–16＝閏幾月（0＝沒有）。
  */
