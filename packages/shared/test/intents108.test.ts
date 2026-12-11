@@ -60,7 +60,7 @@ describe('#108 欄位擷取', () => {
     expect(p('油價多少').topic).toBe('oil');
     expect(p('明天停班停課嗎').topic).toBe('suspension');
     expect(p('發票中了嗎').topic).toBe('invoice');
-    expect(p('美元匯率').topic).toBe('fx');
+    expect(p('美元匯率').intent).not.toBe('life_query'); // 64-B 移除匯率與金價
     expect(p('今天天氣不錯').intent).toBe('unknown');
     // 64-B：紫外線、日出日落、農民曆、節日（問哪天才算節日；問放假算放假）
     expect(p('紫外線強嗎').topic).toBe('uv');

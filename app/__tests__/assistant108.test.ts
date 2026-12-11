@@ -126,7 +126,7 @@ describe('#108 上鎖與生活資訊', () => {
     expect(formatLifeAnswer('weather', '2026-11-29', today, { weather }).text).toContain('還沒有天氣');
     expect(formatLifeAnswer('oil', null, today, { oil: [{ effective: '2026-11-24', prices: { '92': 28.9, '95': 30.4 } }] }).text).toBe('中油 11/24 起：92 28.9、95 30.4 元／公升。');
     expect(formatLifeAnswer('suspension', null, today, { suspension: { active: false, updatedAt: null, entries: [] } }).text).toContain('沒有停班停課');
-    expect(formatLifeAnswer('fx', null, today, {}).text).toContain('沒有提供');
+    expect(formatLifeAnswer('alert', null, today, {}).text).toContain('沒有提供');
   });
   it('64-B：紫外線、日出日落、農民曆、節日、放假補班', () => {
     const hourly = [10, 11, 12, 13].map((h) => ({ time: `${today}T${h}:00`, temp: 20, feels: null, rainProb: 0, rain: 0, humidity: 60, code: 1, gust: null, uv: h === 13 ? 2 : 6 }));

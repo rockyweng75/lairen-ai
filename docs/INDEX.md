@@ -2,7 +2,7 @@
 
 開發時先看這裡，找到相關章節後只讀那一段（用章節標題搜尋），不要整份讀完。docs/archive/ 內是封存紀錄，平常不需要讀。
 
-## docs/data-model.md（154 KB，900 行）
+## docs/data-model.md（153 KB，900 行）
 
 - L3 開發原則
 - L12 技術
