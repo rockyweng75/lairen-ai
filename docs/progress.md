@@ -688,3 +688,10 @@
 - 規則：紫外線從空氣品質拆出；節日須問「哪天／幾號／什麼時候」才算（問放假仍歸放假）；問句判斷加「什麼、哪」
 - 農曆表修正：ICU 在新月接近午夜時差一天，用 Meeus 新月公式比對 1901–2099，修正 8 個月份（2027 春節 2/6、2030 春節 2/3 等；1929 年前與 2057-09 不修），見 scripts/gen-lunar-table.js
 - 匯率與金價從 #64 移除（意圖主題 fx、gold 刪除）；國道路況也移除（高公局資料庫在雲端連不上、TDX 需金鑰，擁有者決定不做）
+
+## 2026-12-11：支持開發、未來計畫、許願板（#55-A）
+- `@home/shared` support.ts：自由贊助價格選項與 `nearestTier`、公開 JSON 解析與讀取時機、許願排序、集資目標、內建未來計畫
+- `feedback/public.js`＋workflow `support-public.yml`：每天把許願票數、回報狀態、集資進度（`feedback/goals.json`）發布到 GitHub Pages
+- App：設定「關於」加支持開發、未來計畫；`/support`（自由贊助：網頁版 GitHub Sponsors、Android 顯示準備中；集資目標與進度；評分、回報、分享）、`/support/roadmap`、`/support/wishes`（唯讀）
+- 隱私權政策 1.2.5（次版本，不需重新同意）：補 3.14 下載公開 JSON 與 GitHub Sponsors 連結
+- #55-B 待做：Google Play 自由贊助（滑桿與金額對應已備好）、贊助者許願與投票（Apps Script 驗證 purchaseToken）
