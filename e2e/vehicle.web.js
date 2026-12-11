@@ -42,6 +42,10 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await shot(A, 'v1-vehicle-sheet');
   await A.getByTestId('vehicle-save').click();
   await A.getByTestId('vehicle-odo').waitFor();
+  // issue 165：新增車輛後建議新增強制險（頁面內提示，不擋操作）
+  await A.getByTestId('vehicle-ask-compulsory').waitFor();
+  console.log('ask compulsory:', await A.getByTestId('vehicle-ask-compulsory').isVisible());
+  await A.getByTestId('vehicle-ask-compulsory-no').click();
   console.log('service items:', await A.locator('[data-testid^="svcitem-detail-"]').count());
   // ── 驗車週期：完成後自動排下一次（＋1 年），可復原 ──
   {
@@ -80,6 +84,24 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('policy-save').click();
   await A.getByText(/已續保強制險/).waitFor();
   console.log('after renew:', await A.getByTestId('policy-period-強制險').textContent(), '| policies shown:', await A.locator('[data-testid="policy-強制險"]').count());
+
+  // ── issue 165：任意險季繳 → 固定支出 ──
+  await A.getByTestId('policy-add').click();
+  await A.getByTestId('policy-kind').getByText('任意險').click();
+  await A.getByTestId('policy-insurer').fill('國泰產險');
+  await A.getByTestId('policy-term-1').click();
+  await A.getByTestId('policy-premium').fill('12001');
+  await A.getByTestId('policy-plan-Quarterly').click();
+  console.log('plan hint:', await A.getByTestId('policy-plan-hint').textContent());
+  await A.waitForTimeout(300);
+  await shot(A, 'v2b-policy-plan');
+  await A.getByTestId('policy-save').click();
+  console.log('plan toast:', await A.getByText(/季繳已加入固定支出/).textContent());
+  await A.goto('http://localhost:8081/ledger/bills');
+  await A.getByText(/家用車 任意險保費/).first().waitFor();
+  console.log('bill listed:', await A.getByText(/家用車 任意險保費/).count() > 0);
+  await A.goto('http://localhost:8081/vehicle');
+  await A.getByTestId('vehicle-odo').waitFor();
 
   // ── 補登保養：勾兩個項目 ──
   await A.getByTestId('tab-index').click();

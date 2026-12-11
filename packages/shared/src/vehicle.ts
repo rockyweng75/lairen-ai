@@ -1,10 +1,16 @@
 /** 車輛管理（data-model §7）：里程、加滿到加滿油耗、保養、統計、固定提醒 */
 import { addDays } from './stock';
 
-export type VehicleKind = 'Gasoline' | 'EV' | 'Hybrid' | 'Motorcycle';
+export type VehicleKind = 'Gasoline' | 'EV' | 'Hybrid' | 'Motorcycle' | 'EMotorcycle';
 export type RecordType = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Tax' | 'Insurance' | 'Parking';
 
-export const VEHICLE_KIND_LABEL: Record<VehicleKind, string> = { Gasoline: '汽油', EV: '電動', Hybrid: '油電', Motorcycle: '機車' };
+export const VEHICLE_KIND_LABEL: Record<VehicleKind, string> = { Gasoline: '汽油', EV: '電動', Hybrid: '油電', Motorcycle: '機車', EMotorcycle: '電動機車' };
+/** #165 電動車（汽車或機車）：能源記充電／度、免燃料費 */
+export const isElectric = (k: VehicleKind) => k === 'EV' || k === 'EMotorcycle';
+/** 機車（燃油或電動）：驗車與保養週期依機車 */
+export const isMotorcycle = (k: VehicleKind) => k === 'Motorcycle' || k === 'EMotorcycle';
+/** 免驗車：電動機車免排氣定檢 */
+export const inspectionExempt = (k: VehicleKind) => k === 'EMotorcycle';
 export const RECORD_LABEL: Record<RecordType, string> = { Fuel: '加油', Charge: '充電', Service: '保養', Repair: '維修', Tax: '稅費', Insurance: '保險', Parking: '停車' };
 /** 必填里程的紀錄類型 */
 export const NEEDS_ODOMETER: readonly RecordType[] = ['Fuel', 'Charge', 'Service', 'Repair'];
@@ -12,8 +18,8 @@ export const NEEDS_ODOMETER: readonly RecordType[] = ['Fuel', 'Charge', 'Service
 export type CostGroup = 'energy' | 'maintenance' | 'fees' | 'parking';
 export const COST_GROUP_LABEL: Record<CostGroup, string> = { energy: '能源', maintenance: '保養維修', fees: '稅費保險', parking: '停車' };
 export const costGroup = (t: RecordType): CostGroup => (t === 'Fuel' || t === 'Charge' ? 'energy' : t === 'Service' || t === 'Repair' ? 'maintenance' : t === 'Parking' ? 'parking' : 'fees');
-export const energyType = (k: VehicleKind): RecordType => (k === 'EV' ? 'Charge' : 'Fuel');
-export const energyUnit = (k: VehicleKind) => (k === 'EV' ? { amount: '度', eff: 'km/度' } : { amount: '公升', eff: 'km/L' });
+export const energyType = (k: VehicleKind): RecordType => (isElectric(k) ? 'Charge' : 'Fuel');
+export const energyUnit = (k: VehicleKind) => (isElectric(k) ? { amount: '度', eff: 'km/度' } : { amount: '公升', eff: 'km/L' });
 
 export interface VehicleLike {
   id: string;
@@ -127,10 +133,10 @@ export interface Reminder { key: string; label: string; date: string; daysLeft: 
  * 機車出廠滿 5 年每年排氣定檢（電動機車免）。未滿 5 年或不知道出廠年回 null。
  */
 export function suggestInspectionMonths(kind: VehicleKind, year: number | null | undefined, today: string): number | null {
-  if (!year) return null;
+  if (!year || inspectionExempt(kind)) return null;
   const age = Number(today.slice(0, 4)) - year;
   if (age < 5) return null;
-  if (kind === 'Motorcycle') return 12;
+  if (isMotorcycle(kind)) return 12;
   return age >= 10 ? 6 : 12;
 }
 export function validateInspectionEvery(n: number | null | undefined): string | null {
@@ -151,7 +157,7 @@ export function autoInspectionStep(kind: VehicleKind, year: number | null | unde
   if (!year) return 12;
   const y = Number(at.slice(0, 4));
   if (y - year < 5) return (year + 5 - y) * 12;
-  if (kind === 'Motorcycle') return 12;
+  if (isMotorcycle(kind)) return 12;
   return Number(addMonths(at, 6).slice(0, 4)) - year >= 10 ? 6 : 12;
 }
 /**
@@ -160,9 +166,11 @@ export function autoInspectionStep(kind: VehicleKind, year: number | null | unde
  */
 export function inspectionDueFromMonth(month: number | null | undefined, today: string, everyMonths: number | null | undefined, car?: { kind: VehicleKind; year?: number | null }): string | null {
   if (!month) return null;
+  // 電動機車免排氣定檢：智慧判讀不排驗車（使用者選了固定週期才排）
+  if (everyMonths == null && car && inspectionExempt(car.kind)) return null;
   const y = Number(today.slice(0, 4));
   const year = car?.year ?? null;
-  const half = everyMonths === 6 || (everyMonths == null && !!year && car?.kind !== 'Motorcycle' && y - year >= 10);
+  const half = everyMonths === 6 || (everyMonths == null && !!year && !(car && isMotorcycle(car.kind)) && y - year >= 10);
   const months = half ? [month, ((month + 5) % 12) + 1] : [month];
   const at = (yy: number, mm: number) => inspectionMonthEnd(`${yy}-${String(mm).padStart(2, '0')}-01`);
   if (everyMonths == null && year && y - year < 5) return at(year + 5, month);
@@ -178,23 +186,24 @@ export function validateInspectionMonth(n: number | null | undefined): string | 
  */
 export function nextInspectionDue(due: string | null, everyMonths: number | null | undefined, today: string, car?: { kind: VehicleKind; year?: number | null }): string | null {
   if (everyMonths === 0) return null;
+  if (everyMonths == null && car && inspectionExempt(car.kind)) return null;
   let d = inspectionMonthEnd(due ?? today);
   do d = inspectionMonthEnd(addMonths(`${d.slice(0, 7)}-01`, everyMonths || autoInspectionStep(car?.kind ?? 'Gasoline', car?.year, d)));
   while (d.slice(0, 7) <= today.slice(0, 7)); // 這個月剛驗完，本月這一期算已完成
   return d;
 }
 
-/** 固定提醒：牌照稅 4/1–4/30（營業用另有 10/1–10/31）、公路養管費 7/1–7/31（有油箱的車）、強制險到期、驗車 */
+/** 固定提醒：牌照稅 4/1–4/30（營業用另有 10/1–10/31）、公路養管費 7/1–7/31（有油箱的車，電動車與電動機車不收）、強制險到期、驗車 */
 export function fixedReminders(v: VehicleLike, today: string): Reminder[] {
   const y = Number(today.slice(0, 4));
   const yearly = (mmdd: string) => (today <= `${y}-${mmdd}` ? `${y}-${mmdd}` : `${y + 1}-${mmdd}`);
   const out: Reminder[] = [];
   // 營業用車分兩期：取比較近的那一期
   const apr = yearly('04-30');
-  const oct = v.use === 'business' && v.kind !== 'EV' ? yearly('10-31') : null;
+  const oct = v.use === 'business' && !isElectric(v.kind) ? yearly('10-31') : null;
   const tax = oct && oct < apr ? oct : apr;
   out.push({ key: 'licenseTax', label: '使用牌照稅', date: tax, daysLeft: days(today, tax), window: tax === oct ? '10/1–10/31' : '4/1–4/30' });
-  if (v.kind !== 'EV') {
+  if (!isElectric(v.kind)) {
     const fee = yearly('07-31');
     out.push({ key: 'fuelFee', label: '公路養管費', date: fee, daysLeft: days(today, fee), window: '7/1–7/31' });
   }
@@ -268,4 +277,17 @@ export function monthlyCosts(records: RecordLike[], months: string[]): Array<{ m
     for (const r of records) if (r.date.startsWith(month)) g[costGroup(r.type)] += r.amount;
     return { month, ...g, total: g.energy + g.maintenance + g.fees + g.parking };
   });
+}
+
+/**
+ * #165 新車建議（只是建議，畫面要讓使用者確認；已經填了值就不覆蓋）：
+ * 填了出廠年月時，驗車月份建議為出廠月（發照月通常接近出廠月），智慧判讀從滿 5 年那年開始排；電動機車不建議驗車月份。
+ */
+export function newVehicleSuggestion(input: { kind: VehicleKind; year: number | null | undefined; month: number | null | undefined; inspectionMonth: number | null | undefined }, today: string): { inspectionMonth: number | null; firstInspection: string | null } {
+  if (inspectionExempt(input.kind) || !input.year || !input.month || input.month < 1 || input.month > 12) return { inspectionMonth: input.inspectionMonth ?? null, firstInspection: null };
+  const month = input.inspectionMonth ?? input.month;
+  return { inspectionMonth: month, firstInspection: inspectionDueFromMonth(month, today, null, { kind: input.kind, year: input.year }) };
+}
+export function validateMadeMonth(n: number | null | undefined): string | null {
+  return n == null || (Number.isInteger(n) && n >= 1 && n <= 12) ? null : '出廠月份需在 1–12 月';
 }

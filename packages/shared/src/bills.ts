@@ -44,6 +44,10 @@ export interface BillLike {
   taxKey?: TaxKey | null;
   /** 起算日：截止日早於這天的期別不算（建立時＝今天） */
   startDate: string;
+  /** #165 結束日：截止日晚於這天的期別不算（保費分期＝保單到期日）；null＝沒有結束 */
+  endDate?: string | null;
+  /** #165 第一期金額（保費分期除不盡的餘數放在第一期）；第一期＝起算日那個月 */
+  firstAmount?: number | null;
   active: boolean;
   /** 個人帳（只有本人看得到）；null＝家庭共用 */
   ownerUserId?: string | null;
@@ -181,11 +185,14 @@ const paymentKey = (billId: string, period: string) => `${billId}:${period}`;
 export const billPaymentId = (billId: string, period: string) => `billpay:${billId}:${period}`;
 
 /** 金額：固定金額；依上期估算＝最近一期已繳的金額（沒有時用預設金額，都沒有＝null，要求輸入） */
-export function estimateAmount(b: Pick<BillLike, 'id' | 'amount' | 'estimate'>, payments: readonly BillPaymentLike[]): number | null {
-  if (!b.estimate) return b.amount;
+export function estimateAmount(b: Pick<BillLike, 'id' | 'amount' | 'estimate'> & Partial<Pick<BillLike, 'firstAmount' | 'startDate'>>, payments: readonly BillPaymentLike[], period?: string): number | null {
+  if (!b.estimate) return b.firstAmount != null && b.startDate && period === b.startDate.slice(0, 7) ? b.firstAmount : b.amount;
   const last = payments.filter((p) => p.billId === b.id && !p.skipped && p.amount != null).sort((a, c) => c.period.localeCompare(a.period) || c.paidAt.localeCompare(a.paidAt))[0];
   return last?.amount ?? b.amount ?? null;
 }
+
+/** 有結束日的帳單：查詢範圍不超過結束日 */
+const endCap = (b: Pick<BillLike, 'endDate'>, to: string) => (b.endDate && b.endDate < to ? b.endDate : to);
 
 /**
  * 待繳的期別：起算日後到今天為止沒繳也沒略過的（逾期，最多 12 期），加上下一期（今天以後第一期）。
@@ -194,13 +201,12 @@ export function estimateAmount(b: Pick<BillLike, 'id' | 'amount' | 'estimate'>, 
 export function openDues(b: BillLike, payments: readonly BillPaymentLike[], today: string, cal: OfficeCalendar | null): BillDue[] {
   if (!b.active) return [];
   const done = new Set(payments.filter((p) => p.billId === b.id).map((p) => paymentKey(p.billId, p.period)));
-  const amount = estimateAmount(b, payments);
   const make = (o: BillOccurrence): BillDue => {
     const s = shiftDue(o.rawDue, cal);
-    return { ...o, bill: b, due: s.date, shifted: s.shifted, unknown: s.unknown, status: billStatus(s.date, today, b.remindDays), daysLeft: daysBetween(today, s.date), amount };
+    return { ...o, bill: b, due: s.date, shifted: s.shifted, unknown: s.unknown, status: billStatus(s.date, today, b.remindDays), daysLeft: daysBetween(today, s.date), amount: estimateAmount(b, payments, o.period) };
   };
   const from = b.startDate > shiftDate(today, -400) ? b.startDate : shiftDate(today, -400);
-  const all = occurrencesBetween(b, from, shiftDate(today, 800)).filter((o) => !done.has(paymentKey(b.id, o.period))).map(make);
+  const all = occurrencesBetween(b, from, endCap(b, shiftDate(today, 800))).filter((o) => !done.has(paymentKey(b.id, o.period))).map(make);
   const overdue = all.filter((x) => x.due < today).slice(-12);
   const next = all.find((x) => x.due >= today);
   return next ? [...overdue, next] : overdue;
@@ -208,7 +214,7 @@ export function openDues(b: BillLike, payments: readonly BillPaymentLike[], toda
 
 /** 下一期（不論是否已繳；畫面「下次」用） */
 export function nextOccurrence(b: BillLike, today: string, cal: OfficeCalendar | null): (BillOccurrence & ShiftedDue) | null {
-  const o = occurrencesBetween(b, today < b.startDate ? b.startDate : today, shiftDate(today, 800))[0];
+  const o = occurrencesBetween(b, today < b.startDate ? b.startDate : today, endCap(b, shiftDate(today, 800)))[0];
   return o ? { ...o, ...shiftDue(o.rawDue, cal) } : null;
 }
 
@@ -222,9 +228,9 @@ export function monthBills(bills: readonly BillLike[], payments: readonly BillPa
   const out: BillDue[] = [];
   for (const b of bills) {
     if (!b.active) continue;
-    const amount = estimateAmount(b, payments);
-    for (const o of occurrencesBetween(b, shiftDate(from, -10), to)) {
+    for (const o of occurrencesBetween(b, shiftDate(from, -10), endCap(b, to))) {
       if (o.rawDue < b.startDate) continue;
+      const amount = estimateAmount(b, payments, o.period);
       const s = shiftDue(o.rawDue, cal);
       if (s.date < from || s.date > to) continue;
       const p = byKey.get(paymentKey(b.id, o.period));
@@ -330,16 +336,17 @@ const FUEL_CAR_PRIVATE: readonly Bracket[] = [[500, 2160], [600, 2880], [1200, 4
 const FUEL_MOTO: readonly Bracket[] = [[50, 300], [125, 450], [250, 600], [500, 900], [600, 1200], [1200, 1800], [Infinity, 2010]];
 
 export const VEHICLE_FEE_SOURCES = {
-  licenseTax: '使用牌照稅法第 6 條附表（財政部稅務入口網牌照稅稅額表）；營業用車分 4 月、10 月兩期各繳半年；電動車：2025-12-23 立法院三讀延長至 2030-12-31，地方政府得免徵',
-  fuelFee: '公路養管費（原汽車燃料使用費）費額表（交通部公路局，經 TVBS、Money101 交叉比對）；電動車目前不徵收，預計 2030 年起徵收',
+  licenseTax: '使用牌照稅法第 6 條附表（財政部稅務入口網牌照稅稅額表）；營業用車分 4 月、10 月兩期各繳半年；電動車與電動機車（第 5 條）：2025-12-23 立法院三讀延長至 2030-12-31，地方政府得免徵',
+  fuelFee: '公路養管費（原汽車燃料使用費）費額表（交通部公路局，經 TVBS、Money101 交叉比對）；電動車與電動機車目前不徵收，預計 2030 年起徵收',
   checkedAt: BILL_RULES_CHECKED_AT,
 } as const;
 
-export interface VehicleFeeInput { kind: 'Gasoline' | 'EV' | 'Hybrid' | 'Motorcycle'; cc: number | null | undefined; use?: VehicleUse | null }
+export interface VehicleFeeInput { kind: 'Gasoline' | 'EV' | 'Hybrid' | 'Motorcycle' | 'EMotorcycle'; cc: number | null | undefined; use?: VehicleUse | null }
+const electric = (k: VehicleFeeInput['kind']) => k === 'EV' || k === 'EMotorcycle';
 
-/** 使用牌照稅估算（年）；不知道排氣量回 null；電動車免徵回 0 */
+/** 使用牌照稅估算（年）；不知道排氣量回 null；電動車與電動機車免徵回 0（使用牌照稅法第 5 條，至 2030-12-31） */
 export function licenseTaxFor(v: VehicleFeeInput): number | null {
-  if (v.kind === 'EV') return 0;
+  if (electric(v.kind)) return 0;
   if (!v.cc || !(v.cc > 0)) return null;
   if (v.kind === 'Motorcycle') return pick(LICENSE_MOTO, v.cc);
   return pick(v.use === 'business' ? LICENSE_CAR_BUSINESS : LICENSE_CAR_PRIVATE, v.cc);
@@ -351,13 +358,13 @@ export function licenseTaxFor(v: VehicleFeeInput): number | null {
  */
 export function licenseTaxPlan(v: VehicleFeeInput): { frequency: BillFrequency; months: number[]; dueDay: number; windowStart: number; amount: number | null } {
   const year = licenseTaxFor(v);
-  if (v.use === 'business' && v.kind !== 'EV') return { frequency: 'HalfYear', months: [4, 10], dueDay: 31, windowStart: 1, amount: year == null ? null : Math.round(year / 2) };
+  if (v.use === 'business' && !electric(v.kind)) return { frequency: 'HalfYear', months: [4, 10], dueDay: 31, windowStart: 1, amount: year == null ? null : Math.round(year / 2) };
   return { frequency: 'Yearly', months: [4], dueDay: 30, windowStart: 1, amount: year };
 }
 
-/** 公路養管費（原汽車燃料使用費）估算（年，自用）；營業用與不知道排氣量回 null；電動車回 0 */
+/** 公路養管費（原汽車燃料使用費）估算（年，自用）；營業用與不知道排氣量回 null；電動車與電動機車回 0 */
 export function fuelFeeFor(v: VehicleFeeInput): number | null {
-  if (v.kind === 'EV') return 0;
+  if (electric(v.kind)) return 0;
   if (!v.cc || !(v.cc > 0) || v.use === 'business') return null;
   return pick(v.kind === 'Motorcycle' ? FUEL_MOTO : FUEL_CAR_PRIVATE, v.cc);
 }

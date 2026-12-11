@@ -166,15 +166,15 @@
 - 分類（#81 新增）：居住（房租、房貸、管理費）、電信網路、保險、稅費、教育
 
 ### 固定支出與繳費提醒（#81，`@home/shared` bills）
-**RecurringBill**（entity `recurringBill`）：Name、Kind（Utility／Telecom／Management／Rent／Insurance／HealthInsurance／NationalPension／Tuition／Subscription／Tax／Other）、Category（家計簿分類）、Frequency（Monthly／BiMonthly／Quarterly／HalfYear／Yearly／Custom）、Months（期別月份：每兩個月＝單月 [1,3,…] 或雙月 [2,4,…]；每季、每半年＝起始月推得；每年＝指定月份；Custom＝月份清單）、DueDay（每期第幾日，超過月底取月底）、WindowStart?（繳納期間起日）、DueOffset?（截止日在期別月份後第幾個月：國民年金 3、健保自付 1）、Amount?、Estimate（依上期估算）、RemindDays（預設 [7, 1]）、PaymentMethod?、VehicleId?、PolicyId?、TaxKey?、StartDate（建立日；截止日更早的期別不算）、Active、OwnerUserId?
+**RecurringBill**（entity `recurringBill`）：Name、Kind（Utility／Telecom／Management／Rent／Insurance／HealthInsurance／NationalPension／Tuition／Subscription／Tax／Other）、Category（家計簿分類）、Frequency（Monthly／BiMonthly／Quarterly／HalfYear／Yearly／Custom）、Months（期別月份：每兩個月＝單月 [1,3,…] 或雙月 [2,4,…]；每季、每半年＝起始月推得；每年＝指定月份；Custom＝月份清單）、DueDay（每期第幾日，超過月底取月底）、WindowStart?（繳納期間起日）、DueOffset?（截止日在期別月份後第幾個月：國民年金 3、健保自付 1）、Amount?、Estimate（依上期估算）、RemindDays（預設 [7, 1]）、PaymentMethod?、VehicleId?、PolicyId?、TaxKey?、StartDate（建立日；截止日更早的期別不算）、EndDate?（#165：截止日晚於這天的期別不算；保費分期＝最後一期日期）、FirstAmount?（#165：第一期＝起算日那個月的金額，保費分期除不盡的餘數）、Active、OwnerUserId?
 **BillPayment**（entity `billPayment`）：BillId、Period（YYYY-MM，期別月份）、PaidAt、Amount、EntryId（記帳）、Skipped（略過這期）、PaymentMethod、operationId
 - 個人帳：帳單與繳費紀錄整筆用個人金鑰加密（`sealed`，同個人帳目），只有本人裝置解得開，也只在本人裝置顯示與提醒（通知 owners＝本人、`ref.personal`）；共用的繳費紀錄 id 固定 `billpay:<帳單>:<期別>`（兩台同時標記只有一筆），個人的用隨機 id
 - 期別與截止日（`occurrencesBetween`、`occurrenceOf`）；截止日遇放假日順延到下一個上班日（`shiftDue`，人事行政總處辦公日曆 §9 #49；補班日照常）；該年度沒有日曆資料時不順延並標示「假日資料未更新」
 - 待繳（`openDues`）：起算日後沒繳也沒略過的逾期期別（最多 12 期）＋下一期；暫停的不列。狀態：逾期／今天截止／快到期（進入提醒天數）／未到期
-- 金額（`estimateAmount`）：固定金額；依上期估算＝最近一期已繳金額，沒有上期用預設金額，都沒有＝要求輸入
+- 金額（`estimateAmount(帳單, 繳費紀錄, 期別)`）：固定金額（有 FirstAmount 時第一期用它）；依上期估算＝最近一期已繳金額，沒有上期用預設金額，都沒有＝要求輸入
 - 「已繳」（`mutations.payBill`）：帶入金額（可改）→ 記一筆支出（帳單分類、付款方式記住上次＝最近一筆繳費紀錄）＋BillPayment，同一個 operationId；連車輛的牌照稅、燃料費另建車輛「稅費」紀錄（統計一起算，個人帳不建）；提示列「復原」一起軟刪除（`undoCreates`）。「略過這期」（`skipBillPeriod`）不記帳，可復原
 - 逾期：今天頁「待繳費用」與通知持續顯示，直到標記已繳或略過這期
-- 範本（`BILL_TEMPLATES`）：生活（電費單／雙月、水費、瓦斯、電信網路、管理費月／季／年、房租房貸、學費補習、訂閱、健保自付）、保險（壽險、醫療險、房屋火險地震險；年／半年／季／月）、國民年金、稅費（牌照稅、綜所稅、房屋稅、燃料費、地價稅）、營業稅（統一發票每兩個月、小規模每季）；**車險沿用車輛管理的保單**，不重複建立
+- 範本（`BILL_TEMPLATES`）：生活（電費單／雙月、水費、瓦斯、電信網路、管理費月／季／年、房租房貸、學費補習、訂閱、健保自付）、保險（壽險、醫療險、房屋火險地震險；年／半年／季／月）、國民年金、稅費（牌照稅、綜所稅、房屋稅、燃料費、地價稅）、營業稅（統一發票每兩個月、小規模每季）；**車險沿用車輛管理的保單**，不重複建立；保單選分期繳時由保單自動產生連結的固定支出（#165，見 §7）
 - 稅費日期常數（`TAX_SCHEDULE`，附出處；查證日期 `BILL_RULES_CHECKED_AT`＝2026-12-02）：牌照稅 4/1–4/30（營業用車分 4/1–4/30、10/1–10/31 兩期各半年，`licenseTaxPlan`）、綜所稅 5/1–5/31、房屋稅 5/1–5/31、公路養管費（原汽車燃料使用費，115 年起帳單更名）7/1–7/31、地價稅 11/1–11/30、營業稅（統一發票）1/15、3/15、5/15、7/15、9/15、11/15、小規模 2/1–2/10、5/1–5/10、8/1–8/10、11/1–11/10、國民年金每 2 個月一期次次月底、健保自付預設次月底（查無明確官方期限，依繳款單為準）
 - 牌照稅、燃料費估算（`licenseTaxFor`、`fuelFeeFor`）：車輛加選填「排氣量 cc」（`displacement`）與用途（`use` 自用／營業用）；金額表為使用牌照稅法第 6 條附表（財政部稅務入口網稅額表）、公路養管費費額表（自用小客車 4,200cc 以下已查證；4,201cc 以上與機車未查證，以公路局為準；營業用要自行輸入）；電動車兩者為 0（牌照稅地方免徵至 2030-12-31）；150cc 以下機車免牌照稅
 - 設了連車輛的牌照稅或燃料費帳單，車輛的固定提醒（§7）就不再重複通知（`billTaxVehicles`）
@@ -292,23 +292,26 @@
 ## 7. 車輛管理
 以「什麼時候到期」為主記錄每台車的保險與保修；家裡共用的車可以預約調配（#38）。頁首分段：總覽、保險、調配、統計（#63 前為底部選單）。
 
-**Vehicle**：Name、Model、Year、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
+**Vehicle**：Name、Model、Year、MadeMonth?（#165 出廠月份 1–12）、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車 / EMotorcycle 電動機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
 - InspectionMonth?（固定驗車月份 1–12，通常是發照月；表單只選月份）、InspectionDue?（下一期，由 `inspectionDueFromMonth` 算出：本月還沒驗算本月，否則下一個該月；每半年時該月與 6 個月後輪流；存成月底 `inspectionMonthEnd`；月份與週期沒改時儲存不變動）、InspectionEveryMonths?（驗車週期：null／未設＝智慧判讀（預設）、0＝不重複、1–60＝固定月數）
   - 智慧判讀（`autoInspectionStep`，依驗車當時車齡）：不知道出廠年→每年；出廠未滿 5 年→跳到滿 5 年的同月；機車每年；汽車半年後滿 10 年→每半年，否則每年（台灣規定：汽車滿 5 年每年 1 次、滿 10 年每年 2 次，機車滿 5 年每年排氣定檢）
   - 完成驗車（「接下來」左滑「完成驗車」或完成驗車待辦）：`nextInspectionDue` 從原驗車月按週期往後推到本月之後（逾期驗車不改基準；本月驗完算本期完成）；不重複就清掉；可復原。通知 key 含到期日，每一期都會重新提醒
   - 設定固定週期需先選驗車月份；畫面顯示「YYYY 年 M 月底前」
 - 保單一鍵續保（`quickRenewPolicy`）：「接下來」保單到期左滑「已續保」或完成續保待辦，沿用 `renewalDraft` 順延一期（保單號碼清空、保費沿用上一期；待辦填金額就當新保費，不另記支出），舊保單標記已續保；新一期到期前依提醒天數再通知；可復原（`undoRenewPolicy`）
+- 電動機車（#165，`isElectric`、`isMotorcycle`、`inspectionExempt`）：能源記充電／度；智慧判讀不排驗車（免排氣定檢；使用者選了固定週期才排）；保養清單用電動機車版本（齒輪油、輪胎、煞車皮、煞車油、小電瓶）；不繳公路養管費、免牌照稅（同電動車，使用牌照稅法第 5 條至 2030-12-31）；舊的機車維持燃油機車
+- 新車建議（#165，`newVehicleSuggestion`）：選出廠月份時，若還沒選驗車月份就建議為出廠月（畫面標示、可改；已經選了不覆蓋），智慧判讀從滿 5 年那年開始排；新增車輛後總覽顯示「要新增強制險嗎？」，按「新增強制險」開保單表單（強制險、生效日今天、1 年期），按儲存才寫入；「之後再說」關閉
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
-**VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?
+**VehiclePolicy**（保險）：VehicleId、Kind（Compulsory 強制險 / Voluntary 任意險 / Rider 附加險）、Insurer、PolicyNo、Coverage（險種說明）、StartDate、EndDate、Premium?、AgentName、AgentPhone、Photo?（沿用憑證照片儲存）、RemindDays（預設 30、7）、RecordId?、RenewedBy?、PayPlan?（#165 繳費方式：Once 一次繳（預設）／Yearly 年繳／HalfYear 半年繳／Quarterly 季繳／Monthly 月繳）、BillId?（分期連結的固定支出）
 - 到期狀態：進入提醒天數內「快到期」，過了「已過期」（`@home/shared` `policyStatus`）
 - 期數：表單可選 1／2／3 年期（`POLICY_TERMS`、`policyEndFor`＝生效日加 N 年前一天；改生效日時到期日跟著期數走），不是整年就顯示「自訂」
 - 續保：沿用目前保單建立下一期（整月期保單順延同樣月數，如 2 年期順延 2 年、半年期順延半年；其他維持相同天數；其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
 - 保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算）；修改保費同步更新、清空保費時刪除
+- 分期繳（#165，`payPlansFor`、`installmentsFor`）：只有整月期保單可分期，至少 2 期（年繳只有多年期）；保費填**總額**，每期＝總額 ÷ 期數取整、餘數放第一期；每期日期＝生效日起每隔 N 個月。產生一筆連結保單的家庭固定支出（Kind Insurance、分類交通、截止日＝生效日那天、StartDate＝生效日、EndDate＝最後一期日期（保單迄日差 1 天也不多排一期）、Amount＝每期、FirstAmount＝第一期），沿用 §5 的提醒、標記已繳（記帳＋車輛保險紀錄）；**不在生效日記總額**。改成一次繳時軟刪除固定支出並改記一筆保費；再改回分期還原同一筆。續保沿用繳費方式（`renewalDraft`），完成續保待辦填的金額當成總額；復原續保連新的固定支出一起刪；刪除保單時固定支出一起軟刪除（已繳的期別與帳目保留），復原時還原。固定支出畫面編輯時保留 EndDate，改了金額就不再用 FirstAmount
 **VehicleClaim**（理賠）：PolicyId、Date、Reason、Amount?、Status（Open 處理中 / Closed 已結案）
 **ServiceItem**（保養項目，取代單一 ServiceEveryKm/Months）：VehicleId、Name、EveryKm?、EveryMonths?、LastKm、LastDate
 - 先到為準；進度條＝已用比例（里程、時間取高者）；剩 10% 里程或 14 天標「快到了」，超過標「已過期」（`serviceItemStatus`）
-- 依車種的建議清單（`SERVICE_PRESETS`：汽油／油電、電動、機車；機油、輪胎、煞車油、電瓶、冷氣濾網、雨刷…），新增車輛時勾選
+- 依車種的建議清單（`SERVICE_PRESETS`：汽油／油電、電動、機車、電動機車；機油、輪胎、煞車油、電瓶、冷氣濾網、雨刷…），新增車輛時勾選
 - 補登保養（`mutations.logService`）：只要日期（今天／昨天／上週／選日期，不可晚於今天）與項目（快到期的預先勾選，可加其他）；勾選的項目各自重新起算；里程、金額選填——沒填里程用目前里程起算，沒填金額只留紀錄不記帳（之後在紀錄補上金額才記入家計簿）
 **VehicleBooking**（共用車調配）：VehicleId、MemberId、Kind（Use 用車 / Block 保養停用）、Start、End（台灣時間 YYYY-MM-DDTHH:mm）、Cancelled、ReturnedAt?
 - 預約只要時間：車輛＋起訖時間（時長快捷 1 小時／3 小時／半天＝4 小時／整天＝到當天 24:00）；預約人自動是自己；不問用途
@@ -322,7 +325,7 @@
 - 每筆有金額的紀錄同步寫入家計簿「交通」支出；刪除時一併刪除
 - 里程更新驗證：不可小於目前值；單次增加 > 5,000 km 需確認
 - 統計：每公里成本＝期間總花費 ÷ 行駛里程（含能源、保養維修、稅費保險停車）；月均里程不含未滿月
-- 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（非電動車）、驗車；有對應的固定支出帳單（§5 #81）時改由繳費提醒
+- 固定提醒：使用牌照稅 4/1–4/30、汽車燃料使用費 7/1–7/31（非電動車、非電動機車）、驗車（電動機車智慧判讀不排）；有對應的固定支出帳單（§5 #81）時改由繳費提醒
 - 排氣量 cc（`displacement`）、用途（`use` 自用／營業用）：選填，估算牌照稅與燃料費（#81）
 - 總覽「接下來」（`upcomingFor`）：保單到期、保養項目、驗車、牌照稅、燃料費、保固，依日期排序（只有里程的項目依月均里程推估日期）；快捷：快速里程、補登保養、加油、預約用車；到期都進通知中心與到期總覽（/due「車輛」）
 - 快速里程（`completeOdometer`）：數字鍵盤、帶入上次里程、+10／+50／+100／+500；可只打後幾碼（上次 48,210，打 500 → 48,500；打 100 → 49,100，比上次小時往上進一位）；入口：總覽快捷、車輛標籤長按、助手「家用車 48500」（開快速里程確認後才寫入）、桌面小工具「記里程」

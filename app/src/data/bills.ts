@@ -19,7 +19,7 @@ export interface PaymentView extends PaymentFields { id: string; ownerUserId: st
 /** 解開個人帳（session.openPrivate）；沒有時個人帳一律不顯示 */
 export type PrivateOpener = <T>(sealed: string) => T | null;
 
-const BILL_FIELDS = ['name', 'kind', 'category', 'frequency', 'months', 'dueDay', 'windowStart', 'dueOffset', 'amount', 'estimate', 'remindDays', 'paymentMethod', 'vehicleId', 'policyId', 'taxKey', 'startDate', 'active'] as const;
+const BILL_FIELDS = ['name', 'kind', 'category', 'frequency', 'months', 'dueDay', 'windowStart', 'dueOffset', 'amount', 'estimate', 'remindDays', 'paymentMethod', 'vehicleId', 'policyId', 'taxKey', 'startDate', 'endDate', 'firstAmount', 'active'] as const;
 export function pickBillFields(f: BillFields): BillFields {
   const out: Record<string, unknown> = {};
   for (const k of BILL_FIELDS) out[k] = (f as unknown as Record<string, unknown>)[k] ?? null;

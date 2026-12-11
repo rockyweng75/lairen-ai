@@ -177,7 +177,7 @@ export function purchaseList(s: SyncState, today: string): Array<{ itemId: strin
 
 /** 家裡車輛的油品（依車種：汽油車預設 95；機車 92；電動車不顯示） */
 export function vehicleFuels(s: SyncState): Array<{ name: string; fuel: '92' | '95' | null }> {
-  return liveRows<{ name: string; kind: string; isDeleted: boolean }>(s, 'vehicle').map((v) => ({ name: v.name, fuel: v.kind === 'EV' ? null : v.kind === 'Motorcycle' ? '92' : '95' }));
+  return liveRows<{ name: string; kind: string; isDeleted: boolean }>(s, 'vehicle').map((v) => ({ name: v.name, fuel: v.kind === 'EV' || v.kind === 'EMotorcycle' ? null : v.kind === 'Motorcycle' ? '92' : '95' }));
 }
 
 /** 生活資訊推播（降雨、大雨強風）：模組啟用且設定開啟時，由快取的早上預報計算 */

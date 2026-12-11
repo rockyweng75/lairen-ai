@@ -1,4 +1,4 @@
-import { addDays, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, monthlyCosts, shiftMonth, vehicleStats, type CostGroup } from '@home/shared';
+import { addDays, COST_GROUP_LABEL, efficiency, isElectric, energyType, energyUnit, formatNtd, monthlyCosts, shiftMonth, vehicleStats, type CostGroup } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,13 +48,13 @@ export default function VehicleStats() {
   const hints: string[] = [];
   if (stats.total > 0 && stats.groups.maintenance / stats.total >= 0.4) hints.push(`保養維修佔 ${Math.round((stats.groups.maintenance / stats.total) * 100)}%，比例偏高，可以比較保養廠報價。`);
   const last3 = eff.points.slice(-3);
-  if (eff.average && last3.length === 3 && last3.every((p) => p.value < eff.average!)) hints.push(`最近 3 次${v.kind === 'EV' ? '電耗' : '油耗'}都低於平均，檢查胎壓或冷氣使用。`);
+  if (eff.average && last3.length === 3 && last3.every((p) => p.value < eff.average!)) hints.push(`最近 3 次${isElectric(v.kind) ? '電耗' : '油耗'}都低於平均，檢查胎壓或冷氣使用。`);
   const winter = eff.points.filter((p) => ['12', '01', '02'].includes(p.date.slice(5, 7)));
   const summer = eff.points.filter((p) => ['06', '07', '08'].includes(p.date.slice(5, 7)));
   if (winter.length && summer.length) {
     const avg = (xs: typeof winter) => xs.reduce((n, p) => n + p.value, 0) / xs.length;
     const diff = Math.round((avg(summer) / avg(winter) - 1) * 100);
-    if (Math.abs(diff) >= 8) hints.push(`夏季${v.kind === 'EV' ? '電耗' : '油耗'}比冬季${diff > 0 ? '好' : '差'} ${Math.abs(diff)}%。`);
+    if (Math.abs(diff) >= 8) hints.push(`夏季${isElectric(v.kind) ? '電耗' : '油耗'}比冬季${diff > 0 ? '好' : '差'} ${Math.abs(diff)}%。`);
   }
   if (list.length > 1 && stats.costPerKm != null) {
     for (const o of list.filter((x) => x.id !== v.id)) {
@@ -78,7 +78,7 @@ export default function VehicleStats() {
           {[
             ['總花費', formatNtd(stats.total), 'stat-total'],
             ['每公里成本', stats.costPerKm != null ? `NT$ ${stats.costPerKm}` : '—', 'stat-cpk'],
-            [`平均${v.kind === 'EV' ? '電耗' : '油耗'}`, eff.average != null ? `${eff.average} ${unit.eff}` : '—', 'stat-eff'],
+            [`平均${isElectric(v.kind) ? '電耗' : '油耗'}`, eff.average != null ? `${eff.average} ${unit.eff}` : '—', 'stat-eff'],
             ['月均里程', stats.monthlyKm != null ? `${stats.monthlyKm.toLocaleString('en-US')} km` : '資料不足', 'stat-monthly'],
           ].map(([label, value, id]) => (
             <Card key={id} style={{ width: '47%', flexGrow: 1, gap: 2 }}>
@@ -120,7 +120,7 @@ export default function VehicleStats() {
           </Card>
         </Section>
 
-        <Section title={`${v.kind === 'EV' ? '電耗' : '油耗'}趨勢（加滿到加滿）`}>
+        <Section title={`${isElectric(v.kind) ? '電耗' : '油耗'}趨勢（加滿到加滿）`}>
           <Card style={{ gap: t.space[3] }}>
             {recent.length ? (
               <>
