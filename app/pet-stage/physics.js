@@ -1,7 +1,7 @@
 /* 電子寵物舞台的球物理（issue 156）：純函式，給 engine.js 用，也給單元測試（app/__tests__/petPhysics.test.ts）。
  * 單位：舞台座標（寬 400、地面 y＝250 是球心）與秒。由 scripts/gen-pet-stage.js 嵌進舞台 HTML。
  */
-/* exported PET_BALL_R, PET_GRAV, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity */
+/* exported PET_BALL_R, PET_GRAV, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, PET_BALL_IDLE_SEC, petBallCanPick, petBallPickUp, petBallIdleEnd, petBallFirstCatch */
 const PET_BALL_R = 12;
 const PET_GRAV = 1400;
 const PET_GROUND_Y = 250;
@@ -55,4 +55,30 @@ function petThrowVelocity(trail, away) {
   return { vx, vy };
 }
 
-if (typeof module !== 'undefined') module.exports = { PET_BALL_R, PET_GRAV, PET_GROUND_Y, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity };
+/* issue 174 球撿起來再丟：寵物玩完球後球留在地上（rest），手指按到球就撿回手上（hold）再丟；
+ * 球在地上 PET_BALL_IDLE_SEC 秒沒碰就結束。一次玩球不管丟幾次只記一次照顧（firstCatch）。 */
+const PET_BALL_IDLE_SEC = 20;
+/** 按的位置撿得到球嗎：球在地上等，或貓、抱球的動物正在玩（狗叼著、跑去遠處叼的不能搶） */
+function petBallCanPick(g, x, y, habit) {
+  const ok = g.ph === 'rest' || (g.ph === 'play' && !g.far && habit !== 'dog');
+  return ok && g.bx != null && Math.hypot(x - g.bx, y - g.by) <= PET_BALL_R + 28;
+}
+/** 撿起來：回到手上，清掉上一次丟球的狀態（回傳 true＝撿到） */
+function petBallPickUp(g, x, y, habit) {
+  if (!petBallCanPick(g, x, y, habit)) return false;
+  g.ph = 'hold'; g.vx = 0; g.vy = 0; g.w = 0; g.sq = 0; g.far = null; g.fin = null; g.bonk = null; g.tr = null;
+  g.throws = (g.throws || 0) + 1;
+  return true;
+}
+/** 球在地上太久沒碰：結束玩球 */
+function petBallIdleEnd(g, t) {
+  return g.ph === 'rest' && !g.touch && g.tr != null && t - g.tr >= PET_BALL_IDLE_SEC;
+}
+/** 接到或撲到球：第一次才回報（照顧紀錄只記一次） */
+function petBallFirstCatch(g) {
+  if (g.caught) return false;
+  g.caught = true;
+  return true;
+}
+
+if (typeof module !== 'undefined') module.exports = { PET_BALL_R, PET_GRAV, PET_GROUND_Y, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, PET_BALL_IDLE_SEC, petBallCanPick, petBallPickUp, petBallIdleEnd, petBallFirstCatch };

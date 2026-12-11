@@ -701,3 +701,9 @@
 - App：車輛表單加電動機車與出廠月份；新增車輛後「要新增強制險嗎？」提示卡；保單表單「繳費方式」與每期金額；`savePolicy`／`deletePolicy`／`restorePolicy` 連動固定支出
 - 電動機車牌照稅沿用電動車規定（使用牌照稅法第 5 條至 2030-12-31，#81 時的查證），官方網站雲端連不到，未重新查證
 - #165-B 待做：強制險過期警示、車輛停用／已出售
+
+## 2026-12-11：寵物球撿起來再丟（#174-A）
+- `pet-stage/physics.js`：`petBallCanPick`、`petBallPickUp`、`petBallIdleEnd`（`PET_BALL_IDLE_SEC`＝20）、`petBallFirstCatch`
+- `engine.js`：玩球新增 `rest` 階段（球留在地上、寵物看著球）；`gestureDown` 按到球撿回 `hold`；點場景球擺設開始玩球（考慮 ±800 的擺設複本）；`interacted` 一次玩球只送一次；按「結束」把球擺設放回球的位置（修正飛行中結束時球擺設消失）
+- 單元測試 `petTouch.test.ts`（撿球條件、閒置結束、只記一次）；e2e `pet.web.js`（再丟、結束、點擺設球）
+- #174-B 待做：AR 點畫面讓寵物走過去

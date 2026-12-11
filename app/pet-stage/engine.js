@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -65,13 +65,24 @@
   function gestureDown(f, e) {
     if (act && act.g) {
       const g = act.g, n = act.n;
-      if (n === 'ball' && g.ph !== 'hold') return false;
+      /* issue 174：球在地上（或貓、抱球的動物正在玩）按到球就撿起來再丟 */
+      if (n === 'ball' && g.ph !== 'hold') {
+        if (!petBallPickUp(g, f.x, f.y, P.habit)) return false;
+        act.face = g.bx > walkX ? 1 : -1; SND.chirp(); buzz('light');
+      }
       if ((n === 'feed' && g.b >= 3) || (n === 'bath' && g.ph !== 'scrub')) return false;
       g.touch = true; g.ever = true; g.px = g.py = null;
       if (n === 'five') { const hit = g.ready && Math.hypot(f.x - g.tgx, f.y - g.tgy) < 42; g.tap = { x: f.x, y: f.y, t: f.t0, hit }; if (hit) { g.ph = 'hit'; g.t1 = f.t0; g.hits++; SND.clap(); buzz('heavy'); for (let i = 0; i < 6; i++) spawn('star', g.tgx, g.tgy); if (g.hits === 1) post({ type: 'interacted', kind: 'five' }); } }
       return true;
     }
     if (busy()) return false;
+    /* issue 174：點場景上的球擺設＝撿起來開始玩球 */
+    if (!AR && hasProp('ball') && Math.hypot(wrapD(f.x - ballX), f.y - 250) <= BALL_R + 28) {
+      if (!interact('ball', true) || !act.g) return false;
+      const g = act.g; g.ph = 'hold'; g.cx = Math.max(150, Math.min(250, walkX)); g.bx = f.x - wrapD(f.x - ballX); g.by = 250; g.ang = 0; g.w = 0; g.sq = 0; g.touch = true; g.ever = true;
+      act.face = ballX > walkX ? 1 : -1; SND.chirp(); buzz('light');
+      return true;
+    }
     /* 按在寵物身上：上半身摸頭、下半身搔癢 */
     const at = petHit(e.clientX, e.clientY);
     if (at == null) return false;
@@ -568,7 +579,7 @@
             /* 狗：球在空中經過嘴邊、速度不快就接住 */
             const side = g.bx >= walkX ? 1 : -1, mx = walkX + side * (G.hx + G.hr * 1.05), my = 255 + G.hy + G.hr * 0.45;
             if (g.ph === 'fly' && P.habit === 'dog' && g.by < Gr - 8 && spd < 650 && Math.hypot(g.bx - mx, g.by - my) < 22) {
-              g.ph = 'play'; g.t1 = t; g.dir = side; act.face = side; for (let i = 0; i < 5; i++) spawn('star', mx, my); SND.chirp(); buzz('medium'); post({ type: 'interacted', kind: 'ball' });
+              g.ph = 'play'; g.t1 = t; g.dir = side; act.face = side; for (let i = 0; i < 5; i++) spawn('star', mx, my); SND.chirp(); buzz('medium'); if (petBallFirstCatch(g)) post({ type: 'interacted', kind: 'ball' });
             } else if (g.ph === 'fly') {
               /* 追球：跑向球（球還在飛就開始跑） */
               const tx = g.bx - side * (G.hx + 20), dx = tx - walkX, sp = Math.min(Math.abs(dx), 185 * dt);
@@ -582,9 +593,14 @@
               if (u > 0.6) { g.vx *= 0.5; g.w = g.vx / BALL_R; }
               walkX = g.px + (g.bx - dir * (G.hx + 6) - g.px) * ease(Math.max(0, Math.min(1, (u - 0.22) / 0.6))); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
               act.pose = { tilt: -18 * Math.sin(Math.PI * Math.min(1, u)), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
-              if (u >= 1) { g.ph = 'play'; g.t1 = t; g.vx = g.vy = g.w = 0; g.by = Gr; buzz('medium'); post({ type: 'interacted', kind: 'ball' }); }
+              if (u >= 1) { g.ph = 'play'; g.t1 = t; g.vx = g.vy = g.w = 0; g.by = Gr; buzz('medium'); if (petBallFirstCatch(g)) post({ type: 'interacted', kind: 'ball' }); }
             }
             bx = g.bx; by = g.by;
+          } else if (g.ph === 'rest') {
+            /* issue 174：球留在地上等你撿起來再丟；寵物坐著看球、搖尾巴；太久沒碰就結束 */
+            bx = g.bx; by = Gr; act.face = g.bx > walkX ? 1 : -1;
+            act.pose = { eye: 'happy', tail: RM ? 0 : Math.sin(t * 10) * 18 }; wag = true;
+            if (petBallIdleEnd(g, t)) { ballX = Math.max(30, Math.min(370, g.bx)); $('ballfx').style.display = 'none'; drawProps(); act.done = true; }
           } else {
             /* 球停在擺設範圍外：不管哪種動物都叼回來（擺設只畫在範圍內） */
             if (g.far == null) g.far = g.bx < 40 || g.bx > 360;
@@ -605,7 +621,9 @@
               act.pose = { lie: q, legs: lieLegs(q), hdy: G.LH * 0.6 * q, hr: 10 * q, eye: 'happy', tail: -72 * q + (RM ? 0 : Math.sin(t * 8) * 12) };
               bx = walkX + dir * (G.hx + G.hr * 0.6); by = Gr - 2; if (Math.random() < 0.05) spawn('heart', walkX + dir * G.hx, 200); g.fin = bx;
             }
-            if (u >= 1) { ballX = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); $('ballfx').style.display = 'none'; drawProps(); act.done = true; }
+            g.bx = bx; g.by = by;
+            /* 玩完：球放在地上（擺設範圍內）等再丟 */
+            if (u >= 1) { g.ph = 'rest'; g.tr = t; g.bx = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); g.by = Gr; bx = g.bx; by = Gr; if (!g.hinted) { g.hinted = true; post({ type: 'hint', text: '撿起球再丟一次' }); } }
           }
           if (!act.done) drawBall(bx, by, g.ang, g.ph === 'fly' || g.ph === 'pounce' ? g.sq : 0, Gr);
         } break;
@@ -913,7 +931,7 @@
         const g = act.g, now = performance.now() / 1000;
         if (act.n === 'feed' && g.b < 3) { g.tEnd = now; g.b = 3; g.skip = 1; }
         else if (act.n === 'five' && g.ph !== 'down') { g.ph = 'down'; g.t1 = now; }
-        else { if (act.n === 'ball') $('ballfx').style.display = 'none'; act.done = true; }
+        else { if (act.n === 'ball') { $('ballfx').style.display = 'none'; if (g.bx != null) ballX = Math.max(30, Math.min(370, g.bx)); drawProps(); } act.done = true; }
         break;
       }
       case 'sound': muted = !m.on; break;

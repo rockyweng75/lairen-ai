@@ -106,3 +106,48 @@ describe('地面物理涵蓋所有地面選項（#158）', () => {
     expect(Math.abs(brick.bx)).toBeLessThan(Math.abs(wood.bx) * 1.2);
   });
 });
+
+describe('球撿起來再丟（issue 174）', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const b = require('../pet-stage/physics.js') as {
+    PET_BALL_IDLE_SEC: number;
+    petBallCanPick(g: object, x: number, y: number, habit: string): boolean;
+    petBallPickUp(g: object, x: number, y: number, habit: string): boolean;
+    petBallIdleEnd(g: object, t: number): boolean;
+    petBallFirstCatch(g: object): boolean;
+  };
+  const rest = () => ({ ph: 'rest', bx: 200, by: 250, tr: 10, touch: false, vx: 5, vy: 0, w: 1, far: true, fin: 200 } as Record<string, unknown>);
+
+  it('球在地上：按到球才撿得起來，撿起後回到手上、清掉上次的狀態', () => {
+    const g = rest();
+    expect(b.petBallPickUp(g, 300, 250, 'cat')).toBe(false);
+    expect(g.ph).toBe('rest');
+    expect(b.petBallPickUp(g, 215, 240, 'cat')).toBe(true);
+    expect(g).toMatchObject({ ph: 'hold', vx: 0, vy: 0, w: 0, far: null, fin: null, tr: null, throws: 1 });
+  });
+
+  it('貓、抱球的動物正在玩可以拿走；狗叼著、跑去遠處叼的不能搶；飛行中不能抓', () => {
+    const play = (o: object) => ({ ph: 'play', bx: 200, by: 250, far: false, ...o });
+    expect(b.petBallCanPick(play({}), 200, 250, 'cat')).toBe(true);
+    expect(b.petBallCanPick(play({}), 200, 250, 'rabbit')).toBe(true);
+    expect(b.petBallCanPick(play({}), 200, 250, 'dog')).toBe(false);
+    expect(b.petBallCanPick(play({ far: true }), 200, 250, 'cat')).toBe(false);
+    expect(b.petBallCanPick({ ph: 'fly', bx: 200, by: 200 }, 200, 200, 'cat')).toBe(false);
+  });
+
+  it('球在地上 20 秒沒碰就結束；手指按著不算', () => {
+    expect(b.PET_BALL_IDLE_SEC).toBe(20);
+    const g = rest();
+    expect(b.petBallIdleEnd(g, 29.9)).toBe(false);
+    expect(b.petBallIdleEnd(g, 30)).toBe(true);
+    expect(b.petBallIdleEnd({ ...g, touch: true }, 40)).toBe(false);
+    expect(b.petBallIdleEnd({ ...g, ph: 'hold' }, 40)).toBe(false);
+  });
+
+  it('一次玩球不管丟幾次只回報一次（照顧紀錄只記一次）', () => {
+    const g = rest();
+    expect(b.petBallFirstCatch(g)).toBe(true);
+    b.petBallPickUp(g, 200, 250, 'dog');
+    expect(b.petBallFirstCatch(g)).toBe(false);
+  });
+});

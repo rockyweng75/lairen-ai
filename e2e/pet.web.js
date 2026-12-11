@@ -91,7 +91,38 @@ const APP = process.env.APP ?? 'http://localhost:8081';
       await p.mouse.move(bx, by); await p.mouse.down();
       for (let i = 1; i <= 6; i++) { await p.mouse.move(bx + away * i * 12, by - i * 10); await p.waitForTimeout(16); }
       await p.mouse.up();
-      check(await p.getByTestId('pet-ball-soccer').getByText('足球').waitFor({ timeout: 20000 }).then(() => true, () => false), '甩出去的球被追回，互動結束');
+      // issue 174：玩完球留在地上 → 撿起來再丟 → 按「結束」
+      check(await p.getByTestId('pet-hint').getByText('撿起球再丟一次').waitFor({ timeout: 20000 }).then(() => true, () => false), '甩出去的球被追回，提示撿起來再丟');
+      const throwBall = async () => {
+        const b2 = await rect('#bfb');
+        const x = box.x + b2.x + b2.w / 2, y = box.y + b2.y + b2.h / 2, d = x > box.x + box.width / 2 ? -1 : 1;
+        await p.mouse.move(x, y); await p.mouse.down();
+        for (let i = 1; i <= 6; i++) { await p.mouse.move(x + d * i * 12, y - i * 10); await p.waitForTimeout(16); }
+        await p.mouse.up();
+      };
+      await throwBall();
+      await p.waitForTimeout(600);
+      const flying = await frame.locator('#bfb').evaluate((el) => el.getAttribute('transform') || '');
+      check(/translate\(/.test(flying) && await p.getByTestId('pet-ball-soccer').getByText('結束').isVisible().catch(() => false), '撿起球再丟一次（互動沒有結束）');
+      await p.getByTestId('pet-ball-soccer').click();
+      check(await p.getByTestId('pet-ball-soccer').getByText('足球').waitFor({ timeout: 5000 }).then(() => true, () => false), '按「結束」收球');
+      // 點場景上的球擺設：撿起來開始玩
+      await p.waitForTimeout(3500);
+      if (await frame.locator('#ballg').count()) {
+        // 球可能在畫面外：拖動場景（從天空的位置拖）把球帶進畫面
+        let pb = await rect('#ballg');
+        for (let i = 0; i < 4 && (pb.x + pb.w / 2 < 20 || pb.x + pb.w / 2 > box.width - 20); i++) {
+          const sy = box.y + 30, sx = box.x + box.width / 2, d = pb.x + pb.w / 2 > box.width / 2 ? -1 : 1;
+          await p.mouse.move(sx, sy); await p.mouse.down();
+          for (let k = 1; k <= 8; k++) { await p.mouse.move(sx + d * k * 15, sy); await p.waitForTimeout(16); }
+          await p.mouse.up(); await p.waitForTimeout(200);
+          pb = await rect('#ballg');
+        }
+        await p.mouse.click(box.x + pb.x + pb.w / 2, box.y + pb.y + pb.h / 2);
+        await p.waitForTimeout(500);
+        check(await p.getByTestId('pet-ball-soccer').getByText('結束').isVisible().catch(() => false), '點場景上的球開始玩球');
+        await p.getByTestId('pet-ball-soccer').click();
+      }
     } else check(true, '玩球：寵物現在不想玩（直接播反應）');
     // 領養後只能換配件與背景（種類、名字、毛色鎖定）
     await p.getByLabel('換配件').click();
