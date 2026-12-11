@@ -294,6 +294,8 @@ export default function HouseholdSettings() {
       </SettingsGroup>
 
       <SettingsGroup title="關於">
+        <SettingsRow icon="heart" label="支持開發" detail="全部功能免費，金額隨意" onPress={() => router.push('/support' as never)} testID="about-support" />
+        <SettingsRow icon="roadmap" label="未來計畫" detail="接下來要做什麼、許願板" onPress={() => router.push('/support/roadmap' as never)} testID="about-roadmap" />
         <SettingsRow icon="document" label="服務條款" onPress={() => router.push('/legal/terms' as never)} testID="about-terms" />
         <SettingsRow icon="document" label="隱私權政策" onPress={() => router.push('/legal/privacy' as never)} testID="about-privacy" />
         <SettingsRow icon="document" label="開放原始碼授權" onPress={() => router.push('/legal/licenses' as never)} testID="about-licenses" />

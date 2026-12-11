@@ -884,6 +884,17 @@
 - 送出管道：分享／複製（不需要設定）；Apps Script → GitHub issue（`extra.feedbackUrl`／`EXPO_PUBLIC_FEEDBACK_URL`，只接受 https，沒設定就隱藏）。payload `{ v:1, client: SHA-256(回報 id), title, body, appVersion, key?, screenshot?: { mime, data(base64 ≤1 MB) } }`
 - 狀態 JSON（`extra.feedbackStatusUrl`，選用）：`{ issues: { "<編號>": { state: open|fixed|closed, version? } } }`
 
+## 支持開發、未來計畫、許願板（#55-A）
+
+詳見 docs/feedback.md §7。App 功能全部免費，贊助不解鎖任何功能；入口只在「家庭與設定 → 其他 → 關於」，不主動跳提示、首頁不放橫幅。
+
+- **公開 JSON**（`@home/shared` `parseSupportPublic`）：`{ v:1, updatedAt, wishes: [{ issue, title(≤80), votes, state: wish|evaluating|planned|done|declined, createdAt, note? }](≤200), goals: { relay|platforms|features: { raised, target } }, issues: { "<編號>": { state, version? } } }`；`issues` 與 #86 狀態 JSON 同格式，可共用同一個網址
+- **讀取**：網址 `extra.supportPublicUrl`／`EXPO_PUBLIC_SUPPORT_PUBLIC_URL`（只接受 https，沒設定就只顯示內建內容）；打開相關畫面時讀，成功後 24 小時內不再讀、失敗後 6 小時內不重試；快取 `support.public`（一般快取，不寫變更紀錄、不同步）；只下載，不送出資料
+- **自由贊助價格選項**（`SUPPORT_TIERS`）：NT$ 30～3,000 共 13 個，`nearestTier` 對應最接近（一樣近取較低）；Google Play 購買在 #55-B。網頁版顯示 GitHub Sponsors 連結（`SPONSOR_URL`），Android 不放外部贊助連結
+- **集資目標**（`FUNDING_GOALS`，依序）：① 代理資料伺服器 ② 其他平台（iPhone、桌機、網頁正式版）③ 更多功能（許願板票數最高項目）；進度由擁有者手動更新 `feedback/goals.json`，沒公布時顯示「目標金額尚未公布」
+- **未來計畫**（`ROADMAP`，內建、隨版本更新）：狀態 進行中／規劃中／集資後進行／考慮中／已完成；分頁 接下來（進行中→規劃中→集資後進行）／考慮中／已完成；項目可對應許願 issue 顯示票數
+- **許願板排序**（`sortWishes`）：票數最多（不含已完成、暫不考慮；同票新的在前）／最新（全部）／已排入計畫（評估中、已排入、已完成）；每月評估 `topWish`（許願中票數最多）
+
 ## 使用聲明與法律文件（#90）
 - **文件**：`app/assets/legal/terms.md`（服務條款與免責聲明）、`privacy.md`（隱私權政策），front matter 有 `title`、`version`（x.y.z）、`effective`（YYYY-MM-DD）；`npm run gen:legal -w app` 產生 `app/src/data/legal/docs.generated.ts` 與公開網址版本 `docs/legal/terms.md`、`privacy.md`（內容相同，單元測試比對是否最新）
 - **程式授權**：根目錄 `LICENSE`（PolyForm Noncommercial License 1.0.0 英文全文，不改字）、`LICENSE.zh-TW.md`（中文說明，以英文版為準）、`NOTICE`（Required Notice）；各 workspace `package.json` 的 `license` 為 `PolyForm-Noncommercial-1.0.0`，`private: true`

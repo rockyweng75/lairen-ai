@@ -120,3 +120,25 @@ App 版本：1.0.0
 - app `__tests__/feedback.test.ts`：寫入時模糊化、500 字、errorLog 接入、加密區合併與對照表只有雜湊、2 秒合併寫入、重開後代號不變、清除；**不外洩**（建家庭、加物品、記帳含個人帳、同步失敗、自備金鑰）；Apps Script 送出、本機限流、錯誤處理。`__tests__/errorBoundary.test.tsx`
 - `feedback/test/code.test.js`：規則同步、驗證、開 issue、token 只在標頭、`FEEDBACK_KEY`、限流與隔天重算、截圖不分享且只寫檔名、沒資料夾不收、GitHub 失敗
 - e2e `e2e/feedback.web.js`（兩種建置）、`e2e/no-leak.web.js` 加掃回報內容與 `diag.log`
+
+## 7. 支持開發、未來計畫、許願板（#55）
+
+#55-A（本次）：畫面與公開 JSON；#55-B：Google Play 自由贊助、贊助者在 App 內許願與投票（Apps Script 用 Play Developer API 確認憑證）。
+
+### 公開 JSON
+
+- 產生：`feedback/public.js`（`buildPublic`）讀 repo 有 `wish` 或 `bug` 標籤的 issue（含已關閉）＋`feedback/goals.json`，只輸出編號、標題、票數、狀態、建立時間與版本，**不含內文、留言與帳號**
+- 許願狀態：開著＋標籤「評估中」→ evaluating、「已排入」→ planned、其他 → wish；關閉（完成）→ done、關閉（不處理）→ declined；標題去掉 `[許願] ` 前綴
+- 票數：issue 內文的 `<!-- lairen-votes: N -->`（#55-B 由 Apps Script 更新；現在可手動改）
+- 回報狀態：`bug` 標籤的 issue；開著 → open、關閉（完成）→ fixed（版本取里程碑名稱）、關閉（不處理）→ closed
+- 發布：`.github/workflows/support-public.yml` 每天台灣時間 03:17、手動執行、或 main 改了 `feedback/goals.json`／`public.js` 時，發布到 GitHub Pages（`https://<owner>.github.io/lairen-ai/public.json`）
+- 測試：`feedback/test/public.test.js`（狀態對應、不含內文、分頁去重、token 只在標頭、輸出可被 App 解析）
+
+### 擁有者操作
+
+1. Settings → Pages → Build and deployment → Source 選「GitHub Actions」（**私人 repo 需付費方案**；repo 公開後免費）；Settings → Secrets and variables → Actions → Variables 新增 `SUPPORT_PAGES`＝`true`（沒設定時每日排程不執行，避免 Pages 沒開時每天失敗），再到 Actions 手動執行「支持開發公開 JSON」一次
+2. 把網址填進 `app/app.json` 的 `expo.extra.supportPublicUrl`（或建置時設 `EXPO_PUBLIC_SUPPORT_PUBLIC_URL`）；也可以同時填進 `feedbackStatusUrl`，「我的回報」共用同一份
+3. 建立標籤：`wish`、`評估中`、`已排入`
+4. 集資進度：每月改 `feedback/goals.json`，例如 `{ "relay": { "raised": 1500, "target": 30000 } }`（三項 `relay`、`platforms`、`features`；目標金額由擁有者決定，未填的顯示「目標金額尚未公布」）
+5. 每月評估：挑許願板「許願中」票數最多的一項，加「評估中」或「已排入」標籤，並更新 `@home/shared` `support.ts` 的 `ROADMAP`
+6. GitHub Sponsors：開通後確認 `SPONSOR_URL`（`@home/shared` `support.ts`）
