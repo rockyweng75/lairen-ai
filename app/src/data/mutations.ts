@@ -1212,7 +1212,8 @@ export const mutations = {
       const bill = pickBillFields({
         name: `${v.name} ${label}`, kind: 'Insurance', category: 'transport', frequency: freq, months: monthsFrom(freq, Number(f.startDate.slice(5, 7))), dueDay: Number(f.startDate.slice(8, 10)),
         windowStart: null, dueOffset: 0, amount: inst.per, firstAmount: inst.first, estimate: false, remindDays: [7, 1], paymentMethod: null, vehicleId: v.id, policyId: id, taxKey: null,
-        startDate: f.startDate, endDate: f.endDate, active: true,
+        // 迄日用最後一期日期：保單迄日差 1 天也算整月期，不能因此多出一期
+        startDate: f.startDate, endDate: inst.dates[inst.dates.length - 1], active: true,
       });
       if (oldBill) ops.push(...(oldBill.isDeleted ? [restore('recurringBill', oldBill.id)] : []), patch('recurringBill', oldBill.id, bill));
       else { billId = uuid(); ops.push(create('recurringBill', billId, { ownerUserId: null, sealed: null, ...bill })); }

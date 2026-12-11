@@ -42,10 +42,19 @@ describe('#165 保費分期連動固定支出', () => {
     expect(p).toMatchObject({ payPlan: 'Quarterly', recordId: null });
     const b = bills(d);
     expect(b).toHaveLength(1);
-    expect(b[0]).toMatchObject({ id: p.billId, policyId: m.policyId, vehicleId: v().id, kind: 'Insurance', category: 'transport', frequency: 'Quarterly', months: [1, 4, 7, 10], dueDay: 15, amount: 2500, firstAmount: 2501, startDate: '2026-01-15', endDate: '2027-01-14', ownerUserId: null });
+    expect(b[0]).toMatchObject({ id: p.billId, policyId: m.policyId, vehicleId: v().id, kind: 'Insurance', category: 'transport', frequency: 'Quarterly', months: [1, 4, 7, 10], dueDay: 15, amount: 2500, firstAmount: 2501, startDate: '2026-01-15', endDate: '2026-10-15', ownerUserId: null });
     expect(recordsOf(d.s, v().id)).toHaveLength(0);
     expect(entryViews(d.s, 'm', () => null)).toHaveLength(0);
     expect(monthBills(b, [], '2026-01', today, null)[0].amount).toBe(2501);
+    expect(monthBills(b, [], '2027-01', today, null)).toHaveLength(0);
+  });
+
+  it('保單迄日填到滿一年當天（差 1 天）也只排 4 期', () => {
+    const d = device();
+    const v = newCar(d);
+    d.run(mutations.savePolicy(d.s, null, v(), { ...fields, endDate: '2027-01-15' }, 'm'));
+    const b = bills(d);
+    expect(b[0].endDate).toBe('2026-10-15');
     expect(monthBills(b, [], '2027-01', today, null)).toHaveLength(0);
   });
 

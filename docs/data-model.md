@@ -166,7 +166,7 @@
 - 分類（#81 新增）：居住（房租、房貸、管理費）、電信網路、保險、稅費、教育
 
 ### 固定支出與繳費提醒（#81，`@home/shared` bills）
-**RecurringBill**（entity `recurringBill`）：Name、Kind（Utility／Telecom／Management／Rent／Insurance／HealthInsurance／NationalPension／Tuition／Subscription／Tax／Other）、Category（家計簿分類）、Frequency（Monthly／BiMonthly／Quarterly／HalfYear／Yearly／Custom）、Months（期別月份：每兩個月＝單月 [1,3,…] 或雙月 [2,4,…]；每季、每半年＝起始月推得；每年＝指定月份；Custom＝月份清單）、DueDay（每期第幾日，超過月底取月底）、WindowStart?（繳納期間起日）、DueOffset?（截止日在期別月份後第幾個月：國民年金 3、健保自付 1）、Amount?、Estimate（依上期估算）、RemindDays（預設 [7, 1]）、PaymentMethod?、VehicleId?、PolicyId?、TaxKey?、StartDate（建立日；截止日更早的期別不算）、EndDate?（#165：截止日晚於這天的期別不算；保費分期＝保單到期日）、FirstAmount?（#165：第一期＝起算日那個月的金額，保費分期除不盡的餘數）、Active、OwnerUserId?
+**RecurringBill**（entity `recurringBill`）：Name、Kind（Utility／Telecom／Management／Rent／Insurance／HealthInsurance／NationalPension／Tuition／Subscription／Tax／Other）、Category（家計簿分類）、Frequency（Monthly／BiMonthly／Quarterly／HalfYear／Yearly／Custom）、Months（期別月份：每兩個月＝單月 [1,3,…] 或雙月 [2,4,…]；每季、每半年＝起始月推得；每年＝指定月份；Custom＝月份清單）、DueDay（每期第幾日，超過月底取月底）、WindowStart?（繳納期間起日）、DueOffset?（截止日在期別月份後第幾個月：國民年金 3、健保自付 1）、Amount?、Estimate（依上期估算）、RemindDays（預設 [7, 1]）、PaymentMethod?、VehicleId?、PolicyId?、TaxKey?、StartDate（建立日；截止日更早的期別不算）、EndDate?（#165：截止日晚於這天的期別不算；保費分期＝最後一期日期）、FirstAmount?（#165：第一期＝起算日那個月的金額，保費分期除不盡的餘數）、Active、OwnerUserId?
 **BillPayment**（entity `billPayment`）：BillId、Period（YYYY-MM，期別月份）、PaidAt、Amount、EntryId（記帳）、Skipped（略過這期）、PaymentMethod、operationId
 - 個人帳：帳單與繳費紀錄整筆用個人金鑰加密（`sealed`，同個人帳目），只有本人裝置解得開，也只在本人裝置顯示與提醒（通知 owners＝本人、`ref.personal`）；共用的繳費紀錄 id 固定 `billpay:<帳單>:<期別>`（兩台同時標記只有一筆），個人的用隨機 id
 - 期別與截止日（`occurrencesBetween`、`occurrenceOf`）；截止日遇放假日順延到下一個上班日（`shiftDue`，人事行政總處辦公日曆 §9 #49；補班日照常）；該年度沒有日曆資料時不順延並標示「假日資料未更新」
@@ -307,7 +307,7 @@
 - 期數：表單可選 1／2／3 年期（`POLICY_TERMS`、`policyEndFor`＝生效日加 N 年前一天；改生效日時到期日跟著期數走），不是整年就顯示「自訂」
 - 續保：沿用目前保單建立下一期（整月期保單順延同樣月數，如 2 年期順延 2 年、半年期順延半年；其他維持相同天數；其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
 - 保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算）；修改保費同步更新、清空保費時刪除
-- 分期繳（#165，`payPlansFor`、`installmentsFor`）：只有整月期保單可分期，至少 2 期（年繳只有多年期）；保費填**總額**，每期＝總額 ÷ 期數取整、餘數放第一期；每期日期＝生效日起每隔 N 個月。產生一筆連結保單的家庭固定支出（Kind Insurance、分類交通、截止日＝生效日那天、StartDate＝生效日、EndDate＝到期日、Amount＝每期、FirstAmount＝第一期），沿用 §5 的提醒、標記已繳（記帳＋車輛保險紀錄）；**不在生效日記總額**。改成一次繳時軟刪除固定支出並改記一筆保費；再改回分期還原同一筆。續保沿用繳費方式（`renewalDraft`），完成續保待辦填的金額當成總額；復原續保連新的固定支出一起刪；刪除保單時固定支出一起軟刪除（已繳的期別與帳目保留），復原時還原。固定支出畫面編輯時保留 EndDate，改了金額就不再用 FirstAmount
+- 分期繳（#165，`payPlansFor`、`installmentsFor`）：只有整月期保單可分期，至少 2 期（年繳只有多年期）；保費填**總額**，每期＝總額 ÷ 期數取整、餘數放第一期；每期日期＝生效日起每隔 N 個月。產生一筆連結保單的家庭固定支出（Kind Insurance、分類交通、截止日＝生效日那天、StartDate＝生效日、EndDate＝最後一期日期（保單迄日差 1 天也不多排一期）、Amount＝每期、FirstAmount＝第一期），沿用 §5 的提醒、標記已繳（記帳＋車輛保險紀錄）；**不在生效日記總額**。改成一次繳時軟刪除固定支出並改記一筆保費；再改回分期還原同一筆。續保沿用繳費方式（`renewalDraft`），完成續保待辦填的金額當成總額；復原續保連新的固定支出一起刪；刪除保單時固定支出一起軟刪除（已繳的期別與帳目保留），復原時還原。固定支出畫面編輯時保留 EndDate，改了金額就不再用 FirstAmount
 **VehicleClaim**（理賠）：PolicyId、Date、Reason、Amount?、Status（Open 處理中 / Closed 已結案）
 **ServiceItem**（保養項目，取代單一 ServiceEveryKm/Months）：VehicleId、Name、EveryKm?、EveryMonths?、LastKm、LastDate
 - 先到為準；進度條＝已用比例（里程、時間取高者）；剩 10% 里程或 14 天標「快到了」，超過標「已過期」（`serviceItemStatus`）
