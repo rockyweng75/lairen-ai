@@ -205,7 +205,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 - 有即時通知；在外面需要透過 Tailscale 等方式連回家。
 - QR Code 內含伺服器網址與存取權杖。
 - 換權杖（§4.3）：`POST /rotate { token, epoch, rotation }` 只接受目前的完整權杖，版本必須大於上次（否則 409），中繼記下採用的輪換（`GET /rotation`）；重送同一次輪換視為成功。舊權杖之後**寫入一律 403**，30 天內只能讀換權杖當下已有的批次與輪換紀錄（讓離線的家人拿到新金鑰封裝），快照、照片、即時通知都拒絕
-- #105 NAS：Docker 映像（GHCR）＋docker-compose；設定網頁 `/setup` 顯示配對 QR（位址＋一次性配對碼，不含金鑰），App 掃描後以配對碼代替管理密碼登記；同步設定可帶外網位址 `alt`，連不上時自動切換（`@home/shared` `relayPairing`）；`/health` 回版本與剩餘空間。詳見 docs/nas-relay.md
+- #105 NAS：Docker 映像（GHCR）＋docker-compose；設定網頁 `/setup` 顯示配對 QR（位址＋一次性配對碼，不含金鑰），App 掃描後以配對碼代替管理密碼登記；同步設定可帶外網位址 `alt`，連不上時自動切換（`@home/shared` `relayPairing`）；`/health` 回版本與剩餘空間；#105-B 區網廣播 `_lairen._tcp`，App（Android 原生模組 expo-lan-discovery）列出「家裡找到的伺服器」，點選後輸入配對碼。詳見 docs/nas-relay.md
 
 ### C. 同網路直連
 

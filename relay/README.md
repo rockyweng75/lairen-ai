@@ -24,6 +24,7 @@ docker compose -f relay/docker-compose.yml up -d    # 或自行建置：docker b
 | `AUTO_SECRET` | 映像 `1` | 沒設 `RELAY_SECRET` 時自動產生管理密碼存 `DATA_DIR/relay-secret`（權限 600） |
 | `PUBLIC_URL` | 無 | 外出用網址（https），放進配對 QR，App 在家裡網路連不上時自動改用 |
 | `SETUP_PAGE` | 開啟 | `0`＝關閉設定網頁 `/setup`（只限家裡網路直接連線） |
+| `MDNS` | 開啟 | `0`＝關閉區網廣播 `_lairen._tcp`（Docker 需 `network_mode: host` 才廣播得到家裡網路） |
 | `RATE_LIMIT_PER_MIN` | 1200 | 每個來源 IP 每分鐘的請求上限（同一個 Wi-Fi 的家人共用一個 IP），0＝關閉 |
 | `AUTH_FAIL_LIMIT_PER_MIN` | 30 | 每個來源 IP 每分鐘權杖或管理密碼錯誤的上限；超過後一分鐘內該 IP 全部回 429 |
 | `TRUST_PROXY` | 未設 | 放在反向代理後面時設 `1`，改用 `X-Forwarded-For` 判斷來源 IP（沒有代理時不要設，否則可被偽造） |

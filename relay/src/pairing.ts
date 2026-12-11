@@ -92,7 +92,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const gb = (n: number) => `${(n / 1024 ** 3).toFixed(1)} GB`;
 
 /** 設定網頁（不載入任何外部資源） */
-export async function setupPage(o: { host: string | null; publicUrl?: string; code: string | null; exp: number | null; disk: { free: number; total: number } | null; households: number }): Promise<string> {
+export async function setupPage(o: { relayId?: string; host: string | null; publicUrl?: string; code: string | null; exp: number | null; disk: { free: number; total: number } | null; households: number }): Promise<string> {
   const lan = o.host ? `http://${o.host}` : null;
   const qr = lan && o.code ? await QRCode.toString(encodePair({ lan, wan: o.publicUrl, code: o.code }), { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }) : null;
   const until = o.exp ? new Date(o.exp).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: process.env.TZ || 'Asia/Taipei' }) : '';
@@ -109,9 +109,9 @@ h1{font-size:22px;margin:0 0 4px}.muted{color:var(--muted);font-size:14px}
 a{color:var(--accent)}
 </style></head><body><main>
 <h1>來人 AI 同步中繼</h1>
-<p class="muted">版本 ${RELAY_VERSION}・已登記 ${o.households} 個家庭${o.disk ? `・剩餘空間 ${gb(o.disk.free)}／${gb(o.disk.total)}` : ''}</p>
+<p class="muted">${o.relayId ? `中繼代號 <b data-testid="relay-id">${esc(o.relayId)}</b>・` : ''}版本 ${RELAY_VERSION}・已登記 ${o.households} 個家庭${o.disk ? `・剩餘空間 ${gb(o.disk.free)}／${gb(o.disk.total)}` : ''}</p>
 <div class="card">
-${qr ? `<p>在 App 打開「家庭與設定 → 同步 → 家裡的伺服器」，按「掃描中繼 QR Code」。</p>
+${qr ? `<p>在 App 打開「家庭與設定 → 同步 → 家裡的伺服器」，按「掃描中繼 QR Code」${o.relayId ? `；或在「家裡找到的伺服器」點選代號 ${esc(o.relayId)} 的這台，輸入下方配對碼` : ''}。</p>
 <div class="qr" data-testid="pair-qr">${qr}</div>
 <p class="muted" style="text-align:center">配對碼（${esc(until)} 前有效、只能用一次）</p>
 <p class="code" data-testid="pair-code">${esc(o.code!)}</p>

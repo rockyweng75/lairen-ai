@@ -14,6 +14,8 @@ import { MODULE_ROUTE } from '../data/modules';
 import { DriveSheet } from '../features/DriveSheet';
 import { InviteScanner } from '../features/InviteScanner';
 import { RelayStatus } from '../features/RelayStatus';
+import { RelayDiscovery } from '../features/RelayDiscovery';
+import { canDiscoverRelays, discoverRelays } from '../data/lanDiscovery';
 import { SensitiveGate, useSensitiveScreen } from '../features/AppLock';
 import { useTheme } from '../theme';
 
@@ -75,8 +77,8 @@ export default function HouseholdSettings() {
   // issue 105 貼上中繼設定網頁的配對內容（或掃描 QR）也可以
   const relayPair = parseRelayPair(relayUrl);
   const relayPolicy = relayPair ? null : relayUrl.trim().length > 'http://'.length ? checkUrlPolicy(relayUrl.trim(), 'sync') : null;
-  const connectRelay = async (pairText?: string) => {
-    const pair = parseRelayPair(pairText ?? relayUrl);
+  const connectRelay = async (pairText?: string, found?: { url: string; code: string }) => {
+    const pair = found ? { lan: found.url, code: found.code, wan: undefined } : parseRelayPair(pairText ?? relayUrl);
     setRelayBusy(true);
     setRelayError(null);
     try {
@@ -323,6 +325,7 @@ export default function HouseholdSettings() {
         <Text style={[t.type.body, { color: t.c.ink2 }]}>在家裡的電腦或 NAS 執行同步中繼，用瀏覽器開它的設定網頁（http://NAS 的 IP:8787/setup），掃描上面的 QR Code。</Text>
         <Button label="掃描中繼 QR Code" icon="qr" block onPress={() => { setRelayError(null); setRelayScan(true); }} testID="relay-scan" />
         <GuideLink id="relay" label="怎麼架設？" />
+        {relaySheet && canDiscoverRelays() ? <RelayDiscovery discover={discoverRelays} busy={relayBusy} onConnect={(url, code) => void connectRelay(undefined, { url, code })} /> : null}
         <Text style={[t.type.caption, { color: t.c.muted }]}>或手動輸入</Text>
         <FormField label="網址" value={relayUrl} onChangeText={setRelayUrl} autoCapitalize="none" keyboardType="url" placeholder="http://192.168.1.10:8787" testID="relay-url" />
         {relayPair ? <Notice tone="info" text={`已讀到配對內容：${relayPair.lan}${relayPair.wan ? `、外出用 ${relayPair.wan}` : ''}`} testID="relay-pair-read" /> : (
