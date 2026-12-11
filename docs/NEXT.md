@@ -38,7 +38,7 @@
 4. ~~#64-A 生活資訊分類擴充、紫外線與日出日落、節氣與農民曆~~（PR #167 已合併；待實機：分類列捲動、收衣服提醒、節日採購提醒）
 5. ~~#105-A NAS 中繼~~（PR #167 已合併；待實機：Synology／QNAP 安裝、掃描配對、Tailscale 外出切換）（擁有者 2026-12-10 指示提前）：Docker 映像發布到 GHCR（CI workflow）＋docker-compose.yml、首次啟動自動產生 RELAY_SECRET 存 DATA_DIR、`/health` 加版本與剩餘空間、區網限定設定網頁顯示配對 QR（位址＋一次性配對碼 10 分鐘，不含家庭金鑰）、App 掃描加入中繼、區網／外網兩組位址自動切換、App 中繼狀態與過舊提示、docs/nas-relay.md（Synology／QNAP、Tailscale／Cloudflare Tunnel／轉 port＋DDNS）、docs/security.md
 6. ~~#105-B mDNS~~（PR #168 已合併，#105 已關閉；待實機：Android 搜尋、NAS host 網路廣播）：relay 廣播 `_lairen._tcp`（雲端可做＋單元測試）；App「家裡找到的中繼」需原生 NSD 模組（雲端無法建置，實機驗證）；Synology／QNAP 安裝、Tailscale 需擁有者實機
-7. #64-B 助手查詢意圖（PR #170）、國道路況（待允許 tisvcloud.freeway.gov.tw 以查證檔案格式）；匯率與金價已移除
+7. #64-B 助手查詢意圖（PR #170）；匯率與金價、國道路況已從 #64 移除
 8. #55 支持開發（自由贊助、集資目標）、未來計畫、許願板（Apps Script 與 #86 共用；Play Billing 需擁有者建商品與服務帳號）
 9. #165 車輛：保費分期繳、電動機車免驗、強制險過期警示、新車驗車與強制險建議（決定事項已定，見 issue）
 10. #95 親友圈後續：贈送、徵求、合購（沿用已完成的圈金鑰與圈快取）
