@@ -6,7 +6,7 @@ import { random } from '../../data/syncManager';
 
 /** #95 目前家庭的親友圈（加密區）與圈快取；變動時自動重讀 */
 export function useCircles() {
-  const { household, secret, sync } = useSession();
+  const { household, secret, sync, relaySigner } = useSession();
   const [circles, setCircles] = useState<CircleState[]>([]);
   const [cache, setCache] = useState<CircleCache>({});
   const [loaded, setLoaded] = useState(false);
@@ -20,7 +20,7 @@ export function useCircles() {
     setLoaded(true);
   }, [hid]);
   useEffect(() => { void reload(); return onCirclesChange(() => { void reload(); }); }, [reload]);
-  const env: ChannelEnv | null = useMemo(() => (hid ? { householdId: hid, sync: secret?.sync ?? null, random, driveToken: secret?.sync?.kind === 'gdrive' ? getDriveToken : undefined } : null), [hid, secret?.sync]);
+  const env: ChannelEnv | null = useMemo(() => (hid ? { householdId: hid, sync: secret?.sync ?? null, random, sign: relaySigner, driveToken: secret?.sync?.kind === 'gdrive' ? getDriveToken : undefined } : null), [hid, secret?.sync, relaySigner]);
   const refresh = useCallback(async () => {
     if (!env) return;
     await syncAllCircles(() => syncRef.current, env);

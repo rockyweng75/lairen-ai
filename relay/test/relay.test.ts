@@ -291,3 +291,17 @@ describe('權杖檢查與限流（#58）', () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe('反向代理後的來源 IP（TRUST_PROXY）', () => {
+  it('以代理加上的最後一個位址計算；請求自己帶的假位址躲不過權杖錯誤限流', async () => {
+    const srv = createRelay({ dataDir: mkdtempSync(path.join(tmpdir(), 'relay-xff-')), adminSecret: 'secret', trustProxy: true, rateLimit: { requests: 0, authFailures: 2 } });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i++) codes.push((await fetch(`${base}/h/household-xff-01/vector`, { headers: { Authorization: 'Bearer wrong-token-xxxxxxxxxx', 'X-Forwarded-For': `1.2.3.${i}, 203.0.113.9` } })).status);
+    expect(codes).toEqual([401, 401, 429, 429]);
+    // 另一個真實來源不受影響
+    expect((await fetch(`${base}/h/household-xff-01/vector`, { headers: { Authorization: 'Bearer wrong-token-xxxxxxxxxx', 'X-Forwarded-For': '203.0.113.10' } })).status).toBe(401);
+    await new Promise<void>((r) => srv.close(() => r()));
+  });
+});

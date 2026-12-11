@@ -1,7 +1,7 @@
 import {
   buildFeedItems, buildReplies, CIRCLE_INVITE_TTL_MS, circleDrivePublisher, circleRelayPublisher, decodeCircleInvite, decodeCircleReply, encodeCircleInvite, encodeCircleReply, fetchCircleFeed,
   generateCircleKeyPair, generateKey, incomingRequests, mergeMembers, outgoingStatus, openCircleRekey, openFeed, planCircleRekey, sealFeed, toBase64Url,
-  type CircleChannel, type CircleEnvelope, type CircleFeed, type CircleKeyRing, type CircleMemberInfo, type CircleRekey, type CircleRequest, type ListingRow, type LoanAsk, type LoanDue, type LoanRow, type LoanSources, type SyncConfig,
+  type CircleChannel, type CircleEnvelope, type CircleFeed, type RelaySigner, type CircleKeyRing, type CircleMemberInfo, type CircleRekey, type CircleRequest, type ListingRow, type LoanAsk, type LoanDue, type LoanRow, type LoanSources, type SyncConfig,
 } from '@home/shared';
 import { persist } from './persist';
 import { readSecret, writeSecret } from './secrets';
@@ -92,6 +92,8 @@ export interface ChannelEnv {
   sync: SyncConfig | null;
   fetch?: typeof fetch;
   driveToken?: (force?: boolean) => Promise<string>;
+  /** #59 中繼裝置簽章（已登記才有；家庭只接受簽章時親友圈發布也要簽） */
+  sign?: () => RelaySigner | null;
   random: Random;
 }
 
@@ -108,7 +110,7 @@ export const canPublish = (sync: SyncConfig | null) => sync?.kind === 'relay' ||
 async function setupReader(st: CircleState, env: ChannelEnv, graceDays = 0): Promise<CircleState> {
   if (env.sync?.kind === 'relay') {
     const token = toBase64Url(env.random(24));
-    await circleRelayPublisher({ url: env.sync.url, household: env.householdId, token: env.sync.token }, env.fetch).setReader(st.id, token, graceDays);
+    await circleRelayPublisher({ url: env.sync.url, household: env.householdId, token: env.sync.token, sign: env.sign?.() ?? null }, env.fetch).setReader(st.id, token, graceDays);
     return { ...st, readToken: token };
   }
   if (env.sync?.kind === 'gdrive' && graceDays === 0 && st.driveFileId && env.driveToken) {
@@ -191,7 +193,7 @@ export async function publishCircle(st: CircleState, s: SyncState, env: ChannelE
   const feed = buildFeed(next, s, version, { channel: myChannel(next, env), ...extra });
   const envl: CircleEnvelope = sealFeed(next.ring, feed, next.rekeys.slice(-3), env.random);
   if (env.sync?.kind === 'relay') {
-    await circleRelayPublisher({ url: env.sync.url, household: env.householdId, token: env.sync.token }, env.fetch).publish(st.id, envl);
+    await circleRelayPublisher({ url: env.sync.url, household: env.householdId, token: env.sync.token, sign: env.sign?.() ?? null }, env.fetch).publish(st.id, envl);
   } else if (env.sync?.kind === 'gdrive' && env.driveToken) {
     const id = await circleDrivePublisher({ folderId: env.sync.folderId, getToken: env.driveToken }, env.fetch).publish(st.id, envl, st.driveFileId);
     next = { ...next, driveFileId: id };
@@ -266,7 +268,7 @@ export async function leaveCircle(st: CircleState, s: SyncState, env: ChannelEnv
   } catch { /* 離線也照樣在本機退出 */ }
   if (env.sync?.kind === 'relay') {
     // 讓還沒讀到「已退出」的家庭有幾天可以讀到（之後換權杖即失效）
-    await circleRelayPublisher({ url: env.sync.url, household: env.householdId, token: env.sync.token }, env.fetch).setReader(st.id, toBase64Url(env.random(24)), 0).catch(() => null);
+    await circleRelayPublisher({ url: env.sync.url, household: env.householdId, token: env.sync.token, sign: env.sign?.() ?? null }, env.fetch).setReader(st.id, toBase64Url(env.random(24)), 0).catch(() => null);
   }
 }
 

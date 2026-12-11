@@ -25,7 +25,7 @@ export interface RelayOptions {
    * 超過回 429 並帶 Retry-After。設 0 關閉。
    */
   rateLimit?: { requests?: number; authFailures?: number };
-  /** 放在反向代理後面時才設 true：改用 X-Forwarded-For 的第一個位址當來源 IP */
+  /** 放在反向代理後面時才設 true：改用 X-Forwarded-For 的最後一個位址（代理加上的）當來源 IP */
   trustProxy?: boolean;
   /** #105 外出用的外網位址（例 Tailscale 的 https 網址）：放進配對 QR */
   publicUrl?: string;
@@ -114,7 +114,8 @@ export function createRelay(opts: RelayOptions): Server {
   const authLimit = makeRateLimiter(opts.rateLimit?.authFailures ?? 30, now);
   const clientIp = (req: IncomingMessage) => {
     if (opts.trustProxy) {
-      const f = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+      // 取最後一個：那是反向代理自己加上的來源位址；前面的是請求自己帶的，可以偽造（每次換一個就能躲過限流）
+      const f = String(req.headers['x-forwarded-for'] ?? '').split(',').map((x) => x.trim()).filter(Boolean).pop();
       if (f) return f;
     }
     return req.socket.remoteAddress ?? 'unknown';
@@ -325,6 +326,17 @@ export function createRelay(opts: RelayOptions): Server {
         }
         const writes = req.method !== 'GET' && req.method !== 'HEAD';
         if (writes && !full) return json(res, 403, { error: 'read-only token' });
+        // #59 完整權杖也要遵守裝置簽章（否則偷到權杖可改圈的唯讀權杖、刪發布內容）；別家的圈唯讀權杖不簽
+        if (full) {
+          const cmeta0 = (await readMeta(chid))!;
+          const sigIn = Object.fromEntries(SIG_HEADERS.map((h) => [h.slice(9), typeof req.headers[h] === 'string' ? (req.headers[h] as string) : undefined])) as Partial<SigFields>;
+          const csig = checkSig(chid, cmeta0, req.method ?? 'GET', req.url ?? url.pathname, writes ? await readBody(req) : null, sigIn);
+          if (csig.kind === 'fail' || csig.kind === 'unknown') {
+            authLimit.hit(ip);
+            return json(res, 401, { error: csig.kind === 'fail' ? csig.error : cmeta0.pending?.[csig.f.device] ? 'device pending' : 'unknown device' });
+          }
+          if (cmeta0.signedOnly && csig.kind !== 'ok') return json(res, 401, { error: 'signature required' });
+        }
         const feedFile = dir(chid, 'circles', cid, 'feed.json');
         if (caction === 'reader' && req.method === 'PUT') {
           const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string; graceDays?: number };

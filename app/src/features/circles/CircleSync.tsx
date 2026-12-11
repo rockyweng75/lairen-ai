@@ -10,7 +10,7 @@ import { random } from '../../data/syncManager';
  * 沒有親友圈時什麼都不做（不發任何請求）。
  */
 export function CircleSync() {
-  const { status, household, secret, sync } = useSession();
+  const { status, household, secret, sync, relaySigner } = useSession();
   const syncRef = useRef(sync);
   syncRef.current = sync;
   const hid = household?.id ?? null;
@@ -20,7 +20,7 @@ export function CircleSync() {
     if (status !== 'ready' || !hid) return;
     void loadCircles().then((all) => {
       if (!all.circles.some((c) => c.householdId === hid)) return;
-      return syncAllCircles(() => syncRef.current, { householdId: hid, sync: cfg, random, driveToken: cfg?.kind === 'gdrive' ? getDriveToken : undefined });
+      return syncAllCircles(() => syncRef.current, { householdId: hid, sync: cfg, random, sign: relaySigner, driveToken: cfg?.kind === 'gdrive' ? getDriveToken : undefined });
     }).catch(() => null);
   };
   useEffect(() => {

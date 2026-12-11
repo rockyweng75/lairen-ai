@@ -1,6 +1,6 @@
 import {
   approveRelayDevice, canonicalRelayRequest, generateSoftwareIdentity, registerHousehold, registerRelayDevice, relayDevices, relayTransport, relayWsUrl, removeRelayDevice,
-  RelayError, setRelaySignedOnly, signRelayRequest, softwareSigner, bodyHash, verifyRelayRequest, type RelaySigner,
+  RelayError, circleRelayPublisher, setRelaySignedOnly, signRelayRequest, softwareSigner, bodyHash, verifyRelayRequest, type RelaySigner,
 } from '@home/shared';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
@@ -136,6 +136,20 @@ describe('#59 中繼：裝置簽章請求', () => {
     });
     expect(await open(await relayWsUrl(cfg()))).toBe('rejected');
     expect(await open(await relayWsUrl(cfg(phone)))).toContain('ready');
+  });
+
+  it('親友圈：只接受簽章時，只有權杖不能改圈的唯讀權杖、發布或刪除；簽章後可以；別家的圈唯讀權杖照常讀', async () => {
+    const pub = (sign?: RelaySigner | null) => circleRelayPublisher({ url, household: H, token: TOKEN, sign });
+    const C = 'circle-sign-0001';
+    const env = { v: 1, circle: C, household: H, version: 1, data: 'sealed' } as never;
+    expect(await status(pub().setReader(C, 'attacker-reader-token-xx'))).toBe(401);
+    expect(await status(pub().publish(C, env))).toBe(401);
+    expect(await status(pub().remove(C))).toBe(401);
+    await pub(phone).setReader(C, 'family-reader-token-xxxx');
+    await pub(phone).publish(C, env);
+    const r = await fetch(`${url}/c/${H}/${C}/feed`, { headers: { Authorization: 'Bearer family-reader-token-xxxx' } });
+    expect(r.status).toBe(200);
+    expect(await status(pub(tablet).remove(C))).toBe(200);
   });
 
   it('移除裝置（簽章）後它的簽章失效；關閉「只接受簽章」後舊裝置又能只用權杖', async () => {

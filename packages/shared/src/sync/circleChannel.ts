@@ -1,5 +1,6 @@
 import type { CircleChannel, CircleEnvelope } from './circle';
 import { gdriveClient } from './gdriveTransport';
+import { signRelayRequest, type RelaySigner } from './relaySign';
 
 /**
  * 親友圈的發布管道（#95）：每家只寫自己的管道，其他家用唯讀方式讀取。
@@ -22,22 +23,26 @@ async function call(f: typeof fetch, url: string, init: RequestInit): Promise<Re
   }
 }
 
-/** 自家中繼：發布、設定唯讀權杖、刪除 */
-export function circleRelayPublisher(cfg: { url: string; household: string; token: string }, f: typeof fetch = fetch) {
-  const auth = { Authorization: `Bearer ${cfg.token}` };
+/** 自家中繼：發布、設定唯讀權杖、刪除（#59 有簽章設定就簽：家庭只接受簽章時沒簽會被拒） */
+export function circleRelayPublisher(cfg: { url: string; household: string; token: string; sign?: RelaySigner | null }, f: typeof fetch = fetch) {
+  const send = async (circle: string, action: 'feed' | 'reader', method: string, body?: string) => {
+    const p = `/c/${encodeURIComponent(cfg.household)}/${encodeURIComponent(circle)}/${action}`;
+    const sig = cfg.sign ? await signRelayRequest(cfg.sign, method, p, body ?? null) : {};
+    return call(f, `${cfg.url.replace(/\/+$/, '')}${p}`, { method, headers: { Authorization: `Bearer ${cfg.token}`, ...sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body } : {}) });
+  };
   return {
     async publish(circle: string, env: CircleEnvelope): Promise<void> {
-      const r = await call(f, `${base(cfg.url, cfg.household, circle)}/feed`, { method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(env) });
+      const r = await send(circle, 'feed', 'PUT', JSON.stringify(env));
       if (r.status === 409) return; // 已有較新的版本（另一次發布搶先）
       if (!r.ok) throw new CircleChannelError('發布到親友圈失敗', r.status);
     },
     /** 換唯讀權杖：舊的保留 graceDays 天（只看得到之後的密文） */
     async setReader(circle: string, readToken: string, graceDays = 0): Promise<void> {
-      const r = await call(f, `${base(cfg.url, cfg.household, circle)}/reader`, { method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: readToken, graceDays }) });
+      const r = await send(circle, 'reader', 'PUT', JSON.stringify({ token: readToken, graceDays }));
       if (!r.ok) throw new CircleChannelError('設定親友圈唯讀權杖失敗', r.status);
     },
     async remove(circle: string): Promise<void> {
-      const r = await call(f, `${base(cfg.url, cfg.household, circle)}/feed`, { method: 'DELETE', headers: auth });
+      const r = await send(circle, 'feed', 'DELETE');
       if (!r.ok && r.status !== 404) throw new CircleChannelError('刪除親友圈發布內容失敗', r.status);
     },
   };
