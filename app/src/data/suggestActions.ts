@@ -46,7 +46,7 @@ export function runSuggestAction(s: SyncState, sg: Suggestion, a: SuggestAction,
       const b = billViews(s, memberId, priv.open ?? null).find((x) => x.id === sg.ref.billId);
       if (!b) return '找不到這筆固定支出';
       const payments = paymentViews(s, memberId, priv.open ?? null);
-      const amount = estimateAmount(b, payments);
+      const amount = estimateAmount(b, payments, sg.ref.period);
       if (amount == null) return { kind: 'open', href: `/ledger/bills?pay=${b.id}:${sg.ref.period}` };
       const m = mutations.payBill(b, sg.ref.period, { amount, date: today, paymentMethod: lastPaymentMethod(b, payments) }, memberId, priv.seal, billVehicle(s, b));
       if (typeof m === 'string') return m;

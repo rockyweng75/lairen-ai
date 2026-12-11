@@ -3,7 +3,7 @@
  * 以「什麼時候到期」為主；全部是純函式，資料由 App 的 mutations 寫入。
  */
 import { addDays } from './stock';
-import { addMonths, fixedReminders, type VehicleKind, type VehicleLike } from './vehicle';
+import { addMonths, fixedReminders, isElectric, isMotorcycle, type VehicleKind, type VehicleLike } from './vehicle';
 
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
@@ -27,13 +27,52 @@ export interface PolicyLike {
   remindDays: number[];
   /** 續保後指向下一張保單 */
   renewedBy?: string | null;
+  /** #165 繳費方式：一次繳（預設）、年繳、半年繳、季繳、月繳 */
+  payPlan?: PayPlan | null;
 }
 
-export function validatePolicy(p: Pick<PolicyLike, 'startDate' | 'endDate' | 'premium' | 'remindDays'>): string | null {
+// ── #165 保費分期 ──
+export type PayPlan = 'Once' | 'Yearly' | 'HalfYear' | 'Quarterly' | 'Monthly';
+export const PAY_PLAN_LABEL: Record<PayPlan, string> = { Once: '一次繳', Yearly: '年繳', HalfYear: '半年繳', Quarterly: '季繳', Monthly: '月繳' };
+export const PAY_PLAN_MONTHS: Record<Exclude<PayPlan, 'Once'>, number> = { Yearly: 12, HalfYear: 6, Quarterly: 3, Monthly: 1 };
+/** 保單期間（月，整月期才有；不是整月回 null） */
+export function policyMonths(start: string, end: string): number | null {
+  for (let n = 1; n <= 36; n++) if (Math.abs(days(addDays(addMonths(start, n), -1), end)) <= 1) return n;
+  return null;
+}
+/** 這張保單可選的繳費方式：分期至少 2 期（年繳只有多年期保單才有）；不是整月期只能一次繳 */
+export function payPlansFor(start: string, end: string): PayPlan[] {
+  const months = policyMonths(start, end);
+  const out: PayPlan[] = ['Once'];
+  if (!months) return out;
+  for (const p of ['Yearly', 'HalfYear', 'Quarterly', 'Monthly'] as const) if (months % PAY_PLAN_MONTHS[p] === 0 && months / PAY_PLAN_MONTHS[p] >= 2) out.push(p);
+  return out;
+}
+export interface Installments { count: number; per: number; first: number; dates: string[]; stepMonths: number }
+/**
+ * 分期：保費總額 ÷ 期數（取整數，除不盡的餘數放在第一期）；每期日期＝生效日起每隔 N 個月。
+ * 一次繳、沒有保費或期數不到 2 期回 null。
+ */
+export function installmentsFor(p: Pick<PolicyLike, 'startDate' | 'endDate' | 'premium' | 'payPlan'>): Installments | null {
+  const plan = p.payPlan ?? 'Once';
+  if (plan === 'Once' || !p.premium || !(p.premium > 0) || !payPlansFor(p.startDate, p.endDate).includes(plan)) return null;
+  const step = PAY_PLAN_MONTHS[plan];
+  const count = policyMonths(p.startDate, p.endDate)! / step;
+  const total = Math.round(p.premium);
+  const per = Math.floor(total / count);
+  return { count, per, first: total - per * (count - 1), dates: Array.from({ length: count }, (_, i) => addMonths(p.startDate, i * step)), stepMonths: step };
+}
+
+export function validatePolicy(p: Pick<PolicyLike, 'startDate' | 'endDate' | 'premium' | 'remindDays'> & { payPlan?: PayPlan | null }): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(p.endDate)) return '請輸入起訖日';
   if (p.endDate < p.startDate) return '到期日不能早於生效日';
   if (p.premium != null && !(p.premium >= 0)) return '保費格式不正確';
   if (p.remindDays.some((d) => !(d >= 0 && d <= 365))) return '提醒天數需在 0–365 天';
+  const plan = (p as Partial<PolicyLike>).payPlan ?? 'Once';
+  if (plan !== 'Once') {
+    if (!payPlansFor(p.startDate, p.endDate).includes(plan)) return `這張保單的期間不能選「${PAY_PLAN_LABEL[plan]}」`;
+    if (!p.premium || !(p.premium > 0)) return '分期繳請輸入保費總額';
+  }
   return null;
 }
 
@@ -60,8 +99,7 @@ export function policyTermYears(start: string, end: string): number | null {
 export function renewalDraft(p: PolicyLike): Omit<PolicyLike, 'id'> {
   const start = addDays(p.endDate, 1);
   // 整月期（1–36 個月，含 1／2／3 年期與半年期）順延同樣月數；其他維持相同天數
-  let months: number | null = null;
-  for (let n = 1; n <= 36 && months == null; n++) if (Math.abs(days(addDays(addMonths(p.startDate, n), -1), p.endDate)) <= 1) months = n;
+  const months = policyMonths(p.startDate, p.endDate);
   const end = months ? addDays(addMonths(start, months), -1) : addDays(start, days(p.startDate, p.endDate));
   const { id: _id, renewedBy: _r, ...rest } = p;
   return { ...rest, startDate: start, endDate: end };
@@ -96,7 +134,7 @@ export interface ServiceItemLike {
 export interface ServicePreset { key: string; name: string; everyKm: number | null; everyMonths: number | null }
 
 /** 依車種建議的保養項目（汽油、油電共用；電動車沒有機油；機車週期較短） */
-export const SERVICE_PRESETS: Record<'car' | 'ev' | 'moto', ServicePreset[]> = {
+export const SERVICE_PRESETS: Record<'car' | 'ev' | 'moto' | 'emoto', ServicePreset[]> = {
   car: [
     { key: 'oil', name: '機油', everyKm: 5000, everyMonths: 6 },
     { key: 'oilFilter', name: '機油濾芯', everyKm: 10000, everyMonths: 12 },
@@ -121,8 +159,16 @@ export const SERVICE_PRESETS: Record<'car' | 'ev' | 'moto', ServicePreset[]> = {
     { key: 'battery', name: '電瓶', everyKm: null, everyMonths: 24 },
     { key: 'airFilter', name: '空氣濾芯', everyKm: 6000, everyMonths: 12 },
   ],
+  // #165 電動機車：沒有機油與空氣濾芯
+  emoto: [
+    { key: 'gearOil', name: '齒輪油', everyKm: 5000, everyMonths: 12 },
+    { key: 'tire', name: '輪胎', everyKm: 15000, everyMonths: 36 },
+    { key: 'brakePad', name: '煞車皮', everyKm: 8000, everyMonths: 12 },
+    { key: 'brakeFluid', name: '煞車油', everyKm: 10000, everyMonths: 24 },
+    { key: 'battery12v', name: '小電瓶', everyKm: null, everyMonths: 24 },
+  ],
 };
-export const presetsFor = (kind: VehicleKind) => SERVICE_PRESETS[kind === 'EV' ? 'ev' : kind === 'Motorcycle' ? 'moto' : 'car'];
+export const presetsFor = (kind: VehicleKind) => SERVICE_PRESETS[kind === 'EMotorcycle' ? 'emoto' : isElectric(kind) ? 'ev' : isMotorcycle(kind) ? 'moto' : 'car'];
 
 export interface ServiceStatus { dueKm: number | null; dueDate: string | null; kmLeft: number | null; daysLeft: number | null; progress: number; by: 'km' | 'date'; status: DueStatus }
 
@@ -170,6 +216,8 @@ export interface VehicleV2 extends VehicleLike {
   extWarrantyUntil?: string | null;
   extWarrantyKm?: number | null;
   year?: number | null;
+  /** #165 出廠月份（選填，1–12） */
+  madeMonth?: number | null;
 }
 
 /** 依里程推估到期日（用最近的月均里程；沒有時不推估） */

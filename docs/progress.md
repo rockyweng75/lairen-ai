@@ -695,3 +695,9 @@
 - App：設定「關於」加支持開發、未來計畫；`/support`（自由贊助：網頁版 GitHub Sponsors、Android 顯示準備中；集資目標與進度；評分、回報、分享）、`/support/roadmap`、`/support/wishes`（唯讀）
 - 隱私權政策 1.2.5（次版本，不需重新同意）：補 3.14 下載公開 JSON 與 GitHub Sponsors 連結
 - #55-B 待做：Google Play 自由贊助（滑桿與金額對應已備好）、贊助者許願與投票（Apps Script 驗證 purchaseToken）
+
+## 2026-12-11：車輛電動機車、新車建議、保費分期（#165-A）
+- `@home/shared`：車種 `EMotorcycle`（`isElectric`、`isMotorcycle`、`inspectionExempt`；驗車、燃料費、牌照稅、保養清單）；`newVehicleSuggestion`、`validateMadeMonth`；保費分期 `PayPlan`、`payPlansFor`、`installmentsFor`；固定支出 `endDate`、`firstAmount`（`estimateAmount` 帶期別）
+- App：車輛表單加電動機車與出廠月份；新增車輛後「要新增強制險嗎？」提示卡；保單表單「繳費方式」與每期金額；`savePolicy`／`deletePolicy`／`restorePolicy` 連動固定支出
+- 電動機車牌照稅沿用電動車規定（使用牌照稅法第 5 條至 2030-12-31，#81 時的查證），官方網站雲端連不到，未重新查證
+- #165-B 待做：強制險過期警示、車輛停用／已出售

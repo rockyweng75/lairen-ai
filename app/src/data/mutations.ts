@@ -8,7 +8,7 @@ import type { InvoiceParsed, PlanEventLike, Remind, ShoppingScope, SourceRef, Tr
 import { tripRemindFields, tripTitle, weekdayOf } from '@home/shared';
 import { addDays as addDaysIso, NEEDS_ODOMETER, RECORD_LABEL, validatePlan, validateOdometer, validateRecord, type RecordType, type VehicleKind } from '@home/shared';
 import { allBookings, vehiclesToMigrate, type BookingNoteRow, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRecordRow, type VehicleRow } from './vehicle';
-import { checkBooking, formatSlot, legacyVehicleDrafts, POLICY_KIND_LABEL, renewalDraft, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type ClaimStatus, type PolicyLike } from '@home/shared';
+import { checkBooking, formatSlot, installmentsFor, legacyVehicleDrafts, monthsFrom, POLICY_KIND_LABEL, renewalDraft, validateMadeMonth, validatePolicy, VEHICLE_SCHEMA, type BookingKind, type BillFrequency, type ClaimStatus, type PayPlan, type PolicyLike } from '@home/shared';
 import type { DeviceClaim, DeviceIdentity, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import { isShareableService, keyShareGrantId, HOUSEHOLD_RULE_ID, normalizeHouseholdRule, type HouseholdSecurityRule } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
@@ -1059,6 +1059,8 @@ export const mutations = {
       /** #81 排氣量（cc）與用途：估算牌照稅、燃料費 */
       displacement?: number | null; use?: VehicleUse | null;
       warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; inspectionDue?: string | null;
+      /** issue 165 出廠月份（選填） */
+      madeMonth?: number | null;
       /** 驗車週期（月）；null＝智慧判讀、0＝不重複 */
       inspectionEveryMonths?: number | null;
       /** 固定驗車月份：有給時由它算下次驗車日（月份與週期沒變就保留原本的下次驗車日） */
@@ -1076,7 +1078,7 @@ export const mutations = {
     if (fields.displacement != null && !(fields.displacement > 0 && fields.displacement < 20000)) return '排氣量需在 1–19,999 cc';
     const everyErr = validateInspectionEvery(fields.inspectionEveryMonths);
     if (everyErr) return everyErr;
-    const monthErr = validateInspectionMonth(fields.inspectionMonth);
+    const monthErr = validateInspectionMonth(fields.inspectionMonth) ?? validateMadeMonth(fields.madeMonth);
     if (monthErr) return monthErr;
     if ('inspectionMonth' in fields) {
       const month = fields.inspectionMonth ?? null;
@@ -1195,13 +1197,32 @@ export const mutations = {
   savePolicy(s: SyncState, existing: PolicyRow | null, v: VehicleRow, fields: Omit<PolicyLike, 'id' | 'vehicleId' | 'renewedBy'> & { photo?: string | null }, memberId: string | null): (Mutation & { policyId: string }) | string {
     const err = validatePolicy(fields);
     if (err) return err;
-    const f = { ...fields, insurer: fields.insurer.trim(), policyNo: fields.policyNo.trim(), coverage: fields.coverage.trim(), agentName: fields.agentName.trim(), agentPhone: fields.agentPhone.trim(), remindDays: [...new Set(fields.remindDays)].sort((a, b) => b - a) };
+    const f = { ...fields, payPlan: (fields.payPlan ?? 'Once') as PayPlan, insurer: fields.insurer.trim(), policyNo: fields.policyNo.trim(), coverage: fields.coverage.trim(), agentName: fields.agentName.trim(), agentPhone: fields.agentPhone.trim(), remindDays: [...new Set(fields.remindDays)].sort((a, b) => b - a) };
     const id = existing?.id ?? uuid();
     const ops: OpDraft[] = [];
     const label = `${POLICY_KIND_LABEL[f.kind]}保費${f.insurer ? `・${f.insurer}` : ''}`;
     const rec = existing?.recordId ? getRow<VehicleRecordRow>(s, 'vehicleRecord', existing.recordId) : undefined;
     let recordId = existing?.recordId ?? null;
-    if (f.premium && f.premium > 0) {
+    // issue 165 分期繳：產生連結這張保單的固定支出（每期記帳與提醒），生效日不先記總額
+    const inst = installmentsFor(f);
+    const oldBill = existing?.billId ? (s.entities.recurringBill?.[existing.billId] as { id: string; isDeleted: boolean } | undefined) : undefined;
+    let billId: string | null = existing?.billId ?? null;
+    if (inst) {
+      const freq: BillFrequency = ({ Yearly: 'Yearly', HalfYear: 'HalfYear', Quarterly: 'Quarterly', Monthly: 'Monthly' } as const)[f.payPlan as Exclude<PayPlan, 'Once'>];
+      const bill = pickBillFields({
+        name: `${v.name} ${label}`, kind: 'Insurance', category: 'transport', frequency: freq, months: monthsFrom(freq, Number(f.startDate.slice(5, 7))), dueDay: Number(f.startDate.slice(8, 10)),
+        windowStart: null, dueOffset: 0, amount: inst.per, firstAmount: inst.first, estimate: false, remindDays: [7, 1], paymentMethod: null, vehicleId: v.id, policyId: id, taxKey: null,
+        startDate: f.startDate, endDate: f.endDate, active: true,
+      });
+      if (oldBill) ops.push(...(oldBill.isDeleted ? [restore('recurringBill', oldBill.id)] : []), patch('recurringBill', oldBill.id, bill));
+      else { billId = uuid(); ops.push(create('recurringBill', billId, { ownerUserId: null, sealed: null, ...bill })); }
+      if (rec && !rec.isDeleted) { ops.push(...mutations.deleteRecord(rec).ops); recordId = null; }
+    } else if (oldBill && !oldBill.isDeleted) {
+      ops.push(del('recurringBill', oldBill.id));
+    }
+    if (inst) {
+      // 分期：保費改由固定支出每期記帳
+    } else if (f.premium && f.premium > 0) {
       if (rec && !rec.isDeleted) {
         const m = mutations.updateRecord(v, rec, { date: f.startDate, odometer: rec.odometer, amount: f.premium, liters: null, fullTank: false, note: label, isRegularService: false });
         if (typeof m === 'string') return m;
@@ -1216,7 +1237,7 @@ export const mutations = {
       ops.push(...mutations.deleteRecord(rec).ops);
       recordId = null;
     }
-    ops.unshift(existing ? patch('vehiclePolicy', id, { ...f, recordId }) : create('vehiclePolicy', id, { ...f, vehicleId: v.id, recordId, renewedBy: null }));
+    ops.unshift(existing ? patch('vehiclePolicy', id, { ...f, recordId, billId }) : create('vehiclePolicy', id, { ...f, vehicleId: v.id, recordId, billId, renewedBy: null }));
     return { label: existing ? '更新保單' : `新增${POLICY_KIND_LABEL[f.kind]}`, ops, policyId: id };
   },
   /** 續保：沿用目前保單建立下一期（起訖日順延，其餘帶入可改）；舊保單標記已續保 */
@@ -1232,7 +1253,8 @@ export const mutations = {
   quickRenewPolicy(s: SyncState, p: PolicyRow, v: VehicleRow, memberId: string | null, premium?: number | null): (Mutation & { policyId: string; endDate: string }) | string {
     if (p.renewedBy) return '這張保單已續保';
     const d = renewalDraft(p);
-    const fields = { kind: d.kind, insurer: d.insurer, policyNo: '', coverage: d.coverage, startDate: d.startDate, endDate: d.endDate, premium: premium ?? d.premium, agentName: d.agentName, agentPhone: d.agentPhone, remindDays: [...d.remindDays] };
+    // 分期時 premium 當成總額（issue 165 擁有者決定），savePolicy 會拆成每期
+    const fields = { kind: d.kind, insurer: d.insurer, policyNo: '', coverage: d.coverage, startDate: d.startDate, endDate: d.endDate, premium: premium ?? d.premium, agentName: d.agentName, agentPhone: d.agentPhone, remindDays: [...d.remindDays], payPlan: d.payPlan ?? 'Once' };
     const m = mutations.renewPolicy(s, p, v, fields, memberId);
     return typeof m === 'string' ? m : { ...m, endDate: d.endDate };
   },
@@ -1244,6 +1266,9 @@ export const mutations = {
     const ops: OpDraft[] = [del('vehiclePolicy', p.id)];
     const rec = p.recordId ? getRow<VehicleRecordRow>(s, 'vehicleRecord', p.recordId) : undefined;
     if (rec && !rec.isDeleted) ops.push(...mutations.deleteRecord(rec).ops);
+    // issue 165 分期的固定支出一起停用（軟刪除；已繳的期別與帳目保留）
+    const bill = p.billId ? getRow<{ isDeleted: boolean }>(s, 'recurringBill', p.billId) : undefined;
+    if (bill && !bill.isDeleted) ops.push(del('recurringBill', p.billId!));
     for (const old of liveRows<PolicyRow>(s, 'vehiclePolicy')) if (old.renewedBy === p.id) ops.push(patch('vehiclePolicy', old.id, { renewedBy: null }));
     return { label: '刪除保單', ops };
   },
@@ -1251,6 +1276,7 @@ export const mutations = {
     const ops: OpDraft[] = [restore('vehiclePolicy', p.id)];
     const rec = p.recordId ? getRow<VehicleRecordRow>(s, 'vehicleRecord', p.recordId) : undefined;
     if (rec) ops.push(...mutations.restoreRecord(rec).ops);
+    if (p.billId && s.entities.recurringBill?.[p.billId]) ops.push(restore('recurringBill', p.billId));
     for (const id of previous) ops.push(patch('vehiclePolicy', id, { renewedBy: p.id }));
     return { label: '復原保單', ops };
   },

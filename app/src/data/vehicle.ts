@@ -3,7 +3,7 @@ import { completeOdometer, currentPolicies, VEHICLE_SCHEMA, vehicleStats, type B
 
 import { getRow, liveRows, type SyncState } from './sync';
 
-export interface VehicleRow extends VehicleLike { /** #81 排氣量 cc、用途（估算牌照稅、燃料費） */ displacement?: number | null; use?: 'private' | 'business' | null; model: string; year: number | null; plate: string; warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; isDeleted: boolean; createdAt: string }
+export interface VehicleRow extends VehicleLike { /** #81 排氣量 cc、用途（估算牌照稅、燃料費） */ displacement?: number | null; /** issue 165 出廠月份 */ madeMonth?: number | null; use?: 'private' | 'business' | null; model: string; year: number | null; plate: string; warrantyUntil?: string | null; warrantyKm?: number | null; extWarrantyUntil?: string | null; extWarrantyKm?: number | null; isDeleted: boolean; createdAt: string }
 export interface VehicleRecordRow extends RecordLike { ledgerEntryId: string | null; serviceItemIds?: string[]; policyId?: string | null; /** 收據照片雜湊（#79） */ photo?: string | null; operationId: string; isDeleted: boolean; createdAt: string }
 
 export const vehicles = (s: SyncState) => liveRows<VehicleRow>(s, 'vehicle').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -14,7 +14,7 @@ export const recordsOf = (s: SyncState, vehicleId: string) =>
 
 // ── #38 保險、保養項目、共用車調配 ──
 
-export interface PolicyRow extends PolicyLike { recordId: string | null; photo?: string | null; isDeleted: boolean; createdAt: string }
+export interface PolicyRow extends PolicyLike { recordId: string | null; /** issue 165 分期繳連結的固定支出 */ billId?: string | null; photo?: string | null; isDeleted: boolean; createdAt: string }
 export interface ClaimRow { id: string; policyId: string; date: string; reason: string; amount: number | null; status: ClaimStatus; isDeleted: boolean; createdAt: string }
 export interface ServiceItemRow extends ServiceItemLike { isDeleted: boolean; createdAt: string }
 export interface BookingRow extends BookingLike { isDeleted: boolean; createdAt: string }

@@ -1,5 +1,5 @@
 import { estimateFuelCost, FUEL_LABEL, oilHistory, oilView, type FuelKey, type OilPrice } from '@home/shared';
-import { energyType, energyUnit, NEEDS_ODOMETER, autoInspectionStep, inspectionDueFromMonth, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
+import { energyType, energyUnit, inspectionExempt, isElectric, isMotorcycle, newVehicleSuggestion, NEEDS_ODOMETER, autoInspectionStep, inspectionDueFromMonth, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, DateField, formatMonth, FormField, isIsoDate, SegmentedControl } from '../components';
@@ -17,6 +17,7 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v));
 const stepText = (n: number) => (n === 6 ? '每半年' : n === 12 ? '每年' : `每 ${n} 個月`);
 /** 驗車說明：下一期月份＋週期判讀 */
 function inspectionHint(kind: VehicleKind, year: number | null, every: number | null, month: number | null, today: string): string {
+  if (inspectionExempt(kind) && every == null) return '電動機車免排氣定檢，智慧判讀不排驗車';
   if (!month) return '選驗車月份（通常是行照上的發照月），到期前會提醒';
   const due = inspectionDueFromMonth(month, today, every, { kind, year })!;
   const next = `下一期 ${formatMonth(due)}`;
@@ -24,17 +25,17 @@ function inspectionHint(kind: VehicleKind, year: number | null, every: number | 
   if (every) return `${next}；之後${stepText(every)}，月份固定不變`;
   if (!year) return `${next}；智慧判讀預設每年，填出廠年會依車齡調整`;
   const step = autoInspectionStep(kind, year, due);
-  if (Number(due.slice(0, 4)) - year < 5) return `${next}；出廠未滿 5 年免驗車，${year + 5} 年起${kind === 'Motorcycle' ? '每年排氣定檢' : '每年驗車'}`;
-  const later = kind !== 'Motorcycle' && step === 12 ? `，${year + 10} 年起每半年` : '';
+  if (Number(due.slice(0, 4)) - year < 5) return `${next}；出廠未滿 5 年免驗車，${year + 5} 年起${isMotorcycle(kind) ? '每年排氣定檢' : '每年驗車'}`;
+  const later = !isMotorcycle(kind) && step === 12 ? `，${year + 10} 年起每半年` : '';
   return `${next}；智慧判讀：依車齡目前${stepText(step)}${later}`;
 }
 
 /** 新增／編輯車輛：共用車才出現在「調配」；新車依車種勾選建議的保養項目 */
-export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: boolean; editing: VehicleRow | null; onClose: () => void; onSaved: (msg: string, id?: string) => void }) {
+export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: boolean; editing: VehicleRow | null; onClose: () => void; onSaved: (msg: string, id?: string, isNew?: boolean) => void }) {
   const t = useTheme();
   const { mutate } = useSession();
   const today = todayTaipei();
-  const blank = { name: '', model: '', year: '', plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionMonth: null as number | null, inspectionEvery: null as number | null, warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
+  const blank = { name: '', model: '', year: '', madeMonth: null as number | null, plate: '', kind: 'Gasoline' as VehicleKind, odometer: '', shared: true, inspectionMonth: null as number | null, inspectionEvery: null as number | null, warrantyUntil: '', warrantyKm: '', extWarrantyUntil: '', extWarrantyKm: '', displacement: '', business: false };
   const [f, setF] = useState(blank);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string>();
@@ -42,7 +43,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
     if (!visible) return;
     setError(undefined);
     setF(editing ? {
-      name: editing.name, model: editing.model ?? '', year: editing.year ? String(editing.year) : '', plate: editing.plate ?? '', kind: editing.kind, odometer: String(editing.odometer), shared: !!editing.shared,
+      name: editing.name, model: editing.model ?? '', year: editing.year ? String(editing.year) : '', madeMonth: editing.madeMonth ?? null, plate: editing.plate ?? '', kind: editing.kind, odometer: String(editing.odometer), shared: !!editing.shared,
       inspectionMonth: editing.inspectionMonth ?? (editing.inspectionDue ? Number(editing.inspectionDue.slice(5, 7)) : null), inspectionEvery: editing.inspectionEveryMonths ?? null, warrantyUntil: editing.warrantyUntil ?? '', warrantyKm: editing.warrantyKm ? String(editing.warrantyKm) : '', extWarrantyUntil: editing.extWarrantyUntil ?? '', extWarrantyKm: editing.extWarrantyKm ? String(editing.extWarrantyKm) : '',
       displacement: editing.displacement ? String(editing.displacement) : '', business: editing.use === 'business',
     } : blank);
@@ -50,31 +51,41 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
   }, [visible, editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const presets = presetsFor(f.kind);
+  const made = newVehicleSuggestion({ kind: f.kind, year: num(f.year), month: f.madeMonth, inspectionMonth: f.inspectionMonth }, today);
+  /** issue 165 選出廠月份：還沒選驗車月份時建議為出廠月（已經選了就不覆蓋） */
+  const pickMade = (m: number | null) => setF((x) => ({ ...x, madeMonth: m, ...(m && x.inspectionMonth == null && !inspectionExempt(x.kind) ? { inspectionMonth: m } : {}) }));
   const save = () => {
     for (const d of [f.warrantyUntil, f.extWarrantyUntil]) if (d && !isIsoDate(d)) return setError('日期格式不正確');
     const m = mutations.saveVehicle(editing, {
-      name: f.name, model: f.model.trim(), year: num(f.year), plate: f.plate, kind: f.kind, odometer: Number(f.odometer) || 0, shared: f.shared,
+      name: f.name, model: f.model.trim(), year: num(f.year), madeMonth: f.madeMonth, plate: f.plate, kind: f.kind, odometer: Number(f.odometer) || 0, shared: f.shared,
       inspectionMonth: f.inspectionMonth, inspectionEveryMonths: f.inspectionEvery, warrantyUntil: f.warrantyUntil || null, warrantyKm: num(f.warrantyKm), extWarrantyUntil: f.extWarrantyUntil || null, extWarrantyKm: num(f.extWarrantyKm),
-      displacement: f.kind === 'EV' ? null : num(f.displacement), use: f.business ? 'business' : 'private',
+      displacement: isElectric(f.kind) ? null : num(f.displacement), use: f.business ? 'business' : 'private',
     }, today, editing ? [] : presets.filter((p) => picked.has(p.key)));
     if (typeof m === 'string') return setError(m);
     mutate(m);
-    onSaved(editing ? '已更新車輛' : `已新增「${f.name.trim()}」`, m.ids?.id);
+    onSaved(editing ? '已更新車輛' : `已新增「${f.name.trim()}」`, m.ids?.id ?? editing?.id, !editing);
     onClose();
   };
   return (
     <BottomSheet visible={visible} onClose={onClose} title={editing ? '編輯車輛' : '新增車輛'} testID="vehicle-sheet" footer={<Button label="儲存" block onPress={save} testID="vehicle-save" />}>
       <FormField label="名稱" value={f.name} onChangeText={(v) => set({ name: v })} placeholder="例：家用車、電動機車" error={error} testID="vehicle-name" />
-      <SegmentedControl value={f.kind} onChange={(v) => { set({ kind: v }); if (!editing) setPicked(new Set(presetsFor(v).slice(0, 3).map((p) => p.key))); }} options={(['Gasoline', 'Hybrid', 'EV', 'Motorcycle'] as const).map((k) => ({ value: k, label: VEHICLE_KIND_LABEL[k] }))} testID="vehicle-kind" />
+      <SegmentedControl value={f.kind} onChange={(v) => { set({ kind: v }); if (!editing) setPicked(new Set(presetsFor(v).slice(0, 3).map((p) => p.key))); }} options={(['Gasoline', 'Hybrid', 'EV', 'Motorcycle', 'EMotorcycle'] as const).map((k) => ({ value: k, label: VEHICLE_KIND_LABEL[k] }))} testID="vehicle-kind" />
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>
         <View style={{ flex: 1 }}><FormField label="車牌" value={f.plate} onChangeText={(v) => set({ plate: v })} autoCapitalize="characters" placeholder="ABC-1234" /></View>
         <View style={{ flex: 1 }}><FormField label="目前里程（km）" value={f.odometer} onChangeText={(v) => set({ odometer: v.replace(/\D/g, '') })} keyboardType="number-pad" editable={!editing} hint={editing ? '請用「快速里程」' : undefined} testID="vehicle-odometer" /></View>
       </View>
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>
         <View style={{ flex: 1 }}><FormField label="車型" value={f.model} onChangeText={(v) => set({ model: v })} placeholder="例：Altis" /></View>
-        <View style={{ flex: 1 }}><FormField label="出廠年" value={f.year} onChangeText={(v) => set({ year: v.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" /></View>
+        <View style={{ flex: 1 }}><FormField label="出廠年" value={f.year} onChangeText={(v) => set({ year: v.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" testID="vehicle-year" /></View>
       </View>
-      {f.kind !== 'EV' ? (
+      <View style={{ gap: t.space[1] }}>
+        <Text style={[t.type.label, { color: t.c.ink2 }]}>出廠月份（選填）</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <Chip key={m} role="radio" label={`${m} 月`} selected={f.madeMonth === m} onPress={() => pickMade(f.madeMonth === m ? null : m)} testID={`vehicle-made-m${m}`} />)}
+        </View>
+        {made.firstInspection && f.inspectionMonth === f.madeMonth ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="vehicle-made-hint">{`已建議驗車月份 ${f.madeMonth} 月（發照月通常接近出廠月，可以改）；第一次驗車 ${formatMonth(made.firstInspection)}`}</Text> : null}
+      </View>
+      {!isElectric(f.kind) ? (
         <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}><FormField label="排氣量 cc（選填）" value={f.displacement} onChangeText={(v) => set({ displacement: v.replace(/\D/g, '').slice(0, 5) })} keyboardType="number-pad" placeholder="例：1798" hint="估算牌照稅、燃料費" testID="vehicle-cc" /></View>
           <View style={{ flex: 1, flexDirection: 'row', gap: t.space[2], paddingBottom: t.space[1] }}>
@@ -132,7 +143,7 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
   const [oil, setOil] = useState<{ hist: OilPrice[]; fuel: FuelKey } | null>(null);
   useEffect(() => {
     if (!visible || !lifeOn) return;
-    void Promise.all([oilHistory(lifeFetcher), loadLifeSettings()]).then(([hist, st]) => setOil({ hist, fuel: vehicle?.kind === 'Motorcycle' ? '92' : st.fuel ?? '95' })).catch(() => setOil(null));
+    void Promise.all([oilHistory(lifeFetcher), loadLifeSettings()]).then(([hist, st]) => setOil({ hist, fuel: vehicle && isMotorcycle(vehicle.kind) ? '92' : st.fuel ?? '95' })).catch(() => setOil(null));
   }, [visible, lifeOn, vehicle?.kind]);
   const [error, setError] = useState<string>();
   // 收據照片（#79）：雜湊寫進紀錄，照片本身在裝置的照片快取
@@ -187,8 +198,8 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
         <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center' }}>
           <View style={{ flex: 1 }}><FormField label={`${unit.amount}`} value={f.liters} onChangeText={(v) => set({ liters: v.replace(/[^\d.]/g, '') })} keyboardType="decimal-pad" testID="record-liters" /></View>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Switch value={f.fullTank} onValueChange={(v) => set({ fullTank: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={vehicle.kind === 'EV' ? '充飽' : '加滿'} testID="record-full" />
-            <Text style={[t.type.control, { color: t.c.ink }]}>{vehicle.kind === 'EV' ? '充飽' : '加滿'}</Text>
+            <Switch value={f.fullTank} onValueChange={(v) => set({ fullTank: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={isElectric(vehicle.kind) ? '充飽' : '加滿'} testID="record-full" />
+            <Text style={[t.type.control, { color: t.c.ink }]}>{isElectric(vehicle.kind) ? '充飽' : '加滿'}</Text>
           </View>
         </View>
       ) : null}

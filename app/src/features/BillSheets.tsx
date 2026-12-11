@@ -47,7 +47,7 @@ export function PayBillSheet({ due, onClose, show, aboveNav }: { due: BillDue | 
   useEffect(() => {
     if (!due) return;
     const payments = paymentViews(sync, me?.id ?? null, openPrivate);
-    const a = estimateAmount(due.bill, payments);
+    const a = estimateAmount(due.bill, payments, due.period);
     setAmount(a != null ? String(a) : '');
     setDate(todayTaipei());
     setPay(lastPaymentMethod(due.bill, payments));
@@ -147,6 +147,8 @@ export function BillSheet({ visible, editing, defaultPersonal, onClose, show }: 
       name: f.name, kind: f.kind, category: f.category, frequency: f.frequency, months: f.frequency === 'Monthly' ? [] : f.months, dueDay: Number(f.dueDay), windowStart: f.windowStart ? Number(f.windowStart) : null,
       dueOffset: f.dueOffset, amount: f.amount ? Number(f.amount) : null, estimate: f.estimate, remindDays: f.remindDays, paymentMethod: f.paymentMethod, vehicleId: f.vehicleId, policyId: editing?.policyId ?? null,
       taxKey: f.taxKey, startDate: editing?.startDate ?? todayTaipei(), active: editing?.active ?? true,
+      // issue 165 保費分期：保留結束日；改了金額就不再用第一期金額
+      endDate: editing?.endDate ?? null, firstAmount: editing?.firstAmount != null && editing.amount === (f.amount ? Number(f.amount) : null) ? editing.firstAmount : null,
     };
     const m = mutations.saveBill(editing, fields, f.personal ? me?.id ?? null : null, sealPrivate);
     if (typeof m === 'string') return setError(m);

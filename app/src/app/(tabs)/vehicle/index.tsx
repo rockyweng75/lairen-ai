@@ -1,5 +1,5 @@
 import { LinkedContacts } from '../../../features/contacts/LinkedContacts';
-import { costGroup, COST_GROUP_LABEL, efficiency, energyType, energyUnit, formatNtd, nextInspectionDue, POLICY_KIND_LABEL, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
+import { costGroup, COST_GROUP_LABEL, efficiency, isElectric, energyType, energyUnit, formatNtd, nextInspectionDue, POLICY_KIND_LABEL, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,7 +9,7 @@ import type { SwipeAction } from '../../../components/SwipeRow';
 import { formatDate, formatMonth } from '../../../components/DateField';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
 import { RecordSheet, VehicleSheet } from '../../../features/VehicleSheets';
-import { LogServiceSheet, QuickOdometerSheet, ServiceItemSheet } from '../../../features/VehicleCareSheets';
+import { LogServiceSheet, PolicySheet, QuickOdometerSheet, ServiceItemSheet } from '../../../features/VehicleCareSheets';
 import { isModuleOn } from '../../../data/modules';
 import { liveRows } from '../../../data/sync';
 import { mutations } from '../../../data/mutations';
@@ -36,6 +36,9 @@ export default function VehicleOverview() {
   const [logOpen, setLogOpen] = useState(false);
   const [itemSheet, setItemSheet] = useState<{ editing: ServiceItemRow | null } | null>(null);
   const [filter, setFilter] = useState<CostGroup | 'all'>('all');
+  /** issue 165 新增車輛後建議新增強制險（確認才開表單、儲存才寫入） */
+  const [askCompulsory, setAskCompulsory] = useState<string | null>(null);
+  const [compulsoryOpen, setCompulsoryOpen] = useState(false);
   const router = useRouter();
   const plansOn = isModuleOn(sync, 'plans');
   const members = useMemo(() => new Map(liveRows<{ id: string; displayName: string }>(sync, 'member').map((m) => [m.id, m.displayName])), [sync]);
@@ -67,7 +70,7 @@ export default function VehicleOverview() {
           <ModuleHeader title="車輛管理" />
           <EmptyState icon="car" text="還沒有車輛。新增後可以記錄加油、保養，並自動記入家計簿。" actionLabel="新增車輛" onAction={() => setVehicleSheet({ editing: false })} testID="vehicle-empty" />
         </ScrollView>
-        <VehicleSheet visible={!!vehicleSheet} editing={null} onClose={() => setVehicleSheet(null)} onSaved={(m, id) => { toast.show({ message: m }); if (id) select(id); }} />
+        <VehicleSheet visible={!!vehicleSheet} editing={null} onClose={() => setVehicleSheet(null)} onSaved={(m, id, isNew) => { toast.show({ message: m }); if (id) select(id); if (isNew && id) setAskCompulsory(id); }} />
       </SafeAreaView>
     );
   }
@@ -122,6 +125,17 @@ export default function VehicleOverview() {
           <Chip icon="add" label="新增車輛" onPress={() => setVehicleSheet({ editing: false })} testID="vehicle-add" />
         </View>
 
+        {askCompulsory === v.id && !policiesOf(sync, v.id).some((p) => p.kind === 'Compulsory') ? (
+          <Card testID="vehicle-ask-compulsory">
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>要新增強制險嗎？</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>{`${v.name} 還沒有強制險。生效日預設今天、1 年期，填好按儲存才會建立。`}</Text>
+            <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+              <Button label="新增強制險" icon="insurance" size="sm" onPress={() => { setAskCompulsory(null); setCompulsoryOpen(true); }} testID="vehicle-ask-compulsory-yes" />
+              <Button label="之後再說" variant="secondary" size="sm" onPress={() => setAskCompulsory(null)} testID="vehicle-ask-compulsory-no" />
+            </View>
+          </Card>
+        ) : null}
+
         <View style={{ backgroundColor: t.c.vehicleHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`編輯 ${v.name}`} onPress={() => setVehicleSheet({ editing: true })} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
             <Text style={[t.type.bodyStrong, { color: t.c.vehicleOnHero, flex: 1 }]}>{v.name}{v.plate ? `・${v.plate}` : ''}</Text>
@@ -136,7 +150,7 @@ export default function VehicleOverview() {
           </View>
           <View style={{ flexDirection: 'row', gap: t.space[3] }}>
             <View style={{ flex: 1 }}>
-              <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>平均{v.kind === 'EV' ? '電耗' : '油耗'}</Text>
+              <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>平均{isElectric(v.kind) ? '電耗' : '油耗'}</Text>
               <Text style={[t.type.bodyStrong, { color: t.c.onAccent }]} testID="vehicle-eff">{eff.average != null ? `${eff.average} ${unit.eff}` : '—'}</Text>
             </View>
             <View style={{ flex: 1 }}>
@@ -263,7 +277,8 @@ export default function VehicleOverview() {
         {v ? <LinkedContacts type="vehicle" id={v.id} /> : null}
       </ScrollView>
 
-      <VehicleSheet visible={!!vehicleSheet} editing={vehicleSheet?.editing ? v : null} onClose={() => setVehicleSheet(null)} onSaved={(m, id) => { toast.show({ message: m }); if (id) select(id); }} />
+      <VehicleSheet visible={!!vehicleSheet} editing={vehicleSheet?.editing ? v : null} onClose={() => setVehicleSheet(null)} onSaved={(m, id, isNew) => { toast.show({ message: m }); if (id) select(id); if (isNew && id) setAskCompulsory(id); }} />
+      <PolicySheet visible={compulsoryOpen} vehicle={v} editing={null} renewFrom={null} initialKind="Compulsory" onClose={() => setCompulsoryOpen(false)} onDone={(m) => toast.show({ message: m })} />
       <RecordSheet visible={!!recordSheet} vehicle={v} type={recordSheet?.type ?? energy} editing={recordSheet?.editing ?? null} onClose={() => setRecordSheet(null)} onSaved={(m, undo) => toast.show({ message: m, onUndo: undo ? async () => undo() : undefined })} />
       <QuickOdometerSheet visible={!!odoOpen} vehicle={v} initialKm={odoOpen?.km ?? null} onClose={() => setOdoOpen(null)} onDone={done} />
       <LogServiceSheet visible={logOpen} vehicle={v} onClose={() => setLogOpen(false)} onDone={done} />
