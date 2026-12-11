@@ -30,8 +30,11 @@ export const mdnsName = (id: string) => `lairen-relay-${id}`;
 export const mdnsTxt = (id: string, setupPage: boolean) => ({ v: RELAY_VERSION, id, ...(setupPage ? { setup: '/setup' } : {}) });
 
 /** 開始廣播；回傳停止函式 */
-export function advertise(o: { port: number; id: string; setupPage: boolean }): () => void {
-  const b = new Bonjour();
+export function advertise(o: { port: number; id: string; setupPage: boolean; onError?: (e: Error) => void }): () => void {
+  // 廣播失敗（例如 5353 埠被占用、沒有權限）只記錄，不能讓中繼本身掛掉
+  const onError = o.onError ?? ((e: Error) => console.log('區網廣播錯誤（不影響同步）：', e.message));
+  const b = new Bonjour({}, onError);
+  (b as unknown as { server?: { mdns?: { on(ev: string, f: (e: Error) => void): void } } }).server?.mdns?.on('error', onError);
   b.publish({ name: mdnsName(o.id), type: MDNS_TYPE, protocol: 'tcp', port: o.port, txt: mdnsTxt(o.id, o.setupPage) });
   return () => b.unpublishAll(() => b.destroy());
 }

@@ -25,6 +25,16 @@ class ExpoLanDiscoveryModule : Module() {
   private val ctx: Context get() = requireNotNull(appContext.reactContext)
   private val main = Handler(Looper.getMainLooper())
 
+  /** Android 14 起改用 hostAddresses；之前只有 host */
+  @Suppress("DEPRECATION")
+  private fun ipv4Of(info: NsdServiceInfo): String? =
+    if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
+    else (info.host as? Inet4Address)?.hostAddress
+
+  /** resolveService 在 Android 14 標為過時，但所有版本都能用（新 API 需 34 以上） */
+  @Suppress("DEPRECATION")
+  private fun resolveCompat(nsd: NsdManager, info: NsdServiceInfo, listener: NsdManager.ResolveListener) = nsd.resolveService(info, listener)
+
   override fun definition() = ModuleDefinition {
     Name("ExpoLanDiscovery")
 
@@ -41,15 +51,13 @@ class ExpoLanDiscoveryModule : Module() {
         if (finished || resolving) return
         val next = queue.pollFirst() ?: return
         resolving = true
-        @Suppress("DEPRECATION")
-        nsd.resolveService(next, object : NsdManager.ResolveListener {
+        resolveCompat(nsd, next, object : NsdManager.ResolveListener {
           override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
             main.post { resolving = false; resolveNext() }
           }
           override fun onServiceResolved(info: NsdServiceInfo) {
             main.post {
-              val host = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
-                else @Suppress("DEPRECATION") (info.host as? Inet4Address)?.hostAddress
+              val host = ipv4Of(info)
               val txt = info.attributes.mapValues { (_, v) -> v?.toString(Charsets.UTF_8) ?: "" }
               if (host != null) found.add(mapOf("name" to info.serviceName, "host" to host, "port" to info.port, "txt" to txt))
               resolving = false

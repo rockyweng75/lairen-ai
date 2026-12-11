@@ -1,5 +1,5 @@
 import { normalizePairCode, type FoundRelay } from '@home/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Badge, Button, FormField } from '../components';
 import { Icon } from '../components/Icon';
@@ -15,9 +15,13 @@ export function RelayDiscovery({ discover, busy, onConnect }: { discover: () => 
   const [list, setList] = useState<FoundRelay[]>([]);
   const [picked, setPicked] = useState<FoundRelay | null>(null);
   const [code, setCode] = useState('');
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
   const search = useCallback(() => {
     setState('searching');
-    discover().then((l) => { setList(l); setState('done'); if (l.length === 1) setPicked(l[0]); }).catch(() => setState('failed'));
+    discover()
+      .then((l) => { if (!alive.current) return; setList(l); setState('done'); if (l.length === 1) setPicked(l[0]); })
+      .catch(() => { if (alive.current) setState('failed'); });
   }, [discover]);
   useEffect(() => { search(); }, [search]);
   const valid = normalizePairCode(code);
