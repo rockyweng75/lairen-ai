@@ -71,6 +71,7 @@ describe('#108 欄位擷取', () => {
     expect(p('過年是什麼時候').topic).toBe('festival');
     expect(p('中秋連假放幾天').topic).toBe('holiday');
     expect(p('空氣品質如何').topic).toBe('air');
+    expect(p('媽生日農曆 3/5').intent).toBe('plan_event');
     expect(ruleConfident(p('今天天氣不錯'))).toBe(false);
   });
   it('聯絡、開畫面、借用、小工具', () => {

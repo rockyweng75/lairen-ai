@@ -146,6 +146,7 @@ describe('#108 上鎖與生活資訊', () => {
     expect(formatLifeAnswer('holiday', null, '2026-12-11', { calendar }).text).toBe('下一個連假是開國紀念日，1/1–1/3 共 3 天；1/9（六）要補班。以人事行政總處公告為準。');
     expect(formatLifeAnswer('holiday', '2027-01-09', '2026-12-11', { calendar }).text).toBe('1/9（六）要上班（補行上班）。以人事行政總處公告為準。');
     expect(formatLifeAnswer('holiday', null, today, {}).text).toContain('還沒有今年的辦公日曆');
+    expect(formatLifeAnswer('holiday', '2028-01-01', '2026-12-11', { calendar }).text).toContain('還沒有 2028 年的辦公日曆');
   });
 });
 

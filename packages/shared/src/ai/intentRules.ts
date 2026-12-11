@@ -198,7 +198,8 @@ export function earlyRules(t: string, ctx: ExtraContext): Intent | null {
 
 // ── 行程（在倉管規則之後：「明天要買牛奶」仍是採購） ──
 export function planRule(t: string, today: string): Intent | null {
-  if (LIFE.some(([, re]) => re.test(t)) && !timeOf(t)) return null; // 「今天天氣不錯」不是行程
+  // 「今天天氣不錯」不是行程；農曆、節日字眼不擋（「媽生日農曆 3/5」是紀念日）
+  if (LIFE.some(([k, re]) => k !== 'almanac' && k !== 'festival' && re.test(t)) && !timeOf(t)) return null;
   if (/\d{3,}/.test(t.replace(/\d{1,2}[/:]\d{1,2}/g, ''))) return null;
   const yearly = /生日|紀念日|週年|忌日/.test(t);
   const weekly = /每(週|周|禮拜|星期)[一二三四五六日天]/.test(t);

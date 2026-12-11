@@ -92,6 +92,8 @@ export function formatLifeAnswer(topic: LifeTopic, date: string | null, today: s
       if (!cal.length) return { text: '還沒有今年的辦公日曆，打開家庭計劃或生活資訊時會自動下載。', link: planLink };
       if (date) {
         const day = cal.find((x) => x.date === date);
+        // 辦公日曆是整年逐日列出；查不到代表那一年還沒下載，不用週末猜（國定假日會猜錯）
+        if (!day) return { text: `還沒有 ${date.slice(0, 4)} 年的辦公日曆，以人事行政總處公告為準。`, link: planLink };
         const off = isHoliday(cal, date);
         return { text: `${mdw(date)}${off ? '放假' : '要上班'}${day?.note ? `（${day.note}）` : ''}。以人事行政總處公告為準。`, link: planLink };
       }
