@@ -136,7 +136,7 @@ App 版本：1.0.0
 
 ### 擁有者操作
 
-1. Settings → Pages → Build and deployment → Source 選「GitHub Actions」（**私人 repo 需付費方案**；repo 公開後免費），到 Actions 手動執行「支持開發公開 JSON」一次
+1. Settings → Pages → Build and deployment → Source 選「GitHub Actions」（**私人 repo 需付費方案**；repo 公開後免費）；Settings → Secrets and variables → Actions → Variables 新增 `SUPPORT_PAGES`＝`true`（沒設定時每日排程不執行，避免 Pages 沒開時每天失敗），再到 Actions 手動執行「支持開發公開 JSON」一次
 2. 把網址填進 `app/app.json` 的 `expo.extra.supportPublicUrl`（或建置時設 `EXPO_PUBLIC_SUPPORT_PUBLIC_URL`）；也可以同時填進 `feedbackStatusUrl`，「我的回報」共用同一份
 3. 建立標籤：`wish`、`評估中`、`已排入`
 4. 集資進度：每月改 `feedback/goals.json`，例如 `{ "relay": { "raised": 1500, "target": 30000 } }`（三項 `relay`、`platforms`、`features`；目標金額由擁有者決定，未填的顯示「目標金額尚未公布」）

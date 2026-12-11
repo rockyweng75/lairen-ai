@@ -25,13 +25,13 @@ async function readCache(): Promise<Cache> {
 
 export interface SupportPublicResult { data: SupportPublic | null; configured: boolean; failed: boolean }
 
-/** 讀公開 JSON：先看快取，到期才連線；`force` 只略過「一天一次」，仍遵守失敗重試間隔以外的限制 */
-export async function loadSupportPublic(deps: { fetch?: typeof fetch; now?: number; force?: boolean } = {}): Promise<SupportPublicResult> {
+/** 讀公開 JSON：先看快取，到期才連線（成功後 24 小時、失敗後 6 小時） */
+export async function loadSupportPublic(deps: { fetch?: typeof fetch; now?: number } = {}): Promise<SupportPublicResult> {
   const url = supportPublicUrl();
   const cache = await readCache();
   if (!url) return { data: cache.data, configured: false, failed: false };
   const now = deps.now ?? Date.now();
-  if (!deps.force && !shouldRefreshSupport(cache, now)) return { data: cache.data, configured: true, failed: !!cache.failedAt && !cache.fetchedAt };
+  if (!shouldRefreshSupport(cache, now)) return { data: cache.data, configured: true, failed: !!cache.failedAt && !cache.fetchedAt };
   try {
     const res = await (deps.fetch ?? fetch)(url, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

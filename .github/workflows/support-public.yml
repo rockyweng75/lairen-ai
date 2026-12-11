@@ -1,7 +1,8 @@
 name: 支持開發公開 JSON
 
 # #55：每天把許願票數、回報狀態、集資進度整理成公開 JSON，發布到 GitHub Pages（App 最多一天讀一次）
-# 擁有者要先到 Settings → Pages 把 Source 設為「GitHub Actions」；私人 repo 需付費方案才能用 Pages
+# 擁有者要先到 Settings → Pages 把 Source 設為「GitHub Actions」（私人 repo 需付費方案），
+# 再到 Settings → Secrets and variables → Actions → Variables 新增 SUPPORT_PAGES=true；沒設定時排程與 push 不執行（手動執行不受限）
 on:
   schedule:
     - cron: '17 19 * * *' # 台灣時間每天 03:17
@@ -22,6 +23,7 @@ concurrency:
 
 jobs:
   build:
+    if: vars.SUPPORT_PAGES == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
