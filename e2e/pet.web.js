@@ -169,6 +169,22 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     const arBusy = await p.getByTestId('pet-ar-pat').textContent();
     check(arBusy.includes('結束') || arBusy.includes('摸頭'), 'AR：摸頭改用手指（進行中顯示「結束」）');
     if (arBusy.includes('結束')) { await p.getByTestId('pet-ar-pat').click(); await p.waitForTimeout(800); check((await p.getByTestId('pet-ar-pat').textContent()).includes('摸頭'), 'AR：按「結束」收手'); }
+    // issue 174-B（用小尺寸，避免點到寵物本身）：第一次點畫面放下，之後點別處寵物走過去（途中有落點標記，到了消失）
+    if (await p.getByTestId('pet-ar-place').count()) {
+      await p.getByTestId('pet-ar-size-0').click();
+      const cb = await p.getByTestId('pet-ar-camera').boundingBox();
+      const footX = async () => { const b = await p.getByTestId('pet-ar-pet').boundingBox(); return b.x + b.width / 2; };
+      await p.getByTestId('pet-ar-place').click({ position: { x: cb.width * 0.25, y: cb.height * 0.35 } });
+      await p.waitForTimeout(400);
+      const x0 = await footX();
+      check(Math.abs(x0 - (cb.x + cb.width * 0.25)) < 3, 'AR：第一次點畫面直接放下');
+      await p.getByTestId('pet-ar-place').click({ position: { x: cb.width * 0.75, y: cb.height * 0.35 } });
+      await p.waitForTimeout(250);
+      const x1 = await footX();
+      check(await p.getByTestId('pet-ar-target').isVisible().catch(() => false) && x1 > x0 + 2 && x1 < cb.x + cb.width * 0.75 - 2, 'AR：再點別處，寵物走過去（途中顯示落點）');
+      await p.waitForTimeout(3200);
+      check(Math.abs((await footX()) - (cb.x + cb.width * 0.75)) < 3 && (await p.getByTestId('pet-ar-target').count()) === 0, 'AR：走到點的位置，落點消失');
+    }
     await p.getByTestId('pet-ar-size-2').click();
     await p.getByTestId('pet-ar-walk').click();
     check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');

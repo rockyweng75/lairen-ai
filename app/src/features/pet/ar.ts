@@ -106,6 +106,34 @@ export function arSmoother(minCutoff?: number, beta?: number) {
   };
 }
 
+/**
+ * issue 174-B 指定位置走過去：放下後再點畫面，寵物從目前位置走（遠的用跑）到點的位置。
+ * 角距離（弧度）決定時間；畫面外或太遠（AR_WALK_MAX）直接移過去。
+ */
+export const AR_WALK_SPEED = 0.45;
+export const AR_RUN_SPEED = 1.0;
+export const AR_RUN_FROM = 0.3;
+export const AR_WALK_MAX = 1.0;
+export interface ArWalk { dur: number; run: boolean; dir: 1 | -1 }
+
+/** 走過去的計畫（秒、要不要跑、面向）；null＝直接移過去（寵物不在畫面上、太遠或幾乎沒動） */
+export function arWalkPlan(from: ArAngles, to: ArAngles, onScreen: boolean): ArWalk | null {
+  const dy = wrapAngle(to.yaw - from.yaw), d = Math.hypot(dy, to.pitch - from.pitch);
+  if (!onScreen || d > AR_WALK_MAX || d < 0.01) return null;
+  const run = d > AR_RUN_FROM;
+  return { dur: Math.min(3, Math.max(0.4, d / (run ? AR_RUN_SPEED : AR_WALK_SPEED))), run, dir: dy >= 0 ? 1 : -1 };
+}
+
+/** 走到一半（u＝0～1）的世界方向；yaw 走短的那一邊（跨 ±180° 連續） */
+export function arWalkAt(from: ArAngles, to: ArAngles, u: number): ArAngles {
+  const q = Math.max(0, Math.min(1, u));
+  return { yaw: wrapAngle(from.yaw + wrapAngle(to.yaw - from.yaw) * q), pitch: from.pitch + (to.pitch - from.pitch) * q };
+}
+
+/** 腳底是否在畫面內（留一點邊） */
+export const arOnScreen = (p: { x: number; y: number }, view: Size, margin = 0) =>
+  p.x >= -margin && p.x <= view.w + margin && p.y >= -margin && p.y <= view.h + margin;
+
 /** 相機預覽（cover 縮放）上的方框 → 照片像素座標 */
 export function arPhotoRect(r: Rect, view: Size, photo: Size): Rect {
   const s = Math.max(view.w / photo.w, view.h / photo.h);

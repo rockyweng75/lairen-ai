@@ -305,7 +305,7 @@
 
   /* 動作與特效 */
   /* 走、跑、潛行、跳跳走時改用側面圖，面向前進方向；四腳獸對角腿同步，兔子前後腳成對跳 */
-  const SIDE_GAIT = { walk: [9, 26], run: [16, 40], stalk: [5, 16], hopping: [10, 24], tuck: [6, 14] };
+  const SIDE_GAIT = { walk: [9, 26], run: [16, 40], goto: [9, 26], gorun: [16, 40], stalk: [5, 16], hopping: [10, 24], tuck: [6, 14] };
   /* 原地的側面姿勢（炸毛） */
   const SIDE_POSE = { puff: 1 };
   /* 趴著做的動作（睡覺、病倒也趴著）；側面站著做的動作 */
@@ -425,6 +425,8 @@
         case 'earflick': look = Math.sin(t * 10) * 3; rot = Math.sin(t * 10) * 3; em = 'open'; break;
         case 'look': look = Math.sin(p * Math.PI * 2) * 5; rot = Math.sin(p * Math.PI * 2) * 4; break;
         case 'wag': wag = true; em = 'happy'; break;
+        /* issue 174-B 帶出門走過去：App 移動整個舞台，這裡原地走（或跑）並慢慢回到中間 */
+        case 'goto': case 'gorun': { const s1 = Math.sin(t * (n === 'gorun' ? 24 : 12)); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * (n === 'gorun' ? 7 : 3); em = n === 'gorun' ? 'happy' : 'open'; wag = n === 'gorun'; if (n === 'gorun' && Math.random() < 0.2) spawn('dust', walkX - act.face * 30, 252); } break;
         case 'walk': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 6); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 4; rot = s1 * 3 + dir * 3; aL = s1 * 20; aR = -aL; look = dir * 4; fL = Math.max(0, s1) * 6; fR = Math.max(0, -s1) * 6; } break;
         case 'tuck': { const s1 = Math.sin(p * Math.PI * 5); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 2; } break;
         case 'puff': y = p < 0.18 ? -Math.sin((p / 0.18) * Math.PI) * 16 : Math.sin(t * 40) * 0.6; sy *= 1.07; em = 'wow'; if (p < 0.05 && !act.once) { act.once = 1; spawn('text', walkX + 30, 185, '！'); } break;
@@ -694,7 +696,7 @@
     if (wantSide !== vWant) {
       vWant = wantSide; vLie = !wantSide && viewSide ? lieAmt : 0; vT0 = viewSide === wantSide ? -9 : t;
       vTurn = !RM && vT0 > 0 && (wantSide ? walkGait : vTurnBack && vLie < 0.05);
-      vTurnD = wantSide ? (walkGait && act.to < act.from ? -1 : 1) : faceShown >= 0 ? 1 : -1;
+      vTurnD = wantSide ? (an === 'goto' || an === 'gorun' ? act.face : walkGait && act.to < act.from ? -1 : 1) : faceShown >= 0 ? 1 : -1;
     }
     if (wantSide) vTurnBack = walkGait;
     const TURN = PET_TURN_FRAMES * PET_TURN_SEC;
@@ -910,6 +912,7 @@
         if (faceChanged && !act && !manualSleep) playFace(petFaceOf(S));
         break;
       }
+      case 'walkTo': { if (busy()) break; wake(); play(m.run ? 'gorun' : 'goto', Math.max(0.3, Number(m.sec) || 1)); act.to = 200; act.face = m.dir < 0 ? -1 : 1; break; }
       case 'motion': { const mm = motOf(m.name); if (!mm || busy()) break; wake(); play(mm[0], mm[2]); if (mm[3]) say(mm[3]); break; }
       case 'interact': {
         if (m.food) food = m.food;

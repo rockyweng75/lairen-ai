@@ -292,3 +292,42 @@ describe('帶寵物出門（issue 147）', () => {
     expect(Math.abs(wrapAngle(y - Math.PI))).toBeLessThan(0.03);
   });
 });
+
+describe('帶出門：指定位置走過去（issue 174-B）', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  it('近的用走、遠一點用跑；時間依角距離，面向依左右', () => {
+    const near = ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.2, pitch: -0.5 }, true)!;
+    expect(near).toMatchObject({ run: false, dir: 1 });
+    expect(near.dur).toBeCloseTo(0.2 / ar.AR_WALK_SPEED, 5);
+    const far = ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: -0.6, pitch: -0.5 }, true)!;
+    expect(far).toMatchObject({ run: true, dir: -1 });
+    expect(far.dur).toBeCloseTo(0.6 / ar.AR_RUN_SPEED, 5);
+  });
+  it('寵物不在畫面上、太遠或幾乎沒動：直接移過去（null）', () => {
+    expect(ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.2, pitch: -0.5 }, false)).toBeNull();
+    expect(ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 1.2, pitch: -0.5 }, true)).toBeNull();
+    expect(ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.005, pitch: -0.5 }, true)).toBeNull();
+  });
+  it('跨過 ±180° 走短的那一邊，途中連續', () => {
+    const from = { yaw: 3.1, pitch: -0.4 }, to = { yaw: -3.1, pitch: -0.6 };
+    const plan = ar.arWalkPlan(from, to, true)!;
+    expect(plan.dir).toBe(1);
+    expect(plan.dur).toBeLessThan(1);
+    const mid = ar.arWalkAt(from, to, 0.5);
+    expect(Math.abs(Math.abs(mid.yaw) - Math.PI)).toBeLessThan(1e-9);
+    expect(mid.pitch).toBeCloseTo(-0.5, 9);
+    expect(ar.arWalkAt(from, to, 1).yaw).toBeCloseTo(-3.1, 9);
+    expect(ar.arWalkAt(from, to, 2)).toEqual(ar.arWalkAt(from, to, 1));
+  });
+  it('走的途中依遠近縮放：往遠處（俯角變小）越走越小', () => {
+    const from = { yaw: 0, pitch: -0.6 }, to = { yaw: 0, pitch: -0.3 };
+    const s = [0, 0.5, 1].map((u) => ar.arDepthScale(ar.arWalkAt(from, to, u)));
+    expect(s[0]).toBeGreaterThan(s[1]);
+    expect(s[1]).toBeGreaterThan(s[2]);
+  });
+  it('畫面內判斷', () => {
+    expect(ar.arOnScreen({ x: 10, y: 10 }, { w: 100, h: 100 })).toBe(true);
+    expect(ar.arOnScreen({ x: 300, y: 10 }, { w: 100, h: 100 })).toBe(false);
+  });
+});

@@ -706,4 +706,11 @@
 - `pet-stage/physics.js`：`petBallCanPick`、`petBallPickUp`、`petBallIdleEnd`（`PET_BALL_IDLE_SEC`＝20）、`petBallFirstCatch`
 - `engine.js`：玩球新增 `rest` 階段（球留在地上、寵物看著球）；`gestureDown` 按到球撿回 `hold`；點場景球擺設開始玩球（考慮 ±800 的擺設複本）；`interacted` 一次玩球只送一次；按「結束」把球擺設放回球的位置（修正飛行中結束時球擺設消失）
 - 單元測試 `petTouch.test.ts`（撿球條件、閒置結束、只記一次）；e2e `pet.web.js`（再丟、結束、點擺設球）
-- #174-B 待做：AR 點畫面讓寵物走過去
+
+## 2026-12-11：帶寵物出門指定位置走過去（#174-B）
+- `features/pet/ar.ts`：`arWalkPlan`（走／跑、秒數、面向；畫面外、太遠、幾乎沒動回 null＝直接移過去）、`arWalkAt`（yaw 走短邊）、`arOnScreen`
+- `pet-ar.tsx`：第一次點放下、之後走過去（requestAnimationFrame 內插世界方向、遠近縮放、落點 `pet-ar-target`）；沒有轉動感測時以手機不動換算（`ZERO`），之後有感測重算
+- 舞台指令 `walkTo`（`goto`／`gorun` 原地走或跑、回到中間，轉身方向跟 face）
+- 修正：網頁版點畫面沒有 `locationX`，改退回 `offsetX`（原本網頁版點畫面放不下）
+- 單元測試 `pet.test.ts`、e2e `pet.web.js`（放下、走過去、落點消失）
+- #174-C 待做：AR 丟到畫面任一點、寵物跑過去叼回

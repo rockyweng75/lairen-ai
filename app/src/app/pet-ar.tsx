@@ -15,7 +15,7 @@ import { petHaptic } from '../features/pet/haptics';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
-import { AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, type ArAngles, type ArPhotoEye } from '../features/pet/ar';
+import { AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arOnScreen, arPhotoEye, arPhotoRect, arSmoother, arWalkAt, arWalkPlan, type ArAngles, type ArPhotoEye } from '../features/pet/ar';
 import type { PetLook } from '../features/pet/PetCard';
 import { PetStage } from '../features/pet/PetStage';
 import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
@@ -27,6 +27,8 @@ import { petColors } from '../theme/tokens';
 const SIZES: Array<[string, number]> = [['小', 0.55], ['中', 0.8], ['大', 1.05]];
 /** 舞台 400×300 裡寵物腳底的位置（比例） */
 const FOOT = { x: 0.5, y: 0.85 };
+/** 沒有轉動感測時當作手機不動（世界方向＝畫面上的點） */
+const ZERO: ArAngles = { yaw: 0, pitch: 0 };
 
 /**
  * 帶寵物出門（issue 147）：相機畫面疊上寵物（不用 ARCore），點畫面放下寵物、轉動手機時寵物留在原地。
@@ -57,7 +59,7 @@ export default function PetArScreen() {
   const stage = useRef<PetStageHandle>(null);
   const [prefs, setPrefs] = useState<PetPrefs | null>(null);
   const [reduced, setReduced] = useState(false);
-  const [line, setLine] = useState('點畫面空白處把寵物放下，轉動手機寵物會留在原地');
+  const [line, setLine] = useState('點畫面空白處把寵物放下；之後點別的地方，牠會走過去');
   const [size, setSize] = useState(1);
   const [cam, setCam] = useState({ w: 0, h: 0 });
   const [motionOn, setMotionOn] = useState(false);
@@ -65,7 +67,8 @@ export default function PetArScreen() {
   // 位置：放下時把畫面上的點換成世界方向，之後依手機轉動量做透視投影；離越遠畫越小
   const pos = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const angles = useRef<ArAngles | null>(null);
-  const anchor = useRef<{ x: number; y: number; world: ArAngles | null } | null>(null);
+  // world：世界方向；zero＝沒有轉動感測時以手機不動換算（之後有感測就重算）
+  const anchor = useRef<{ x: number; y: number; world: ArAngles | null; zero?: boolean } | null>(null);
   const foot = useRef({ x: 0, y: 0 });
   const [depth, setDepth] = useState(1);
   const focal = useMemo(() => (cam.w ? arFocal(cam) : 1), [cam]);
@@ -75,8 +78,9 @@ export default function PetArScreen() {
     if (!cam.w) return;
     if (!anchor.current) anchor.current = { x: cam.w / 2, y: cam.h * 0.82, world: null };
     const a = anchor.current;
-    if (!a.world && angles.current) { a.world = arAnchor(a, angles.current, cam, focal); setDepth(arDepthScale(a.world)); }
-    const f = a.world && angles.current ? arFoot(a.world, angles.current, cam, focal) : { x: a.x, y: a.y };
+    if (a.zero && angles.current) a.world = null;
+    if (!a.world) { a.world = arAnchor(a, angles.current ?? ZERO, cam, focal); a.zero = !angles.current; if (angles.current) setDepth(arDepthScale(a.world)); }
+    const f = arFoot(a.world, angles.current ?? ZERO, cam, focal);
     foot.current = f;
     pos.setValue({ x: f.x - box.w * FOOT.x, y: f.y - box.h * FOOT.y });
   }, [cam, focal, box.w, box.h, pos]);
@@ -116,11 +120,41 @@ export default function PetArScreen() {
     const { width, height } = e.nativeEvent.layout;
     setCam({ w: width, h: height });
   };
+  // issue 174-B：第一次點畫面放下；之後點畫面＝寵物走過去（遠的用跑），畫面外、太遠或減少動態時直接移過去
+  const placed = useRef(false);
+  const walkAnim = useRef<{ from: ArAngles; to: ArAngles; t0: number; dur: number; raf: number } | null>(null);
+  const [target, setTarget] = useState<{ x: number; y: number } | null>(null);
+  const stopWalk = () => { if (walkAnim.current) cancelAnimationFrame(walkAnim.current.raf); walkAnim.current = null; setTarget(null); };
+  useEffect(() => () => { if (walkAnim.current) cancelAnimationFrame(walkAnim.current.raf); }, []);
   const putDown = (x: number, y: number) => {
-    anchor.current = { x, y, world: null };
-    if (!angles.current) setDepth(1);
-    placeRef.current();
-    stage.current?.send({ type: 'motion', name: 'hop' });
+    if (busy) { setLine('先結束互動，再點畫面讓牠走過去'); return; }
+    const now = angles.current ?? ZERO;
+    const cur = anchor.current?.world;
+    const to = arAnchor({ x, y }, now, cam, focal);
+    const plan = placed.current && cur && !reduced ? arWalkPlan(cur, to, arOnScreen(foot.current, cam)) : null;
+    placed.current = true;
+    stopWalk();
+    if (!plan || !cur) {
+      anchor.current = { x, y, world: null };
+      if (!angles.current) setDepth(1);
+      placeRef.current();
+      stage.current?.send({ type: 'motion', name: 'hop' });
+      return;
+    }
+    setTarget({ x, y });
+    stage.current?.send({ type: 'walkTo', dir: plan.dir, sec: plan.dur, run: plan.run });
+    const a = { from: cur, to, t0: Date.now(), dur: plan.dur * 1000, raf: 0 };
+    walkAnim.current = a;
+    const step = () => {
+      if (walkAnim.current !== a) return;
+      const u = Math.min(1, (Date.now() - a.t0) / a.dur);
+      const w = arWalkAt(a.from, a.to, u);
+      anchor.current = { x, y, world: w, zero: !angles.current };
+      if (angles.current) { const d = arDepthScale(w); setDepth((p) => (Math.abs(p - d) > 0.02 || u >= 1 ? d : p)); }
+      placeRef.current();
+      if (u < 1) a.raf = requestAnimationFrame(step); else { walkAnim.current = null; setTarget(null); }
+    };
+    a.raf = requestAnimationFrame(step);
   };
 
   // 寵物不說話：舞台的台詞不顯示，這列只放操作提示（手指互動的提示也放這裡）
@@ -317,7 +351,8 @@ export default function PetArScreen() {
         ) : (
           <>
             <CameraView ref={camera} style={{ flex: 1 }} facing="back" active={!photo} />
-            <Pressable style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} accessibilityLabel="把寵物放在這裡" onPress={(e) => putDown(e.nativeEvent.locationX, e.nativeEvent.locationY)} testID="pet-ar-place" />
+            <Pressable style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} accessibilityLabel="讓寵物到這裡" onPress={(e) => { const n = e.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number }; putDown(n.locationX ?? n.offsetX ?? cam.w / 2, n.locationY ?? n.offsetY ?? cam.h * 0.82); }} testID="pet-ar-place" />
+            {target ? <View pointerEvents="none" style={{ position: 'absolute', left: target.x - 8, top: target.y - 8, width: 16, height: 16, borderRadius: t.radius.pill, borderWidth: 2, borderColor: t.c.surface, backgroundColor: t.c.info, opacity: 0.85 }} testID="pet-ar-target" /> : null}
           </>
         )}
         {cam.w && prefs ? (
@@ -357,7 +392,7 @@ export default function PetArScreen() {
           <View style={{ flex: 1 }}><Button label="記下這裡" icon="place" variant="outline" onPress={rememberHere} loading={locating} block testID="pet-ar-here" /></View>
         </View>
         <Text style={[t.type.caption, { color: t.c.muted }]}>
-          {motionOn ? '點畫面空白處放下寵物；' : '這台裝置沒有轉動感測，寵物會固定在畫面上；'}散步每 1000 步經驗值 +10（每天最多 {PET_WALK_DAILY_CAP}）。地點只記鄉鎮區、只存在這台手機。
+          {motionOn ? '點畫面空白處放下寵物，再點別的地方牠會走過去；' : '這台裝置沒有轉動感測，寵物會固定在畫面上（點別的地方牠會走過去）；'}散步每 1000 步經驗值 +10（每天最多 {PET_WALK_DAILY_CAP}）。地點只記鄉鎮區、只存在這台手機。
         </Text>
       </View>
 
