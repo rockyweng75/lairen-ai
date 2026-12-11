@@ -18,7 +18,7 @@ export const INTENTS: readonly IntentKind[] = [
 ];
 
 export type VehicleRecordKind = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Parking';
-export type LifeTopic = 'weather' | 'rain' | 'air' | 'oil' | 'suspension' | 'invoice' | 'fx' | 'gold' | 'rail' | 'bus' | 'holiday' | 'alert';
+export type LifeTopic = 'weather' | 'rain' | 'air' | 'oil' | 'suspension' | 'invoice' | 'rail' | 'bus' | 'holiday' | 'alert' | 'uv' | 'sun' | 'almanac' | 'festival';
 export type NavTarget = 'ledger' | 'budget' | 'report' | 'items' | 'shopping' | 'locations' | 'plans' | 'todos' | 'vehicle' | 'life' | 'due' | 'notifications' | 'settings' | 'circles' | 'contacts' | 'history';
 export type ToolKind = 'timer' | 'dinner';
 export type MealKind = 'breakfast' | 'lunch' | 'dinner';
@@ -94,7 +94,8 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
 
 export const LIFE_TOPIC_LABEL: Record<LifeTopic, string> = {
   weather: '天氣', rain: '降雨', air: '空氣品質', oil: '油價', suspension: '停班停課', invoice: '發票對獎',
-  fx: '匯率', gold: '金價', rail: '火車時刻', bus: '公車到站', holiday: '放假與補班', alert: '天氣特報',
+  rail: '火車時刻', bus: '公車到站', holiday: '放假與補班', alert: '天氣特報',
+  uv: '紫外線', sun: '日出日落', almanac: '農民曆', festival: '節日',
 };
 
 /** 每個意圖的說明、模組、例句（≥5 正例）與易混淆反例（說法像、但應該是別的意圖） */
@@ -119,7 +120,7 @@ export const INTENT_DEFS: Record<Exclude<IntentKind, 'unknown'>, IntentDef> = {
   plan_event: { kind: 'plan_event', label: '新增行程', module: 'plans', writes: true, examples: ['週六 10 點帶小明打疫苗', '媽生日 3/5', '下週三下午三點看牙醫', '明天晚上七點家庭聚餐', '12/24 聖誕交換禮物'], confusions: [{ input: '今晚不回家吃飯', intent: 'meal_rsvp' }, { input: '看牙醫花了 800', intent: 'ledger_entry' }] },
   meal_rsvp: { kind: 'meal_rsvp', label: '用餐確認', module: 'plans', writes: true, examples: ['今晚不回家吃飯', '中午不回來吃', '晚餐我會回家吃', '今天不用煮我的晚餐', '明天晚上回家吃飯'], confusions: [{ input: '晚餐吃什麼', intent: 'tool' }, { input: '晚餐 250', intent: 'ledger_entry' }] },
   bill: { kind: 'bill', label: '繳費', module: 'ledger', writes: true, examples: ['管理費 2000 每月 10 號', '繳了電話費', '電費繳了 1350', '提醒我每月 5 號繳房租 15000', '保費每年 3/15 繳 24000'], confusions: [{ input: '電費 1350', intent: 'ledger_entry' }] },
-  life_query: { kind: 'life_query', label: '生活資訊', module: 'life', writes: false, examples: ['今天天氣如何', '明天會下雨嗎', '油價多少', '明天停班停課嗎', '發票中了嗎', '美元匯率', '下班的火車幾點'], confusions: [{ input: '加油 1200', intent: 'vehicle_event' }, { input: '今天天氣不錯', intent: 'unknown' }] },
+  life_query: { kind: 'life_query', label: '生活資訊', module: 'life', writes: false, examples: ['今天天氣如何', '明天會下雨嗎', '油價多少', '明天停班停課嗎', '發票中了嗎', '下班的火車幾點', '紫外線強嗎', '今天幾點日落', '今天農曆幾號', '中秋節是哪天'], confusions: [{ input: '加油 1200', intent: 'vehicle_event' }, { input: '今天天氣不錯', intent: 'unknown' }] },
   contact_action: { kind: 'contact_action', label: '聯絡', module: null, writes: false, examples: ['打給陳師傅', '傳 LINE 給媽媽', '打電話給管理室', '撥給爸爸', '傳訊息給老婆'], confusions: [{ input: '陳師傅修好洗衣機 2500', intent: 'asset_event' }] },
   navigate: { kind: 'navigate', label: '開畫面', module: null, writes: false, examples: ['開家計簿', '看保固快到期', '打開採購清單', '去車輛', '顯示家庭計劃'], confusions: [{ input: '下週三看牙醫', intent: 'plan_event' }, { input: '開了一瓶醬油', intent: 'consume' }] },
   circle_lend: { kind: 'circle_lend', label: '親友圈借用', module: 'inventory', writes: true, examples: ['把電鑽借給王家', '梯子借給隔壁老王', '帳篷借給小陳家', '電鑽借出去給王家', '跟王家借帳篷'], confusions: [{ input: '借了 5000 給弟弟', intent: 'ledger_entry' }] },

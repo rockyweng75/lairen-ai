@@ -24,7 +24,7 @@ const amountOf = (t: string): number | null => {
   return all.length ? all[all.length - 1] : null;
 };
 const hasQuantityUnit = (t: string) => new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})(?!費)`).test(t.replace(/\d+(\.\d+)?\s*公升/g, ''));
-const isQuestion = (t: string) => /[?嗎呢]|如何|怎樣|怎麼樣|多少|幾|會不會|有沒有|要不要|是不是|查|看看/.test(t);
+const isQuestion = (t: string) => /[?嗎呢]|如何|怎樣|怎麼樣|多少|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
 
 // ── 開畫面 ──
 const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|顯示|查看|叫出)\s*/;
@@ -72,19 +72,22 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['invoice', /發票.*(中|對獎|兌獎|開獎)|對發票|中獎號碼|統一發票/],
   ['alert', /特報|警報|颱風(?!假)/],
   ['rain', /下雨|帶傘|降雨|雨傘/],
-  ['air', /空氣|空品|AQI|PM2\.?5|紫外線/i],
+  ['uv', /紫外線|防曬|曬不曬/],
+  ['air', /空氣|空品|AQI|PM2\.?5/i],
+  ['sun', /日出|日落|天亮|天黑|太陽.*(出來|下山)/],
   ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度/],
   ['oil', /油價|(?:汽油|柴油|92|95|98).*(多少|漲|降|價)/],
-  ['fx', /匯率|美元|美金|日圓|日幣|歐元|人民幣|港幣/],
-  ['gold', /金價|黃金.*(多少|價)/],
   ['rail', /火車|台鐵|高鐵|班車|車次/],
   ['bus', /公車|客運/],
   ['holiday', /放假|連假|補班|國定假日|上班日|補假/],
+  // 節日問哪天（清明、冬至同時是節氣，問「哪天」算節日）
+  ['festival', /(春節|過年|元宵|清明|端午|七夕|中元|中秋|重陽|冬至|除夕).*(哪天|哪一天|幾號|什麼時候|幾月|還有幾天|還有多久)|下一個節日|最近的?節日/],
+  ['almanac', /節氣|農曆|農民曆|黃曆|宜忌|(今天|明天|後天)?(宜|忌)什麼|適合.*(搬家|嫁娶|開工|動土)/],
 ];
 function lifeRule(t: string, today: string): Intent | null {
   for (const [topic, re] of LIFE) {
     if (!re.test(t)) continue;
-    // 敘述句（「今天天氣不錯」）不算；問句或只有主題（「今天天氣」「美元匯率」）才算
+    // 敘述句（「今天天氣不錯」）不算；問句或只有主題（「今天天氣」「油價」）才算
     const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查)/g, '').replace(/[,?!。\s]/g, '');
     if (!isQuestion(t) && rest.length > 1) continue;
     return { ...emptyIntent('life_query'), topic, date: futureDate(t, today) };
@@ -195,7 +198,8 @@ export function earlyRules(t: string, ctx: ExtraContext): Intent | null {
 
 // ── 行程（在倉管規則之後：「明天要買牛奶」仍是採購） ──
 export function planRule(t: string, today: string): Intent | null {
-  if (LIFE.some(([, re]) => re.test(t)) && !timeOf(t)) return null; // 「今天天氣不錯」不是行程
+  // 「今天天氣不錯」不是行程；農曆、節日字眼不擋（「媽生日農曆 3/5」是紀念日）
+  if (LIFE.some(([k, re]) => k !== 'almanac' && k !== 'festival' && re.test(t)) && !timeOf(t)) return null;
   if (/\d{3,}/.test(t.replace(/\d{1,2}[/:]\d{1,2}/g, ''))) return null;
   const yearly = /生日|紀念日|週年|忌日/.test(t);
   const weekly = /每(週|周|禮拜|星期)[一二三四五六日天]/.test(t);

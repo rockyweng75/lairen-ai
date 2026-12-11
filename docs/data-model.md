@@ -347,7 +347,7 @@
 - Message 記錄 Engine（Local / Online / Rules）與 Provider，畫面標示「線上模型（Google Gemini）・已傳送文字／照片／彙總數字」
 - 所有引擎共用同一套意圖 schema 與確認卡片，寫入前一律由使用者確認
 **意圖目錄（#108，`@home/shared` ai/intentCatalog、ai/intentRules；poc IntentSchema.kt 同步）**
-- 17 種意圖：倉管 `query_stock`／`purchase`／`consume`／`discard`／`asset_event`；`ledger_entry` 記一筆（家計簿）、`vehicle_event` 加油保養維修停車（車輛）、`plan_event` 行程與紀念日（家庭計劃）、`meal_rsvp` 用餐確認（家庭計劃）、`bill` 繳費提醒或已繳（家計簿）、`life_query` 生活資訊、`contact_action` 打電話／傳訊息（#106：比對通訊錄，回覆動作圖示列，使用者點了才開撥號畫面或通訊軟體）、`navigate` 開畫面、`circle_lend` 親友圈借用、`tool` 計時與今天吃什麼、`needs_cloud`、`unknown`
+- 17 種意圖：倉管 `query_stock`／`purchase`／`consume`／`discard`／`asset_event`；`ledger_entry` 記一筆（家計簿）、`vehicle_event` 加油保養維修停車（車輛）、`plan_event` 行程與紀念日（家庭計劃）、`meal_rsvp` 用餐確認（家庭計劃）、`bill` 繳費提醒或已繳（家計簿）、`life_query` 生活資訊（只讀快取，不發請求；64-B 加紫外線、日出日落、農民曆、節日哪天、放假與補班，後三項在手機上算或讀辦公日曆，生活資訊模組沒開也能回答；匯率與金價已從 #64 移除）、`contact_action` 打電話／傳訊息（#106：比對通訊錄，回覆動作圖示列，使用者點了才開撥號畫面或通訊軟體）、`navigate` 開畫面、`circle_lend` 親友圈借用、`tool` 計時與今天吃什麼、`needs_cloud`、`unknown`
 - 新欄位（全部選填，舊輸出照樣通過 `parseIntentJson`）：title、category、entry_type、personal、vehicle、record_type、odometer、liters、time、repeat、meal、attend、bill_action、due_day、topic、contact、channel、target、circle、direction、tool、minutes；各意圖的必要欄位不齊就退回下一個引擎
 - 內建規則判斷順序（分開易混淆句）：分析類 → 開畫面 → 聯絡 → 小工具 → 生活資訊 → 親友圈 → 用餐 → 繳費 → 車輛 → 記一筆 → 倉管規則 → 行程。例：「電費 1350」記一筆、「繳了電話費」「管理費 2000 每月 10 號」繳費；「加油 1200」車輛、「油價多少」生活資訊；「下週三看牙醫」行程、「看保固快到期」開畫面；「今晚不回家吃飯」用餐、「晚餐吃什麼」小工具；「明天要買牛奶」仍是採購；敘述句「今天天氣不錯」不算生活資訊
 - 每個意圖 ≥5 句正例＋易混淆反例放在 `INTENT_DEFS`，單元測試逐句驗證

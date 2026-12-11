@@ -10,7 +10,7 @@ import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/acce
 import { analysisSummary } from '../data/analysis';
 import { setScanCodes } from '../data/handoff';
 import { onKeyShareChange } from '../data/keyShare';
-import { lifeAnswer } from '../data/lifeAnswer';
+import { LOCAL_LIFE_TOPICS, lifeAnswer } from '../data/lifeAnswer';
 import { intentModule, lockName, type LockKey } from '../data/moduleLock';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
@@ -106,8 +106,8 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
     if (mod && locked.has(mod)) return askUnlock(mod, q);
     // ＃108 生活資訊：只讀快取回答（不發請求）
     if (u.intent.intent === 'life_query' && u.intent.topic) {
-      if (!isModuleOn(sync, 'life')) { append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, text: '生活資訊模組沒有開啟，可以到家庭與設定開啟。', link: { label: '前往家庭與設定', href: '/household' } }); return; }
-      const a = await lifeAnswer(u.intent.topic, u.intent.date, today);
+      if (!isModuleOn(sync, 'life') && !LOCAL_LIFE_TOPICS.includes(u.intent.topic)) { append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, text: '生活資訊模組沒有開啟，可以到家庭與設定開啟。', link: { label: '前往家庭與設定', href: '/household' } }); return; }
+      const a = await lifeAnswer(u.intent.topic, u.intent.date, today, q);
       append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
       return;
     }

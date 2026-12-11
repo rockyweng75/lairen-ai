@@ -60,8 +60,18 @@ describe('#108 欄位擷取', () => {
     expect(p('油價多少').topic).toBe('oil');
     expect(p('明天停班停課嗎').topic).toBe('suspension');
     expect(p('發票中了嗎').topic).toBe('invoice');
-    expect(p('美元匯率').topic).toBe('fx');
+    expect(p('美元匯率').intent).not.toBe('life_query'); // 64-B 移除匯率與金價
     expect(p('今天天氣不錯').intent).toBe('unknown');
+    // 64-B：紫外線、日出日落、農民曆、節日（問哪天才算節日；問放假算放假）
+    expect(p('紫外線強嗎').topic).toBe('uv');
+    expect(p('明天日出幾點')).toMatchObject({ topic: 'sun', date: '2026-11-29' });
+    expect(p('今天農曆幾號').topic).toBe('almanac');
+    expect(p('下一個節氣是什麼').topic).toBe('almanac');
+    expect(p('中秋節是哪天').topic).toBe('festival');
+    expect(p('過年是什麼時候').topic).toBe('festival');
+    expect(p('中秋連假放幾天').topic).toBe('holiday');
+    expect(p('空氣品質如何').topic).toBe('air');
+    expect(p('媽生日農曆 3/5').intent).toBe('plan_event');
     expect(ruleConfident(p('今天天氣不錯'))).toBe(false);
   });
   it('聯絡、開畫面、借用、小工具', () => {

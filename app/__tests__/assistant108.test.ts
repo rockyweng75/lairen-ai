@@ -126,7 +126,27 @@ describe('#108 上鎖與生活資訊', () => {
     expect(formatLifeAnswer('weather', '2026-11-29', today, { weather }).text).toContain('還沒有天氣');
     expect(formatLifeAnswer('oil', null, today, { oil: [{ effective: '2026-11-24', prices: { '92': 28.9, '95': 30.4 } }] }).text).toBe('中油 11/24 起：92 28.9、95 30.4 元／公升。');
     expect(formatLifeAnswer('suspension', null, today, { suspension: { active: false, updatedAt: null, entries: [] } }).text).toContain('沒有停班停課');
-    expect(formatLifeAnswer('fx', null, today, {}).text).toContain('沒有提供');
+    expect(formatLifeAnswer('alert', null, today, {}).text).toContain('沒有提供');
+  });
+  it('64-B：紫外線、日出日落、農民曆、節日、放假補班', () => {
+    const hourly = [10, 11, 12, 13].map((h) => ({ time: `${today}T${h}:00`, temp: 20, feels: null, rainProb: 0, rain: 0, humidity: 60, code: 1, gust: null, uv: h === 13 ? 2 : 6 }));
+    const weather = { hourly, daily: [{ date: today, code: 1, max: 24, min: 18, rainProb: 0, rainSum: 0, gustMax: null, uvMax: 6.4, sunrise: '06:12', sunset: '17:05' }] };
+    expect(formatLifeAnswer('uv', null, today, { place: '家', weather }).text).toBe('家今天紫外線最高 6（高）。10:00–13:00 出門記得防曬。');
+    expect(formatLifeAnswer('uv', null, today, {}).text).toContain('還沒有紫外線');
+    expect(formatLifeAnswer('sun', null, today, { weather }).text).toBe('今天日出 06:12、日落 17:05。');
+    const alm = formatLifeAnswer('almanac', '2026-12-22', today, {});
+    expect(alm.text).toMatch(/^12\/22農曆.+是冬至/);
+    expect(alm.link.href).toBe('/life/almanac');
+    expect(formatLifeAnswer('festival', null, '2026-12-11', { question: '過年是什麼時候' }).text).toBe('春節是 2/6（六），還有 57 天。');
+    expect(formatLifeAnswer('festival', null, '2026-12-11', { question: '下一個節日' }).text).toMatch(/^接下來的節日：冬至 12\/22、/);
+    const calendar = [
+      { date: '2027-01-01', holiday: true, note: '開國紀念日' }, { date: '2027-01-02', holiday: true, note: '' }, { date: '2027-01-03', holiday: true, note: '' },
+      { date: '2027-01-04', holiday: false, note: '' }, { date: '2027-01-09', holiday: false, note: '補行上班' },
+    ];
+    expect(formatLifeAnswer('holiday', null, '2026-12-11', { calendar }).text).toBe('下一個連假是開國紀念日，1/1–1/3 共 3 天；1/9（六）要補班。以人事行政總處公告為準。');
+    expect(formatLifeAnswer('holiday', '2027-01-09', '2026-12-11', { calendar }).text).toBe('1/9（六）要上班（補行上班）。以人事行政總處公告為準。');
+    expect(formatLifeAnswer('holiday', null, today, {}).text).toContain('還沒有今年的辦公日曆');
+    expect(formatLifeAnswer('holiday', '2028-01-01', '2026-12-11', { calendar }).text).toContain('還沒有 2028 年的辦公日曆');
   });
 });
 
