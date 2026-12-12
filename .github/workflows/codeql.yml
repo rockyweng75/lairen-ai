@@ -1,9 +1,10 @@
 name: CodeQL
 
+# 省 Actions 分鐘數（私人 repo 每月 2,000 分鐘）：不在每次推 PR 時跑，只在合併進 main（文件除外）與每週一次
 on:
-  pull_request:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'design/**/*.html']
   schedule:
     - cron: '27 3 * * 1'
 

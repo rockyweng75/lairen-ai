@@ -1,9 +1,12 @@
 name: CI
 
+# 只改文件不跑（省 Actions 分鐘數；私人 repo 每月 2,000 分鐘）
 on:
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md', 'design/**/*.html']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'design/**/*.html']
 
 permissions:
   contents: read
