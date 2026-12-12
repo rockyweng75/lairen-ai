@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { AccessibilityInfo, Animated, Image, Modal, Platform, Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { BackHeader, Button, Chip, EmptyState, useToast } from '../components';
+import { BackHeader, Button, Chip, EmptyState, Icon, useToast } from '../components';
 import { expoLocator } from '../data/gps';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, petViews, petVitalsOf } from '../data/pet';
@@ -15,7 +15,7 @@ import { petHaptic } from '../features/pet/haptics';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
-import { AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arOnScreen, arPhotoEye, arPhotoRect, arSmoother, arWalkAt, arWalkPlan, type ArAngles, type ArPhotoEye } from '../features/pet/ar';
+import { AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arWalkAt, arWalkPlan, type ArAngles, type ArLost, type ArPhotoEye } from '../features/pet/ar';
 import type { PetLook } from '../features/pet/PetCard';
 import { PetStage } from '../features/pet/PetStage';
 import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
@@ -27,6 +27,8 @@ import { petColors } from '../theme/tokens';
 const SIZES: Array<[string, number]> = [['小', 0.55], ['中', 0.8], ['大', 1.05]];
 /** 舞台 400×300 裡寵物腳底的位置（比例） */
 const FOOT = { x: 0.5, y: 0.85 };
+/** 找不到寵物時邊緣箭頭的半徑 */
+const LOST_R = 28;
 /** 沒有轉動感測時當作手機不動（世界方向＝畫面上的點） */
 const ZERO: ArAngles = { yaw: 0, pitch: 0 };
 
@@ -70,6 +72,10 @@ export default function PetArScreen() {
   // world：世界方向；zero＝沒有轉動感測時以手機不動換算（之後有感測就重算）
   const anchor = useRef<{ x: number; y: number; world: ArAngles | null; zero?: boolean } | null>(null);
   const foot = useRef({ x: 0, y: 0 });
+  const lostRef = useRef<ArLost | null>(null);
+  const lostPos = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const lostRot = useRef(new Animated.Value(0)).current;
+  const [lostWhere, setLostWhere] = useState<string | null>(null);
   const [depth, setDepth] = useState(1);
   const focal = useMemo(() => (cam.w ? arFocal(cam) : 1), [cam]);
   const box = useMemo(() => { const w = cam.w * SIZES[size][1] * depth; return { w, h: w * 0.75 }; }, [cam.w, size, depth]);
@@ -83,7 +89,12 @@ export default function PetArScreen() {
     const f = arFoot(a.world, angles.current ?? ZERO, cam, focal);
     foot.current = f;
     pos.setValue({ x: f.x - box.w * FOOT.x, y: f.y - box.h * FOOT.y });
-  }, [cam, focal, box.w, box.h, pos]);
+    // 找不到寵物：畫面邊緣顯示指向牠的箭頭（位置、角度用 Animated，方位文字變了才更新）
+    const l = arLost(a.world, angles.current ?? ZERO, cam, focal);
+    lostRef.current = l;
+    if (l) { lostPos.setValue({ x: l.x - LOST_R, y: l.y - LOST_R }); lostRot.setValue(l.angle); }
+    setLostWhere((w) => (l?.where ?? null) === w ? w : l?.where ?? null);
+  }, [cam, focal, box.w, box.h, pos, lostPos, lostRot]);
   const placeRef = useRef(place);
   placeRef.current = place;
   useEffect(() => { place(); }, [place]);
@@ -142,19 +153,38 @@ export default function PetArScreen() {
       return;
     }
     setTarget({ x, y });
+    walkBetween(cur, to, plan, { x, y });
+  };
+  /** 走過去的動畫：每格內插世界方向、遠近縮放；到了收掉落點 */
+  const walkBetween = (from: ArAngles, to: ArAngles, plan: { dir: 1 | -1; dur: number; run: boolean }, at: { x: number; y: number }) => {
     stage.current?.send({ type: 'walkTo', dir: plan.dir, sec: plan.dur, run: plan.run });
-    const a = { from: cur, to, t0: Date.now(), dur: plan.dur * 1000, raf: 0 };
+    const a = { from, to, t0: Date.now(), dur: plan.dur * 1000, raf: 0 };
     walkAnim.current = a;
     const step = () => {
       if (walkAnim.current !== a) return;
       const u = Math.min(1, (Date.now() - a.t0) / a.dur);
       const w = arWalkAt(a.from, a.to, u);
-      anchor.current = { x, y, world: w, zero: !angles.current };
+      anchor.current = { x: at.x, y: at.y, world: w, zero: !angles.current };
       if (angles.current) { const d = arDepthScale(w); setDepth((p) => (Math.abs(p - d) > 0.02 || u >= 1 ? d : p)); }
       placeRef.current();
       if (u < 1) a.raf = requestAnimationFrame(step); else { walkAnim.current = null; setTarget(null); }
     };
     a.raf = requestAnimationFrame(step);
+  };
+  /** 點邊緣箭頭：從那一側跑回畫面中間偏下（減少動態時直接出現） */
+  const recall = () => {
+    const l = lostRef.current;
+    if (!l || !cam.w) return;
+    if (busy) stage.current?.send({ type: 'cancel' });
+    stopWalk();
+    placed.current = true;
+    const now = angles.current ?? ZERO;
+    const end = { x: cam.w / 2, y: cam.h * 0.82 };
+    const to = arAnchor(end, now, cam, focal);
+    if (reduced) { anchor.current = { ...end, world: null }; placeRef.current(); stage.current?.send({ type: 'motion', name: 'hop' }); return; }
+    const from = arAnchor(arRecallFrom(l, cam), now, cam, focal);
+    walkBetween(from, to, { dir: Math.cos(l.angle) > 0 ? -1 : 1, dur: 1.2, run: true }, end);
+    setLine(`${mine?.name ?? '寵物'}跑回來了`);
   };
 
   // 寵物不說話：舞台的台詞不顯示，這列只放操作提示（手指互動的提示也放這裡）
@@ -353,6 +383,17 @@ export default function PetArScreen() {
             <CameraView ref={camera} style={{ flex: 1 }} facing="back" active={!photo} />
             <Pressable style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} accessibilityLabel="讓寵物到這裡" onPress={(e) => { const n = e.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number }; putDown(n.locationX ?? n.offsetX ?? cam.w / 2, n.locationY ?? n.offsetY ?? cam.h * 0.82); }} testID="pet-ar-place" />
             {target ? <View pointerEvents="none" style={{ position: 'absolute', left: target.x - 8, top: target.y - 8, width: 16, height: 16, borderRadius: t.radius.pill, borderWidth: 2, borderColor: t.c.surface, backgroundColor: t.c.info, opacity: 0.85 }} testID="pet-ar-target" /> : null}
+            {lostWhere ? (
+              <Animated.View style={{ position: 'absolute', left: 0, top: 0, transform: lostPos.getTranslateTransform() }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${mine.name}在你${lostWhere}，叫牠回來`} onPress={recall} hitSlop={8} testID="pet-ar-lost"
+                  style={{ width: LOST_R * 2, height: LOST_R * 2, borderRadius: t.radius.pill, backgroundColor: t.c.surface, alignItems: 'center', justifyContent: 'center', opacity: 0.94 }}>
+                  <Icon name="pet" size={18} color={t.c.ink} />
+                  <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: LOST_R * 2, height: LOST_R * 2, alignItems: 'flex-end', justifyContent: 'center', transform: [{ rotate: lostRot.interpolate({ inputRange: [-Math.PI, Math.PI], outputRange: ['-180deg', '180deg'] }) }] }}>
+                    <Icon name="postpone" size={14} color={t.c.ink} />
+                  </Animated.View>
+                </Pressable>
+              </Animated.View>
+            ) : null}
           </>
         )}
         {cam.w && prefs ? (
@@ -362,7 +403,7 @@ export default function PetArScreen() {
           </Animated.View>
         ) : null}
         <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], right: t.space[3], top: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], opacity: 0.94 }} accessibilityLiveRegion="polite" testID="pet-ar-say">
-          <Text style={[t.type.body, { color: t.c.ink }]}>{line}</Text>
+          <Text style={[t.type.body, { color: t.c.ink }]}>{lostWhere ? `${mine.name}在你${lostWhere}，點箭頭叫牠回來` : line}</Text>
         </View>
         <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], bottom: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.pill, paddingHorizontal: t.space[3], paddingVertical: t.space[1], opacity: 0.94 }} testID="pet-ar-status">
           <Text style={[t.type.caption, { color: down ? t.c.danger : t.c.ink }]}>{mine.name}{down ? '病倒了，回家好好照顧牠' : PET_FACE_LABEL[face]}</Text>
