@@ -714,3 +714,11 @@
 - 修正：網頁版點畫面沒有 `locationX`，改退回 `offsetX`（原本網頁版點畫面放不下）
 - 單元測試 `pet.test.ts`、e2e `pet.web.js`（放下、走過去、落點消失）
 - #174-C 待做：AR 丟到畫面任一點、寵物跑過去叼回
+
+## 2026-12-12：修正「記下這裡」鄉鎮區錯誤
+- 原因：內建鄉鎮區只有 107 個（全台 368），用「最近中心點」換算，抽樣只有 26% 判對
+- `@home/shared`：`districts.ts` 補齊 368 鄉鎮區代表點（小數 3 位）；新增 `townBounds.ts` 簡化界線（約 110 KB）與 `districtAt`，`nearestDistrict` 先判斷落在哪個區界內（抽樣 99%），海上或縫隙才用最近代表點
+- 資料：內政部國土測繪中心「鄉鎮市區界線」（政府資料開放授權），TGOS 下載被網站拒絕，改用 taiwan-atlas（2021.9.20）的 TopoJSON；`scripts/gen-districts.mjs` 可重產
+- 舊的天氣地點 id 全部保留；天氣請求仍只送鄉鎮區代表點（小數 2 位）
+- 測試：shared gps.test.ts（368 個、代表點在自己界內、區界附近、海上）；e2e gps-weather.web.js 測試點改在新興區界內（原本 120.301 實際在前金區）
+- 未做：定位精度。Android 只開了概略位置（ACCESS_FINE_LOCATION 在 blockedPermissions），要更準需改權限與隱私權政策，待擁有者決定

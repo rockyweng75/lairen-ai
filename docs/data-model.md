@@ -473,7 +473,7 @@
 - 狀態 `{ enabled, asked, fix?: {lat, lon, at}, anchor?, district?, failedAt?, failure? }`；座標存到小數 3 位（約 100 公尺）
 - 首次開啟生活資訊詢問一次（說明用途），同意才要求前景位置權限；拒絕維持手動地點
 - `expo-location` 只在前景、`Accuracy.Low`；Android 只有 `ACCESS_COARSE_LOCATION`（app.json `blockedPermissions` 擋掉 `ACCESS_FINE_LOCATION`、`ACCESS_BACKGROUND_LOCATION`、`FOREGROUND_SERVICE_LOCATION`）
-- 在手機上用 `districts.ts` 找最近的鄉鎮區（`nearestDistrict`）；天氣與空品請求用**該鄉鎮區中心點**，不送裝置座標；顯示「目前位置・臺北市大安區」
+- 在手機上判斷位置所在的鄉鎮區（`nearestDistrict`：全台 368 鄉鎮區，先用內建簡化界線 `townBounds.ts` 判斷落在哪個區界內，海上或縫隙才用最近的代表點；資料由 `scripts/gen-districts.mjs` 產生，來源內政部國土測繪中心鄉鎮市區界線）；帶寵物出門「記下這裡」同一套；天氣與空品請求用**該鄉鎮區中心點**，不送裝置座標；顯示「目前位置・臺北市大安區」
 - `loadLifeSettings` 把目前位置放在地點第一個（`id: 'gps'`，今天頁顯示）；`saveLifeSettings` 存回前拿掉；可與手動地點並存
 - 開啟生活資訊或回前景時，距上次成功定位超過 30 分鐘才重新定位（失敗後 5 分鐘內不重試）；移動超過 3 公里才換鄉鎮區（換了才重查天氣）；定位失敗、沒有權限或逾時（5 秒）沿用上次位置並標示
 - 設定頁「目前位置」關閉：刪除座標與鄉鎮區，連同該鄉鎮區（手動地點沒用到的）天氣與空品快取

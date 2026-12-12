@@ -12,7 +12,8 @@ const on: GpsState = { enabled: true, asked: true };
 describe('天氣目前位置（#92）', () => {
   it('最近的鄉鎮區（在手機上算）', () => {
     expect(districtId(nearestDistrict(DAAN))).toBe('臺北市大安區');
-    expect(districtId(nearestDistrict({ lat: 22.627, lon: 120.301 }))).toBe('高雄市新興區');
+    expect(districtId(nearestDistrict({ lat: 22.627, lon: 120.31 }))).toBe('高雄市新興區');
+    expect(districtId(nearestDistrict({ lat: 22.627, lon: 120.301 }))).toBe('高雄市前金區'); // 原本最近中心點判成新興區，實際在前金區界內
     expect(districtId(nearestDistrict({ lat: 23.98, lon: 121.61 }))).toBe('花蓮縣花蓮市');
   });
 
@@ -88,5 +89,37 @@ describe('天氣目前位置（#92）', () => {
   it('正規化：存的座標最多 3 位', () => {
     const n = normalizeGps({ enabled: true, fix: { lat: 25.033964, lon: 121.543872, at: 5 }, district: '臺北市大安區', failure: 'x' });
     expect(n).toEqual({ enabled: true, asked: true, fix: { lat: 25.034, lon: 121.544, at: 5 }, district: '臺北市大安區' });
+  });
+});
+
+describe('全台鄉鎮區與界線（記下這裡座標錯誤）', () => {
+  it('368 個鄉鎮區、id 不重複、每個都有界線，代表點落在自己界內', async () => {
+    const { DISTRICTS } = await import('../src/life/districts');
+    const { TOWN_BOUNDS } = await import('../src/life/townBounds');
+    const { districtAt } = await import('../src/life/gps');
+    expect(DISTRICTS).toHaveLength(368);
+    const ids = DISTRICTS.map(districtId);
+    expect(new Set(ids).size).toBe(368);
+    expect(Object.keys(TOWN_BOUNDS).sort()).toEqual([...ids].sort());
+    const miss = DISTRICTS.filter((d) => { const h = districtAt(d); return h && districtId(h) !== districtId(d); });
+    expect(miss.map(districtId)).toEqual([]);
+  });
+
+  it('以前沒列到的鄉鎮、區界附近：判斷落在哪個區，不是最近的中心點', () => {
+    expect(districtId(nearestDistrict({ lat: 24.967, lon: 121.542 }))).toBe('新北市新店區');
+    expect(districtId(nearestDistrict({ lat: 24.86, lon: 121.55 }))).toBe('新北市烏來區');
+    expect(districtId(nearestDistrict({ lat: 24.31, lon: 120.82 }))).toBe('苗栗縣卓蘭鎮');
+    expect(districtId(nearestDistrict({ lat: 23.71, lon: 120.43 }))).toBe('雲林縣虎尾鎮');
+  });
+
+  it('海上（不在任何界內）改用最近的代表點', async () => {
+    const { districtAt } = await import('../src/life/gps');
+    const sea = { lat: 25.3, lon: 121.0 };
+    expect(districtAt(sea)).toBeNull();
+    expect(nearestDistrict(sea).county).toMatch(/新北市|桃園市|臺北市/);
+  });
+
+  it('舊的天氣地點 id 都還在（使用者設定不會失效）', () => {
+    for (const id of ['臺北市中正區', '新北市板橋區', '高雄市新興區', '花蓮縣花蓮市', '連江縣南竿鄉', '臺東縣臺東市']) expect(findDistrict(id)).toBeTruthy();
   });
 });

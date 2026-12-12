@@ -1,4 +1,5 @@
-import { DISTRICTS, districtId, type District } from './districts';
+import { DISTRICTS, districtId, findDistrict, type District } from './districts';
+import { TOWN_BOUNDS } from './townBounds';
 
 /**
  * 天氣「目前位置」（#92）：純函式，App 與測試共用。
@@ -51,8 +52,52 @@ export function distanceKm(a: GpsPoint, b: GpsPoint): number {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** 最近的鄉鎮區（在手機上計算） */
+/** 鄉鎮區界線（解碼後的經緯度 ×1000 整數座標與外框範圍）；第一次用到才解碼 */
+type Ring = Int32Array;
+let BOUNDS: Array<{ id: string; box: [number, number, number, number]; polys: Ring[][] }> | null = null;
+function bounds() {
+  if (BOUNDS) return BOUNDS;
+  BOUNDS = Object.entries(TOWN_BOUNDS).map(([id, polys]) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const dec = polys.map((poly) => poly.map((ring) => {
+      const out = new Int32Array(ring.length);
+      let x = 0, y = 0;
+      for (let i = 0; i < ring.length; i += 2) {
+        x += ring[i]; y += ring[i + 1]; out[i] = x; out[i + 1] = y;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      return out;
+    }));
+    return { id, box: [x0, y0, x1, y1], polys: dec };
+  });
+  return BOUNDS;
+}
+/** 射線法：點在圈內 */
+function inRing(x: number, y: number, r: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** 點落在哪個鄉鎮區界內（簡化界線，約 100 公尺）；海上或界線縫隙回傳 null */
+export function districtAt(p: GpsPoint): District | null {
+  const x = p.lon * 1000, y = p.lat * 1000;
+  for (const b of bounds()) {
+    if (x < b.box[0] || x > b.box[2] || y < b.box[1] || y > b.box[3]) continue;
+    if (b.polys.some(([outer, ...holes]) => inRing(x, y, outer) && !holes.some((h) => inRing(x, y, h)))) return findDistrict(b.id) ?? null;
+  }
+  return null;
+}
+
+/** 位置所在的鄉鎮區（在手機上計算）：先看落在哪個鄉鎮區界內，海上或縫隙改用最近的代表點；指定清單時只找最近 */
 export function nearestDistrict(p: GpsPoint, list: readonly District[] = DISTRICTS): District {
+  if (list === DISTRICTS) {
+    const hit = districtAt(p);
+    if (hit) return hit;
+  }
   let best = list[0];
   let bestD = Infinity;
   for (const d of list) {
