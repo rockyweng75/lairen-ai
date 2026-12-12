@@ -1,12 +1,9 @@
 name: CodeQL
 
-# 省 Actions 分鐘數（私人 repo 每月 2,000 分鐘）：不在每次推 PR 時跑，只在合併進 main（文件除外）與每週一次
+# 私人 repo 在免費方案沒有 code scanning（analyze 一定失敗：Code scanning is not enabled），自動跑只會浪費 Actions 分鐘數，
+# 擁有者決定（2026-12-12）只留手動執行；repo 改公開或升級方案後再恢復 push／schedule。
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '**/*.md', 'design/**/*.html']
-  schedule:
-    - cron: '27 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read

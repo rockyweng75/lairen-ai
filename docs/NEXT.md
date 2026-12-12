@@ -28,7 +28,7 @@
 - #59 硬體證明：部分手機的葉憑證有效期間異常，實機若驗證失敗先看「憑證已過期或尚未生效」
 - Dependabot：#66～#76、#119；@noble 1→2 為大版本，需驗證加密相容（舊資料可解密）後才合併
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
-- 省 Actions 分鐘數（私人 repo 每月 2,000 分鐘，2026-12 用完過）：CI 只改文件不跑；CodeQL 只在合併進 main 與每週一次跑（不在 PR 上跑）；APK 只在擁有者要求時打包
+- 省 Actions 分鐘數（私人 repo 每月 2,000 分鐘，2026-12 用完過）：CI 只改文件不跑；CodeQL 只留手動執行（私人 repo 沒有 code scanning，自動跑一定失敗；公開或升級後恢復）；APK 只在擁有者要求時打包
 - 節省 token：docs/INDEX.md 章節索引，只讀相關章節；docs/progress.md 舊紀錄已封存
 
 ## 待排程 issue
