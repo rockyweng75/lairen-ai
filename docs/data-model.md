@@ -197,7 +197,7 @@
 - 每人每餐一筆，只能回覆自己的（`replyMeal` 傳入目前成員，在 mutation 內驗證；同一人覆寫自己的，不會和別人衝突）；寫入走 `mutations.replyMeal`，提示列可「復原」（還原成之前的回覆，原本沒回覆則刪除）
 - 截止後回覆規則（`mealReplyState`）：截止前自由回覆；截止後當天仍可改，狀態或晚到時間有變就記 AfterCutoff 並通知掌廚者；過了那天不能回覆
 **MealHabit**（`mealHabit`，id＝成員）：Rules[]＝{ Weekday 0–6、Meal、Status、ArriveAt? }；同一天同一餐只能一個習慣（`saveMealHabit`，只改自己的）
-**MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（平日要統計的餐別）、HolidayMeals（假日要統計的餐別，可為空＝假日不統計；舊資料沒有時沿用平日）、Cutoff（晚餐截止，預設 16:00）、Cutoffs（各餐截止，沒設定時早餐 07:00、午餐 10:30、晚餐用 Cutoff）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）
+**MealSettings**（`mealSettings`，id＝`household`，管理者設定）：Meals（平日要統計的餐別）、HolidayMeals（假日要統計的餐別，可為空＝假日不統計；舊資料沒有時沿用平日）、Cutoff（晚餐截止，預設 16:00）、Cutoffs（各餐截止，沒設定時早餐 07:00、午餐 10:30、晚餐用 Cutoff）、Cooks（掌廚成員，可多人）、UseHabits（沒回覆時依習慣計入人數，預設開）、Enabled?（用餐統計開關；null／未設＝自動：家裡有其他成員加入才開，只有自己一人時不統計、不提醒、不出建議與首頁卡；true／false＝管理者設定，`mealStatsEnabled`、App `mealStatsOn`）
 - 餐別：早餐（Breakfast）、午餐、晚餐；平日與假日都不選時回到預設（只有晚餐）
 - 假日（`mealDayOff`）：週末、國定假日、彈性放假，補班日算平日；有辦公日曆快取（#49）時依日曆，沒有時只看週末。提醒、建議卡、今天頁卡片只看當天要統計的餐別（`mealsOn`）；當天不統計時今天頁不顯示用餐卡
 - 現在這一餐（`currentMeal`）：早餐 10:00、午餐 14:00、晚餐 22:00 後算過了

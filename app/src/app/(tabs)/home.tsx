@@ -15,6 +15,7 @@ import { isModuleOn } from '../../data/modules';
 import { useModuleVisible } from '../../features/ModuleLock';
 import { lockedPendingText, type LockKey } from '../../data/moduleLock';
 import { nextTrip } from '../../data/plans';
+import { mealStatsOn } from '../../data/meals';
 import { Icon, type IconName } from '../../components/Icon';
 import { useToday } from '../../data/today';
 import { collectTodayPending } from '../../data/todayPage';
@@ -89,7 +90,7 @@ export default function Today() {
   // 主動提醒（＃109）：同一份建議給建議卡與待處理去重
   const sg = useSuggestions();
   // #80 用餐卡顯示時，同一餐的用餐詢問建議不重複出現（用餐卡就能一鍵回覆）
-  const mealCard = !!me && isModuleOn(sync, 'plans') && visible('plans');
+  const mealCard = !!me && isModuleOn(sync, 'plans') && visible('plans') && mealStatsOn(sync);
   const skipSuggest = useMemo(() => (mealCard ? (s: { source: string }) => s.source.startsWith('meal:') : undefined), [mealCard]);
   const suggested = useMemo(() => (skipSuggest ? sg.shown.filter((s) => !skipSuggest(s)) : sg.shown).slice(0, SUGGEST_MAX_CARDS).map((s) => s.source), [sg.shown, skipSuggest]);
   const { circles, cache } = useCircles();

@@ -12,7 +12,7 @@ import { liveRows, type SyncState } from './sync';
 import type { LockKey } from './moduleLock';
 import type { PrivateOpener } from './bills';
 import { cutoffOf, MEAL_TONIGHT, mealCutoffAt, mealsOn, type MealAsk } from '@home/shared';
-import { mealDayOff, mealSettingsOf, mealView } from './meals';
+import { mealDayOff, mealSettingsOf, mealStatsOn, mealView } from './meals';
 import { daysLeftLabel, nthLabel } from '@home/shared';
 import { anniversaryViews } from './anniversaries';
 
@@ -30,6 +30,7 @@ export function mealAsks(s: SyncState, memberId: string, nowMs: number): MealAsk
   const today = todayTaipei(new Date(nowMs));
   const st = mealSettingsOf(s);
   const out: MealAsk[] = [];
+  if (!mealStatsOn(s)) return out;
   for (const meal of mealsOn(st, mealDayOff(today))) {
     const cutoff = cutoffOf(st, meal);
     if (nowMs >= mealCutoffAt(today, cutoff)) continue;

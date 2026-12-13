@@ -12,10 +12,10 @@ import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews
 import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices, roundNotices } from '@home/shared';
 import { anniversaries } from './anniversaries';
 import { polls, pollVotes } from './polls';
-import { mealChecks, mealDayOff, mealHabits, mealRounds, mealSettingsOf, memberIds, memberNames, roundReplies } from './meals';
+import { mealChecks, mealDayOff, mealHabits, mealRounds, mealSettingsOf, mealStatsOn, memberIds, memberNames, roundReplies } from './meals';
 
 /** 用餐確認（#80）：截止前提醒未回覆者（今天與明天） */
-export const mealReminderList = (s: SyncState, today: string, nowMs: number) => mealReminders({ today, settings: mealSettingsOf(s), memberIds: memberIds(s), checks: mealChecks(s), habits: mealHabits(s), nowMs, isOff: mealDayOff });
+export const mealReminderList = (s: SyncState, today: string, nowMs: number) => !mealStatsOn(s) ? [] : mealReminders({ today, settings: mealSettingsOf(s), memberIds: memberIds(s), checks: mealChecks(s), habits: mealHabits(s), nowMs, isOff: mealDayOff });
 
 
 /** 家庭規則（管理者設定，未設定用預設） */
@@ -137,7 +137,7 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     out.push(fromReminder(r, 'openMeal', '回覆'));
   }
   const mealNames = memberNames(s);
-  out.push(...mealChangeNotices({ today, settings: mealSettingsOf(s), checks: mealChecks(s), name: (id) => mealNames.get(id) ?? '家人' }));
+  if (mealStatsOn(s)) out.push(...mealChangeNotices({ today, settings: mealSettingsOf(s), checks: mealChecks(s), name: (id) => mealNames.get(id) ?? '家人' }));
   // 臨時統計（飲料、宵夜）：進行中、還沒回覆的人（不含發起人），截止後消失
   out.push(...roundNotices(mealRounds(s), roundReplies(s), memberIds(s), nowMs, today, (id) => mealNames.get(id) ?? '家人'));
   // 出席意願調查（#80 ②）：未回覆的人（發起人提醒時再推一次）、採用後通知參加者

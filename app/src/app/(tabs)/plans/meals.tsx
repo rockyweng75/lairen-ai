@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet, Button, Card, Chip, FormField, ModuleHeader, SegmentedControl, Section, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { Icon } from '../../../components/Icon';
-import { mealDayOff, mealHabits, mealSettingsOf, mealView, memberNames } from '../../../data/meals';
+import { mealDayOff, mealHabits, mealSettingsOf, mealView, memberNames, mealStatsOn } from '../../../data/meals';
 import { MealRounds } from '../../../features/MealRounds';
 import { mutations } from '../../../data/mutations';
 import { useSession } from '../../../data/session';
@@ -45,6 +45,8 @@ export default function PlanMeals() {
   const tone = useStatusTone();
   const iCook = !!me && settings.cooks.includes(me.id);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const statsOn = mealStatsOn(sync);
+  const autoOn = names.size > 1;
   const [habitOpen, setHabitOpen] = useState(false);
 
   return (
@@ -58,11 +60,24 @@ export default function PlanMeals() {
           <Chip role="radio" label="今天" selected={date === today} onPress={() => setDate(today)} testID="meal-day-today" />
           <Chip role="radio" label="明天" selected={date === addDays(today, 1)} onPress={() => setDate(addDays(today, 1))} testID="meal-day-tomorrow" />
         </View>
-        {dayMeals.length > 1 ? <SegmentedControl value={shownMeal} options={dayMeals.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} onChange={setMeal} testID="meal-kind" /> : null}
+        {statsOn && dayMeals.length > 1 ? <SegmentedControl value={shownMeal} options={dayMeals.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} onChange={setMeal} testID="meal-kind" /> : null}
         <Text style={[t.type.caption, { color: t.c.muted }]} testID="meal-deadline">
-          {formatDate(date)}{off ? '（假日）' : ''}・{!dayMeals.length ? `${off ? '假日' : '平日'}不統計用餐，可在右上角設定` : state === 'open' ? `${cutoffOf(settings, shownMeal)} 前回覆` : state === 'afterCutoff' ? '已截止・改變回覆會通知掌廚' : '已過'}
+          {formatDate(date)}{off ? '（假日）' : ''}{statsOn ? '・' : ''}{!statsOn ? '' : !dayMeals.length ? `${off ? '假日' : '平日'}不統計用餐，可在右上角設定` : state === 'open' ? `${cutoffOf(settings, shownMeal)} 前回覆` : state === 'afterCutoff' ? '已截止・改變回覆會通知掌廚' : '已過'}
         </Text>
 
+        {!statsOn ? (
+          <Card testID="meal-off">
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>用餐統計還沒開啟</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>{settings.enabled === false ? '管理者已關閉，不會提醒回覆。' : '家裡還沒有其他成員加入，先不統計也不提醒；邀請家人加入後會自動開啟。'}</Text>
+            {me?.role === 'Admin' ? <Button label="開啟用餐統計" size="sm" variant="outline" onPress={() => {
+              const m = mutations.saveMealSettings(sync, { enabled: true });
+              if (typeof m === 'string') return toast.show({ message: m });
+              mutate(m);
+              toast.show({ message: '已開啟用餐統計', onUndo: async () => mutate(m.undo) });
+            }} testID="meal-enable" /> : null}
+          </Card>
+        ) : null}
+        {statsOn ? (<>
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>
           {([['Eat', '回來吃', view.eat], ['Late', '晚到', view.late], ['Skip', '不吃', view.skip]] as const).map(([s, label, n]) => (
             <View key={s} style={{ flex: 1, alignItems: 'center', paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: tone(s).bg }} testID={`meal-count-${s}`}>
@@ -100,6 +115,7 @@ export default function PlanMeals() {
             );
           })}
         </Card>
+        </>) : null}
 
         <MealRounds />
         {me ? (
@@ -117,7 +133,7 @@ export default function PlanMeals() {
         toast.show({ message: '已更新用餐設定', onUndo: async () => mutate(m.undo) });
         setSettingsOpen(false);
         return null;
-      }} names={names} canEdit={me?.role === 'Admin'} />
+      }} names={names} canEdit={me?.role === 'Admin'} autoOn={autoOn} />
       {me ? <HabitSheet visible={habitOpen} meals={allMeals(settings)} rules={mealHabits(sync).find((h) => h.memberId === me.id)?.rules ?? []} onClose={() => setHabitOpen(false)} onSave={(rules) => {
         const m = mutations.saveMealHabit(sync, me.id, rules);
         if (typeof m === 'string') return m;
@@ -135,7 +151,7 @@ function habitText(rules: MealHabitRule[]): string {
   return rules.map((r) => `週${WEEK[r.weekday]}${MEAL_LABEL[r.meal]}${r.status === 'Late' ? `晚到 ${r.arriveAt}` : MEAL_STATUS_LABEL[r.status]}`).join('、');
 }
 
-function MealSettingsSheet({ visible, settings, onClose, onSave, names, canEdit }: { visible: boolean; settings: MealSettings; onClose: () => void; onSave: (s: MealSettings) => string | null; names: Map<string, string>; canEdit: boolean }) {
+function MealSettingsSheet({ visible, settings, onClose, onSave, names, canEdit, autoOn }: { visible: boolean; settings: MealSettings; onClose: () => void; onSave: (s: MealSettings) => string | null; names: Map<string, string>; canEdit: boolean; /** 沒設定時的預設：有其他成員加入才開 */ autoOn: boolean }) {
   const t = useTheme();
   const [form, setForm] = useState(settings);
   const [error, setError] = useState<string>();
@@ -145,6 +161,13 @@ function MealSettingsSheet({ visible, settings, onClose, onSave, names, canEdit 
     <BottomSheet visible={visible} onClose={onClose} title="用餐設定" testID="meal-settings" footer={canEdit ? <Button label="儲存" onPress={() => setError(onSave(form) ?? undefined)} block testID="meal-settings-save" /> : undefined}>
       <View style={{ gap: t.space[3] }}>
         {!canEdit ? <Text style={[t.type.caption, { color: t.c.muted }]}>家庭設定由管理者調整。</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[t.type.body, { color: t.c.ink }]}>用餐統計</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>{form.enabled == null ? '自動：家裡有其他成員加入才開啟' : '關閉後不統計、不提醒回覆'}</Text>
+          </View>
+          <Switch value={form.enabled ?? autoOn} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, enabled: v })} testID="meal-set-enabled" />
+        </View>
         <Text style={[t.type.label, { color: t.c.ink2 }]}>平日要統計的餐別</Text>
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>
           {MEALS.map((m) => <Chip key={m} label={MEAL_LABEL[m]} selected={form.meals.includes(m)} onPress={canEdit ? () => setForm({ ...form, meals: toggle(form.meals, m) }) : undefined} testID={`meal-set-${m}`} />)}

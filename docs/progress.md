@@ -733,3 +733,8 @@
 - `@home/shared`：`compulsoryLapse`、`lapseReminderDay`（當天、每 3 天、30 天後每週）；車輛 `retired`／`retiredAt`、`isActiveVehicle`、`RETIRED_LABEL`；強制險過期不出建議卡
 - App：`activeVehicles`、`compulsoryLapses`、`lapseHint`；`mutations.retireVehicle`／`reactivateVehicle`（可復原）；通知 `veh:lapse:*` 取代同一張強制險的到期提醒；首頁置頂 `VehicleLapseCards`（續保、左滑已出售／不再使用）；保險頁 `?vehicle=&renew=` 直接開續保表單；預約表單提示；車輛編輯可停用、總覽「恢復使用」；停用的車不出現在調配、助手、首頁摘要、歷程到期項目
 - 單元測試 shared／app `vehicle165.test.ts`；e2e `vehicle.web.js`
+
+## 2026-12-13：用餐統計沒有成員加入時預設不開
+- `@home/shared`：`MealSettings.enabled`（null＝自動）、`mealStatsEnabled`（沒設定時成員 >1 才開）
+- App：`mealStatsOn`；首頁用餐卡、用餐提醒、改變回覆通知、用餐建議都依開關；吃飯頁未開啟時顯示說明與「開啟用餐統計」（管理者）；用餐設定加開關；臨時統計不受影響
+- #95 親友圈後續（贈送、徵求、合購）擁有者決定不做，issue 關閉
