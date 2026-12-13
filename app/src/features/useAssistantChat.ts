@@ -22,7 +22,7 @@ import { makePhotoCache } from '../data/photoCache';
 import { analyzePhoto } from '../data/photoPipeline';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { useSession } from '../data/session';
-import { parseOdometerCommand, vehicles } from '../data/vehicle';
+import { activeVehicles, parseOdometerCommand } from '../data/vehicle';
 import { useModuleLocks } from './AppLock';
 import { useLocalAi } from './useLocalAi';
 
@@ -95,7 +95,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
   const answer = async (q: string, locked: Set<LockKey>, extra: Partial<ChatMessage> = {}) => {
     const today = todayTaipei();
     // 車輛快速里程（「家用車 48500」）：開快速里程面板讓使用者確認後才寫入
-    const odo = isModuleOn(sync, 'vehicle') ? parseOdometerCommand(q, vehicles(sync)) : null;
+    const odo = isModuleOn(sync, 'vehicle') ? parseOdometerCommand(q, activeVehicles(sync)) : null;
     if (odo) {
       if (locked.has('vehicle')) return askUnlock('vehicle', q);
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` }, ...extra });

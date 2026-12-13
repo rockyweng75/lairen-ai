@@ -29,6 +29,7 @@ import { SuggestCardsView, useSuggestions } from '../../features/SuggestCards';
 import { PayBillSheet, useBills } from '../../features/BillSheets';
 import { type BillDue } from '@home/shared';
 import { MealTodayCard } from '../../features/MealTodayCard';
+import { VehicleLapseCards } from '../../features/VehicleLapseCards';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
 import { PetTodayCard } from '../../features/pet/PetTodayCard';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
@@ -199,6 +200,8 @@ export default function Today() {
       </Pressable>
       {me && deviceRevoked ? <Notice testID="device-revoked-home" text="這台裝置已被移除，已停止同步。本機資料保留；要清除，請到「家庭」選「離開家庭」。" /> : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
+      {/* issue 165-B 強制險過期：置頂警示（車輛模組有開且沒上鎖） */}
+      {usable('vehicle') ? <VehicleLapseCards aboveNav /> : null}
       {/* ＃109 主動提醒：最多 3 張；待處理不重複列出 */}
       {me ? <SuggestCardsView sg={sg} show={show} skip={skipSuggest} /> : null}
       {/* #80 用餐確認：家庭計劃有開且沒上鎖時，顯示人數與自己一鍵回覆 */}

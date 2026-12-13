@@ -13,7 +13,8 @@ export function VehicleSelection({ children }: { children: ReactNode }) {
 export function useSelectedVehicle() {
   const { sync } = useSession();
   const { id, setId } = useContext(Ctx);
-  const list = vehicles(sync);
+  // issue 165-B 已出售、不再使用的車排在後面
+  const list = [...vehicles(sync)].sort((a, b) => Number(!!a.retired) - Number(!!b.retired));
   const current = list.find((v) => v.id === id) ?? list[0] ?? null;
   return { list, current, select: setId };
 }

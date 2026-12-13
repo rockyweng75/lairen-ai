@@ -292,13 +292,14 @@
 ## 7. 車輛管理
 以「什麼時候到期」為主記錄每台車的保險與保修；家裡共用的車可以預約調配（#38）。頁首分段：總覽、保險、調配、統計（#63 前為底部選單）。
 
-**Vehicle**：Name、Model、Year、MadeMonth?（#165 出廠月份 1–12）、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車 / EMotorcycle 電動機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）
+**Vehicle**：Name、Model、Year、MadeMonth?（#165 出廠月份 1–12）、Plate、Kind（Gasoline / EV / Hybrid / Motorcycle 機車 / EMotorcycle 電動機車）、Odometer、OdometerAt、Shared（家裡共用的車，才出現在「調配」）、Schema（2＝已移轉新結構）、Retired?（#165-B 停用：sold 已出售／unused 不再使用；null＝使用中）、RetiredAt?
 - InspectionMonth?（固定驗車月份 1–12，通常是發照月；表單只選月份）、InspectionDue?（下一期，由 `inspectionDueFromMonth` 算出：本月還沒驗算本月，否則下一個該月；每半年時該月與 6 個月後輪流；存成月底 `inspectionMonthEnd`；月份與週期沒改時儲存不變動）、InspectionEveryMonths?（驗車週期：null／未設＝智慧判讀（預設）、0＝不重複、1–60＝固定月數）
   - 智慧判讀（`autoInspectionStep`，依驗車當時車齡）：不知道出廠年→每年；出廠未滿 5 年→跳到滿 5 年的同月；機車每年；汽車半年後滿 10 年→每半年，否則每年（台灣規定：汽車滿 5 年每年 1 次、滿 10 年每年 2 次，機車滿 5 年每年排氣定檢）
   - 完成驗車（「接下來」左滑「完成驗車」或完成驗車待辦）：`nextInspectionDue` 從原驗車月按週期往後推到本月之後（逾期驗車不改基準；本月驗完算本期完成）；不重複就清掉；可復原。通知 key 含到期日，每一期都會重新提醒
   - 設定固定週期需先選驗車月份；畫面顯示「YYYY 年 M 月底前」
 - 保單一鍵續保（`quickRenewPolicy`）：「接下來」保單到期左滑「已續保」或完成續保待辦，沿用 `renewalDraft` 順延一期（保單號碼清空、保費沿用上一期；待辦填金額就當新保費，不另記支出），舊保單標記已續保；新一期到期前依提醒天數再通知；可復原（`undoRenewPolicy`）
 - 電動機車（#165，`isElectric`、`isMotorcycle`、`inspectionExempt`）：能源記充電／度；智慧判讀不排驗車（免排氣定檢；使用者選了固定週期才排）；保養清單用電動機車版本（齒輪油、輪胎、煞車皮、煞車油、小電瓶）；不繳公路養管費、免牌照稅（同電動車，使用牌照稅法第 5 條至 2030-12-31）；舊的機車維持燃油機車
+- 停用（#165-B，`isActiveVehicle`、`mutations.retireVehicle`／`reactivateVehicle`，可復原）：停用的車不提醒（通知、首頁、行事曆以外的到期項目都不列）、不出現在調配與助手的車輛選擇、總覽「接下來」不列；紀錄保留，車輛清單排在後面並標示，總覽可「恢復使用」。從車輛編輯「標記已出售／不再使用」或首頁強制險過期卡左滑停用
 - 新車建議（#165，`newVehicleSuggestion`）：選出廠月份時，若還沒選驗車月份就建議為出廠月（畫面標示、可改；已經選了不覆蓋），智慧判讀從滿 5 年那年開始排；新增車輛後總覽顯示「要新增強制險嗎？」，按「新增強制險」開保單表單（強制險、生效日今天、1 年期），按儲存才寫入；「之後再說」關閉
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
@@ -308,6 +309,7 @@
 - 續保：沿用目前保單建立下一期（整月期保單順延同樣月數，如 2 年期順延 2 年、半年期順延半年；其他維持相同天數；其餘帶入可改；`renewalDraft`），舊保單記 RenewedBy、不再算目前有效（`currentPolicies`）；刪除續保的保單時舊保單恢復
 - 保費記帳到家計簿「交通・保險」：同時建立一筆車輛「保險」紀錄（統計一起算）；修改保費同步更新、清空保費時刪除
 - 分期繳（#165，`payPlansFor`、`installmentsFor`）：只有整月期保單可分期，至少 2 期（年繳只有多年期）；保費填**總額**，每期＝總額 ÷ 期數取整、餘數放第一期；每期日期＝生效日起每隔 N 個月。產生一筆連結保單的家庭固定支出（Kind Insurance、分類交通、截止日＝生效日那天、StartDate＝生效日、EndDate＝最後一期日期（保單迄日差 1 天也不多排一期）、Amount＝每期、FirstAmount＝第一期），沿用 §5 的提醒、標記已繳（記帳＋車輛保險紀錄）；**不在生效日記總額**。改成一次繳時軟刪除固定支出並改記一筆保費；再改回分期還原同一筆。續保沿用繳費方式（`renewalDraft`），完成續保待辦填的金額當成總額；復原續保連新的固定支出一起刪；刪除保單時固定支出一起軟刪除（已繳的期別與帳目保留），復原時還原。固定支出畫面編輯時保留 EndDate，改了金額就不再用 FirstAmount
+- 強制險過期（#165-B，`compulsoryLapse`、`lapseReminderDay`）：使用中的車有強制險、而最新一期（含續保）已過到期日才算；到期日隔天＝過期第 1 天。通知 key `veh:lapse:<車>:<到期日>:<提醒日>`，提醒日為 1、4、7…28（每 3 天），過期 30 天後改每週（35、42…），續保或停用就消失；取代同一張強制險原本的到期提醒，不出建議卡。首頁「今天」置頂警示卡「◯◯強制險已過期 N 天」＋「續保」（開保險頁續保表單），左滑「已出售／不再使用」；預約用車那天強制險已過期時表單提示（不擋）。只寫車名、到期日與天數，不寫保單號碼
 **VehicleClaim**（理賠）：PolicyId、Date、Reason、Amount?、Status（Open 處理中 / Closed 已結案）
 **ServiceItem**（保養項目，取代單一 ServiceEveryKm/Months）：VehicleId、Name、EveryKm?、EveryMonths?、LastKm、LastDate
 - 先到為準；進度條＝已用比例（里程、時間取高者）；剩 10% 里程或 14 天標「快到了」，超過標「已過期」（`serviceItemStatus`）

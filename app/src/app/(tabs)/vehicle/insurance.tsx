@@ -1,5 +1,6 @@
 import { CLAIM_STATUS_LABEL, formatNtd, POLICY_KIND_LABEL, policyStatus } from '@home/shared';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, Button, Card, Chip, EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
@@ -22,6 +23,16 @@ export default function VehicleInsurance() {
   const { list, current: v, select } = useSelectedVehicle();
   const [sheet, setSheet] = useState<{ editing: PolicyRow | null; renewFrom: PolicyRow | null } | null>(null);
   const [claim, setClaim] = useState<{ policyId: string; editing: ClaimRow | null } | null>(null);
+  // issue 165-B 首頁強制險過期卡、通知「續保」：?vehicle=…&renew=… 直接開續保表單
+  const router = useRouter();
+  const params = useLocalSearchParams<{ vehicle?: string; renew?: string }>();
+  useEffect(() => {
+    if (!params.renew) return;
+    if (params.vehicle) select(params.vehicle);
+    const p = policiesOf(sync, params.vehicle ?? v?.id ?? '').find((x) => x.id === params.renew);
+    if (p) setSheet({ editing: null, renewFrom: p });
+    router.setParams({ vehicle: undefined, renew: undefined });
+  }, [params.renew]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => (v ? policiesOf(sync, v.id) : []), [sync, v]);
   const current = useMemo(() => (v ? currentPoliciesOf(sync, v.id) : []), [sync, v]);
   const history = all.filter((p) => !current.some((c) => c.id === p.id));

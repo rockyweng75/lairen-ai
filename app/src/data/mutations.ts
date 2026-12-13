@@ -16,7 +16,7 @@ import { getRow, liveRows, SyncState } from './sync';
 import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
 import { cleanContact, validateContact, type ContactFields } from '@home/shared';
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
-import { billPaymentId, billPeriodLabel, validateBill, type BillLike, type VehicleUse } from '@home/shared';
+import { billPaymentId, billPeriodLabel, RETIRED_LABEL, validateBill, type BillLike, type VehicleRetired, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
 import { validateDish, type Dish } from '@home/shared';
 import { MEAL_LABEL, MEAL_STATUS_LABEL, todayTaipei, roundOpen, roundReplyId, validateRound, validateRoundReply, type MealRoundLike, type RoundKind, type RoundReplyLike, mealCheckId, mealReplyState, normalizeMealSettings, validateHabit, validateMealReply, validateMealSettings, type Meal, type MealCheckLike, type MealHabitLike, type MealHabitRule, type MealSettings, type MealStatus } from '@home/shared';
@@ -1106,6 +1106,19 @@ export const mutations = {
   },
   undoInspection(vehicleId: string, prevDue: string | null): Mutation {
     return { label: '復原驗車', ops: [patch('vehicle', vehicleId, { inspectionDue: prevDue })] };
+  },
+  /** issue 165-B 停用車輛（已出售／不再使用）：不提醒、不出現在調配；資料保留，可恢復使用 */
+  retireVehicle(v: VehicleRow, kind: VehicleRetired, today: string): Mutation & { undo: Mutation } {
+    return {
+      label: `${v.name}${RETIRED_LABEL[kind]}`, ops: [patch('vehicle', v.id, { retired: kind, retiredAt: today })],
+      undo: { label: `復原${v.name}`, ops: [patch('vehicle', v.id, { retired: v.retired ?? null, retiredAt: v.retiredAt ?? null })] },
+    };
+  },
+  reactivateVehicle(v: VehicleRow): Mutation & { undo: Mutation } {
+    return {
+      label: `${v.name}恢復使用`, ops: [patch('vehicle', v.id, { retired: null, retiredAt: null })],
+      undo: { label: `復原${v.name}`, ops: [patch('vehicle', v.id, { retired: v.retired ?? null, retiredAt: v.retiredAt ?? null })] },
+    };
   },
   deleteVehicle(id: string): Mutation {
     return { label: '刪除車輛', ops: [del('vehicle', id)] };

@@ -3,7 +3,9 @@ import { billViews, paymentViews } from '../src/data/bills';
 import { entryViews } from '../src/data/ledger';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
-import { policiesOf, recordsOf, vehicleById, type VehicleRow } from '../src/data/vehicle';
+import { activeVehicles, compulsoryLapses, lapseHint, policiesOf, recordsOf, sharedVehicles, vehicleById, type VehicleRow } from '../src/data/vehicle';
+import { candidates, rulesOf } from '../src/data/notifications';
+import { buildSuggestions } from '@home/shared';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -130,3 +132,59 @@ describe('#165 電動機車與出廠月份', () => {
   });
 });
 
+
+describe('#165-B 強制險過期警示、車輛停用', () => {
+  const comp = { kind: 'Compulsory' as const, insurer: '', policyNo: 'C-9', coverage: '', startDate: '2025-12-01', endDate: '2026-11-30', premium: null, agentName: '', agentPhone: '', remindDays: [30], payPlan: 'Once' as const };
+  const lapseKeys = (d: ReturnType<typeof device>, day: string) => candidates(d.s, rulesOf(d.s), day).filter((c) => c.category === 'Vehicle' && c.ref.vehicleId);
+  it('過期當天、每 3 天提醒一次（key 帶提醒日），不重複出原本的保單到期提醒、不寫保單號碼', () => {
+    const d = device();
+    const v = newCar(d);
+    d.run(mutations.savePolicy(d.s, null, v(), comp, 'm'));
+    expect(lapseKeys(d, '2026-11-30').some((c) => c.key.startsWith('veh:lapse:'))).toBe(false);
+    const day1 = lapseKeys(d, '2026-12-01');
+    const lapse = day1.find((c) => c.key.startsWith('veh:lapse:'))!;
+    expect(lapse).toMatchObject({ key: `veh:lapse:${v().id}:2026-11-30:1`, title: '家用車強制險已過期 1 天', actionLabel: '續保', date: '2026-12-01' });
+    expect(lapse.url).toContain('renew=');
+    expect(`${lapse.title}${lapse.body}`).not.toContain('C-9');
+    expect(day1.some((c) => c.key.includes(':policy:'))).toBe(false);
+    expect(lapseKeys(d, '2026-12-03').find((c) => c.key.startsWith('veh:lapse:'))!.key).toBe(lapse.key);
+    expect(lapseKeys(d, '2026-12-04').find((c) => c.key.startsWith('veh:lapse:'))!.key).toMatch(/:4$/);
+    expect(lapseKeys(d, '2027-01-05').find((c) => c.key.startsWith('veh:lapse:'))!.key).toMatch(/:35$/);
+    expect(compulsoryLapses(d.s, '2026-12-13')).toEqual([{ vehicle: v(), lapse: expect.objectContaining({ daysOver: 13 }) }]);
+    expect(lapseHint(d.s, v().id, '2026-12-13')).toBe('家用車強制險已過期 13 天，開車上路前請先續保');
+  });
+  it('建議卡不重複出現（首頁已有置頂警示卡）', () => {
+    const d = device();
+    const v = newCar(d);
+    d.run(mutations.savePolicy(d.s, null, v(), comp, 'm'));
+    const list = buildSuggestions({ notices: candidates(d.s, rulesOf(d.s), '2026-12-13'), today: '2026-12-13', shoppingItemIds: [] });
+    expect(list.some((x) => x.key.startsWith('veh:lapse:'))).toBe(false);
+  });
+  it('續保後就不再警示', () => {
+    const d = device();
+    const v = newCar(d);
+    d.run(mutations.savePolicy(d.s, null, v(), comp, 'm'));
+    d.run(mutations.savePolicy(d.s, null, v(), { ...comp, startDate: '2026-12-13', endDate: '2027-12-12' }, 'm'));
+    expect(compulsoryLapses(d.s, '2026-12-13')).toEqual([]);
+  });
+  it('停用（已出售）：不提醒、不出現在調配，可復原；恢復使用', () => {
+    const d = device();
+    const v = newCar(d);
+    d.run(mutations.savePolicy(d.s, null, v(), comp, 'm'));
+    const m = d.run(mutations.retireVehicle(v(), 'sold', '2026-12-13'));
+    expect(m.label).toBe('家用車已出售');
+    expect(v()).toMatchObject({ retired: 'sold', retiredAt: '2026-12-13' });
+    expect(activeVehicles(d.s)).toHaveLength(0);
+    expect(sharedVehicles(d.s)).toHaveLength(0);
+    expect(compulsoryLapses(d.s, '2026-12-13')).toEqual([]);
+    expect(candidates(d.s, rulesOf(d.s), '2026-12-13').some((c) => c.ref.vehicleId === v().id)).toBe(false);
+    d.run(m.undo);
+    expect(v().retired).toBeNull();
+    expect(sharedVehicles(d.s)).toHaveLength(1);
+    d.run(mutations.retireVehicle(v(), 'unused', '2026-12-13'));
+    const r = d.run(mutations.reactivateVehicle(v()));
+    expect(v()).toMatchObject({ retired: null, retiredAt: null });
+    d.run(r.undo);
+    expect(v().retired).toBe('unused');
+  });
+});

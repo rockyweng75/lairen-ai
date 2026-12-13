@@ -728,3 +728,8 @@
 - `pet-ar.tsx`：邊緣箭頭（Animated 跟著轉手機移動）、提示列顯示方位；點箭頭叫回來（從那一側跑到畫面中間偏下，共用走路動畫 `walkBetween`）
 - 不做「自動跟上」（擁有者決定先試箭頭）
 - 單元測試 `pet.test.ts`；網頁版沒有轉動感測，箭頭只能實機測
+
+## 2026-12-13：強制險過期警示、車輛停用（#165-B）
+- `@home/shared`：`compulsoryLapse`、`lapseReminderDay`（當天、每 3 天、30 天後每週）；車輛 `retired`／`retiredAt`、`isActiveVehicle`、`RETIRED_LABEL`；強制險過期不出建議卡
+- App：`activeVehicles`、`compulsoryLapses`、`lapseHint`；`mutations.retireVehicle`／`reactivateVehicle`（可復原）；通知 `veh:lapse:*` 取代同一張強制險的到期提醒；首頁置頂 `VehicleLapseCards`（續保、左滑已出售／不再使用）；保險頁 `?vehicle=&renew=` 直接開續保表單；預約表單提示；車輛編輯可停用、總覽「恢復使用」；停用的車不出現在調配、助手、首頁摘要、歷程到期項目
+- 單元測試 shared／app `vehicle165.test.ts`；e2e `vehicle.web.js`

@@ -1,5 +1,5 @@
 import { estimateFuelCost, FUEL_LABEL, oilHistory, oilView, type FuelKey, type OilPrice } from '@home/shared';
-import { energyType, energyUnit, inspectionExempt, isElectric, isMotorcycle, newVehicleSuggestion, NEEDS_ODOMETER, autoInspectionStep, inspectionDueFromMonth, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind } from '@home/shared';
+import { energyType, energyUnit, inspectionExempt, isElectric, isMotorcycle, newVehicleSuggestion, NEEDS_ODOMETER, autoInspectionStep, inspectionDueFromMonth, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind, type VehicleRetired } from '@home/shared';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BottomSheet, Button, Chip, DateField, formatMonth, FormField, isIsoDate, SegmentedControl } from '../components';
@@ -31,7 +31,7 @@ function inspectionHint(kind: VehicleKind, year: number | null, every: number | 
 }
 
 /** 新增／編輯車輛：共用車才出現在「調配」；新車依車種勾選建議的保養項目 */
-export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: boolean; editing: VehicleRow | null; onClose: () => void; onSaved: (msg: string, id?: string, isNew?: boolean) => void }) {
+export function VehicleSheet({ visible, editing, onClose, onSaved, onRetire }: { visible: boolean; editing: VehicleRow | null; onClose: () => void; onSaved: (msg: string, id?: string, isNew?: boolean) => void; /** issue 165-B 停用這台車（已出售／不再使用） */ onRetire?: (kind: VehicleRetired) => void }) {
   const t = useTheme();
   const { mutate } = useSession();
   const today = todayTaipei();
@@ -129,6 +129,16 @@ export function VehicleSheet({ visible, editing, onClose, onSaved }: { visible: 
         <View style={{ flex: 3 }}><DateField label="延長保固到期" value={f.extWarrantyUntil} onChange={(v) => set({ extWarrantyUntil: v })} quick={false} /></View>
         <View style={{ flex: 2 }}><FormField label="里程上限" value={f.extWarrantyKm} onChangeText={(v) => set({ extWarrantyKm: v.replace(/\D/g, '') })} keyboardType="number-pad" /></View>
       </View>
+      {editing && !editing.retired && onRetire ? (
+        <View style={{ gap: t.space[2] }}>
+          <Text style={[t.type.label, { color: t.c.ink2 }]}>停用這台車</Text>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>停用後不再提醒驗車、保險、保養，也不出現在調配；紀錄保留，可以恢復使用</Text>
+          <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+            <Button label="標記已出售" variant="outline" size="sm" onPress={() => { onClose(); onRetire('sold'); }} testID="vehicle-retire-sold" />
+            <Button label="不再使用" variant="outline" size="sm" onPress={() => { onClose(); onRetire('unused'); }} testID="vehicle-retire-unused" />
+          </View>
+        </View>
+      ) : null}
     </BottomSheet>
   );
 }

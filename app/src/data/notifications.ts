@@ -1,12 +1,12 @@
 import {
   addDays, bookingReminders, budgetState, DEFAULT_EVENING, isShoppingTrip, planReminders, remindAt, reminderBody, planUrl, type PlanReminder, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
-  visibleNotifications, audienceIncludes, loanCandidates, NO_LOANS, type LoanSources, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
+  visibleNotifications, audienceIncludes, compulsoryLapse, lapseReminderDay, loanCandidates, NO_LOANS, type LoanSources, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
 import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from './ledger';
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from './inventory';
 import { planSets, todoViews, tripShoppingList, type PlanRow } from './plans';
 import { getRow, liveRows, type SyncState } from './sync';
-import { allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
+import { activeVehicles, allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
 import { usageViews } from './usage';
 import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from './bills';
 import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices, roundNotices } from '@home/shared';
@@ -164,9 +164,21 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   // #81：設了固定支出（牌照稅、燃料費）的車，改由繳費提醒（有金額、可標記已繳），車輛不重複提醒
   const bills = billViews(s, priv.me ?? null, priv.open ?? null);
   const byBill = billTaxVehicles(bills);
-  for (const v of vehicles(s)) {
+  // issue 165-B 已出售、不再使用的車不提醒
+  for (const v of activeVehicles(s)) {
     const policies = policiesOf(s, v.id);
+    // issue 165-B 強制險過期：過期當天、之後每 3 天、30 天後每週各一則（key 帶提醒日），直到續保或停用；只寫車名與天數
+    const lapse = compulsoryLapse(policies, today);
+    if (lapse) {
+      const day = lapseReminderDay(lapse.daysOver);
+      out.push({
+        key: `veh:lapse:${v.id}:${lapse.endDate}:${day}`, category: 'Vehicle', title: `${v.name}強制險已過期 ${lapse.daysOver} 天`,
+        body: '沒有有效的強制險不能開車上路，請盡快續保', action: 'openVehicle', actionLabel: '續保', date: addDays(lapse.endDate, day), due: lapse.endDate, owners: [],
+        ref: { vehicleId: v.id, policyId: lapse.policyId }, url: `/vehicle/insurance?vehicle=${v.id}&renew=${lapse.policyId}`,
+      });
+    }
     for (const u of upcomingFor(v, policies, serviceItemsOf(s, v.id), today, kmPerDay(s, v, today))) {
+      if (lapse && u.refId === lapse.policyId) continue;
       if ((u.kind === 'licenseTax' || u.kind === 'fuelFee') && byBill.has(`${v.id}:${u.kind}`)) continue;
       const policy = u.kind === 'policy' ? policies.find((p) => p.id === u.refId) : undefined;
       // 保單用自己的提醒天數；保養與保固依「快到了」規則；其他依家庭設定的提前天數

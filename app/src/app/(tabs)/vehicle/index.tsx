@@ -1,5 +1,5 @@
 import { LinkedContacts } from '../../../features/contacts/LinkedContacts';
-import { costGroup, COST_GROUP_LABEL, efficiency, isElectric, energyType, energyUnit, formatNtd, nextInspectionDue, POLICY_KIND_LABEL, nowTaipei, RECORD_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming } from '@home/shared';
+import { costGroup, COST_GROUP_LABEL, efficiency, isElectric, energyType, energyUnit, formatNtd, nextInspectionDue, POLICY_KIND_LABEL, nowTaipei, RECORD_LABEL, RETIRED_LABEL, serviceItemStatus, upcomingFor, type CostGroup, type RecordType, type Upcoming, type VehicleRetired } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -56,7 +56,7 @@ export default function VehicleOverview() {
 
   const records = useMemo(() => (v ? recordsOf(sync, v.id) : []), [sync, v]);
   const items = useMemo(() => (v ? serviceItemsOf(sync, v.id) : []), [sync, v]);
-  const upcoming = useMemo(() => (v ? upcomingFor(v, policiesOf(sync, v.id), items, today, kmPerDay(sync, v, today)) : []), [sync, v, items, today]);
+  const upcoming = useMemo(() => (v && !v.retired ? upcomingFor(v, policiesOf(sync, v.id), items, today, kmPerDay(sync, v, today)) : []), [sync, v, items, today]);
   const user = useMemo(() => {
     if (!v?.shared) return null;
     const now = nowTaipei();
@@ -111,6 +111,16 @@ export default function VehicleOverview() {
     else if (u.kind === 'warranty' || u.kind === 'inspection') setVehicleSheet({ editing: true });
     else setRecordSheet({ type: 'Tax', editing: null });
   };
+  const retire = (kind: VehicleRetired) => {
+    const m = mutations.retireVehicle(v, kind, today);
+    mutate(m);
+    toast.show({ message: `已把「${v.name}」標記為${RETIRED_LABEL[kind]}，不再提醒`, onUndo: async () => mutate(m.undo) });
+  };
+  const reactivate = () => {
+    const m = mutations.reactivateVehicle(v);
+    mutate(m);
+    toast.show({ message: `「${v.name}」已恢復使用`, onUndo: async () => mutate(m.undo) });
+  };
   const remove = (r: VehicleRecordRow) => {
     mutate(mutations.deleteRecord(r));
     toast.show({ message: `已刪除${RECORD_LABEL[r.type]}紀錄（家計簿一併刪除）`, onUndo: async () => mutate(mutations.restoreRecord(r)) });
@@ -121,9 +131,17 @@ export default function VehicleOverview() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[4] }}>
         <ModuleHeader title="車輛管理" />
         <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-          {list.length > 1 ? list.map((x) => <Chip key={x.id} role="radio" label={x.name} selected={x.id === v.id} onPress={() => select(x.id)} onLongPress={() => { select(x.id); setOdoOpen({ km: null }); }} testID={`vehicle-${x.name}`} />) : null}
+          {list.length > 1 ? list.map((x) => <Chip key={x.id} role="radio" label={x.retired ? `${x.name}・${RETIRED_LABEL[x.retired]}` : x.name} selected={x.id === v.id} onPress={() => select(x.id)} onLongPress={() => { select(x.id); setOdoOpen({ km: null }); }} testID={`vehicle-${x.name}`} />) : null}
           <Chip icon="add" label="新增車輛" onPress={() => setVehicleSheet({ editing: false })} testID="vehicle-add" />
         </View>
+
+        {v.retired ? (
+          <Card testID="vehicle-retired">
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{`${RETIRED_LABEL[v.retired]}${v.retiredAt ? `（${formatDate(v.retiredAt)}）` : ''}`}</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>不再提醒驗車、保險、保養，也不出現在調配；紀錄保留。</Text>
+            <Button label="恢復使用" size="sm" variant="outline" onPress={reactivate} testID="vehicle-reactivate" />
+          </Card>
+        ) : null}
 
         {askCompulsory === v.id && !policiesOf(sync, v.id).some((p) => p.kind === 'Compulsory') ? (
           <Card testID="vehicle-ask-compulsory">
@@ -176,7 +194,7 @@ export default function VehicleOverview() {
         </View>
 
         <Section title="接下來" testID="vehicle-next">
-          {!upcoming.length ? <EmptyState icon="calendar" text="新增保單、保養項目或驗車日期後，到期前會提醒你。" /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : upcoming.some((u) => u.kind === 'inspection' || u.kind === 'policy') ? <SwipeHint text="向左滑可完成驗車、續保" /> : null}
+          {!upcoming.length ? <EmptyState icon="calendar" text={v.retired ? '這台車已停用，不再提醒。' : '新增保單、保養項目或驗車日期後，到期前會提醒你。'} /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : upcoming.some((u) => u.kind === 'inspection' || u.kind === 'policy') ? <SwipeHint text="向左滑可完成驗車、續保" /> : null}
           <SwipeGroup>
             {upcoming.map((u) => {
               const body = (
@@ -277,7 +295,7 @@ export default function VehicleOverview() {
         {v ? <LinkedContacts type="vehicle" id={v.id} /> : null}
       </ScrollView>
 
-      <VehicleSheet visible={!!vehicleSheet} editing={vehicleSheet?.editing ? v : null} onClose={() => setVehicleSheet(null)} onSaved={(m, id, isNew) => { toast.show({ message: m }); if (id) select(id); if (isNew && id) setAskCompulsory(id); }} />
+      <VehicleSheet visible={!!vehicleSheet} editing={vehicleSheet?.editing ? v : null} onClose={() => setVehicleSheet(null)} onRetire={retire} onSaved={(m, id, isNew) => { toast.show({ message: m }); if (id) select(id); if (isNew && id) setAskCompulsory(id); }} />
       <PolicySheet visible={compulsoryOpen} vehicle={v} editing={null} renewFrom={null} initialKind="Compulsory" onClose={() => setCompulsoryOpen(false)} onDone={(m) => toast.show({ message: m })} />
       <RecordSheet visible={!!recordSheet} vehicle={v} type={recordSheet?.type ?? energy} editing={recordSheet?.editing ?? null} onClose={() => setRecordSheet(null)} onSaved={(m, undo) => toast.show({ message: m, onUndo: undo ? async () => undo() : undefined })} />
       <QuickOdometerSheet visible={!!odoOpen} vehicle={v} initialKm={odoOpen?.km ?? null} onClose={() => setOdoOpen(null)} onDone={done} />
