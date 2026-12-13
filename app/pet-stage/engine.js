@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES, PET_STAGE_K, petEvolveShape */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -193,13 +193,40 @@
   let SL = null, lastVx = 0;
   function drawBg() {
     if (AR) { for (const id of ['sky', 'night', 'fx', 'props', 'amb', 'ambB', ...PET_LAYERS.map((k) => 'c_' + k)]) $(id).innerHTML = ''; $('refl').style.display = 'none'; amb = []; SL = null; return; }
-    SL = petSceneLayers(B, tod(), C);
+    lastTod = tod(); SL = petSceneLayers(B, lastTod, C);
     $('sky').innerHTML = SL.sky;
     for (const k of PET_LAYERS) $('c_' + k).innerHTML = SL.layers[k];
     $('night').innerHTML = SL.night; $('fx').innerHTML = SL.fx;
     $('refl').style.display = SL.refl ? '' : 'none';
     drawProps(); buildAmb(); placeLayers(lastVx, performance.now());
   }
+  /* 換場景、換時段的轉場：把舊背景複製一份蓋在新背景上（寵物下面），0.8 秒淡出。
+     <use> 換成它指向的內容（複製品還沒放進畫面，取到的是舊的原件），id 保留：同 id 時原件在前，參照仍取得到 */
+  let bgX = null, bgXT = 0;
+  function snapBg() {
+    if (AR || RM || !SL) return;
+    if (bgX) bgX.remove();
+    const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'g');
+    for (let n = $('sky'); n && n.id !== 'pp'; n = n.nextElementSibling) if (n.style.display !== 'none') g.appendChild(n.cloneNode(true));
+    for (let k = 0; k < 3; k++) {
+      const uses = g.querySelectorAll('use'); if (!uses.length) break;
+      uses.forEach((u) => { const src = document.getElementById((u.getAttribute('href') || '').slice(1)), w = document.createElementNS(NS, 'g'); w.setAttribute('transform', `translate(${u.getAttribute('x') || 0},${u.getAttribute('y') || 0})`); if (src) w.appendChild(src.cloneNode(true)); u.replaceWith(w); });
+    }
+    /* 複製品裡的 id（漸層、遮罩等）改名，url(#…) 跟著改，才不會取到新背景的同名漸層 */
+    const ids = new Set(); g.querySelectorAll('[id]').forEach((e) => { ids.add(e.id); e.id += '_x'; });
+    const fix = (v) => v.replace(/url\(#([^)]+)\)/g, (m0, id) => (ids.has(id) ? `url(#${id}_x)` : m0));
+    g.querySelectorAll('*').forEach((e) => { for (const a of [...e.attributes]) if (a.value.includes('url(#')) e.setAttribute(a.name, fix(a.value)); });
+    g.setAttribute('pointer-events', 'none');
+    $('pp').parentNode.insertBefore(g, $('pp'));
+    bgX = g; bgXT = performance.now();
+  }
+  function fadeBg(now) {
+    if (!bgX) return;
+    const u = (now - bgXT) / 800;
+    if (u >= 1) { bgX.remove(); bgX = null; return; }
+    bgX.setAttribute('opacity', r(1 - ease(u)));
+  }
+  let lastTod = tod();
   const mod8 = (a) => ((a % LOOP) + LOOP) % LOOP;
   /** vx＝目前 viewBox 左緣；係數 f 的層要位移 vx·(1−f)，取讓三份涵蓋畫面的那一份；雲另外慢慢飄 */
   function placeLayers(vx, now) {
@@ -330,6 +357,7 @@
   /* 坐姿↔側面的過渡、側面轉身、趴下的過渡；lieAmt＝側面目前趴下的程度（起身過渡用） */
   let vWant = false, vT0 = -9, vLie = 0, vTurn = false, vTurnBack = false, vTurnD = 1, turnShown = 0, lieAmt = 0, viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
+  let evoGlow = 0, evoOn = false, popT = -9;
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
   function spawn(type, x, y, txt) {
@@ -370,6 +398,7 @@
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
+    evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
@@ -668,7 +697,14 @@
         case 'hum': em = 'happy'; rot = Math.sin(t * 4) * 6; wag = true; mopen = Math.sin(t * 6) > 0.4; if (Math.random() < 0.04) spawn('note', walkX + 24, 195); break;
         case 'spin': { const J = jumpS(p, 18); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.22 && p < 0.82 ? Math.cos(((p - 0.22) / 0.6) * Math.PI * 2) : 1); } em = 'happy'; aL = 90; aR = -90; break;
         case 'jump': { const J = jumpS(p, 38, 2); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'star'; mopen = true; aL = 130; aR = -130; flap = Math.sin(t * 30) * 25; if (Math.random() < 0.12) spawn('star', walkX + (Math.random() - 0.5) * 70, 190); break;
-        case 'evolve': { const q = Math.sin(p * Math.PI * 8); sx *= 1 + 0.08 * q; sy *= 1 - 0.08 * q; em = p < 0.35 ? 'wow' : 'happy'; if (p > 0.5 && !stageSwapped) swapStage(); if (Math.random() < 0.15) spawn('sparkle', walkX + (Math.random() - 0.5) * 90, 170 + Math.random() * 60); if (Math.random() < 0.08) spawn('star', walkX + (Math.random() - 0.5) * 90, 180); } break;
+        case 'evolve': {
+          /* 進化：先縮起來蓄力 → 全身發光變成白色剪影，在新舊大小之間越閃越快 → 最亮時換成新外型 → 光散開、星星爆開 → 開心彈一下 */
+          const E = petEvolveShape(p, act.evR || 1);
+          sx *= E.s * E.sx; sy *= E.s * E.sy; y = E.y; evoGlow = E.glow;
+          em = p < 0.2 ? 'wow' : p < 0.62 ? 'closed' : 'happy'; if (p > 0.5 && !stageSwapped) swapStage();
+          if (p < 0.5 && Math.random() < 0.25) { const a = Math.random() * Math.PI * 2; spawn('sparkle', walkX + Math.cos(a) * 70, 205 + Math.sin(a) * 45); }
+          if (p > 0.62 && Math.random() < 0.06) spawn('star', walkX + (Math.random() - 0.5) * 90, 180);
+        } break;
       } else {
         em = { backscratch: 'closed', curl: 'closed', dig: 'closed', pick: 'closed', graze: 'closed', knead: 'closed', groom: 'closed', slowblink: 'closed', flop: 'closed', wash: 'closed', preen: 'closed', freeze: 'wow', headtilt: 'wow', feed: 'happy', tickle: 'happy', five: 'happy', pat: 'love', wag: 'happy', spin: 'happy', dance: 'happy', jump: 'star', evolve: 'happy', bath: 'closed' }[n] || 'open';
         if (n === 'evolve' && p > 0.5 && !stageSwapped) swapStage();
@@ -683,7 +719,7 @@
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */
-    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) walkX += (80 - walkX) * 0.02; if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + (walkX < 200 ? 30 : -30), 212); SND.snore(); } }
+    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) { if (lieAmt < 0.05 && Math.abs(walkX - 80) > 6 && !tutDemo) { /* 先走到床邊再躺下（不要躺著滑過去） */ const fx0 = walkX; play('goto', Math.max(0.6, Math.abs(80 - fx0) / 70)); act.to = 80; act.face = fx0 > 80 ? -1 : 1; } else walkX += (80 - walkX) * 0.02; } if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + (walkX < 200 ? 30 : -30), 212); SND.snore(); } }
     if (em === 'open' && F !== 'down' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
     /* 躺：睡覺、病倒、趴著的動作；側面動作：抓癢、撥地板 */
     const an = act ? act.n : '', lie = sleeping && !act ? (F === 'down' ? 'down' : 'sleep') : LIE_ACT[an] ? an : '', sideAct = SIDE_ACT[an] ? an : '';
@@ -819,8 +855,13 @@
       const vx = camX + LOOP * Math.round((walkX - camX - vw / 2) / LOOP);
       SVG.setAttribute('viewBox', `${r(vx)} 0 ${r(vw)} 300`);
       placeLayers(vx, now);
+      fadeBg(now);
     }
+    { const u = (t - popT) / 0.4; if (u >= 0 && u < 1) { const b = Math.sin(u * Math.PI * 2.5) * (1 - u); sx *= 1 + 0.1 * b; sy *= 1 - 0.12 * b; } }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
+    /* 進化發光：整隻寵物往白色提亮（色彩矩陣），沒在發光就拿掉濾鏡 */
+    if (evoGlow > 0.01) { const a = r(evoGlow), b = r(1 - evoGlow); $('evom').setAttribute('values', `${b} 0 0 0 ${a} 0 ${b} 0 0 ${a} 0 0 ${b} 0 ${a} 0 0 0 1 0`); if (!evoOn) { $('pa').setAttribute('filter', 'url(#evo)'); evoOn = true; } }
+    else if (evoOn) { $('pa').removeAttribute('filter'); evoOn = false; }
     if (RM) { handOn = false; heldOn = false; }
     $('hand').style.display = handOn ? '' : 'none'; $('held').style.display = heldOn ? '' : 'none';
     $('shadow').setAttribute('opacity', r(Math.max(0.05, 0.16 * (1 + y / 60)) * 100) / 100);
@@ -877,7 +918,11 @@
     emoEl.style.display = '';
     emoEl.setAttribute('transform', `translate(${r(ex)},${r(ey + (RM ? 0 : Math.sin(t * 3) * 1.5))}) scale(${r(sc * 140) / 100})`);
   }
-  function swapStage() { stageSwapped = true; if (pendingStage != null) { S.stage = pendingStage; pendingStage = null; } drawPet(); spawn('glow', walkX, 215); }
+  function swapStage() {
+    stageSwapped = true; if (pendingStage != null) { S.stage = pendingStage; pendingStage = null; } drawPet(); spawn('glow', walkX, 215);
+    /* 換外型那一下：星星往四周爆開 */
+    for (let i = 0; i < 8; i++) spawn('star', walkX + Math.cos((i / 8) * Math.PI * 2) * 30, 210 + Math.sin((i / 8) * Math.PI * 2) * 24);
+  }
 
   /* App 傳來的指令 */
   const busy = () => act && ['pat', 'tickle', 'five', 'feed', 'bath', 'ball'].includes(act.n);
@@ -896,7 +941,11 @@
     switch (m.type) {
       case 'update': {
         const stageChanged = m.stage != null && m.stage !== S.stage;
+        /* 換外型（裝扮）：彈一下、冒一點煙，讓人看得出換了 */
+        if (m.parts && JSON.stringify(m.parts) !== JSON.stringify(P) && !RM) { popT = performance.now() / 1000; for (let i = 0; i < 5; i++) spawn('dust', walkX + (Math.random() - 0.5) * 60, 245); }
         if (m.parts) P = m.parts;
+        const sceneChanged = !!m.scene && JSON.stringify(m.scene) !== JSON.stringify(B);
+        if (sceneChanged) snapBg();
         if (m.scene) B = m.scene;
         const prevFace = petFaceOf(S);
         if (m.look) Object.assign(S, m.look);
@@ -906,7 +955,8 @@
         if (m.faceMotions) FMOT = m.faceMotions;
         if (m.habits) HAB = m.habits;
         if (m.favorite) FAV = m.favorite;
-        if (stageChanged) S.stage = m.stage;
+        /* 進化動畫播放中：新外型等動畫換 */
+        if (stageChanged) { if (pendingStage != null) pendingStage = m.stage; else S.stage = m.stage; }
         handKey = ''; drawBg(); drawPet();
         if (m.chirp) SND.chirp();
         if (faceChanged && !act && !manualSleep) playFace(petFaceOf(S));
@@ -924,7 +974,11 @@
       case 'sleep': manualSleep = !!m.on; act = null; if (manualSleep) say('Zz… 晚安'); else { play('stretch', 1.6); say('早安！今天也一起加油'); } break;
       case 'celebrate':
         wake();
-        if (m.kind === 'evolve') { pendingStage = m.stage; play('evolve', 2.4); SND.evolve(); }
+        if (m.kind === 'evolve') {
+          /* App 的 update 可能已先把舞台換成新外型：有 from 就先換回進化前，動畫最亮時再換 */
+          if (m.from != null && m.from !== m.stage && S.stage === m.stage) { S.stage = m.from; drawPet(); }
+          pendingStage = m.stage; play('evolve', 2.8); act.evR = (PET_STAGE_K[m.stage] || 1) / (PET_STAGE_K[S.stage] || 1); SND.evolve();
+        }
         else { play('jump', 1.2); SND.level(); }
         break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
@@ -946,7 +1000,8 @@
   document.body.style.background = AR ? 'transparent' : C.art.stage;
   $('bfb').innerHTML = petBallSvg(ballK, C);
   drawBg(); drawPet();
-  setInterval(() => { if (B.time === 'auto') drawBg(); }, 60000);
+  /* 自動時段：時段變了才重畫，並淡入新背景 */
+  setInterval(() => { if (B.time !== 'auto') return; const t = tod(); if (t === lastTod) return; lastTod = t; snapBg(); drawBg(); }, 60000);
   requestAnimationFrame(frame);
   post({ type: 'ready' });
 })();

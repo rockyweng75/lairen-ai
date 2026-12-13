@@ -744,3 +744,10 @@
 - App：`/messages`（對話清單、對話、附上物品或行程、長按收回）、首頁頁首 `MessageButton`；`mutations.sendMessage`／`retractMessage`／`markThreadRead`；`session.sealDirect`／`openDirect`（解開的只在記憶體）；`PushScheduler` 新訊息推播
 - 文件：sync-design §4.6.1、security §15、data-model §11.1、handoff
 - 單元測試 shared／app `messages.test.ts`；e2e `messages.web.js`
+
+## 2026-12-13：寵物動作與轉場
+- 進化動畫：蓄力、白色剪影在新舊大小間閃爍、最亮時換外型、星星爆開（`@home/shared` `petEvolveShape`、`PET_STAGE_K`；舞台濾鏡 `#evo`）；修正 App 先送新階段導致進化前外型從沒出現（`celebrate` 帶 `from`）
+- 換場景、自動時段：舊背景複製一份淡出 0.8 秒（複製品內 id 改名避免取到新漸層）；自動時段只在時段變了才重畫
+- 換配件彈一下冒煙；睡覺先走到床邊再躺下（示範手勢時不走）
+- 單元測試 shared `petEvolve.test.ts`；e2e `pet.web.js` 通過
+

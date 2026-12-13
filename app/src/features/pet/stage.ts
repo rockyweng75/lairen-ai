@@ -28,7 +28,8 @@ export type PetStageCmd =
   /** 白點示範摸頭或搔癢（寵物先坐好） */
   | { type: 'tutorial'; kind: 'pat' | 'tickle' }
   | { type: 'sleep'; on: boolean }
-  | { type: 'celebrate'; kind: 'level' | 'evolve'; stage?: number }
+  /** from＝進化前的階段（舞台先換回舊外型再播進化） */
+  | { type: 'celebrate'; kind: 'level' | 'evolve'; stage?: number; from?: number }
   | { type: 'sound'; on: boolean }
   | { type: 'skin'; skin: number };
 

@@ -20,6 +20,29 @@ export interface PetArtColors {
 export type PetFace = 'happy' | 'ok' | 'bored' | 'sleepy' | 'dirty' | 'hungry' | 'sick' | 'down';
 export const PET_FACES: readonly PetFace[] = ['happy', 'ok', 'bored', 'sleepy', 'dirty', 'hungry', 'sick', 'down'];
 export interface PetLookState { full: number; mood: number; clean: number; stage: number; face?: PetFace }
+/** 成長階段（幼年、少年、成年）的身體大小比例 */
+export const PET_STAGE_K: readonly number[] = [0.62, 0.82, 1];
+/**
+ * 進化動畫（舞台 evolve）：p＝0～1 的進度、R＝新外型／舊外型的大小比。
+ * 0～0.15 縮起來蓄力；0.15～0.5 發光變白色剪影，在舊、新大小之間越閃越快；0.5 最亮時換外型（之後大小以新外型為準）；
+ * 0.5～0.62 再閃一下穩定下來；0.62～0.82 光散開、慢慢落地；0.82～1 開心彈一下。
+ * 回傳 s＝整體縮放、sx/sy＝擠壓、y＝往上浮（負值）、glow＝0～1 的發光量。
+ */
+export function petEvolveShape(p: number, R: number): { s: number; sx: number; sy: number; y: number; glow: number } {
+  const e = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+  const cl = (x: number) => Math.max(0, Math.min(1, x));
+  if (p < 0.15) { const q = Math.sin((Math.PI / 2) * (p / 0.15)); return { s: 1, sx: 1 + 0.06 * q, sy: 1 - 0.1 * q, y: 0, glow: 0 }; }
+  if (p < 0.62) {
+    const g = e(cl((p - 0.15) / 0.2)), relax = 1 - e(cl((p - 0.15) / 0.12));
+    /* 越閃越快：相位隨時間平方增加，共約 7 次 */
+    const ph = ((p - 0.15) / 0.47) ** 2 * 7, big = Math.sin(ph * Math.PI * 2) > 0;
+    const s = p < 0.5 ? (big ? R : 1) : big ? 1 / R : 1;
+    return { s, sx: 1 + 0.06 * relax, sy: 1 - 0.1 * relax, y: -8 * g, glow: g };
+  }
+  if (p < 0.82) { const g = 1 - e((p - 0.62) / 0.2); return { s: 1, sx: 1, sy: 1, y: -8 * g, glow: g }; }
+  const b = Math.sin(Math.PI * ((p - 0.82) / 0.18));
+  return { s: 1, sx: 1 - 0.04 * b, sy: 1 + 0.06 * b, y: -12 * b, glow: 0 };
+}
 /** 表情的門檻：低於這個值才會顯示對應的表情 */
 export const PET_FACE_LOW = 30;
 /** 沒有指定表情時，由全家狀態推算（餓 > 髒 > 無聊；平均 ≥ 67 開心） */
@@ -225,7 +248,7 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   /** 大麥町：白底＋深色斑點（深色依所選顏色：灰黑或肝紅），耳朵深色 */
   const DAL = breed === 'spots', dalC = dk(c[2], 0.55), dogBase = DAL ? C.art.white : c[1];
   const mixDark = dk(c[1], 0.55), dogEarC = HUSKY ? dk(c[1], 0.5) : DAL ? dalC : '';
-  const OL = dk(c[2], 0.35), st = s.stage, k = [0.62, 0.82, 1][st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, F = petFaceOf(s);
+  const OL = dk(c[2], 0.35), st = s.stage, k = PET_STAGE_K[st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, F = petFaceOf(s);
   /** 表情的各部位（一次只有一個主要表情） */
   const HAPPY = F === 'happy', CALM = F === 'happy' || F === 'ok' || F === 'sleepy', LID = F === 'sleepy' || F === 'sick', OMOUTH = F === 'hungry';
   const shape = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : rp ? (() => { const b = OWL ? OWL_SHAPE : EAGLE_SHAPE, k = RAPTOR_HEAD[rp]; return k ? { ...b, head: { ...b.head, w: k.w, ry: k.ry, p: k.p } } : b; })() : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
@@ -1146,7 +1169,7 @@ export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: Pet
   const { svg: pet, meta } = petSvg(p, s, id, asleep ? 'closed' : F === 'happy' ? 'happy' : 'open', C);
   const emote = withEmote ? petEmoteSvg(asleep ? 'sleepy' : F, C) : '';
   const x = t === 'night' && (scene.props as readonly string[]).includes('bed') ? 80 : 200;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * [0.62, 0.82, 1][s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${pet}</g>${emoteAt(emote, meta, 1.35)}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * PET_STAGE_K[s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${pet}</g>${emoteAt(emote, meta, 1.35)}</g></svg>`;
 }
 
 /** 把心情小圖示放在頭的右上方（sc＝寵物的縮放） */
@@ -1212,7 +1235,7 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const pal = petPalette(p, C), c1 = pal[0], c2 = pal[1], c3 = pal[2], c4 = pal[3];
   const OL = dk(c2, 0.35), stk = `stroke="${OL}" stroke-width="2.2" stroke-linejoin="round"`;
   /* 側面比坐姿瘦長、頭比較小：依習性放大，讓份量和坐姿相近 */
-  const k = ([0.62, 0.82, 1][s.stage] ?? 1) * 1.25 * cfg.sz;
+  const k = (PET_STAGE_K[s.stage] ?? 1) * 1.25 * cfg.sz;
   const bm = p.body === 'drop' ? [1.08, 0.9] : p.body === 'square' ? [0.96, 1.15] : [1, 1];
   /* 台灣犬（狗＋條紋）：精瘦、腿較長、立耳、鐮刀尾、虎斑（細碎深色紋） */
   const TWD = H === 'dog' && p.pattern === 'stripes';
