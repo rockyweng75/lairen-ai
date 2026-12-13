@@ -32,6 +32,7 @@ import { refreshWidgets } from '../widgets/bridge';
 import { isRevoked } from './devices';
 import { loadKeyShare, loadOwnSecrets, onOwnKeyChange, reconcileKeyShares, saveKeyShare, toggleKeyShare } from './keyShare';
 import type { KeyShareService } from '@home/shared';
+import { directRecipients, dmMembers, openDirect, sealDirect, trustedMessageSender, type DirectPayload, type MessageLike, type MessageSeal } from '@home/shared';
 import { resetCirclesCache } from './circles';
 import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
@@ -90,6 +91,10 @@ interface Session {
   /** 個人帳加密與解密（金鑰只在這台裝置） */
   sealPersonal: (value: EntryFields) => string;
   openPersonal: (sealed: string) => EntryFields | null;
+  /** issue 104-A 私訊：逐裝置封裝給對話雙方（含本人其他裝置）；對方沒有可用裝置時回傳錯誤訊息 */
+  sealDirect: (payload: DirectPayload) => { seals: Record<string, MessageSeal>; fromPub: string } | string;
+  /** 解開給這台的私訊；不是給這台、寄件裝置不可信、解不開回傳 null */
+  openDirect: (m: MessageLike) => DirectPayload | null;
   /** 只有本人看得到的資料（例：用車預約的備註），同一把個人金鑰 */
   sealPrivate: (value: unknown) => string;
   openPrivate: <T>(sealed: string) => T | null;
@@ -154,6 +159,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const mat = useRef<Materialized>(emptyMaterialized());
   const clock = useRef<HlcClock | null>(null);
   const profileRef = useRef<Profile | null>(null);
+  /** issue 104-A 解開的私訊（只在記憶體） */
+  const directCache = useRef(new Map<string, DirectPayload>());
   const writeChain = useRef<Promise<void>>(Promise.resolve());
   const [secret, setSecret] = useState<HouseholdSecret | null>(null);
   const secretRef = useRef<HouseholdSecret | null>(null);
@@ -1058,6 +1065,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           }
         }
         return null;
+      },
+      sealDirect: (payload) => {
+        const p = profileRef.current;
+        const pair = dmMembers(payload.thread);
+        if (!p || !pair || !pair.includes(p.memberId)) return '只能傳私訊給家人';
+        if (!p.householdId || !p.keys) return '這台裝置還沒有加密金鑰';
+        const tr = trustState({ entities: mat.current.entities });
+        const recips = directRecipients(tr.members, tr.revokes, pair);
+        if (!recips.some((r) => r.member !== p.memberId)) return '對方的裝置還沒有加密金鑰，請對方更新 App 後再試';
+        return { seals: sealDirect(p.householdId, { member: p.memberId, deviceId: p.deviceId, privateKey: p.keys.privateKey, publicKey: p.keys.publicKey }, recips, payload, random), fromPub: p.keys.publicKey };
+      },
+      openDirect: (m) => {
+        const p = profileRef.current;
+        if (!p || !p.householdId || !p.keys || !m.fromPub || !m.seals?.[p.deviceId]) return null;
+        const hit = directCache.current.get(m.id);
+        if (hit) return hit;
+        const head = { id: m.id, thread: m.thread, from: m.from, fromDevice: m.fromDevice, fromPub: m.fromPub };
+        let out: DirectPayload | null = null;
+        try {
+          const tr = trustState({ entities: mat.current.entities });
+          if (trustedMessageSender(tr.members, tr.revokes, head)) out = openDirect(p.householdId, { deviceId: p.deviceId, privateKey: p.keys.privateKey }, head, m.seals);
+        } catch { out = null; }
+        // 只快取解得開的（成員資料還沒同步到時，下次再試）
+        if (out) directCache.current.set(m.id, out);
+        return out;
       },
       sealPrivate: (v) => sealJson(personalKeyNow()!, v, random),
       openPrivate: <T,>(sealed: string): T | null => {

@@ -738,3 +738,9 @@
 - `@home/shared`：`MealSettings.enabled`（null＝自動）、`mealStatsEnabled`（沒設定時成員 >1 才開）
 - App：`mealStatsOn`；首頁用餐卡、用餐提醒、改變回覆通知、用餐建議都依開關；吃飯頁未開啟時顯示說明與「開啟用餐統計」（管理者）；用餐設定加開關；臨時統計不受影響
 - #95 親友圈後續（贈送、徵求、合購）擁有者決定不做，issue 關閉
+
+## 2026-12-13：家庭訊息（#104-A）
+- `@home/shared`：`messages.ts`（對話、未讀、已讀、推播）、`sync/messageSeal.ts`（私訊逐裝置封裝 `sealDirect`／`openDirect`、`directRecipients`、`trustedMessageSender`）
+- App：`/messages`（對話清單、對話、附上物品或行程、長按收回）、首頁頁首 `MessageButton`；`mutations.sendMessage`／`retractMessage`／`markThreadRead`；`session.sealDirect`／`openDirect`（解開的只在記憶體）；`PushScheduler` 新訊息推播
+- 文件：sync-design §4.6.1、security §15、data-model §11.1、handoff
+- 單元測試 shared／app `messages.test.ts`；e2e `messages.web.js`

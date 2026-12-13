@@ -16,6 +16,7 @@ import { getRow, liveRows, SyncState } from './sync';
 import { CIRCLE_MODES_READY, nextLoanStatus, type CircleMode, type LoanAction, type LoanStatus } from '@home/shared';
 import { cleanContact, validateContact, type ContactFields } from '@home/shared';
 import { CONTACT_FIELDS, memberContactId, type ContactRow } from './contacts';
+import { canSeeThread, isDirect, messageReadId, validateMessage, type MessageLink, type MessageSeal } from '@home/shared';
 import { billPaymentId, billPeriodLabel, RETIRED_LABEL, validateBill, type BillLike, type VehicleRetired, type VehicleUse } from '@home/shared';
 import { pickBillFields, type BillFields, type PaymentFields } from './bills';
 import { validateDish, type Dish } from '@home/shared';
@@ -758,6 +759,37 @@ export const mutations = {
       ],
     };
   },
+  // ── 家庭訊息（issue 104-A）──
+  /**
+   * 傳訊息：全家的文字寫在紀錄裡（外層家庭金鑰加密）；私訊只寫逐裝置封裝（seals，由 session.sealDirect 產生），不寫明文。
+   * 只能用自己的身分、只能傳到自己看得到的對話。
+   */
+  sendMessage(input: { id: string; thread: string; text: string; link: MessageLink | null; seals?: Record<string, MessageSeal> | null; fromPub?: string | null }, me: { member: string; deviceId: string } | null, nowMs: number): Mutation | string {
+    if (!me) return '請先加入家庭';
+    if (!canSeeThread(input.thread, me.member)) return '只能傳到自己的對話';
+    const err = validateMessage(input.text, input.link);
+    if (err) return err;
+    const direct = isDirect(input.thread);
+    if (direct && (!input.seals || !Object.keys(input.seals).length || !input.fromPub)) return '私訊沒有加密，沒有送出';
+    const fields = direct
+      ? { thread: input.thread, from: me.member, fromDevice: me.deviceId, fromPub: input.fromPub, text: null, link: null, seals: input.seals, sentAt: nowMs }
+      : { thread: input.thread, from: me.member, fromDevice: me.deviceId, fromPub: null, text: input.text.trim(), link: input.link, seals: null, sentAt: nowMs };
+    return { label: '傳訊息', ops: [create('message', input.id, fields)], ids: { id: input.id } };
+  },
+  /** 收回自己的訊息（軟刪除，可復原） */
+  retractMessage(m: { id: string; from: string }, me: string | null): (Mutation & { undo: Mutation }) | string {
+    if (!me || m.from !== me) return '只能收回自己的訊息';
+    return { label: '收回訊息', ops: [del('message', m.id)], undo: { label: '復原訊息', ops: [restore('message', m.id)] } };
+  },
+  /** 已讀：記到這個時間（只往後推，只改自己的） */
+  markThreadRead(s: SyncState, thread: string, me: string | null, readAt: number): Mutation | null {
+    if (!me || !canSeeThread(thread, me) || !(readAt > 0)) return null;
+    const id = messageReadId(thread, me);
+    const prev = getRow<{ readAt?: number }>(s, 'messageRead', id);
+    if (prev && (prev.readAt ?? 0) >= readAt) return null;
+    return { label: '已讀', ops: [create('messageRead', id, { thread, member: me, readAt })] };
+  },
+
   // ── 用餐確認（#80 ①）──
   /**
    * 回覆用餐：每人每餐一筆（id＝日期:餐:成員），只覆寫自己的；截止後當天仍可改（記 afterCutoff，通知掌廚者），過了那天不能回覆。

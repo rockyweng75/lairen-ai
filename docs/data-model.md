@@ -579,6 +579,16 @@
 - 助手 `contact_action`：比對名字（完全＞開頭＞包含＞去掉師傅／醫師等稱謂），回覆動作圖示列並強調指定管道（打給→撥號、傳 LINE→LINE、傳簡訊→簡訊）；沒有該管道時說明並列出其他方式；找不到時引導新增
 - 不送線上模型（§8）；回報日誌遮蔽電話（含沒有分隔的市話、+886 市話、886 開頭）、tel:／sms: 連結、LINE／WhatsApp／Telegram／Messenger 連結與 Email（`redact`，Apps Script 同步）
 
+## 11.1 家庭訊息（issue 104-A）
+**Message**（`message`）：Thread（`family` 全家／`dm:<a>:<b>` 私訊，成員 id 排序）、From、FromDevice、FromPub?（私訊）、Text?（全家，最多 500 字）、Link?（Kind＝item／plan、Id、Label）、Seals?（私訊：裝置 id → { Pub, Sealed }）、SentAt（毫秒）
+**MessageRead**（`messageRead`，id＝`<對話>:<成員>`）：Thread、Member、ReadAt
+- `mutations.sendMessage`：只能用自己的身分、只能傳到看得到的對話；文字或連結至少一項；私訊一定要有封裝（`session.sealDirect`），紀錄不寫明文。對方沒有任何有公鑰的裝置時擋下（「請對方更新 App」）
+- `retractMessage`：只能收回自己的，軟刪除＋Toast 復原；`markThreadRead`：打開對話記到最新一則別人傳的時間，只往後推
+- 對話清單（`threadList`）：全家固定第一，其他家人都列（沒聊過也可以開始），依最後訊息排序；私訊只有雙方看得到
+- 已讀：自己最後一則顯示「已讀 N」（全家）或「已讀」（私訊）
+- 推播（`messagePushes`）：別人傳、未讀、2 天內、沒送過；勿擾時段後才送；私訊不顯示內容
+- 入口：首頁頁首訊息圖示（未讀數）→ `/messages`
+
 ## 12. 電子寵物（#147，選用模組 `pet`）
 
 **Pet**（`@home/shared` pet／petArt／petVitals、App `data/pet.ts`）：Id＝成員 id（每人一隻）、Name（1–12 字）、Parts{Habit、Body、Fur、Ears、Extra、Eyes、Mouth、Tail、Pattern、Acc、Color}、Scene{Time、Season、Weather、Far、Ground、Props[]}、AdoptedAt?（領養時間）、ExpSince?（重新領養時，經驗值從這天起算）

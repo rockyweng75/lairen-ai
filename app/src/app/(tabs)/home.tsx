@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { NotifyBell } from '../../features/NotifyBell';
+import { MessageButton } from '../../features/MessageButton';
 import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, ModuleHeader, Notice, Screen, useToast, type BadgeTone } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { itemViews } from '../../data/inventory';
@@ -186,7 +187,7 @@ export default function Today() {
 
   return (
     <Screen>
-      <ModuleHeader title="今天" subtitle={dateLabel(today)} testID="module-switch" right={<NotifyBell />} />
+      <ModuleHeader title="今天" subtitle={dateLabel(today)} testID="module-switch" right={<View style={{ flexDirection: 'row' }}><MessageButton /><NotifyBell /></View>} />
       <View style={{ flexDirection: 'row', gap: t.space[2] }} testID="home-quick">
         {quickActions(usable).map((k) => {
           const q = QUICK[k];

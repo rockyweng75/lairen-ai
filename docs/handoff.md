@@ -404,6 +404,16 @@ lairen-ai/
 - [x] e2e `contacts.web.js`：新增 → 動作列連結 → 家人裝置看到（私人看不到）、成員卡分享
 - [ ] 實機：tel:／sms: 開撥號與簡訊 App、LINE／WhatsApp／Telegram／Messenger 已安裝與未安裝、Android 聯絡人 App 分享 vCard 文字、TalkBack 唸動作列
 
+### 家庭訊息（issue 104-A，`/messages`）
+- [x] 首頁頁首訊息圖示顯示未讀數，進入對話清單（全家＋每位家人私訊）
+- [x] 傳訊息、附上物品或行程（點了開物品頁／待辦／月曆）、長按收回（可復原）
+- [x] 已讀：全家「已讀 N」、私訊「已讀」；頁首顯示即時同步或上次同步時間
+- [x] 私訊逐裝置加密：第三位家人看不到對話、解不開；新裝置看不到加入前的私訊（顯示說明）
+- [x] 新訊息推播（私訊不顯示內容）
+- [x] 單元測試 shared `messages.test.ts`、app `messages.test.ts`；e2e `messages.web.js`
+- [ ] 實機：推播、鍵盤遮擋輸入框、只用雲端硬碟時的延遲
+- [ ] 104-B 區網直連／Nearby（原生模組，另開 PR）
+
 ### 電子寵物（#147）
 
 **寵物**（pet）→ Pet
