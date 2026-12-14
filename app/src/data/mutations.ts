@@ -58,7 +58,7 @@ const grantOp = (g: PersonalKeyGrant): OpDraft => create('personalKeyGrant', `${
  * 調查的管理動作（延長、結束、採用、提醒、刪除）只有發起人或管理者能做（#80 ②）：
  * 發起人看 poll 紀錄的作者（createdBy），管理者看成員紀錄；沒有伺服器可擋，驗證在這裡。
  */
-function pollManagerError(s: SyncState, pollId: string, me: string | null): string | null {
+export function pollManagerError(s: SyncState, pollId: string, me: string | null): string | null {
   const row = getRow<{ createdBy?: string | null }>(s, 'poll', pollId);
   if (!row) return '找不到這個調查';
   if (!me) return '只有發起人或管理者可以操作';
