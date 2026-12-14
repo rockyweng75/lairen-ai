@@ -3,7 +3,7 @@
  * 全部由同步快照計算（離線可用），不新增資料表。
  */
 import { addDays, ASSET_EVENT_LABEL, formatQuantity, toBase, upcomingFor, warrantyState, type AssetEventType, type Upcoming } from '@home/shared';
-import { kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
+import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from './vehicle';
 import { itemViews, remainingByBatch, type AssetEventRow, type AssetRow, type BatchRow, type ItemRow, type ScheduleRow, type TxRow } from './inventory';
 import type { DepositRow } from './plans';
 import type { AliasRow, BarcodeRow } from './scan';
@@ -217,7 +217,7 @@ export function dueViews(s: SyncState, today: string): DueView[] {
   }
   // 車輛（模組啟用時）：30 天內到期或已「快到了／已過期」的項目
   const vehicleOn = liveRows<{ key: string; isEnabled: boolean }>(s, 'module').some((m) => m.key === 'vehicle' && m.isEnabled);
-  for (const v of vehicleOn ? vehicles(s) : []) {
+  for (const v of vehicleOn ? activeVehicles(s) : []) {
     for (const u of upcomingFor(v, policiesOf(s, v.id), serviceItemsOf(s, v.id), today, kmPerDay(s, v, today))) {
       const date = u.date ?? today;
       if (date > limit && u.status === 'ok') continue;

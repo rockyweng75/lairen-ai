@@ -210,7 +210,6 @@ export default function PlansCalendar() {
                 onLongPress={(d) => { setSelected(d); setSheet({ editing: null }); }}
               />
             </View>
-            <Text style={[t.type.caption, { color: t.c.muted }]}>長按日期可直接新增那天的行程</Text>
 
             <Text style={[t.type.bodyStrong, { color: selInfo.off ? t.c.plansHoliday : t.c.ink }]} testID="day-title">{formatDate(selected)}{dayTag(selected) ? `・${dayTag(selected)}` : ''}・{dayList.length} 項</Text>
             {annivOn(selected).map((x) => <AnnivRow key={x.item.id} name={x.item.name} />)}

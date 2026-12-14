@@ -13,7 +13,7 @@ import { pickPhoto } from '../data/pickPhoto';
 import { loadPhoto, savePhoto } from '../data/photos';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
-import { allBookings, serviceItemsOf, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRow } from '../data/vehicle';
+import { allBookings, lapseHint, serviceItemsOf, type BookingRow, type ClaimRow, type PolicyRow, type ServiceItemRow, type VehicleRow } from '../data/vehicle';
 import { useTheme } from '../theme';
 import { PhotoLibraryLink, PhotoSlot } from './ItemSheet';
 import { ReceiptPhotoField } from './ReceiptPhoto';
@@ -348,6 +348,8 @@ export function BookingSheet({ visible, list, editing, initial, onClose, onDone 
   }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
   const names = { member: (id: string) => members.get(id) ?? '家人', vehicle: (id: string) => list.find((v) => v.id === id)?.name ?? '車' };
   const live = vehicleId && me ? checkBooking(allBookings(sync), { id: editing?.id, vehicleId, memberId: editing?.memberId ?? me.id, kind, start, end }, names.member, names.vehicle) : null;
+  // issue 165-B 強制險在用車那天已過期：提示但不擋
+  const lapse = vehicleId && kind === 'Use' ? lapseHint(sync, vehicleId, isIsoDate(date) && date > today ? date : today) : null;
   const save = () => {
     if (!me) return;
     const m = mutations.saveBooking(sync, editing, { vehicleId, kind, start, end, note }, me.id, names, (n) => sealPrivate({ note: n }));
@@ -378,6 +380,7 @@ export function BookingSheet({ visible, list, editing, initial, onClose, onDone 
           {live.suggestion ? <Chip icon="forward" label={`改成 ${formatSlot(live.suggestion)}`} onPress={() => { setDate(live.suggestion!.start.slice(0, 10)); setTime(live.suggestion!.start.slice(11, 16)); setPreset(''); setEnd(live.suggestion!.end); }} testID="booking-suggest" /> : null}
         </View>
       ) : error ? <Notice text={error} /> : null}
+      {lapse ? <Notice text={lapse} testID="booking-lapse" /> : null}
       {kind === 'Use' ? <FormField label="備註（選填，只有你看得到）" value={note} onChangeText={setNote} placeholder="家人只會看到誰、哪個時段" testID="booking-note" /> : null}
       <Text style={[t.type.caption, { color: t.c.muted }]}>預約人：{names.member(editing?.memberId ?? me?.id ?? '')}・狀態依時間自動判斷，不需要取車還車</Text>
     </BottomSheet>

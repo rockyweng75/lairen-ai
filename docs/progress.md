@@ -701,3 +701,71 @@
 - App：車輛表單加電動機車與出廠月份；新增車輛後「要新增強制險嗎？」提示卡；保單表單「繳費方式」與每期金額；`savePolicy`／`deletePolicy`／`restorePolicy` 連動固定支出
 - 電動機車牌照稅沿用電動車規定（使用牌照稅法第 5 條至 2030-12-31，#81 時的查證），官方網站雲端連不到，未重新查證
 - #165-B 待做：強制險過期警示、車輛停用／已出售
+
+## 2026-12-11：寵物球撿起來再丟（#174-A）
+- `pet-stage/physics.js`：`petBallCanPick`、`petBallPickUp`、`petBallIdleEnd`（`PET_BALL_IDLE_SEC`＝20）、`petBallFirstCatch`
+- `engine.js`：玩球新增 `rest` 階段（球留在地上、寵物看著球）；`gestureDown` 按到球撿回 `hold`；點場景球擺設開始玩球（考慮 ±800 的擺設複本）；`interacted` 一次玩球只送一次；按「結束」把球擺設放回球的位置（修正飛行中結束時球擺設消失）
+- 單元測試 `petTouch.test.ts`（撿球條件、閒置結束、只記一次）；e2e `pet.web.js`（再丟、結束、點擺設球）
+
+## 2026-12-11：帶寵物出門指定位置走過去（#174-B）
+- `features/pet/ar.ts`：`arWalkPlan`（走／跑、秒數、面向；畫面外、太遠、幾乎沒動回 null＝直接移過去）、`arWalkAt`（yaw 走短邊）、`arOnScreen`
+- `pet-ar.tsx`：第一次點放下、之後走過去（requestAnimationFrame 內插世界方向、遠近縮放、落點 `pet-ar-target`）；沒有轉動感測時以手機不動換算（`ZERO`），之後有感測重算
+- 舞台指令 `walkTo`（`goto`／`gorun` 原地走或跑、回到中間，轉身方向跟 face）
+- 修正：網頁版點畫面沒有 `locationX`，改退回 `offsetX`（原本網頁版點畫面放不下）
+- 單元測試 `pet.test.ts`、e2e `pet.web.js`（放下、走過去、落點消失）
+- #174-C 待做：AR 丟到畫面任一點、寵物跑過去叼回
+
+## 2026-12-12：修正「記下這裡」鄉鎮區錯誤
+- 原因：內建鄉鎮區只有 107 個（全台 368），用「最近中心點」換算，抽樣只有 26% 判對
+- `@home/shared`：`districts.ts` 補齊 368 鄉鎮區代表點（小數 3 位）；新增 `townBounds.ts` 簡化界線（約 110 KB）與 `districtAt`，`nearestDistrict` 先判斷落在哪個區界內（抽樣 99%），海上或縫隙才用最近代表點
+- 資料：內政部國土測繪中心「鄉鎮市區界線」（政府資料開放授權），TGOS 下載被網站拒絕，改用 taiwan-atlas（2021.9.20）的 TopoJSON；`scripts/gen-districts.mjs` 可重產
+- 舊的天氣地點 id 全部保留；天氣請求仍只送鄉鎮區代表點（小數 2 位）
+- 測試：shared gps.test.ts（368 個、代表點在自己界內、區界附近、海上）；e2e gps-weather.web.js 測試點改在新興區界內（原本 120.301 實際在前金區）
+- 未做：定位精度。Android 只開了概略位置（ACCESS_FINE_LOCATION 在 blockedPermissions），要更準需改權限與隱私權政策，待擁有者決定
+
+## 2026-12-12：帶寵物出門找不到寵物
+- `ar.ts`：`arLost`（畫面外時邊緣位置、箭頭角度、方位文字：左邊／右邊／左後方／右後方／上面／腳邊）、`arRecallFrom`
+- `pet-ar.tsx`：邊緣箭頭（Animated 跟著轉手機移動）、提示列顯示方位；點箭頭叫回來（從那一側跑到畫面中間偏下，共用走路動畫 `walkBetween`）
+- 不做「自動跟上」（擁有者決定先試箭頭）
+- 單元測試 `pet.test.ts`；網頁版沒有轉動感測，箭頭只能實機測
+
+## 2026-12-13：強制險過期警示、車輛停用（#165-B）
+- `@home/shared`：`compulsoryLapse`、`lapseReminderDay`（當天、每 3 天、30 天後每週）；車輛 `retired`／`retiredAt`、`isActiveVehicle`、`RETIRED_LABEL`；強制險過期不出建議卡
+- App：`activeVehicles`、`compulsoryLapses`、`lapseHint`；`mutations.retireVehicle`／`reactivateVehicle`（可復原）；通知 `veh:lapse:*` 取代同一張強制險的到期提醒；首頁置頂 `VehicleLapseCards`（續保、左滑已出售／不再使用）；保險頁 `?vehicle=&renew=` 直接開續保表單；預約表單提示；車輛編輯可停用、總覽「恢復使用」；停用的車不出現在調配、助手、首頁摘要、歷程到期項目
+- 單元測試 shared／app `vehicle165.test.ts`；e2e `vehicle.web.js`
+
+## 2026-12-13：用餐統計沒有成員加入時預設不開
+- `@home/shared`：`MealSettings.enabled`（null＝自動）、`mealStatsEnabled`（沒設定時成員 >1 才開）
+- App：`mealStatsOn`；首頁用餐卡、用餐提醒、改變回覆通知、用餐建議都依開關；吃飯頁未開啟時顯示說明與「開啟用餐統計」（管理者）；用餐設定加開關；臨時統計不受影響
+- #95 親友圈後續（贈送、徵求、合購）擁有者決定不做，issue 關閉
+
+## 2026-12-13：家庭訊息（#104-A）
+- `@home/shared`：`messages.ts`（對話、未讀、已讀、推播）、`sync/messageSeal.ts`（私訊逐裝置封裝 `sealDirect`／`openDirect`、`directRecipients`、`trustedMessageSender`）
+- App：`/messages`（對話清單、對話、附上物品或行程、長按收回）、首頁頁首 `MessageButton`；`mutations.sendMessage`／`retractMessage`／`markThreadRead`；`session.sealDirect`／`openDirect`（解開的只在記憶體）；`PushScheduler` 新訊息推播
+- 文件：sync-design §4.6.1、security §15、data-model §11.1、handoff
+- 單元測試 shared／app `messages.test.ts`；e2e `messages.web.js`
+
+## 2026-12-13：寵物動作與轉場
+- 進化動畫：蓄力、白色剪影在新舊大小間閃爍、最亮時換外型、星星爆開（`@home/shared` `petEvolveShape`、`PET_STAGE_K`；舞台濾鏡 `#evo`）；修正 App 先送新階段導致進化前外型從沒出現（`celebrate` 帶 `from`）
+- 換場景、自動時段：舊背景複製一份淡出 0.8 秒（複製品內 id 改名避免取到新漸層）；自動時段只在時段變了才重畫
+- 換配件彈一下冒煙；睡覺先走到床邊再躺下（示範手勢時不走）
+- 單元測試 shared `petEvolve.test.ts`；e2e `pet.web.js` 通過
+
+
+## 2026-12-14：左滑提示改用卡片外型
+- SwipeRow 卡片右側加握把（兩條淡色直線）與錯開的疊層，開始滑動疊層淡出、展開時動作區貼齊卡片；所有左滑清單一次套用（含原本沒有提示的計畫、存錢目標、生活設定、菜色、用電、計時器）
+- 拿掉所有「向左滑可…」文字提示與 SwipeHint；物品清單保留「−」「＋」用法說明
+- 調查清單：只有發起人或管理者看到可左滑的卡片（握把與疊層），其他人是一般卡片
+
+## 2026-12-14：安全設定頁精簡說明文字
+- Section 新增 `hint`：固定說明收在標題旁的資訊圖示，點了才展開；狀態類文字（使用中、最近一次變更、錯誤）照常顯示
+- 安全設定頁的安全等級、家庭規則、同步簽章、App 鎖、模組上鎖、錯誤紀錄、換手機改用 `hint`，預設少了 8 段說明
+- 原本列的「六個清單補 SwipeRow」查證後已經都有，不用改
+
+## 2026-12-14：剩餘優化項目
+- 長按：自己的訊息旁加「收回」圖示、來人按鈕加麥克風角標，拿掉行事曆長按文字說明
+- 物品清單改用 FlatList（只畫看得到的部分）
+- 9 個開關補 accessibilityLabel（只有圖示的按鈕原本都有名稱）
+- session.tsx 拆出 sessionTypes.ts（對外型別）與 useKeyShares.ts（#93 金鑰分享）；家庭規則區塊與換金鑰流程互相依賴，暫不拆
+- 修正：SwipeRow 卡片加 `userSelect: 'none'`，網頁版拖過換行文字會選取文字並中斷滑動（household-key-rotate e2e 抓到）
+- e2e 已知失敗（改動前即失敗）：nav.web.js 找不到 tab-transit

@@ -292,3 +292,76 @@ describe('帶寵物出門（issue 147）', () => {
     expect(Math.abs(wrapAngle(y - Math.PI))).toBeLessThan(0.03);
   });
 });
+
+describe('帶出門：指定位置走過去（issue 174-B）', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  it('近的用走、遠一點用跑；時間依角距離，面向依左右', () => {
+    const near = ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.2, pitch: -0.5 }, true)!;
+    expect(near).toMatchObject({ run: false, dir: 1 });
+    expect(near.dur).toBeCloseTo(0.2 / ar.AR_WALK_SPEED, 5);
+    const far = ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: -0.6, pitch: -0.5 }, true)!;
+    expect(far).toMatchObject({ run: true, dir: -1 });
+    expect(far.dur).toBeCloseTo(0.6 / ar.AR_RUN_SPEED, 5);
+  });
+  it('寵物不在畫面上、太遠或幾乎沒動：直接移過去（null）', () => {
+    expect(ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.2, pitch: -0.5 }, false)).toBeNull();
+    expect(ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 1.2, pitch: -0.5 }, true)).toBeNull();
+    expect(ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.005, pitch: -0.5 }, true)).toBeNull();
+  });
+  it('跨過 ±180° 走短的那一邊，途中連續', () => {
+    const from = { yaw: 3.1, pitch: -0.4 }, to = { yaw: -3.1, pitch: -0.6 };
+    const plan = ar.arWalkPlan(from, to, true)!;
+    expect(plan.dir).toBe(1);
+    expect(plan.dur).toBeLessThan(1);
+    const mid = ar.arWalkAt(from, to, 0.5);
+    expect(Math.abs(Math.abs(mid.yaw) - Math.PI)).toBeLessThan(1e-9);
+    expect(mid.pitch).toBeCloseTo(-0.5, 9);
+    expect(ar.arWalkAt(from, to, 1).yaw).toBeCloseTo(-3.1, 9);
+    expect(ar.arWalkAt(from, to, 2)).toEqual(ar.arWalkAt(from, to, 1));
+  });
+  it('走的途中依遠近縮放：往遠處（俯角變小）越走越小', () => {
+    const from = { yaw: 0, pitch: -0.6 }, to = { yaw: 0, pitch: -0.3 };
+    const s = [0, 0.5, 1].map((u) => ar.arDepthScale(ar.arWalkAt(from, to, u)));
+    expect(s[0]).toBeGreaterThan(s[1]);
+    expect(s[1]).toBeGreaterThan(s[2]);
+  });
+  it('畫面內判斷', () => {
+    expect(ar.arOnScreen({ x: 10, y: 10 }, { w: 100, h: 100 })).toBe(true);
+    expect(ar.arOnScreen({ x: 300, y: 10 }, { w: 100, h: 100 })).toBe(false);
+  });
+});
+
+describe('帶出門：找不到寵物時的邊緣箭頭', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  const view = { w: 400, h: 800 }, f = 500, now = { yaw: 0, pitch: -0.3 };
+  it('在畫面內不顯示', () => {
+    expect(ar.arLost({ yaw: 0.1, pitch: -0.5 }, now, view, f)).toBeNull();
+  });
+  it('在右邊：箭頭貼右緣、朝右', () => {
+    const l = ar.arLost({ yaw: 0.8, pitch: -0.3 }, now, view, f)!;
+    expect(l.where).toBe('右邊');
+    expect(l.x).toBeCloseTo(400 - 36, 5);
+    expect(Math.abs(l.angle)).toBeLessThan(0.1);
+  });
+  it('在左後方、右後方（跨 ±180°）', () => {
+    expect(ar.arLost({ yaw: -2.8, pitch: -0.3 }, now, view, f)!.where).toBe('左後方');
+    expect(ar.arLost({ yaw: 3.1, pitch: -0.3 }, { yaw: -2.9, pitch: -0.3 }, view, f)).toBeNull();
+    const r = ar.arLost({ yaw: 2.8, pitch: -0.3 }, now, view, f)!;
+    expect(r.where).toBe('右後方');
+    expect(r.x).toBeGreaterThan(200);
+  });
+  it('抬頭往上看時寵物在腳邊：箭頭在下緣朝下', () => {
+    const l = ar.arLost({ yaw: 0, pitch: -0.9 }, { yaw: 0, pitch: 0.4 }, view, f)!;
+    expect(l.where).toBe('腳邊');
+    expect(l.y).toBeCloseTo(800 - 36, 5);
+    expect(l.angle).toBeCloseTo(Math.PI / 2, 5);
+  });
+  it('叫回來從箭頭那一側的畫面外跑進來', () => {
+    const l = ar.arLost({ yaw: 0.8, pitch: -0.3 }, now, view, f)!;
+    const p = ar.arRecallFrom(l, view);
+    expect(p.x).toBeGreaterThan(400);
+    expect(p.y).toBeGreaterThanOrEqual(800 * 0.6);
+  });
+});

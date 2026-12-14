@@ -117,6 +117,25 @@ export function currentPolicies<T extends PolicyLike>(list: T[]): T[] {
   return [...by.values()].sort((a, b) => a.endDate.localeCompare(b.endDate));
 }
 
+/** #165-B 強制險過期：這台車有強制險，但最新一期（含續保）都已過到期日；daysOver＝過期第幾天（到期日隔天＝1） */
+export interface CompulsoryLapse { policyId: string; endDate: string; daysOver: number }
+export function compulsoryLapse(policies: PolicyLike[], today: string): CompulsoryLapse | null {
+  let latest: PolicyLike | null = null;
+  for (const p of policies) if (p.kind === 'Compulsory' && (!latest || latest.endDate < p.endDate)) latest = p;
+  if (!latest || latest.endDate >= today) return null;
+  return { policyId: latest.id, endDate: latest.endDate, daysOver: days(latest.endDate, today) };
+}
+/** 過期提醒：過期當天一次，之後每 3 天，過期 30 天後改每週 */
+export const LAPSE_EVERY_DAYS = 3;
+export const LAPSE_WEEKLY_AFTER = 30;
+/** 到今天為止最近一次該提醒的「過期第幾天」（1、4、7…28，之後 35、42…）；通知 key 帶這個數字，每次提醒是新的一則 */
+export function lapseReminderDay(daysOver: number): number {
+  if (daysOver < 1) return 0;
+  const lastShort = 1 + LAPSE_EVERY_DAYS * Math.floor((LAPSE_WEEKLY_AFTER - 1) / LAPSE_EVERY_DAYS);
+  if (daysOver <= LAPSE_WEEKLY_AFTER) return Math.min(lastShort, 1 + LAPSE_EVERY_DAYS * Math.floor((daysOver - 1) / LAPSE_EVERY_DAYS));
+  return lastShort + 7 * Math.floor((daysOver - lastShort) / 7);
+}
+
 export type ClaimStatus = 'Open' | 'Closed';
 export const CLAIM_STATUS_LABEL: Record<ClaimStatus, string> = { Open: '處理中', Closed: '已結案' };
 

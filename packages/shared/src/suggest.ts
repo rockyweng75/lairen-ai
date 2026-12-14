@@ -174,6 +174,8 @@ function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | nul
       actions = [{ type: 'open', label: '查看明細', href: '/ledger/budget' }];
       break;
     case 'Vehicle':
+      // #165-B 強制險過期：首頁「今天」已有置頂警示卡，不再出建議卡
+      if (n.key.startsWith('veh:lapse:')) return null;
       source = n.ref.vehicleItem ? `vehicle:${n.ref.vehicleId}:${n.ref.vehicleItem}` : n.key;
       actions = n.ref.vehicleItem && snap.plansOn
         ? [{ type: 'vehicleTodo', label: n.ref.vehicleItemKind === 'service' ? '新增保養行程' : '加入待辦' }, { type: 'open', label: '查看', href: n.url ?? '/vehicle' }]

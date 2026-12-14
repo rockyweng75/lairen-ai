@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Chip, ConfirmCard, SegmentedControl, type ConfirmField } from '../components';
 import { CARD_TITLE, cardEffects, type Card, type CardFields } from '../data/assistant';
 import type { SyncState } from '../data/sync';
-import { vehicles } from '../data/vehicle';
+import { activeVehicles } from '../data/vehicle';
 import { useTheme } from '../theme';
 
 const VEHICLE_TYPES: RecordType[] = ['Fuel', 'Charge', 'Service', 'Repair', 'Parking'];
@@ -100,7 +100,7 @@ export function AssistantCard({ card, sync, error, onChange, onConfirm, onCancel
       </View>
     );
   } else if (card.kind === 'vehicle') {
-    const list = vehicles(sync);
+    const list = activeVehicles(sync);
     extra = (
       <View style={{ paddingTop: t.space[2], gap: t.space[2] }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>

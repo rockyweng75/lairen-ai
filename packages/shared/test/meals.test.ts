@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allMeals, cookLine, currentMeal, cutoffOf, DEFAULT_MEAL_SETTINGS, mealsOn, roundNotices, roundOpen, roundOrderText, roundSummary, validateMealSettings, validateRound, validateRoundReply, mealChangeNotices, mealReminders, mealReplyState, mealSummary, normalizeMealSettings, validateHabit, validateMealReply, type MealCheckLike, type MealHabitLike } from '../src';
+import { allMeals, cookLine, currentMeal, cutoffOf, DEFAULT_MEAL_SETTINGS, mealsOn, roundNotices, roundOpen, roundOrderText, roundSummary, validateMealSettings, validateRound, validateRoundReply, mealChangeNotices, mealReminders, mealReplyState, mealSummary, mealStatsEnabled, normalizeMealSettings, validateHabit, validateMealReply, type MealCheckLike, type MealHabitLike } from '../src';
 
 // 2026-12-01 是週二
 const TUE = '2026-12-01';
@@ -75,6 +75,9 @@ describe('提醒與設定', () => {
 
   it('設定正規化與現在的餐別', () => {
     expect(normalizeMealSettings(null)).toEqual(DEFAULT_MEAL_SETTINGS);
+    expect(normalizeMealSettings({ enabled: false }).enabled).toBe(false);
+    expect(normalizeMealSettings({ enabled: 'x' as never }).enabled).toBeNull();
+    expect([mealStatsEnabled({ enabled: null }, 1), mealStatsEnabled({ enabled: null }, 2), mealStatsEnabled({ enabled: true }, 1), mealStatsEnabled({ enabled: false }, 3)]).toEqual([false, true, true, false]);
     expect(normalizeMealSettings({ meals: [], cutoff: '25:00' })).toMatchObject({ meals: ['Dinner'], cutoff: '16:00' });
     const both = { meals: ['Lunch', 'Dinner'] as const, holidayMeals: ['Lunch', 'Dinner'] as const };
     expect(currentMeal({ meals: [...both.meals], holidayMeals: [...both.holidayMeals] }, at(TUE, '11:00'), TUE)).toBe('Lunch');

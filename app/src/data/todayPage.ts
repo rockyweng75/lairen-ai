@@ -1,5 +1,5 @@
 import { addDays, billDueText, DOCUMENT_LABEL, formatNtd, formatQuantity, ledgerCard, usageText, type BillDue, type DocumentType, type LedgerCard, type ModuleKey, type NotifyCandidate, type TodayPending, upcomingFor } from '@home/shared';
-import { kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
+import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from './vehicle';
 import { homeSummary, itemViews, type AssetRow, type ScheduleRow } from './inventory';
 import { budgetsFor, entryViews, pendingAmounts, shoppingViews, type Opener } from './ledger';
 import { todoViews, tripShoppingList, tripViews } from './plans';
@@ -83,7 +83,7 @@ export function plansCardOf(s: SyncState, me: string | null, today: string): { c
 
 /** 車輛摘要卡：所有車最近一項到期（日期優先，其次里程） */
 export function vehicleCardOf(s: SyncState, today: string): { count: number; next: { label: string; vehicle: string; daysLeft: number | null; kmLeft: number | null } | null } {
-  const list = vehicles(s);
+  const list = activeVehicles(s);
   let best: { label: string; vehicle: string; daysLeft: number | null; kmLeft: number | null } | null = null;
   const rank = (x: { daysLeft: number | null; kmLeft: number | null }) => x.daysLeft ?? (x.kmLeft != null ? 100000 + x.kmLeft : Infinity);
   for (const v of list) {

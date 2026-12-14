@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, ModuleHeader, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { budgetsFor, entryViews, monthSummary, type EntryFields, type EntryView } from '../../../data/ledger';
 import { mutations } from '../../../data/mutations';
 import { useSession } from '../../../data/session';
@@ -154,7 +154,7 @@ export default function LedgerOverview() {
 
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>明細・{list.length}</Text>
-          {list.length ? <SwipeHint /> : <EmptyState icon="wallet" text={scope === 'personal' ? '沒有個人帳。個人帳只有你看得到，家人的裝置上解不開。' : '沒有紀錄，按右下 ＋ 記一筆。完成採購也會自動記帳。'} />}
+          {!list.length ? <EmptyState icon="wallet" text={scope === 'personal' ? '沒有個人帳。個人帳只有你看得到，家人的裝置上解不開。' : '沒有紀錄，按右下 ＋ 記一筆。完成採購也會自動記帳。'} /> : null}
           <SwipeGroup>
             {list.map((e) => {
               const c = ledgerCategory(e.category, e.type);

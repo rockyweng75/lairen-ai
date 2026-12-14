@@ -16,7 +16,7 @@ const path = require('path');
 const DIST = process.env.E2E_DIST ?? path.join(__dirname, '../app/dist');
 const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
 // 高雄市新興區附近（精確座標）；新興區中心 22.63, 120.31
-const GEO = { latitude: 22.627345, longitude: 120.301712 };
+const GEO = { latitude: 22.627345, longitude: 120.310712 }; // 新興區界內（120.301 在前金區）
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
   let f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));

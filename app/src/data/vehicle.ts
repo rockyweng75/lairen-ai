@@ -1,5 +1,5 @@
 import type { RecordLike, VehicleLike } from '@home/shared';
-import { completeOdometer, currentPolicies, VEHICLE_SCHEMA, vehicleStats, type BookingLike, type ClaimStatus, type PolicyLike, type ServiceItemLike } from '@home/shared';
+import { completeOdometer, compulsoryLapse, currentPolicies, isActiveVehicle, VEHICLE_SCHEMA, vehicleStats, type CompulsoryLapse, type BookingLike, type ClaimStatus, type PolicyLike, type ServiceItemLike } from '@home/shared';
 
 import { getRow, liveRows, type SyncState } from './sync';
 
@@ -7,6 +7,8 @@ export interface VehicleRow extends VehicleLike { /** #81 排氣量 cc、用途�
 export interface VehicleRecordRow extends RecordLike { ledgerEntryId: string | null; serviceItemIds?: string[]; policyId?: string | null; /** 收據照片雜湊（#79） */ photo?: string | null; operationId: string; isDeleted: boolean; createdAt: string }
 
 export const vehicles = (s: SyncState) => liveRows<VehicleRow>(s, 'vehicle').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+/** issue 165-B 使用中的車（已出售、不再使用的不提醒、不出現在調配） */
+export const activeVehicles = (s: SyncState) => vehicles(s).filter(isActiveVehicle);
 export const vehicleById = (s: SyncState, id: string) => getRow<VehicleRow>(s, 'vehicle', id);
 /** 某車的紀錄，新到舊 */
 export const recordsOf = (s: SyncState, vehicleId: string) =>
@@ -26,7 +28,22 @@ export const currentPoliciesOf = (s: SyncState, vehicleId: string) => currentPol
 export const claimsOf = (s: SyncState, policyId: string) => liveRows<ClaimRow>(s, 'vehicleClaim').filter((c) => c.policyId === policyId).sort((a, b) => b.date.localeCompare(a.date));
 export const serviceItemsOf = (s: SyncState, vehicleId: string) => liveRows<ServiceItemRow>(s, 'serviceItem').filter((i) => i.vehicleId === vehicleId).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.name.localeCompare(b.name));
 export const allBookings = (s: SyncState) => liveRows<BookingRow>(s, 'vehicleBooking').sort((a, b) => a.start.localeCompare(b.start));
-export const sharedVehicles = (s: SyncState) => vehicles(s).filter((v) => v.shared);
+export const sharedVehicles = (s: SyncState) => activeVehicles(s).filter((v) => v.shared);
+/** issue 165-B 強制險已過期的使用中車輛（過期最久的在前） */
+export function compulsoryLapses(s: SyncState, today: string): Array<{ vehicle: VehicleRow; lapse: CompulsoryLapse }> {
+  const out: Array<{ vehicle: VehicleRow; lapse: CompulsoryLapse }> = [];
+  for (const v of activeVehicles(s)) {
+    const lapse = compulsoryLapse(policiesOf(s, v.id), today);
+    if (lapse) out.push({ vehicle: v, lapse });
+  }
+  return out.sort((a, b) => b.lapse.daysOver - a.lapse.daysOver);
+}
+/** 預約用車的提示：強制險過期時提醒（不擋） */
+export function lapseHint(s: SyncState, vehicleId: string, today: string): string | null {
+  const v = vehicleById(s, vehicleId);
+  const lapse = v ? compulsoryLapse(policiesOf(s, v.id), today) : null;
+  return v && lapse ? `${v.name}強制險已過期 ${lapse.daysOver} 天，開車上路前請先續保` : null;
+}
 
 /** 還沒移轉成新結構的車（舊的保險到期、保養週期欄位） */
 export const vehiclesToMigrate = (s: SyncState) => vehicles(s).filter((v) => (v.schema ?? 1) < VEHICLE_SCHEMA);

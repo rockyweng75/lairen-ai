@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, FormField, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, FormField, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { Icon } from '../../components/Icon';
-import { mutations } from '../../data/mutations';
+import { mutations, pollManagerError } from '../../data/mutations';
 import { pollViews } from '../../data/polls';
 import { useSession } from '../../data/session';
 import { useToday } from '../../data/today';
@@ -49,16 +49,10 @@ function PollList() {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title="出席調查" />
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="polls">
-        {list.length ? <SwipeHint text="向左滑可刪除（發起人或管理者）" /> : <EmptyState icon="poll" text="還沒有調查。例：過年聚餐哪天方便？按右下 ＋ 發起。" />}
+        {!list.length ? <EmptyState icon="poll" text="還沒有調查。例：過年聚餐哪天方便？按右下 ＋ 發起。" /> : null}
         <SwipeGroup>
-          {list.map((v) => (
-            <SwipeRow
-              key={v.poll.id}
-              id={v.poll.id}
-              testID={`poll-${v.poll.title}`}
-              onPress={() => router.push(`/polls/${v.poll.id}` as never)}
-              actions={[{ label: '刪除', icon: 'delete', onPress: () => { const m = mutations.deletePoll(sync, v.poll.id, me?.id ?? null); if (typeof m === 'string') return toast.show({ message: m }); mutate(m); toast.show({ message: `已刪除調查「${v.poll.title}」`, onUndo: async () => mutate(mutations.restorePoll(v.poll.id)) }); } }]}
-            >
+          {list.map((v) => {
+            const body = (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                 <Icon name="poll" size={20} color={t.c.plansStrong} />
                 <View style={{ flex: 1 }}>
@@ -67,8 +61,25 @@ function PollList() {
                 </View>
                 <Badge label={POLL_STATUS_LABEL[v.state]} tone={v.state === 'Open' ? 'info' : v.state === 'Adopted' ? 'ok' : 'neutral'} />
               </View>
-            </SwipeRow>
-          ))}
+            );
+            // 只有發起人或管理者能刪：其他人顯示一般卡片（沒有握把與疊層）
+            if (pollManagerError(sync, v.poll.id, me?.id ?? null)) return (
+              <Pressable key={v.poll.id} testID={`poll-${v.poll.title}`} accessibilityRole="button" onPress={() => router.push(`/polls/${v.poll.id}` as never)} style={{ backgroundColor: t.c.surface, borderColor: t.c.border, borderWidth: 1, borderRadius: t.radius.lg, minHeight: t.size.row, paddingVertical: 10, paddingHorizontal: 14, justifyContent: 'center' }}>
+                {body}
+              </Pressable>
+            );
+            return (
+              <SwipeRow
+                key={v.poll.id}
+                id={v.poll.id}
+                testID={`poll-${v.poll.title}`}
+                onPress={() => router.push(`/polls/${v.poll.id}` as never)}
+                actions={[{ label: '刪除', icon: 'delete', onPress: () => { const m = mutations.deletePoll(sync, v.poll.id, me?.id ?? null); if (typeof m === 'string') return toast.show({ message: m }); mutate(m); toast.show({ message: `已刪除調查「${v.poll.title}」`, onUndo: async () => mutate(mutations.restorePoll(v.poll.id)) }); } }]}
+              >
+                {body}
+              </SwipeRow>
+            );
+          })}
         </SwipeGroup>
         <Text style={[t.type.micro, { color: t.c.muted }]}>回覆全家看得到，不提供匿名（同步紀錄會記下是誰回覆的）。</Text>
       </ScrollView>
@@ -98,7 +109,7 @@ function PollList() {
             {([['multi', '可複選'], ['allowMaybe', '可以回覆「待定」'], ['allowGuests', '可以帶人（填人數）']] as const).map(([k, label]) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{label}</Text>
-                <Switch value={form[k]} onValueChange={(v) => setForm({ ...form, [k]: v })} testID={`poll-${k}`} />
+                <Switch value={form[k]} onValueChange={(v) => setForm({ ...form, [k]: v })} accessibilityLabel={label} testID={`poll-${k}`} />
               </View>
             ))}
             <FormField label="說明（選填）" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} testID="poll-note" />

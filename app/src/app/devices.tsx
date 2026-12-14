@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { removalKeyShareHint } from '../data/keyShare';
-import { BackHeader, ConfirmDialog, EmptyState, Notice, Screen, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
+import { BackHeader, ConfirmDialog, EmptyState, Notice, Screen, Section, SwipeGroup, SwipeRow, useToast } from '../components';
 import { formatDate } from '../components/DateField';
 import { myDevices, type MyDevice } from '../data/devices';
 import { useSession } from '../data/session';
@@ -59,7 +59,6 @@ export default function MyDevices() {
       {notice ? <Notice text={notice} testID="devices-notice" /> : null}
       <Section title={`已配對・${list.length} 台`} testID="devices-section">
         {!list.length ? <EmptyState icon="settings" text="還沒有登記裝置。" /> : null}
-        {others.length && !deviceRevoked ? <SwipeHint text="向左滑可移除這台裝置" /> : null}
         <SwipeGroup>
           {list.map((d) => {
             const body = (

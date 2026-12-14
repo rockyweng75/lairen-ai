@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoInspectionStep, energyType, energyUnit, fixedReminders, fuelFeeFor, inspectionDueFromMonth, installmentsFor, isElectric, isMotorcycle, licenseTaxFor, licenseTaxPlan,
   monthBills, newVehicleSuggestion, nextInspectionDue, nextOccurrence, openDues, payPlansFor, policyEndFor, presetsFor, renewalDraft, suggestInspectionMonths, validateMadeMonth, validatePolicy,
+  compulsoryLapse, isActiveVehicle, lapseReminderDay, RETIRED_LABEL,
   type BillLike, type PolicyLike, type VehicleLike,
 } from '../src';
 
@@ -90,5 +91,26 @@ describe('#165 固定支出：結束日與第一期金額', () => {
     expect(nextOccurrence(bill, '2026-11-01', null)).toBeNull();
     const dues = openDues(bill, [{ billId: 'b', period: '2026-01', paidAt: '2026-01-15', amount: 2501, entryId: null }], '2026-12-31', null);
     expect(dues.map((d) => d.period)).toEqual(['2026-04', '2026-07', '2026-10']);
+  });
+});
+
+describe('#165-B 強制險過期、車輛停用', () => {
+  const pol = (o: Partial<PolicyLike>): PolicyLike => ({ id: 'p', vehicleId: 'v', kind: 'Compulsory', insurer: '', policyNo: '', coverage: '', startDate: '2025-12-01', endDate: '2026-11-30', premium: null, remindDays: [30, 7], agentName: '', agentPhone: '', ...o });
+  it('最新一期強制險已過到期日才算過期', () => {
+    expect(compulsoryLapse([], '2026-12-13')).toBeNull();
+    expect(compulsoryLapse([pol({ kind: 'Voluntary' })], '2026-12-13')).toBeNull();
+    expect(compulsoryLapse([pol({})], '2026-11-30')).toBeNull();
+    expect(compulsoryLapse([pol({})], '2026-12-01')).toEqual({ policyId: 'p', endDate: '2026-11-30', daysOver: 1 });
+    // 已續保（新的一期還沒到期，或還沒開始）不算過期
+    expect(compulsoryLapse([pol({}), pol({ id: 'p2', startDate: '2026-12-20', endDate: '2027-12-19' })], '2026-12-13')).toBeNull();
+    expect(compulsoryLapse([pol({}), pol({ id: 'old', startDate: '2024-12-01', endDate: '2025-11-30' })], '2026-12-13')?.policyId).toBe('p');
+  });
+  it('提醒：當天、每 3 天、30 天後每週', () => {
+    expect([0, 1, 2, 3, 4, 6, 7, 28, 30, 31, 34, 35, 41, 42].map(lapseReminderDay)).toEqual([0, 1, 1, 1, 4, 4, 7, 28, 28, 28, 28, 35, 35, 42]);
+  });
+  it('停用狀態', () => {
+    expect(isActiveVehicle(car())).toBe(true);
+    expect(isActiveVehicle(car({ retired: 'sold' }))).toBe(false);
+    expect(RETIRED_LABEL.unused).toBe('不再使用');
   });
 });

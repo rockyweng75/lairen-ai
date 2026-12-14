@@ -136,6 +136,58 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   console.log('odometer:', await A.getByTestId('vehicle-odo').textContent());
   await shot(A, 'v5-overview');
 
+  // ── issue 165-B：強制險過期 → 首頁置頂警示、續保、預約提示、左滑已出售（可復原）──
+  await A.getByTestId('vehicle-add').click();
+  await A.getByTestId('vehicle-name').fill('舊機車');
+  await A.getByTestId('vehicle-kind').getByText('機車', { exact: true }).click();
+  await A.getByTestId('vehicle-odometer').fill('30000');
+  await A.getByTestId('vehicle-save').click();
+  await A.getByTestId('vehicle-ask-compulsory-yes').click();
+  await A.getByTestId('policy-start').fill(addDays(today, -370));
+  await A.getByTestId('policy-end').fill(addDays(today, -6));
+  await A.getByTestId('policy-save').click();
+  await A.waitForTimeout(400);
+  await A.goto('http://localhost:8081/home');
+  await A.getByTestId('home-lapse-舊機車').waitFor();
+  console.log('lapse card:', await A.getByTestId('home-lapse-舊機車').textContent());
+  await shot(A, 'v5b-lapse-card');
+  await A.getByTestId('home-lapse-renew-舊機車').click();
+  await A.getByTestId('policy-sheet').waitFor();
+  console.log('lapse renew prefill:', await A.getByTestId('policy-start').inputValue(), '→', await A.getByTestId('policy-end').inputValue());
+  await A.getByTestId('policy-sheet-scrim').click({ position: { x: 20, y: 20 } });
+  await A.goto('http://localhost:8081/vehicle/booking');
+  await A.getByTestId('booking-add').click();
+  await A.getByTestId('booking-vehicle-舊機車').click();
+  console.log('booking lapse hint:', await A.getByTestId('booking-lapse').textContent());
+  await A.getByTestId('booking-sheet-scrim').click({ position: { x: 20, y: 20 } });
+  await A.goto('http://localhost:8081/home');
+  {
+    const card = A.getByTestId('home-lapse-舊機車-card');
+    await card.waitFor();
+    const box = await card.boundingBox();
+    await A.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
+    await A.mouse.down();
+    for (let i = 1; i <= 16; i++) await A.mouse.move(box.x + box.width * 0.7 - i * 15, box.y + box.height / 2);
+    await A.mouse.up();
+    await A.waitForTimeout(400);
+  }
+  await A.getByTestId('home-lapse-舊機車-action-0').click();
+  console.log('retired toast:', await A.getByText(/標記為已出售/).textContent());
+  console.log('card gone:', (await A.getByTestId('home-lapse-舊機車').count()) === 0);
+  await A.getByText('復原').click();
+  await A.getByTestId('home-lapse-舊機車').waitFor();
+  console.log('undo → card back: true');
+  // 從車輛編輯停用，之後的預約只剩家用車
+  await A.goto('http://localhost:8081/vehicle');
+  await A.getByTestId('vehicle-舊機車').click();
+  await A.getByLabel('編輯 舊機車').click();
+  await A.getByTestId('vehicle-retire-sold').click();
+  await A.getByTestId('vehicle-retired').waitFor();
+  console.log('retired banner:', await A.getByTestId('vehicle-retired').textContent());
+  await A.goto('http://localhost:8081/home');
+  await A.getByTestId('home-quick').waitFor();
+  console.log('no lapse after sold:', (await A.getByTestId('home-lapse-舊機車').count()) === 0);
+
   // ── 經中繼邀請媽媽 ──
   await A.goto('http://localhost:8081/household');
   await (await hh(A, 'sync')).getByTestId('setup-relay').click();

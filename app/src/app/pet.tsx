@@ -89,7 +89,7 @@ export default function PetScreen() {
     void seenPetLevel(mine.id).then((seen) => {
       if (seen != null && level > seen) {
         const prevStage = seen >= 6 ? 2 : seen >= 3 ? 1 : 0;
-        stage.current?.send(st !== prevStage ? { type: 'celebrate', kind: 'evolve', stage: st } : { type: 'celebrate', kind: 'level' });
+        stage.current?.send(st !== prevStage ? { type: 'celebrate', kind: 'evolve', stage: st, from: prevStage } : { type: 'celebrate', kind: 'level' });
       }
       if (seen !== level) void markPetLevel(mine.id, level);
     });

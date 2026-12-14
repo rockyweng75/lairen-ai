@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES, PET_STAGE_K, petEvolveShape */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -65,13 +65,24 @@
   function gestureDown(f, e) {
     if (act && act.g) {
       const g = act.g, n = act.n;
-      if (n === 'ball' && g.ph !== 'hold') return false;
+      /* issue 174：球在地上（或貓、抱球的動物正在玩）按到球就撿起來再丟 */
+      if (n === 'ball' && g.ph !== 'hold') {
+        if (!petBallPickUp(g, f.x, f.y, P.habit)) return false;
+        act.face = g.bx > walkX ? 1 : -1; SND.chirp(); buzz('light');
+      }
       if ((n === 'feed' && g.b >= 3) || (n === 'bath' && g.ph !== 'scrub')) return false;
       g.touch = true; g.ever = true; g.px = g.py = null;
       if (n === 'five') { const hit = g.ready && Math.hypot(f.x - g.tgx, f.y - g.tgy) < 42; g.tap = { x: f.x, y: f.y, t: f.t0, hit }; if (hit) { g.ph = 'hit'; g.t1 = f.t0; g.hits++; SND.clap(); buzz('heavy'); for (let i = 0; i < 6; i++) spawn('star', g.tgx, g.tgy); if (g.hits === 1) post({ type: 'interacted', kind: 'five' }); } }
       return true;
     }
     if (busy()) return false;
+    /* issue 174：點場景上的球擺設＝撿起來開始玩球 */
+    if (!AR && hasProp('ball') && Math.hypot(wrapD(f.x - ballX), f.y - 250) <= BALL_R + 28) {
+      if (!interact('ball', true) || !act.g) return false;
+      const g = act.g; g.ph = 'hold'; g.cx = Math.max(150, Math.min(250, walkX)); g.bx = f.x - wrapD(f.x - ballX); g.by = 250; g.ang = 0; g.w = 0; g.sq = 0; g.touch = true; g.ever = true;
+      act.face = ballX > walkX ? 1 : -1; SND.chirp(); buzz('light');
+      return true;
+    }
     /* 按在寵物身上：上半身摸頭、下半身搔癢 */
     const at = petHit(e.clientX, e.clientY);
     if (at == null) return false;
@@ -182,13 +193,40 @@
   let SL = null, lastVx = 0;
   function drawBg() {
     if (AR) { for (const id of ['sky', 'night', 'fx', 'props', 'amb', 'ambB', ...PET_LAYERS.map((k) => 'c_' + k)]) $(id).innerHTML = ''; $('refl').style.display = 'none'; amb = []; SL = null; return; }
-    SL = petSceneLayers(B, tod(), C);
+    lastTod = tod(); SL = petSceneLayers(B, lastTod, C);
     $('sky').innerHTML = SL.sky;
     for (const k of PET_LAYERS) $('c_' + k).innerHTML = SL.layers[k];
     $('night').innerHTML = SL.night; $('fx').innerHTML = SL.fx;
     $('refl').style.display = SL.refl ? '' : 'none';
     drawProps(); buildAmb(); placeLayers(lastVx, performance.now());
   }
+  /* 換場景、換時段的轉場：把舊背景複製一份蓋在新背景上（寵物下面），0.8 秒淡出。
+     <use> 換成它指向的內容（複製品還沒放進畫面，取到的是舊的原件），id 保留：同 id 時原件在前，參照仍取得到 */
+  let bgX = null, bgXT = 0;
+  function snapBg() {
+    if (AR || RM || !SL) return;
+    if (bgX) bgX.remove();
+    const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'g');
+    for (let n = $('sky'); n && n.id !== 'pp'; n = n.nextElementSibling) if (n.style.display !== 'none') g.appendChild(n.cloneNode(true));
+    for (let k = 0; k < 3; k++) {
+      const uses = g.querySelectorAll('use'); if (!uses.length) break;
+      uses.forEach((u) => { const src = document.getElementById((u.getAttribute('href') || '').slice(1)), w = document.createElementNS(NS, 'g'); w.setAttribute('transform', `translate(${u.getAttribute('x') || 0},${u.getAttribute('y') || 0})`); if (src) w.appendChild(src.cloneNode(true)); u.replaceWith(w); });
+    }
+    /* 複製品裡的 id（漸層、遮罩等）改名，url(#…) 跟著改，才不會取到新背景的同名漸層 */
+    const ids = new Set(); g.querySelectorAll('[id]').forEach((e) => { ids.add(e.id); e.id += '_x'; });
+    const fix = (v) => v.replace(/url\(#([^)]+)\)/g, (m0, id) => (ids.has(id) ? `url(#${id}_x)` : m0));
+    g.querySelectorAll('*').forEach((e) => { for (const a of [...e.attributes]) if (a.value.includes('url(#')) e.setAttribute(a.name, fix(a.value)); });
+    g.setAttribute('pointer-events', 'none');
+    $('pp').parentNode.insertBefore(g, $('pp'));
+    bgX = g; bgXT = performance.now();
+  }
+  function fadeBg(now) {
+    if (!bgX) return;
+    const u = (now - bgXT) / 800;
+    if (u >= 1) { bgX.remove(); bgX = null; return; }
+    bgX.setAttribute('opacity', r(1 - ease(u)));
+  }
+  let lastTod = tod();
   const mod8 = (a) => ((a % LOOP) + LOOP) % LOOP;
   /** vx＝目前 viewBox 左緣；係數 f 的層要位移 vx·(1−f)，取讓三份涵蓋畫面的那一份；雲另外慢慢飄 */
   function placeLayers(vx, now) {
@@ -294,7 +332,7 @@
 
   /* 動作與特效 */
   /* 走、跑、潛行、跳跳走時改用側面圖，面向前進方向；四腳獸對角腿同步，兔子前後腳成對跳 */
-  const SIDE_GAIT = { walk: [9, 26], run: [16, 40], stalk: [5, 16], hopping: [10, 24], tuck: [6, 14] };
+  const SIDE_GAIT = { walk: [9, 26], run: [16, 40], goto: [9, 26], gorun: [16, 40], stalk: [5, 16], hopping: [10, 24], tuck: [6, 14] };
   /* 原地的側面姿勢（炸毛） */
   const SIDE_POSE = { puff: 1 };
   /* 趴著做的動作（睡覺、病倒也趴著）；側面站著做的動作 */
@@ -319,6 +357,7 @@
   /* 坐姿↔側面的過渡、側面轉身、趴下的過渡；lieAmt＝側面目前趴下的程度（起身過渡用） */
   let vWant = false, vT0 = -9, vLie = 0, vTurn = false, vTurnBack = false, vTurnD = 1, turnShown = 0, lieAmt = 0, viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
+  let evoGlow = 0, evoOn = false, popT = -9;
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
   function spawn(type, x, y, txt) {
@@ -359,6 +398,7 @@
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && night && !act);
     handOn = false; heldOn = false;
+    evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
@@ -414,6 +454,8 @@
         case 'earflick': look = Math.sin(t * 10) * 3; rot = Math.sin(t * 10) * 3; em = 'open'; break;
         case 'look': look = Math.sin(p * Math.PI * 2) * 5; rot = Math.sin(p * Math.PI * 2) * 4; break;
         case 'wag': wag = true; em = 'happy'; break;
+        /* issue 174-B 帶出門走過去：App 移動整個舞台，這裡原地走（或跑）並慢慢回到中間 */
+        case 'goto': case 'gorun': { const s1 = Math.sin(t * (n === 'gorun' ? 24 : 12)); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * (n === 'gorun' ? 7 : 3); em = n === 'gorun' ? 'happy' : 'open'; wag = n === 'gorun'; if (n === 'gorun' && Math.random() < 0.2) spawn('dust', walkX - act.face * 30, 252); } break;
         case 'walk': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 6); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 4; rot = s1 * 3 + dir * 3; aL = s1 * 20; aR = -aL; look = dir * 4; fL = Math.max(0, s1) * 6; fR = Math.max(0, -s1) * 6; } break;
         case 'tuck': { const s1 = Math.sin(p * Math.PI * 5); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 2; } break;
         case 'puff': y = p < 0.18 ? -Math.sin((p / 0.18) * Math.PI) * 16 : Math.sin(t * 40) * 0.6; sy *= 1.07; em = 'wow'; if (p < 0.05 && !act.once) { act.once = 1; spawn('text', walkX + 30, 185, '！'); } break;
@@ -568,7 +610,7 @@
             /* 狗：球在空中經過嘴邊、速度不快就接住 */
             const side = g.bx >= walkX ? 1 : -1, mx = walkX + side * (G.hx + G.hr * 1.05), my = 255 + G.hy + G.hr * 0.45;
             if (g.ph === 'fly' && P.habit === 'dog' && g.by < Gr - 8 && spd < 650 && Math.hypot(g.bx - mx, g.by - my) < 22) {
-              g.ph = 'play'; g.t1 = t; g.dir = side; act.face = side; for (let i = 0; i < 5; i++) spawn('star', mx, my); SND.chirp(); buzz('medium'); post({ type: 'interacted', kind: 'ball' });
+              g.ph = 'play'; g.t1 = t; g.dir = side; act.face = side; for (let i = 0; i < 5; i++) spawn('star', mx, my); SND.chirp(); buzz('medium'); if (petBallFirstCatch(g)) post({ type: 'interacted', kind: 'ball' });
             } else if (g.ph === 'fly') {
               /* 追球：跑向球（球還在飛就開始跑） */
               const tx = g.bx - side * (G.hx + 20), dx = tx - walkX, sp = Math.min(Math.abs(dx), 185 * dt);
@@ -582,9 +624,14 @@
               if (u > 0.6) { g.vx *= 0.5; g.w = g.vx / BALL_R; }
               walkX = g.px + (g.bx - dir * (G.hx + 6) - g.px) * ease(Math.max(0, Math.min(1, (u - 0.22) / 0.6))); y = J.y; sx *= J.sx; sy *= J.sy; act.face = dir;
               act.pose = { tilt: -18 * Math.sin(Math.PI * Math.min(1, u)), legs: [[-60, 0], [-55, 0], [40, 0], [45, 0]], eye: u < 0.5 ? 'wow' : 'happy' };
-              if (u >= 1) { g.ph = 'play'; g.t1 = t; g.vx = g.vy = g.w = 0; g.by = Gr; buzz('medium'); post({ type: 'interacted', kind: 'ball' }); }
+              if (u >= 1) { g.ph = 'play'; g.t1 = t; g.vx = g.vy = g.w = 0; g.by = Gr; buzz('medium'); if (petBallFirstCatch(g)) post({ type: 'interacted', kind: 'ball' }); }
             }
             bx = g.bx; by = g.by;
+          } else if (g.ph === 'rest') {
+            /* issue 174：球留在地上等你撿起來再丟；寵物坐著看球、搖尾巴；太久沒碰就結束 */
+            bx = g.bx; by = Gr; act.face = g.bx > walkX ? 1 : -1;
+            act.pose = { eye: 'happy', tail: RM ? 0 : Math.sin(t * 10) * 18 }; wag = true;
+            if (petBallIdleEnd(g, t)) { ballX = Math.max(30, Math.min(370, g.bx)); $('ballfx').style.display = 'none'; drawProps(); act.done = true; }
           } else {
             /* 球停在擺設範圍外：不管哪種動物都叼回來（擺設只畫在範圍內） */
             if (g.far == null) g.far = g.bx < 40 || g.bx > 360;
@@ -605,7 +652,9 @@
               act.pose = { lie: q, legs: lieLegs(q), hdy: G.LH * 0.6 * q, hr: 10 * q, eye: 'happy', tail: -72 * q + (RM ? 0 : Math.sin(t * 8) * 12) };
               bx = walkX + dir * (G.hx + G.hr * 0.6); by = Gr - 2; if (Math.random() < 0.05) spawn('heart', walkX + dir * G.hx, 200); g.fin = bx;
             }
-            if (u >= 1) { ballX = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); $('ballfx').style.display = 'none'; drawProps(); act.done = true; }
+            g.bx = bx; g.by = by;
+            /* 玩完：球放在地上（擺設範圍內）等再丟 */
+            if (u >= 1) { g.ph = 'rest'; g.tr = t; g.bx = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); g.by = Gr; bx = g.bx; by = Gr; if (!g.hinted) { g.hinted = true; post({ type: 'hint', text: '撿起球再丟一次' }); } }
           }
           if (!act.done) drawBall(bx, by, g.ang, g.ph === 'fly' || g.ph === 'pounce' ? g.sq : 0, Gr);
         } break;
@@ -648,7 +697,14 @@
         case 'hum': em = 'happy'; rot = Math.sin(t * 4) * 6; wag = true; mopen = Math.sin(t * 6) > 0.4; if (Math.random() < 0.04) spawn('note', walkX + 24, 195); break;
         case 'spin': { const J = jumpS(p, 18); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.22 && p < 0.82 ? Math.cos(((p - 0.22) / 0.6) * Math.PI * 2) : 1); } em = 'happy'; aL = 90; aR = -90; break;
         case 'jump': { const J = jumpS(p, 38, 2); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'star'; mopen = true; aL = 130; aR = -130; flap = Math.sin(t * 30) * 25; if (Math.random() < 0.12) spawn('star', walkX + (Math.random() - 0.5) * 70, 190); break;
-        case 'evolve': { const q = Math.sin(p * Math.PI * 8); sx *= 1 + 0.08 * q; sy *= 1 - 0.08 * q; em = p < 0.35 ? 'wow' : 'happy'; if (p > 0.5 && !stageSwapped) swapStage(); if (Math.random() < 0.15) spawn('sparkle', walkX + (Math.random() - 0.5) * 90, 170 + Math.random() * 60); if (Math.random() < 0.08) spawn('star', walkX + (Math.random() - 0.5) * 90, 180); } break;
+        case 'evolve': {
+          /* 進化：先縮起來蓄力 → 全身發光變成白色剪影，在新舊大小之間越閃越快 → 最亮時換成新外型 → 光散開、星星爆開 → 開心彈一下 */
+          const E = petEvolveShape(p, act.evR || 1);
+          sx *= E.s * E.sx; sy *= E.s * E.sy; y = E.y; evoGlow = E.glow;
+          em = p < 0.2 ? 'wow' : p < 0.62 ? 'closed' : 'happy'; if (p > 0.5 && !stageSwapped) swapStage();
+          if (p < 0.5 && Math.random() < 0.25) { const a = Math.random() * Math.PI * 2; spawn('sparkle', walkX + Math.cos(a) * 70, 205 + Math.sin(a) * 45); }
+          if (p > 0.62 && Math.random() < 0.06) spawn('star', walkX + (Math.random() - 0.5) * 90, 180);
+        } break;
       } else {
         em = { backscratch: 'closed', curl: 'closed', dig: 'closed', pick: 'closed', graze: 'closed', knead: 'closed', groom: 'closed', slowblink: 'closed', flop: 'closed', wash: 'closed', preen: 'closed', freeze: 'wow', headtilt: 'wow', feed: 'happy', tickle: 'happy', five: 'happy', pat: 'love', wag: 'happy', spin: 'happy', dance: 'happy', jump: 'star', evolve: 'happy', bath: 'closed' }[n] || 'open';
         if (n === 'evolve' && p > 0.5 && !stageSwapped) swapStage();
@@ -663,7 +719,7 @@
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */
-    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) walkX += (80 - walkX) * 0.02; if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + (walkX < 200 ? 30 : -30), 212); SND.snore(); } }
+    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) { if (lieAmt < 0.05 && Math.abs(walkX - 80) > 6 && !tutDemo) { /* 先走到床邊再躺下（不要躺著滑過去） */ const fx0 = walkX; play('goto', Math.max(0.6, Math.abs(80 - fx0) / 70)); act.to = 80; act.face = fx0 > 80 ? -1 : 1; } else walkX += (80 - walkX) * 0.02; } if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + (walkX < 200 ? 30 : -30), 212); SND.snore(); } }
     if (em === 'open' && F !== 'down' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }
     /* 躺：睡覺、病倒、趴著的動作；側面動作：抓癢、撥地板 */
     const an = act ? act.n : '', lie = sleeping && !act ? (F === 'down' ? 'down' : 'sleep') : LIE_ACT[an] ? an : '', sideAct = SIDE_ACT[an] ? an : '';
@@ -676,7 +732,7 @@
     if (wantSide !== vWant) {
       vWant = wantSide; vLie = !wantSide && viewSide ? lieAmt : 0; vT0 = viewSide === wantSide ? -9 : t;
       vTurn = !RM && vT0 > 0 && (wantSide ? walkGait : vTurnBack && vLie < 0.05);
-      vTurnD = wantSide ? (walkGait && act.to < act.from ? -1 : 1) : faceShown >= 0 ? 1 : -1;
+      vTurnD = wantSide ? (an === 'goto' || an === 'gorun' ? act.face : walkGait && act.to < act.from ? -1 : 1) : faceShown >= 0 ? 1 : -1;
     }
     if (wantSide) vTurnBack = walkGait;
     const TURN = PET_TURN_FRAMES * PET_TURN_SEC;
@@ -799,8 +855,13 @@
       const vx = camX + LOOP * Math.round((walkX - camX - vw / 2) / LOOP);
       SVG.setAttribute('viewBox', `${r(vx)} 0 ${r(vw)} 300`);
       placeLayers(vx, now);
+      fadeBg(now);
     }
+    { const u = (t - popT) / 0.4; if (u >= 0 && u < 1) { const b = Math.sin(u * Math.PI * 2.5) * (1 - u); sx *= 1 + 0.1 * b; sy *= 1 - 0.12 * b; } }
     $('pa').setAttribute('transform', `rotate(${r(rot)},0,${piv ? r((META.top / 2) * META.k * 1.35) : 0}) scale(${r(sx * 135) / 100},${r(sy * 135) / 100})`);
+    /* 進化發光：整隻寵物往白色提亮（色彩矩陣），沒在發光就拿掉濾鏡 */
+    if (evoGlow > 0.01) { const a = r(evoGlow), b = r(1 - evoGlow); $('evom').setAttribute('values', `${b} 0 0 0 ${a} 0 ${b} 0 0 ${a} 0 0 ${b} 0 ${a} 0 0 0 1 0`); if (!evoOn) { $('pa').setAttribute('filter', 'url(#evo)'); evoOn = true; } }
+    else if (evoOn) { $('pa').removeAttribute('filter'); evoOn = false; }
     if (RM) { handOn = false; heldOn = false; }
     $('hand').style.display = handOn ? '' : 'none'; $('held').style.display = heldOn ? '' : 'none';
     $('shadow').setAttribute('opacity', r(Math.max(0.05, 0.16 * (1 + y / 60)) * 100) / 100);
@@ -857,7 +918,11 @@
     emoEl.style.display = '';
     emoEl.setAttribute('transform', `translate(${r(ex)},${r(ey + (RM ? 0 : Math.sin(t * 3) * 1.5))}) scale(${r(sc * 140) / 100})`);
   }
-  function swapStage() { stageSwapped = true; if (pendingStage != null) { S.stage = pendingStage; pendingStage = null; } drawPet(); spawn('glow', walkX, 215); }
+  function swapStage() {
+    stageSwapped = true; if (pendingStage != null) { S.stage = pendingStage; pendingStage = null; } drawPet(); spawn('glow', walkX, 215);
+    /* 換外型那一下：星星往四周爆開 */
+    for (let i = 0; i < 8; i++) spawn('star', walkX + Math.cos((i / 8) * Math.PI * 2) * 30, 210 + Math.sin((i / 8) * Math.PI * 2) * 24);
+  }
 
   /* App 傳來的指令 */
   const busy = () => act && ['pat', 'tickle', 'five', 'feed', 'bath', 'ball'].includes(act.n);
@@ -876,7 +941,11 @@
     switch (m.type) {
       case 'update': {
         const stageChanged = m.stage != null && m.stage !== S.stage;
+        /* 換外型（裝扮）：彈一下、冒一點煙，讓人看得出換了 */
+        if (m.parts && JSON.stringify(m.parts) !== JSON.stringify(P) && !RM) { popT = performance.now() / 1000; for (let i = 0; i < 5; i++) spawn('dust', walkX + (Math.random() - 0.5) * 60, 245); }
         if (m.parts) P = m.parts;
+        const sceneChanged = !!m.scene && JSON.stringify(m.scene) !== JSON.stringify(B);
+        if (sceneChanged) snapBg();
         if (m.scene) B = m.scene;
         const prevFace = petFaceOf(S);
         if (m.look) Object.assign(S, m.look);
@@ -886,12 +955,14 @@
         if (m.faceMotions) FMOT = m.faceMotions;
         if (m.habits) HAB = m.habits;
         if (m.favorite) FAV = m.favorite;
-        if (stageChanged) S.stage = m.stage;
+        /* 進化動畫播放中：新外型等動畫換 */
+        if (stageChanged) { if (pendingStage != null) pendingStage = m.stage; else S.stage = m.stage; }
         handKey = ''; drawBg(); drawPet();
         if (m.chirp) SND.chirp();
         if (faceChanged && !act && !manualSleep) playFace(petFaceOf(S));
         break;
       }
+      case 'walkTo': { if (busy()) break; wake(); play(m.run ? 'gorun' : 'goto', Math.max(0.3, Number(m.sec) || 1)); act.to = 200; act.face = m.dir < 0 ? -1 : 1; break; }
       case 'motion': { const mm = motOf(m.name); if (!mm || busy()) break; wake(); play(mm[0], mm[2]); if (mm[3]) say(mm[3]); break; }
       case 'interact': {
         if (m.food) food = m.food;
@@ -903,7 +974,11 @@
       case 'sleep': manualSleep = !!m.on; act = null; if (manualSleep) say('Zz… 晚安'); else { play('stretch', 1.6); say('早安！今天也一起加油'); } break;
       case 'celebrate':
         wake();
-        if (m.kind === 'evolve') { pendingStage = m.stage; play('evolve', 2.4); SND.evolve(); }
+        if (m.kind === 'evolve') {
+          /* App 的 update 可能已先把舞台換成新外型：有 from 就先換回進化前，動畫最亮時再換 */
+          if (m.from != null && m.from !== m.stage && S.stage === m.stage) { S.stage = m.from; drawPet(); }
+          pendingStage = m.stage; play('evolve', 2.8); act.evR = (PET_STAGE_K[m.stage] || 1) / (PET_STAGE_K[S.stage] || 1); SND.evolve();
+        }
         else { play('jump', 1.2); SND.level(); }
         break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
@@ -913,7 +988,7 @@
         const g = act.g, now = performance.now() / 1000;
         if (act.n === 'feed' && g.b < 3) { g.tEnd = now; g.b = 3; g.skip = 1; }
         else if (act.n === 'five' && g.ph !== 'down') { g.ph = 'down'; g.t1 = now; }
-        else { if (act.n === 'ball') $('ballfx').style.display = 'none'; act.done = true; }
+        else { if (act.n === 'ball') { $('ballfx').style.display = 'none'; if (g.bx != null) ballX = Math.max(30, Math.min(370, g.bx)); drawProps(); } act.done = true; }
         break;
       }
       case 'sound': muted = !m.on; break;
@@ -925,7 +1000,8 @@
   document.body.style.background = AR ? 'transparent' : C.art.stage;
   $('bfb').innerHTML = petBallSvg(ballK, C);
   drawBg(); drawPet();
-  setInterval(() => { if (B.time === 'auto') drawBg(); }, 60000);
+  /* 自動時段：時段變了才重畫，並淡入新背景 */
+  setInterval(() => { if (B.time !== 'auto') return; const t = tod(); if (t === lastTod) return; lastTod = t; snapBg(); drawBg(); }, 60000);
   requestAnimationFrame(frame);
   post({ type: 'ready' });
 })();

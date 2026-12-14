@@ -106,6 +106,60 @@ export function arSmoother(minCutoff?: number, beta?: number) {
   };
 }
 
+/**
+ * issue 174-B 指定位置走過去：放下後再點畫面，寵物從目前位置走（遠的用跑）到點的位置。
+ * 角距離（弧度）決定時間；畫面外或太遠（AR_WALK_MAX）直接移過去。
+ */
+export const AR_WALK_SPEED = 0.45;
+export const AR_RUN_SPEED = 1.0;
+export const AR_RUN_FROM = 0.3;
+export const AR_WALK_MAX = 1.0;
+export interface ArWalk { dur: number; run: boolean; dir: 1 | -1 }
+
+/** 走過去的計畫（秒、要不要跑、面向）；null＝直接移過去（寵物不在畫面上、太遠或幾乎沒動） */
+export function arWalkPlan(from: ArAngles, to: ArAngles, onScreen: boolean): ArWalk | null {
+  const dy = wrapAngle(to.yaw - from.yaw), d = Math.hypot(dy, to.pitch - from.pitch);
+  if (!onScreen || d > AR_WALK_MAX || d < 0.01) return null;
+  const run = d > AR_RUN_FROM;
+  return { dur: Math.min(3, Math.max(0.4, d / (run ? AR_RUN_SPEED : AR_WALK_SPEED))), run, dir: dy >= 0 ? 1 : -1 };
+}
+
+/** 走到一半（u＝0～1）的世界方向；yaw 走短的那一邊（跨 ±180° 連續） */
+export function arWalkAt(from: ArAngles, to: ArAngles, u: number): ArAngles {
+  const q = Math.max(0, Math.min(1, u));
+  return { yaw: wrapAngle(from.yaw + wrapAngle(to.yaw - from.yaw) * q), pitch: from.pitch + (to.pitch - from.pitch) * q };
+}
+
+/** 腳底是否在畫面內（留一點邊） */
+export const arOnScreen = (p: { x: number; y: number }, view: Size, margin = 0) =>
+  p.x >= -margin && p.x <= view.w + margin && p.y >= -margin && p.y <= view.h + margin;
+
+/**
+ * 寵物在畫面外時的提示（找不到寵物）：畫面邊緣指向寵物的位置、箭頭角度（0＝朝右，順時針為正）與方位文字。
+ * 寵物在畫面內回傳 null。方向用角度差算（轉到背後也指得出左後、右後）。
+ */
+export interface ArLost { x: number; y: number; angle: number; where: string }
+export function arLost(world: ArAngles, now: ArAngles, view: Size, f: number, margin = 36): ArLost | null {
+  const foot = arFoot(world, now, view, f);
+  if (arOnScreen(foot, view)) return null;
+  const dy = wrapAngle(world.yaw - now.yaw), dp = world.pitch - now.pitch;
+  // 畫面方向：右為 +x、下為 +y（前方用透視投影的方向，背後只看左右）
+  const c = (a: number) => Math.max(-AR_MAX_OFF, Math.min(AR_MAX_OFF, a));
+  const behind = Math.abs(dy) > Math.PI / 2;
+  const vx = behind ? Math.sign(dy) || 1 : Math.tan(c(dy)), vy = behind ? -Math.sin(dp) : -Math.tan(c(dp));
+  const angle = Math.atan2(vy, vx);
+  const hw = view.w / 2 - margin, hh = view.h / 2 - margin;
+  const k = Math.min(hw / Math.max(1e-6, Math.abs(Math.cos(angle))), hh / Math.max(1e-6, Math.abs(Math.sin(angle))));
+  const side = dy < 0 ? '左' : '右';
+  const where = Math.abs(dy) > 2.2 ? `${side}後方` : Math.abs(dy) > 0.45 ? `${side}邊` : dp > 0 ? '上面' : '腳邊';
+  return { x: view.w / 2 + Math.cos(angle) * k, y: view.h / 2 + Math.sin(angle) * k, angle, where };
+}
+
+/** 叫回來：從畫面邊緣（箭頭那一側稍外面）跑到畫面中間偏下 */
+export function arRecallFrom(lost: ArLost, view: Size): { x: number; y: number } {
+  return { x: view.w / 2 + Math.cos(lost.angle) * view.w * 0.62, y: Math.min(view.h * 0.95, Math.max(view.h * 0.6, view.h / 2 + Math.sin(lost.angle) * view.h * 0.5)) };
+}
+
 /** 相機預覽（cover 縮放）上的方框 → 照片像素座標 */
 export function arPhotoRect(r: Rect, view: Size, photo: Size): Rect {
   const s = Math.max(view.w / photo.w, view.h / photo.h);

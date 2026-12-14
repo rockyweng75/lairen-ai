@@ -279,8 +279,7 @@ export default function SecuritySettings() {
       {hs.notice ? <Notice text={hs.notice} testID="security-auto-notice" /> : null}
       {state?.identityLost ? <Notice text="這台手機安全晶片內的身分金鑰不見了（可能重設過手機或清除過資料），之後家人寄來的金鑰會解不開。請再選一次「最高」重新產生，或改回其他等級。" testID="security-identity-lost" /> : null}
 
-      <Section title="安全等級" testID="security-levels">
-        <Text style={[t.type.caption, { color: t.c.muted }]}>每台裝置各自設定。金鑰、權杖與自備金鑰在每個等級都加密保存。</Text>
+      <Section title="安全等級" hint="每台裝置各自設定。金鑰、權杖與自備金鑰在每個等級都加密保存。" testID="security-levels">
         {LEVELS.map((lv) => {
           const info = LEVEL_INFO[lv];
           const problem = state ? levelProblem(lv, { platform: state.platform, sync, biometric: state.biometric, identity: state.identity, household: !!identityHooks, selfHost: hs.selfHost }) : '讀取中';
@@ -311,8 +310,8 @@ export default function SecuritySettings() {
       </Section>
 
       {household ? (
-        <Section title="家庭規則" testID="security-household-rules">
-          <Text style={[t.type.caption, { color: t.c.muted }]}>全家共用，任何成員都可以設定，變更會同步給全家。{ruleChange ? `最近一次：${ruleChange.by ?? '家人'}・${ruleChange.at.slice(0, 10)}` : ''}</Text>
+        <Section title="家庭規則" hint="全家共用，任何成員都可以設定，變更會同步給全家。" testID="security-household-rules">
+          {ruleChange ? <Text style={[t.type.caption, { color: t.c.muted }]}>最近一次變更：{ruleChange.by ?? '家人'}・{ruleChange.at.slice(0, 10)}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
             <View style={{ flex: 1 }}>
               <Text style={[t.type.body, { color: t.c.ink }]}>新裝置加入需要硬體證明</Text>
@@ -380,8 +379,7 @@ export default function SecuritySettings() {
       </Section>
 
       {relaySign ? (
-        <Section title="同步簽章" testID="security-relay-sign">
-          <Text style={[t.type.caption, { color: t.c.muted }]}>每個同步請求都由這台裝置的金鑰簽章（「最高」等級在安全晶片內），家裡的伺服器只存公鑰。開啟「只接受裝置簽章」後，只有權杖、沒有裝置金鑰的請求一律拒絕，偷到邀請碼或權杖也用不了。</Text>
+        <Section title="同步簽章" hint="每個同步請求都由這台裝置的金鑰簽章（「最高」等級在安全晶片內），家裡的伺服器只存公鑰。開啟「只接受裝置簽章」後，只有權杖、沒有裝置金鑰的請求一律拒絕，偷到邀請碼或權杖也用不了。" testID="security-relay-sign">
           {relayNote ? <Text style={[t.type.caption, { color: t.c.danger }]} testID="relay-sign-note">{relayNote}</Text> : null}
           <Text style={[t.type.control, { color: t.c.ink2 }]} testID="relay-sign-me">
             這台裝置：{!relayState ? '確認中' : relayState.me === 'registered' ? '已登記' : relayState.me === 'pending' ? '等待家人核准' : '伺服器版本較舊，不支援簽章（照舊用權杖）'}
@@ -437,8 +435,7 @@ export default function SecuritySettings() {
         </Section>
       ) : null}
 
-      <Section title="App 鎖" testID="security-app-lock">
-        <Text style={[t.type.caption, { color: t.c.muted }]}>用指紋、臉部或手機 PIN 解鎖。不開也可以，維持現在的樣子。</Text>
+      <Section title="App 鎖" hint="用指紋、臉部或手機 PIN 解鎖，不開也可以。邀請碼、備份碼、自備金鑰與個人帳畫面不能截圖，最近使用的 App 畫面也不會顯示內容（Android）。" testID="security-app-lock">
         {lockOk && !lockOk.ok ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="security-lock-unavailable">{lockOk.reason}</Text> : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
@@ -474,11 +471,9 @@ export default function SecuritySettings() {
             ) : null}
           </>
         )}
-        <Text style={[t.type.caption, { color: t.c.muted }]}>邀請碼、備份碼、自備金鑰與個人帳畫面不能截圖，最近使用的 App 畫面也不會顯示內容（Android）。</Text>
       </Section>
 
-      <Section title="模組上鎖" testID="security-module-lock">
-        <Text style={[t.type.caption, { color: t.c.muted }]}>每個模組各自設定「進入時需要驗證」，適合和小孩共用手機。鎖只影響這台裝置的顯示與操作，不影響同步；個人帳維持原本的鎖。上鎖的模組不會在摘要、通知、推播、桌面小工具與助手顯示內容。</Text>
+      <Section title="模組上鎖" hint="每個模組各自設定「進入時需要驗證」，適合和小孩共用手機。鎖只影響這台裝置的顯示與操作，不影響同步；個人帳維持原本的鎖。上鎖的模組不會在摘要、通知、推播、桌面小工具與助手顯示內容。" testID="security-module-lock">
         {methodProblem ? <Text style={[t.type.caption, { color: t.c.muted }]} testID="module-lock-method">{methodProblem}</Text> : null}
         {lockableModules().map((m) => (
           <View key={m.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
@@ -510,8 +505,7 @@ export default function SecuritySettings() {
         </View>
       </Section>
 
-      <Section title="錯誤紀錄" testID="security-error-log">
-        <Text style={[t.type.caption, { color: t.c.muted }]}>只存在這次開啟的記憶體（最多 50 筆），金鑰、權杖、發票號碼、Email、電話與金額都已遮蔽。回報問題時會附上這份。</Text>
+      <Section title="錯誤紀錄" hint="只存在這次開啟的記憶體（最多 50 筆），金鑰、權杖、發票號碼、Email、電話與金額都已遮蔽。回報問題時會附上這份。" testID="security-error-log">
         {errors.length ? (
           <>
             <Text selectable style={[t.type.caption, { color: t.c.ink2 }]} testID="error-log-preview">{errors.slice(-10).map((e) => `${e.at.slice(11, 19)} ${e.text}`).join('\n\n')}</Text>
@@ -520,10 +514,7 @@ export default function SecuritySettings() {
         ) : <Text style={[t.type.caption, { color: t.c.muted }]} testID="error-log-empty">目前沒有錯誤。</Text>}
       </Section>
 
-      <Section title="換手機">
-        <Text style={[t.type.caption, { color: t.c.muted }]}>
-          {web ? '' : '這台手機的資料不會跟著 Android 備份。'}換手機時可以請家人的裝置重新同步，或先在這裡加密匯出家庭金鑰，新手機在「加入家庭」貼上備份碼並輸入通關密語。
-        </Text>
+      <Section title="換手機" testID="security-backup" hint={`${web ? '' : '這台手機的資料不會跟著 Android 備份。'}換手機時可以請家人的裝置重新同步，或先在這裡加密匯出家庭金鑰，新手機在「加入家庭」貼上備份碼並輸入通關密語。`}>
         <Button label="加密匯出家庭金鑰" icon="key" variant="outline" size="md" disabled={!household || !secret} onPress={() => setExportOpen(true)} testID="backup-open" />
       </Section>
 

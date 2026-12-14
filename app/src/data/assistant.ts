@@ -3,7 +3,7 @@ import { batchViews, itemViews, locationNodes, type ItemView } from './inventory
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
 import type { EntryFields, ShoppingRow } from './ledger';
-import { vehicles } from './vehicle';
+import { activeVehicles } from './vehicle';
 import { actionFor, contactActions, matchContactName, type ContactAction, type ContactActionKind } from '@home/shared';
 import type { ContactView } from './contacts';
 
@@ -97,7 +97,7 @@ export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, r
  * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
 export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hideItems?: boolean; hideVehicles?: boolean } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
-  const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: vehicles(s).map((v) => v.name) };
+  const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: activeVehicles(s).map((v) => v.name) };
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
   if (mode === 'rules') return rules();
@@ -171,7 +171,7 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       return { text: `幫你整理成一筆${type === 'Income' ? '收入' : '支出'}，確認後才會記進${intent.personal ? '個人帳' : '共用帳'}：`, card: { kind: 'entry', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), category: cat, entryType: type, personal: intent.personal ? '1' : '', date: intent.date ?? today } } };
     }
     case 'vehicle_event': {
-      const list = vehicles(s);
+      const list = activeVehicles(s);
       if (!list.length) return { text: '還沒有登記車輛。先到車輛新增一台車，之後就能用一句話記加油、保養。', link: { label: '前往車輛', href: '/vehicle' } };
       const v = list.find((x) => x.name === intent.vehicle) ?? (list.length === 1 ? list[0] : null);
       const type = intent.recordType ?? 'Fuel';
@@ -339,7 +339,7 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     return { mutation: m, result: { text: `已把「${it?.name ?? f.item.trim()}」加入採購清單`, href: '/shopping' } };
   }
   if (c.kind === 'vehicle') {
-    const list = vehicles(s);
+    const list = activeVehicles(s);
     const v = list.find((x) => x.name === (f.vehicle ?? '').trim());
     if (!v) return { field: 'vehicle', error: list.length ? `請選擇車輛（${list.map((x) => x.name).join('、')}）` : '還沒有登記車輛' };
     if (amount == null) return { field: 'amount', error: '請輸入金額' };

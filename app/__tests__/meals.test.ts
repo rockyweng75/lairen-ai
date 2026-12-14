@@ -1,5 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { mealRounds, mealView, roundReplies } from '../src/data/meals';
+import { mealRounds, mealStatsOn, mealView, roundReplies } from '../src/data/meals';
 import { roundSummary } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { candidates, mealReminderList, myNotifications, rulesOf } from '../src/data/notifications';
@@ -178,5 +178,40 @@ describe('臨時統計（飲料、宵夜）', () => {
     expect(mealRounds(d.s)).toHaveLength(0);
     d.run(mutations.restoreRound(roundId));
     expect(mealRounds(d.s)).toHaveLength(1);
+  });
+});
+
+describe('用餐統計預設開關：還沒有成員加入時不開', () => {
+  const solo = () => {
+    const d = device();
+    d.run({ label: '家', ops: [
+      { entity: 'module', entityId: 'plans', kind: 'create', fields: { key: 'plans', isEnabled: true } },
+      { entity: 'member', entityId: 'mom', kind: 'create', fields: { displayName: '媽媽', role: 'Admin' } },
+    ] } as Mutation);
+    return d;
+  };
+  it('只有自己：不統計、不提醒、不出建議；家人加入後自動開啟', () => {
+    const d = solo();
+    expect(mealStatsOn(d.s)).toBe(false);
+    expect(mealReminderList(d.s, TUE, at('15:40'))).toEqual([]);
+    expect(mealAsks(d.s, 'mom', at('09:00'))).toEqual([]);
+    d.run({ label: '加入', ops: [{ entity: 'member', entityId: 'dad', kind: 'create', fields: { displayName: '爸爸', role: 'Member' } }] } as Mutation);
+    expect(mealStatsOn(d.s)).toBe(true);
+    expect(mealAsks(d.s, 'mom', at('09:00')).length).toBeGreaterThan(0);
+  });
+  it('管理者設定優先：一人也可開啟、多人也可關閉，可復原', () => {
+    const d = solo();
+    const on = d.run(mutations.saveMealSettings(d.s, { enabled: true }));
+    expect(mealStatsOn(d.s)).toBe(true);
+    d.run(on.undo);
+    expect(mealStatsOn(d.s)).toBe(false);
+    const h = home();
+    expect(mealStatsOn(h.s)).toBe(true);
+    h.run(mutations.saveMealSettings(h.s, { enabled: false }));
+    expect(mealStatsOn(h.s)).toBe(false);
+    expect(mealReminderList(h.s, TUE, at('15:40'))).toEqual([]);
+    // 改其他設定不動開關
+    h.run(mutations.saveMealSettings(h.s, { cutoff: '17:00' }));
+    expect(mealStatsOn(h.s)).toBe(false);
   });
 });

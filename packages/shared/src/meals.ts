@@ -52,8 +52,12 @@ export interface MealSettings {
   cooks: string[];
   /** 沒回覆時依習慣計入人數 */
   useHabits: boolean;
+  /** 開啟用餐統計：null／未設＝自動（家裡有其他成員加入才開），true／false＝管理者設定 */
+  enabled?: boolean | null;
 }
-export const DEFAULT_MEAL_SETTINGS: MealSettings = { meals: ['Dinner'], holidayMeals: ['Dinner'], cutoff: '16:00', cutoffs: {}, cooks: [], useHabits: true };
+/** 用餐統計是否開啟：沒設定時，只有自己一人（還沒有成員加入）不開 */
+export const mealStatsEnabled = (st: Pick<MealSettings, 'enabled'>, memberCount: number) => st.enabled ?? memberCount > 1;
+export const DEFAULT_MEAL_SETTINGS: MealSettings = { meals: ['Dinner'], holidayMeals: ['Dinner'], cutoff: '16:00', cutoffs: {}, cooks: [], useHabits: true, enabled: null };
 export const DEFAULT_MEAL_CUTOFF: Record<Meal, string> = { Breakfast: '07:00', Lunch: '10:30', Dinner: '16:00' };
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -77,6 +81,7 @@ export function normalizeMealSettings(v: Partial<MealSettings> | null | undefine
     cutoffs,
     cooks: Array.isArray(v?.cooks) ? v!.cooks!.filter((x) => typeof x === 'string') : [],
     useHabits: v?.useHabits !== false,
+    enabled: typeof v?.enabled === 'boolean' ? v.enabled : null,
   };
 }
 

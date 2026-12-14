@@ -1,11 +1,9 @@
 name: CodeQL
 
+# 私人 repo 在免費方案沒有 code scanning（analyze 一定失敗：Code scanning is not enabled），自動跑只會浪費 Actions 分鐘數，
+# 擁有者決定（2026-12-12）只留手動執行；repo 改公開或升級方案後再恢復 push／schedule。
 on:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '27 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read

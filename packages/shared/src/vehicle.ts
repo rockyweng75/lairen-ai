@@ -43,7 +43,15 @@ export interface VehicleLike {
   shared?: boolean;
   /** #81 用途：營業用車牌照稅分 4 月、10 月兩期 */
   use?: 'private' | 'business' | null;
+  /** #165-B 停用：已出售或不再使用（不提醒、不出現在調配）；null／未設＝使用中 */
+  retired?: VehicleRetired | null;
+  /** 停用日期（YYYY-MM-DD） */
+  retiredAt?: string | null;
 }
+export type VehicleRetired = 'sold' | 'unused';
+export const RETIRED_LABEL: Record<VehicleRetired, string> = { sold: '已出售', unused: '不再使用' };
+/** 使用中的車（沒有停用） */
+export const isActiveVehicle = (v: Pick<VehicleLike, 'retired'>) => !v.retired;
 export interface RecordLike {
   id: string;
   vehicleId: string;

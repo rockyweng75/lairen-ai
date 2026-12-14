@@ -1,4 +1,4 @@
-import { afterQuiet, CATEGORY_MODULE, planDeliveries, planSuggestionPushes, pruneSuggestMemory, suggestPushId, todayTaipei, upcomingPushes } from '@home/shared';
+import { afterQuiet, CATEGORY_MODULE, messagePushes, planDeliveries, planSuggestionPushes, pruneSuggestMemory, suggestPushId, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import type { Meal } from '@home/shared';
@@ -12,6 +12,7 @@ import { useSession } from '../data/session';
 import { lifePushModule, maskPush, type LockKey } from '../data/moduleLock';
 import { useModuleLocks } from './AppLock';
 import { loanSources } from '../data/circles';
+import { memberList, messageReads, messageRows } from '../data/messages';
 import { loadBillCalendar } from '../data/billCalendar';
 import { useCircles } from './circles/useCircles';
 import { loadLifeSuggestInput, loadSuggestMemory, loadSuggestPrefs, onSuggestPrefs, saveSuggestMemory, suggestionsFor } from '../data/suggest';
@@ -77,7 +78,10 @@ export function PushScheduler() {
       const sAll = sPrefs.push ? suggestionsFor(sync, me, now, loanSources(sync, circles, cache), await loadLifeSuggestInput(sync, me.id, (k) => !locked.has(k), now), true, openPrivate) : [];
       const sugPlan = planSuggestionPushes(sAll, sPrefs, sMem, now, { me: me.id, exclude: new Set([...taken, ...current.flatMap((p) => p.keys)]) });
       for (const sg of sAll) moduleByKey.set(suggestPushId(sg.key), sg.module);
-      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life, ...sugPlan].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
+      // issue 104-A 新訊息：別人傳的、未讀、還沒送過（勿擾時段後才送；私訊不顯示內容）
+      const msgNames = new Map(memberList(sync).map((m) => [m.id, m.displayName]));
+      const msgs = messagePushes(messageRows(sync), messageReads(sync), me.id, now, delivered, (id) => msgNames.get(id) ?? '家人').map((p) => ({ ...p, at: afterQuiet(p.at, settings) }));
+      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life, ...sugPlan, ...msgs].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
       // 建議推播的紀錄只存在裝置（每日上限依已送出的計算）
       if (sPrefs.push) {
         const pushed = Object.fromEntries(Object.entries(sMem.pushed).filter(([, at]) => at <= now));
@@ -86,7 +90,7 @@ export function PushScheduler() {
       }
       await schedulePushes(plan);
       // 只記已送出且通知還在的（還沒到的預排推播下次重算，不先記成已送出）
-      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000))));
+      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000) || (k.startsWith('msg:') && now - at < 3 * 86400000))));
       for (const p of plan) for (const k of p.keys) next[k] = p.at;
       await persist.write(key, next);
     }, 2000);

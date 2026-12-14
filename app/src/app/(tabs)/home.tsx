@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { NotifyBell } from '../../features/NotifyBell';
+import { MessageButton } from '../../features/MessageButton';
 import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, ModuleHeader, Notice, Screen, useToast, type BadgeTone } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { itemViews } from '../../data/inventory';
@@ -15,6 +16,7 @@ import { isModuleOn } from '../../data/modules';
 import { useModuleVisible } from '../../features/ModuleLock';
 import { lockedPendingText, type LockKey } from '../../data/moduleLock';
 import { nextTrip } from '../../data/plans';
+import { mealStatsOn } from '../../data/meals';
 import { Icon, type IconName } from '../../components/Icon';
 import { useToday } from '../../data/today';
 import { collectTodayPending } from '../../data/todayPage';
@@ -29,6 +31,7 @@ import { SuggestCardsView, useSuggestions } from '../../features/SuggestCards';
 import { PayBillSheet, useBills } from '../../features/BillSheets';
 import { type BillDue } from '@home/shared';
 import { MealTodayCard } from '../../features/MealTodayCard';
+import { VehicleLapseCards } from '../../features/VehicleLapseCards';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
 import { PetTodayCard } from '../../features/pet/PetTodayCard';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
@@ -88,7 +91,7 @@ export default function Today() {
   // 主動提醒（＃109）：同一份建議給建議卡與待處理去重
   const sg = useSuggestions();
   // #80 用餐卡顯示時，同一餐的用餐詢問建議不重複出現（用餐卡就能一鍵回覆）
-  const mealCard = !!me && isModuleOn(sync, 'plans') && visible('plans');
+  const mealCard = !!me && isModuleOn(sync, 'plans') && visible('plans') && mealStatsOn(sync);
   const skipSuggest = useMemo(() => (mealCard ? (s: { source: string }) => s.source.startsWith('meal:') : undefined), [mealCard]);
   const suggested = useMemo(() => (skipSuggest ? sg.shown.filter((s) => !skipSuggest(s)) : sg.shown).slice(0, SUGGEST_MAX_CARDS).map((s) => s.source), [sg.shown, skipSuggest]);
   const { circles, cache } = useCircles();
@@ -184,7 +187,7 @@ export default function Today() {
 
   return (
     <Screen>
-      <ModuleHeader title="今天" subtitle={dateLabel(today)} testID="module-switch" right={<NotifyBell />} />
+      <ModuleHeader title="今天" subtitle={dateLabel(today)} testID="module-switch" right={<View style={{ flexDirection: 'row' }}><MessageButton /><NotifyBell /></View>} />
       <View style={{ flexDirection: 'row', gap: t.space[2] }} testID="home-quick">
         {quickActions(usable).map((k) => {
           const q = QUICK[k];
@@ -199,6 +202,8 @@ export default function Today() {
       </Pressable>
       {me && deviceRevoked ? <Notice testID="device-revoked-home" text="這台裝置已被移除，已停止同步。本機資料保留；要清除，請到「家庭」選「離開家庭」。" /> : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
+      {/* issue 165-B 強制險過期：置頂警示（車輛模組有開且沒上鎖） */}
+      {usable('vehicle') ? <VehicleLapseCards aboveNav /> : null}
       {/* ＃109 主動提醒：最多 3 張；待處理不重複列出 */}
       {me ? <SuggestCardsView sg={sg} show={show} skip={skipSuggest} /> : null}
       {/* #80 用餐確認：家庭計劃有開且沒上鎖時，顯示人數與自己一鍵回覆 */}

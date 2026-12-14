@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, BottomSheet, Button, EmptyState, Fab, FormField, ModuleHeader, Notice, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { Badge, BottomSheet, Button, EmptyState, Fab, FormField, ModuleHeader, Notice, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import type { SwipeAction } from '../../../components/SwipeRow';
 import { BookingSheet } from '../../../features/VehicleCareSheets';
@@ -152,7 +152,7 @@ export default function VehicleBooking() {
         </View>
 
         <Section title={`這週・${inWeek.length} 筆`} testID="week-list">
-          {!inWeek.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>這週還沒有人預約。</Text> : <SwipeHint text="自己的預約向左滑可改時間或取消" />}
+          {!inWeek.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>這週還沒有人預約。</Text> : null}
           <SwipeGroup>
             {inWeek.map((b) => {
               const st = bookingState(b, now);
