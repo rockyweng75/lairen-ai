@@ -761,3 +761,11 @@
 - Section 新增 `hint`：固定說明收在標題旁的資訊圖示，點了才展開；狀態類文字（使用中、最近一次變更、錯誤）照常顯示
 - 安全設定頁的安全等級、家庭規則、同步簽章、App 鎖、模組上鎖、錯誤紀錄、換手機改用 `hint`，預設少了 8 段說明
 - 原本列的「六個清單補 SwipeRow」查證後已經都有，不用改
+
+## 2026-12-14：剩餘優化項目
+- 長按：自己的訊息旁加「收回」圖示、來人按鈕加麥克風角標，拿掉行事曆長按文字說明
+- 物品清單改用 FlatList（只畫看得到的部分）
+- 9 個開關補 accessibilityLabel（只有圖示的按鈕原本都有名稱）
+- session.tsx 拆出 sessionTypes.ts（對外型別）與 useKeyShares.ts（#93 金鑰分享）；家庭規則區塊與換金鑰流程互相依賴，暫不拆
+- 修正：SwipeRow 卡片加 `userSelect: 'none'`，網頁版拖過換行文字會選取文字並中斷滑動（household-key-rotate e2e 抓到）
+- e2e 已知失敗（改動前即失敗）：nav.web.js 找不到 tab-transit

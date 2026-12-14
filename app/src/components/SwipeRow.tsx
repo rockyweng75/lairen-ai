@@ -162,7 +162,8 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
 const styles = StyleSheet.create({
   actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   action: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { borderWidth: 1, paddingVertical: 10, paddingLeft: 14, paddingRight: 18, justifyContent: 'center' },
+  // userSelect: 'none'：網頁版拖過文字會開始選取並中斷滑動
+  card: { borderWidth: 1, paddingVertical: 10, paddingLeft: 14, paddingRight: 18, justifyContent: 'center', userSelect: 'none' },
   under: { position: 'absolute', top: 6, bottom: 6, borderWidth: 1 },
   grip: { position: 'absolute', right: 5, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 2 },
   gripBar: { width: 2, height: 16, borderRadius: 1 },
