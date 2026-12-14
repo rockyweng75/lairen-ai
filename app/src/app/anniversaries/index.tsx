@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Chip, EmptyState, Fab, FormField, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
+import { BackHeader, BottomSheet, Button, Chip, EmptyState, Fab, FormField, SwipeGroup, SwipeRow, useToast } from '../../components';
 import type { SwipeAction } from '../../components/SwipeRow';
 import { anniversaryViews, SHOPPING_IDEAS } from '../../data/anniversaries';
 import { memberNames } from '../../data/meals';
@@ -67,7 +67,7 @@ function Anniversaries() {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title="紀念日" />
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="anniversaries">
-        {list.length ? <SwipeHint text="向左滑可編輯或刪除" /> : <EmptyState icon="anniversary" text="還沒有紀念日。例：奶奶生日（農曆）、結婚紀念日。按右下 ＋ 新增。" />}
+        {!list.length ? <EmptyState icon="anniversary" text="還沒有紀念日。例：奶奶生日（農曆）、結婚紀念日。按右下 ＋ 新增。" /> : null}
         <SwipeGroup>
           {list.map((a) => {
             const nth = a.next ? nthLabel(a.kind, a.next.nth) : null;

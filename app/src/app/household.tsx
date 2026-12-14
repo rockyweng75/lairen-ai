@@ -5,7 +5,7 @@ import { GuideLink } from '../features/GuideSheet';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { removalKeyShareHint } from '../data/keyShare';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, TabBar, SwipeGroup, SwipeHint, SwipeRow, useToast, type IconName } from '../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, TabBar, SwipeGroup, SwipeRow, useToast, type IconName } from '../components';
 import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -179,7 +179,6 @@ export default function HouseholdSettings() {
 
       {tab === 'family' ? (
       <Section title={`家庭成員・${members.length} 人`}>
-        {isAdmin && members.length > 1 ? <SwipeHint text="向左滑可變更角色或移除" /> : null}
         <SwipeGroup>
           {members.map((m) => {
             const mine = m.id === me?.id;

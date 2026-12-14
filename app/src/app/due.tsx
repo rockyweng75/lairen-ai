@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Button, EmptyState, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, useToast, type SwipeAction } from '../components';
+import { BackHeader, Button, EmptyState, SegmentedControl, SwipeGroup, SwipeRow, useToast, type SwipeAction } from '../components';
 import { Icon, IconTile, type IconName } from '../components/Icon';
 import { DUE_BUCKET_LABEL, dueViews, type DueBucket, type DueKind, type DueView } from '../data/history';
 import { itemViews, type ScheduleRow } from '../data/inventory';
@@ -96,7 +96,6 @@ export default function Due() {
           ]}
           testID="due-filter"
         />
-        {shown.length ? <SwipeHint text="向左滑可標記用完、丟棄、延後或不再提醒" /> : null}
         {!shown.length ? <EmptyState icon="done" text="30 天內沒有要到期的東西。有填效期的食品、設定了保養排程或保固日期的設備，快到期時會列在這裡。" testID="due-empty" /> : null}
         {buckets.map((g) => (
           <View key={g.b} style={{ gap: t.space[2] }}>

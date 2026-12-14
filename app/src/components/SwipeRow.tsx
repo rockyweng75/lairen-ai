@@ -26,6 +26,8 @@ export function SwipeGroup({ children }: { children: ReactNode }) {
 }
 
 export const SWIPE_THRESHOLD = 64;
+/** 卡片右側露出的疊層寬度（提示後面藏著動作） */
+export const SWIPE_PEEK = 8;
 
 export interface SwipeRowProps {
   id: string;
@@ -50,6 +52,8 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
     [group, id],
   );
   const width = t.size.swipe * (actions.length / 2);
+  /** 卡片右緣讓出疊層，展開時少移這段，動作區剛好貼齊卡片 */
+  const travel = width - SWIPE_PEEK;
   const x = useRef(new Animated.Value(0)).current;
   const base = useRef(0);
   const dragged = useRef(false);
@@ -69,8 +73,8 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
   );
 
   useEffect(() => {
-    animateTo(open ? -width : 0);
-  }, [open, width, animateTo]);
+    animateTo(open ? -travel : 0);
+  }, [open, travel, animateTo]);
 
   const responder = useMemo(
     () =>
@@ -80,19 +84,19 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
           dragged.current = true;
           x.stopAnimation();
         },
-        onPanResponderMove: (_, g) => x.setValue(Math.min(0, Math.max(-width, base.current + g.dx))),
+        onPanResponderMove: (_, g) => x.setValue(Math.min(0, Math.max(-travel, base.current + g.dx))),
         onPanResponderRelease: (_, g) => {
           const shouldOpen = open ? g.dx < SWIPE_THRESHOLD : -g.dx > SWIPE_THRESHOLD;
           setOpen(shouldOpen);
-          animateTo(shouldOpen ? -width : 0);
+          animateTo(shouldOpen ? -travel : 0);
           setTimeout(() => (dragged.current = false), 0);
         },
         onPanResponderTerminate: () => {
-          animateTo(open ? -width : 0);
+          animateTo(open ? -travel : 0);
           dragged.current = false;
         },
       }),
-    [open, width, setOpen, animateTo, x],
+    [open, travel, setOpen, animateTo, x],
   );
 
   const handlePress = () => {
@@ -125,7 +129,12 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
           </Pressable>
         ))}
       </Animated.View>
-      <Animated.View {...responder.panHandlers} style={{ transform: [{ translateX: x }] }}>
+      {/* 疊層：卡片後面錯開一層，像抽屜可以拉開；開始滑動就淡出 */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.under, { right: 0, width: SWIPE_PEEK + t.radius.lg, borderRadius: t.radius.lg, backgroundColor: t.c.surfaceSubtle, borderColor: t.c.border, opacity: x.interpolate({ inputRange: [-12, 0], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+      />
+      <Animated.View {...responder.panHandlers} style={{ marginRight: SWIPE_PEEK, transform: [{ translateX: x }] }}>
         <Pressable
           accessibilityRole={onPress ? 'button' : undefined}
           accessibilityHint="向左滑可顯示更多動作"
@@ -139,19 +148,13 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
           ]}
         >
           {children}
+          {/* 握把：右側兩條淡色直線，提示可以拖動 */}
+          <View pointerEvents="none" style={styles.grip}>
+            <View style={[styles.gripBar, { backgroundColor: t.c.fieldBorder }]} />
+            <View style={[styles.gripBar, { backgroundColor: t.c.fieldBorder }]} />
+          </View>
         </Pressable>
       </Animated.View>
-    </View>
-  );
-}
-
-/** 清單上方的提示 */
-export function SwipeHint({ text = '向左滑可編輯或刪除' }: { text?: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <Icon name="swipe" size={14} color={t.c.muted} />
-      <Text style={[t.type.caption, { color: t.c.muted }]}>{text.replace(/^←\s*/, '')}</Text>
     </View>
   );
 }
@@ -159,5 +162,8 @@ export function SwipeHint({ text = '向左滑可編輯或刪除' }: { text?: str
 const styles = StyleSheet.create({
   actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   action: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { borderWidth: 1, paddingVertical: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  card: { borderWidth: 1, paddingVertical: 10, paddingLeft: 14, paddingRight: 18, justifyContent: 'center' },
+  under: { position: 'absolute', top: 6, bottom: 6, borderWidth: 1 },
+  grip: { position: 'absolute', right: 5, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  gripBar: { width: 2, height: 16, borderRadius: 1 },
 });

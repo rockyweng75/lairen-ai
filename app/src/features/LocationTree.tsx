@@ -1,7 +1,7 @@
 import { checkLocationPlacement, depthOf, descendantIds, locationPath, MAX_LOCATION_DEPTH, moveTargets, SPACE_TEMPLATES } from '@home/shared';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, ConfirmDialog, EmptyState, FormField, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../components';
+import { BottomSheet, Button, Chip, ConfirmDialog, EmptyState, FormField, SwipeGroup, SwipeRow, useToast } from '../components';
 import { LocationPicker } from './LocationPicker';
 import { LocationRow, locationItemCounts, locationNodes } from '../data/inventory';
 import { mutations } from '../data/mutations';
@@ -90,7 +90,7 @@ export function LocationTree({ renderItems }: { renderItems?: (locationId: strin
           <Text style={[t.type.caption, { color: t.c.muted, flex: 1 }]}>例：客廳 › 電視櫃 › 左抽屜，最多 {MAX_LOCATION_DEPTH} 層</Text>
           <Button label="新增位置" icon="add" size="sm" variant="outline" onPress={() => openAdd(null)} testID="loc-add" />
         </View>
-        {ordered.length ? <SwipeHint text="向左滑可編輯或刪除位置" /> : <EmptyState icon="locations" text="還沒有位置。先建立家裡的空間，物品就知道放在哪。" actionLabel="新增空間（例：主臥室）" onAction={() => openAdd(null)} />}
+        {!ordered.length ? <EmptyState icon="locations" text="還沒有位置。先建立家裡的空間，物品就知道放在哪。" actionLabel="新增空間（例：主臥室）" onAction={() => openAdd(null)} /> : null}
         <SwipeGroup>
           {ordered.map((n) => (
             <View key={n.id} style={{ marginLeft: (n.depth - 1) * 16, gap: t.space[2] }}>

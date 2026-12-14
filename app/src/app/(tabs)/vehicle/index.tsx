@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import type { SwipeAction } from '../../../components/SwipeRow';
 import { formatDate, formatMonth } from '../../../components/DateField';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
@@ -194,7 +194,7 @@ export default function VehicleOverview() {
         </View>
 
         <Section title="接下來" testID="vehicle-next">
-          {!upcoming.length ? <EmptyState icon="calendar" text={v.retired ? '這台車已停用，不再提醒。' : '新增保單、保養項目或驗車日期後，到期前會提醒你。'} /> : plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : upcoming.some((u) => u.kind === 'inspection' || u.kind === 'policy') ? <SwipeHint text="向左滑可完成驗車、續保" /> : null}
+          {!upcoming.length ? <EmptyState icon="calendar" text={v.retired ? '這台車已停用，不再提醒。' : '新增保單、保養項目或驗車日期後，到期前會提醒你。'} /> : null}
           <SwipeGroup>
             {upcoming.map((u) => {
               const body = (
@@ -270,7 +270,7 @@ export default function VehicleOverview() {
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', marginBottom: t.space[2] }}>
             {(['all', 'energy', 'maintenance', 'fees', 'parking'] as const).map((g) => <Chip key={g} role="radio" label={g === 'all' ? '全部' : COST_GROUP_LABEL[g]} selected={filter === g} onPress={() => setFilter(g)} testID={`rec-filter-${g}`} />)}
           </View>
-          {shown.length ? <SwipeHint text="向左滑可編輯或刪除" /> : <EmptyState icon="receipt" text="還沒有紀錄。用上方快速記錄加一筆。" />}
+          {!shown.length ? <EmptyState icon="receipt" text="還沒有紀錄。用上方快速記錄加一筆。" /> : null}
           <SwipeGroup>
             {shown.map((r) => {
               const low = r.odometer != null && lowSet.has(`${r.date}:${r.odometer}`);

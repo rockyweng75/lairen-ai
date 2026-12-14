@@ -8,7 +8,7 @@ import { useLairen } from '../../features/Lairen';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, DateField, EmptyState, FormField, isIsoDate, Notice, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, DateField, EmptyState, FormField, isIsoDate, Notice, Section, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { formatDate } from '../../components/DateField';
 import { PhotoLibraryLink, PhotoSlot } from '../../features/ItemSheet';
 import { pickPhoto } from '../../data/pickPhoto';
@@ -211,7 +211,6 @@ export default function AssetDetail() {
 
         <Section title="保養排程" right={<Pressable accessibilityRole="button" onPress={() => { setSchedTitle(''); setSchedDays('90'); setSchedSheet(true); }} hitSlop={8} testID="schedule-add"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="add" size={16} color={t.accent} /><Text style={[t.type.control, { color: t.accent }]}>新增</Text></View></Pressable>}>
           {!schedules.length ? <EmptyState icon="repeat" text="還沒有保養排程。例如冷氣每 90 天清洗濾網，到期前會提醒你。" /> : null}
-          {schedules.length && plansOn ? <SwipeHint text="向左滑可轉成待辦" /> : null}
           <SwipeGroup>
             {schedules.map((s) => {
               const body = (

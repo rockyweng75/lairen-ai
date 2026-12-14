@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { MemberFilter } from '../../../features/MemberFilter';
 import { PlanSheet } from '../../../features/PlanSheet';
@@ -55,7 +55,7 @@ export default function PlanTodos() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
         <ModuleHeader title="待辦" />
         <MemberFilter value={member} onChange={setMember} />
-        {list.length ? <SwipeHint text="向左滑可延到明天或刪除" /> : <EmptyState icon="todo" text="沒有待辦。按右下 ＋ 新增，例如每月繳電費。" />}
+        {!list.length ? <EmptyState icon="todo" text="沒有待辦。按右下 ＋ 新增，例如每月繳電費。" /> : null}
         {ORDER.map((g) => {
           const rows = list.filter((v) => v.group === g);
           if (!rows.length) return null;

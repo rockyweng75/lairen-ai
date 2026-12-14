@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, BottomSheet, Button, Chip, DayHeader, MonthHeader, PeriodFilter, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Chip, DayHeader, MonthHeader, PeriodFilter, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
 import { CarrierSheet } from '../../features/CarrierSheet';
 import { ShoppingTripSheet } from '../../features/ShoppingTripSheet';
 import { formatDate } from '../../components/DateField';
@@ -161,7 +161,7 @@ export default function Shopping() {
         {view === 'bought' ? (
           <>
             <PeriodFilter value={boughtPeriod} onChange={setBoughtPeriod} testID="bought-period" />
-            {!bought.length ? <EmptyState icon="receipt" text={boughtPeriod.kind !== 'all' ? '這段期間沒有買過東西，換個期間試試。' : '近 90 天還沒有買過東西。完成採購、補登購買或掃發票後，會列在這裡。'} testID="bought-empty" /> : <SwipeHint text="向左滑可再買一次" />}
+            {!bought.length ? <EmptyState icon="receipt" text={boughtPeriod.kind !== 'all' ? '這段期間沒有買過東西，換個期間試試。' : '近 90 天還沒有買過東西。完成採購、補登購買或掃發票後，會列在這裡。'} testID="bought-empty" /> : null}
             {groupByMonth(bought, today, (b) => b.date).map((m) => (
               <View key={m.month} style={{ gap: t.space[2] }} testID={`bought-month-${m.month}`}>
                 <MonthHeader label={m.label} count={m.count} />
@@ -208,7 +208,7 @@ export default function Shopping() {
             {suggestions.map((i) => <Chip key={i.id} label={`物品：${i.name}`} onPress={() => add(i.id, i.name, i.baseUnit)} testID={`shop-suggest-${i.name}`} />)}
           </View>
         ) : null}
-        {rows.length ? <SwipeHint /> : <EmptyState icon="shopping" text="清單是空的。物品低於安全存量會自動加入，也可以在上面手動新增。" />}
+        {!rows.length ? <EmptyState icon="shopping" text="清單是空的。物品低於安全存量會自動加入，也可以在上面手動新增。" /> : null}
         <SwipeGroup>
           {rows.map((r) => (
             <SwipeRow

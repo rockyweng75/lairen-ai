@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, Chip, EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { Badge, Button, Card, Chip, EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { Icon } from '../../../components/Icon';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
@@ -54,7 +54,6 @@ export default function VehicleInsurance() {
         ) : null}
         {!v ? <EmptyState icon="car" text="先到總覽新增車輛。" /> : null}
         {v && !current.length ? <EmptyState icon="insurance" text="還沒有保單。新增強制險、任意險，到期前會提醒你續保。" testID="policy-empty" /> : null}
-        {current.length ? <SwipeHint text="向左滑可編輯或刪除" /> : null}
         <SwipeGroup>
           {current.map((p) => {
             const st = policyStatus(p, today);

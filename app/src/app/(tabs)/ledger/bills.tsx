@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, EmptyState, Fab, ModuleHeader, Notice, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../../components';
+import { Badge, EmptyState, Fab, ModuleHeader, Notice, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { IconTile } from '../../../components/Icon';
 import { billMonth } from '../../../data/bills';
 import { mutations } from '../../../data/mutations';
@@ -97,7 +97,7 @@ export default function Bills() {
 
           <View style={{ gap: t.space[2] }} testID="bills-urgent">
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>快到期・{urgent.length}</Text>
-            {urgent.length ? <SwipeHint /> : <Text style={[t.type.caption, { color: t.c.muted }]}>近期沒有要繳的。截止前會提醒（預設前 7 天、前 1 天）。</Text>}
+            {!urgent.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>近期沒有要繳的。截止前會提醒（預設前 7 天、前 1 天）。</Text> : null}
             <SwipeGroup>{urgent.map((d) => <DueRow key={`${d.bill.id}:${d.period}`} d={d} />)}</SwipeGroup>
           </View>
 

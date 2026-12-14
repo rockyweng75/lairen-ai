@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, FormField, SwipeGroup, SwipeHint, SwipeRow, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, FormField, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { Icon } from '../../components/Icon';
 import { mutations } from '../../data/mutations';
 import { pollViews } from '../../data/polls';
@@ -49,7 +49,7 @@ function PollList() {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <BackHeader title="出席調查" />
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="polls">
-        {list.length ? <SwipeHint text="向左滑可刪除（發起人或管理者）" /> : <EmptyState icon="poll" text="還沒有調查。例：過年聚餐哪天方便？按右下 ＋ 發起。" />}
+        {!list.length ? <EmptyState icon="poll" text="還沒有調查。例：過年聚餐哪天方便？按右下 ＋ 發起。" /> : null}
         <SwipeGroup>
           {list.map((v) => (
             <SwipeRow

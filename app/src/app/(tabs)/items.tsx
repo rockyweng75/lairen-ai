@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from 'react-native';
-import { Badge, ConfirmDialog, EmptyState, Fab, FormField, QuickStepper, SegmentedControl, SwipeGroup, SwipeHint, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, ConfirmDialog, EmptyState, Fab, FormField, QuickStepper, SegmentedControl, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
 import { useQuickRecord } from '../../features/useQuickRecord';
 import { ItemSheet } from '../../features/ItemSheet';
 import { ItemView, itemViews, locationNodes } from '../../data/inventory';
@@ -155,7 +155,7 @@ export default function Items() {
         ) : (<>
         <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋名稱或 #標籤" testID="items-search" />
         {view === 'all' ? <SegmentedControl value={filter} onChange={setFilter} options={[{ value: 'Consumable', label: `耗材・${all.filter((i) => i.trackingType === 'Consumable').length}` }, { value: 'Asset', label: `設備・${all.filter((i) => i.trackingType === 'Asset').length}` }]} testID="items-filter" /> : null}
-        {list.length ? <SwipeHint text={view === 'low' || filter === 'Consumable' ? '「−」用掉 1 個、「＋」入庫 1 個；向左滑可加採購、編輯或刪除' : '向左滑可編輯或刪除'} /> : null}
+        {list.length && (view === 'low' || filter === 'Consumable') ? <Text style={[t.type.caption, { color: t.c.muted }]}>「−」用掉 1 個、「＋」入庫 1 個</Text> : null}
         {!list.length && view === 'low' ? (
           <EmptyState icon="done" testID="items-low-empty" text="沒有快用完的耗材。低於安全存量或推估快用完的會列在這裡。" />
         ) : !list.length ? (
