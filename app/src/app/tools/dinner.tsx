@@ -191,7 +191,7 @@ export default function ToolDinner() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
             <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>只抽素食</Text>
-            <Switch value={dp.prefs.vegetarian} onValueChange={(v) => update({ ...dp, prefs: { ...dp.prefs, vegetarian: v } })} testID="dinner-veg" />
+            <Switch value={dp.prefs.vegetarian} onValueChange={(v) => update({ ...dp, prefs: { ...dp.prefs, vegetarian: v } })} accessibilityLabel="只抽素食" testID="dinner-veg" />
           </View>
           <FormField label="不吃（用頓號分開）" value={dp.prefs.exclude.join('、')} placeholder="例：牛、辣" testID="dinner-exclude"
             onChangeText={(v) => update({ ...dp, prefs: { ...dp.prefs, exclude: v.split(/[、,，\s]+/).filter(Boolean).slice(0, 20) } })} />

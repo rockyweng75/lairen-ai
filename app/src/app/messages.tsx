@@ -161,9 +161,16 @@ function Thread({ thread }: { thread: string }) {
                   </Pressable>
                 ) : null}
               </Pressable>
-              <Text style={[t.type.micro, { color: t.c.muted }]} testID={mine && m.id === myLast?.id ? 'msg-seen' : undefined}>
-                {when(m.sentAt, now)}{mine && m.id === myLast?.id && seen.length ? (direct ? '・已讀' : `・已讀 ${seen.length}`) : ''}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                <Text style={[t.type.micro, { color: t.c.muted }]} testID={mine && m.id === myLast?.id ? 'msg-seen' : undefined}>
+                  {when(m.sentAt, now)}{mine && m.id === myLast?.id && seen.length ? (direct ? '・已讀' : `・已讀 ${seen.length}`) : ''}
+                </Text>
+                {mine ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="收回訊息" hitSlop={10} onPress={() => retract(m)} testID={`msg-retract-${v.text || v.link?.label || m.id}`}>
+                    <Icon name="undo" size={14} color={t.c.muted} />
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
           );
         })}

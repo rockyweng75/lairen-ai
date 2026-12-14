@@ -350,6 +350,10 @@ export function LairenTab() {
     >
       <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent, marginTop: -12, borderWidth: 3, borderColor: t.c.surface }}>
         <Icon name="assistant" size={22} color={t.c.onAccent} />
+        {/* 麥克風小角標：提示按住可以直接說話 */}
+        <View style={{ position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }}>
+          <Icon name="mic" size={11} color={t.accent} />
+        </View>
       </View>
       <Text style={[t.type.micro, { color: t.accent, fontWeight: '700' }]}>來人</Text>
     </Pressable>

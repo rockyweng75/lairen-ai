@@ -166,7 +166,7 @@ function MealSettingsSheet({ visible, settings, onClose, onSave, names, canEdit,
             <Text style={[t.type.body, { color: t.c.ink }]}>用餐統計</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>{form.enabled == null ? '自動：家裡有其他成員加入才開啟' : '關閉後不統計、不提醒回覆'}</Text>
           </View>
-          <Switch value={form.enabled ?? autoOn} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, enabled: v })} testID="meal-set-enabled" />
+          <Switch value={form.enabled ?? autoOn} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, enabled: v })} accessibilityLabel="用餐統計" testID="meal-set-enabled" />
         </View>
         <Text style={[t.type.label, { color: t.c.ink2 }]}>平日要統計的餐別</Text>
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>
@@ -191,7 +191,7 @@ function MealSettingsSheet({ visible, settings, onClose, onSave, names, canEdit,
             <Text style={[t.type.body, { color: t.c.ink }]}>沒回覆時依習慣計入人數</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>關閉後，沒回覆的人不計入份量</Text>
           </View>
-          <Switch value={form.useHabits} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, useHabits: v })} testID="meal-set-habits" />
+          <Switch value={form.useHabits} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, useHabits: v })} accessibilityLabel="沒回覆時依習慣計入人數" testID="meal-set-habits" />
         </View>
       </View>
     </BottomSheet>

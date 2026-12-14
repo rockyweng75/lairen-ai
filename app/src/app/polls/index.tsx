@@ -109,7 +109,7 @@ function PollList() {
             {([['multi', '可複選'], ['allowMaybe', '可以回覆「待定」'], ['allowGuests', '可以帶人（填人數）']] as const).map(([k, label]) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{label}</Text>
-                <Switch value={form[k]} onValueChange={(v) => setForm({ ...form, [k]: v })} testID={`poll-${k}`} />
+                <Switch value={form[k]} onValueChange={(v) => setForm({ ...form, [k]: v })} accessibilityLabel={label} testID={`poll-${k}`} />
               </View>
             ))}
             <FormField label="說明（選填）" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} testID="poll-note" />

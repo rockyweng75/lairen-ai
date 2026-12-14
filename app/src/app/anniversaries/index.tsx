@@ -105,7 +105,7 @@ function Anniversaries() {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>農曆</Text>
-              <Switch value={form.lunar} onValueChange={(v) => setForm({ ...form, lunar: v, leap: v ? form.leap : false })} testID="anniv-lunar" />
+              <Switch value={form.lunar} onValueChange={(v) => setForm({ ...form, lunar: v, leap: v ? form.leap : false })} accessibilityLabel="農曆" testID="anniv-lunar" />
             </View>
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               <View style={{ flex: 1 }}><FormField label={form.lunar ? '農曆月' : '月'} value={form.month} onChangeText={(v) => setForm({ ...form, month: v })} keyboardType="number-pad" placeholder="10" testID="anniv-month" /></View>
@@ -118,7 +118,7 @@ function Anniversaries() {
                   <Text style={[t.type.body, { color: t.c.ink }]}>閏月</Text>
                   <Text style={[t.type.caption, { color: t.c.muted }]}>沒有閏月的年份用一般月份</Text>
                 </View>
-                <Switch value={form.leap} onValueChange={(v) => setForm({ ...form, leap: v })} testID="anniv-leap" />
+                <Switch value={form.leap} onValueChange={(v) => setForm({ ...form, leap: v })} accessibilityLabel="閏月" testID="anniv-leap" />
               </View>
             ) : null}
             <Text style={[t.type.label, { color: t.c.ink2 }]}>是誰的（選填）</Text>
