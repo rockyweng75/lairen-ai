@@ -382,11 +382,12 @@ describe('轉身影格', () => {
 describe('正面坐姿的前腳與大腿', () => {
   const look = { full: 80, mood: 80, clean: 80, stage: 2 };
   const art = (habit: string, body = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body } as never, look, 'gg', 'open', C).svg;
-  const armOf = (svg: string) => { const m = svg.match(/<g transform="translate\(([-\d.]+),([-\d.]+)\)"><g id="gga[lr]">/); return m ? { x: Number(m[1]), y: Number(m[2]) } : null; };
+  const armOf = (svg: string) => { const m = svg.match(/<g transform="translate\(([-\d.]+),([-\d.]+)\)"><g id="gga[lr]"[^>]*>/); return m ? { x: Number(m[1]), y: Number(m[2]) } : null; };
   it('貓、貓科、獼猴、鹿的前腳落在地面、靠近身體中線，後腳在外側', () => {
     for (const h of ['cat', 'leopardcat', 'macaque', 'deer']) for (const b of ['round', 'drop', 'square']) {
       const svg = art(h, b), a = armOf(svg)!;
       expect(Math.abs(a.x)).toBeLessThanOrEqual(13);
+      expect(svg).toContain(`data-leg="${-a.y - 6.5}"`); // 舞台用來算抬腳（腳掌到轉軸的距離）
       expect(svg).toContain(`cy="${-a.y - 6.5}" rx="8.6" ry="5.4"`); // 腳掌中心在地面上方 6.5（a.y 是腳柱圓頂中心，也是轉軸）
     }
   });

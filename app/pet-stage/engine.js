@@ -400,6 +400,8 @@
     handOn = false; heldOn = false;
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
+    /* 落地前腳（貓、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
+    const LEG = !!(R.al && R.al.dataset.leg); let lL = 0, lR = 0, dL = 0, dR = 0, cL = 0, cR = 0, tk = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
     if (!act && !sleeping && t > idleNext) {
@@ -416,10 +418,16 @@
     if (act) {
       const p = Math.min(1, (t - act.t0) / act.d), e = ease(p), n = act.n;
       if (!RM) switch (n) {
-        case 'knead': { const s1 = Math.sin(t * 8) > 0; aL = s1 ? -70 : -35; aR = s1 ? 35 : 70; y = s1 ? 1 : 0; em = 'closed'; sy *= 0.97; } break;
-        case 'groom': { const l = Math.sin(t * 12) > 0; aR = 95 + Math.sin(t * 12) * 15; rot = -8; mopen = l; em = 'closed'; if (p > 0.6) { aR = 85; aL = -85 + Math.sin(t * 10) * 20; rot = Math.sin(t * 10) * 4; } } break;
+        case 'knead': if (LEG) { const s1 = Math.sin(t * 7); lL = Math.max(0, s1) * 0.34; lR = Math.max(0, -s1) * 0.34; aL = aR = 0; rot = s1 * 2; y = Math.abs(s1) * 0.8; em = 'closed'; sy *= 0.98; } else { const s1 = Math.sin(t * 8) > 0; aL = s1 ? -70 : -35; aR = s1 ? 35 : 70; y = s1 ? 1 : 0; em = 'closed'; sy *= 0.97; } break;
+        case 'groom': if (LEG) {
+          /* 舔毛洗臉：右前腳往內斜舉、腳掌湊到嘴邊舔幾下，再沿臉頰來回搓；最後放下（cR＝腳柱縮短，往鏡頭前彎） */
+          const up = ease(Math.min(1, p * 6)) * (p > 0.88 ? 1 - ease((p - 0.88) / 0.12) : 1); aL = 0;
+          if (p < 0.5) { aR = (148 + Math.sin(t * 12) * 4) * up; cR = 0.2 * up; rot = -5 * up; mopen = Math.sin(t * 12) > 0; }
+          else { const w = Math.sin(t * 8); aR = (158 + w * 12) * up; cR = (0.14 - w * 0.06) * up; rot = (-3 + w * 4) * up; }
+          em = 'closed';
+        } else { const l = Math.sin(t * 12) > 0; aR = 95 + Math.sin(t * 12) * 15; rot = -8; mopen = l; em = 'closed'; if (p > 0.6) { aR = 85; aL = -85 + Math.sin(t * 10) * 20; rot = Math.sin(t * 10) * 4; } } break;
         case 'slowblink': em = p > 0.25 && p < 0.7 ? 'closed' : 'happy'; if (p > 0.72 && !act.once) { act.once = 1; spawn('heart', walkX, 190); } break;
-        case 'loaf': { const q = ease(Math.min(1, p * 3)) * (p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1); sy *= 1 - 0.14 * q; sx *= 1 + 0.07 * q; aL = -70 * q; aR = 70 * q; em = p > 0.3 && p < 0.85 ? 'closed' : 'open'; } break;
+        case 'loaf': { const q = ease(Math.min(1, p * 3)) * (p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1); sy *= 1 - 0.14 * q; sx *= 1 + 0.07 * q; if (LEG) { tk = q; aL = aR = 0; } else { aL = -70 * q; aR = 70 * q; } em = p > 0.3 && p < 0.85 ? 'closed' : 'open'; } break;
         case 'playbow': { const q = Math.sin(Math.PI * p); rot = 16 * q; y = 3 * q; wag = true; em = 'happy'; mopen = p > 0.3 && p < 0.7; aL = -30 * q; aR = 30 * q; } break;
         case 'rollover': piv = true; rot = 360 * ease(p); aL = 130; aR = -130; em = 'happy'; mopen = true; y = -Math.sin(Math.PI * p) * 10; break;
         case 'pant': mopen = true; sy *= 1 + 0.035 * Math.sin(t * 30); em = 'happy'; wag = true; break;
@@ -448,7 +456,7 @@
         case 'hopping': if (act.to == null) act.to = Math.max(110, Math.min(270, walkX + (Math.random() < 0.5 ? -70 : 70))); walkX = act.from + (act.to - act.from) * p; y = -Math.abs(Math.sin(p * Math.PI * 5)) * 12; em = 'happy'; break;
         case 'scratchhead': aR = -150 + Math.sin(t * 20) * 15; rot = -6; em = 'open'; if (!act.once) { act.once = 1; spawn('text', walkX - 40, 195, '？'); } break;
         case 'swing': rot = Math.sin(p * Math.PI * 4) * 20 * (1 - p * 0.3); y = -Math.abs(Math.sin(p * Math.PI * 4)) * 6; aL = 140; aR = -140; em = 'happy'; mopen = true; break;
-        case 'pick': aL = -60 + Math.sin(t * 14) * 20; aR = 60 - Math.sin(t * 14 + 1) * 20; em = 'closed'; rot = Math.sin(t * 3) * 3; break;
+        case 'pick': aL = -60 + Math.sin(t * 14) * 20; aR = 60 - Math.sin(t * 14 + 1) * 20; cL = cR = 0.32; em = 'closed'; rot = Math.sin(t * 3) * 3; break;
         case 'graze': { const q = Math.sin(Math.PI * Math.min(1, p * 1.05)); rot = 16 * q; y = 4 * q; mopen = q > 0.5 && Math.floor(t * 6) % 2 === 0; em = 'closed'; } break;
         case 'prance': { const J = jumpS(p, 22, 3); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'happy'; break;
         case 'earflick': look = Math.sin(t * 10) * 3; rot = Math.sin(t * 10) * 3; em = 'open'; break;
@@ -881,9 +889,10 @@
       const frightF = em === 'wow' || (catL && act && act.n === 'bath' && (t - act.t0) / act.d < 0.65);
       if (R.tw) R.tw.setAttribute('transform', sadF && !wag ? `rotate(${R.tsd * 65}) scale(.8)` : `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
       if (R.el) [[R.el, -1], [R.er, 1]].forEach(([el, sd]) => { if (!el) return; const a = frightF ? 35 : earA; el.setAttribute('transform', a ? `rotate(${sd * a},${el.dataset.bx},${el.dataset.by})` : ''); });
-      if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
+      if (LEG) [[R.al, aL, lL, dL, cL], [R.ar, aR, lR, dR, cR]].forEach(([el, a, l, d, c]) => { const L = +el.dataset.leg, ty = -l * (0.4 * L + 8) + tk * L * 0.72, ys = (1 - 0.6 * Math.min(1, l)) * (1 - 0.72 * tk) * (1 - c); el.setAttribute('transform', `translate(${r(d)},${r(ty)}) rotate(${r(a)}) scale(1,${r(ys * 100) / 100})`); el.style.opacity = tk > 0.01 ? r(1 - 0.85 * tk) : ''; });
+      else if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
       if (R.fl) { R.fl.setAttribute('transform', `translate(0,${r(-fL)})`); R.fr.setAttribute('transform', `translate(0,${r(-fR)})`); }
-      if (R.ar) R.ar.setAttribute('transform', `rotate(${r(aR)})`);
+      if (R.ar && !LEG) R.ar.setAttribute('transform', `rotate(${r(aR)})`);
       if (R.wl) { R.wl.setAttribute('transform', `rotate(${r(-flap)})`); R.wr.setAttribute('transform', `rotate(${r(flap)})`); }
       for (const a of amb) a.upd(a.el, t);
     }
