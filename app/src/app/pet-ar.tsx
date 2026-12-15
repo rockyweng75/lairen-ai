@@ -1,4 +1,4 @@
-import { PET_FACE_LABEL, PET_HABIT_MOTIONS, petCareOutcome, petFaceOf, petFavoriteFood, petFrameSvg, petLook, petVitalsLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
+import { PET_FACE_LABEL, PET_HABIT_MOTIONS, petBallSvg, petCareOutcome, petFaceOf, petFavoriteFood, petFrameSvg, petLook, petVitalsLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { DeviceMotion, Pedometer } from 'expo-sensors';
@@ -15,7 +15,7 @@ import { petHaptic } from '../features/pet/haptics';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
-import { AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arWalkAt, arWalkPlan, type ArAngles, type ArLost, type ArPhotoEye } from '../features/pet/ar';
+import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, arAnchor, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../features/pet/ar';
 import type { PetLook } from '../features/pet/PetCard';
 import { PetStage } from '../features/pet/PetStage';
 import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
@@ -94,8 +94,10 @@ export default function PetArScreen() {
     lostRef.current = l;
     if (l) { lostPos.setValue({ x: l.x - LOST_R, y: l.y - LOST_R }); lostRot.setValue(l.angle); }
     setLostWhere((w) => (l?.where ?? null) === w ? w : l?.where ?? null);
+    placeBallRef.current();
   }, [cam, focal, box.w, box.h, pos, lostPos, lostRot]);
   const placeRef = useRef(place);
+  const placeBallRef = useRef<() => void>(() => {});
   placeRef.current = place;
   useEffect(() => { place(); }, [place]);
 
@@ -138,6 +140,7 @@ export default function PetArScreen() {
   const stopWalk = () => { if (walkAnim.current) cancelAnimationFrame(walkAnim.current.raf); walkAnim.current = null; setTarget(null); };
   useEffect(() => () => { if (walkAnim.current) cancelAnimationFrame(walkAnim.current.raf); }, []);
   const putDown = (x: number, y: number) => {
+    if (fetchRef.current) { throwTo(x, y); return; }
     if (busy) { setLine('先結束互動，再點畫面讓牠走過去'); return; }
     const now = angles.current ?? ZERO;
     const cur = anchor.current?.world;
@@ -156,7 +159,7 @@ export default function PetArScreen() {
     walkBetween(cur, to, plan, { x, y });
   };
   /** 走過去的動畫：每格內插世界方向、遠近縮放；到了收掉落點 */
-  const walkBetween = (from: ArAngles, to: ArAngles, plan: { dir: 1 | -1; dur: number; run: boolean }, at: { x: number; y: number }) => {
+  const walkBetween = (from: ArAngles, to: ArAngles, plan: { dir: 1 | -1; dur: number; run: boolean }, at: { x: number; y: number }, onDone?: () => void) => {
     stage.current?.send({ type: 'walkTo', dir: plan.dir, sec: plan.dur, run: plan.run });
     const a = { from, to, t0: Date.now(), dur: plan.dur * 1000, raf: 0 };
     walkAnim.current = a;
@@ -167,7 +170,7 @@ export default function PetArScreen() {
       anchor.current = { x: at.x, y: at.y, world: w, zero: !angles.current };
       if (angles.current) { const d = arDepthScale(w); setDepth((p) => (Math.abs(p - d) > 0.02 || u >= 1 ? d : p)); }
       placeRef.current();
-      if (u < 1) a.raf = requestAnimationFrame(step); else { walkAnim.current = null; setTarget(null); }
+      if (u < 1) a.raf = requestAnimationFrame(step); else { walkAnim.current = null; setTarget(null); onDone?.(); }
     };
     a.raf = requestAnimationFrame(step);
   };
@@ -176,6 +179,7 @@ export default function PetArScreen() {
     const l = lostRef.current;
     if (!l || !cam.w) return;
     if (busy) stage.current?.send({ type: 'cancel' });
+    endFetch();
     stopWalk();
     placed.current = true;
     const now = angles.current ?? ZERO;
@@ -230,6 +234,95 @@ export default function PetArScreen() {
     pending.current = p;
     if (!p) record(kind);
     stage.current?.send(cmd);
+  };
+
+  // issue 174-C：AR 丟球。點畫面任一處把球丟過去 → 寵物跑去叼起來 → 跑回你面前放下 → 可以再丟；20 秒沒丟就結束；一輪只記一次照顧
+  const ballXml = useMemo(() => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13 -13 26 26">${petBallSvg('tennis', petColors)}</svg>`, []);
+  const fetchRef = useRef<{ phase: 'aim' | 'fly' | 'go' | 'back' | 'rest'; ball: ArAngles | null; recorded: boolean; raf: number; idle: ReturnType<typeof setTimeout> | null } | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const ballPos = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const [ballDia, setBallDia] = useState(0);
+  const ballBase = cam.w * SIZES[size][1] * 0.06;
+  const ballDiaAt = (w: ArAngles) => ballBase * (angles.current ? arDepthScale(w) : 1);
+  /** 球的位置：p 是球底（貼地） */
+  const showBallAt = (p: { x: number; y: number }, dia: number) => { ballPos.setValue({ x: p.x - dia / 2, y: p.y - dia }); setBallDia((d) => (Math.abs(d - dia) > 0.5 ? dia : d)); };
+  placeBallRef.current = () => {
+    const f = fetchRef.current;
+    if (!f?.ball || (f.phase !== 'go' && f.phase !== 'rest')) return;
+    showBallAt(arFoot(f.ball, angles.current ?? ZERO, cam, focal), ballDiaAt(f.ball));
+  };
+  const armIdle = () => { const f = fetchRef.current; if (!f) return; if (f.idle) clearTimeout(f.idle); f.idle = setTimeout(() => endFetch(), AR_FETCH_IDLE * 1000); };
+  const endFetch = () => {
+    const f = fetchRef.current;
+    if (!f) return;
+    cancelAnimationFrame(f.raf);
+    if (f.idle) clearTimeout(f.idle);
+    fetchRef.current = null;
+    setFetching(false);
+    setBallDia(0);
+    stopWalk();
+    stage.current?.send({ type: 'carry', on: false });
+    setLine('點畫面空白處，牠會走過去');
+  };
+  useEffect(() => () => { const f = fetchRef.current; if (f) { cancelAnimationFrame(f.raf); if (f.idle) clearTimeout(f.idle); } }, []);
+  /** 按「丟球」：有效（不是沒效果或過量）才進入丟球；否則照舊播反應 */
+  const startFetch = () => {
+    const r = outcome('ball');
+    if (!r || !cam.w) return;
+    if (r.effect === 'none' || r.effect === 'overdo') { interact('ball'); return; }
+    stopWalk();
+    fetchRef.current = { phase: 'aim', ball: null, recorded: false, raf: 0, idle: null };
+    setFetching(true);
+    armIdle();
+    setLine('點畫面任一處，把球丟過去');
+  };
+  const petWorld = () => anchor.current?.world ?? arAnchor(foot.current, angles.current ?? ZERO, cam, focal);
+  const throwTo = (x: number, y: number) => {
+    const f = fetchRef.current;
+    if (!f || (f.phase !== 'aim' && f.phase !== 'rest')) return;
+    armIdle();
+    placed.current = true;
+    const ball = arAnchor({ x, y }, angles.current ?? ZERO, cam, focal);
+    f.ball = ball;
+    petHaptic('light');
+    // 減少動態：不播飛行與跑步，球直接放回牠面前
+    if (reduced) { dropBall(petWorld()); return; }
+    f.phase = 'fly';
+    const from = { x: cam.w / 2, y: cam.h + ballBase }, t0 = Date.now(), d0 = ballBase * 2;
+    const step = () => {
+      if (fetchRef.current !== f) return;
+      const u = Math.min(1, (Date.now() - t0) / (AR_THROW_SEC * 1000));
+      const to = arFoot(ball, angles.current ?? ZERO, cam, focal);
+      showBallAt(arThrowAt(from, to, u), d0 + (ballDiaAt(ball) - d0) * u);
+      if (u < 1) { f.raf = requestAnimationFrame(step); return; }
+      f.phase = 'go';
+      const cur = petWorld();
+      walkBetween(cur, ball, arFetchLeg(cur, ball), to, pickUp);
+    };
+    f.raf = requestAnimationFrame(step);
+  };
+  /** 跑到球那裡：叼起來，跑回你面前（畫面中間偏下） */
+  const pickUp = () => {
+    const f = fetchRef.current;
+    if (!f?.ball) return;
+    f.phase = 'back';
+    setBallDia(0);
+    stage.current?.send({ type: 'carry', on: true });
+    const end = { x: cam.w / 2, y: cam.h * 0.82 }, home = arAnchor(end, angles.current ?? ZERO, cam, focal);
+    walkBetween(f.ball, home, arFetchLeg(f.ball, home), end, () => dropBall(home));
+  };
+  /** 放下球（在牠右前方一點）；第一次叼回才記照顧 */
+  const dropBall = (at: ArAngles) => {
+    const f = fetchRef.current;
+    if (!f) return;
+    stage.current?.send({ type: 'carry', on: false });
+    f.ball = { yaw: wrapAngle(at.yaw + 0.1), pitch: at.pitch - 0.03 };
+    f.phase = 'rest';
+    placeBallRef.current();
+    if (!f.recorded) { f.recorded = true; record('ball'); petHaptic('success'); }
+    stage.current?.send({ type: 'motion', name: 'wag' });
+    setLine('叼回來了！再點畫面任一處，可以再丟一次');
+    armIdle();
   };
 
   // 外型、狀態變了 → 更新舞台（不重新載入）；病倒時躺著
@@ -402,6 +495,11 @@ export default function PetArScreen() {
               init={{ petId: mine.id, parts: mine.parts, scene: mine.scene, look, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced, ar: true }} />
           </Animated.View>
         ) : null}
+        {ballDia > 0 ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: ballDia, height: ballDia, transform: ballPos.getTranslateTransform() }} testID="pet-ar-ball-toy">
+            <SvgXml xml={ballXml} width="100%" height="100%" />
+          </Animated.View>
+        ) : null}
         <View pointerEvents="none" style={{ position: 'absolute', left: t.space[3], right: t.space[3], top: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, padding: t.space[2], opacity: 0.94 }} accessibilityLiveRegion="polite" testID="pet-ar-say">
           <Text style={[t.type.body, { color: t.c.ink }]}>{lostWhere ? `${mine.name}在你${lostWhere}，點箭頭叫牠回來` : line}</Text>
         </View>
@@ -418,10 +516,10 @@ export default function PetArScreen() {
 
       <View style={{ padding: t.space[3], gap: t.space[2] }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], alignItems: 'center' }}>
-          <Button label={busy === 'pat' ? '結束' : '摸頭'} size="sm" variant="secondary" disabled={!!busy && busy !== 'pat'} onPress={() => interact('pat')} testID="pet-ar-pat" />
-          <Button label={busy === 'five' ? '結束' : '擊掌'} size="sm" variant="secondary" disabled={!!busy && busy !== 'five'} onPress={() => interact('five')} testID="pet-ar-five" />
-          <Button label={busy === 'feed' ? '結束' : '餵食'} size="sm" variant="secondary" icon="dining" disabled={!!busy && busy !== 'feed'} onPress={() => interact('feed')} testID="pet-ar-feed" />
-          <Button label={busy === 'ball' ? '結束' : '丟球'} size="sm" variant="secondary" disabled={!!busy && busy !== 'ball'} onPress={() => interact('ball')} testID="pet-ar-ball" />
+          <Button label={busy === 'pat' ? '結束' : '摸頭'} size="sm" variant="secondary" disabled={fetching || (!!busy && busy !== 'pat')} onPress={() => interact('pat')} testID="pet-ar-pat" />
+          <Button label={busy === 'five' ? '結束' : '擊掌'} size="sm" variant="secondary" disabled={fetching || (!!busy && busy !== 'five')} onPress={() => interact('five')} testID="pet-ar-five" />
+          <Button label={busy === 'feed' ? '結束' : '餵食'} size="sm" variant="secondary" icon="dining" disabled={fetching || (!!busy && busy !== 'feed')} onPress={() => interact('feed')} testID="pet-ar-feed" />
+          <Button label={busy === 'ball' || fetching ? '結束' : '丟球'} size="sm" variant="secondary" disabled={!fetching && !!busy && busy !== 'ball'} onPress={() => (fetching ? endFetch() : busy === 'ball' ? interact('ball') : startFetch())} testID="pet-ar-ball" />
           {SIZES.map(([n], i) => <Chip key={n} role="radio" label={n} selected={size === i} onPress={() => setSize(i)} testID={`pet-ar-size-${i}`} />)}
         </View>
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>

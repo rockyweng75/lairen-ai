@@ -365,3 +365,26 @@ describe('帶出門：找不到寵物時的邊緣箭頭', () => {
     expect(p.y).toBeGreaterThanOrEqual(800 * 0.6);
   });
 });
+
+describe('AR 丟球：丟到任一點、跑去叼回（issue 174-C）', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  it('拋物線從手上出發、落在點的位置，中途比兩端高', () => {
+    const from = { x: 200, y: 900 }, to = { x: 300, y: 500 };
+    expect(ar.arThrowAt(from, to, 0)).toEqual(from);
+    expect(ar.arThrowAt(from, to, 1)).toEqual(to);
+    expect(ar.arThrowAt(from, to, 2)).toEqual(to);
+    const mid = ar.arThrowAt(from, to, 0.5);
+    expect(mid.x).toBe(250);
+    expect(mid.y).toBeLessThan(700 - 40);
+  });
+  it('去叼與跑回一律用跑，時間限制在 0.5～2.5 秒，面向依左右（跨 ±180° 也對）', () => {
+    const near = ar.arFetchLeg({ yaw: 0, pitch: -0.5 }, { yaw: 0.001, pitch: -0.5 });
+    expect(near).toMatchObject({ run: true, dur: 0.5, dir: 1 });
+    const far = ar.arFetchLeg({ yaw: 0, pitch: -0.5 }, { yaw: -3, pitch: -0.5 });
+    expect(far).toMatchObject({ run: true, dur: 2.5, dir: -1 });
+    const wrap = ar.arFetchLeg({ yaw: Math.PI - 0.05, pitch: -0.5 }, { yaw: -Math.PI + 0.05, pitch: -0.5 });
+    expect(wrap.dir).toBe(1);
+    expect(wrap.dur).toBeLessThan(1);
+  });
+});

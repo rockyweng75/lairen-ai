@@ -360,6 +360,8 @@
   const turnK = (c) => (c < 0 ? -1 : 1) * Math.max(0.3, Math.abs(c));
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
   let evoGlow = 0, evoOn = false, popT = -9;
+  /* issue 174-C：帶出門丟球時叼著球（App 控制走過去、走回來）；叼著時不播待機動作 */
+  let carryOn = false;
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
   function spawn(type, x, y, txt) {
@@ -406,7 +408,7 @@
     const LEG = !!(R.al && R.al.dataset.leg); let lL = 0, lR = 0, dL = 0, dR = 0, cL = 0, cR = 0, tk = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
-    if (!act && !sleeping && t > idleNext) {
+    if (!act && !sleeping && !carryOn && t > idleNext) {
       /* 待機動作跟著主要表情：餓了肚子咕嚕、髒了抖灰塵、想睡打哈欠、無聊東張西望 */
       const pool = { happy: ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'], ok: ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'], hungry: ['look', 'walk'], dirty: ['look', 'walk'], sleepy: ['stretch', 'look'], bored: ['look', 'walk'], sick: ['look'], down: ['look'] }[F] || ['look', 'walk'];
       /* 狀態的對應動作（PET_FACE_MOTIONS）：開心時偶爾、其他狀態時常出現 */
@@ -899,6 +901,12 @@
       for (const a of amb) a.upd(a.el, t);
     }
     drawEmote(t, F, sleeping, gait, y);
+    if (carryOn && (!act || act.n === 'goto' || act.n === 'gorun')) {
+      const G = SG(), K = META.k * 1.35, side = viewSide && SMETA;
+      const mx = side ? walkX + faceShown * (G.hx + G.hr * 1.05) : walkX, my = side ? 255 + G.hy + G.hr * 0.45 : 255 + (META.fy + 16) * K;
+      drawBall(mx, my + y, 0, 0, 250);
+      $('bfs').setAttribute('rx', 0); /* 叼在嘴裡：地上不畫球影 */
+    }
     tutor(t);
     { const bk = busy() ? act.n : null; if (bk !== lastBusy) { lastBusy = bk; post({ type: 'busy', kind: bk }); } }
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -973,6 +981,7 @@
         if (faceChanged && !act && !manualSleep) playFace(petFaceOf(S));
         break;
       }
+      case 'carry': carryOn = !!m.on; if (!carryOn && !(act && act.n === 'ball')) $('ballfx').style.display = 'none'; break;
       case 'walkTo': { if (busy()) break; wake(); play(m.run ? 'gorun' : 'goto', Math.max(0.3, Number(m.sec) || 1)); act.to = 200; act.face = m.dir < 0 ? -1 : 1; break; }
       case 'motion': { const mm = motOf(m.name); if (!mm || busy()) break; wake(); play(mm[0], mm[2]); if (mm[3]) say(mm[3]); break; }
       case 'interact': {
