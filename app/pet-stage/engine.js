@@ -905,6 +905,7 @@
       const G = SG(), K = META.k * 1.35, side = viewSide && SMETA;
       const mx = side ? walkX + faceShown * (G.hx + G.hr * 1.05) : walkX, my = side ? 255 + G.hy + G.hr * 0.45 : 255 + (META.fy + 16) * K;
       drawBall(mx, my + y, 0, 0, 250);
+      $('bfs').setAttribute('rx', 0); /* 叼在嘴裡：地上不畫球影 */
     }
     tutor(t);
     { const bk = busy() ? act.n : null; if (bk !== lastBusy) { lastBusy = bk; post({ type: 'busy', kind: bk }); } }
