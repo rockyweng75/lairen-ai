@@ -795,3 +795,11 @@
 - `@home/shared` ai/appFunctions：9 個函式定義、輸入驗證、逐模組授權、最小欄位快照（去金額）、唯讀回答、寫入轉待確認、收件匣重新驗證、AI 存取紀錄（18 個測試）
 - App：設定頁 `/phone-ai`、`PhoneAiSync`（資料變動重寫快照、回到前景取收件匣）、「來人」面板顯示手機 AI 待確認、隱私權政策 1.2.6（3.15）、security.md §16
 - 原生橋接 `appFnBridge` 先是空殼（supported=false）；111-B 需實機：原生註冊與 Kotlin 回答邏輯
+
+## 2026-12-15 #181 @noble 2.x 遷移
+- @noble/hashes、ciphers、curves 一起升到 2.5（shared、app）；import 改 `.js` 子路徑（`sha256`／`sha512`→`sha2.js`、`p256`／`p384`／`p521`→`nist.js`）
+- API 差異：ECDSA 簽章與驗證明確帶 `prehash: false, lowS: false`（2.x 預設會再雜湊一次並強制 low-S；安全晶片可能產生 high-S）；DER 改 `Signature.fromBytes(der, 'der')`；`isValidSecretKey`、`randomSecretKey`、`Point.fromBytes`
+- 相容回歸 `test/nobleCompat.test.ts`：fixtures/noble-v1.json 由 1.x 以固定亂數產生（同步密文、家庭金鑰 v2／v3、個人帳、金鑰分享、私訊、親友圈、備份 scrypt、PIN、解鎖碼 ed25519、身分與中繼簽章、各雜湊），2.x 逐位元組相同且能解開、驗證
+- App Jest 轉譯 `@noble`（2.x 只有 ESM）；shared 仍輸出 CommonJS，Node 需 20.19+（require ESM），engines 改 `>=20.19`
+- 驗證：shared 949、app 607、relay 39、tsc、web export；e2e security59、household-key-rotate、key-share、messages
+- 需實機：Hermes 載入、同步配對、加密備份還原、Key Attestation、PIN 解鎖

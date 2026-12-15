@@ -1,6 +1,6 @@
-import { gcm } from '@noble/ciphers/aes';
-import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
-import { scryptAsync } from '@noble/hashes/scrypt';
+import { gcm } from '@noble/ciphers/aes.js';
+import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { defaultRandom, fromBase64Url, toBase64Url, type RandomBytes } from './crypto';
 import type { SyncConfig } from './invite';
 

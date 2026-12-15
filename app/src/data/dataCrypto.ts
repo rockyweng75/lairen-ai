@@ -1,6 +1,6 @@
 import { fromBase64Url, toBase64Url } from '@home/shared';
-import { gcm } from '@noble/ciphers/aes';
-import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
+import { gcm } from '@noble/ciphers/aes.js';
+import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 import type { Kv } from './kv';
 
 /**

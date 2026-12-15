@@ -1,6 +1,6 @@
 import { derToCompact, generateDeviceKeyPair, generateSoftwareIdentity, identityMap, softwareSigner, verifyIdentity, type DeviceIdentity } from '@home/shared';
-import { p256 } from '@noble/curves/p256';
-import { sha256 } from '@noble/hashes/sha256';
+import { p256 } from '@noble/curves/nist.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { createHardwareIdentity, hardwareIdentityLost, loadIdentitySigner, readStoredIdentity, removeIdentity, setIdentityBackend, type IdentityBackend } from '../src/data/identity';
 import { getSecurityState, isDowngrade, LEVEL_INFO, levelProblem, readSecret, setAppLock, setSecurityLevel, writeSecret } from '../src/data/secrets';
 import { persist } from '../src/data/persist';
@@ -23,7 +23,7 @@ function fakeChip(opts: { supported?: boolean; fail?: boolean } = {}) {
     has: (alias) => keys.has(alias),
     async sign(alias, data) {
       calls.push('sign');
-      return p256.sign(sha256(data), Buffer.from(keys.get(alias)!.signPriv, 'base64url')).toDERRawBytes();
+      return p256.sign(sha256(data), Buffer.from(keys.get(alias)!.signPriv, 'base64url'), { prehash: false, format: 'der' });
     },
     async ecdh(alias, peer) {
       calls.push('ecdh');
@@ -82,7 +82,7 @@ describe('安全晶片身分金鑰（#59，原生介面替身）', () => {
 
   it('DER 轉 r‖s', () => {
     const k = generateSoftwareIdentity();
-    const der = p256.sign(sha256(new Uint8Array([1])), Buffer.from(k.signPriv, 'base64url')).toDERRawBytes();
+    const der = p256.sign(sha256(new Uint8Array([1])), Buffer.from(k.signPriv, 'base64url'), { prehash: false, format: 'der' });
     expect(derToCompact(der)).toHaveLength(64);
   });
 

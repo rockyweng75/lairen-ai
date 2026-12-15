@@ -1,5 +1,5 @@
 import { checkPin, makePinRecord, normalizePinRecord, type PinCheck, type PinRecord } from '@home/shared';
-import { bytesToHex } from '@noble/ciphers/utils';
+import { bytesToHex } from '@noble/ciphers/utils.js';
 import * as Crypto from 'expo-crypto';
 import { readSecret, writeSecret } from './secrets';
 

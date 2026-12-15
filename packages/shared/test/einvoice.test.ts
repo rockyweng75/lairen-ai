@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyScan, invoiceNeedsRight, isValidProductBarcode, mergeInvoiceRight, normalizeProductName, parseInvoiceLeft, rocToIso, toBase64Url } from '../src';
-import { utf8ToBytes } from '@noble/ciphers/utils';
+import { utf8ToBytes } from '@noble/ciphers/utils.js';
 
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(8, '0');
 export function sampleLeft(opts: { number?: string; encoding?: 1 | 2; items?: Array<[string, number, number]>; total?: number; count?: number } = {}) {

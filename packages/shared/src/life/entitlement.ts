@@ -1,5 +1,5 @@
-import { ed25519 } from '@noble/curves/ed25519';
-import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 import { fromBase64Url, toBase64Url } from '../sync/crypto';
 import type { MeteoAccess } from './openMeteo';
 import type { TdxKeys } from './tdx';
@@ -99,7 +99,7 @@ export function signUnlockCode(payload: UnlockPayload | UnlockPayloadV1, private
 }
 
 export function unlockKeyPair(seed?: Uint8Array): { privateKey: string; publicKey: string } {
-  const priv = seed ?? ed25519.utils.randomPrivateKey();
+  const priv = seed ?? ed25519.utils.randomSecretKey();
   return { privateKey: toBase64Url(priv), publicKey: toBase64Url(ed25519.getPublicKey(priv)) };
 }
 

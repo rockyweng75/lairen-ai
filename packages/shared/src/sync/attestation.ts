@@ -1,9 +1,6 @@
-import { p256 } from '@noble/curves/p256';
-import { p384 } from '@noble/curves/p384';
-import { p521 } from '@noble/curves/p521';
-import { sha256 } from '@noble/hashes/sha256';
-import { sha384, sha512 } from '@noble/hashes/sha512';
-import { bytesToHex } from '@noble/hashes/utils';
+import { p256, p384, p521 } from '@noble/curves/nist.js';
+import { sha256, sha384, sha512 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { fromBase64Url } from './crypto';
 import { attestationChallenge, type DeviceIdentity } from './identity';
 
@@ -211,8 +208,8 @@ export function verifyCertSignature(cert: ParsedCert, issuer: ParsedCert): boole
       if (issuer.keyAlg !== OID.ecPublicKey) return false;
       const curve = issuer.curve === OID.p256 ? p256 : issuer.curve === OID.p384 ? p384 : issuer.curve === OID.p521 ? p521 : null;
       if (!curve) return false;
-      const s = curve.Signature.fromDER(cert.sig).toCompactRawBytes();
-      return curve.verify(s, digest, issuer.key, { lowS: false });
+      const s = curve.Signature.fromBytes(cert.sig, 'der').toBytes('compact');
+      return curve.verify(s, digest, issuer.key, { prehash: false, lowS: false });
     }
     if (issuer.keyAlg !== OID.rsa) return false;
     return rsaVerify(issuer.key, h, digest, cert.sig);

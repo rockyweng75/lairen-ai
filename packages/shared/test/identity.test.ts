@@ -6,8 +6,8 @@ import {
   receivePersonalKey, receiveRotatedKeys, sealHouseholdKey, signIdentity, softwareSigner, verifyIdentity, verifyP256,
   type DeviceIdentity, type HouseholdKeyRing, type MemberDevices, type RotationPlan,
 } from '../src';
-import { p256 } from '@noble/curves/p256';
-import { sha256 } from '@noble/hashes/sha256';
+import { p256 } from '@noble/curves/nist.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 if (!globalThis.crypto) (globalThis as unknown as { crypto: unknown }).crypto = webcrypto;
 
@@ -59,10 +59,10 @@ describe('裝置身分金鑰（#59）', () => {
   it('接受安全晶片的 DER 與 high-S 簽章', () => {
     const k = generateSoftwareIdentity();
     const msg = new TextEncoder().encode('hello');
-    const sig = p256.sign(sha256(msg), Buffer.from(k.signPriv, 'base64url'));
-    const der = sig.toDERRawBytes();
+    const sig = p256.Signature.fromBytes(p256.sign(sha256(msg), Buffer.from(k.signPriv, 'base64url'), { prehash: false }));
+    const der = sig.toBytes('der');
     expect(verifyP256(k.sign, msg, derToCompact(der))).toBe(true);
-    const high = new p256.Signature(sig.r, p256.CURVE.n - sig.s).toCompactRawBytes();
+    const high = new p256.Signature(sig.r, p256.Point.CURVE().n - sig.s).toBytes('compact');
     expect(verifyP256(k.sign, msg, high)).toBe(true);
     expect(verifyP256(k.sign, new TextEncoder().encode('hellO'), high)).toBe(false);
   });
