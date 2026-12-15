@@ -1,6 +1,6 @@
-import { p256 } from '@noble/curves/p256';
-import { sha256 } from '@noble/hashes/sha256';
-import { utf8ToBytes } from '@noble/ciphers/utils';
+import { p256 } from '@noble/curves/nist.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { utf8ToBytes } from '@noble/ciphers/utils.js';
 import { defaultRandom, fromBase64Url, toBase64Url, type RandomBytes } from './crypto';
 
 /**
@@ -55,7 +55,7 @@ export interface SoftwareIdentityKeys {
 function randomScalar(random: RandomBytes): Uint8Array {
   for (let i = 0; i < 16; i++) {
     const k = random(32);
-    if (p256.utils.isValidPrivateKey(k)) return k;
+    if (p256.utils.isValidSecretKey(k)) return k;
   }
   throw new Error('無法產生金鑰');
 }
@@ -75,14 +75,14 @@ export function softwareSigner(k: SoftwareIdentityKeys): IdentitySigner {
     sign: k.sign,
     agree: k.agree,
     hw: false,
-    signBytes: async (msg) => p256.sign(sha256(msg), fromBase64Url(k.signPriv)).toCompactRawBytes(),
+    signBytes: async (msg) => p256.sign(sha256(msg), fromBase64Url(k.signPriv), { prehash: false, lowS: false }),
     ecdh: async (peer) => p256SharedX(fromBase64Url(k.agreePriv), peer),
   };
 }
 
 /** DER（Android Signature SHA256withECDSA 的輸出）→ 64 bytes r‖s */
 export function derToCompact(der: Uint8Array): Uint8Array {
-  return p256.Signature.fromDER(der).toCompactRawBytes();
+  return p256.Signature.fromBytes(der, 'der').toBytes('compact');
 }
 
 /** 驗證 ECDSA P-256 簽章（接受 high-S：安全晶片不一定產生 low-S） */
@@ -91,7 +91,7 @@ export function verifyP256(pub: string | Uint8Array, msg: Uint8Array, sig: strin
     const s = typeof sig === 'string' ? fromBase64Url(sig) : sig;
     const k = typeof pub === 'string' ? fromBase64Url(pub) : pub;
     if (s.length !== 64 || k.length !== 65) return false;
-    return p256.verify(s, sha256(msg), k, { lowS: false });
+    return p256.verify(s, sha256(msg), k, { prehash: false, lowS: false });
   } catch {
     return false;
   }
@@ -102,7 +102,7 @@ export const isP256Pub = (s: unknown): s is string => {
   try {
     const b = fromBase64Url(s);
     if (b.length !== 65 || b[0] !== 4) return false;
-    p256.ProjectivePoint.fromHex(b).assertValidity();
+    p256.Point.fromBytes(b).assertValidity();
     return true;
   } catch {
     return false;

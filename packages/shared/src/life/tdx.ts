@@ -2,8 +2,8 @@ import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { TRA_STATIONS } from './traStations';
 import type { AccessBlocked, TdxAccess } from './entitlement';
-import { sha256 } from '@noble/hashes/sha256';
-import { utf8ToBytes } from '@noble/ciphers/utils';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { utf8ToBytes } from '@noble/ciphers/utils.js';
 import { toBase64Url } from '../sync/crypto';
 
 /**

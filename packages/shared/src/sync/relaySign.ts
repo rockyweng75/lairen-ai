@@ -1,6 +1,6 @@
-import { sha256 } from '@noble/hashes/sha256';
-import { bytesToHex } from '@noble/hashes/utils';
-import { utf8ToBytes } from '@noble/ciphers/utils';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { utf8ToBytes } from '@noble/ciphers/utils.js';
 import { defaultRandom, toBase64Url, type RandomBytes } from './crypto';
 import { verifyP256, type IdentitySigner } from './identity';
 

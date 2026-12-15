@@ -1,5 +1,5 @@
 import { fromBase64Url, toBase64Url } from './crypto';
-import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
+import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 
 /** 同步方式設定（存在每台裝置，跟著邀請碼給家人） */
 export type SyncConfig =

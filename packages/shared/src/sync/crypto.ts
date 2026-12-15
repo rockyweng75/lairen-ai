@@ -1,5 +1,5 @@
-import { gcm } from '@noble/ciphers/aes';
-import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils';
+import { gcm } from '@noble/ciphers/aes.js';
+import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 
 /**
  * 家庭金鑰加密（AES-256-GCM，純 JS 實作，手機與網頁通用）。
