@@ -150,7 +150,8 @@ describe('petArt', () => {
     expect(cat({ pattern: 'feather' })).toContain(`fill="${C.art.pet13}"`); // 布偶貓：藍眼
     const pal = C.palettes[DEFAULT_PET_PARTS.color], dark = petDarken(pal[0], 0.5);
     expect(cat({ pattern: 'vmark' })).toContain(`fill="${dark}"`); // 暹羅：耳朵、臉、腳、尾巴深色
-    expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="13" ry="7" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪
+    expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="12.5" ry="7" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪（後腳）
+    expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="8.6" ry="5.4" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪（前腳）
     const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
     expect(bodyLen(cat({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(cat({ pattern: 'belly' })) * 1.5); // 布偶貓：長毛長在外框上
   });
@@ -375,5 +376,25 @@ describe('轉身影格', () => {
     const p = { ...DEFAULT_PET_PARTS, habit: 'bird' } as PetParts;
     const withEars = petSvg(p, look, 'p', 'open', C, { turn: 1 }).svg, head = petSvg(p, look, 'p', 'open', C, { turn: 1, headOnly: true }).svg;
     expect(head.length).toBeLessThan(withEars.length);
+  });
+});
+
+describe('正面坐姿的前腳與大腿', () => {
+  const look = { full: 80, mood: 80, clean: 80, stage: 2 };
+  const art = (habit: string, body = 'round') => petSvg({ ...DEFAULT_PET_PARTS, habit, body } as never, look, 'gg', 'open', C).svg;
+  const armOf = (svg: string) => { const m = svg.match(/<g transform="translate\(([-\d.]+),([-\d.]+)\)"><g id="gga[lr]">/); return m ? { x: Number(m[1]), y: Number(m[2]) } : null; };
+  it('貓、貓科、獼猴、鹿的前腳落在地面、靠近身體中線，後腳在外側', () => {
+    for (const h of ['cat', 'leopardcat', 'macaque', 'deer']) for (const b of ['round', 'drop', 'square']) {
+      const svg = art(h, b), a = armOf(svg)!;
+      expect(Math.abs(a.x)).toBeLessThanOrEqual(13);
+      expect(svg).toContain(`cy="${-a.y - 6.5}" rx="8.6" ry="5.4"`); // 腳掌中心在地面上方 6.5（a.y 是腳柱圓頂中心，也是轉軸）
+    }
+  });
+  it('圓胖體型的肩膀比較低，前腳不會碰到嘴巴', () => {
+    expect(armOf(art('cat', 'square'))!.y).toBeGreaterThan(armOf(art('cat', 'drop'))!.y);
+  });
+  it('穿山甲維持抱胸的前腳，鳥沒有前腳', () => {
+    expect(art('pangolin')).not.toContain('rx="8.6" ry="5.4"');
+    expect(armOf(art('bird'))).toBeNull();
   });
 });
