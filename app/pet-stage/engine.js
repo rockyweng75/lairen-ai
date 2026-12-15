@@ -528,7 +528,7 @@
             const w = Math.sin(T * 26);
             rot = w * 6 * kick + g.side * 16 * inn; y = -Math.abs(Math.sin(T * 13)) * 5 * kick;
             sx *= 1 + 0.04 * kick * w; sy *= 1 - 0.05 * inn;
-            aL = -50 - Math.sin(T * 20) * 35 * kick; aR = 50 + Math.sin(T * 20 + 1) * 35 * kick;
+            if (LEG) { /* 落地前腳：兩隻腳輪流往上踢（踩腳踏車），不往內交叉 */ const s1 = Math.sin(T * 20); lL = (0.35 + Math.max(0, s1) * 0.5) * kick; lR = (0.35 + Math.max(0, -s1) * 0.5) * kick; aL = (18 + s1 * 14) * kick; aR = -(18 - s1 * 14) * kick; } else { aL = -50 - Math.sin(T * 20) * 35 * kick; aR = 50 + Math.sin(T * 20 + 1) * 35 * kick; }
             fL = Math.max(0, Math.sin(T * 22)) * 8 * kick; fR = Math.max(0, -Math.sin(T * 22)) * 8 * kick;
             em = g.en > 0.2 ? 'happy' : 'open'; mopen = g.en > 0.3; wag = g.en > 0.2;
           }
@@ -546,7 +546,7 @@
           else { inn = 1 - ease(Math.min(1, T / 0.5)); if (T > 0.5) act.done = true; }
           const eye = g.ph === 'hit' || (g.ph === 'down' && g.hits) ? 'happy' : 'open';
           y = -[6, 2, 11][g.hits % 3] * inn; sy *= 1 + 0.05 * inn; rot = -4 * inn;
-          aR = (g.th + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 5 : 0)) * inn; aL = 10 * inn;
+          aR = (g.th + (g.ph === 'up' && !RM ? Math.sin(t * 6) * 5 : 0)) * inn; aL = 10 * inn; cR = 0.001; /* 擊掌：舉高的前腳不自動縮短，掌心要舉得夠高 */
           if (g.ph === 'hit') { const q = Math.min(1, T / 0.2); sy *= 1 - 0.05 * Math.sin(Math.PI * q); mopen = true; }
           /* 掌心：舉起那隻前腳（翅膀）的最上緣（上一格畫好的位置） */
           const el = R.ar, wb = el && el.getBoundingClientRect();
