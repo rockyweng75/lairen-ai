@@ -151,6 +151,15 @@ lairen-ai/
 - [x] 說明頁列出所有指令與範例，可複製；日誌只記指令類型
 - 需實機：`adb shell am start -d "lairen://ask?text=衛生紙還剩幾包"`、各指令、長按圖示捷徑、`lairen://ask?voice=1`
 
+**讓手機 AI 使用來人**（#111，`@home/shared` ai/appFunctions；設定 → 讓手機 AI 使用來人）
+- [x] 9 個函式（與 #108、#110 共用）：唯讀 queryStock、searchAll、lifeInfo、upcoming；寫入 recordExpense、recordPurchase、markUsed、addShopping、addPlan 只送到來人等待確認
+- [x] 總開關（預設關）＋逐模組授權（預設倉管、生活資訊、家庭計劃；家計簿共用帳、車輛、通訊錄另開）；個人帳、電子寵物、上鎖模組不提供
+- [x] 唯讀只回最小欄位（不含價格與金額、私人聯絡人、電話）；不回金鑰、同步設定、其他家庭資料
+- [x] 收件匣重新驗證後在「來人」面板顯示確認卡（「手機 AI 送來 N 件待確認」），按確認才寫入
+- [x] AI 存取紀錄（本機，只記功能、時間、呼叫者、結果；可關閉、清除）；隱私權政策 3.15、docs/security.md §16
+- [ ] 111-B 原生註冊（`androidx.appfunctions` 1.0.0＋KSP、建置旗標）與 Kotlin 回答邏輯
+- 需實機：Android 16 以上、Gemini 說「用來人查衛生紙還有幾包」「用來人記午餐 120」（Pixel／Galaxy）
+
 **「來人」統一入口**（#107，`features/Lairen.tsx`、`data/lairen.ts`；取代助手分頁與重複入口）
 - [x] 底部分頁（#63 全 App 統一）正中間「來人」按鈕：點一下開半頁面板、按住直接說話；物品頁與設備頁頁首「問來人」
 - [x] 萬用輸入列即時分區：快速指令（`QUICK_COMMANDS`，與 #108 共用）、搜尋結果（物品、設備、共用帳目、行程、車輛；本機搜尋）、問來人（本機 Gemini → 線上模型 → 內建規則）、最近（本機，長按釘選）

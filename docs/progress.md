@@ -789,3 +789,9 @@
 - 舞台新增 `carry` 指令：走路／跑步時把球畫在嘴邊（側面在口鼻前、正面在下巴）
 - ar.ts：`arThrowAt`（拋物線）、`arFetchLeg`（一律用跑、0.5～2.5 秒、跨 ±180° 方向正確），有單元測試
 - 待實機：轉動手機時球是否固定在地上、跑去叼的路徑與縮放
+
+## 2026-12-15 #111-A 讓手機 AI 使用來人（函式層）
+- 查證：`androidx.appfunctions` 1.0.0 已正式版（compileSdk 37、AGP 9.1+，專案相容）；alpha→1.0 API 大改、註冊改由 KSP 產生；結果留言在 issue
+- `@home/shared` ai/appFunctions：9 個函式定義、輸入驗證、逐模組授權、最小欄位快照（去金額）、唯讀回答、寫入轉待確認、收件匣重新驗證、AI 存取紀錄（18 個測試）
+- App：設定頁 `/phone-ai`、`PhoneAiSync`（資料變動重寫快照、回到前景取收件匣）、「來人」面板顯示手機 AI 待確認、隱私權政策 1.2.6（3.15）、security.md §16
+- 原生橋接 `appFnBridge` 先是空殼（supported=false）；111-B 需實機：原生註冊與 Kotlin 回答邏輯

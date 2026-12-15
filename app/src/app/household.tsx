@@ -278,6 +278,7 @@ export default function HouseholdSettings() {
       <SettingsGroup title="通知與安全">
         <SettingsRow icon="bell" label="通知設定" onPress={() => router.push('/notification-settings')} testID="notify-settings-open" />
         <SettingsRow icon="admin" label="安全性" detail="安全等級、App 鎖、換手機" onPress={() => router.push('/security' as never)} testID="security-open" />
+        <SettingsRow icon="assistant" label="讓手機 AI 使用來人" detail="Gemini 等手機 AI 查詢、送來待確認" onPress={() => router.push('/phone-ai' as never)} testID="phone-ai-open" />
         <SettingsRow icon="key" label="家人共用金鑰" detail="把自備的 AI 與生活資訊金鑰分享給家人" onPress={() => router.push('/key-share' as never)} testID="key-share-open" />
       </SettingsGroup>
 

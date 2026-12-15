@@ -40,6 +40,8 @@ export interface LairenOpen {
   shared?: boolean;
   /** ＃110 其他 App 的連結指令（已解析驗證）：只帶入、不自動寫入 */
   external?: LinkResult;
+  /** issue 111：手機 AI（AppFunctions）送來的待確認（已重新驗證），依序產生確認卡 */
+  phoneAi?: LinkResult[];
 }
 
 interface LairenApi { open: (o?: LairenOpen) => void; close: () => void; visible: boolean; request: (LairenOpen & { at: number }) | null }
@@ -122,18 +124,18 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   const [rejected, setRejected] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** ＃110 連結指令：寫入類一律產生確認卡（標示來自其他 App），查詢與開畫面直接做 */
-  const runExternal = (r: LinkResult) => {
+  const runExternal = async (r: LinkResult) => {
     if (!r.ok) { setRejected(r.reason); return; }
     const c = r.command;
     switch (c.kind) {
       case 'ask':
-        if (c.text) void ask(c.text, true);
+        if (c.text) await ask(c.text, true);
         else if (c.voice) greetThenListen();
         else if (c.photo) void choosePhoto('camera');
         else input.current?.focus();
         return;
       case 'record':
-        if (c.text) void ask(c.text, true);
+        if (c.text) await ask(c.text, true);
         else if (allowed('ledger')) go('/ledger?action=add');
         else setNotice('家計簿沒有開啟或已上鎖');
         return;
@@ -172,7 +174,8 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
   useEffect(() => {
     if (!chat.loaded || !greet) return;
     const t0 = setTimeout(() => {
-      if (request.external) runExternal(request.external);
+      if (request.external) void runExternal(request.external);
+      else if (request.phoneAi) void (async () => { for (const r of request.phoneAi!) await runExternal(r); })();
       else if (request.shared) {
         const v = takeSharedIn();
         if (v?.image) void chat.sendPhoto(v.image.uri);
@@ -268,7 +271,7 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
             {/* 選單（輸入列左邊的鈕）：建議、快速指令、最近；固定在輸入列上方 */}
             {!q && menuOpen ? (
               <ScrollView style={{ maxHeight: 340, borderRadius: t.radius.lg, backgroundColor: t.c.surfaceSubtle }} contentContainerStyle={{ gap: t.space[4], padding: t.space[3] }} keyboardShouldPersistTaps="handled" testID="lairen-menu-panel">
-                {!request.external ? <SuggestCards show={(o) => setToast({ ...o, key: Date.now() })} onNavigate={go} testID="lairen-suggest" /> : null}
+                {!request.external && !request.phoneAi ? <SuggestCards show={(o) => setToast({ ...o, key: Date.now() })} onNavigate={go} testID="lairen-suggest" /> : null}
                 {sections.map((s) => block[s])}
               </ScrollView>
             ) : null}
@@ -314,6 +317,12 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
         {suggestions.length && !convo.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], paddingLeft: 36 }} testID="lairen-replies">
             {suggestions.map((s) => <Chip key={s} label={s} icon="assistant" onPress={() => void ask(s)} testID={`lairen-suggest-${s}`} />)}
+          </View>
+        ) : null}
+        {request.phoneAi ? (
+          <View style={{ padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.warningTint, gap: 2 }} testID="lairen-phone-ai">
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{`手機 AI 送來 ${request.phoneAi.length} 件待確認`}</Text>
+            <Text style={[t.type.caption, { color: t.c.ink2 }]}>{notice ?? '按確認才會寫入；不確認就不會記下。'}</Text>
           </View>
         ) : null}
         {request.external ? (

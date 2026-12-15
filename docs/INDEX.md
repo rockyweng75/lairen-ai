@@ -51,7 +51,7 @@
 - L902 支持開發、未來計畫、許願板（#55-A）
 - L913 使用聲明與法律文件（#90）
 
-## docs/security.md（61 KB，441 行）
+## docs/security.md（63 KB，451 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -101,6 +101,7 @@
   - L418 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
   - L427 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
 - L435 15. 家庭訊息（issue 104-A）
+- L442 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
 
 ## docs/sync-design.md（33 KB，262 行）
 
@@ -125,7 +126,7 @@
 - L245 8. 實作狀態（2026-11-13）
 - L259 9. 待確認
 
-## docs/handoff.md（56 KB，538 行）
+## docs/handoff.md（57 KB，547 行）
 
 - L6 1. 範圍與里程碑
 - L20 2. 專案結構
@@ -133,24 +134,24 @@
 - L49 4. API 清單
 - L78 5. 畫面對照與驗收條件
   - L82 共用
-  - L211 居家倉管
-  - L259 家計簿
-  - L285 家庭計劃
-  - L343 車輛管理
-  - L379 生活資訊
-  - L395 通訊錄（#106）
-  - L407 家庭訊息（issue 104-A，`/messages`）
-  - L417 電子寵物（#147）
-  - L467 日常小工具（#65-A，`/tools`）
-  - L483 支持開發、未來計畫、許願板（#55-A，`/support`）
-  - L494 Android 小工具（Widget）
-- L498 6. 測試重點
-- L505 7. CLAUDE.md 草稿
-- L512 必讀
-- L517 規則
-- L526 指令
-- L530 完成定義
-- L535 8. 給 Claude Code 的第一個任務（建議）
+  - L220 居家倉管
+  - L268 家計簿
+  - L294 家庭計劃
+  - L352 車輛管理
+  - L388 生活資訊
+  - L404 通訊錄（#106）
+  - L416 家庭訊息（issue 104-A，`/messages`）
+  - L426 電子寵物（#147）
+  - L476 日常小工具（#65-A，`/tools`）
+  - L492 支持開發、未來計畫、許願板（#55-A，`/support`）
+  - L503 Android 小工具（Widget）
+- L507 6. 測試重點
+- L514 7. CLAUDE.md 草稿
+- L521 必讀
+- L526 規則
+- L535 指令
+- L539 完成定義
+- L544 8. 給 Claude Code 的第一個任務（建議）
 
 ## docs/feedback.md（13 KB，145 行）
 
@@ -173,7 +174,7 @@
   - L128 公開 JSON
   - L137 擁有者操作
 
-## docs/progress.md（124 KB，792 行）
+## docs/progress.md（124 KB，798 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -243,3 +244,4 @@
 - L765 2026-12-14：剩餘優化項目
 - L773 2026-12-15 寵物正面坐姿外型
 - L787 2026-12-15 #174-C 帶出門丟球叼回
+- L793 2026-12-15 #111-A 讓手機 AI 使用來人（函式層）
