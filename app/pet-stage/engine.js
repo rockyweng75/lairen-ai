@@ -356,6 +356,8 @@
   };
   /* 坐姿↔側面的過渡、側面轉身、趴下的過渡；lieAmt＝側面目前趴下的程度（起身過渡用） */
   let vWant = false, vT0 = -9, vLie = 0, vTurn = false, vTurnBack = false, vTurnD = 1, turnShown = 0, lieAmt = 0, viewSide = false, viewT = -9, faceCur = 1, faceShown = 1, faceFrom = 1, turnT = -9, lieKey = '', lieT0 = -9;
+  /** 原地轉圈的橫向縮放：轉到側面時保留厚度，不會縮成一條線 */
+  const turnK = (c) => (c < 0 ? -1 : 1) * Math.max(0.3, Math.abs(c));
   const faceOf = (a) => (a.face == null ? (a.face = walkX < 200 ? 1 : -1) : a.face);
   let evoGlow = 0, evoOn = false, popT = -9;
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
@@ -400,7 +402,7 @@
     handOn = false; heldOn = false;
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
-    /* 落地前腳（貓、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
+    /* 落地前腳（貓、狗、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
     const LEG = !!(R.al && R.al.dataset.leg); let lL = 0, lR = 0, dL = 0, dR = 0, cL = 0, cR = 0, tk = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
@@ -428,11 +430,11 @@
         } else { const l = Math.sin(t * 12) > 0; aR = 95 + Math.sin(t * 12) * 15; rot = -8; mopen = l; em = 'closed'; if (p > 0.6) { aR = 85; aL = -85 + Math.sin(t * 10) * 20; rot = Math.sin(t * 10) * 4; } } break;
         case 'slowblink': em = p > 0.25 && p < 0.7 ? 'closed' : 'happy'; if (p > 0.72 && !act.once) { act.once = 1; spawn('heart', walkX, 190); } break;
         case 'loaf': { const q = ease(Math.min(1, p * 3)) * (p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1); sy *= 1 - 0.14 * q; sx *= 1 + 0.07 * q; if (LEG) { tk = q; aL = aR = 0; } else { aL = -70 * q; aR = 70 * q; } em = p > 0.3 && p < 0.85 ? 'closed' : 'open'; } break;
-        case 'playbow': { const q = Math.sin(Math.PI * p); rot = 16 * q; y = 3 * q; wag = true; em = 'happy'; mopen = p > 0.3 && p < 0.7; aL = -30 * q; aR = 30 * q; } break;
+        case 'playbow': { const q = Math.sin(Math.PI * p); rot = 16 * q; y = 3 * q; wag = true; em = 'happy'; mopen = p > 0.3 && p < 0.7; if (LEG) { cL = cR = 0.42 * q; aL = 28 * q; aR = -28 * q; } else { aL = -30 * q; aR = 30 * q; } } break;
         case 'rollover': piv = true; rot = 360 * ease(p); aL = 130; aR = -130; em = 'happy'; mopen = true; y = -Math.sin(Math.PI * p) * 10; break;
         case 'pant': mopen = true; sy *= 1 + 0.035 * Math.sin(t * 30); em = 'happy'; wag = true; break;
         case 'headtilt': rot = 18 * Math.sin((Math.min(1, p * 3) * Math.PI) / 2) * (p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1); em = 'wow'; if (!act.once) { act.once = 1; spawn('text', walkX + 40, 190, '？'); } break;
-        case 'binky': { const J = jumpS(p, 48); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.35 && p < 0.7 ? Math.cos(((p - 0.35) / 0.35) * Math.PI * 2) : 1); rot = p > 0.22 && p < 0.82 ? Math.sin(((p - 0.22) / 0.6) * Math.PI * 2) * 28 : 0; } em = 'happy'; aL = 90; aR = -90; break;
+        case 'binky': { const J = jumpS(p, 48); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.35 && p < 0.7 ? turnK(Math.cos(((p - 0.35) / 0.35) * Math.PI * 2)) : 1); rot = p > 0.22 && p < 0.82 ? Math.sin(((p - 0.22) / 0.6) * Math.PI * 2) * 28 : 0; } em = 'happy'; aL = 90; aR = -90; break;
         case 'nose': look = Math.sin(t * 3) * 3; break;
         case 'thump': { const ph = (t - act.t0) % 0.45; y = ph < 0.12 ? -6 * Math.sin((ph / 0.12) * Math.PI) : 0; if (ph < 0.03 && Math.random() < 0.9) for (let i = 0; i < 2; i++) spawn('dust', walkX + 20, 250); em = 'open'; rot = -3; } break;
         case 'flop': { piv = true; const q = p < 0.25 ? ease(p / 0.25) : p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1; rot = 78 * q; y = -4 * q; em = q > 0.6 ? 'closed' : 'open'; aL = aR = 0; } break;
@@ -447,7 +449,7 @@
         case 'backscratch': rot = Math.sin(t * 6) * 9; y = -Math.abs(Math.sin(t * 6)) * 3; em = 'closed'; mopen = true; aL = 30; aR = -30; break;
         case 'sniff': look = Math.sin(t * 8) * 2; rot = 7; em = 'open'; break;
         case 'stalk': { const q = Math.min(1, p * 4) * (p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1); sy *= 1 - 0.18 * q; sx *= 1 + 0.08 * q; if (act.to == null) act.to = Math.max(110, Math.min(270, walkX + (walkX > 200 ? -60 : 60))); walkX = act.from + (act.to - act.from) * ease(p); em = 'open'; look = (act.to > act.from ? 1 : -1) * 4; aL = -20 * q; aR = 20 * q; } break;
-        case 'pounce': if (p < 0.4) { sy *= 1 - 0.15 * Math.sin(((p / 0.4) * Math.PI) / 2); em = 'wow'; } else { const u = (p - 0.4) / 0.6; y = -Math.sin(Math.PI * u) * 32; sx *= 1 + 0.08 * Math.sin(Math.PI * u); aL = -70; aR = 70; em = 'happy'; } break;
+        case 'pounce': if (p < 0.4) { sy *= 1 - 0.15 * Math.sin(((p / 0.4) * Math.PI) / 2); em = 'wow'; } else { const u = (p - 0.4) / 0.6; y = -Math.sin(Math.PI * u) * 32; sx *= 1 + 0.08 * Math.sin(Math.PI * u); if (LEG) { const q = Math.sin(Math.PI * u); lL = lR = 0.75 * q; aL = 22 * q; aR = -22 * q; } else { aL = -70; aR = 70; } em = 'happy'; } break;
         case 'curl': { piv = true; const q = p < 0.25 ? ease(p / 0.25) : p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1; sy *= 1 - 0.25 * q; sx *= 1 - 0.08 * q; aL = -80 * q; aR = 80 * q; em = 'closed'; rot = p > 0.3 && p < 0.8 ? ((p - 0.3) / 0.5) * 360 : 0; } break;
         case 'dig': aL = -40 + Math.sin(t * 18) * 40; aR = 40 + Math.sin(t * 18 + Math.PI) * 40; rot = 10; y = 2; em = 'closed'; if (Math.random() < 0.3) spawn('dust', walkX + (Math.random() - 0.5) * 40, 250); break;
         case 'tongue': mopen = true; em = 'happy'; rot = -4; if (p > 0.15 && !act.once) { act.once = 1; const K = META.k * 1.35; spawn('tongue', walkX + 4, 255 + (META.fy + 20) * K); } break;
@@ -468,7 +470,7 @@
         case 'tuck': { const s1 = Math.sin(p * Math.PI * 5); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 2; } break;
         case 'puff': y = p < 0.18 ? -Math.sin((p / 0.18) * Math.PI) * 16 : Math.sin(t * 40) * 0.6; sy *= 1.07; em = 'wow'; if (p < 0.05 && !act.once) { act.once = 1; spawn('text', walkX + 30, 185, '！'); } break;
         case 'run': { const dir = act.to > act.from ? 1 : -1, s1 = Math.sin(p * Math.PI * 12); walkX = act.from + (act.to - act.from) * e; y = -Math.abs(s1) * 9; rot = dir * 8 + s1 * 2; sy *= 1 - 0.04 * Math.abs(s1); aL = s1 * 40; aR = -aL; look = dir * 5; em = 'happy'; wag = true; fL = Math.max(0, s1) * 8; fR = Math.max(0, -s1) * 8; if (Math.random() < 0.25) spawn('dust', walkX - dir * 30, 252); } break;
-        case 'hop': { const J = jumpS(p, 30); y = J.y; sx *= J.sx; sy *= J.sy; } aL = 40; aR = -40; flap = Math.sin(t * 30) * 25; break;
+        case 'hop': { const J = jumpS(p, 30); y = J.y; sx *= J.sx; sy *= J.sy; if (LEG) { const q = Math.min(1, -J.y / 8); lL = lR = 0.5 * q; aL = 12 * q; aR = -12 * q; } else { aL = 40; aR = -40; } } flap = Math.sin(t * 30) * 25; break;
         case 'stretch': sy *= 1 + 0.12 * Math.sin(Math.PI * p); sx *= 1 - 0.06 * Math.sin(Math.PI * p); aL = 150 * Math.sin(Math.PI * p); aR = -aL; if (p > 0.25 && p < 0.75) em = 'closed'; break;
         case 'yawn': sy *= 1 + 0.08 * Math.sin(Math.PI * p); if (p > 0.2 && p < 0.8) { em = 'closed'; mopen = true; } break;
         case 'wave': aR = -120 + Math.sin(t * 14) * 25; mopen = p > 0.2 && p < 0.8; em = p > 0.3 ? 'happy' : 'open'; rot = -3; break;
@@ -701,9 +703,9 @@
         case 'kick': { const s1 = Math.sin(t * 9); fR = Math.max(0, s1) * 7; look = 3; rot = 3; y = 1; if (s1 > 0.95 && Math.random() < 0.5) spawn('dust', walkX + 22, 250); } break;
         case 'shiver': sx *= 1 + 0.025 * Math.sin(t * 70); rot = Math.sin(t * 55) * 2.5; sy *= 0.94; em = 'closed'; aL = -30; aR = 30; if (Math.random() < 0.02) spawn('sweat', walkX + 24, 200); break;
         case 'sneeze': if (p < 0.45) { const q = ease(p / 0.45); piv = true; rot = -9 * q; sy *= 1 + 0.05 * q; em = 'closed'; } else { const q = (p - 0.45) / 0.55; piv = true; rot = 12 * (1 - q) * (q < 0.2 ? q / 0.2 : 1); em = q < 0.3 ? 'closed' : 'open'; mopen = q < 0.25; if (!act.once) { act.once = 1; spawn('text', walkX + 48, 172, '哈啾！'); for (let i = 0; i < 4; i++) spawn('drop', walkX + 10, 230); } } break;
-        case 'bounce': { const J = jumpS(p, 16, 3); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'happy'; wag = true; aL = 60; aR = -60; if (p > 0.5 && !act.once) { act.once = 1; spawn('heart', walkX, 185); } break;
+        case 'bounce': { const J = jumpS(p, 16, 3); y = J.y; sx *= J.sx; sy *= J.sy; if (LEG) { const q = Math.min(1, -J.y / 6); lL = lR = 0.45 * q; aL = 14 * q; aR = -14 * q; } else { aL = 60; aR = -60; } } em = 'happy'; wag = true; if (p > 0.5 && !act.once) { act.once = 1; spawn('heart', walkX, 185); } break;
         case 'hum': em = 'happy'; rot = Math.sin(t * 4) * 6; wag = true; mopen = Math.sin(t * 6) > 0.4; if (Math.random() < 0.04) spawn('note', walkX + 24, 195); break;
-        case 'spin': { const J = jumpS(p, 18); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.22 && p < 0.82 ? Math.cos(((p - 0.22) / 0.6) * Math.PI * 2) : 1); } em = 'happy'; aL = 90; aR = -90; break;
+        case 'spin': { const J = jumpS(p, 18); y = J.y; sy *= J.sy; sx *= J.sx * (p > 0.22 && p < 0.82 ? turnK(Math.cos(((p - 0.22) / 0.6) * Math.PI * 2)) : 1); if (LEG) { const q = Math.min(1, -J.y / 6); lL = lR = 0.5 * q; aL = aR = 0; } else { aL = 90; aR = -90; } } em = 'happy'; break;
         case 'jump': { const J = jumpS(p, 38, 2); y = J.y; sx *= J.sx; sy *= J.sy; } em = 'star'; mopen = true; aL = 130; aR = -130; flap = Math.sin(t * 30) * 25; if (Math.random() < 0.12) spawn('star', walkX + (Math.random() - 0.5) * 70, 190); break;
         case 'evolve': {
           /* 進化：先縮起來蓄力 → 全身發光變成白色剪影，在新舊大小之間越閃越快 → 最亮時換成新外型 → 光散開、星星爆開 → 開心彈一下 */
@@ -889,7 +891,7 @@
       const frightF = em === 'wow' || (catL && act && act.n === 'bath' && (t - act.t0) / act.d < 0.65);
       if (R.tw) R.tw.setAttribute('transform', sadF && !wag ? `rotate(${R.tsd * 65}) scale(.8)` : `rotate(${r(wag ? Math.sin(t * 16) * 28 : Math.sin(t * 2) * 6)})`);
       if (R.el) [[R.el, -1], [R.er, 1]].forEach(([el, sd]) => { if (!el) return; const a = frightF ? 35 : earA; el.setAttribute('transform', a ? `rotate(${sd * a},${el.dataset.bx},${el.dataset.by})` : ''); });
-      if (LEG) [[R.al, aL, lL, dL, cL], [R.ar, aR, lR, dR, cR]].forEach(([el, a, l, d, c]) => { const L = +el.dataset.leg, ty = -l * (0.4 * L + 8) + tk * L * 0.72, ys = (1 - 0.6 * Math.min(1, l)) * (1 - 0.72 * tk) * (1 - c); el.setAttribute('transform', `translate(${r(d)},${r(ty)}) rotate(${r(a)}) scale(1,${r(ys * 100) / 100})`); el.style.opacity = tk > 0.01 ? r(1 - 0.85 * tk) : ''; });
+      if (LEG) [[R.al, aL, lL, dL, cL], [R.ar, aR, lR, dR, cR]].forEach(([el, a, l, d, c]) => { const L = +el.dataset.leg, ty = -l * (0.4 * L + 8) + tk * L * 0.72, ys = (1 - 0.6 * Math.min(1, l)) * (1 - 0.72 * tk) * (1 - c - (c ? 0 : Math.min(0.36, Math.max(0, Math.abs(a) - 10) / 250))); el.setAttribute('transform', `translate(${r(d)},${r(ty)}) rotate(${r(a)}) scale(1,${r(ys * 100) / 100})`); el.style.opacity = tk > 0.01 ? r(1 - 0.85 * tk) : ''; });
       else if (R.al) R.al.setAttribute('transform', `rotate(${r(aL)})`);
       if (R.fl) { R.fl.setAttribute('transform', `translate(0,${r(-fL)})`); R.fr.setAttribute('transform', `translate(0,${r(-fR)})`); }
       if (R.ar && !LEG) R.ar.setAttribute('transform', `rotate(${r(aR)})`);
