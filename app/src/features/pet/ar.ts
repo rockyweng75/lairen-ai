@@ -130,6 +130,23 @@ export function arWalkAt(from: ArAngles, to: ArAngles, u: number): ArAngles {
   return { yaw: wrapAngle(from.yaw + wrapAngle(to.yaw - from.yaw) * q), pitch: from.pitch + (to.pitch - from.pitch) * q };
 }
 
+/**
+ * issue 174-C AR 丟球：點畫面任一處，球從手邊（畫面下緣中間）拋過去，寵物跑過去叼起來、跑回你面前放下，可以再丟。
+ * 球飛行時間、沒再丟多久結束（秒）。
+ */
+export const AR_THROW_SEC = 0.7;
+export const AR_FETCH_IDLE = 20;
+/** 球在畫面上的拋物線（u＝0～1）：越遠拋越高，最後落在 to */
+export function arThrowAt(from: { x: number; y: number }, to: { x: number; y: number }, u: number): { x: number; y: number } {
+  const q = Math.max(0, Math.min(1, u)), h = Math.max(40, Math.hypot(to.x - from.x, to.y - from.y) * 0.45);
+  return { x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q - h * 4 * q * (1 - q) };
+}
+/** 撿球的一趟（去或回）：一律用跑，時間依角距離（0.5～2.5 秒）；不論遠近都跑過去（不瞬移） */
+export function arFetchLeg(from: ArAngles, to: ArAngles): ArWalk {
+  const dy = wrapAngle(to.yaw - from.yaw), d = Math.hypot(dy, to.pitch - from.pitch);
+  return { dur: Math.min(2.5, Math.max(0.5, d / AR_RUN_SPEED)), run: true, dir: dy >= 0 ? 1 : -1 };
+}
+
 /** 腳底是否在畫面內（留一點邊） */
 export const arOnScreen = (p: { x: number; y: number }, view: Size, margin = 0) =>
   p.x >= -margin && p.x <= view.w + margin && p.y >= -margin && p.y <= view.h + margin;
