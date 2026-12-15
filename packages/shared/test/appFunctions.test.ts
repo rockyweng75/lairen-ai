@@ -75,6 +75,9 @@ describe('授權過濾', () => {
     expect(appFnAccess('recordExpense', withLedger, { enabled: ALL, locked: ['ledger'] })).toMatchObject({ code: 'locked' });
     expect(appFnAccess('queryStock', on, { enabled: ['life'], locked: [] })).toMatchObject({ code: 'notGranted' });
     expect(appFnOpenModules(on, { enabled: ALL, locked: ['inventory'] })).toEqual(['life', 'plans']);
+    // 助手上鎖：手機 AI 全部不提供
+    expect(appFnOpenModules(on, { enabled: ALL, locked: ['assistant'] })).toEqual([]);
+    expect(appFnAccess('queryStock', on, { enabled: ALL, locked: ['assistant'] })).toMatchObject({ code: 'locked' });
   });
 });
 

@@ -40,7 +40,7 @@ export default function PhoneAi() {
         <SettingsGroup>
           <SettingsRow icon="assistant" label="讓手機 AI 使用來人" detail={s.enabled ? '已開放下面勾選的模組' : '關閉時手機 AI 什麼都讀不到'} right={sw(s.enabled, (v) => save({ ...s, enabled: v }, v ? '已開放手機 AI 使用來人' : '已關閉手機 AI 使用來人'), '讓手機 AI 使用來人', 'phone-ai-enabled')} testID="phone-ai-main" />
         </SettingsGroup>
-        <SettingsGroup title="開放的模組" footer="上鎖的模組即使打開也不提供；個人帳、電子寵物、金鑰與同步設定一律不提供。" testID="phone-ai-modules">
+        <SettingsGroup title="開放的模組" footer="上鎖的模組即使打開也不提供，「助手」上鎖時全部不提供；個人帳、電子寵物、金鑰與同步設定一律不提供。" testID="phone-ai-modules">
           {APP_FN_MODULES.map((m) => (
             <SettingsRow key={m} icon={ICON[m]} label={APP_FN_MODULE_LABEL[m]} detail={NOTE[m]} disabled={!s.enabled} right={sw(s.modules.includes(m), (v) => toggleModule(m, v), `開放${APP_FN_MODULE_LABEL[m]}`, `phone-ai-module-${m}`, !s.enabled)} testID={`phone-ai-row-${m}`} />
           ))}

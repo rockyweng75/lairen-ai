@@ -134,13 +134,15 @@ export function normalizeAppFnSettings(v: unknown): AppFnSettings {
 
 /** 實際開放的模組：有授權、模組有啟用、沒有上鎖 */
 export function appFnOpenModules(settings: AppFnSettings, ctx: { enabled: readonly string[]; locked: readonly string[] }): AppFnModule[] {
-  if (!settings.enabled) return [];
+  if (!settings.enabled || ctx.locked.includes('assistant')) return [];
   return settings.modules.filter((m) => (m === 'contacts' || ctx.enabled.includes(m)) && !ctx.locked.includes(m));
 }
 
 /** 這次呼叫是否可以做（總開關、模組授權、上鎖） */
 export function appFnAccess(name: AppFnName, settings: AppFnSettings, ctx: { enabled: readonly string[]; locked: readonly string[] }): { ok: true } | AppFnError {
   if (!settings.enabled) return err('disabled', '來人沒有開放手機 AI 使用，請到來人的設定打開');
+  // 「助手」上鎖：AI 存取一律要先解鎖，手機 AI 不提供
+  if (ctx.locked.includes('assistant')) return err('locked', '來人的助手已上鎖，請打開來人解鎖');
   const m = APP_FN_DEFS[name].module;
   if (!m) return appFnOpenModules(settings, ctx).length ? { ok: true } : err('notGranted', '沒有開放任何模組給手機 AI');
   if (!settings.modules.includes(m)) return err('notGranted', `「${APP_FN_MODULE_LABEL[m]}」沒有開放給手機 AI`);
