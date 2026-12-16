@@ -55,8 +55,10 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('complete-submit').click();
   await A.getByText(/已完成採購・入庫 2 項・金額待補/).waitFor();
   console.log('list after purchase:', await A.getByTestId('shop-衛生紙').count());
-  await A.getByText('復原').click();
+  await A.getByTestId('toast-undo').click();
   await A.getByText('已復原').waitFor();
+  // 完成採購後會進到這次採購的詳情頁；回到採購清單
+  if (!/\/shopping/.test(A.url())) await A.goto('http://localhost:8081/shopping');
   await A.getByTestId('shop-衛生紙').waitFor();
   console.log('undo restored list');
   // 再完成一次（總額留空 → 待補）
@@ -65,6 +67,7 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByText(/已完成採購/).waitFor();
 
   // 首頁補金額
+  if (!/\/shopping/.test(A.url())) await A.goto('http://localhost:8081/shopping');
   await A.getByTestId('tab-home').click();
   await A.getByTestId('home-pending-amount').waitFor();
   await A.getByText('補金額').click();
@@ -92,7 +95,8 @@ const SHOTS = process.argv[2] ?? '.';
   console.log('effects:', (await A.getByTestId('add-effects').textContent()).replace(/\s+/g, ' '));
   await shot(A, 'p4-confirm');
   await A.getByTestId('add-commit').click();
-  await A.getByTestId('add-done').waitFor();
+  // 確認寫入後直接開「這次採購」詳情頁
+  await A.waitForURL(/\/purchase\/[^/]+/);
 
   // 家計簿
   await A.goto('http://localhost:8081/home');

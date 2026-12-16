@@ -863,4 +863,4 @@
 - #217 有 Fab 的頁面空白狀態不再放新增按鈕；#218 生活資訊分頁標題用分類名稱（5 項以上依規格維持 Chip 列）
 - #219 新元件 `HeaderAction`（圖示＋短文字）：物品、採購頁首最多 2 個，家庭計劃捷徑移到頁內；#220 通知時間與提前天數失焦即存、可復原；#221 SwipeRow 移除握把線、空白提示靠上
 - 規則寫進 design/brand.md 與 Fab、EmptyState、SwipeRow README
-- 驗證：app 617、tsc、web export、e2e 新增 layout（全部通過）、anniversary、calendar-sync、life、life-more、modules、plan-push、poll、contacts、today、nav、m6（修正過時的低庫存導頁步驟）通過；m2 後段引用已移除的 `add-done`，main 上同樣失敗（既有）
+- 驗證：app 617、tsc、web export、e2e 新增 layout（全部通過）、anniversary、calendar-sync、life、life-more、modules、plan-push、poll、contacts、today、nav、m6（修正過時的低庫存導頁步驟）通過、m2（改為完成採購後進詳情頁的新流程）
