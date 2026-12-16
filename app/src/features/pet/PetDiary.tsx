@@ -1,7 +1,7 @@
 import type { PetParts } from '@home/shared';
 import { forwardRef, type ComponentRef } from 'react';
 import { Text, View } from 'react-native';
-import { Card } from '../../components';
+import { Card, Icon } from '../../components';
 import { useTheme } from '../../theme';
 import { PetThumb, type PetLook } from './PetCard';
 import { PET_DIARY_STICKERS, type PetDiaryDay, type PetDiaryMonth, type PetDiarySticker } from './places';
@@ -15,9 +15,10 @@ function Stickers({ list }: { list: readonly PetDiarySticker[] }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[1] }}>
       {list.map((s) => (
-        <Text key={s} style={[t.type.caption, { color: t.accent, backgroundColor: t.accentTint, borderRadius: t.radius.pill, paddingHorizontal: t.space[2], paddingVertical: t.space[1], overflow: 'hidden' }]} testID={`pet-diary-sticker-${s}`}>
-          ★ {PET_DIARY_STICKERS[s]}
-        </Text>
+        <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], backgroundColor: t.accentTint, borderRadius: t.radius.pill, paddingHorizontal: t.space[2], paddingVertical: t.space[1] }} testID={`pet-diary-sticker-${s}`}>
+          <Icon name="star" size={14} color={t.accent} />
+          <Text style={[t.type.caption, { color: t.accent }]}>{PET_DIARY_STICKERS[s]}</Text>
+        </View>
       ))}
     </View>
   );
