@@ -10,6 +10,7 @@ import { useTheme } from '../theme';
 import { NOTIFY_ICON } from '../features/icons';
 import { Icon } from '../components/Icon';
 import { SuggestSettings } from '../features/SuggestSettings';
+import { PetPushSettings } from '../features/pet/PetPushSettings';
 
 const LEAD_HINT: Partial<Record<NotifyCategory, string>> = { Expiry: '到期前幾天', Maintenance: '保養日前幾天', Todo: '到期前幾天（0＝當天）', Vehicle: '稅費、保險、驗車前幾天', Loan: '親友借用歸還日前幾天' };
 
@@ -75,6 +76,7 @@ export default function NotificationSettings() {
         </Card>
 
         <SuggestSettings />
+        <PetPushSettings />
 
         <Text style={[t.type.caption, { color: t.c.muted }]}>{admin ? '你是管理者，可以設定每類通知「誰收到」與提前天數（全家適用）。' : '「誰收到」與提前天數由管理者設定。'}</Text>
         {NOTIFY_CATEGORIES.map((c) => (

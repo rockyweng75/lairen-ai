@@ -69,7 +69,7 @@ export const PET_COLOR_NAMES = ['薄荷', '奶茶', '粉桃', '天空', '灰灰'
 export const PET_SCENE_OPTIONS = {
   time: [['auto', '依現在時間', 1], ['day', '白天', 1], ['dusk', '黃昏', 1], ['night', '夜晚', 1]],
   season: [['spring', '春', 1], ['summer', '夏', 1], ['autumn', '秋', 1], ['winter', '冬', 1]],
-  weather: [['sunny', '晴', 1], ['cloudy', '多雲', 1], ['rain', '下雨', 1], ['snow', '下雪', 1]],
+  weather: [['auto', '跟著現在', 1], ['sunny', '晴', 1], ['cloudy', '多雲', 1], ['rain', '下雨', 1], ['snow', '下雪', 1]],
   far: [['hill', '山丘', 1], ['city', '城市', 1], ['window', '室內', 1], ['sea', '海邊', 3], ['forest', '森林', 3], ['street', '街景', 5]],
   ground: [['grass', '草地', 1], ['wood', '木地板', 1], ['carpet', '地毯', 1], ['sand', '沙灘', 1], ['brick', '紅磚', 1]],
 } as const satisfies Record<string, readonly PetOption[]>;

@@ -18,9 +18,11 @@ export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
  * 領養與自訂（issue 147）：寵物部位、顏色、背景；未解鎖的選項標示所需等級。
  * 預覽即時更新，按「儲存」才寫入（可復原）。
  */
-export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage }: {
+export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage, persona }: {
   visible: boolean; onClose: () => void; initial: PetDraft; level: number; adopting: boolean;
   onSave: (d: PetDraft) => string | null; look: PetLook; stage: number;
+  /** issue 201 個性：[代號, 名稱, 說明]（由寵物 id 固定） */
+  persona?: readonly [string, string, string];
 }) {
   const t = useTheme();
   const { width: winW } = useWindowDimensions();
@@ -138,6 +140,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
             ? <PetSceneImage id="preview" parts={d.parts} scene={d.scene} look={look} stage={stage} time={now} height={120} emote={false} />
             : <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />}
         </View>
+        {persona ? <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]} testID="pet-persona-info">個性：{persona[1]}・{persona[2]}</Text> : null}
         {step === 'type' ? <Text style={[t.type.label, { color: t.c.ink2, textAlign: 'center' }]}>第 1 步：選寵物類型</Text> : <>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={[t.type.label, { color: t.c.ink2 }]}>{adopting ? `第 2 步：自訂${habitName}（領養後只能換配件）` : `${habitName}・換配件`}</Text>

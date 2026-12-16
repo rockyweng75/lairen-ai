@@ -1,4 +1,4 @@
-// 電子寵物（issue 147、156）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
+// 電子寵物（issue 147、156、197、200）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
 // 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
@@ -6,7 +6,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['camera'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['camera', 'geolocation'], geolocation: { latitude: 22.627345, longitude: 120.310712 } });
   for (const host of ['https://api.open-meteo.com/**', 'https://air-quality-api.open-meteo.com/**', 'https://vipmbr.cpc.com.tw/**', 'https://data.gov.tw/**', 'https://www.dgpa.gov.tw/**']) {
     await ctx.route(host, (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '' }));
   }
@@ -42,6 +42,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-save').click();
     await p.getByText('已領養「小藍」').waitFor();
     await p.getByTestId('pet-stage').waitFor();
+    check(await p.getByTestId('pet-persona').textContent().then((x) => /個性：(黏人|獨立|貪吃|好動|愛睡)/.test(x)), '顯示寵物個性');
     await p.waitForTimeout(1500);
     const frame = p.frameLocator('[data-testid="pet-stage"] iframe');
     check(await frame.locator('#pa g').count() > 5, '舞台畫出寵物');
@@ -130,6 +131,8 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await p.getByTestId('pet-sec-acc').waitFor({ timeout: 5000 }).then(() => true, () => false), '可以換配件');
     await p.getByTestId('pet-tab').getByText('背景').click();
     await p.getByTestId('pet-sec-weather').click();
+    // issue 197：天氣可選「跟著現在」（沒有天氣快取時畫成晴天）
+    check(await p.getByTestId('pet-weather-auto').getByText('跟著現在').waitFor({ timeout: 5000 }).then(() => true, () => false), '天氣可選「跟著現在」');
     await p.getByTestId('pet-weather-snow').click();
     // 新場景依等級解鎖（#158）：海邊 Lv.3 還沒解鎖；室內 Lv.1，換遠景時帶入木地板
     await p.getByTestId('pet-sec-far').click();
@@ -189,6 +192,19 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-ar-walk').click();
     check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');
     await p.screenshot({ path: 'e2e/pet-ar.png' });
+    // issue 202 記下地點 → 寵物頁「散步日記」依月份列出（只顯示鄉鎮區）
+    check(!(await p.getByTestId('pet-diary').count()), '還沒記地點時沒有散步日記');
+    await p.getByTestId('pet-ar-here').click();
+    await p.getByText('已記下：高雄市新興區').first().waitFor({ timeout: 15000 });
+    await p.goto(`${APP}/pet`);
+    await p.getByTestId('pet-diary').waitFor({ timeout: 10000 });
+    check((await p.getByTestId('pet-diary').textContent()).includes('新興區'), '寵物頁散步日記列出鄉鎮區');
+    // issue 200 通知設定的「電子寵物」：兩個開關預設開，關掉有提示列
+    await p.goto(`${APP}/notification-settings`);
+    await p.getByTestId('ns-pet').waitFor({ timeout: 10000 });
+    check(await p.getByTestId('ns-pet-mine').locator('input').isChecked() && await p.getByTestId('ns-pet-family').locator('input').isChecked(), '寵物推播預設開');
+    await p.getByTestId('ns-pet-family').click();
+    check(await p.getByText('已關閉家人的寵物提醒').isVisible().catch(() => false), '關掉家人的寵物提醒');
   } catch (e) {
     fails.push(String(e).slice(0, 300));
     await p.screenshot({ path: 'e2e/pet-fail.png' }).catch(() => {});

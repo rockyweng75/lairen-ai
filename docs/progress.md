@@ -812,3 +812,41 @@
 - relay Dockerfile 維持 TS 5.6：TS 7 編譯器放在 optional 平台套件，`--omit=optional` 會裝不到；relay 開發用 ts-node 自帶 5.6
 - @types/node 維持 22（與 Node 22 一致），dependabot 忽略 @types/node 大版
 - 驗證：shared 949、app 607、relay 39、三個 tsc、web export、e2e pet
+
+## 2026-12-16 #197 寵物天氣與時段反應
+- shared `petWeather.ts`：WMO 代碼→舞台天氣、現在這個小時的天氣（台北時間、體感溫度優先）、`resolvePetScene`（auto 換實際天氣＋冷熱）、`petWeatherMoods`、`PET_WEATHER_MOTIONS`；Scene.Weather 加 `auto`（跟著現在）
+- App `features/pet/weather.ts`：只讀生活資訊快取（不另外抓網路），生活資訊停用或上鎖時當作沒有天氣；`PetSceneImage` 與寵物頁舞台都先換成實際天氣
+- 舞台：躲雨（先走到窩，鳥翅膀遮頭）、抖水、看窗外、撲雪花、聞雪、雪地腳印、喘氣、貼地趴、縮成一團、夢泡泡；動作可串接（`act.next`）
+- 新寵物預設天氣維持「晴」（#197 待擁有者決定是否改為「跟著現在」）
+- 驗證：shared 955、app 607、tsc、web export、e2e pet 全部通過；舞台天氣動作截圖檢查
+
+## 2026-12-16 #198 寵物成長比例與領養紀念日
+- petArt：`PET_STAGE_HEAD`（1.14／1.06／1）放大正面頭的寬高與側面頭倍數，`PET_STAGE_LEG`（0.8／0.9／1）縮短側面腿；轉身頭沿用同一組比例，截圖確認接得起來
+- petVitals：`petMilestoneOn`、`petMilestones`（台北日期；滿月、每 100 天、每週年，2/29 平年在 2/28）
+- 寵物頁：紀念日當天第一次打開播慶祝（`pet.milestone` 記在裝置）、提示列「今天是◯◯來家裡 1 週年！」、蛋糕小圖示；紀念冊列出陪伴中的紀念日；今天頁卡片文字
+- 紀念日推播、幼體設計稿：#198 待擁有者決定，這版不推播
+- 驗證：shared 963、app 607、tsc、web export、e2e pet 全部通過
+
+## 2026-12-16 #199 寵物對家事的即時反應
+- shared `petReact.ts`：寫入→反應（待辦／採購／丟棄／保養，同一次只取一個）、5 分鐘節流、最多累積 3 件
+- App：session commit 呼叫 `recordPetReact`（只在記憶體）；寵物頁打開補播、開著即時播（模組停用或上鎖不播）；今天頁卡片只讓寵物跳（`petCardSvg` 新增 dy，背景不動）
+- 舞台：`react` 指令（跑到中間後跳、購物袋、皺鼻子、歪頭），動作串接沿用 `act.next`
+- 家人做的家事不反應（#199 待擁有者決定）
+- 驗證：shared 967、app 610、tsc、web export、e2e pet、today 通過；舞台反應截圖檢查
+
+## 2026-12-16 #200 家人寵物串門子與狀態推播
+- shared `petPush.ts`：`petForecast`（沒人照顧時的生病、病倒時間，每 3 小時粗找再逐小時細找）、`petPushes`（自己的生病／病倒／剩 6 小時，家人的病倒／剩 6 小時；72 小時內、12 小時節流、勿擾）
+- App：PushScheduler 加入寵物推播（key `pet:` 開頭，模組 pet 上鎖時遮蔽內容）；通知設定新增「電子寵物」卡（裝置設定，改變後重排）
+- 舞台：`friend` 指令，第二隻寵物（正面坐、側面走、趴著）由畫面邊走進來，隨機一起聞、跳、追、休息；寵物頁「找朋友來玩」BottomSheet 與「送回家」
+- 驗證：shared 973、app 610、tsc、web export、e2e pet 通過；串門子流程截圖檢查
+
+## 2026-12-16 #201 寵物個性與親近的家人
+- shared `petPersona.ts`：`petPersona`（id 雜湊）、`PET_PERSONAS`、`PET_PERSONA_IDLE`、`petCloseMember`（14 天內照顧最多）
+- 舞台：`personaIdle` 加入待機池；`snuggle` 指令（翻肚＋愛心）
+- App：寵物頁顯示個性與「最常陪牠的是◯◯」，最親近的家人摸頭有效時撒嬌；自訂畫面顯示個性說明
+- 驗證：shared 個性測試、app 610、tsc、web export、e2e pet 通過
+
+## 2026-12-16 #202 散步日記卡
+- `places.ts`：`PetPlace` 加 `minutes?`／`balls?`（舊資料相容）、合併取較大；`petDiary`／`petDiaryDay`（月份分組、同日合併、貼紙）
+- `PetDiary.tsx`：日記卡（可截圖存相簿）與寵物頁日記清單；`/pet-ar` 結束散步後顯示卡片並寫入當天地點
+- 驗證：app 單元測試（含 petDiary）、tsc、web export、e2e pet（記下地點→寵物頁日記）通過；實機待測：計步、日記卡存圖
