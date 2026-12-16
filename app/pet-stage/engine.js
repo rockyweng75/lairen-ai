@@ -18,6 +18,8 @@
   let WMOT = INIT.weatherMotions || {}, WMOODS = INIT.weatherMoods || [];
   /* issue 198 紀念日：開心或普通時頭上的小圖示改蛋糕 */
   let ANNIV = !!INIT.anniv;
+  /* issue 201 個性的待機動作（黏人、獨立、貪吃、好動、愛睡） */
+  const PIDLE = INIT.personaIdle || [];
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
@@ -475,6 +477,7 @@
       for (const m of FMOT[F] || []) for (let i = 0; i < (F === 'happy' ? 1 : 3); i++) pool.push(m[0]);
       /* issue 197 天氣動作（帶出門時不播） */
       if (!AR) for (const w of WMOODS) for (const m of WMOT[w] || []) pool.push(m[0], m[0]);
+      if (g > 0) for (const n of PIDLE) pool.push(n, n);
       for (const h of HAB) { if ((h[0] === 'rollover' && g !== 2) || (h[0] === 'puff' && !gloomy()) || (h[0] === 'tuck' && g !== 0)) continue; pool.push(h[0], h[0]); }
       const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n);
       if (m && m[3]) say(m[3]);
@@ -1096,6 +1099,8 @@
         break;
       }
       case 'friend': if (!AR) friendSet(m); break;
+      /* issue 201 親近的家人摸完頭：蹭一蹭、翻肚 */
+      case 'snuggle': if (busy() || manualSleep) break; play('rollover', 1.4); for (let i = 0; i < 6; i++) spawn('heart', walkX + (Math.random() - 0.5) * 80, 195 + Math.random() * 30); break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'cancel': {
         /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */

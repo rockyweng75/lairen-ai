@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -26,6 +26,8 @@ export type PetStageCmd =
   | { type: 'motion'; name: string }
   /** issue 199 家事的即時反應 */
   | { type: 'react'; kind: PetReactKind }
+  /** issue 201 親近的家人摸完頭：蹭一蹭、翻肚 */
+  | { type: 'snuggle' }
   /** issue 200 串門子：家人的寵物來玩（off＝送回家） */
   | { type: 'friend'; off?: boolean; parts?: PetParts; look?: PetStageInit['look']; stage?: number; name?: string }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
@@ -61,7 +63,7 @@ export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent
 
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {
-  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS };
+  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS, personaIdle: PET_PERSONA_IDLE[petPersona(init.petId)] };
   // </script> 不可能出現在資料裡（都是選項值），仍保險起見跳脫 <
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
   return PET_STAGE_HTML.replace('__PET_COLORS__', json(petColors)).replace('__PET_INIT__', json(data));

@@ -839,3 +839,9 @@
 - App：PushScheduler 加入寵物推播（key `pet:` 開頭，模組 pet 上鎖時遮蔽內容）；通知設定新增「電子寵物」卡（裝置設定，改變後重排）
 - 舞台：`friend` 指令，第二隻寵物（正面坐、側面走、趴著）由畫面邊走進來，隨機一起聞、跳、追、休息；寵物頁「找朋友來玩」BottomSheet 與「送回家」
 - 驗證：shared 973、app 610、tsc、web export、e2e pet 通過；串門子流程截圖檢查
+
+## 2026-12-16 #201 寵物個性與親近的家人
+- shared `petPersona.ts`：`petPersona`（id 雜湊）、`PET_PERSONAS`、`PET_PERSONA_IDLE`、`petCloseMember`（14 天內照顧最多）
+- 舞台：`personaIdle` 加入待機池；`snuggle` 指令（翻肚＋愛心）
+- App：寵物頁顯示個性與「最常陪牠的是◯◯」，最親近的家人摸頭有效時撒嬌；自訂畫面顯示個性說明
+- 驗證：shared 個性測試、app 610、tsc、web export、e2e pet 通過

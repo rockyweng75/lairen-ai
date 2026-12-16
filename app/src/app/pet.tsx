@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,7 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
-import { familyPetStatus, memberPetLevel, petMemorials, petViews, petVitalsOf } from '../data/pet';
+import { familyPetStatus, memberPetLevel, petCares, petMemorials, petViews, petVitalsOf } from '../data/pet';
+import { memberNames } from '../data/meals';
 import { isModuleOn } from '../data/modules';
 import { onPetReact, takePetReacts, type PetReactEvent } from '../data/petReact';
 import { useSession } from '../data/session';
@@ -76,6 +77,10 @@ export default function PetScreen() {
   const view = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE);
   // issue 198 領養紀念日（滿月、每 100 天、每週年）；過世的不慶祝
   const milestone = mine && !dead ? petMilestoneOn(mine.adoptedAt, today) : null;
+  // issue 201 個性（由寵物 id 固定）與最近 14 天最常照顧的家人
+  const persona = mine ? petPersonaInfo(petPersona(mine.id)) : null;
+  const closeId = useMemo(() => (mine && !dead ? petCloseMember(petCares(sync, mine.id), nowIso) : null), [sync, mine?.id, dead, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeName = closeId ? (closeId === me?.id ? '你' : memberNames(sync).get(closeId) ?? '') : '';
   const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
@@ -159,6 +164,8 @@ export default function PetScreen() {
       const { care: c, fromStage } = careDone(e.kind, pending.current);
       pending.current = null;
       const effect = record(c.kind, c);
+      // 最親近的家人摸牠時，翻肚撒嬌
+      if (e.kind === 'pat' && me && me.id === closeId && (effect === 'good' || effect === 'weak')) setTimeout(() => stage.current?.send({ type: 'snuggle' }), 600);
       if (fromStage && mine && effect !== 'none' && effect !== 'overdo') return;
       if (fromStage && mine) stage.current?.send(careReaction(c.kind, effect, mine.parts.habit, food, ball));
     }
@@ -253,6 +260,11 @@ export default function PetScreen() {
                 </View>
               ) : null}
             </View>
+            {persona ? (
+              <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]} testID="pet-persona">
+                個性：{persona[1]}{closeName ? `・最常陪牠的是${closeName}` : ''}
+              </Text>
+            ) : null}
             {down ? (
               <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.dangerTint }} testID="pet-down">
                 <Text style={[t.type.bodyStrong, { color: t.c.danger, flex: 1 }]}>病倒了・還剩 {leftHours} 小時</Text>
@@ -326,7 +338,7 @@ export default function PetScreen() {
           ))}
         </View>
       </BottomSheet>
-      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} />
+      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} />
     </SafeAreaView>
   );
 }
