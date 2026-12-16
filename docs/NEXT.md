@@ -28,14 +28,14 @@
 - PR #176 已合併（2026-12-15）：寵物正面坐姿（前腳落地併攏、後腳外擺加大腿弧線、鹿蹄、白腳陰影、石虎腳斑點）與全部動作美術（落地前腳 data-leg：踩踩、洗臉、母雞蹲、搔癢、跳躍收腳、外舉自動縮短；轉圈保留厚度）；待實機：擊掌掌心高度、搔癢節奏、低階手機流暢度
 - PR #177 已合併（2026-12-15）：#174-C AR 丟球到任一點、寵物跑去叼回（#174 已關閉）；待實機：轉手機時球固定在地上、跑去叼的路徑與縮放、連丟與 20 秒自動結束
 - PR #178 已合併（2026-12-15）：#111-A 讓手機 AI 使用來人（AppFunctions 函式層、設定 /phone-ai、存取紀錄、收件匣確認卡、隱私權政策 1.2.6）；#111 待 111-B 原生註冊（androidx.appfunctions 1.0.0＋KSP、建置旗標、Kotlin 回答邏輯，需實機）
-- 已知：e2e nav.web.js 等待 tab-transit 失敗（合併前就存在，待修）
+- e2e nav.web.js 已修（生活資訊 #64-A 拿掉分段切換後改等 life-today／life-transit／life-settings）
 - #144 使用教學：官網步驟與費用待擁有者實機對照修正（`packages/shared/src/guides.ts`，改完更新 `verifiedAt`）
 - #59 硬體證明：部分手機的葉憑證有效期間異常，實機若驗證失敗先看「憑證已過期或尚未生效」
 - PR #179 已合併（2026-12-15）：Expo 58.1 小版更新（RN 0.88.2 等 14 項）與 lucide 1.88，取代並關閉 Dependabot #169、#71；待實機：Android 建置、寵物合照存相簿（view-shot 6.4）、圖示外觀
 - 依賴遷移 issue：~~#181 @noble 2~~（PR #188 已合併，#185／#187 已關閉）、#182 TypeScript 7 與開發工具（取代已關閉的 #150／#180）
 - PR #183（Expo 群組：expo-camera、media-library、router 58.1、secure-store）已合併；待實機：相機掃描、相簿、加密區、路由返回鍵
 - react／react-dom 19.3.1 一起升（取代 #186：只升 react-dom 會出現兩份 React）
-- PR #190（@types/node 22.20.8）、#191（ws 8.23.2）、#193（lucide 1.91）已合併；待實機：圖示外觀、中繼 WebSocket；@types/react 19.3.4 另開 PR（取代 #194）
+- PR #190（@types/node 22.20.8）、#191（ws 8.23.2）、#193（lucide 1.91）已合併；待實機：圖示外觀、中繼 WebSocket；PR #195 @types/react 19.3.4 已合併（取代 #194）
 - Dependabot 待處理：#66／#67／#68／#153／#154 Actions 大版更新（等 Actions 額度恢復能跑 CI 再合）
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
 - 省 Actions 分鐘數（私人 repo 每月 2,000 分鐘，2026-12 用完過）：CI 只改文件不跑；CodeQL 只留手動執行（私人 repo 沒有 code scanning，自動跑一定失敗；公開或升級後恢復）；APK 只在擁有者要求時打包
