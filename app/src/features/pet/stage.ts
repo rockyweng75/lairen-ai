@@ -26,6 +26,8 @@ export type PetStageCmd =
   | { type: 'motion'; name: string }
   /** issue 199 家事的即時反應 */
   | { type: 'react'; kind: PetReactKind }
+  /** issue 200 串門子：家人的寵物來玩（off＝送回家） */
+  | { type: 'friend'; off?: boolean; parts?: PetParts; look?: PetStageInit['look']; stage?: number; name?: string }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
   /** 結束進行中的手指互動（餵食、玩球收回；洗澡、擊掌直接結束），不會送 interacted */
   | { type: 'cancel' }

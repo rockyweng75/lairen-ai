@@ -1,4 +1,4 @@
-// 電子寵物（issue 147、156、197）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
+// 電子寵物（issue 147、156、197、200）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
 // 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
@@ -191,6 +191,12 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-ar-walk').click();
     check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');
     await p.screenshot({ path: 'e2e/pet-ar.png' });
+    // issue 200 通知設定的「電子寵物」：兩個開關預設開，關掉有提示列
+    await p.goto(`${APP}/notification-settings`);
+    await p.getByTestId('ns-pet').waitFor({ timeout: 10000 });
+    check(await p.getByTestId('ns-pet-mine').locator('input').isChecked() && await p.getByTestId('ns-pet-family').locator('input').isChecked(), '寵物推播預設開');
+    await p.getByTestId('ns-pet-family').click();
+    check(await p.getByText('已關閉家人的寵物提醒').isVisible().catch(() => false), '關掉家人的寵物提醒');
   } catch (e) {
     fails.push(String(e).slice(0, 300));
     await p.screenshot({ path: 'e2e/pet-fail.png' }).catch(() => {});

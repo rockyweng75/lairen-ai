@@ -1,4 +1,4 @@
-import { afterQuiet, CATEGORY_MODULE, messagePushes, planDeliveries, planSuggestionPushes, pruneSuggestMemory, suggestPushId, todayTaipei, upcomingPushes } from '@home/shared';
+import { afterQuiet, CATEGORY_MODULE, petFavoriteFood, petPushes, messagePushes, planDeliveries, planSuggestionPushes, pruneSuggestMemory, suggestPushId, todayTaipei, upcomingPushes } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import type { Meal } from '@home/shared';
@@ -15,6 +15,8 @@ import { loanSources } from '../data/circles';
 import { memberList, messageReads, messageRows } from '../data/messages';
 import { loadBillCalendar } from '../data/billCalendar';
 import { useCircles } from './circles/useCircles';
+import { petCares, petViews } from '../data/pet';
+import { loadPetPrefs, onPetPrefs } from './pet/prefs';
 import { loadLifeSuggestInput, loadSuggestMemory, loadSuggestPrefs, onSuggestPrefs, saveSuggestMemory, suggestionsFor } from '../data/suggest';
 
 type Sent = Record<string, number>;
@@ -53,6 +55,8 @@ export function PushScheduler() {
   useEffect(() => onLifeChange(() => setLifeTick((n) => n + 1)), []);
   // ＃109 建議設定改變（開關推播、類別）後重排
   useEffect(() => onSuggestPrefs(() => setLifeTick((n) => n + 1)), []);
+  // issue 200 寵物推播開關改變後重排
+  useEffect(() => onPetPrefs(() => setLifeTick((n) => n + 1)), []);
   useEffect(() => {
     if (!pushSupported || !me || !household) return;
     const id = setTimeout(async () => {
@@ -70,7 +74,7 @@ export function PushScheduler() {
       const life = [...(await lifePushes(sync, lifeOn, settings, now, delivered)), ...(lifeOn ? (await lifePushes49(sync, me.id, now, delivered)).map((p) => ({ ...p, at: afterQuiet(p.at, settings) })) : [])];
       const reminders = myUpcomingReminders(sync, me, now, openPrivate);
       const moduleByKey = new Map<string, LockKey>([...list.map((n) => [n.key, n.module] as const), ...reminders.map((r) => [r.key, CATEGORY_MODULE[r.category]] as const)]);
-      const moduleOf = (k: string) => moduleByKey.get(k) ?? lifePushModule(k);
+      const moduleOf = (k: string) => moduleByKey.get(k) ?? lifePushModule(k) ?? (k.startsWith('pet:') ? 'pet' : null);
       const locked = new Set((lockSettings?.modules ?? []) as LockKey[]);
       // ＃109 主動建議（選用，預設關）：通知中心已排或已送的不重複；每類開關、每日上限、勿擾時段在 shared 計算
       const sPrefs = await loadSuggestPrefs();
@@ -81,7 +85,12 @@ export function PushScheduler() {
       // issue 104-A 新訊息：別人傳的、未讀、還沒送過（勿擾時段後才送；私訊不顯示內容）
       const msgNames = new Map(memberList(sync).map((m) => [m.id, m.displayName]));
       const msgs = messagePushes(messageRows(sync), messageReads(sync), me.id, now, delivered, (id) => msgNames.get(id) ?? '家人').map((p) => ({ ...p, at: afterQuiet(p.at, settings) }));
-      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life, ...sugPlan, ...msgs].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
+      // issue 200 寵物：預測沒人照顧時何時生病、病倒，預排推播（自己的生病、病倒；家人的病倒；病倒滿 18 小時再一次）
+      const pp = await loadPetPrefs();
+      const sentDone = Object.fromEntries(Object.entries(sent).filter(([, at]) => at <= now));
+      const pets = isModuleOn(sync, 'pet') ? petViews(sync, todayTaipei(d)).map((p) => ({ id: p.id, name: p.name, mine: p.id === me.id, adoptedAt: p.adoptedAt, cares: petCares(sync, p.id), favorite: petFavoriteFood(p.id) })) : [];
+      const petPlan = petPushes(pets, { mine: pp.pushMine !== false, family: pp.pushFamily !== false }, now, sentDone, (ms) => afterQuiet(ms, settings));
+      const plan = [...current, ...upcomingPushes(reminders, delivery, settings, now, taken), ...life, ...sugPlan, ...msgs, ...petPlan].sort((a, b) => a.at - b.at).map((p) => maskPush(p, moduleOf, locked));
       // 建議推播的紀錄只存在裝置（每日上限依已送出的計算）
       if (sPrefs.push) {
         const pushed = Object.fromEntries(Object.entries(sMem.pushed).filter(([, at]) => at <= now));
@@ -90,7 +99,7 @@ export function PushScheduler() {
       }
       await schedulePushes(plan);
       // 只記已送出且通知還在的（還沒到的預排推播下次重算，不先記成已送出）
-      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000) || (k.startsWith('msg:') && now - at < 3 * 86400000))));
+      const next: Sent = Object.fromEntries(Object.entries(sent).filter(([k, at]) => at <= now && (list.some((n) => n.key === k) || (k.startsWith('life.') && now - at < 70 * 86400000) || (k.startsWith('msg:') && now - at < 3 * 86400000) || (k.startsWith('pet:') && now - at < 3 * 86400000))));
       for (const p of plan) for (const k of p.keys) next[k] = p.at;
       await persist.write(key, next);
     }, 2000);

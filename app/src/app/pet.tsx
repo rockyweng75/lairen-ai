@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Button, Card, EmptyState, useToast } from '../components';
+import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, memberPetLevel, petMemorials, petViews, petVitalsOf } from '../data/pet';
@@ -112,6 +112,21 @@ export default function PetScreen() {
       showHint(`今天是${mine.name}${milestone.label}！`);
     });
   }, [ready, mine?.id, milestone?.date, down]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // issue 200 串門子：選一隻家人的寵物來玩（過世、病倒的不能；只在這台裝置播放，不算照顧）
+  const [friendId, setFriendId] = useState<string | null>(null);
+  const [friendPick, setFriendPick] = useState(false);
+  const friendable = useMemo(() => others.filter((p) => { const v = petVitalsOf(sync, p.id, nowIso); return v?.phase !== 'dead' && v?.phase !== 'down'; }), [others.map((p) => p.id).join(), sync, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
+  const callFriend = (id: string) => {
+    const f = others.find((p) => p.id === id);
+    setFriendPick(false);
+    if (!f) return;
+    setFriendId(id);
+    stage.current?.send({ type: 'friend', parts: f.parts, look: otherLooks.get(id) ?? look, stage: f.level.stage, name: f.name });
+  };
+  const sendFriendHome = () => { setFriendId(null); stage.current?.send({ type: 'friend', off: true }); };
+  // 換看別隻、自己的病倒或過世時送回家
+  useEffect(() => { if (friendId && (viewingOther || dead || down || !friendable.some((p) => p.id === friendId))) sendFriendHome(); }, [viewingOther, dead, down, friendable.map((p) => p.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // issue 199 家事的即時反應：自己的寵物才播；打開時補播累積的（最多 3 件，間隔 2.6 秒），開著時收到就播；模組停用或上鎖的不播
   useEffect(() => {
@@ -255,6 +270,11 @@ export default function PetScreen() {
               onSound={(on) => { setPref({ ...prefs, sound: on }); stage.current?.send({ type: 'sound', on }); }}
               onSkin={(i) => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }}
               onCamera={viewingOther ? undefined : () => router.push('/pet-ar' as never)} />
+            {!viewingOther && !dead && !down && friendable.length ? (
+              friendId
+                ? <Button label={`送${others.find((p) => p.id === friendId)?.name ?? '朋友'}回家`} icon="family" variant="outline" onPress={sendFriendHome} block testID="pet-friend-off" />
+                : <Button label="找朋友來玩" icon="family" variant="outline" onPress={() => setFriendPick(true)} block testID="pet-friend" />
+            ) : null}
 
           </>
         )}
@@ -291,6 +311,21 @@ export default function PetScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <BottomSheet visible={friendPick} onClose={() => setFriendPick(false)} title="找朋友來玩" testID="pet-friend-sheet">
+        <View style={{ gap: t.space[2] }}>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>家人的寵物會來小窩一起玩（只在這台裝置播放，不算照顧）</Text>
+          {friendable.map((p) => (
+            <Pressable key={p.id} onPress={() => callFriend(p.id)} accessibilityRole="button" accessibilityLabel={`請${p.memberName}的${p.name}來玩`} testID={`pet-friend-${p.id}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[2] }}>
+              <PetThumb id={`f${p.id}`} parts={p.parts} look={otherLooks.get(p.id) ?? look} stage={p.level.stage} size={52} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{p.name}</Text>
+                <Text style={[t.type.caption, { color: t.c.muted }]}>{p.memberName}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      </BottomSheet>
       <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} />
     </SafeAreaView>
   );

@@ -404,6 +404,59 @@
     act.once = 0;
   }
 
+  /* issue 200 串門子：家人的寵物從畫面邊走進來，坐在旁邊；一起聞一聞、跳一跳、追著跑、玩累了趴著。只在這台裝置播放 */
+  let FR = null;
+  function frDraw(mode) {
+    if (!FR || FR.mode === mode) return;
+    FR.mode = mode;
+    const sh = `<ellipse cx="0" cy="2" rx="${mode === 'side' ? 34 : 30}" ry="5" fill="${C.art.black}" opacity=".14"/>`;
+    FR.el.innerHTML = sh + `<g class="b">${mode === 'side' ? petSideSvg(FR.parts, FR.look, 'fs', C).svg : petSvg(FR.parts, FR.look, 'fr', mode === 'rest' ? 'closed' : 'happy', C).svg}</g>`;
+    FR.body = FR.el.querySelector('.b'); FR.legs = [0, 1, 2, 3].map((i) => document.getElementById('fss' + i));
+  }
+  function friendSet(m) {
+    const now = performance.now() / 1000;
+    if (m.off) { if (FR && FR.ph !== 'out') { FR.ph = 'out'; FR.t0 = now; FR.from = FR.x; FR.to = FR.x < 200 ? -90 : 490; FR.d = Math.abs(FR.to - FR.x) / 120; } return; }
+    if (FR) { FR.el.remove(); FR = null; }
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'); el.setAttribute('id', 'fp');
+    $('pp').parentNode.insertBefore(el, $('pp'));
+    const right = walkX < 200, home = right ? Math.min(345, walkX + 150) : Math.max(55, walkX - 150);
+    FR = { el, parts: m.parts, look: { ...m.look, stage: m.stage || 0 }, mode: '', ph: RM ? 'idle' : 'in', t0: now, x: RM ? home : right ? 490 : -90, home, from: right ? 490 : -90, to: home, next: now + 3, act: null, sk: SIDE_K[m.parts.habit] || 1 };
+    FR.d = Math.abs(FR.to - FR.from) / 110;
+    say(`（${m.name}來玩了）`);
+  }
+  function friendFrame(t, sleeping) {
+    if (!FR) return;
+    let y = 0, sx = 1, sy = 1, dir = FR.to >= FR.from ? 1 : -1, mode = 'front', walking = false;
+    if (FR.ph === 'in' || FR.ph === 'out') {
+      const p = Math.min(1, (t - FR.t0) / FR.d); FR.x = FR.from + (FR.to - FR.from) * p; walking = true; mode = 'side';
+      if (p >= 1) { if (FR.ph === 'out') { FR.el.remove(); FR = null; return; } FR.ph = 'idle'; FR.next = t + 2; }
+    } else if (FR.act) {
+      const a = FR.act, p = Math.min(1, (t - a.t0) / a.d), toMe = walkX > FR.x ? 1 : -1;
+      if (a.n === 'sniff') { mode = 'side'; dir = toMe; sx = 1 + 0.04 * Math.sin(Math.PI * p); if (Math.random() < 0.05) spawn('heart', (walkX + FR.x) / 2, 200); }
+      else if (a.n === 'hop') { const J = jumpS(p, 26); y = J.y; sx = J.sx; sy = J.sy; }
+      else if (a.n === 'chase') { mode = 'side'; walking = true; const q = p < 0.5 ? p * 2 : 2 - p * 2; dir = p < 0.5 ? a.dir : -a.dir; FR.x = FR.home + a.dir * 120 * Math.sin((Math.PI / 2) * q); y = -Math.abs(Math.sin(t * 22)) * 6; if (Math.random() < 0.2) spawn('dust', FR.x - dir * 26, 252); }
+      else if (a.n === 'rest') { mode = 'rest'; sy = 0.9; sx = 1.05; }
+      if (p >= 1) { FR.act = null; FR.x = a.n === 'chase' ? FR.home : FR.x; FR.next = t + 3 + Math.random() * 3; }
+    } else if (!RM && t > FR.next) {
+      const n = ['sniff', 'hop', 'chase', 'sniff', 'rest'][Math.floor(Math.random() * 5)];
+      FR.act = { n, t0: t, d: { sniff: 2.2, hop: 1, chase: 2.4, rest: 4 }[n], dir: FR.home > 200 ? -1 : 1 };
+      /* 自己的寵物一起做（沒在做別的、沒睡覺時） */
+      if (!act && !sleeping && !carryOn) {
+        if (n === 'sniff') { play('sniff', 2.2); act.face = FR.x > walkX ? 1 : -1; }
+        else if (n === 'hop') play('hop', 0.7);
+        else if (n === 'chase') play('run', 2.2);
+        else if (n === 'rest') play('doze', 3);
+      }
+    }
+    frDraw(mode);
+    if (!FR.body) return;
+    FR.el.setAttribute('transform', `translate(${r(FR.x)},${r(255 + y)})`);
+    if (mode === 'side') {
+      FR.body.setAttribute('transform', `scale(${r(dir * FR.sk * sx * 100) / 100},${r(FR.sk * sy * 100) / 100})`);
+      FR.legs.forEach((el, i) => { if (el) el.setAttribute('transform', `rotate(${walking && !RM ? r(Math.sin(t * 14 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 24) : 0})`); });
+    } else FR.body.setAttribute('transform', `scale(${r(1.35 * sx * 100) / 100},${r(1.35 * sy * 100) / 100})`);
+  }
+
   function frame(now) {
     /* 主要表情（一次一個，由 App 依生理需求算好傳進來）；分級給待機動作與姿勢用 */
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
@@ -947,6 +1000,7 @@
       f.el.setAttribute('transform', `translate(${r(X)},${r(Y)}) scale(${r(sc * 100) / 100})`);
       f.el.setAttribute('opacity', r((f.type === 'glow' ? 0.9 : 1) * (1 - a * a) * 100) / 100);
     }
+    friendFrame(t, sleeping);
     requestAnimationFrame(frame);
   }
   /* 頭上的心情小圖示：每 8 秒冒出來 3 秒（減少動態時一直顯示）；睡覺（已有 Z）、互動、側身走路時不顯示，病倒一直顯示 */
@@ -1041,6 +1095,7 @@
         idleNext = performance.now() / 1000 + 5;
         break;
       }
+      case 'friend': if (!AR) friendSet(m); break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'cancel': {
         /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */
