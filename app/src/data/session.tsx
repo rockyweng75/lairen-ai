@@ -6,6 +6,7 @@ import {
   type RotationPlan,
   type DeviceClaim, type DeviceKeyPair, type PersonalKeyGrant, type PersonalKeyProof, type Materialized, type ModuleKey, type Op, type Role,
 } from '@home/shared';
+import { recordPetReact } from './petReact';
 import { relayAltOf } from './relayAlt';
 import type { MemberView, RotationResult, Session, Status } from './sessionTypes';
 import { setRelayAlternates } from '@home/shared';
@@ -139,6 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       let seq = p.seq;
       const ops: Op[] = m.ops.map((d) => ({ ...d, id: Crypto.randomUUID(), device: p.deviceId, seq: ++seq, hlc: clock.current!.tick(), author: p.memberId }));
       for (const o of ops) applyOp(mat.current, o);
+      recordPetReact(m.ops); // issue 199 寵物對家事的即時反應（只在這台裝置）
       const next = { ...p, seq, householdId: hid };
       profileRef.current = next;
       setProfile(next);

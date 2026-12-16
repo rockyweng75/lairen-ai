@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene, type PetWeatherMood } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -24,6 +24,8 @@ export interface PetStageInit {
 export type PetStageCmd =
   | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean }
   | { type: 'motion'; name: string }
+  /** issue 199 家事的即時反應 */
+  | { type: 'react'; kind: PetReactKind }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
   /** 結束進行中的手指互動（餵食、玩球收回；洗澡、擊掌直接結束），不會送 interacted */
   | { type: 'cancel' }

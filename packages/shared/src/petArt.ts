@@ -1171,6 +1171,8 @@ export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
     feather: `<path d="M0,-7C4,-3 4,3 0,7C-3,3 -3,-3 0,-7Z" fill="${C.art.white}" stroke="${C.art.pet2}"/>`,
     seed: `<ellipse rx="2.5" ry="1.6" fill="${C.art.fx8}"/>`,
     tongue: `<path d="M0,0q14,10 34,6" fill="none" stroke="${C.art.pet15}" stroke-width="4" stroke-linecap="round"/>`,
+    /* issue 199 採購入庫時的購物袋（原點在袋底） */
+    bag: `<path d="M-11,0L-13,-22H13L11,0Z" fill="${C.art.scene25}" stroke="${C.art.food6}" stroke-width="1.4" stroke-linejoin="round"/><path d="M-13,-22L-9,-26H9L13,-22" fill="${petDarken(C.art.scene25, 0.15)}" stroke="${C.art.food6}" stroke-width="1.2"/><path d="M-5,-22Q-5,-31 0,-31Q5,-31 5,-22" fill="none" stroke="${C.art.food6}" stroke-width="1.6"/><circle cx="-4" cy="-26" r="4" fill="${C.art.pet20}"/><path d="M4,-24V-32" stroke="${C.art.pet17}" stroke-width="2.4" stroke-linecap="round"/>`,
     flake: `<circle r="2.6" fill="${C.art.white}"/>`,
     print: `<g fill="${C.art.fx7}" opacity=".6"><ellipse rx="3.4" ry="1.7"/><circle cx="-3.2" cy="-3" r="1.1"/><circle cx="0" cy="-3.9" r="1.1"/><circle cx="3.2" cy="-3" r="1.1"/></g>`,
     sweat: `<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.pet12}"/>`,
@@ -1179,13 +1181,14 @@ export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
 }
 
 /** 靜態卡片：背景＋擺設＋寵物（今天頁）＋頭上的心情小圖示（晚上睡著時 Zz）；viewBox 0 0 400 300 */
-export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: PetTime, C: PetArtColors, id = 'c', withEmote = true): string {
+/** dy＝寵物往上跳的位移（issue 199 今天頁卡片蹦一下；影子不動） */
+export function petCardSvg(p: PetParts, scene: PetScene, s: PetLookState, t: PetTime, C: PetArtColors, id = 'c', withEmote = true, dy = 0): string {
   const { bg, night } = petSceneSvg(scene, t, C, id + 's');
   const F = petFaceOf(s), asleep = t === 'night' && F !== 'sick' && F !== 'down';
   const { svg: pet, meta } = petSvg(p, s, id, asleep ? 'closed' : F === 'happy' ? 'happy' : 'open', C);
   const emote = withEmote ? petEmoteSvg(asleep ? 'sleepy' : F, C) : '';
   const x = t === 'night' && (scene.props as readonly string[]).includes('bed') ? 80 : 200;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * PET_STAGE_K[s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="scale(1.35)">${pet}</g>${emoteAt(emote, meta, 1.35)}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${bg}${petPropsSvg(scene, s, t, 262, 'tennis', C)}${night}<g transform="translate(${x},255)"><ellipse cx="0" cy="2" rx="${r(56 * PET_STAGE_K[s.stage] * 1.35 * 0.72)}" ry="6" fill="${C.art.black}" opacity=".16"/><g transform="translate(0,${r(dy)})"><g transform="scale(1.35)">${pet}</g>${emoteAt(emote, meta, 1.35)}</g></g></svg>`;
 }
 
 /** 把心情小圖示放在頭的右上方（sc＝寵物的縮放） */

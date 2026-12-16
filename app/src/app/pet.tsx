@@ -10,6 +10,8 @@ import { BackHeader, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, memberPetLevel, petMemorials, petViews, petVitalsOf } from '../data/pet';
+import { isModuleOn } from '../data/modules';
+import { onPetReact, takePetReacts, type PetReactEvent } from '../data/petReact';
 import { useSession } from '../data/session';
 import { useToday } from '../data/today';
 import { useModuleLocks } from '../features/AppLock';
@@ -110,6 +112,15 @@ export default function PetScreen() {
       showHint(`今天是${mine.name}${milestone.label}！`);
     });
   }, [ready, mine?.id, milestone?.date, down]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // issue 199 家事的即時反應：自己的寵物才播；打開時補播累積的（最多 3 件，間隔 2.6 秒），開著時收到就播；模組停用或上鎖的不播
+  useEffect(() => {
+    if (!ready || !mine || viewingOther || dead || down) return;
+    const ok = (e: PetReactEvent) => isModuleOn(sync, e.module) && !hidden.has(e.module);
+    const timers = takePetReacts().filter(ok).map((e, i) => setTimeout(() => stage.current?.send({ type: 'react', kind: e.kind }), 800 + i * 2600));
+    const off = onPetReact((e) => { if (ok(e)) stage.current?.send({ type: 'react', kind: e.kind }); }, true);
+    return () => { off(); timers.forEach(clearTimeout); };
+  }, [ready, mine?.id, viewingOther, dead, down, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 手指互動（issue 156）：進行中的互動、按鈕按下時記下的照顧（完成才寫入）、手指按住時暫停外層捲動、操作提示
   const [busy, setBusy] = useState<PetInteractKind | null>(null);

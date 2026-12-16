@@ -374,9 +374,9 @@
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     el.innerHTML = petFxSvg(type, C, txt);
     $('fx').appendChild(el);
-    const life = { tongue: 1.1, glow: 1.2, z: 2.2, bubble: 1.8, note: 1.6, text: 1.4, dust: 0.9, flake: 0.9, print: 3, dream: 3.2 }[type] || 1.3;
-    const vx = type === 'tongue' || type === 'print' || type === 'dream' ? 0 : (Math.random() - 0.5) * (type === 'crumb' || type === 'dust' || type === 'flake' ? 70 : type === 'drop' ? 160 : 20);
-    const vy = { tongue: 0, drop: -70, crumb: -40, dust: -30, bubble: -35, note: -28, text: -18, flake: -40, print: 0, dream: -6 }[type] ?? -30;
+    const life = { tongue: 1.1, glow: 1.2, z: 2.2, bubble: 1.8, note: 1.6, text: 1.4, dust: 0.9, flake: 0.9, print: 3, dream: 3.2, bag: 2.6 }[type] || 1.3;
+    const vx = type === 'tongue' || type === 'print' || type === 'dream' || type === 'bag' ? 0 : (Math.random() - 0.5) * (type === 'crumb' || type === 'dust' || type === 'flake' ? 70 : type === 'drop' ? 160 : 20);
+    const vy = { tongue: 0, drop: -70, crumb: -40, dust: -30, bubble: -35, note: -28, text: -18, flake: -40, print: 0, dream: -6, bag: 0 }[type] ?? -30;
     fx.push({ el, type, x, y, vx, vy, t0: performance.now() / 1000, life, ph: Math.random() * 6 });
   }
   let handOn = false, heldOn = false, handKey = '', heldKey = '';
@@ -461,10 +461,11 @@
         /* issue 197 天氣動作 */
         case 'shelter': { const q = Math.min(1, p * 4) * (p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1); sy *= 1 - 0.06 * q; em = p > 0.4 && p < 0.55 ? 'closed' : 'open'; look = Math.sin(t * 1.2) * 3; if (BIRDS.includes(P.habit)) { aL = 150 * q; aR = -aL; flap = 0; } else { aL = -20 * q; aR = 20 * q; } if (!hasProp('bed') && Math.random() < 0.08) spawn('drop', walkX + (Math.random() - 0.5) * 50, 196); } break;
         case 'shakedry': { const k = P.habit === 'cat' || P.habit === 'leopardcat' ? 13 : 8; rot = Math.sin(t * 42) * k * (1 - p * 0.4); em = 'closed'; if (Math.random() < 0.45) spawn('drop', walkX + (Math.random() - 0.5) * 60, 215); } break;
+        case 'wrinkle': em = 'closed'; sy *= 0.95; if (p > 0.45) { rot = Math.sin(t * 40) * 6; if (Math.random() < 0.2) spawn('dust', walkX + (Math.random() - 0.5) * 50, 225); } if (!act.once) { act.once = 1; spawn('text', walkX + 40, 190, '嗯…'); } break;
         case 'gazeout': look = -4 + Math.sin(t * 0.9) * 2; rot = -3; sy *= 0.97; em = p > 0.45 && p < 0.55 ? 'closed' : 'open'; break;
         case 'snowsniff': if (Math.random() < 0.06) spawn('flake', walkX + 30, 250);
         // falls through
-        case 'sniff': look = Math.sin(t * 8) * 2; rot = 7; em = 'open'; break;
+        case 'sniff': { const sd = act.face === -1 ? -1 : 1; look = Math.sin(t * 8) * 2 + sd * 3; rot = 7 * sd; em = 'open'; } break;
         case 'stalk': { const q = Math.min(1, p * 4) * (p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1); sy *= 1 - 0.18 * q; sx *= 1 + 0.08 * q; if (act.to == null) act.to = Math.max(110, Math.min(270, walkX + (walkX > 200 ? -60 : 60))); walkX = act.from + (act.to - act.from) * ease(p); em = 'open'; look = (act.to > act.from ? 1 : -1) * 4; aL = -20 * q; aR = 20 * q; } break;
         case 'snowpounce':
         case 'pounce': if (p < 0.4) { sy *= 1 - 0.15 * Math.sin(((p / 0.4) * Math.PI) / 2); em = 'wow'; } else { const u = (p - 0.4) / 0.6; y = -Math.sin(Math.PI * u) * 32; sx *= 1 + 0.08 * Math.sin(Math.PI * u); if (LEG) { const q = Math.sin(Math.PI * u); lL = lR = 0.75 * q; aL = 22 * q; aR = -22 * q; } else { aL = -70; aR = 70; } em = 'happy'; } break;
@@ -1030,6 +1031,16 @@
         else if (m.kind === 'anniv') { play('dance', 3); SND.level(); for (let i = 0; i < 14; i++) spawn(i % 3 ? 'star' : 'heart', walkX + (Math.random() - 0.5) * 160, 150 + Math.random() * 60); }
         else { play('jump', 1.2); SND.level(); }
         break;
+      /* issue 199 家事的即時反應：待辦跑到前面跳、採購聞購物袋、丟棄皺鼻子抖一抖、保養歪頭看；互動中、睡覺（按了睡覺）時不播 */
+      case 'react': {
+        if (busy() || manualSleep || carryOn || AR) break;
+        if (m.kind === 'todo') { if (Math.abs(walkX - 200) > 24 && !RM) { const fx0 = walkX; play('gorun', Math.max(0.5, Math.abs(200 - fx0) / 140)); act.to = 200; act.face = fx0 > 200 ? -1 : 1; act.next = ['jump', 1.2]; } else play('jump', 1.2); }
+        else if (m.kind === 'purchase') { const sd = walkX < 200 ? 1 : -1; spawn('bag', walkX + sd * 84, 254); play('sniff', 2); act.face = sd; }
+        else if (m.kind === 'discard') play('wrinkle', 1.5);
+        else if (m.kind === 'care') play('headtilt', 1.6);
+        idleNext = performance.now() / 1000 + 5;
+        break;
+      }
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'cancel': {
         /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */
