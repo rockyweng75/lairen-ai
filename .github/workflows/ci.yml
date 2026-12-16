@@ -30,7 +30,7 @@ jobs:
       - name: 安裝（依 package-lock，不更新版本）
         run: npm ci
       - name: 建置 @home/shared
-        run: npx tsc -p packages/shared
+        run: npm run build -w @home/shared
       - name: 機密與截圖檢查
         run: npm run check:secrets && npm run test:scripts
       - name: shared 測試

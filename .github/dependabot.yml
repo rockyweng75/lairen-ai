@@ -17,6 +17,9 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'react-native'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # @types/node 跟著執行環境（Node 22：CI、Docker、雲端）走，不跟最新大版
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
