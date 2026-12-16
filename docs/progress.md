@@ -803,3 +803,12 @@
 - App Jest 轉譯 `@noble`（2.x 只有 ESM）；shared 仍輸出 CommonJS，Node 需 20.19+（require ESM），engines 改 `>=20.19`
 - 驗證：shared 949、app 607、relay 39、tsc、web export；e2e security59、household-key-rotate、key-share、messages
 - 需實機：Hermes 載入、同步配對、加密備份還原、Key Attestation、PIN 解鎖
+
+## 2026-12-16 #182 TypeScript 7 與開發工具
+- typescript 升到 7.0.2（shared、relay 由 5.6、app 由 6.0），vitest 5.1.2、@testing-library/react-native 14.1.1；型別檢查三個 workspace 無新錯誤
+- shared tsconfig 補 `rootDir: "src"`（TS 6 起建置必填，TS5011）
+- TS 7 不再提供 JS API：`gen-pet-stage.js` 改用 esbuild（app 明列 devDependency）移除型別；舞台 HTML 重新產生，四段 script 語法檢查通過
+- CI 與 APK workflow 建置 shared 改 `npm run build -w @home/shared`（root 的 `npx tsc` 會用到其他套件帶進來的 5.6）
+- relay Dockerfile 維持 TS 5.6：TS 7 編譯器放在 optional 平台套件，`--omit=optional` 會裝不到；relay 開發用 ts-node 自帶 5.6
+- @types/node 維持 22（與 Node 22 一致），dependabot 忽略 @types/node 大版
+- 驗證：shared 949、app 607、relay 39、三個 tsc、web export、e2e pet

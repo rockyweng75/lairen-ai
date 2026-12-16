@@ -3,6 +3,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 # 不複製 package.json：裡面的 @home/shared 是 workspace 套件（只給測試用），npm 上沒有
 COPY tsconfig.json ./
+# 映像內維持 TypeScript 5.6（純 JS）：TS 7 的編譯器在 optional 的平台套件裡，--omit=optional 會裝不到；tsconfig 兩版通用
 RUN npm install --omit=optional --no-audit --no-fund ws@^8.18.0 qrcode@^1.5.4 bonjour-service@^1.4.4 typescript@~5.6.3 @types/node@^22 @types/ws@^8 @types/qrcode@^1.5.5
 COPY src ./src
 RUN npx tsc -p tsconfig.json

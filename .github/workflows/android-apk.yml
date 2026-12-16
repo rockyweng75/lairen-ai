@@ -74,7 +74,7 @@ jobs:
         run: npm ci
 
       - name: 建置 @home/shared
-        run: npx tsc -p packages/shared
+        run: npm run build -w @home/shared
 
       - name: 解碼 keystore
         if: env.BUILD_TYPE == 'release'

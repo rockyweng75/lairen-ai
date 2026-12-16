@@ -7,7 +7,8 @@
  */
 const fs = require('fs');
 const path = require('path');
-const ts = require('typescript');
+// TypeScript 7 不再提供 JS API（transpileModule），改用 esbuild 只移除型別
+const { transformSync } = require('esbuild');
 
 const root = path.resolve(__dirname, '..');
 const artSrc = fs.readFileSync(path.resolve(root, '../packages/shared/src/petArt.ts'), 'utf8');
@@ -15,9 +16,8 @@ const engine = fs.readFileSync(path.resolve(root, 'pet-stage/engine.js'), 'utf8'
 const physics = fs.readFileSync(path.resolve(root, 'pet-stage/physics.js'), 'utf8');
 const out = path.resolve(root, 'src/features/pet/stageHtml.ts');
 
-const art = ts
-  .transpileModule(artSrc, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext, removeComments: true } })
-  .outputText.replace(/^import .*$/gm, '')
+const art = transformSync(artSrc, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
+  .code.replace(/^import .*$/gm, '')
   .replace(/^export \{\s*\};?$/gm, '')
   .replace(/^export /gm, '');
 
