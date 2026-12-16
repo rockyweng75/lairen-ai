@@ -40,3 +40,11 @@ export async function takePetMilestone(petId: string, date: string): Promise<boo
 const NAG = 'pet.nag';
 export const loadPetNagSeen = async (): Promise<PetNagSeen | null> => (await persist.read<PetNagSeen>(NAG).catch(() => null)) ?? null;
 export const savePetNagSeen = (s: PetNagSeen) => persist.write(NAG, s).catch(() => {});
+
+/** issue 206 早上第一次打開（每台裝置每天一次） */
+export async function takePetMorning(date: string): Promise<boolean> {
+  const k = 'pet.morning';
+  if ((await persist.read<string>(k).catch(() => null)) === date) return false;
+  await persist.write(k, date).catch(() => {});
+  return true;
+}

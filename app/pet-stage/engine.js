@@ -18,6 +18,8 @@
   let WMOT = INIT.weatherMotions || {}, WMOODS = INIT.weatherMoods || [];
   /* issue 198 紀念日：開心或普通時頭上的小圖示改蛋糕 */
   let ANNIV = !!INIT.anniv;
+  /* issue 206 作息：quiet＝家人的勿擾時段（跟晚上一樣睡覺，點牠才醒）、noon＝中午多打瞌睡 */
+  let ROUT = INIT.routine || 'day';
   /* issue 201 個性的待機動作（黏人、獨立、貪吃、好動、愛睡） */
   const PIDLE = INIT.personaIdle || [];
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
@@ -462,7 +464,7 @@
   function frame(now) {
     /* 主要表情（一次一個，由 App 依生理需求算好傳進來）；分級給待機動作與姿勢用 */
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
-    const sleeping = manualSleep || (!AR && night && !act);
+    const sleeping = manualSleep || (!AR && (night || ROUT === 'quiet') && !act);
     handOn = false; heldOn = false;
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
@@ -478,6 +480,7 @@
       /* issue 197 天氣動作（帶出門時不播） */
       if (!AR) for (const w of WMOODS) for (const m of WMOT[w] || []) pool.push(m[0], m[0]);
       if (g > 0) for (const n of PIDLE) pool.push(n, n);
+      if (ROUT === 'noon') pool.push('yawn', 'doze', 'doze');
       for (const h of HAB) { if ((h[0] === 'rollover' && g !== 2) || (h[0] === 'puff' && !gloomy()) || (h[0] === 'tuck' && g !== 0)) continue; pool.push(h[0], h[0]); }
       const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n);
       if (m && m[3]) say(m[3]);
@@ -1059,6 +1062,7 @@
         if (m.habits) HAB = m.habits;
         if (m.weatherMoods) WMOODS = m.weatherMoods;
         if (m.anniv != null) ANNIV = !!m.anniv;
+        if (m.routine) ROUT = m.routine;
         if (m.favorite) FAV = m.favorite;
         /* 進化動畫播放中：新外型等動畫換 */
         if (stageChanged) { if (pendingStage != null) pendingStage = m.stage; else S.stage = m.stage; }

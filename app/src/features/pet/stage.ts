@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -19,10 +19,12 @@ export interface PetStageInit {
   weatherMoods?: PetWeatherMood[];
   /** issue 198 今天是紀念日（頭上小圖示改蛋糕） */
   anniv?: boolean;
+  /** issue 206 作息（勿擾時段睡覺、中午打瞌睡） */
+  routine?: PetRoutine;
 }
 
 export type PetStageCmd =
-  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean }
+  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean; routine?: PetRoutine }
   | { type: 'motion'; name: string }
   /** issue 199 家事的即時反應 */
   | { type: 'react'; kind: PetReactKind }
