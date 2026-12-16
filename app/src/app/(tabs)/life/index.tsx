@@ -10,7 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, EmptyState, ModuleHeader, Notice, Section } from '../../../components';
+import { Button, Card, EmptyState, ModuleHeader, Notice, Paper, Section } from '../../../components';
 import { CardsSheet } from '../../../features/lifeSettings/CardsSheet';
 import { saveLifeSettings } from '../../../data/life';
 import { Icon, type IconName } from '../../../components/Icon';
@@ -130,14 +130,14 @@ export default function LifeToday() {
           </Pressable>
         ) : null),
     weather: () => (f && cur ? (
-          <View style={{ backgroundColor: t.c.lifeHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[4] }} testID="life-weather">
+          <Paper variant="clipping" pageBg={t.c.lifeBg} style={{ gap: t.space[4], marginHorizontal: t.space[1] }} testID="life-weather">{/* issue 226：生活資訊的主紙是一則剪報 */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-              <Icon name={WEATHER_ICON[weatherKind(cur.code)]} size={52} strokeWidth={1.8} color={t.c.onLifeHero} label={lifeA11y.weather(cur.code, cur.temp)} testID="life-weather-icon" />
-              <Text style={[t.type.display, { color: t.c.onLifeHero }]} testID="life-temp" aria-hidden>{Math.round(cur.temp)}°</Text>
+              <Icon name={WEATHER_ICON[weatherKind(cur.code)]} size={52} strokeWidth={1.8} color={t.c.paperInk} label={lifeA11y.weather(cur.code, cur.temp)} testID="life-weather-icon" />
+              <Text style={[t.type.display, { color: t.c.paperInk }]} testID="life-temp" aria-hidden>{Math.round(cur.temp)}°</Text>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.onLifeHero }]}>{weatherText(cur.code)}</Text>
-                {td ? <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°</Text> : null}
-                <Text style={[t.type.caption, { color: t.c.onLifeHero, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
+                <Text style={[t.type.bodyStrong, { color: t.c.paperInk }]}>{weatherText(cur.code)}</Text>
+                {td ? <Text style={[t.type.caption, { color: t.c.paperInk, opacity: 0.85 }]}>今天 {Math.round(td.min)}–{Math.round(td.max)}°</Text> : null}
+                <Text style={[t.type.caption, { color: t.c.paperInk, opacity: 0.85 }]}>{cur.feels != null ? `體感 ${Math.round(cur.feels)}°・` : ''}濕度 {Math.round(cur.humidity)}%</Text>
               </View>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[3] }} testID="life-stats">
@@ -148,21 +148,21 @@ export default function LifeToday() {
             </View>
             {show('hourly') ? <View style={{ flexDirection: 'row', gap: 4 }}>
               {every3h(f, now).map((h) => (
-                <View key={h.time} accessible accessibilityLabel={`${Number(h.time.slice(11, 13))} 點，${lifeA11y.weather(h.code, h.temp)}，${lifeA11y.rain(h.rainProb)}`} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.lifeHeroRain : 'transparent' }}>
-                  <Text style={[t.type.micro, { color: t.c.onLifeHero, opacity: 0.85 }]}>{h.time.slice(11, 13)}</Text>
-                  <Icon name={WEATHER_ICON[weatherKind(h.code)]} size={18} color={t.c.onLifeHero} label={lifeA11y.weather(h.code, h.temp)} />
-                  <Text style={[t.type.label, { color: t.c.onLifeHero }]}>{Math.round(h.temp)}°</Text>
-                  <Text style={[t.type.micro, { color: t.c.onLifeHero }]}>{h.rainProb}%</Text>
+                <View key={h.time} accessible accessibilityLabel={`${Number(h.time.slice(11, 13))} 點，${lifeA11y.weather(h.code, h.temp)}，${lifeA11y.rain(h.rainProb)}`} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: t.space[2], borderRadius: t.radius.md, backgroundColor: h.rainProb >= 60 ? t.c.lifeTint : 'transparent' }}>
+                  <Text style={[t.type.micro, { color: t.c.paperInk, opacity: 0.85 }]}>{h.time.slice(11, 13)}</Text>
+                  <Icon name={WEATHER_ICON[weatherKind(h.code)]} size={18} color={t.c.paperInk} label={lifeA11y.weather(h.code, h.temp)} />
+                  <Text style={[t.type.label, { color: t.c.paperInk }]}>{Math.round(h.temp)}°</Text>
+                  <Text style={[t.type.micro, { color: t.c.paperInk }]}>{h.rainProb}%</Text>
                 </View>
               ))}
             </View> : null}
             {sun && (sun.rise || sun.set || sun.uv) ? (
-              <Text style={[t.type.caption, { color: t.c.onLifeHero }]} testID="life-sun">
+              <Text style={[t.type.caption, { color: t.c.paperInk }]} testID="life-sun">
                 {[sun.rise ? `日出 ${sun.rise}` : null, sun.set ? `日落 ${sun.set}` : null, sun.uv ? `防曬 ${sun.uv.from}–${sun.uv.to}` : null].filter(Boolean).join('・')}
               </Text>
             ) : null}
-            <SourceCredit ids={show('air') && aqNow?.aqi != null ? ['weather', 'airQuality'] : ['weather']} at={w?.at} color={t.c.onLifeHero} testID="life-weather-source" />
-          </View>
+            <SourceCredit ids={show('air') && aqNow?.aqi != null ? ['weather', 'airQuality'] : ['weather']} at={w?.at} color={t.c.paperMuted} testID="life-weather-source" />
+          </Paper>
         ) : pendingOrFailed(weatherJob) ? <CardStatus id="weather" title="天氣" job={weatherJob} onRetry={retry} /> : (
           <Card testID="life-weather-empty"><Text style={[t.type.body, { color: t.c.muted }]}>還沒有天氣資料。下拉可更新；到「設定」選天氣地點。</Text></Card>
         )),

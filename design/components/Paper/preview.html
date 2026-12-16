@@ -1,0 +1,42 @@
+<!-- @dsCard group="版面" height=560 subtitle="每個模組首頁最上方的主紙（便條紙風格）" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;family=LXGW+WenKai+TC&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:20px 16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px 20px}
+.cap{font-size:12px;color:var(--muted);margin-bottom:10px}
+.p{position:relative;padding:16px;color:var(--paper-ink)}
+.h{font-family:"LXGW WenKai TC",var(--font-sans);font-size:20px;line-height:28px}
+.d{font-family:"LXGW WenKai TC",var(--font-sans);font-size:26px;line-height:34px}
+.m{font-size:12px;color:var(--paper-muted)}
+.n{font-size:28px;font-weight:700}
+.note{background:var(--paper-note);border-radius:4px;padding-top:20px;transform:rotate(-1.5deg);box-shadow:var(--shadow-paper)}
+.note:before{content:"";position:absolute;top:-9px;left:50%;margin-left:-9px;width:18px;height:18px;border-radius:50%;background:var(--inventory)}
+.rc{background:var(--paper-receipt);border-radius:2px;padding-bottom:26px;box-shadow:var(--shadow-paper)}
+.rc .r{display:flex;justify-content:space-between;border-bottom:1px dashed var(--paper-rule);padding:4px 0}
+.rc:after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:10px;background:linear-gradient(135deg,var(--bg) 5px,transparent 0) 0 0/10px 10px repeat-x,linear-gradient(-135deg,var(--bg) 5px,transparent 0) 0 0/10px 10px repeat-x}
+.np{background:var(--paper-notepad);border:1px solid var(--border);border-radius:6px;padding-top:24px;background-image:linear-gradient(var(--paper-notepad-line) 1px,transparent 1px);background-size:100% 24px;background-position:0 46px}
+.np:before{content:"";position:absolute;top:-5px;left:12px;right:12px;height:12px;background:radial-gradient(ellipse 3.5px 6px,var(--paper-ring) 98%,transparent) 0 0/18px 12px repeat-x}
+.tag{background:var(--paper-tag);border-radius:6px 22px 22px 6px;padding-left:40px;transform:rotate(1.5deg);box-shadow:var(--shadow-paper)}
+.tag:before{content:"";position:absolute;left:14px;top:50%;margin-top:-7px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--paper-tag-edge)}
+.cl{background:var(--paper-clipping);border-radius:2px;padding-top:20px;transform:rotate(-1deg)}
+.cl i{position:absolute;top:-8px;width:52px;height:16px;background:var(--paper-tape);opacity:.85}
+.pol{background:var(--paper-polaroid);padding:12px 12px 8px;border-radius:2px;box-shadow:var(--shadow-paper);transform:rotate(-2deg)}
+.pol .img{height:120px;background:var(--surface-subtle)}
+</style>
+</head>
+<body>
+<div class="grid">
+  <div><div class="cap">note・居家倉管</div><div class="p note"><div class="m">今天記得</div><div class="d">衛生紙、洗碗精快用完了</div></div></div>
+  <div><div class="cap">receipt・家計簿</div><div class="p rc"><div class="h" style="text-align:center">本月收支</div><div class="r"><span class="m">收入</span><b>NT$ 52,000</b></div><div class="r"><span class="m">結餘</span><b>NT$ 39,385</b></div><div class="r" style="border:0"><span class="h">支出</span><span class="n">NT$ 12,615</span></div></div></div>
+  <div><div class="cap">notepad・家庭計劃</div><div class="p np"><div class="h">這週</div><div>週三　倒垃圾・小明</div><div>週五　家長會・媽媽</div><div>週六　回阿嬤家・全家</div></div></div>
+  <div><div class="cap">tag・車輛管理</div><div class="p tag"><div class="h">家用車・ABC-1234</div><div class="m">里程</div><div class="n" style="font-size:20px">52,340 km</div></div></div>
+  <div><div class="cap">clipping・生活資訊</div><div class="p cl"><i style="left:16px;transform:rotate(-8deg)"></i><i style="right:16px;transform:rotate(8deg)"></i><div class="n">19° 多雲</div><div class="m">今天 18–24°・降雨 4%</div></div></div>
+  <div><div class="cap">polaroid・寵物（舞台平放）</div><div class="p pol" style="transform:none"><div class="img" role="img" aria-label="寵物舞台"></div><div class="h" style="text-align:center;font-size:15px">個性：黏人</div></div></div>
+</div>
+</body>
+</html>

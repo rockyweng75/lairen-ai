@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../components';
+import { BackHeader, BottomSheet, Button, Card, EmptyState, Paper, PaperText, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data/pet';
@@ -30,7 +30,7 @@ import { PetStage } from '../features/pet/PetStage';
 import { usePetScene } from '../features/pet/weather';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, takePetMilestone, takePetMorning, type PetPrefs, loadPetNagSeen, savePetNagSeen } from '../features/pet/prefs';
 import type { PetGameKind, PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
-import { useTheme } from '../theme';
+import { ThemeProvider, useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
 
 
@@ -39,7 +39,16 @@ import { petColors } from '../theme/tokens';
  * 照顧有效、效果小、沒效果或過量（反效果）由照顧紀錄推算；健康歸零先病倒，24 小時沒救回就過世，之後可以重新領養。
  * ?id＝看家人的寵物（可以照顧，不能自訂）。
  */
+/** issue 223：寵物頁用寵物模組主色（按鈕、選取狀態） */
 export default function PetScreen() {
+  return (
+    <ThemeProvider module="pet">
+      <PetPage />
+    </ThemeProvider>
+  );
+}
+
+function PetPage() {
   const t = useTheme();
   const { height: winH } = useWindowDimensions();
   const router = useRouter();
@@ -329,8 +338,10 @@ export default function PetScreen() {
           </Card>
         ) : (
           <>
+            {/* issue 226：寵物的主紙是拍立得；舞台可以摸、拖，所以平放不歪斜 */}
+            <Paper variant="polaroid" tilt={0} testID="pet-polaroid">
             {/* 舞台佔畫面高度一半（比 4:3 高時左右裁切，寵物活動範圍在中間） */}
-            <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
+            <View style={{ borderRadius: 2, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent} accessibilityLabel={petStageLabel(mine.name, vitals)}
                   init={{ petId: mine.id, parts: shownParts!, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, festival, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
@@ -352,10 +363,11 @@ export default function PetScreen() {
               ) : null}
             </View>
             {persona ? (
-              <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]} testID="pet-persona">
+              <PaperText kind="body" style={{ textAlign: 'center' }} testID="pet-persona">
                 個性：{persona[1]}{closeName ? `・最常陪牠的是${closeName}` : ''}
-              </Text>
+              </PaperText>
             ) : null}
+            </Paper>
             {down ? (
               <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.dangerTint }} testID="pet-down">
                 <Text style={[t.type.bodyStrong, { color: t.c.danger, flex: 1 }]}>病倒了・還剩 {leftHours} 小時</Text>

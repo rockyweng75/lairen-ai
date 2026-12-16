@@ -3,7 +3,7 @@
 
 export const colors = {
   "light": {
-    "bg": "#F5F6F4",
+    "bg": "#FAFAF7",
     "surface": "#FFFFFF",
     "surfaceSubtle": "#F1F3F1",
     "segment": "#E9ECE9",
@@ -50,6 +50,21 @@ export const colors = {
     "lifeHeroRain": "#1D5FA8",
     "lifeBg": "#F3F7F8",
     "lifeBorder": "#DDE7EA",
+    "pet": "#C2410C",
+    "petTint": "#FDEBE1",
+    "paperInk": "#24211C",
+    "paperMuted": "#4F483C",
+    "paperNote": "#FFE07A",
+    "paperReceipt": "#FFFFFF",
+    "paperRule": "#CFC8B8",
+    "paperNotepad": "#FFFFFF",
+    "paperNotepadLine": "#F3D7E0",
+    "paperRing": "#24211C",
+    "paperTag": "#D9C3A0",
+    "paperTagEdge": "#A8916B",
+    "paperClipping": "#F1EEE6",
+    "paperTape": "#BFD9E0",
+    "paperPolaroid": "#FFFFFF",
     "danger": "#B42318",
     "dangerTint": "#FDECEA",
     "dangerBorder": "#F3C7C3",
@@ -66,7 +81,7 @@ export const colors = {
     "member3": "#1D5FA8"
   },
   "dark": {
-    "bg": "#121514",
+    "bg": "#141311",
     "surface": "#1B1F1E",
     "surfaceSubtle": "#232826",
     "segment": "#2A302D",
@@ -113,6 +128,21 @@ export const colors = {
     "lifeHeroRain": "#1F5C80",
     "lifeBg": "#101516",
     "lifeBorder": "#263236",
+    "pet": "#F08A5D",
+    "petTint": "#3A2418",
+    "paperInk": "#F3EEDF",
+    "paperMuted": "#C9C0AE",
+    "paperNote": "#4A3F17",
+    "paperReceipt": "#23211D",
+    "paperRule": "#4A453C",
+    "paperNotepad": "#1F1D22",
+    "paperNotepadLine": "#3A2A30",
+    "paperRing": "#BDB4A3",
+    "paperTag": "#4A3E2C",
+    "paperTagEdge": "#8A7655",
+    "paperClipping": "#262421",
+    "paperTape": "#2E4A52",
+    "paperPolaroid": "#2A2826",
     "danger": "#F07868",
     "dangerTint": "#3A1715",
     "dangerBorder": "#5C2620",
@@ -133,7 +163,7 @@ export const colors = {
 export type ColorScheme = keyof typeof colors;
 export type ColorToken = keyof (typeof colors)['light'];
 
-export const fontFamily = { sans: undefined as string | undefined, mono: 'monospace' };
+export const fontFamily = { sans: undefined as string | undefined, mono: 'monospace', hand: 'LXGWWenKaiTC' };
 
 export const type = {
   "display": {
@@ -186,6 +216,24 @@ export const type = {
     "lineHeight": 30,
     "fontWeight": "700",
     "fontFamily": "monospace"
+  },
+  "handDisplay": {
+    "fontSize": 26,
+    "lineHeight": 34,
+    "fontWeight": "400",
+    "fontFamily": "LXGWWenKaiTC"
+  },
+  "handTitle": {
+    "fontSize": 20,
+    "lineHeight": 28,
+    "fontWeight": "400",
+    "fontFamily": "LXGWWenKaiTC"
+  },
+  "handBody": {
+    "fontSize": 15,
+    "lineHeight": 22,
+    "fontWeight": "400",
+    "fontFamily": "LXGWWenKaiTC"
   }
 } as const;
 
@@ -237,6 +285,16 @@ export const shadows = {
       "shadowOpacity": 0.22,
       "shadowRadius": 10,
       "elevation": 10
+    },
+    "paper": {
+      "shadowColor": "rgb(36, 33, 28)",
+      "shadowOffset": {
+        "width": 0,
+        "height": 6
+      },
+      "shadowOpacity": 0.25,
+      "shadowRadius": 5,
+      "elevation": 5
     }
   },
   "dark": {
@@ -259,6 +317,16 @@ export const shadows = {
       "shadowOpacity": 0.55,
       "shadowRadius": 10,
       "elevation": 10
+    },
+    "paper": {
+      "shadowColor": "rgb(0, 0, 0)",
+      "shadowOffset": {
+        "width": 0,
+        "height": 6
+      },
+      "shadowOpacity": 0.5,
+      "shadowRadius": 5,
+      "elevation": 5
     }
   }
 } as const;

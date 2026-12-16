@@ -8,7 +8,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { buildLicenseList, copyleftOf } = require('./licenses-lib');
+const { addBundledAssets, buildLicenseList, copyleftOf } = require('./licenses-lib');
 
 const ROOT = path.resolve(__dirname, '../..');
 const outJson = path.join(ROOT, 'app/src/data/legal/licenses.json');
@@ -28,6 +28,7 @@ const io = {
 
 // 打包進 App 的部分
 const app = buildLicenseList(lock, { app: 'app', shared: 'packages/shared' }, io);
+addBundledAssets(app, io); // issue 223：字型等非 npm 資產
 fs.mkdirSync(path.dirname(outJson), { recursive: true });
 fs.writeFileSync(outJson, JSON.stringify(app) + '\n');
 

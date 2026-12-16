@@ -19,7 +19,7 @@ const ROOT = path.resolve(__dirname, '../..');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { buildLegalModule, parseFrontMatter } = require('../scripts/legal-lib');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { buildLicenseList, classifyLicense, copyleftOf, signature } = require('../scripts/licenses-lib');
+const { addBundledAssets, buildLicenseList, classifyLicense, copyleftOf, signature } = require('../scripts/licenses-lib');
 
 beforeEach(() => { mockStore.clear(); resetConsentState(); });
 
@@ -179,7 +179,7 @@ describe('開放原始碼授權清單', () => {
 
   it('App 內清單與 package-lock.json 一致（lockfile 改了要執行 npm run gen:licenses -w app）', () => {
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
-    const fresh = buildLicenseList(lock, { app: 'app', shared: 'packages/shared' }, { readDir: () => [], readFile: () => '' });
+    const fresh = addBundledAssets(buildLicenseList(lock, { app: 'app', shared: 'packages/shared' }, { readDir: () => [], readFile: () => '' }), { readFile: () => '' });
     expect(signature(LICENSE_PACKAGES)).toEqual(signature(fresh.packages));
     expect(LICENSE_PACKAGES.find((p) => p.name === 'react')).toBeTruthy();
     expect(licenseTextOf(LICENSE_PACKAGES.find((p) => p.name === 'react')!)).toMatch(/MIT License/);

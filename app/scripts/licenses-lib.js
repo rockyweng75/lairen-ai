@@ -174,4 +174,20 @@ function signature(list) {
   return list.map((p) => `${p.name}@${p.version}:${p.license}`).sort();
 }
 
-module.exports = { classifyLicense, classifyId, collectPackages, buildLicenseList, copyleftOf, signature, resolveDep, licenseText };
+/** 打包進 App、但不是 npm 套件的資產（issue 223 字型）；授權全文從 repo 讀 */
+const BUNDLED_ASSETS = [
+  { name: 'LXGW WenKai TC（霞鶩文楷 TC，常用字子集）', version: '1.330', license: 'OFL-1.1', file: 'app/assets/fonts/OFL.txt' },
+];
+
+/** 把 BUNDLED_ASSETS 加進授權清單（就地修改 list） */
+function addBundledAssets(list, io) {
+  for (const f of BUNDLED_ASSETS) {
+    const text = io.readFile(f.file);
+    const textId = text ? require('crypto').createHash('sha256').update(text).digest('hex').slice(0, 16) : null;
+    if (textId) list.texts[textId] = text;
+    list.packages.push({ name: f.name, version: f.version, license: f.license, kind: 'permissive', workspaces: ['app'], textId });
+  }
+  return list;
+}
+
+module.exports = { classifyLicense, classifyId, collectPackages, buildLicenseList, copyleftOf, signature, resolveDep, licenseText, BUNDLED_ASSETS, addBundledAssets };

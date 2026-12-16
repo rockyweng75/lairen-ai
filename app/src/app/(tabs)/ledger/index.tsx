@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, fabClearance, FormField, isIsoDate, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, fabClearance, FormField, isIsoDate, ModuleHeader, Paper, PaperText, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { budgetsFor, entryViews, monthSummary, type EntryFields, type EntryView } from '../../../data/ledger';
 import { mutations } from '../../../data/mutations';
 import { useSession } from '../../../data/session';
@@ -102,14 +102,20 @@ export default function LedgerOverview() {
           <Pressable accessibilityRole="button" accessibilityLabel="下個月" onPress={() => setMonth((m) => shiftMonth(m, 1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="forward" size={22} color={t.c.ink2} /></Pressable>
         </View>
 
-        <View style={{ backgroundColor: t.c.ledgerHero, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[3] }} testID="ledger-hero">
-          <Text style={[t.type.label, { color: t.c.ledgerHeroMuted }]}>支出</Text>
-          <Text style={[t.type.display, { color: t.c.ledgerOnHero }]} testID="ledger-expense">{formatNtd(summary.expense)}</Text>
-          <View style={{ flexDirection: 'row', gap: t.space[5] }}>
-            <View><Text style={[t.type.caption, { color: t.c.ledgerHeroMuted }]}>收入</Text><Text style={[t.type.bodyStrong, { color: t.c.ledgerOnHero }]}>{formatNtd(summary.income)}</Text></View>
-            <View><Text style={[t.type.caption, { color: t.c.ledgerHeroMuted }]}>結餘</Text><Text style={[t.type.bodyStrong, { color: t.c.ledgerOnHero }]}>{formatNtd(summary.balance)}</Text></View>
+        {/* issue 226：家計簿的主紙是一張發票收據 */}
+        <Paper variant="receipt" pageBg={t.c.ledgerBg} testID="ledger-hero" style={{ marginHorizontal: t.space[2] }}>
+          <PaperText kind="title" style={{ textAlign: 'center' }}>本月收支</PaperText>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.space[1], borderBottomWidth: 1, borderStyle: 'dashed', borderColor: t.c.paperRule }}>
+            <PaperText kind="muted">收入</PaperText><Text style={[t.type.bodyStrong, { color: t.c.paperInk }]}>{formatNtd(summary.income)}</Text>
           </View>
-        </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.space[1], borderBottomWidth: 1, borderStyle: 'dashed', borderColor: t.c.paperRule }}>
+            <PaperText kind="muted">結餘</PaperText><Text style={[t.type.bodyStrong, { color: t.c.paperInk }]}>{formatNtd(summary.balance)}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <PaperText kind="title">支出</PaperText>
+            <PaperText kind="number" testID="ledger-expense">{formatNtd(summary.expense)}</PaperText>
+          </View>
+        </Paper>
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/ledger/bills')} testID="ledger-bills" style={{ backgroundColor: t.c.surface, borderColor: t.c.ledgerBorder, borderWidth: 1, borderRadius: t.radius.lg, padding: t.space[4], flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <Icon name="tax" size={20} color={t.c.ledgerStrong} />

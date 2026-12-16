@@ -28,3 +28,4 @@ export * from './ItemIcon';
 export * from './DateGroups';
 export * from './SettingsList';
 export * from './TabBar';
+export * from './Paper';

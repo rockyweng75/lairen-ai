@@ -153,3 +153,39 @@ describe('BottomSheet', () => {
     expect(screen.queryByText('標題')).toBeNull();
   });
 });
+
+describe('Paper 主紙（issue 225）', () => {
+  const { Paper, PaperText, PAPER_TILT, PAPER_VARIANTS, paperTiltAllowed } = jest.requireActual('../src/components');
+  // jest 的 PixelRatio 預設字級倍率是 2（等同大字模式），這裡改回一般字級
+  beforeEach(() => { jest.spyOn(require('react-native').PixelRatio, 'getFontScale').mockReturnValue(1); });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('歪斜最多 2 度，收據與記事本平放', () => {
+    for (const v of PAPER_VARIANTS) expect(Math.abs(PAPER_TILT[v])).toBeLessThanOrEqual(2);
+    expect(PAPER_TILT.receipt).toBe(0);
+    expect(PAPER_TILT.notepad).toBe(0);
+  });
+
+  it('減少動態效果或大字模式時不歪斜', () => {
+    expect(paperTiltAllowed(false, 1)).toBe(true);
+    expect(paperTiltAllowed(true, 1)).toBe(false);
+    expect(paperTiltAllowed(false, 1.3)).toBe(false);
+  });
+
+  it.each(['light', 'dark'] as const)('便條用紙張色、磁鐵用模組主色、文字用紙上墨色（%s）', async (scheme) => {
+    await wrap(<Paper variant="note" testID="p"><PaperText kind="display" testID="pt">衛生紙快用完了</PaperText></Paper>, scheme);
+    const style = flat(screen.getByTestId('p').props.style);
+    expect(style.backgroundColor).toBe(colors[scheme].paperNote);
+    expect(style.transform).toEqual([{ rotate: `${PAPER_TILT.note}deg` }]);
+    expect(flat(screen.getByTestId('p-magnet', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors[scheme].inventory);
+    const ts = flat(screen.getByTestId('pt').props.style);
+    expect(ts.color).toBe(colors[scheme].paperInk);
+    expect(ts.fontFamily).toBe('LXGWWenKaiTC');
+  });
+
+  it('拍立得顯示手寫說明；tilt=0 平放', async () => {
+    await wrap(<Paper variant="polaroid" caption="今天吃飽飽" tilt={0} testID="p"><Text>圖</Text></Paper>);
+    expect(screen.getByTestId('p-caption').props.children).toBe('今天吃飽飽');
+    expect(flat(screen.getByTestId('p').props.style).transform).toBeUndefined();
+  });
+});

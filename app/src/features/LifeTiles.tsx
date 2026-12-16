@@ -21,14 +21,14 @@ export function LevelPill({ level, testID }: { level: Level; testID?: string }) 
   );
 }
 
-/** 天氣卡（深色主卡）下方一排：圖示＋數值＋小字標籤（＋等級） */
+/** 天氣剪報（主紙）下方一排：圖示＋數值＋小字標籤（＋等級） */
 export function HeroStat({ icon, value, label, level, a11y, testID }: { icon: IconName; value: string; label: string; level?: Level | null; a11y: string; testID?: string }) {
   const t = useTheme();
   return (
     <View testID={testID} accessible accessibilityLabel={a11y} style={{ flex: 1, alignItems: 'center', gap: 2, minWidth: 64 }}>
-      <Icon name={icon} size={20} color={t.c.onLifeHero} label={a11y} />
-      <Text aria-hidden style={[t.type.bodyStrong, { color: t.c.onLifeHero }]} numberOfLines={1}>{value}</Text>
-      <Text aria-hidden style={[t.type.micro, { color: t.c.onLifeHero, opacity: 0.85 }]} numberOfLines={1}>{label}</Text>
+      <Icon name={icon} size={20} color={t.c.paperInk} label={a11y} />
+      <Text aria-hidden style={[t.type.bodyStrong, { color: t.c.paperInk }]} numberOfLines={1}>{value}</Text>
+      <Text aria-hidden style={[t.type.micro, { color: t.c.paperInk, opacity: 0.85 }]} numberOfLines={1}>{label}</Text>
       {level ? <LevelPill level={level} /> : null}
     </View>
   );

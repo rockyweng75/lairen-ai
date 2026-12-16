@@ -24,3 +24,4 @@
 ## 動畫
 
 - 收合／展開 `transform 0.22s ease`；拖動中不加 transition。尊重 `prefers-reduced-motion`。
+- 便條紙風格（issue 225）：卡片左側 5px 模組色條（`borderLeftColor` = 模組主色），內距左 10px；清單列不歪斜。
