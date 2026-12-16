@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -28,7 +28,7 @@ import { petHaptic } from '../features/pet/haptics';
 import { PetStage } from '../features/pet/PetStage';
 import { usePetScene } from '../features/pet/weather';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, takePetMilestone, takePetMorning, type PetPrefs, loadPetNagSeen, savePetNagSeen } from '../features/pet/prefs';
-import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
+import type { PetGameKind, PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
 
@@ -91,6 +91,9 @@ export default function PetScreen() {
   // issue 207 節日裝扮（沒戴配件時暫時戴上；不寫入資料）
   const festival = prefs.festivalOff ? null : petFestivalOn(today);
   const shownParts = useMemo(() => (mine ? petFestivalParts(mine.parts, festival) : null), [mine?.parts, festival]); // eslint-disable-line react-hooks/exhaustive-deps
+  // issue 208 小遊戲（睡覺、病倒、減少動態時不能玩）
+  const [game, setGame] = useState<PetGameKind | null>(null);
+  const startGame = (k: PetGameKind) => { setSleeping(false); setGame(k); stage.current?.send({ type: 'game', kind: k }); };
   // issue 204 寵物提醒家事：快過期、該補貨；同一件事一天只提一次（點了或關掉就不再提）
   const [nagSeen, setNagSeen] = useState<PetNagSeen | null | undefined>(undefined);
   useEffect(() => { void loadPetNagSeen().then(setNagSeen); }, []);
@@ -205,6 +208,13 @@ export default function PetScreen() {
     else if (e.type === 'busy') { setBusy(e.kind); if (!e.kind) { pending.current = null; setHint(''); } }
     else if (e.type === 'grab') setGrab(e.on);
     else if (e.type === 'hint') showHint(e.text);
+    else if (e.type === 'game') {
+      // issue 208 小遊戲玩完：算一次玩的照顧（效果遞減），接零食記最高分（只存在裝置）
+      setGame(null);
+      const c = petGameCare(e);
+      if (c) record(c);
+      if (e.kind === 'catch') { const b = petGameBest(prefs.catchBest, e); if (b.record) { setPref({ ...prefs, catchBest: b.best }); setTimeout(() => showHint(`新紀錄！接到 ${b.best} 個`), 1600); } }
+    }
     else if (e.type === 'haptic') petHaptic(e.kind);
     else if (e.type === 'interacted') {
       // 完成才記照顧；直接在舞台上摸、搔癢也算，沒效果或過量時補播反應
@@ -339,6 +349,15 @@ export default function PetScreen() {
               onSound={(on) => { setPref({ ...prefs, sound: on }); stage.current?.send({ type: 'sound', on }); }}
               onSkin={(i) => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }}
               onCamera={viewingOther ? undefined : () => router.push('/pet-ar' as never)} />
+            {!reduced && !down ? (
+              <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+                {game
+                  ? <View style={{ flex: 1 }}><Button label="結束遊戲" variant="outline" onPress={() => stage.current?.send({ type: 'game', off: true })} block testID="pet-game-off" /></View>
+                  : PET_GAMES.map(([k, n]) => (
+                    <View key={k} style={{ flex: 1 }}><Button label={n} variant="outline" disabled={sleeping || !!busy} onPress={() => startGame(k)} block testID={`pet-game-${k}`} /></View>
+                  ))}
+              </View>
+            ) : null}
             {!viewingOther && !dead && !down && friendable.length ? (
               friendId
                 ? <Button label={`送${others.find((p) => p.id === friendId)?.name ?? '朋友'}回家`} icon="family" variant="outline" onPress={sendFriendHome} block testID="pet-friend-off" />

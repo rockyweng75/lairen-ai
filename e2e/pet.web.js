@@ -83,6 +83,13 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check((await p.getByTestId('pet-bar-full').count()) === 0 && (await p.getByTestId('pet-guess-full').count()) === 0, '狀態不顯示數值、也不用猜（由行為呈現）');
     check((await p.getByTestId('toast').count()) === 0, '照顧不跳提示列');
     check(await p.getByTestId('pet-timeline').textContent().then((x) => x.includes('你'), () => false), '照顧紀錄列出今天誰照顧了牠');
+    // issue 208 小遊戲：躲貓貓時寵物躲進箱子（點錯的箱子會晃），可以中途結束
+    await p.getByTestId('pet-game-seek').click();
+    await p.waitForTimeout(500);
+    check(await frame.locator('#pp').evaluate((el) => el.style.display === 'none') && await frame.locator('[data-i]').count() === 3, '躲貓貓：寵物躲進三個箱子之一');
+    await p.getByTestId('pet-game-off').click();
+    await p.waitForTimeout(300);
+    check(await frame.locator('#pp').evaluate((el) => el.style.display !== 'none') && await p.getByTestId('pet-game-catch').isVisible(), '結束遊戲後寵物回來');
     await p.getByTestId('pet-tab-ball').click();
     await p.getByTestId('pet-ball-soccer').click();
     await p.waitForTimeout(700);

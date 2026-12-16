@@ -44,6 +44,7 @@
     if (fin) return;
     const q = toStage(e), now = performance.now() / 1000;
     const f = { id: e.pointerId, x: q.x, y: q.y, t0: now, moved: 0, trail: [{ x: q.x, y: q.y, t: now }] };
+    if (GAME && gameDown(q)) { if (GAME && GAME.kind === 'catch') { drag = { game: true, id: e.pointerId }; e.preventDefault(); } return; }
     if (gestureDown(f, e)) { fin = f; post({ type: 'grab', on: true }); try { SVG.setPointerCapture(e.pointerId); } catch (er) { /* 不支援就算了 */ } return; }
     if (!AR) { drag = { x: e.clientX, id: e.pointerId }; dragged = false; }
   });
@@ -54,6 +55,7 @@
       fin.trail.push({ x: q.x, y: q.y, t: now }); while (fin.trail.length > 2 && now - fin.trail[0].t > 0.12) fin.trail.shift();
       return;
     }
+    if (GAME && drag && drag.game && drag.id === e.pointerId) { gameDown(toStage(e)); return; }
     if (AR || !drag || drag.id !== e.pointerId || camX == null) return;
     const dx = e.clientX - drag.x;
     if (!dragged && Math.abs(dx) < 6) return;
@@ -70,7 +72,7 @@
     return (q.y - top) / (255 - top);
   };
   const onPet = (cx, cy) => petHit(cx, cy) != null;
-  SVG.addEventListener('touchstart', (e) => { const tc = e.touches[0]; if (tc && ((act && act.g) || onPet(tc.clientX, tc.clientY))) e.preventDefault(); }, { passive: false });
+  SVG.addEventListener('touchstart', (e) => { const tc = e.touches[0]; if (tc && (GAME || (act && act.g) || onPet(tc.clientX, tc.clientY))) e.preventDefault(); }, { passive: false });
   SVG.addEventListener('pointerup', end); SVG.addEventListener('pointercancel', end); SVG.addEventListener('pointerleave', (e) => { if (!fin) drag = null; });
   function gestureDown(f, e) {
     if (act && act.g) {
@@ -463,6 +465,89 @@
     } else FR.body.setAttribute('transform', `scale(${r(1.35 * sx * 100) / 100},${r(1.35 * sy * 100) / 100})`);
   }
 
+
+  /* issue 208 小遊戲：seek 躲貓貓（躲進三個箱子之一，露尾巴，3 次內點到）、catch 接零食（左右拖曳接住掉下來的零食，30 秒） */
+  let GAME = null;
+  const NS = 'http://www.w3.org/2000/svg';
+  const viewX = () => { const v = (SVG.getAttribute('viewBox') || '0 0 400 300').split(' ').map(Number); return { x: v[0], w: v[2] }; };
+  function gameEnd(res) {
+    if (!GAME) return;
+    const g = GAME; GAME = null; manualUntil = performance.now() + 1500;
+    if (g.el) g.el.remove();
+    $('pp').style.display = ''; if ($('emo')) $('emo').style.display = '';
+    if (res) post(Object.assign({ type: 'game', kind: g.kind }, res));
+    else post({ type: 'game', kind: g.kind, cancel: true });
+  }
+  function boxSvg(peek, fur, furS) {
+    const tail = peek ? `<g class="tail"><path d="M24,-8q18,-2 16,-22q-1,-8 7,-10" fill="none" stroke="${furS}" stroke-width="10" stroke-linecap="round"/><path d="M24,-8q18,-2 16,-22q-1,-8 7,-10" fill="none" stroke="${fur}" stroke-width="7" stroke-linecap="round"/></g>` : '';
+    return `<rect x="-30" y="-40" width="60" height="42" rx="3" fill="${C.art.props8}" stroke="${C.art.props9}" stroke-width="1.5"/><path d="M-32,-40h64l-6,-9h-52Z" fill="${C.art.props7}" stroke="${C.art.props9}" stroke-width="1.5"/><path d="M-10,-26h20" stroke="${C.art.props9}" stroke-width="2" stroke-linecap="round"/>${tail}`;
+  }
+  function gameStart(kind) {
+    if (GAME || busy() || manualSleep || AR) return;
+    act = null; manualUntil = performance.now() + 1e9;
+    const el = document.createElementNS(NS, 'g'); $('pp').parentNode.insertBefore(el, $('pp').nextSibling);
+    const v = viewX(), cx = v.x + v.w / 2;
+    if (kind === 'seek') {
+      const xs = [cx - 120, cx, cx + 120], hide = Math.floor(Math.random() * 3);
+      const pal = petPalette(P, C), fur = pal[0], furS = pal[3] || pal[1];
+      el.innerHTML = xs.map((x, i) => `<g data-i="${i}" transform="translate(${r(x)},258)">${boxSvg(i === hide, fur, furS)}</g>`).join('') + '<g class="msg"></g>';
+      for (let i = 0; i < 5; i++) spawn('dust', walkX + (Math.random() - 0.5) * 60, 245);
+      $('pp').style.display = 'none';
+      GAME = { kind, el, xs, hide, tries: 0, done: false, t0: performance.now() / 1000, shake: [0, 0, 0] };
+      post({ type: 'hint', text: '躲起來了！點點看在哪個箱子裡' });
+    } else {
+      el.innerHTML = '<g class="items"></g>';
+      GAME = { kind, el, items: [], score: 0, t0: performance.now() / 1000, next: 0, target: walkX, left: 30, x0: v.x + 40, x1: v.x + v.w - 40, face: 1 };
+      post({ type: 'hint', text: '接零食：左右拖曳，接住掉下來的零食（30 秒）' });
+    }
+    SND.chirp();
+  }
+  function gameDown(q) {
+    const g = GAME;
+    if (g.kind === 'catch') { g.target = Math.max(g.x0, Math.min(g.x1, q.x)); return true; }
+    if (g.done) return true;
+    const i = g.xs.findIndex((x) => Math.abs(q.x - x) < 36 && q.y > 200 && q.y < 266);
+    if (i < 0) return true;
+    g.tries++;
+    if (i === g.hide || g.tries >= 3) {
+      g.done = true; const found = i === g.hide;
+      walkX = g.xs[g.hide]; g.el.querySelector(`[data-i="${g.hide}"]`).remove();
+      $('pp').style.display = '';
+      play(found ? 'spin' : 'hop', found ? 1 : 0.7);
+      if (found) { SND.level(); buzz('success'); for (let k = 0; k < 6; k++) spawn('heart', walkX + (Math.random() - 0.5) * 80, 190 + Math.random() * 30); }
+      else SND.hop();
+      post({ type: 'hint', text: found ? (g.tries === 1 ? '一次就找到了！' : `找到了！猜了 ${g.tries} 次`) : '在這裡啦～' });
+      setTimeout(() => gameEnd({ found, tries: g.tries }), 1300);
+    } else { g.shake[i] = performance.now() / 1000; SND.shake(); buzz('light'); post({ type: 'hint', text: '不在這裡，再找找' }); }
+    return true;
+  }
+  function gameFrame(t) {
+    const g = GAME; if (!g) return;
+    if (g.kind === 'seek') {
+      const emo = $('emo'); if (emo) emo.style.display = g.done ? '' : 'none';
+      g.xs.forEach((x, i) => { const el = g.el.querySelector(`[data-i="${i}"]`); if (!el) return; const ds = t - g.shake[i], sh = ds < 0.5 && !RM ? Math.sin(ds * 40) * 6 * (1 - ds / 0.5) : 0, wob = i === g.hide && !g.done && !RM ? Math.sin(t * 3) * 1.2 : 0; el.setAttribute('transform', `translate(${r(x + sh)},258) rotate(${r(wob)})`); const tl = el.querySelector('.tail'); if (tl && !RM) tl.setAttribute('transform', `rotate(${r(Math.sin(t * 5) * 8)},24,-8)`); });
+      return;
+    }
+    const dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+    const dx = g.target - walkX, sp = 260 * dt;
+    if (Math.abs(dx) > 1) { walkX += Math.max(-sp, Math.min(sp, dx)); g.face = dx > 0 ? 1 : -1; }
+    const el = t - g.t0, left = Math.max(0, Math.ceil(30 - el));
+    if (left !== g.left) { g.left = left; post({ type: 'hint', text: `接到 ${g.score} 個・剩 ${left} 秒` }); }
+    if (el < 29 && t > g.next) {
+      g.next = t + 0.7 + Math.random() * 0.5;
+      const it = document.createElementNS(NS, 'g'), f = ['fish', 'cookie', 'apple', 'onigiri'][Math.floor(Math.random() * 4)];
+      it.innerHTML = petFoodSvg(f, 0, 'gf' + Math.floor(t * 1000), C);
+      g.el.querySelector('.items').appendChild(it);
+      g.items.push({ el: it, x: g.x0 + Math.random() * (g.x1 - g.x0), y: -10, vy: 80 + Math.random() * 60 + el * 2 });
+    }
+    for (const it of g.items.slice()) {
+      it.y += it.vy * dt; it.el.setAttribute('transform', `translate(${r(it.x)},${r(it.y)})`);
+      if (it.y > 205 && it.y < 240 && Math.abs(it.x - walkX) < 40) { g.score++; it.el.remove(); g.items.splice(g.items.indexOf(it), 1); SND.lick(); buzz('light'); spawn('heart', it.x, 200); post({ type: 'hint', text: `接到 ${g.score} 個・剩 ${left} 秒` }); }
+      else if (it.y > 270) { it.el.remove(); g.items.splice(g.items.indexOf(it), 1); }
+    }
+    if (el >= 30) { const sc = g.score; play(sc >= 10 ? 'dance' : 'wag', sc >= 10 ? 3 : 1.6); post({ type: 'hint', text: `時間到！接到 ${sc} 個` }); gameEnd({ score: sc }); }
+  }
+
   function frame(now) {
     /* 主要表情（一次一個，由 App 依生理需求算好傳進來）；分級給待機動作與姿勢用 */
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
@@ -474,7 +559,7 @@
     const LEG = !!(R.al && R.al.dataset.leg); let lL = 0, lR = 0, dL = 0, dR = 0, cL = 0, cR = 0, tk = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
-    if (!act && !sleeping && !carryOn && t > idleNext) {
+    if (!act && !sleeping && !carryOn && !GAME && t > idleNext) {
       /* 待機動作跟著主要表情：餓了肚子咕嚕、髒了抖灰塵、想睡打哈欠、無聊東張西望 */
       const pool = { happy: ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'], ok: ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'], hungry: ['look', 'walk'], dirty: ['look', 'walk'], sleepy: ['stretch', 'look'], bored: ['look', 'walk'], sick: ['look'], down: ['look'] }[F] || ['look', 'walk'];
       /* 狀態的對應動作（PET_FACE_MOTIONS）：開心時偶爾、其他狀態時常出現 */
@@ -1009,6 +1094,7 @@
       f.el.setAttribute('opacity', r((f.type === 'glow' ? 0.9 : 1) * (1 - a * a) * 100) / 100);
     }
     friendFrame(t, sleeping);
+    gameFrame(t);
     requestAnimationFrame(frame);
   }
   /* 頭上的心情小圖示：每 8 秒冒出來 3 秒（減少動態時一直顯示）；睡覺（已有 Z）、互動、側身走路時不顯示，病倒一直顯示 */
@@ -1107,6 +1193,7 @@
       }
       case 'friend': if (!AR) friendSet(m); break;
       /* issue 201 親近的家人摸完頭：蹭一蹭、翻肚 */
+      case 'game': if (m.off) gameEnd(null); else gameStart(m.kind); break;
       case 'snuggle': if (busy() || manualSleep) break; play('rollover', 1.4); for (let i = 0; i < 6; i++) spawn('heart', walkX + (Math.random() - 0.5) * 80, 195 + Math.random() * 30); break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'cancel': {

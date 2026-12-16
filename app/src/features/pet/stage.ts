@@ -32,6 +32,7 @@ export type PetStageCmd =
   | { type: 'react'; kind: PetReactKind }
   /** issue 201 親近的家人摸完頭：蹭一蹭、翻肚 */
   | { type: 'snuggle' }
+  | { type: 'game'; kind?: PetGameKind; off?: boolean }
   /** issue 200 串門子：家人的寵物來玩（off＝送回家） */
   | { type: 'friend'; off?: boolean; parts?: PetParts; look?: PetStageInit['look']; stage?: number; name?: string }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
@@ -55,11 +56,14 @@ export type PetStageEvent =
   | { type: 'ready' }
   | { type: 'say'; text: string }
   | { type: 'hint'; text: string }
+  /** issue 208 小遊戲結束（cancel＝中途結束） */
+  | { type: 'game'; kind: PetGameKind; found?: boolean; tries?: number; score?: number; cancel?: boolean }
   | { type: 'sleep'; on: boolean }
   | { type: 'interacted'; kind: PetInteractKind }
   | { type: 'busy'; kind: PetInteractKind | null }
   | { type: 'grab'; on: boolean }
   | { type: 'haptic'; kind: PetHapticKind };
+export type PetGameKind = 'seek' | 'catch';
 export type PetHapticKind = 'light' | 'medium' | 'heavy' | 'success';
 
 export interface PetStageHandle { send(cmd: PetStageCmd): void }
