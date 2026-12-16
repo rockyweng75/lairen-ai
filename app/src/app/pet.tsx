@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
-import { familyPetStatus, memberPetLevel, petCares, petMemorials, petViews, petVitalsOf } from '../data/pet';
+import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data/pet';
 import { memberNames } from '../data/meals';
 import { PetDiaryList } from '../features/pet/PetDiary';
 import { loadPlaces, petDiary, type PetPlace } from '../features/pet/places';
@@ -25,7 +25,7 @@ import { careDone, careReaction, careStart, type PendingCare } from '../features
 import { petHaptic } from '../features/pet/haptics';
 import { PetStage } from '../features/pet/PetStage';
 import { usePetScene } from '../features/pet/weather';
-import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, takePetMilestone, type PetPrefs } from '../features/pet/prefs';
+import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, takePetMilestone, type PetPrefs , loadPetNagSeen, savePetNagSeen } from '../features/pet/prefs';
 import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
@@ -83,6 +83,25 @@ export default function PetScreen() {
   const persona = mine ? petPersonaInfo(petPersona(mine.id)) : null;
   const closeId = useMemo(() => (mine && !dead ? petCloseMember(petCares(sync, mine.id), nowIso) : null), [sync, mine?.id, dead, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeName = closeId ? (closeId === me?.id ? '你' : memberNames(sync).get(closeId) ?? '') : '';
+  // issue 204 寵物提醒家事：快過期、該補貨；同一件事一天只提一次（點了或關掉就不再提）
+  const [nagSeen, setNagSeen] = useState<PetNagSeen | null | undefined>(undefined);
+  useEffect(() => { void loadPetNagSeen().then(setNagSeen); }, []);
+  const nag = useMemo(() => (mine && !viewingOther && !dead && !down && nagSeen !== undefined ? petNagPick(petNagCandidates(sync, today, hidden), petNagSeenToday(nagSeen, today)) : null),
+    [sync, today, hidden, mine?.id, viewingOther, dead, down, nagSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dismissNag = (open: boolean) => {
+    if (!nag) return;
+    const next = petNagMarkSeen(nagSeen, today, nag.key);
+    setNagSeen(next);
+    void savePetNagSeen(next);
+    if (open) router.push(`/item/${nag.itemId}` as never);
+  };
+  const nagPlayed = useRef('');
+  useEffect(() => {
+    if (!ready || !nag || nagPlayed.current === nag.key) return;
+    nagPlayed.current = nag.key;
+    const id = setTimeout(() => stage.current?.send({ type: 'react', kind: nag.kind === 'expiry' ? 'discard' : 'care' }), 1200);
+    return () => clearTimeout(id);
+  }, [ready, nag?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // issue 202 散步日記（只在這台裝置）；從帶出門回來時重新讀
   const [places, setPlaces] = useState<PetPlace[]>([]);
   useFocusEffect(useCallback(() => { void loadPlaces().then(setPlaces); }, []));
@@ -259,6 +278,16 @@ export default function PetScreen() {
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
                   init={{ petId: mine.id, parts: mine.parts, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
+              ) : null}
+              {nag ? (
+                <View style={{ position: 'absolute', bottom: t.space[3], left: t.space[3], right: t.space[3], flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.surface, borderRadius: t.radius.lg, paddingLeft: t.space[3], opacity: 0.96 }} testID="pet-nag">
+                  <Pressable onPress={() => dismissNag(true)} accessibilityRole="button" accessibilityHint="開啟這個物品" style={{ flex: 1, paddingVertical: t.space[2] }} testID="pet-nag-open">
+                    <Text style={[t.type.caption, { color: t.c.ink }]}>{petNagText(nag)}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => dismissNag(false)} accessibilityRole="button" accessibilityLabel="今天不再提醒" hitSlop={8} style={{ padding: t.space[2] }} testID="pet-nag-close">
+                    <Icon name="close" size={16} color={t.c.muted} />
+                  </Pressable>
+                </View>
               ) : null}
               {hint ? (
                 <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: t.space[3], left: t.space[3], right: t.space[3], alignItems: 'center' }} testID="pet-hint">

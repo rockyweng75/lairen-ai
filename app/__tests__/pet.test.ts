@@ -1,6 +1,6 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { familyPetStatus, petChores, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/data/pet';
+import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/data/pet';
 import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/features/pet/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/features/pet/places';
 import { areaModule, MODULE_ROUTE } from '../src/data/modules';
@@ -157,6 +157,18 @@ describe('電子寵物（issue 147）', () => {
     const d = home();
     d.run(mutations.createConsumable({ name: '米', baseUnit: '包', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [], initial: { quantity: 1, unit: '包', expiryDate: null, locationId: null } }));
     expect(petChores(d.s).map((c) => c.kind)).toEqual(['stock']);
+  });
+
+  it('寵物提醒家事（issue 204）：3 天內到期、低於安全存量；物品模組上鎖或停用不提', () => {
+    const d = home();
+    const base = { conversions: [], defaultLocationId: null, tags: [] };
+    d.run(mutations.createConsumable({ ...base, name: '牛奶', baseUnit: '瓶', safetyStock: null, trackExpiry: true, initial: { quantity: 1, unit: '瓶', expiryDate: '2026-12-07', locationId: null } }));
+    d.run(mutations.createConsumable({ ...base, name: '蛋', baseUnit: '盒', safetyStock: null, trackExpiry: true, initial: { quantity: 1, unit: '盒', expiryDate: '2026-12-20', locationId: null } }));
+    d.run(mutations.createConsumable({ ...base, name: '衛生紙', baseUnit: '包', safetyStock: 3, trackExpiry: false, initial: { quantity: 1, unit: '包', expiryDate: null, locationId: null } }));
+    const c = petNagCandidates(d.s, TODAY);
+    expect(c.map((x) => [x.kind, x.name, x.days])).toEqual([['expiry', '牛奶', 2], ['restock', '衛生紙', undefined]]);
+    expect(petNagCandidates(d.s, TODAY, new Set(['inventory']))).toEqual([]);
+    expect(petNagCandidates(home(['pet']).s, TODAY)).toEqual([]);
   });
 });
 

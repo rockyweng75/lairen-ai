@@ -1,8 +1,10 @@
-import { addDays, normalizePet, petFavoriteFood, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
+import { addDays, normalizePet, petFavoriteFood, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
 import { itemViews, remainingByBatch, type BatchRow } from './inventory';
 import type { LockKey } from './moduleLock';
 import { enabledModuleKeys } from './modules';
 import { itemsInRange, todoViews } from './plans';
+import { dueViews } from './history';
+import { restockViews } from './usage';
 import { getRow, liveRows, type SyncState } from './sync';
 
 /**
@@ -151,4 +153,19 @@ export function petViews(s: SyncState, today: string): PetView[] {
 /** 還沒領養時用來檢查等級（新寵物 Lv.1，但經驗值是成員過去的家事累積） */
 export function memberPetLevel(s: SyncState, memberId: string, today: string): number {
   return petLevel(petExp(petChores(s), memberId, petWeeks(s, today), today).total).level;
+}
+
+/**
+ * 寵物提醒家事的候選（issue 204）：3 天內到期（含已過期）的批次、低於安全存量或推估快用完的耗材。
+ * 物品模組停用或上鎖時不提。
+ */
+export function petNagCandidates(s: SyncState, today: string, hidden: ReadonlySet<LockKey> = new Set()): PetNag[] {
+  if (!enabledModuleKeys(s).includes('inventory') || hidden.has('inventory')) return [];
+  const out: PetNag[] = [];
+  for (const d of dueViews(s, today)) if (d.kind === 'expiry' && d.days <= PET_NAG_EXPIRY_DAYS) out.push({ key: d.key, kind: 'expiry', itemId: d.itemId, name: d.title, days: d.days });
+  const items = itemViews(s);
+  const low = new Set(items.filter((i) => i.low).map((i) => i.id));
+  for (const i of items) if (low.has(i.id)) out.push({ key: `low:${i.id}`, kind: 'restock', itemId: i.id, name: i.name });
+  for (const r of restockViews(s, today, low)) out.push({ key: `low:${r.item.id}`, kind: 'restock', itemId: r.item.id, name: r.item.name });
+  return out;
 }
