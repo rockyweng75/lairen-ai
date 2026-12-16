@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -19,15 +19,20 @@ export interface PetStageInit {
   weatherMoods?: PetWeatherMood[];
   /** issue 198 今天是紀念日（頭上小圖示改蛋糕） */
   anniv?: boolean;
+  /** issue 206 作息（勿擾時段睡覺、中午打瞌睡） */
+  routine?: PetRoutine;
+  /** issue 207 節日擺設 */
+  festival?: PetFestival | null;
 }
 
 export type PetStageCmd =
-  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean }
+  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean; routine?: PetRoutine; festival?: PetFestival | null }
   | { type: 'motion'; name: string }
   /** issue 199 家事的即時反應 */
   | { type: 'react'; kind: PetReactKind }
   /** issue 201 親近的家人摸完頭：蹭一蹭、翻肚 */
   | { type: 'snuggle' }
+  | { type: 'game'; kind?: PetGameKind; off?: boolean }
   /** issue 200 串門子：家人的寵物來玩（off＝送回家） */
   | { type: 'friend'; off?: boolean; parts?: PetParts; look?: PetStageInit['look']; stage?: number; name?: string }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
@@ -51,15 +56,18 @@ export type PetStageEvent =
   | { type: 'ready' }
   | { type: 'say'; text: string }
   | { type: 'hint'; text: string }
+  /** issue 208 小遊戲結束（cancel＝中途結束） */
+  | { type: 'game'; kind: PetGameKind; found?: boolean; tries?: number; score?: number; cancel?: boolean }
   | { type: 'sleep'; on: boolean }
   | { type: 'interacted'; kind: PetInteractKind }
   | { type: 'busy'; kind: PetInteractKind | null }
   | { type: 'grab'; on: boolean }
   | { type: 'haptic'; kind: PetHapticKind };
+export type PetGameKind = 'seek' | 'catch';
 export type PetHapticKind = 'light' | 'medium' | 'heavy' | 'success';
 
 export interface PetStageHandle { send(cmd: PetStageCmd): void }
-export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent) => void; testID?: string }
+export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent) => void; testID?: string; /** issue 211 螢幕閱讀器讀的狀態 */ accessibilityLabel?: string }
 
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {

@@ -1,9 +1,10 @@
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petFaceGrade, petFaceOf, petLook, petMilestoneOn, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petFaceGrade, petFaceOf, petLook, petMilestoneOn, petNagPick, petNagSeenToday, petNagText, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
 import { LOCKED_TEXT } from '../../data/moduleLock';
-import { familyPetStatus, petViews, petVitalsOf } from '../../data/pet';
+import { familyPetStatus, petNagCandidates, petViews, petVitalsOf } from '../../data/pet';
+import { loadPetNagSeen } from './prefs';
 import { isModuleOn } from '../../data/modules';
 import { onPetReact } from '../../data/petReact';
 import { useSession } from '../../data/session';
@@ -42,9 +43,14 @@ export function PetTodayCard({ today }: { today: string }) {
     });
     return () => { off(); if (timer) clearTimeout(timer); steps.forEach(clearTimeout); };
   }, [alive, sync, hidden]);
+  // issue 204 寵物提醒家事（今天還沒在寵物頁看過的那件）
+  const [nagSeen, setNagSeen] = useState<string[] | null>(null);
+  useFocusEffect(useCallback(() => { void loadPetNagSeen().then((x) => setNagSeen(petNagSeenToday(x, today))); }, [today]));
+  const nag = useMemo(() => (alive && nagSeen ? petNagPick(petNagCandidates(sync, today, hidden), nagSeen) : null), [alive, nagSeen, sync, today, hidden]);
   const look = cheer ? { ...baseLook, face: 'happy' as const } : baseLook;
   const note = locked ? LOCKED_TEXT : !mine ? '一起做家事，寵物會長大'
     : vitals?.phase === 'dead' ? `${mine.name}已經離開了` : vitals?.phase === 'down' ? '病倒了，快去照顧！' : vitals?.phase === 'sick' ? '看起來不太舒服，去看看牠。'
+    : nag ? petNagText(nag)
     : petMilestoneOn(mine.adoptedAt, today) ? `今天是${mine.name}${petMilestoneOn(mine.adoptedAt, today)!.label}` // issue 198 紀念日
     : petTeaser({ ...status, grade: petFaceGrade(petFaceOf(look)) });
   return (

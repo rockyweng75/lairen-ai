@@ -43,6 +43,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByText('已領養「小藍」').waitFor();
     await p.getByTestId('pet-stage').waitFor();
     check(await p.getByTestId('pet-persona').textContent().then((x) => /個性：(黏人|獨立|貪吃|好動|愛睡)/.test(x)), '顯示寵物個性');
+    check(await p.getByTestId('pet-stage').getAttribute('aria-label').then((x) => (x ?? '').startsWith('小藍，')), '舞台有狀態描述（螢幕閱讀器）');
     await p.waitForTimeout(1500);
     const frame = p.frameLocator('[data-testid="pet-stage"] iframe');
     check(await frame.locator('#pa g').count() > 5, '舞台畫出寵物');
@@ -82,6 +83,20 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     }
     check((await p.getByTestId('pet-bar-full').count()) === 0 && (await p.getByTestId('pet-guess-full').count()) === 0, '狀態不顯示數值、也不用猜（由行為呈現）');
     check((await p.getByTestId('toast').count()) === 0, '照顧不跳提示列');
+    check(await p.getByTestId('pet-timeline').textContent().then((x) => x.includes('你'), () => false), '照顧紀錄列出今天誰照顧了牠');
+    // issue 208 小遊戲：躲貓貓時寵物躲進箱子（點錯的箱子會晃），可以中途結束
+    await p.getByTestId('pet-game-seek').click();
+    await p.waitForTimeout(500);
+    check(await frame.locator('#pp').evaluate((el) => el.style.display === 'none') && await frame.locator('[data-i]').count() === 3, '躲貓貓：寵物躲進三個箱子之一');
+    await p.getByTestId('pet-game-off').click();
+    await p.waitForTimeout(300);
+    check(await frame.locator('#pp').evaluate((el) => el.style.display !== 'none') && await p.getByTestId('pet-game-catch').isVisible(), '結束遊戲後寵物回來');
+    // issue 209 收集冊：沒拿到的顯示取得方式
+    await p.getByTestId('pet-collection').click();
+    await p.getByTestId('pet-collection-sheet').waitFor();
+    check(await p.getByTestId('pet-col-acc:flower').textContent().then((x) => x.includes('解鎖')), '收集冊：未解鎖的配件顯示取得方式');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(500);
     await p.getByTestId('pet-tab-ball').click();
     await p.getByTestId('pet-ball-soccer').click();
     await p.waitForTimeout(700);

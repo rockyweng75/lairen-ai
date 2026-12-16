@@ -850,3 +850,9 @@
 - `places.ts`：`PetPlace` 加 `minutes?`／`balls?`（舊資料相容）、合併取較大；`petDiary`／`petDiaryDay`（月份分組、同日合併、貼紙）
 - `PetDiary.tsx`：日記卡（可截圖存相簿）與寵物頁日記清單；`/pet-ar` 結束散步後顯示卡片並寫入當天地點
 - 驗證：app 單元測試（含 petDiary）、tsc、web export、e2e pet（記下地點→寵物頁日記）通過；實機待測：計步、日記卡存圖
+
+## 2026-12-16 #204～#211 電子寵物第三批
+- #204 寵物提醒家事（`petNag`、`petNagCandidates`、`pet.nag`）；#205 照顧時間軸（`petTimeline`）；#206 作息與勿擾（`petRoutine`、舞台 routine）；#207 節日裝扮（`petFestival`、`petFestivalSvg`）
+- #208 小遊戲躲貓貓、接零食（舞台 `game` 指令、`petGame`）；#209 收集冊（`petCollection`）；#210 桌面小工具 PetStatus（`petWidgetView`、預覽圖）；#211 無障礙描述（`petA11y`）
+- 驗證：shared 995、app 617、tsc、web export、e2e pet／today 通過；舞台節日擺設與小遊戲截圖檢查
+- 實機待測：桌面小工具（需 prebuild）、TalkBack、勿擾時段睡覺、節日裝扮、小遊戲手感

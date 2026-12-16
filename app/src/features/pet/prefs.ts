@@ -1,8 +1,9 @@
+import type { PetNagSeen } from '@home/shared';
 import { persist } from '../../data/persist';
 
 /** 寵物的裝置設定（不同步）：音效、手的膚色、看過手指操作示範；看過的等級（升級慶祝只播一次） */
 /** pushMine／pushFamily（issue 200）：自己的寵物生病病倒、家人的寵物病倒時推播（沒設定＝開） */
-export interface PetPrefs { sound: boolean; skin: number; demo?: boolean; pushMine?: boolean; pushFamily?: boolean }
+export interface PetPrefs { sound: boolean; skin: number; demo?: boolean; pushMine?: boolean; pushFamily?: boolean; festivalOff?: boolean; catchBest?: number }
 const PREFS = 'pet.prefs';
 const LOCAL = 'pet.local';
 export const DEFAULT_PET_PREFS: PetPrefs = { sound: true, skin: 0 };
@@ -32,5 +33,18 @@ export async function takePetMilestone(petId: string, date: string): Promise<boo
   const m = (await persist.read<Record<string, string>>(MILESTONE).catch(() => null)) ?? {};
   if (m[petId] === date) return false;
   await persist.write(MILESTONE, { ...m, [petId]: date }).catch(() => {});
+  return true;
+}
+
+/** issue 204 寵物提醒家事：今天已提過的（只存在裝置） */
+const NAG = 'pet.nag';
+export const loadPetNagSeen = async (): Promise<PetNagSeen | null> => (await persist.read<PetNagSeen>(NAG).catch(() => null)) ?? null;
+export const savePetNagSeen = (s: PetNagSeen) => persist.write(NAG, s).catch(() => {});
+
+/** issue 206 早上第一次打開（每台裝置每天一次） */
+export async function takePetMorning(date: string): Promise<boolean> {
+  const k = 'pet.morning';
+  if ((await persist.read<string>(k).catch(() => null)) === date) return false;
+  await persist.write(k, date).catch(() => {});
   return true;
 }

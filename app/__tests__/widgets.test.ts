@@ -8,7 +8,8 @@ import { opStore } from '../src/data/opstore';
 import { persist } from '../src/data/persist';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
 import { restockViews } from '../src/data/usage';
-import { carrierLink, deepLink, nextCarrier, pickCarrier, WIDGET_LINKS, widgetData, widgetToggle } from '../src/data/widgets';
+import { carrierLink, deepLink, nextCarrier, petWidgetView, pickCarrier, WIDGET_LINKS, widgetData, widgetToggle } from '../src/data/widgets';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE } from '@home/shared';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -220,6 +221,25 @@ describe('桌面小工具：背景寫入', () => {
     const before = (await opStore.load(hid)).length;
     expect(await commitLocal((s) => widgetToggle(s, 'nope'))).toBe('這個項目已經不在待買清單上');
     expect((await opStore.load(hid)).length).toBe(before);
+  });
+});
+
+describe('桌面小工具：寵物狀態（issue 210）', () => {
+  const now = '2026-11-14T02:00:00.000Z';
+  it('模組停用、上鎖、沒有寵物、在家時的內容', () => {
+    const d = home();
+    expect(petWidgetView(d.s, ME, now).kind).toBe('off');
+    d.run({ label: '啟用寵物', ops: [{ entity: 'module', entityId: 'pet', kind: 'create', fields: { key: 'pet', isEnabled: true } }] } as Mutation);
+    expect(petWidgetView(d.s, ME, now, ['pet'])).toMatchObject({ kind: 'locked', name: '', svg: '' });
+    expect(petWidgetView(d.s, ME, now)).toMatchObject({ kind: 'none', text: '領養一隻寵物' });
+    d.run(mutations.savePet(d.s, ME, { name: '小藍', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE }, 1, '2026-11-14T01:00:00.000Z'));
+    const v = petWidgetView(d.s, ME, now);
+    expect(v).toMatchObject({ kind: 'alive', name: '小藍' });
+    expect(v.svg).toContain('<svg');
+    // 倉管上鎖不影響寵物小工具；寵物上鎖時不帶名字
+    expect(widgetData(d.s, { meId: ME, today, lockedModules: ['inventory'], nowIso: now }).pet?.kind).toBe('alive');
+    expect(widgetData(d.s, { meId: ME, today, lockedModules: ['pet'], nowIso: now }).pet?.name).toBe('');
+    expect(WIDGET_LINKS.pet).toBe('/pet');
   });
 });
 
