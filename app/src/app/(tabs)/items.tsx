@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, ConfirmDialog, EmptyState, Fab, FormField, QuickStepper, SegmentedControl, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, ConfirmDialog, EmptyState, Fab, fabClearance, FormField, HeaderAction, QuickStepper, SegmentedControl, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
 import { useQuickRecord } from '../../features/useQuickRecord';
 import { ItemSheet } from '../../features/ItemSheet';
 import { ItemView, itemViews, locationNodes } from '../../data/inventory';
@@ -125,22 +125,15 @@ export default function Items() {
           initialNumToRender={30}
           windowSize={9}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}
+          contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }}
           ListHeaderComponent={
             <View style={{ gap: t.space[3] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>物品</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="紀錄" onPress={() => router.push('/history')} hitSlop={8} testID="items-history"
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: t.space[3] }}>
-                  <Icon name="history" size={20} color={t.c.ink2} />
-                  <Text style={[t.type.control, { color: t.c.ink2 }]}>紀錄</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={dueCount ? `到期 ${dueCount} 項` : '到期'} onPress={() => router.push('/due')} hitSlop={8} testID="items-due"
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: t.space[3] }}>
-                  <Icon name="expiry" size={20} color={dueCount ? t.c.warning : t.c.ink2} />
-                  <Text style={[t.type.control, { color: dueCount ? t.c.warning : t.c.ink2 }]}>到期</Text>
-                  {dueCount ? <Badge label={String(dueCount)} tone="warning" /> : null}
-                </Pressable>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginRight: t.space[3] }}>
+                  <HeaderAction icon="history" label="紀錄" onPress={() => router.push('/history')} testID="items-history" />
+                  <HeaderAction icon="expiry" label="到期" tone={dueCount ? 'warning' : 'ink'} badge={dueCount ? String(dueCount) : undefined} accessibilityLabel={dueCount ? `到期 ${dueCount} 項` : '到期'} onPress={() => router.push('/due')} testID="items-due" />
+                </View>
                 <SyncStatus />
               </View>
               <SegmentedControl value={view} onChange={setView} options={[{ value: 'all', label: '全部' }, { value: 'locations', label: '依位置' }, { value: 'low', label: lowList.length ? `快用完・${lowList.length}` : '快用完' }]} testID="items-view" />
@@ -174,9 +167,7 @@ export default function Items() {
                 ) : (
                   <EmptyState
                     icon={filter === 'Asset' ? 'asset' : 'consumable'}
-                    text={filter === 'Asset' ? '還沒有設備。家電、3C 加進來後，可以記錄保養並留存保固憑證。' : '還沒有耗材。加進來後，低於安全存量會提醒你補貨。'}
-                    actionLabel={filter === 'Asset' ? '新增設備（例：客廳冷氣）' : '新增耗材（例：衛生紙）'}
-                    onAction={() => setSheet({ open: true, editing: null })}
+                    text={filter === 'Asset' ? '還沒有設備，例：客廳冷氣。家電、3C 加進來後，可以記錄保養並留存保固憑證。按右下 ＋ 新增。' : '還沒有耗材，例：衛生紙。加進來後，低於安全存量會提醒你補貨。按右下 ＋ 新增。'}
                   />
                 )
               ) : null}

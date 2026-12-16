@@ -27,21 +27,23 @@ export default function CarrierScreen() {
     return () => { void restoreBrightness(); };
   }, []);
 
-  // 條碼固定白底黑條，不隨深色模式變化
+  // 條碼卡固定白底黑條（掃描器需要），頁面其餘部分跟著深淺色主題
   const paper = colors.light.surface;
   const ink = colors.light.ink;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
-      <View style={{ flex: 1, padding: t.space[4], gap: t.space[4] }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <View style={{ flex: 1, padding: t.space[4], paddingTop: t.space[6], gap: t.space[4] }}>
         <BackHeader title="手機條碼" />
         {current ? (
           <>
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: t.space[4] }} testID="carrier-full">
-              <Text style={[t.type.bodyStrong, { color: ink }]}>{current.name}的手機條碼</Text>
-              <Barcode39 value={current.code} height={140} unit={3} testID="carrier-full-barcode" />
-              <Text style={[t.type.code, { color: ink, letterSpacing: 2 }]} testID="carrier-full-code">{current.code}</Text>
-              <Text style={[t.type.caption, { color: colors.light.muted }]}>已把螢幕調到最亮，離開後恢復</Text>
+            <View style={{ flex: 1, justifyContent: 'center', gap: t.space[3] }}>
+              <View style={{ alignItems: 'center', gap: t.space[4], backgroundColor: paper, borderRadius: t.radius.lg, paddingVertical: t.space[6], paddingHorizontal: t.space[3] }} testID="carrier-full">
+                <Text style={[t.type.bodyStrong, { color: ink }]}>{current.name}的手機條碼</Text>
+                <Barcode39 value={current.code} height={140} unit={3} testID="carrier-full-barcode" />
+                <Text style={[t.type.code, { color: ink, letterSpacing: 2 }]} testID="carrier-full-code">{current.code}</Text>
+              </View>
+              <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]}>已把螢幕調到最亮，離開後恢復</Text>
             </View>
             {carriers.length > 1 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], justifyContent: 'center' }}>
@@ -50,7 +52,7 @@ export default function CarrierScreen() {
             ) : null}
           </>
         ) : (
-          <View style={{ flex: 1, justifyContent: 'center', gap: t.space[3] }}>
+          <View style={{ gap: t.space[3] }}>
             <EmptyState icon="receipt" text="還沒有設定手機條碼載具。設定後，結帳時可以在這裡或桌面小工具出示給店員掃描。" testID="carrier-empty" />
             <Button label="設定手機條碼載具" block onPress={() => router.replace('/shopping?action=carrier')} testID="carrier-setup" />
           </View>

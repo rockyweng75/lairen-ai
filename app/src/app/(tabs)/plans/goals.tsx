@@ -2,7 +2,7 @@ import { addDays, formatNtd, groupByMonth, todayTaipei } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, BottomSheet, Button, Chip, DateField, EmptyState, Fab, FormField, isIsoDate, ModuleHeader, MonthHeader, Notice, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Badge, BottomSheet, Button, Chip, DateField, EmptyState, Fab, fabClearance, FormField, isIsoDate, ModuleHeader, MonthHeader, Notice, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { goalViews, type GoalView } from '../../../data/plans';
 import { depositsOf } from '../../../data/history';
@@ -49,10 +49,10 @@ export default function PlanGoals() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }}>
         <ModuleHeader title="儲蓄目標" />
         {unassigned > 0 ? <Notice tone="info" text={`未分配 ${formatNtd(unassigned)}：來自已刪除的目標`} /> : null}
-        {!goals.length ? <EmptyState icon="goal" text="還沒有目標。例如：明年暑假旅行 NT$ 60,000，每月會算出需要存多少。" actionLabel="新增目標" onAction={() => setForm({ editing: null, name: '', amount: '', date: addDays(today, 180), color: 'plans' })} /> : null}
+        {!goals.length ? <EmptyState icon="goal" text="還沒有目標。例如：明年暑假旅行 NT$ 60,000，每月會算出需要存多少。按右下 ＋ 新增。" /> : null}
         <SwipeGroup>
           {goals.map((g) => {
             const color = t.c[g.color as keyof typeof t.c] as string ?? t.accent;

@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, BottomSheet, Button, EmptyState, Fab, FormField, ModuleHeader, Notice, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Badge, BottomSheet, Button, EmptyState, Fab, fabClearance, FormField, ModuleHeader, Notice, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import type { SwipeAction } from '../../../components/SwipeRow';
 import { BookingSheet } from '../../../features/VehicleCareSheets';
@@ -84,7 +84,7 @@ export default function VehicleBooking() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.vehicleBg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[4] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[4] }}>
         <ModuleHeader title="調配" />
         {cars.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>

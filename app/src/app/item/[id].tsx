@@ -53,7 +53,7 @@ export default function ItemDetail() {
 
   if (!item || item.trackingType !== 'Consumable') {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4] }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], paddingTop: t.space[6] }}>
         <BackHeader title="物品" />
         <EmptyState text="找不到這個物品，可能已被刪除。" actionLabel="回到物品清單" actionIcon="back" onAction={() => router.replace('/items')} />
       </SafeAreaView>

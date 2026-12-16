@@ -67,7 +67,7 @@ export default function Notifications() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title="通知" actions={[{ icon: 'settings', label: '通知設定', onPress: () => router.push('/notification-settings') }]} />
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'open', label: `待處理・${all.length}` }, { value: 'handled', label: '已處理' }]} testID="nf-view" />
         {view === 'handled' ? (

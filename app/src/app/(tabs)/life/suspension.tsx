@@ -34,7 +34,7 @@ export default function LifeSuspension() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
-      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[4] }}><ModuleHeader title="生活資訊" /></View>
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[6] }}><ModuleHeader title="停班停課" /></View>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 80, gap: t.space[3] }} testID="life-suspension">
         <Text style={[t.type.caption, { color: t.c.muted }]}>依行政院人事行政總處公告原文列出，請依你家實際所在縣市判斷。{s?.updatedAt ? `更新時間 ${s.updatedAt}` : ''}</Text>
         {!s ? <EmptyState icon="alert" text="還沒有取得公告。開啟生活資訊時會自動查詢。" />

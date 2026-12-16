@@ -253,7 +253,7 @@ export default function Scan() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4], paddingBottom: 40 }}>
         <BackHeader title={invoice ? '登錄發票' : '掃描'} />
         {!invoice ? (
           <>

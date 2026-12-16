@@ -76,7 +76,7 @@ function CalendarSync() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
-      <BackHeader title="同步到手機月曆" />
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[6] }}><BackHeader title="同步到手機月曆" /></View>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="calendar-sync">
         {!calendarSupported ? (
           <Notice tone="info" testID="cal-web-notice" text="網頁版不能寫入手機月曆。可以匯出 .ics 檔，再匯入 Google 月曆或其他月曆。" />

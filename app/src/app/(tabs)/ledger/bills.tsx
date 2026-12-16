@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, EmptyState, Fab, ModuleHeader, Notice, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Badge, EmptyState, Fab, fabClearance, ModuleHeader, Notice, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { IconTile } from '../../../components/Icon';
 import { billMonth } from '../../../data/bills';
 import { mutations } from '../../../data/mutations';
@@ -84,7 +84,7 @@ export default function Bills() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.ledgerBg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[4] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[4] }}>
         <ModuleHeader title="固定支出" testID="bills-switch" />
         <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'shared', label: '家庭共用' }, { value: 'personal', label: '我的個人帳' }]} testID="bills-scope" />
         {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以查看個人帳" /> : (<>
