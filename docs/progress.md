@@ -845,3 +845,8 @@
 - 舞台：`personaIdle` 加入待機池；`snuggle` 指令（翻肚＋愛心）
 - App：寵物頁顯示個性與「最常陪牠的是◯◯」，最親近的家人摸頭有效時撒嬌；自訂畫面顯示個性說明
 - 驗證：shared 個性測試、app 610、tsc、web export、e2e pet 通過
+
+## 2026-12-16 #202 散步日記卡
+- `places.ts`：`PetPlace` 加 `minutes?`／`balls?`（舊資料相容）、合併取較大；`petDiary`／`petDiaryDay`（月份分組、同日合併、貼紙）
+- `PetDiary.tsx`：日記卡（可截圖存相簿）與寵物頁日記清單；`/pet-ar` 結束散步後顯示卡片並寫入當天地點
+- 驗證：app 單元測試（含 petDiary）、tsc、web export、e2e pet（記下地點→寵物頁日記）通過；實機待測：計步、日記卡存圖

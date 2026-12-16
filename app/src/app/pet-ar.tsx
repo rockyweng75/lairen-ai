@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { AccessibilityInfo, Animated, Image, Modal, Platform, Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { BackHeader, Button, Chip, EmptyState, Icon, useToast } from '../components';
+import { BackHeader, BottomSheet, Button, Chip, EmptyState, Icon, useToast } from '../components';
 import { expoLocator } from '../data/gps';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, petViews, petVitalsOf } from '../data/pet';
@@ -18,7 +18,8 @@ import { useModuleLocks } from '../features/AppLock';
 import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, arAnchor, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../features/pet/ar';
 import type { PetLook } from '../features/pet/PetCard';
 import { PetStage } from '../features/pet/PetStage';
-import { addPlace, loadPlaces, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
+import { addPlace, loadPlaces, petDiaryDay, placeFromPoint, savePlaces, type PetPlace } from '../features/pet/places';
+import { PetDiaryCard, type PetDiaryCardData } from '../features/pet/PetDiary';
 import { DEFAULT_PET_PREFS, loadPetPrefs, type PetPrefs } from '../features/pet/prefs';
 import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
@@ -206,6 +207,7 @@ export default function PetArScreen() {
       const { care: c, fromStage } = careDone(e.kind, pending.current);
       pending.current = null;
       const effect = record(c.kind);
+      if (c.kind === 'ball') walkBalls.current++;
       if (fromStage && mine && (effect === 'none' || effect === 'overdo')) stage.current?.send(careReaction(c.kind, effect, mine.parts.habit, petFavoriteFood(mine.id), 'tennis'));
     }
   };
@@ -319,6 +321,7 @@ export default function PetArScreen() {
     f.ball = { yaw: wrapAngle(at.yaw + 0.1), pitch: at.pitch - 0.03 };
     f.phase = 'rest';
     placeBallRef.current();
+    walkBalls.current++;
     if (!f.recorded) { f.recorded = true; record('ball'); petHaptic('success'); }
     stage.current?.send({ type: 'motion', name: 'wag' });
     setLine('叼回來了！再點畫面任一處，可以再丟一次');
@@ -337,6 +340,8 @@ export default function PetArScreen() {
   const [steps, setSteps] = useState(0);
   const [now, setNow] = useState(Date.now());
   const stepSub = useRef<{ remove(): void } | null>(null);
+  /** issue 202 這趟散步撿了幾次球（日記卡用） */
+  const walkBalls = useRef(0);
   const minutes = walk ? Math.floor((now - walk.start) / 60_000) : 0;
   useEffect(() => {
     if (!walk) return;
@@ -349,6 +354,7 @@ export default function PetArScreen() {
       const p = await Pedometer.requestPermissionsAsync();
       if (!p.granted) { toast.show({ message: '沒有「體能活動」權限，無法計步；可到系統設定開啟' }); return; }
       setSteps(0);
+      walkBalls.current = 0;
       stepSub.current = Pedometer.watchStepCount((r) => setSteps(r.steps));
       setWalk({ start: Date.now() });
       setNow(Date.now());
@@ -373,7 +379,10 @@ export default function PetArScreen() {
       message: `已記錄散步 ${steps.toLocaleString('en-US')} 步${exp ? `，經驗值 +${Math.min(exp, PET_WALK_DAILY_CAP)}` : ''}`,
       onUndo: async () => mutate(mutations.deletePetWalk(m.ids!.id)),
     });
-    if (!leaving) stage.current?.send({ type: 'celebrate', kind: 'level' });
+    if (!leaving) {
+      stage.current?.send({ type: 'celebrate', kind: 'level' });
+      void openDiary({ steps, minutes: Math.round(mins), balls: walkBalls.current });
+    }
   };
   const finishRef = useRef(finishWalk);
   finishRef.current = finishWalk;
@@ -400,6 +409,47 @@ export default function PetArScreen() {
       toast.show({ message: '定位失敗，請到戶外或稍後再試' });
     } finally {
       setLocating(false);
+    }
+  };
+
+  // ── 散步日記卡（issue 202）：已有位置權限才定位（不另外詢問）；定位不到就沿用今天記下的地點，再不行只顯示時間與數字 ──
+  const [diary, setDiary] = useState<PetDiaryCardData | null>(null);
+  const diaryShot = useRef<ComponentRef<typeof View>>(null);
+  const openDiary = async (w: { steps: number; minutes: number; balls: number }) => {
+    let at: { county: string; district: string } | null = null;
+    try {
+      if ((await expoLocator.permission()) === 'granted') {
+        const pt = await Promise.race([expoLocator.current(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 6_000))]);
+        at = placeFromPoint(pt, today);
+      }
+    } catch { /* 定位失敗：改用今天記下的地點 */ }
+    const prev = await loadPlaces();
+    at ??= prev.find((x) => x.date === today) ?? null;
+    let list = prev;
+    if (at) {
+      list = addPlace(prev, { date: today, county: at.county, district: at.district, ...(w.steps ? { steps: w.steps } : {}), ...(w.minutes ? { minutes: w.minutes } : {}), ...(w.balls ? { balls: w.balls } : {}) });
+      setPlaces(list);
+      void savePlaces(list);
+    }
+    const day = at ? petDiaryDay(list, today) : null;
+    setDiary({ date: today, place: at ? `${at.county}${at.district}` : '', steps: w.steps, minutes: w.minutes, balls: w.balls, stickers: day?.stickers ?? [] });
+  };
+  const [savingDiary, setSavingDiary] = useState(false);
+  const saveDiary = async () => {
+    if (Platform.OS === 'web') { toast.show({ message: '網頁版無法存到相簿；請在手機上使用' }); return; }
+    setSavingDiary(true);
+    try {
+      const [{ captureRef }, ML] = await Promise.all([import('react-native-view-shot'), import('expo-media-library')]);
+      const uri = await captureRef(diaryShot, { format: 'png', result: 'tmpfile' });
+      const p = await ML.requestPermissionsAsync(true);
+      if (!p.granted) { toast.show({ message: '沒有相簿權限，無法儲存' }); return; }
+      await ML.saveToLibraryAsync(uri);
+      setDiary(null);
+      toast.show({ message: '已存到相簿' });
+    } catch {
+      toast.show({ message: '儲存失敗，請再試一次' });
+    } finally {
+      setSavingDiary(false);
     }
   };
 
@@ -534,6 +584,11 @@ export default function PetArScreen() {
           {motionOn ? '點畫面空白處放下寵物，再點別的地方牠會走過去；' : '這台裝置沒有轉動感測，寵物會固定在畫面上（點別的地方牠會走過去）；'}散步每 1000 步經驗值 +10（每天最多 {PET_WALK_DAILY_CAP}）。地點只記鄉鎮區、只存在這台手機。
         </Text>
       </View>
+
+      <BottomSheet visible={!!diary} onClose={() => setDiary(null)} title="散步日記" testID="pet-ar-diary"
+        footer={<Button label="存成圖片" icon="camera" onPress={saveDiary} loading={savingDiary} block testID="pet-ar-diary-save" />}>
+        {diary ? <PetDiaryCard ref={diaryShot} data={diary} petName={mine.name} parts={mine.parts} look={look} stage={mine.level.stage} /> : null}
+      </BottomSheet>
 
       <Modal visible={!!photo} animationType="fade" onRequestClose={() => setPhoto(null)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: t.c.ink, alignItems: 'center', justifyContent: 'center', gap: t.space[4] }}>

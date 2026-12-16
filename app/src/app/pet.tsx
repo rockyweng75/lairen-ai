@@ -2,7 +2,7 @@ import {
   DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,8 @@ import { Icon } from '../components/Icon';
 import { mutations } from '../data/mutations';
 import { familyPetStatus, memberPetLevel, petCares, petMemorials, petViews, petVitalsOf } from '../data/pet';
 import { memberNames } from '../data/meals';
+import { PetDiaryList } from '../features/pet/PetDiary';
+import { loadPlaces, petDiary, type PetPlace } from '../features/pet/places';
 import { isModuleOn } from '../data/modules';
 import { onPetReact, takePetReacts, type PetReactEvent } from '../data/petReact';
 import { useSession } from '../data/session';
@@ -81,6 +83,10 @@ export default function PetScreen() {
   const persona = mine ? petPersonaInfo(petPersona(mine.id)) : null;
   const closeId = useMemo(() => (mine && !dead ? petCloseMember(petCares(sync, mine.id), nowIso) : null), [sync, mine?.id, dead, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeName = closeId ? (closeId === me?.id ? '你' : memberNames(sync).get(closeId) ?? '') : '';
+  // issue 202 散步日記（只在這台裝置）；從帶出門回來時重新讀
+  const [places, setPlaces] = useState<PetPlace[]>([]);
+  useFocusEffect(useCallback(() => { void loadPlaces().then(setPlaces); }, []));
+  const diary = useMemo(() => petDiary(places), [places]);
   const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
@@ -303,6 +309,7 @@ export default function PetScreen() {
             <Icon name="forward" size={18} color={t.c.muted} />
           </Pressable>
         )) : <EmptyState text="家人還沒有領養寵物；邀請他們一起來，做家事就會一起長大" icon="family" />}
+        {mine && !viewingOther ? <PetDiaryList months={diary} /> : null}
         {memorials.length || (mine && milestoneList.length) ? (
           <View style={{ gap: t.space[2] }} testID="pet-memorials">
             <Text style={[t.type.label, { color: t.c.ink2 }]}>紀念冊</Text>

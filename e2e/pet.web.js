@@ -6,7 +6,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['camera'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['camera', 'geolocation'], geolocation: { latitude: 22.627345, longitude: 120.310712 } });
   for (const host of ['https://api.open-meteo.com/**', 'https://air-quality-api.open-meteo.com/**', 'https://vipmbr.cpc.com.tw/**', 'https://data.gov.tw/**', 'https://www.dgpa.gov.tw/**']) {
     await ctx.route(host, (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '' }));
   }
@@ -192,6 +192,13 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-ar-walk').click();
     check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');
     await p.screenshot({ path: 'e2e/pet-ar.png' });
+    // issue 202 記下地點 → 寵物頁「散步日記」依月份列出（只顯示鄉鎮區）
+    check(!(await p.getByTestId('pet-diary').count()), '還沒記地點時沒有散步日記');
+    await p.getByTestId('pet-ar-here').click();
+    await p.getByText('已記下：高雄市新興區').first().waitFor({ timeout: 15000 });
+    await p.goto(`${APP}/pet`);
+    await p.getByTestId('pet-diary').waitFor({ timeout: 10000 });
+    check((await p.getByTestId('pet-diary').textContent()).includes('新興區'), '寵物頁散步日記列出鄉鎮區');
     // issue 200 通知設定的「電子寵物」：兩個開關預設開，關掉有提示列
     await p.goto(`${APP}/notification-settings`);
     await p.getByTestId('ns-pet').waitFor({ timeout: 10000 });
