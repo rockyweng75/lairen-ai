@@ -17,10 +17,12 @@ export interface PetStageInit {
   ar?: boolean;
   /** issue 197 現在適用的天氣動作情境（petWeatherMoods）；scene 要先經 resolvePetScene 換成實際天氣 */
   weatherMoods?: PetWeatherMood[];
+  /** issue 198 今天是紀念日（頭上小圖示改蛋糕） */
+  anniv?: boolean;
 }
 
 export type PetStageCmd =
-  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[] }
+  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean }
   | { type: 'motion'; name: string }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
   /** 結束進行中的手指互動（餵食、玩球收回；洗澡、擊掌直接結束），不會送 interacted */
@@ -33,7 +35,7 @@ export type PetStageCmd =
   | { type: 'tutorial'; kind: 'pat' | 'tickle' }
   | { type: 'sleep'; on: boolean }
   /** from＝進化前的階段（舞台先換回舊外型再播進化） */
-  | { type: 'celebrate'; kind: 'level' | 'evolve'; stage?: number; from?: number }
+  | { type: 'celebrate'; kind: 'level' | 'evolve' | 'anniv'; stage?: number; from?: number }
   | { type: 'sound'; on: boolean }
   | { type: 'skin'; skin: number };
 

@@ -1,4 +1,4 @@
-import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petFaceGrade, petFaceOf, petLook, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
+import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petFaceGrade, petFaceOf, petLook, petMilestoneOn, petTeaser, petTimeOfDay, petVitalsLook } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -24,6 +24,7 @@ export function PetTodayCard({ today }: { today: string }) {
   const look = vitals ? petVitalsLook(vitals) : petLook(status);
   const note = locked ? LOCKED_TEXT : !mine ? '一起做家事，寵物會長大'
     : vitals?.phase === 'dead' ? `${mine.name}已經離開了` : vitals?.phase === 'down' ? '病倒了，快去照顧！' : vitals?.phase === 'sick' ? '看起來不太舒服，去看看牠。'
+    : petMilestoneOn(mine.adoptedAt, today) ? `今天是${mine.name}${petMilestoneOn(mine.adoptedAt, today)!.label}` // issue 198 紀念日
     : petTeaser({ ...status, grade: petFaceGrade(petFaceOf(look)) });
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}，${note}`} onPress={() => router.push('/pet' as never)} testID="today-pet"

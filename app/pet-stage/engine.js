@@ -16,6 +16,8 @@
   let P = INIT.parts, B = INIT.scene, S = { ...INIT.look, stage: INIT.stage };
   /* issue 197 天氣動作：WMOT＝各情境的動作、WMOODS＝現在適用的情境（App 依背景天氣與冷熱算好） */
   let WMOT = INIT.weatherMotions || {}, WMOODS = INIT.weatherMoods || [];
+  /* issue 198 紀念日：開心或普通時頭上的小圖示改蛋糕 */
+  let ANNIV = !!INIT.anniv;
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
@@ -950,7 +952,8 @@
   let emoEl = null, emoFace = '';
   function drawEmote(t, F, sleeping, gait, y) {
     if (!emoEl) { emoEl = document.createElementNS('http://www.w3.org/2000/svg', 'g'); emoEl.setAttribute('id', 'emo'); $('fx').parentNode.insertBefore(emoEl, $('fx')); }
-    if (emoFace !== F) { emoFace = F; emoEl.innerHTML = petEmoteSvg(F, C); }
+    const EF = ANNIV && (F === 'happy' || F === 'ok') ? 'cake' : F;
+    if (emoFace !== EF) { emoFace = EF; emoEl.innerHTML = petEmoteSvg(EF, C); }
     const ph = t % 8, show = F === 'down' || (!sleeping && !gait && !busy() && (RM || ph < 3));
     if (!show || !emoEl.firstChild) { emoEl.style.display = 'none'; return; }
     const sc = RM || F === 'down' ? 1 : Math.min(1, ph / 0.25) * (ph > 2.7 ? Math.max(0, (3 - ph) / 0.3) : 1);
@@ -997,6 +1000,7 @@
         if (m.faceMotions) FMOT = m.faceMotions;
         if (m.habits) HAB = m.habits;
         if (m.weatherMoods) WMOODS = m.weatherMoods;
+        if (m.anniv != null) ANNIV = !!m.anniv;
         if (m.favorite) FAV = m.favorite;
         /* 進化動畫播放中：新外型等動畫換 */
         if (stageChanged) { if (pendingStage != null) pendingStage = m.stage; else S.stage = m.stage; }
@@ -1023,6 +1027,7 @@
           if (m.from != null && m.from !== m.stage && S.stage === m.stage) { S.stage = m.from; drawPet(); }
           pendingStage = m.stage; play('evolve', 2.8); act.evR = (PET_STAGE_K[m.stage] || 1) / (PET_STAGE_K[S.stage] || 1); SND.evolve();
         }
+        else if (m.kind === 'anniv') { play('dance', 3); SND.level(); for (let i = 0; i < 14; i++) spawn(i % 3 ? 'star' : 'heart', walkX + (Math.random() - 0.5) * 160, 150 + Math.random() * 60); }
         else { play('jump', 1.2); SND.level(); }
         break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;

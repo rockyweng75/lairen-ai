@@ -21,3 +21,12 @@ export async function markPetLevel(petId: string, level: number) {
   const m = (await persist.read<Record<string, number>>(LOCAL).catch(() => null)) ?? {};
   await persist.write(LOCAL, { ...m, [petId]: level }).catch(() => {});
 }
+
+/** issue 198 紀念日慶祝：每台裝置每隻寵物每個紀念日只播一次（記最後播過的日期） */
+const MILESTONE = 'pet.milestone';
+export async function takePetMilestone(petId: string, date: string): Promise<boolean> {
+  const m = (await persist.read<Record<string, string>>(MILESTONE).catch(() => null)) ?? {};
+  if (m[petId] === date) return false;
+  await persist.write(MILESTONE, { ...m, [petId]: date }).catch(() => {});
+  return true;
+}

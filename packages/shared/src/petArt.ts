@@ -22,6 +22,9 @@ export const PET_FACES: readonly PetFace[] = ['happy', 'ok', 'bored', 'sleepy', 
 export interface PetLookState { full: number; mood: number; clean: number; stage: number; face?: PetFace }
 /** 成長階段（幼年、少年、成年）的身體大小比例 */
 export const PET_STAGE_K: readonly number[] = [0.62, 0.82, 1];
+/** issue 198 成長比例：幼體頭大（頭身比高）、腿短；成長期介於中間；成熟期為原比例（正面、側面、轉身共用同一組，頭才接得起來） */
+export const PET_STAGE_HEAD: readonly number[] = [1.14, 1.06, 1];
+export const PET_STAGE_LEG: readonly number[] = [0.8, 0.9, 1];
 /**
  * 進化動畫（舞台 evolve）：p＝0～1 的進度、R＝新外型／舊外型的大小比。
  * 0～0.15 縮起來蓄力；0.15～0.5 發光變白色剪影，在舊、新大小之間越閃越快；0.5 最亮時換外型（之後大小以新外型為準）；
@@ -251,7 +254,9 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   const OL = dk(c[2], 0.35), st = s.stage, k = PET_STAGE_K[st], es = [1.35, 1.12, 1][st], f = 0.9 + 0.2 * s.full / 100, F = petFaceOf(s);
   /** 表情的各部位（一次只有一個主要表情） */
   const HAPPY = F === 'happy', CALM = F === 'happy' || F === 'ok' || F === 'sleepy', LID = F === 'sleepy' || F === 'sick', OMOUTH = F === 'hungry';
-  const shape = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : rp ? (() => { const b = OWL ? OWL_SHAPE : EAGLE_SHAPE, k = RAPTOR_HEAD[rp]; return k ? { ...b, head: { ...b.head, w: k.w, ry: k.ry, p: k.p } } : b; })() : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
+  const shape0 = PGNT ? { ...PET_SHAPES.pangolin, w: 1.12 } : LYNX ? { ...PET_SHAPES.leopardcat, cheek: { y: -58, a: 0.22, h: 13, n: 3 } } : rp ? (() => { const b = OWL ? OWL_SHAPE : EAGLE_SHAPE, k = RAPTOR_HEAD[rp]; return k ? { ...b, head: { ...b.head, w: k.w, ry: k.ry, p: k.p } } : b; })() : LION ? LIONHEAD_SHAPE : CLONG ? RAGDOLL_SHAPE : H === 'cat' ? HOUSECAT_SHAPE : MIX ? HOUND_SHAPE : LAB ? LAB_SHAPE : GOLD ? GOLD_SHAPE : PET_SHAPES[H] ?? CAT_SHAPE, [sx, sy] = BODY_FIT[p.body] ?? BODY_FIT.round;
+  /* issue 198 幼體、成長期頭比較大 */
+  const GH = PET_STAGE_HEAD[s.stage] ?? 1, shape: typeof shape0 = GH === 1 ? shape0 : { ...shape0, head: { ...shape0.head, w: shape0.head.w * GH, ry: shape0.head.ry * GH } };
   const hw = 50 * f * sx * shape.w, top = shapePts(shape)[0][1] * sy, fy = shape.fy * sy, eb = shape.eb * sy, ny = shape.ny * sy;
   const { d: bodyD, poly } = shapeOutline(shape, hw, sy, GOLD || CLONG ? [shape.ny * sy + 4, -4] : LONGH ? [-40 * sy, -3] : SNOWY || POLAR ? [-50 * sy, -4] : undefined);
   const sh = `<path d="${bodyD}"/>`;
@@ -1190,9 +1195,11 @@ const emoteAt = (emote: string, m: PetMeta, sc: number, big = 1.4) => (emote ? `
  * 頭上的心情小圖示（對話泡泡，中心在 0,0、半徑約 15）：開心愛心、無聊球、想睡 Zz、髒臭臭線、餓飯糰、生病溫度計、病倒驚嘆號；普通時沒有。
  * 只是提示樣子，不寫出原因（讓玩家自己猜）。
  */
-export function petEmoteSvg(face: PetFace, C: PetArtColors): string {
+/** face＝主要表情；cake＝紀念日（issue 198，開心或普通時顯示） */
+export function petEmoteSvg(face: PetFace | 'cake', C: PetArtColors): string {
   const A = C.art, INK = A.ink;
-  const icon: Record<PetFace, string> = {
+  const icon: Record<PetFace | 'cake', string> = {
+    cake: `<rect x="-8" y="-1" width="16" height="7" rx="1.5" fill="${A.pet9}" stroke="${INK}" stroke-width="1.1"/><rect x="-8" y="-5" width="16" height="5" rx="1.5" fill="${A.white}" stroke="${INK}" stroke-width="1.1"/><circle cx="0" cy="-5.5" r="1.8" fill="${A.pet20}"/><path d="M0,-7.5V-11" stroke="${A.pet23}" stroke-width="1.6" stroke-linecap="round"/>`,
     ok: '',
     happy: `<path d="M0,6C-9,0 -9,-8 -4,-8C-1.5,-8 0,-6 0,-5C0,-6 1.5,-8 4,-8C9,-8 9,0 0,6Z" fill="${A.pet9}"/>`,
     bored: `<circle r="7" fill="${A.pet18}" stroke="${petDarken(A.pet18, 0.35)}" stroke-width="1.2"/><path d="M-6.5,-2Q0,1.5 6.5,-2M-6.5,2.5Q0,-1 6.5,2.5" fill="none" stroke="${A.white}" stroke-width="1.4"/>`,
@@ -1253,14 +1260,14 @@ export function petSideSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   /* 老虎（貓科＋條紋）：身體厚實、頭大、腿粗 */
   const TIG = H === 'leopardcat' && p.pattern === 'stripes';
   const PGNT = H === 'pangolin' && p.pattern === 'feather';
-  const bl = cfg.bl * bm[0] * (TWD ? 1.04 : TIG ? 1.06 : PGNT ? 1.12 : 1), bh = cfg.bh * bm[1] * (TWD ? 0.8 : TIG ? 1.12 : PGNT ? 1.1 : 1), leg = cfg.leg * (TWD ? 1.55 : 1), lw = cfg.lw * (TIG ? 1.2 : TWD ? 0.9 : 1), hr = cfg.hr * (TIG ? 1.12 : TWD ? 0.86 : 1);
+  const bl = cfg.bl * bm[0] * (TWD ? 1.04 : TIG ? 1.06 : PGNT ? 1.12 : 1), bh = cfg.bh * bm[1] * (TWD ? 0.8 : TIG ? 1.12 : PGNT ? 1.1 : 1), leg = cfg.leg * (TWD ? 1.55 : 1) * (PET_STAGE_LEG[s.stage] ?? 1), lw = cfg.lw * (TIG ? 1.2 : TWD ? 0.9 : 1), hr = cfg.hr * (TIG ? 1.12 : TWD ? 0.86 : 1);
   /* ↑ 台灣犬比例同坐姿（修長獵犬）：頭較小、身體較窄、腿較長，脖子拉長 */
   const by = -(leg + bh * 0.55), PANG = H === 'pangolin';
   /* 穿山甲的頭低低地接在身體前端 */
   /* 鹿、狗有脖子，頭抬高 */
   const NECK = H === 'deer' ? 1.5 : TWD ? 0.7 : H === 'dog' ? 0.3 : 0;
   /* 大頭：頭放大 HS 倍，往上（穿山甲往前）移，不陷進身體；hrE＝放大後的頭半徑 */
-  const HS = cfg.hs, hrE = hr * HS;
+  const HS = cfg.hs * (PET_STAGE_HEAD[s.stage] ?? 1), hrE = hr * HS;
   const hx = (PANG ? bl * 1.02 + hr * (HS - 1) * 0.6 : NECK ? bl * (0.88 + NECK * 0.06) : bl * 0.82) - (PANG ? 0 : hr * (HS - 1) * 0.1), hy = (PANG ? by + bh * 0.2 : by - bh * 0.75 - hr * (0.35 + NECK)) - (PANG ? hr * (HS - 1) * 0.3 : hr * (HS - 1) * 0.75);
   /* 品種特徵（和坐姿同一套對照：花紋＝品種） */
   const P = p.pattern, is = (h: string, ...ps: string[]) => H === h && ps.includes(P);

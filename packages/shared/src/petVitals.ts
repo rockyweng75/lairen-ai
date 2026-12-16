@@ -199,3 +199,35 @@ export function petDays(adoptedAt: string, until: string): number {
   const d = (iso: string) => Math.floor((Date.parse(iso) + 8 * H) / 86400000);
   return Math.max(1, d(until) - d(adoptedAt) + 1);
 }
+
+// ── 領養紀念日（issue 198）：滿月、每 100 天、每週年；全部由 AdoptedAt 推算，不存 ──
+
+export type PetMilestoneKind = 'month' | 'days' | 'year';
+export interface PetMilestone { kind: PetMilestoneKind; n: number; date: string; label: string }
+
+const taipeiYmd = (iso: string) => new Date(Date.parse(iso) + 8 * H).toISOString().slice(0, 10);
+const dayNo = (ymd: string) => Math.round(Date.parse(`${ymd}T00:00:00Z`) / 86400000);
+const ymdOf = (n: number) => new Date(n * 86400000).toISOString().slice(0, 10);
+const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/** 這一天（台北日期 YYYY-MM-DD）是不是紀念日：週年 > 100 天 > 滿月（領養當天不算） */
+export function petMilestoneOn(adoptedAt: string | null | undefined, date: string): PetMilestone | null {
+  if (!adoptedAt || !Number.isFinite(Date.parse(adoptedAt)) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const a = taipeiYmd(adoptedAt), d = dayNo(date) - dayNo(a);
+  if (d <= 0) return null;
+  const years = Number(date.slice(0, 4)) - Number(a.slice(0, 4));
+  // 2/29 領養：平年在 2/28 過週年
+  const md = a.slice(5) === '02-29' && !leap(Number(date.slice(0, 4))) ? '02-28' : a.slice(5);
+  if (years >= 1 && date.slice(5) === md) return { kind: 'year', n: years, date, label: `來家裡 ${years} 週年` };
+  if (d % 100 === 0) return { kind: 'days', n: d, date, label: `來家裡 ${d} 天` };
+  if (d === 30) return { kind: 'month', n: 1, date, label: '來家裡滿月' };
+  return null;
+}
+
+/** 到今天為止過了的紀念日（新的在前） */
+export function petMilestones(adoptedAt: string | null | undefined, today: string): PetMilestone[] {
+  if (!adoptedAt || !Number.isFinite(Date.parse(adoptedAt)) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return [];
+  const a = dayNo(taipeiYmd(adoptedAt)), end = dayNo(today), out: PetMilestone[] = [];
+  for (let n = end; n > a; n--) { const m = petMilestoneOn(adoptedAt, ymdOf(n)); if (m) out.push(m); }
+  return out;
+}

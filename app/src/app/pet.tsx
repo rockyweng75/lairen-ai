@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -20,7 +20,7 @@ import { careDone, careReaction, careStart, type PendingCare } from '../features
 import { petHaptic } from '../features/pet/haptics';
 import { PetStage } from '../features/pet/PetStage';
 import { usePetScene } from '../features/pet/weather';
-import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, type PetPrefs } from '../features/pet/prefs';
+import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, takePetMilestone, type PetPrefs } from '../features/pet/prefs';
 import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
 import { petColors } from '../theme/tokens';
@@ -72,6 +72,9 @@ export default function PetScreen() {
   const favorite = mine ? petFavoriteFood(mine.id) : 'fish';
   // issue 197 背景天氣「跟著現在」換成實際天氣；天氣動作情境（躲雨、撲雪花、喘氣、縮成一團）
   const view = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE);
+  // issue 198 領養紀念日（滿月、每 100 天、每週年）；過世的不慶祝
+  const milestone = mine && !dead ? petMilestoneOn(mine.adoptedAt, today) : null;
+  const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
@@ -82,8 +85,8 @@ export default function PetScreen() {
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
     if (!ready || !mine) return;
-    stage.current?.send({ type: 'update', parts: mine.parts, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods });
-  }, [ready, mine?.parts, view.scene, view.moods.join(), petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+    stage.current?.send({ type: 'update', parts: mine.parts, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone });
+  }, [ready, mine?.parts, view.scene, view.moods.join(), !!milestone, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次
   useEffect(() => {
@@ -97,6 +100,16 @@ export default function PetScreen() {
       if (seen !== level) void markPetLevel(mine.id, level);
     });
   }, [ready, mine?.id, mine?.level.level]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // issue 198 紀念日：當天第一次打開播慶祝（每台裝置一次；病倒時不播）
+  useEffect(() => {
+    if (!ready || !mine || !milestone || down) return;
+    void takePetMilestone(mine.id, milestone.date).then((first) => {
+      if (!first) return;
+      stage.current?.send({ type: 'celebrate', kind: 'anniv' });
+      showHint(`今天是${mine.name}${milestone.label}！`);
+    });
+  }, [ready, mine?.id, milestone?.date, down]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 手指互動（issue 156）：進行中的互動、按鈕按下時記下的照顧（完成才寫入）、手指按住時暫停外層捲動、操作提示
   const [busy, setBusy] = useState<PetInteractKind | null>(null);
@@ -206,7 +219,7 @@ export default function PetScreen() {
             <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
-                  init={{ petId: mine.id, parts: mine.parts, scene: view.scene, weatherMoods: view.moods, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
+                  init={{ petId: mine.id, parts: mine.parts, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
               ) : null}
               {hint ? (
                 <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: t.space[3], left: t.space[3], right: t.space[3], alignItems: 'center' }} testID="pet-hint">
@@ -247,9 +260,17 @@ export default function PetScreen() {
             <Icon name="forward" size={18} color={t.c.muted} />
           </Pressable>
         )) : <EmptyState text="家人還沒有領養寵物；邀請他們一起來，做家事就會一起長大" icon="family" />}
-        {memorials.length ? (
+        {memorials.length || (mine && milestoneList.length) ? (
           <View style={{ gap: t.space[2] }} testID="pet-memorials">
             <Text style={[t.type.label, { color: t.c.ink2 }]}>紀念冊</Text>
+            {mine && milestoneList.length ? (
+              <View style={{ gap: t.space[1] }} testID="pet-milestones">
+                <Text style={[t.type.caption, { color: t.c.ink2 }]}>{mine.name}・陪伴中</Text>
+                {milestoneList.map((m) => (
+                  <Text key={m.date} style={[t.type.caption, { color: t.c.muted }]} testID={`pet-milestone-${m.date}`}>{m.date}・{m.label}</Text>
+                ))}
+              </View>
+            ) : null}
             {memorials.map((m) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], opacity: 0.7 }} testID={`pet-memorial-${m.id}`}>
                 <PetThumb id={`m${m.id.slice(0, 6)}`} parts={normalizePet(m.parts, undefined).parts} look={{ full: 70, mood: 70, clean: 70 }} stage={0} size={44} />
