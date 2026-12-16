@@ -4,7 +4,7 @@ import {
   PET_LOCKED_PARTS,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View, Switch } from 'react-native';
 import { BottomSheet, Button, FormField, SegmentedControl } from '../../components';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
@@ -18,11 +18,13 @@ export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
  * 領養與自訂（issue 147）：寵物部位、顏色、背景；未解鎖的選項標示所需等級。
  * 預覽即時更新，按「儲存」才寫入（可復原）。
  */
-export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage, persona }: {
+export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage, persona, festival }: {
   visible: boolean; onClose: () => void; initial: PetDraft; level: number; adopting: boolean;
   onSave: (d: PetDraft) => string | null; look: PetLook; stage: number;
   /** issue 201 個性：[代號, 名稱, 說明]（由寵物 id 固定） */
   persona?: readonly [string, string, string];
+  /** issue 207 節日裝扮開關（只存在裝置，立即生效） */
+  festival?: { on: boolean; onChange: (v: boolean) => void };
 }) {
   const t = useTheme();
   const { width: winW } = useWindowDimensions();
@@ -162,6 +164,15 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         {error ? <Text style={[t.type.caption, { color: t.c.danger }]} accessibilityLiveRegion="polite" testID="pet-error">{error}</Text> : null}
       </>}>
       <View style={{ gap: t.space[2], minHeight: 180 }}>{body()}</View>
+      {festival && step === 'custom' && tab === 'scene' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingTop: t.space[2] }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[t.type.body, { color: t.c.ink }]}>節日裝扮</Text>
+            <Text style={[t.type.caption, { color: t.c.muted }]}>春節、中秋、聖誕自動換上節日擺設；沒戴配件時戴上節日配件</Text>
+          </View>
+          <Switch value={festival.on} onValueChange={festival.onChange} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="節日裝扮" testID="pet-festival" />
+        </View>
+      ) : null}
     </BottomSheet>
   );
 }

@@ -20,6 +20,8 @@
   let ANNIV = !!INIT.anniv;
   /* issue 206 作息：quiet＝家人的勿擾時段（跟晚上一樣睡覺，點牠才醒）、noon＝中午多打瞌睡 */
   let ROUT = INIT.routine || 'day';
+  /* issue 207 節日擺設 */
+  let FEST = INIT.festival || null;
   /* issue 201 個性的待機動作（黏人、獨立、貪吃、好動、愛睡） */
   const PIDLE = INIT.personaIdle || [];
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
@@ -245,7 +247,7 @@
     if (SL.refl) { $('R_mid').setAttribute('transform', `translate(${r(off.mid)},456) scale(1,-1)`); $('R_near').setAttribute('transform', `translate(${r(off.near)},456) scale(1,-1)`); }
     for (const id of ['fx', 'amb', 'ambB']) $(id).setAttribute('transform', `translate(${r(vx)},0)`);
   }
-  function drawProps() { if (AR) return; $('props').innerHTML = petPropsSvg(B, S, tod(), ballX, ballK, C); }
+  function drawProps() { if (AR) return; $('props').innerHTML = petPropsSvg(B, S, tod(), ballX, ballK, C) + petFestivalSvg(FEST, C); }
   let amb = [];
   function buildAmb() {
     const front = $('amb'), back = $('ambB'); front.innerHTML = ''; back.innerHTML = ''; amb = []; const t = tod(), wt = B.weather, rr = seed(19);
@@ -1063,6 +1065,7 @@
         if (m.weatherMoods) WMOODS = m.weatherMoods;
         if (m.anniv != null) ANNIV = !!m.anniv;
         if (m.routine) ROUT = m.routine;
+        if (m.festival !== undefined && m.festival !== FEST) { FEST = m.festival; drawProps(); }
         if (m.favorite) FAV = m.favorite;
         /* 進化動畫播放中：新外型等動畫換 */
         if (stageChanged) { if (pendingStage != null) pendingStage = m.stage; else S.stage = m.stage; }

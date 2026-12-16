@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -88,6 +88,9 @@ export default function PetScreen() {
   // issue 206 作息：自己的勿擾時段＝寵物睡覺時間（不播家事反應、紀念日、提醒動作）；早上第一次打開伸懶腰
   const routine = petRoutine(Date.parse(nowIso), me ? prefsOf(sync, me.id).settings : null);
   const quiet = routine === 'quiet';
+  // issue 207 節日裝扮（沒戴配件時暫時戴上；不寫入資料）
+  const festival = prefs.festivalOff ? null : petFestivalOn(today);
+  const shownParts = useMemo(() => (mine ? petFestivalParts(mine.parts, festival) : null), [mine?.parts, festival]); // eslint-disable-line react-hooks/exhaustive-deps
   // issue 204 寵物提醒家事：快過期、該補貨；同一件事一天只提一次（點了或關掉就不再提）
   const [nagSeen, setNagSeen] = useState<PetNagSeen | null | undefined>(undefined);
   useEffect(() => { void loadPetNagSeen().then(setNagSeen); }, []);
@@ -125,8 +128,8 @@ export default function PetScreen() {
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
     if (!ready || !mine) return;
-    stage.current?.send({ type: 'update', parts: mine.parts, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine });
-  }, [ready, mine?.parts, view.scene, view.moods.join(), !!milestone, routine, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival });
+  }, [ready, shownParts, festival, view.scene, view.moods.join(), !!milestone, routine, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次
   useEffect(() => {
@@ -296,7 +299,7 @@ export default function PetScreen() {
             <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
-                  init={{ petId: mine.id, parts: mine.parts, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
+                  init={{ petId: mine.id, parts: shownParts!, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, festival, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
               ) : null}
               {nag ? (
                 <View style={{ position: 'absolute', bottom: t.space[3], left: t.space[3], right: t.space[3], flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.c.surface, borderRadius: t.radius.lg, paddingLeft: t.space[3], opacity: 0.96 }} testID="pet-nag">
@@ -394,7 +397,7 @@ export default function PetScreen() {
           ))}
         </View>
       </BottomSheet>
-      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} />
+      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
     </SafeAreaView>
   );
 }

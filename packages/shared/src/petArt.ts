@@ -1983,3 +1983,21 @@ export function petTurnSvg(p: PetParts, s: PetLookState, id: string, C: PetArtCo
   const fh = petSvg(p, s, id + 'f', 'open', C, { turn: frame === 2 ? 0.7 : 1.15, headOnly: true });
   return body + at(xs, k.y, fh.meta.ex ?? 0, fh.meta.ey ?? 0, fh.svg);
 }
+
+/** issue 207 節日擺設（舞台背景上方）：春節燈籠、中秋月亮與柚子、聖誕樹 */
+export function petFestivalSvg(fest: string | null | undefined, C: PetArtColors): string {
+  const A = C.art;
+  if (fest === 'cny') {
+    const lantern = (x: number, sw: number) => `<g transform="translate(${x},0)"><path d="M0,0V30" stroke="${A.pet21}" stroke-width="1.5"/><g transform="rotate(${sw},0,30)"><rect x="-8" y="28" width="16" height="5" rx="1.5" fill="${A.pet23}"/><ellipse cx="0" cy="46" rx="17" ry="14" fill="${A.pet20}" stroke="${A.pet21}" stroke-width="1.5"/><path d="M-9,46Q0,30 9,46Q0,62 -9,46Z" fill="none" stroke="${A.pet21}" stroke-width="1"/><rect x="-8" y="58" width="16" height="5" rx="1.5" fill="${A.pet23}"/><path d="M-3,63V76M0,63V78M3,63V76" stroke="${A.pet23}" stroke-width="1.5"/></g></g>`;
+    return `<g data-fest="cny">${lantern(42, -4)}${lantern(358, 4)}</g>`;
+  }
+  if (fest === 'midautumn') {
+    return `<g data-fest="midautumn"><circle cx="92" cy="62" r="26" fill="${A.scene11}" opacity=".95"/><circle cx="84" cy="56" r="5" fill="${A.pet23}" opacity=".35"/><circle cx="100" cy="70" r="3.5" fill="${A.pet23}" opacity=".35"/>`
+      + `<g transform="translate(292,248)"><circle r="13" fill="${A.season3}" stroke="${A.season2}" stroke-width="1.5"/><path d="M0,-13q2,-6 0,-8" stroke="${A.scene19}" stroke-width="2" fill="none"/><path d="M1,-18q8,-6 12,0q-7,4 -12,0Z" fill="${A.season11}"/></g></g>`;
+  }
+  if (fest === 'xmas') {
+    const balls = [[-10, -22, A.pet20], [8, -34, A.pet23], [-6, -48, A.pet12], [12, -14, A.pet23], [2, -60, A.pet20]].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="3" fill="${c}"/>`).join('');
+    return `<g data-fest="xmas" transform="translate(290,256)"><rect x="-5" y="-10" width="10" height="12" fill="${A.scene19}"/><path d="M-28,-8L0,-38L28,-8Z" fill="${A.season12}"/><path d="M-22,-30L0,-58L22,-30Z" fill="${A.season11}"/><path d="M-15,-50L0,-76L15,-50Z" fill="${A.season12}"/>${balls}<path d="M0,-86l3,7h7l-6,4 2,7 -6,-4 -6,4 2,-7 -6,-4h7Z" fill="${A.pet23}" stroke="${A.pet24}" stroke-width="1"/></g>`;
+  }
+  return '';
+}
