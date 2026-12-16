@@ -99,7 +99,7 @@ const APP = process.env.E2E_URL ?? 'http://localhost:8081';
     ['/home', 'home-quick'], ['/due?filter=expiry', 'due-filter'], ['/due?filter=maintenance', 'due-filter'], ['/shopping', 'tab-shopping'], ['/shopping?action=add', 'shop-input'],
     ['/scan', null], ['/used-up', null], ['/plans', 'plans-switch'], ['/plans/todos', 'tab-todos'], ['/plans/meals', 'tab-meals'], ['/plans/goals', 'tab-goals'],
     ['/vehicle', 'tab-insurance'], ['/vehicle/booking', 'tab-booking'], ['/vehicle/insurance', 'tab-insurance'], ['/vehicle/stats', 'tab-stats'], ['/vehicle?action=odometer', null],
-    ['/life', 'tab-transit'], ['/life/transit', 'tab-transit'], ['/life/settings', 'tab-settings'], ['/life/suspension', null], ['/life/invoice', null], ['/life/oil', null],
+    ['/life', 'life-today'], ['/life/transit', 'life-transit'], ['/life/settings', 'life-settings'], ['/life/suspension', null], ['/life/invoice', null], ['/life/oil', null],
     ['/anniversaries', null], ['/polls', null], ['/notifications', null], ['/items?view=locations', 'loc-tree'], ['/circles', null], ['/contacts', null], ['/history', null],
   ];
   for (const [url, id] of links) {
