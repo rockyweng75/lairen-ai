@@ -492,7 +492,7 @@ export default function PetArScreen() {
         {cam.w && prefs ? (
           <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: box.w, height: box.h, transform: pos.getTranslateTransform() }} testID="pet-ar-pet">
             <PetStage ref={stage} onEvent={onEvent}
-              init={{ petId: mine.id, parts: mine.parts, scene: mine.scene, look, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced, ar: true }} />
+              init={{ petId: mine.id, parts: mine.parts, scene: { ...mine.scene, weather: 'sunny' } /* 帶出門不畫背景、不播天氣動作 */, look, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced, ar: true }} />
           </Animated.View>
         ) : null}
         {ballDia > 0 ? (

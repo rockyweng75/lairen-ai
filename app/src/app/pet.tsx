@@ -19,6 +19,7 @@ import { PetActionBar } from '../features/pet/PetActionBar';
 import { careDone, careReaction, careStart, type PendingCare } from '../features/pet/careReact';
 import { petHaptic } from '../features/pet/haptics';
 import { PetStage } from '../features/pet/PetStage';
+import { usePetScene } from '../features/pet/weather';
 import { DEFAULT_PET_PREFS, loadPetPrefs, markPetLevel, savePetPrefs, seenPetLevel, type PetPrefs } from '../features/pet/prefs';
 import type { PetInteractKind, PetStageEvent, PetStageHandle } from '../features/pet/stage';
 import { useTheme } from '../theme';
@@ -69,6 +70,8 @@ export default function PetScreen() {
   const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const favorite = mine ? petFavoriteFood(mine.id) : 'fish';
+  // issue 197 背景天氣「跟著現在」換成實際天氣；天氣動作情境（躲雨、撲雪花、喘氣、縮成一團）
+  const view = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE);
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
@@ -79,8 +82,8 @@ export default function PetScreen() {
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
     if (!ready || !mine) return;
-    stage.current?.send({ type: 'update', parts: mine.parts, scene: mine.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite });
-  }, [ready, mine?.parts, mine?.scene, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+    stage.current?.send({ type: 'update', parts: mine.parts, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods });
+  }, [ready, mine?.parts, view.scene, view.moods.join(), petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次
   useEffect(() => {
@@ -203,7 +206,7 @@ export default function PetScreen() {
             <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
-                  init={{ petId: mine.id, parts: mine.parts, scene: mine.scene, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
+                  init={{ petId: mine.id, parts: mine.parts, scene: view.scene, weatherMoods: view.moods, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
               ) : null}
               {hint ? (
                 <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: t.space[3], left: t.space[3], right: t.space[3], alignItems: 'center' }} testID="pet-hint">

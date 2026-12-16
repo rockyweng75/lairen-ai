@@ -812,3 +812,10 @@
 - relay Dockerfile 維持 TS 5.6：TS 7 編譯器放在 optional 平台套件，`--omit=optional` 會裝不到；relay 開發用 ts-node 自帶 5.6
 - @types/node 維持 22（與 Node 22 一致），dependabot 忽略 @types/node 大版
 - 驗證：shared 949、app 607、relay 39、三個 tsc、web export、e2e pet
+
+## 2026-12-16 #197 寵物天氣與時段反應
+- shared `petWeather.ts`：WMO 代碼→舞台天氣、現在這個小時的天氣（台北時間、體感溫度優先）、`resolvePetScene`（auto 換實際天氣＋冷熱）、`petWeatherMoods`、`PET_WEATHER_MOTIONS`；Scene.Weather 加 `auto`（跟著現在）
+- App `features/pet/weather.ts`：只讀生活資訊快取（不另外抓網路），生活資訊停用或上鎖時當作沒有天氣；`PetSceneImage` 與寵物頁舞台都先換成實際天氣
+- 舞台：躲雨（先走到窩，鳥翅膀遮頭）、抖水、看窗外、撲雪花、聞雪、雪地腳印、喘氣、貼地趴、縮成一團、夢泡泡；動作可串接（`act.next`）
+- 新寵物預設天氣維持「晴」（#197 待擁有者決定是否改為「跟著現在」）
+- 驗證：shared 955、app 607、tsc、web export、e2e pet 全部通過；舞台天氣動作截圖檢查

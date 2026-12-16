@@ -1,4 +1,4 @@
-// 電子寵物（issue 147、156）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
+// 電子寵物（issue 147、156、197）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
 // 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
@@ -130,6 +130,8 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await p.getByTestId('pet-sec-acc').waitFor({ timeout: 5000 }).then(() => true, () => false), '可以換配件');
     await p.getByTestId('pet-tab').getByText('背景').click();
     await p.getByTestId('pet-sec-weather').click();
+    // issue 197：天氣可選「跟著現在」（沒有天氣快取時畫成晴天）
+    check(await p.getByTestId('pet-weather-auto').getByText('跟著現在').waitFor({ timeout: 5000 }).then(() => true, () => false), '天氣可選「跟著現在」');
     await p.getByTestId('pet-weather-snow').click();
     // 新場景依等級解鎖（#158）：海邊 Lv.3 還沒解鎖；室內 Lv.1，換遠景時帶入木地板
     await p.getByTestId('pet-sec-far').click();

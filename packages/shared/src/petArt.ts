@@ -864,7 +864,7 @@ const capOf = (p: number[][], th: number, fill: string, op: number) => `<path d=
 export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's'): PetSceneLayers {
   const A = C.art, has = (k: string) => (B.props as readonly string[]).includes(k);
   const T = t.charAt(0).toUpperCase() + t.slice(1), tc = (k: string) => A['bg' + T + k];
-  const wt = B.weather, se = season(C, B.season), gloom = wt !== 'sunny', snow = wt === 'snow', rain = wt === 'rain', night = t === 'night';
+  const wt = B.weather === 'auto' ? 'sunny' : B.weather /* 「跟著現在」應先由 resolvePetScene 換成實際天氣 */, se = season(C, B.season), gloom = wt !== 'sunny', snow = wt === 'snow', rain = wt === 'rain', night = t === 'night';
   const indoor = B.far === 'window', winter = B.season === 'winter';
   const g0 = rain ? 0.5 : wt === 'cloudy' ? 0.32 : snow ? 0.4 : 0, gray = night ? A.bgGloomNight : A.bgGloomDay;
   const sky = [tc('Sky0'), tc('Sky1'), tc('Sky2')].map((c) => mixC(c, gray, g0));
@@ -1149,6 +1149,8 @@ export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
 
 /** 特效粒子 */
 export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
+  /* issue 197 睡覺時的夢泡泡：txt＝最愛的食物（或 ball） */
+  if (type === 'dream') return `<circle cx="-16" cy="18" r="2.4" fill="${C.art.white}" opacity=".85"/><circle cx="-10" cy="11" r="3.8" fill="${C.art.white}" opacity=".85"/><ellipse rx="19" ry="16" fill="${C.art.white}" fill-opacity=".9" stroke="${C.art.fx5}" stroke-width="1.2"/><g transform="scale(.72)">${txt === 'ball' ? `<circle r="11" fill="${C.art.fx2}"/><path d="M-11,0q11,-7 22,0" fill="none" stroke="${C.art.white}" stroke-width="2"/>` : petFoodSvg(txt, 0, 'dr', C)}</g>`;
   if (type === 'text') return `<text font-size="13" font-weight="700" fill="${C.art.fx1}" stroke="${C.art.white}" stroke-width="3" paint-order="stroke" text-anchor="middle">${txt}</text>`;
   const FXS: Record<string, string> = {
     heart: `<path d="M0,4C-8,-2 -8,-9 -3,-9C-1,-9 0,-7 0,-6C0,-7 1,-9 3,-9C8,-9 8,-2 0,4Z" fill="${C.art.fx2}"/>`,
@@ -1164,6 +1166,8 @@ export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
     feather: `<path d="M0,-7C4,-3 4,3 0,7C-3,3 -3,-3 0,-7Z" fill="${C.art.white}" stroke="${C.art.pet2}"/>`,
     seed: `<ellipse rx="2.5" ry="1.6" fill="${C.art.fx8}"/>`,
     tongue: `<path d="M0,0q14,10 34,6" fill="none" stroke="${C.art.pet15}" stroke-width="4" stroke-linecap="round"/>`,
+    flake: `<circle r="2.6" fill="${C.art.white}"/>`,
+    print: `<g fill="${C.art.fx7}" opacity=".6"><ellipse rx="3.4" ry="1.7"/><circle cx="-3.2" cy="-3" r="1.1"/><circle cx="0" cy="-3.9" r="1.1"/><circle cx="3.2" cy="-3" r="1.1"/></g>`,
     sweat: `<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.pet12}"/>`,
   };
   return FXS[type] ?? '';

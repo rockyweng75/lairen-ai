@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, petFavoriteFood, type PetFace, type PetParts, type PetScene, type PetWeatherMood } from '@home/shared';
 import { petColors } from '../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -15,10 +15,12 @@ export interface PetStageInit {
   reduced?: boolean;
   /** 帶寵物出門：只畫寵物、背景透明（疊在相機畫面上） */
   ar?: boolean;
+  /** issue 197 現在適用的天氣動作情境（petWeatherMoods）；scene 要先經 resolvePetScene 換成實際天氣 */
+  weatherMoods?: PetWeatherMood[];
 }
 
 export type PetStageCmd =
-  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string }
+  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[] }
   | { type: 'motion'; name: string }
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
   /** 結束進行中的手指互動（餵食、玩球收回；洗澡、擊掌直接結束），不會送 interacted */
@@ -53,7 +55,7 @@ export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent
 
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {
-  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS };
+  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS };
   // </script> 不可能出現在資料裡（都是選項值），仍保險起見跳脫 <
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
   return PET_STAGE_HTML.replace('__PET_COLORS__', json(petColors)).replace('__PET_INIT__', json(data));
