@@ -82,6 +82,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     }
     check((await p.getByTestId('pet-bar-full').count()) === 0 && (await p.getByTestId('pet-guess-full').count()) === 0, '狀態不顯示數值、也不用猜（由行為呈現）');
     check((await p.getByTestId('toast').count()) === 0, '照顧不跳提示列');
+    check(await p.getByTestId('pet-timeline').textContent().then((x) => x.includes('你'), () => false), '照顧紀錄列出今天誰照顧了牠');
     await p.getByTestId('pet-tab-ball').click();
     await p.getByTestId('pet-ball-soccer').click();
     await p.waitForTimeout(700);

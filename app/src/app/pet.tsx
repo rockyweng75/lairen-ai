@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,6 +12,7 @@ import { mutations } from '../data/mutations';
 import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data/pet';
 import { memberNames } from '../data/meals';
 import { PetDiaryList } from '../features/pet/PetDiary';
+import { PetTimelineCard } from '../features/pet/PetTimeline';
 import { loadPlaces, petDiary, type PetPlace } from '../features/pet/places';
 import { isModuleOn } from '../data/modules';
 import { onPetReact, takePetReacts, type PetReactEvent } from '../data/petReact';
@@ -102,6 +103,9 @@ export default function PetScreen() {
     const id = setTimeout(() => stage.current?.send({ type: 'react', kind: nag.kind === 'expiry' ? 'discard' : 'care' }), 1200);
     return () => clearTimeout(id);
   }, [ready, nag?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // issue 205 照顧時間軸（看家人的寵物也能看）
+  const timeline = useMemo(() => (mine ? petTimeline(petCares(sync, mine.id), nowIso) : []), [sync, mine?.id, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nameOf = (id: string | null) => (id && id === me?.id ? '你' : (id && memberNames(sync).get(id)) || '家人');
   // issue 202 散步日記（只在這台裝置）；從帶出門回來時重新讀
   const [places, setPlaces] = useState<PetPlace[]>([]);
   useFocusEffect(useCallback(() => { void loadPlaces().then(setPlaces); }, []));
@@ -338,6 +342,7 @@ export default function PetScreen() {
             <Icon name="forward" size={18} color={t.c.muted} />
           </Pressable>
         )) : <EmptyState text="家人還沒有領養寵物；邀請他們一起來，做家事就會一起長大" icon="family" />}
+        {mine && !dead ? <PetTimelineCard days={timeline} today={today} nameOf={nameOf} /> : null}
         {mine && !viewingOther ? <PetDiaryList months={diary} /> : null}
         {memorials.length || (mine && milestoneList.length) ? (
           <View style={{ gap: t.space[2] }} testID="pet-memorials">
