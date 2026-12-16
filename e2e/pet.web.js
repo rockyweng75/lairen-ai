@@ -43,6 +43,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByText('已領養「小藍」').waitFor();
     await p.getByTestId('pet-stage').waitFor();
     check(await p.getByTestId('pet-persona').textContent().then((x) => /個性：(黏人|獨立|貪吃|好動|愛睡)/.test(x)), '顯示寵物個性');
+    check(await p.getByTestId('pet-stage').getAttribute('aria-label').then((x) => (x ?? '').startsWith('小藍，')), '舞台有狀態描述（螢幕閱讀器）');
     await p.waitForTimeout(1500);
     const frame = p.frameLocator('[data-testid="pet-stage"] iframe');
     check(await frame.locator('#pa g').count() > 5, '舞台畫出寵物');

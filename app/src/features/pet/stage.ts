@@ -67,7 +67,7 @@ export type PetGameKind = 'seek' | 'catch';
 export type PetHapticKind = 'light' | 'medium' | 'heavy' | 'success';
 
 export interface PetStageHandle { send(cmd: PetStageCmd): void }
-export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent) => void; testID?: string }
+export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent) => void; testID?: string; /** issue 211 螢幕閱讀器讀的狀態 */ accessibilityLabel?: string }
 
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { petCollection, petNextMilestone } from './petCollection';
+import { petCollection, petNextMilestone } from '../src/petCollection';
 
 describe('收集冊（issue 209）', () => {
   const base = { habit: 'cat' as const, level: 3, adoptedAt: '2026-10-01T02:00:00.000Z', today: '2026-12-16', districts: 6, bestDaySteps: 1200 };

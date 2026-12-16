@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { petRoutine } from './petRoutine';
+import { petRoutine } from '../src/petRoutine';
 
 const at = (hm: string) => Date.parse(`2026-12-16T${hm}:00+08:00`);
 

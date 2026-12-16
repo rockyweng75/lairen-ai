@@ -1,10 +1,10 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../components';
 import { Icon } from '../components/Icon';
@@ -92,6 +92,16 @@ export default function PetScreen() {
   // issue 207 節日裝扮（沒戴配件時暫時戴上；不寫入資料）
   const festival = prefs.festivalOff ? null : petFestivalOn(today);
   const shownParts = useMemo(() => (mine ? petFestivalParts(mine.parts, festival) : null), [mine?.parts, festival]); // eslint-disable-line react-hooks/exhaustive-deps
+  // issue 211 螢幕閱讀器：讀出狀態與照顧後的反應；手勢互動改成按一下完成
+  const [reader, setReader] = useState(false);
+  useEffect(() => {
+    // 網頁版一律回報開著，無法判斷：只在手機上切換
+    if (Platform.OS === 'web') return;
+    AccessibilityInfo.isScreenReaderEnabled?.().then(setReader).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('screenReaderChanged', setReader);
+    return () => sub?.remove();
+  }, []);
+  const announce = (text: string) => { if (reader) AccessibilityInfo.announceForAccessibility?.(text); };
   // issue 208 小遊戲（睡覺、病倒、減少動態時不能玩）
   const [game, setGame] = useState<PetGameKind | null>(null);
   const startGame = (k: PetGameKind) => { setSleeping(false); setGame(k); stage.current?.send({ type: 'game', kind: k }); };
@@ -191,8 +201,9 @@ export default function PetScreen() {
   useEffect(() => {
     if (!ready || !mine || viewingOther || dead || down || quiet) return;
     const ok = (e: PetReactEvent) => isModuleOn(sync, e.module) && !hidden.has(e.module);
-    const timers = takePetReacts().filter(ok).map((e, i) => setTimeout(() => stage.current?.send({ type: 'react', kind: e.kind }), 800 + i * 2600));
-    const off = onPetReact((e) => { if (ok(e)) stage.current?.send({ type: 'react', kind: e.kind }); }, true);
+    const play = (e: PetReactEvent) => { stage.current?.send({ type: 'react', kind: e.kind }); announce(petReactA11y(mine.name, e.kind)); };
+    const timers = takePetReacts().filter(ok).map((e, i) => setTimeout(() => play(e), 800 + i * 2600));
+    const off = onPetReact((e) => { if (ok(e)) play(e); }, true);
     return () => { off(); timers.forEach(clearTimeout); };
   }, [ready, mine?.id, viewingOther, dead, down, hidden, quiet]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -225,6 +236,7 @@ export default function PetScreen() {
       const { care: c, fromStage } = careDone(e.kind, pending.current);
       pending.current = null;
       const effect = record(c.kind, c);
+      if (mine) announce(petCareA11y(mine.name, c.kind, effect));
       // 最親近的家人摸牠時，翻肚撒嬌
       if (e.kind === 'pat' && me && me.id === closeId && (effect === 'good' || effect === 'weak')) setTimeout(() => stage.current?.send({ type: 'snuggle' }), 600);
       if (fromStage && mine && effect !== 'none' && effect !== 'overdo') return;
@@ -256,8 +268,16 @@ export default function PetScreen() {
     const r = outcome(kind, f);
     if (!r || !mine) return;
     const { cmd, pending: p } = careStart(kind, r.effect, mine.parts.habit, f, b);
+    if (reader && p) {
+      // 螢幕閱讀器開著：不用手勢，按一下就完成
+      record(kind, { food: f });
+      setSleeping(false);
+      stage.current?.send({ type: 'motion', name: PET_A11Y_MOTION[kind] });
+      announce(petCareA11y(mine.name, kind, r.effect));
+      return;
+    }
     pending.current = p;
-    if (!p) record(kind, { food: f });
+    if (!p) { record(kind, { food: f }); announce(petCareA11y(mine.name, kind, r.effect)); }
     if (cmd.type === 'sleep') setSleeping(true);
     else if (kind !== 'sleep') setSleeping(false);
     stage.current?.send(cmd);
@@ -312,7 +332,7 @@ export default function PetScreen() {
             {/* 舞台佔畫面高度一半（比 4:3 高時左右裁切，寵物活動範圍在中間） */}
             <View style={{ borderRadius: t.radius.xl, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
-                <PetStage ref={stage} testID="pet-stage" onEvent={onEvent}
+                <PetStage ref={stage} testID="pet-stage" onEvent={onEvent} accessibilityLabel={petStageLabel(mine.name, vitals)}
                   init={{ petId: mine.id, parts: shownParts!, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, festival, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
               ) : null}
               {nag ? (

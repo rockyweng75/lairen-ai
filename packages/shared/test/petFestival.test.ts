@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { lunarToSolar } from './lunar';
-import { DEFAULT_PET_PARTS } from './pet';
-import { petFestivalOn, petFestivalParts } from './petFestival';
+import { lunarToSolar } from '../src/lunar';
+import { DEFAULT_PET_PARTS } from '../src/pet';
+import { petFestivalOn, petFestivalParts } from '../src/petFestival';
 
 describe('節日裝扮（issue 207）', () => {
   it('春節除夕到初五（跨國曆年）、中秋前後 1 天、聖誕 12/24–25', () => {

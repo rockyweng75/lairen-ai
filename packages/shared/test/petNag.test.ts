@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { petNagMarkSeen, petNagPick, petNagSeenToday, petNagText, type PetNag } from './petNag';
+import { petNagMarkSeen, petNagPick, petNagSeenToday, petNagText, type PetNag } from '../src/petNag';
 
 const E = (id: string, days: number): PetNag => ({ key: `exp:${id}`, kind: 'expiry', itemId: id, name: id, days });
 const R = (id: string): PetNag => ({ key: `low:${id}`, kind: 'restock', itemId: id, name: id });

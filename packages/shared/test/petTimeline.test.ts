@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { petTimeline } from './petTimeline';
+import { petTimeline } from '../src/petTimeline';
 
 describe('照顧時間軸（issue 205）', () => {
   it('依台北日期分組、新到舊，食物寫名稱，只留 7 天', () => {

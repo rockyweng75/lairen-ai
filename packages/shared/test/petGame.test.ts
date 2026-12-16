@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { petGameBest, petGameCare } from './petGame';
+import { petGameBest, petGameCare } from '../src/petGame';
 
 describe('小遊戲（issue 208）', () => {
   it('玩完算一次玩的照顧，中途結束不算', () => {
