@@ -90,6 +90,12 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-game-off').click();
     await p.waitForTimeout(300);
     check(await frame.locator('#pp').evaluate((el) => el.style.display !== 'none') && await p.getByTestId('pet-game-catch').isVisible(), '結束遊戲後寵物回來');
+    // issue 209 收集冊：沒拿到的顯示取得方式
+    await p.getByTestId('pet-collection').click();
+    await p.getByTestId('pet-collection-sheet').waitFor();
+    check(await p.getByTestId('pet-col-acc:flower').textContent().then((x) => x.includes('解鎖')), '收集冊：未解鎖的配件顯示取得方式');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(500);
     await p.getByTestId('pet-tab-ball').click();
     await p.getByTestId('pet-ball-soccer').click();
     await p.waitForTimeout(700);

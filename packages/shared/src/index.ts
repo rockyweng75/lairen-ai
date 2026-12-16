@@ -64,3 +64,4 @@ export * from './petTimeline';
 export * from './petRoutine';
 export * from './petFestival';
 export * from './petGame';
+export * from './petCollection';

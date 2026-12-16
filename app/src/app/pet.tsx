@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -14,7 +14,8 @@ import { memberNames } from '../data/meals';
 import { prefsOf } from '../data/notifications';
 import { PetDiaryList } from '../features/pet/PetDiary';
 import { PetTimelineCard } from '../features/pet/PetTimeline';
-import { loadPlaces, petDiary, type PetPlace } from '../features/pet/places';
+import { loadPlaces, petDiary, placeCount, type PetPlace } from '../features/pet/places';
+import { PetCollectionSheet } from '../features/pet/PetCollectionSheet';
 import { isModuleOn } from '../data/modules';
 import { onPetReact, takePetReacts, type PetReactEvent } from '../data/petReact';
 import { useSession } from '../data/session';
@@ -120,6 +121,9 @@ export default function PetScreen() {
   const [places, setPlaces] = useState<PetPlace[]>([]);
   useFocusEffect(useCallback(() => { void loadPlaces().then(setPlaces); }, []));
   const diary = useMemo(() => petDiary(places), [places]);
+  // issue 209 收集冊（自己的寵物；全部由現有資料推算）
+  const [collecting, setCollecting] = useState(false);
+  const collection = useMemo(() => (own && !dead ? petCollection({ habit: own.parts.habit, level: own.level.level, adoptedAt: own.adoptedAt, today, districts: placeCount(places), bestDaySteps: Math.max(0, ...diary.flatMap((m) => m.days.map((d) => d.steps))) }) : null), [own, dead, today, places, diary]);
   const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
@@ -358,6 +362,7 @@ export default function PetScreen() {
                   ))}
               </View>
             ) : null}
+            {!viewingOther && collection ? <Button label="收集冊" icon="pet" variant="outline" onPress={() => setCollecting(true)} block testID="pet-collection" /> : null}
             {!viewingOther && !dead && !down && friendable.length ? (
               friendId
                 ? <Button label={`送${others.find((p) => p.id === friendId)?.name ?? '朋友'}回家`} icon="family" variant="outline" onPress={sendFriendHome} block testID="pet-friend-off" />
@@ -416,6 +421,7 @@ export default function PetScreen() {
           ))}
         </View>
       </BottomSheet>
+      {collection ? <PetCollectionSheet visible={collecting} onClose={() => setCollecting(false)} data={collection} /> : null}
       <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
     </SafeAreaView>
   );
