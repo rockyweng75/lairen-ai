@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@home/shared": "*",
-    "@types/node": "^22.10.2",
+    "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.5.13",
     "ts-node": "^10.9.2",
