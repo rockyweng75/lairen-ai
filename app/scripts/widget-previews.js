@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const SIZES = { TodaySummary: [320, 150], ShoppingList: [320, 230], MarketMode: [320, 330], CarrierBarcode: [320, 64], ScanShortcut: [80, 80] };
+const SIZES = { TodaySummary: [320, 150], ShoppingList: [320, 230], MarketMode: [320, 330], CarrierBarcode: [320, 64], ScanShortcut: [80, 80], PetStatus: [160, 160] };
 
 const px = (v) => (typeof v === 'number' ? `${v}px` : undefined);
 const box = (b) => (b ? `${b.top}px ${b.right}px ${b.bottom}px ${b.left}px` : undefined);

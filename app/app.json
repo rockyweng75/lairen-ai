@@ -185,6 +185,18 @@
               "targetCellWidth": 1,
               "targetCellHeight": 1,
               "resizeMode": "none"
+            },
+            {
+              "name": "PetStatus",
+              "previewImage": "./assets/widget-previews/PetStatus.png",
+              "label": "電子寵物",
+              "description": "寵物的表情與最需要的照顧",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
             }
           ]
         }

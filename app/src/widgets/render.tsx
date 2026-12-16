@@ -2,7 +2,7 @@ import type { WidgetRepresentation } from 'react-native-android-widget';
 import { persist } from '../data/persist';
 import { pickCarrier, type WidgetData, type WidgetName } from '../data/widgets';
 import { widgetPalette } from './theme';
-import { CarrierWidget, LockedWidget, MarketWidget, NoHousehold, ScanWidget, ShoppingWidget, TodayWidget } from './views';
+import { CarrierWidget, LockedWidget, MarketWidget, NoHousehold, PetWidget, ScanWidget, ShoppingWidget, TodayWidget } from './views';
 
 /** 每個小工具各自記住目前顯示哪位成員的載具（只存在這台裝置） */
 export const carrierKey = (widgetId: number) => `widget.carrier.${widgetId}`;
@@ -12,6 +12,7 @@ export async function renderWidget(name: WidgetName, data: WidgetData, widgetId:
     const p = widgetPalette[scheme];
     if (name === 'ScanShortcut') return <ScanWidget p={p} />;
     if (!data.ready) return <NoHousehold p={p} />;
+    if (name === 'PetStatus') return <PetWidget data={data} p={p} />;
     if (data.locked && name !== 'CarrierBarcode') return <LockedWidget p={p} />;
     switch (name) {
       case 'TodaySummary': return <TodayWidget data={data} p={p} />;

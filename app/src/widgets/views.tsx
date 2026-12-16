@@ -243,3 +243,17 @@ export function ScanWidget({ p }: { p: WidgetPalette }) {
     </FlexWidget>
   );
 }
+
+// ── 6. 寵物狀態（2×2，issue 210）：寵物圖、名字、一句狀態；點開寵物頁 ──
+export function PetWidget({ data, p }: { data: WidgetData; p: WidgetPalette }) {
+  const pet = data.pet ?? { kind: 'off' as const, name: '', text: '寵物模組未啟用', svg: '' };
+  const to = pet.kind === 'locked' ? WIDGET_LINKS.unlock : WIDGET_LINKS.pet;
+  return (
+    <FlexWidget {...open(to)} accessibilityLabel={pet.name ? `${pet.name}，${pet.text}` : pet.text}
+      style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.bg, borderRadius: R['2xl'], padding: S[2], alignItems: 'center', justifyContent: 'center', flexDirection: 'column', flexGap: 2 }}>
+      {pet.svg ? <SvgWidget svg={pet.svg} style={{ width: 84, height: 78 }} /> : null}
+      {pet.name ? <Txt text={pet.name} size={T.title} color={p.ink} bold align="center" /> : null}
+      <Txt text={pet.text} size={T.caption} color={pet.kind === 'alive' ? p.ink2 : p.accent} align="center" lines={2} />
+    </FlexWidget>
+  );
+}
