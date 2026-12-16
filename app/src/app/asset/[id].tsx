@@ -72,7 +72,7 @@ export default function AssetDetail() {
 
   if (!item || !asset) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4] }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], paddingTop: t.space[6] }}>
         <BackHeader title="設備" />
         <EmptyState text="找不到這個設備，可能已被刪除。" actionLabel="回到物品清單" actionIcon="back" onAction={() => router.replace('/items')} />
       </SafeAreaView>

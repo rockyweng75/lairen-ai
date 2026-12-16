@@ -10,6 +10,7 @@ export * from './SegmentedControl';
 export * from './Chip';
 export * from './Badge';
 export * from './Fab';
+export * from './HeaderAction';
 export * from './ConfirmDialog';
 export * from './EmptyState';
 export * from './Stepper';

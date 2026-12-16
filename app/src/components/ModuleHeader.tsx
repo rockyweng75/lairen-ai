@@ -37,14 +37,15 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
   return (
     <View style={{ gap: t.space[2] }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${title}，切換模組`} onPress={() => setOpen(true)} testID={testID} style={{ flex: 1, minHeight: t.size.touch, justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${title}，切換模組`} onPress={() => setOpen(true)} testID={testID} style={{ flexGrow: 1, flexShrink: 0, minHeight: t.size.touch, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={[t.type.title, { color: t.c.ink, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
+          <Text style={[t.type.title, { color: t.c.ink }]} numberOfLines={1}>{title}</Text>
           <Icon name="chevronDown" size={20} color={t.accent} />
           {subtitle ? <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1} testID="header-subtitle">{subtitle}</Text> : null}
         </View>
       </Pressable>
-      {household ? <Text style={[t.type.caption, { color: t.c.muted, maxWidth: 120 }]} numberOfLines={1} testID="header-household">{household.name}</Text> : null}
+      {/* issue 214：標題與日期不縮，家庭名稱與同步狀態空間不夠時省略 */}
+      {household ? <Text style={[t.type.caption, { color: t.c.muted, maxWidth: 120, flexShrink: 1 }]} numberOfLines={1} testID="header-household">{household.name}</Text> : null}
       <SyncStatus />
       {right}
       <ModuleSwitcher visible={open} onClose={() => setOpen(false)} />

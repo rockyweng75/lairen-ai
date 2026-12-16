@@ -96,7 +96,7 @@ export default function History() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title="紀錄" />
         <SegmentedControl value={tab} onChange={setTab} options={[{ value: 'activity', label: '異動紀錄' }, { value: 'disposal', label: `丟棄與替換・${disposals.length}` }]} testID="history-tab" />
 

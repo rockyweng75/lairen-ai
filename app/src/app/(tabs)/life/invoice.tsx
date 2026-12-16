@@ -53,7 +53,7 @@ export default function LifeInvoice() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
-      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[4] }}><ModuleHeader title="生活資訊" /></View>
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[6] }}><ModuleHeader title="發票" /></View>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 80, gap: t.space[3] }} testID="life-invoice">
         {!draw || !result ? <EmptyState icon="receipt" text="還沒有中獎號碼。單數月 25 日下午開獎後第一次開 App 會自動取得。" /> : (
           <>

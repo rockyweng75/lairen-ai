@@ -53,7 +53,7 @@ function Threads() {
   };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title="家庭訊息" />
         <SyncLine />
         {list.map((th) => {

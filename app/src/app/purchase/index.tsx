@@ -40,7 +40,7 @@ export default function PurchaseList() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title="採購紀錄" />
         <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋商店、品項、發票號碼" testID="purchase-search" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }} accessibilityRole="radiogroup">

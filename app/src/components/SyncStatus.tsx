@@ -22,9 +22,9 @@ export function SyncStatus() {
     }
   })();
   return (
-    <View testID="sync-status" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}>
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-      <Text style={[t.type.caption, { color: t.c.muted }]}>{label}</Text>
+    <View testID="sync-status" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], flexShrink: 1, minWidth: 0 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, flexShrink: 0 }} />
+      <Text style={[t.type.caption, { color: t.c.muted, flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
     </View>
   );
 }

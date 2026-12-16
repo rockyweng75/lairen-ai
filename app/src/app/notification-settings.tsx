@@ -2,7 +2,7 @@ import { AUDIENCE_LABEL, CATEGORY_LABEL, DELIVERY_LABEL, NOTIFY_CATEGORIES, type
 import { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Button, Card, Chip, FormField, SegmentedControl, useToast } from '../components';
+import { BackHeader, Card, Chip, FormField, SegmentedControl, useToast } from '../components';
 import { prefsOf, rulesOf } from '../data/notifications';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -46,33 +46,50 @@ export default function NotificationSettings() {
     mutate(m);
     toast.show({ message: `已更新「${CATEGORY_LABEL[c]}」規則，下一次提醒即生效` });
   };
-  const saveTimes = () => {
-    const m = mutations.saveNotifySettings(me.id, { quietFrom: quiet ? from : null, quietTo: quiet ? to : null, digestTime: digest, eveningTime: evening });
+  // issue 220：時間改完（失焦、切換勿擾）就存，不用按鈕；提示列可復原
+  const saveTimes = (next: Partial<{ quiet: boolean; from: string; to: string; digest: string; evening: string }> = {}) => {
+    const v = { quiet, from, to, digest, evening, ...next };
+    const st = { quietFrom: v.quiet ? v.from : null, quietTo: v.quiet ? v.to : null, digestTime: v.digest, eveningTime: v.evening };
+    const prev = prefs.settings;
+    if (st.quietFrom === prev.quietFrom && st.quietTo === prev.quietTo && st.digestTime === prev.digestTime && st.eveningTime === (prev.eveningTime ?? DEFAULT_EVENING)) return setError(undefined);
+    const m = mutations.saveNotifySettings(me.id, st);
     if (typeof m === 'string') return setError(m);
     setError(undefined);
     mutate(m);
-    toast.show({ message: '已儲存通知時間' });
+    toast.show({
+      message: '已更新通知時間',
+      onUndo: async () => {
+        const r = mutations.saveNotifySettings(me.id, { quietFrom: prev.quietFrom, quietTo: prev.quietTo, digestTime: prev.digestTime, eveningTime: prev.eveningTime ?? DEFAULT_EVENING });
+        if (typeof r === 'string') return;
+        mutate(r);
+        setQuiet(prev.quietFrom != null); setFrom(prev.quietFrom ?? '22:00'); setTo(prev.quietTo ?? '07:00'); setDigest(prev.digestTime); setEvening(prev.eveningTime ?? DEFAULT_EVENING);
+      },
+    });
+  };
+  const applyLead = (c: NotifyCategory) => {
+    if (lead[c] == null || lead[c] === '' || Number(lead[c]) === rules[c].leadDays) return;
+    setRule(c, { leadDays: Number(lead[c]) });
   };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[4] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[4] }}>
         <BackHeader title="通知設定" />
         <Card style={{ gap: t.space[3] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>時間（只影響你）</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Switch value={quiet} onValueChange={setQuiet} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="勿擾時段" testID="ns-quiet" />
+            <Switch value={quiet} onValueChange={(v) => { setQuiet(v); saveTimes({ quiet: v }); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="勿擾時段" testID="ns-quiet" />
             <Text style={[t.type.control, { color: t.c.ink, flex: 1 }]}>勿擾時段（只累積，不推播）</Text>
           </View>
           {quiet ? (
             <View style={{ flexDirection: 'row', gap: t.space[3] }}>
-              <View style={{ flex: 1 }}><FormField label="開始" value={from} onChangeText={setFrom} placeholder="22:00" maxLength={5} testID="ns-from" /></View>
-              <View style={{ flex: 1 }}><FormField label="結束" value={to} onChangeText={setTo} placeholder="07:00" maxLength={5} testID="ns-to" /></View>
+              <View style={{ flex: 1 }}><FormField label="開始" value={from} onChangeText={setFrom} onBlur={() => saveTimes()} placeholder="22:00" maxLength={5} testID="ns-from" /></View>
+              <View style={{ flex: 1 }}><FormField label="結束" value={to} onChangeText={setTo} onBlur={() => saveTimes()} placeholder="07:00" maxLength={5} testID="ns-to" /></View>
             </View>
           ) : null}
-          <FormField label="每日摘要時間" value={digest} onChangeText={setDigest} placeholder="08:00" maxLength={5} error={error} hint="「每日摘要」的通知合併成一則；「明天再提醒」也延到這個時間" testID="ns-digest" />
-          <FormField label="前一天晚上提醒時間" value={evening} onChangeText={setEvening} placeholder={DEFAULT_EVENING} maxLength={5} hint="待辦、行程選「前一天晚上」提醒時，在這個時間推播" testID="ns-evening" />
-          <Button label="儲存時間" variant="outline" onPress={saveTimes} testID="ns-save" />
+          <FormField label="每日摘要時間" value={digest} onChangeText={setDigest} onBlur={() => saveTimes()} placeholder="08:00" maxLength={5} error={error} hint="「每日摘要」的通知合併成一則；「明天再提醒」也延到這個時間" testID="ns-digest" />
+          <FormField label="前一天晚上提醒時間" value={evening} onChangeText={setEvening} onBlur={() => saveTimes()} placeholder={DEFAULT_EVENING} maxLength={5} hint="待辦、行程選「前一天晚上」提醒時，在這個時間推播" testID="ns-evening" />
+          <Text style={[t.type.caption, { color: t.c.muted }]}>改完離開欄位就會儲存</Text>
         </Card>
 
         <SuggestSettings />
@@ -96,10 +113,7 @@ export default function NotificationSettings() {
             )}
             {rules[c].leadDays != null ? (
               admin ? (
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
-                  <View style={{ flex: 1 }}><FormField label={LEAD_HINT[c] ?? '提前天數'} value={lead[c] ?? String(rules[c].leadDays)} onChangeText={(v) => setLead({ ...lead, [c]: v.replace(/\D/g, '') })} keyboardType="number-pad" testID={`ns-lead-${c}`} /></View>
-                  <Button label="套用" size="sm" variant="outline" onPress={() => setRule(c, { leadDays: Number(lead[c] ?? rules[c].leadDays) })} testID={`ns-lead-save-${c}`} />
-                </View>
+                <FormField label={LEAD_HINT[c] ?? '提前天數'} value={lead[c] ?? String(rules[c].leadDays)} onChangeText={(v) => setLead({ ...lead, [c]: v.replace(/\D/g, '') })} onBlur={() => applyLead(c)} keyboardType="number-pad" testID={`ns-lead-${c}`} />
               ) : <Text style={[t.type.caption, { color: t.c.muted }]}>{LEAD_HINT[c]}：{rules[c].leadDays} 天</Text>
             ) : null}
           </Card>

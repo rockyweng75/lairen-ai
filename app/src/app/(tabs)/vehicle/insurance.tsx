@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, Chip, EmptyState, Fab, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Badge, Button, Card, Chip, EmptyState, Fab, fabClearance, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { Icon } from '../../../components/Icon';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
@@ -45,7 +45,7 @@ export default function VehicleInsurance() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.vehicleBg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[4] }}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[4] }}>
         <ModuleHeader title="保險" />
         {list.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>

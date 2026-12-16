@@ -856,3 +856,11 @@
 - #208 小遊戲躲貓貓、接零食（舞台 `game` 指令、`petGame`）；#209 收集冊（`petCollection`）；#210 桌面小工具 PetStatus（`petWidgetView`、預覽圖）；#211 無障礙描述（`petA11y`）
 - 驗證：shared 995、app 617、tsc、web export、e2e pet／today 通過；舞台節日擺設與小遊戲截圖檢查
 - 實機待測：桌面小工具（需 prebuild）、TalkBack、勿擾時段睡覺、節日裝扮、小遊戲手感
+
+## 2026-12-16 #213～#221 介面檢討與統一
+- #213 手機條碼頁跟隨深淺色主題，只有條碼卡維持白底；#214 模組頁首標題與日期不縮，家庭名稱、同步狀態空間不夠時省略
+- #215 `fabClearance(t)` 統一有 Fab 頁面的底部留白；#216 返回頁與模組頁頁首距上緣 24px（22 頁修正）
+- #217 有 Fab 的頁面空白狀態不再放新增按鈕；#218 生活資訊分頁標題用分類名稱（5 項以上依規格維持 Chip 列）
+- #219 新元件 `HeaderAction`（圖示＋短文字）：物品、採購頁首最多 2 個，家庭計劃捷徑移到頁內；#220 通知時間與提前天數失焦即存、可復原；#221 SwipeRow 移除握把線、空白提示靠上
+- 規則寫進 design/brand.md 與 Fab、EmptyState、SwipeRow README
+- 驗證：app 617、tsc、web export、e2e 新增 layout（全部通過）、anniversary、calendar-sync、life、life-more、modules、plan-push、poll、contacts、today、nav、m6（修正過時的低庫存導頁步驟）通過；m2 後段引用已移除的 `add-done`，main 上同樣失敗（既有）

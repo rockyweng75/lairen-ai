@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, BottomSheet, Button, Chip, DayHeader, MonthHeader, PeriodFilter, SegmentedControl, EmptyState, FormField, Stepper, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, BottomSheet, Button, Chip, DayHeader, MonthHeader, PeriodFilter, SegmentedControl, EmptyState, FormField, HeaderAction, Stepper, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
 import { CarrierSheet } from '../../features/CarrierSheet';
 import { ShoppingTripSheet } from '../../features/ShoppingTripSheet';
 import { formatDate } from '../../components/DateField';
@@ -139,16 +139,15 @@ export default function Shopping() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 160, gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <Text accessibilityRole="header" style={[t.type.title, { color: t.c.ink, flex: 1 }]}>採購清單</Text>
-          {plansOn ? <Button label="預約" variant="outline" size="sm" onPress={() => setTripOpen(true)} testID="trip-open" /> : null}
-          <Button label="掃描" variant="outline" size="sm" onPress={() => router.push('/scan')} testID="shop-scan" />
-          <Button label="載具" variant="outline" size="sm" onPress={() => setCarrier(true)} testID="carrier-open" />
+          <HeaderAction icon="scan" label="掃描" onPress={() => router.push('/scan')} testID="shop-scan" />
+          <HeaderAction icon="receipt" label="載具" onPress={() => setCarrier(true)} testID="carrier-open" />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <SyncStatus />
-          <Pressable accessibilityRole="button" onPress={() => router.push('/purchase')} hitSlop={8} testID="shop-purchases" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icon name="receipt" size={16} color={t.accent} />
-            <Text style={[t.type.control, { color: t.accent }]}>採購紀錄</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+            {plansOn ? <HeaderAction icon="calendar" label="預約採購" tone="accent" onPress={() => setTripOpen(true)} testID="trip-open" /> : null}
+            <HeaderAction icon="history" label="採購紀錄" tone="accent" onPress={() => router.push('/purchase')} testID="shop-purchases" />
+          </View>
         </View>
         {trips.length ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/plans/todos')} testID="trip-banner" style={{ backgroundColor: t.accentTint, borderRadius: t.radius.lg, padding: t.space[3], flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>

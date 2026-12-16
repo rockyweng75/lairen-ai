@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Chip, EmptyState, Fab, FormField, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { BackHeader, BottomSheet, Button, Chip, EmptyState, Fab, fabClearance, FormField, SwipeGroup, SwipeRow, useToast } from '../../components';
 import type { SwipeAction } from '../../components/SwipeRow';
 import { anniversaryViews, SHOPPING_IDEAS } from '../../data/anniversaries';
 import { memberNames } from '../../data/meals';
@@ -65,8 +65,8 @@ function Anniversaries() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
-      <BackHeader title="紀念日" />
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="anniversaries">
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[6] }}><BackHeader title="紀念日" /></View>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: fabClearance(t), gap: t.space[3] }} testID="anniversaries">
         {!list.length ? <EmptyState icon="anniversary" text="還沒有紀念日。例：奶奶生日（農曆）、結婚紀念日。按右下 ＋ 新增。" /> : null}
         <SwipeGroup>
           {list.map((a) => {

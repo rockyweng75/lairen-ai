@@ -25,7 +25,7 @@ export default function UsedUp() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingBottom: 60, gap: t.space[3] }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[3] }}>
         <BackHeader title="哪個用完了？" />
         <FormField label="" value={q} onChangeText={setQ} placeholder="搜尋物品，例：衛生紙" testID="usedup-search" />
         {!items.length ? <EmptyState icon="box" text="還沒有耗材。新增物品或完成採購後，用完時可以在這裡補登。" testID="usedup-pick-empty" /> : null}

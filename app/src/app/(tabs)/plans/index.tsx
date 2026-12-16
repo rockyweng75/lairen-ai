@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, fabClearance, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { MemberFilter } from '../../../features/MemberFilter';
 import { PlanShortcuts } from '../../../features/PlanShortcuts';
@@ -177,9 +177,10 @@ export default function PlansCalendar() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }}>
-        <ModuleHeader title="家庭計劃" testID="plans-switch" right={<PlanShortcuts />} />
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }}>
+        <ModuleHeader title="家庭計劃" testID="plans-switch" />
         <SegmentedControl value={view} onChange={setView} options={[{ value: 'month', label: '月曆' }, { value: 'list', label: '清單' }]} testID="plans-view" />
+        <PlanShortcuts />
         <MemberFilter value={member} onChange={setMember} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>

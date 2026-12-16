@@ -48,7 +48,7 @@ function PollDetail() {
 
   if (!v) return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
-      <BackHeader title="出席調查" />
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[6] }}><BackHeader title="出席調查" /></View>
       <EmptyState icon="poll" text="找不到這個調查，可能已被刪除。" />
     </SafeAreaView>
   );
@@ -71,7 +71,7 @@ function PollDetail() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
-      <BackHeader title={poll.title} />
+      <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[6] }}><BackHeader title={poll.title} /></View>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="poll-detail">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           <Badge label={POLL_STATUS_LABEL[state]} tone={state === 'Open' ? 'info' : state === 'Adopted' ? 'ok' : 'neutral'} />

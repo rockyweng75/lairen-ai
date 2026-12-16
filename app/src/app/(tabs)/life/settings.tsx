@@ -57,7 +57,7 @@ export default function LifeSettingsScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.lifeBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 120, gap: t.space[3] }} testID="life-settings">
-        <ModuleHeader title="生活資訊設定" />
+        <ModuleHeader title="設定" />
 
         <TabBar value={tab} options={TABS} onChange={setTab} testID="life-settings-tab" />
 

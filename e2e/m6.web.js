@@ -84,10 +84,11 @@ const SHOTS = process.argv[2] ?? '.';
   await A.waitForTimeout(500);
 
   // 導頁類：查看清單
+  // 不足：不在採購清單時是「加採購」（提示列），已在清單時才是「查看清單」（導頁）
   await A.getByTestId('nf-act-洗碗精不足').click();
-  await A.waitForURL(/shopping/);
-  console.log('navigated to', new URL(A.url()).pathname);
-  await A.goBack();
+  await Promise.race([A.waitForURL(/shopping/), A.getByText('已把「洗碗精」加入採購清單').waitFor()]);
+  if (/shopping/.test(A.url())) { console.log('navigated to', new URL(A.url()).pathname); await A.goBack(); }
+  else console.log('added to shopping via toast');
   await A.getByTestId('nf-read-all').click();
   await A.getByText(/已將 \d+ 則標為已讀/).waitFor();
   console.log('unread label after read-all:', await A.getByTestId('nf-unread').count());
@@ -100,12 +101,13 @@ const SHOTS = process.argv[2] ?? '.';
   await A.goto('http://localhost:8081/notification-settings');
   await A.getByTestId('ns-aud-Todo-Admin').click();
   await A.getByText('已更新「待辦」規則，下一次提醒即生效').waitFor();
+  // issue 220：失焦即存，提示列可復原
   await A.getByTestId('ns-from').fill('25:00');
-  await A.getByTestId('ns-save').click();
+  await A.getByTestId('ns-from').blur();
   await A.getByText('時間格式應為 HH:MM').waitFor();
   await A.getByTestId('ns-from').fill('23:00');
-  await A.getByTestId('ns-save').click();
-  await A.getByText('已儲存通知時間').waitFor();
+  await A.getByTestId('ns-from').blur();
+  await A.getByText('已更新通知時間').waitFor();
   await shot('n2-settings');
   console.log('page errors:', errs.length);
   await browser.close();

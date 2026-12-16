@@ -488,7 +488,7 @@ export default function PetArScreen() {
 
   if (mine && dead) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], gap: t.space[3] }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], paddingTop: t.space[6], gap: t.space[3] }}>
         <BackHeader title="帶寵物出門" />
         <EmptyState text={`${mine.name}已經離開了，無法帶牠出門`} icon="pet" />
         <Button label="回寵物頁" onPress={() => router.replace('/pet' as never)} testID="pet-ar-back" />
@@ -498,7 +498,7 @@ export default function PetArScreen() {
 
   if (!mine) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], gap: t.space[3] }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], paddingTop: t.space[6], gap: t.space[3] }}>
         <BackHeader title="帶寵物出門" />
         <EmptyState text="先領養寵物，才能帶牠出門" icon="pet" />
         <Button label="去領養" onPress={() => router.replace('/pet' as never)} testID="pet-ar-adopt" />

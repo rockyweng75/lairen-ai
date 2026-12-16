@@ -68,7 +68,7 @@ export default function PurchaseDetailScreen() {
   if (!d) {
     const op = deleted?.isDeleted ? deleted.operationId : undefined;
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4] }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], paddingTop: t.space[6] }}>
         <BackHeader title="這次採購" />
         {op ? (
           <EmptyState icon="undo" testID="purchase-undone" text="這次採購已撤銷，入庫、設備與帳目都已移除。" actionLabel="復原這次採購" actionIcon="undo" onAction={() => {

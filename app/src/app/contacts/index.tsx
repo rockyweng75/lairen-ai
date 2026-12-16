@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, Chip, EmptyState, Fab, FormField, Notice, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, Chip, EmptyState, Fab, fabClearance, FormField, Notice, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { Icon } from '../../components/Icon';
 import { actionsOf, contactViews, filterContacts, type ContactView } from '../../data/contacts';
 import { itemViews } from '../../data/inventory';
@@ -126,13 +126,13 @@ export default function Contacts() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingBottom: 120, gap: t.space[3] }} testID="contacts">
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }} testID="contacts">
         <BackHeader title="通訊錄" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
           <Chip role="radio" label={`全部・${all.length}`} selected={cat === 'all'} onPress={() => setCat('all')} testID="contacts-cat-all" />
           {cats.map((c) => <Chip key={c.key} role="radio" label={c.label} selected={cat === c.key} onPress={() => setCat(c.key)} testID={`contacts-cat-${c.key}`} />)}
         </ScrollView>
-        {!list.length ? <EmptyState icon="contacts" text="這個分類還沒有聯絡人。" actionLabel="新增聯絡人" onAction={() => { setError(undefined); setForm({ ...blank(), category: (cat === 'all' ? 'other' : cat) as ContactCategory }); }} /> : null}
+        {!list.length ? <EmptyState icon="contacts" text="這個分類還沒有聯絡人。按右下 ＋ 新增。" /> : null}
         <SwipeGroup>
           {list.map((c) => {
             const expanded = open === c.id;
