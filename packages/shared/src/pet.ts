@@ -29,7 +29,8 @@ export const PET_PART_OPTIONS = {
   pattern: [['belly', '白肚', 1], ['spots', '斑點', 1], ['stripes', '條紋', 1], ['vmark', '胸前白 V', 1], ['scales', '鱗片', 1], ['solid', '純色短毛', 1], ['feather', '長飾毛', 1], ['none', '沒有', 1]],
   acc: [['none', '沒有', 1], ['sprout', '小芽', 1], ['bow', '領結', 1], ['scarf', '圍巾', 2], ['hat', '派對帽', 3], ['flower', '小花', 5],
     ['bell', '鈴鐺', 2], ['glasses', '圓眼鏡', 4], ['beanie', '毛線帽', 4], ['crown', '小皇冠', 7],
-    ['hairbow', '蝴蝶結髮夾', 2], ['bandana', '領巾', 3], ['headphones', '耳機', 5], ['straw', '草帽', 6]],
+    ['hairbow', '蝴蝶結髮夾', 2], ['bandana', '領巾', 3], ['headphones', '耳機', 5], ['straw', '草帽', 6],
+    ['necktie', '領帶', 3], ['sunglasses', '太陽眼鏡', 5], ['chefhat', '廚師帽', 6], ['halo', '天使光環', 9]],
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
@@ -69,8 +70,8 @@ export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number]
 
 /** 玩家自選的配件顏色（色碼在 petArt 的 petAccColors，順序相同；0＝各配件的原色） */
 export const PET_ACC_COLOR_NAMES = ['原色', '紅', '黃', '粉', '藍', '綠', '紫', '白'] as const;
-/** 可以換顏色的配件（小芽、小花是植物，維持原色） */
-export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw'];
+/** 可以換顏色的配件（小芽、小花是植物；廚師帽固定白色） */
+export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'halo'];
 
 /** 顏色的名稱（色碼在 design/tokens.json pet.palettes，順序相同） */
 export const PET_COLOR_NAMES = ['薄荷', '奶茶', '粉桃', '天空', '灰灰', '檸檬', '葡萄', '墨黑', '藍鵲藍', '栗棕'] as const;
@@ -87,14 +88,15 @@ export const PET_SCENE_LABEL: Record<PetSceneKey, string> = { time: '時段', se
 
 export const PET_PROPS = [['bed', '窩', 1], ['bowl', '碗', 1], ['ball', '球', 1], ['plant', '盆栽', 1], ['flowers', '花圃', 2], ['tree', '樹', 2], ['fence', '圍籬', 4], ['lamp', '路燈', 4],
   ['rug', '地墊', 1], ['toybox', '玩具箱', 2], ['cushion', '坐墊', 2], ['sofa', '沙發', 3], ['cattree', '貓跳台', 3], ['fishtank', '魚缸', 5], ['swing', '鞦韆', 6],
-  ['shelf', '小書櫃', 2], ['balloons', '氣球', 3], ['tent', '帳篷', 4], ['pool', '戲水池', 5], ['piano', '小鋼琴', 8]] as const satisfies readonly PetOption[];
+  ['shelf', '小書櫃', 2], ['balloons', '氣球', 3], ['tent', '帳篷', 4], ['pool', '戲水池', 5], ['piano', '小鋼琴', 8],
+  ['mailbox', '信箱', 2], ['bench', '長椅', 3], ['clock', '落地鐘', 4], ['hammock', '吊床', 6], ['telescope', '望遠鏡', 7]] as const satisfies readonly PetOption[];
 export type PetProp = (typeof PET_PROPS)[number][0];
 
 /** layout：玩家自己擺的位置（擺設 → 橫向位置 x，畫面寬 400）；沒設定的用預設位置 */
 export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[]; layout?: Partial<Record<PetProp, number>> };
 
 /** 可以自己移動位置的擺設（花圃、樹、圍籬是背景，球會被玩，位置固定） */
-export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano'];
+export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope'];
 export const PET_PROP_X_MIN = 20;
 export const PET_PROP_X_MAX = 380;
 /** 移動一次的距離 */

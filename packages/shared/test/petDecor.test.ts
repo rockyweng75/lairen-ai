@@ -14,7 +14,7 @@ const name = '糰子';
 describe('配件（自己設計顏色）', () => {
   it('新配件可選、依等級解鎖', () => {
     const accs = PET_PART_OPTIONS.acc.map((o) => o[0]);
-    expect(accs).toEqual(expect.arrayContaining(['bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw']));
+    expect(accs).toEqual(expect.arrayContaining(['bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'chefhat', 'halo']));
     expect(checkPet({ name, parts: { ...DEFAULT_PET_PARTS, acc: 'crown' }, scene: DEFAULT_PET_SCENE }, 6)).toMatch(/Lv.7/);
     expect(checkPet({ name, parts: { ...DEFAULT_PET_PARTS, acc: 'crown' }, scene: DEFAULT_PET_SCENE }, 7)).toBeNull();
   });
@@ -31,7 +31,7 @@ describe('配件（自己設計顏色）', () => {
     expect(petAccColors({ acc: 'hat' }, C)[0]).toBe(C.art.pet23);
     expect(petAccColors({ acc: 'scarf' }, C)[0]).toBe(C.art.pet20);
     expect(petAccColors({ acc: 'scarf', accColor: 4 }, C)[0]).toBe(C.art.pet12);
-    for (const acc of ['scarf', 'bow', 'hat', 'beanie', 'crown', 'bell', 'glasses', 'hairbow', 'bandana', 'headphones', 'straw'] as const) {
+    for (const acc of ['scarf', 'bow', 'hat', 'beanie', 'crown', 'bell', 'glasses', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'halo'] as const) {
       const parts = { ...DEFAULT_PET_PARTS, acc, accColor: 4 } as PetParts;
       expect(petSvg(parts, look, 'f', 'open', C).svg, acc).toContain(C.art.pet12);
       expect(petSideSvg(parts, look, 's', C).svg, acc).toContain(C.art.pet12);
@@ -46,7 +46,7 @@ describe('配件（自己設計顏色）', () => {
 describe('傢俱（自己佈置）', () => {
   it('新傢俱都有預設位置，且可以移動', () => {
     for (const p of PET_MOVABLE_PROPS) expect(PET_PROP_X[p], p).toBeTypeOf('number');
-    expect(PET_PROPS.map((o) => o[0])).toEqual(expect.arrayContaining(['rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano']));
+    expect(PET_PROPS.map((o) => o[0])).toEqual(expect.arrayContaining(['rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope']));
   });
   it('左右移動一格 30，停在畫面邊界', () => {
     let s: PetScene = { ...DEFAULT_PET_SCENE };

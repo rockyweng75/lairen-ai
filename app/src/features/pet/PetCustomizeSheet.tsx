@@ -115,7 +115,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
           {PET_ACC_COLOR_NAMES.map((name, i) => petCard(name, name, { ...d.parts, accColor: i }, (d.parts.accColor ?? 0) === i, null, () => setD((x) => ({ ...x, parts: { ...x.parts, accColor: i } })), `pet-acc-color-${i}`, i))}
         </View>
       )
-      : hint(d.parts.acc === 'none' ? '先在「配件」選一個配件，再來換顏色' : '小芽和小花是植物，維持原本的顏色', 'pet-acc-color-fixed');
+      : hint(d.parts.acc === 'none' ? '先在「配件」選一個配件，再來換顏色' : '這個配件維持原本的顏色', 'pet-acc-color-fixed');
     if (sec === 'props') {
       const placed = PET_MOVABLE_PROPS.filter((p) => d.scene.props.includes(p));
       return (
