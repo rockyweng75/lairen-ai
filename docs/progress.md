@@ -872,3 +872,7 @@
 - #225 `Paper`／`PaperText` 元件（6 種變體、減少動態效果或大字時不歪斜）；SwipeRow 左側模組色條
 - #226 六個模組首頁套用主紙；寵物頁改用寵物主色
 - 驗證：app 622、tsc、web export、深淺色截圖；e2e layout、life、life-icons、life-more、bills、calendar、plan-push、m6、nav、modules、pet、vehicle 通過；m1、m3 為舊架構過時腳本（需 API 伺服器／已移除的發票提示），與本次無關
+
+## 2026-12-17 整理過時 e2e
+- 刪除 `e2e/m1.web.js`：本機優先之前的帳號＋API 伺服器流程（`/register`、localhost:3000），已無法執行；離線新增與家人同步由 relay.web.js、local.web.js 涵蓋，效期與保固由 due.web.js 涵蓋
+- 更新 `e2e/m3.web.js`（條碼入庫／用掉、掃發票配對、重複發票、同賣方自動配對）：存發票後改為進入採購詳情頁、提示列「已完成採購・…」；發票日期改用今天；改成逐項檢查並在失敗時回傳非 0（通過）

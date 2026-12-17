@@ -4,9 +4,14 @@ const { acceptConsent } = require('./lib/consent');
 const SHOTS = process.argv[2] ?? '.';
 const hex = (n) => n.toString(16).toUpperCase().padStart(8, '0');
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// 發票日期用今天（民國年 YYYMMDD），家計簿本月才看得到這兩筆
+const now = new Date();
+const roc = `${now.getFullYear() - 1911}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+const fails = [];
+const check = (ok, msg) => { console.log(ok ? '✓' : '✗', msg); if (!ok) fails.push(msg); };
 const left = (number, items, count = items.length, enc = 1, totalOverride) => {
   const total = totalOverride ?? items.reduce((n, [, q, p]) => n + q * p, 0);
-  return `${number}1151113${'5678'}${hex(Math.round(total / 1.05))}${hex(total)}00000000${'22099131'}${'B'.repeat(24)}:**********:${items.length}:${count}:${enc}:` + items.map(([n, q, p]) => `${enc === 2 ? b64(n) : n}:${q}:${p}`).join(':');
+  return `${number}${roc}${'5678'}${hex(Math.round(total / 1.05))}${hex(total)}00000000${'22099131'}${'B'.repeat(24)}:**********:${items.length}:${count}:${enc}:` + items.map(([n, q, p]) => `${enc === 2 ? b64(n) : n}:${q}:${p}`).join(':');
 };
 (async () => {
   const browser = await chromium.launch();
@@ -59,32 +64,38 @@ const left = (number, items, count = items.length, enc = 1, totalOverride) => {
   await A.getByTestId('invoice-store').fill('全聯');
   await shot('s2-invoice');
   await A.getByTestId('invoice-save').click();
-  await A.getByText(/已登錄發票・入庫 1 項・記帳 NT\$ 273/).waitFor();
+  // 存好直接開「這次採購」詳情頁，提示列用完成式（可復原）
+  await A.waitForURL(/\/purchase\/[^/?]+/);
+  await A.getByText(/已完成採購・入庫 1 項・記帳 NT\$ 273/).waitFor();
   console.log('invoice saved in', Math.round((Date.now() - t0) / 1000), 's (automation)');
 
   // 重複發票擋下
+  await A.goto('http://localhost:8081/scan');
   await scan(inv1);
-  console.log('dup:', await A.getByTestId('scan-notice').textContent());
+  check((await A.getByTestId('scan-notice').textContent()).includes('不會重複記帳'), '重複發票擋下');
   await shot('s3-duplicate');
 
   // 第二張發票：同賣方自動配對、右 QR 接續
   const inv2 = left('CD87654321', [['衛生紙12捲', 1, 89]], 2, 2, 139);
   await scan(inv2);
   await A.getByText('品項還沒讀完，請掃描發票右側的 QR Code。').waitFor();
-  console.log('store prefilled:', await A.getByTestId('invoice-store').inputValue());
+  check(await A.getByTestId('invoice-store').inputValue() === '全聯', '同賣方自動帶入商店');
   await A.getByTestId('scan-input').last().fill(`**${b64('可樂')}:2:25`);
   await A.getByTestId('scan-submit').last().click();
   await A.getByTestId('invoice-line-1').waitFor();
   console.log('line0:', (await A.getByTestId('invoice-line-0').textContent()).replace(/\s+/g, ' '));
   await shot('s4-auto-match');
   await A.getByTestId('invoice-save').click();
-  await A.getByText(/已登錄發票・入庫 1 項・記帳 NT\$ 139/).waitFor();
+  await A.waitForURL(/\/purchase\/[^/?]+/);
+  await A.getByText(/已完成採購・入庫 1 項・記帳 NT\$ 139/).waitFor();
 
   await A.goto('http://localhost:8081/items');
   await A.getByTestId('item-衛生紙-card').click();
-  console.log('tissue stock:', await A.getByTestId('stock-display').textContent());
+  check((await A.getByTestId('stock-display').textContent()).includes('45 包'), '衛生紙庫存 45 包');
   await A.goto('http://localhost:8081/ledger');
-  console.log('ledger expense:', await A.getByTestId('ledger-expense').textContent());
-  console.log('page errors:', errs.length ? errs : 'none');
+  check((await A.getByTestId('ledger-expense').textContent()).includes('NT$ 412'), '家計簿本月支出 NT$ 412');
+  check(!errs.length, `沒有頁面錯誤${errs.length ? `：${errs[0]}` : ''}`);
   await browser.close();
+  if (fails.length) { console.error(`FAILED ${fails.length} 項`); process.exit(1); }
+  console.log('全部通過');
 })().catch((e) => { console.error('FAILED', e.message.split('\n').slice(0, 6).join('\n')); process.exit(1); });
