@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Badge, Button, Card, Chip, EmptyState, ModuleHeader, Paper, PaperText, Section, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import type { SwipeAction } from '../../../components/SwipeRow';
 import { formatDate, formatMonth } from '../../../components/DateField';
 import { useSelectedVehicle } from '../../../features/VehicleContext';
@@ -154,30 +154,31 @@ export default function VehicleOverview() {
           </Card>
         ) : null}
 
-        <View style={{ backgroundColor: t.c.vehicleHero, borderRadius: t.radius.xl, padding: t.space[5], gap: t.space[3] }}>
+        {/* issue 226：車輛管理的主紙是掛在鑰匙上的牛皮紙保養吊牌 */}
+        <Paper variant="tag" pageBg={t.c.vehicleBg} testID="vehicle-hero">
           <Pressable accessibilityRole="button" accessibilityLabel={`編輯 ${v.name}`} onPress={() => setVehicleSheet({ editing: true })} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Text style={[t.type.bodyStrong, { color: t.c.vehicleOnHero, flex: 1 }]}>{v.name}{v.plate ? `・${v.plate}` : ''}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="edit" size={14} color={t.c.vehicleOnHero} /><Text style={[t.type.caption, { color: t.c.vehicleOnHero, opacity: 0.8 }]}>編輯</Text></View>
+            <PaperText kind="title" style={{ flex: 1 }}>{v.name}{v.plate ? `・${v.plate}` : ''}</PaperText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="edit" size={14} color={t.c.paperInk} /><PaperText kind="muted">編輯</PaperText></View>
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] }}>
             <View style={{ flex: 1 }}>
-              <Text style={[t.type.caption, { color: t.c.vehicleOnHero, opacity: 0.8 }]}>里程</Text>
-              <Text style={[t.type.sheetTitle, { color: t.c.vehicleOnHero }]} testID="vehicle-odo">{km(v.odometer)}</Text>
+              <PaperText kind="muted">里程</PaperText>
+              <Text style={[t.type.sheetTitle, { color: t.c.paperInk }]} testID="vehicle-odo">{km(v.odometer)}</Text>
             </View>
             <Button label="快速里程" variant="secondary" size="sm" onPress={() => setOdoOpen({ km: null })} testID="odo-update" />
           </View>
           <View style={{ flexDirection: 'row', gap: t.space[3] }}>
             <View style={{ flex: 1 }}>
-              <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>平均{isElectric(v.kind) ? '電耗' : '油耗'}</Text>
-              <Text style={[t.type.bodyStrong, { color: t.c.onAccent }]} testID="vehicle-eff">{eff.average != null ? `${eff.average} ${unit.eff}` : '—'}</Text>
+              <PaperText kind="muted">平均{isElectric(v.kind) ? '電耗' : '油耗'}</PaperText>
+              <Text style={[t.type.bodyStrong, { color: t.c.paperInk }]} testID="vehicle-eff">{eff.average != null ? `${eff.average} ${unit.eff}` : '—'}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[t.type.caption, { color: t.c.onAccent, opacity: 0.8 }]}>今年花費</Text>
-              <Text style={[t.type.bodyStrong, { color: t.c.onAccent }]} testID="vehicle-year">{formatNtd(yearCost)}</Text>
+              <PaperText kind="muted">今年花費</PaperText>
+              <Text style={[t.type.bodyStrong, { color: t.c.paperInk }]} testID="vehicle-year">{formatNtd(yearCost)}</Text>
             </View>
           </View>
-          {v.shared ? <Text style={[t.type.caption, { color: t.c.onAccent }]} testID="vehicle-in-use">{user ? `現在 ${user} 在用` : '現在沒有人在用'}</Text> : null}
-        </View>
+          {v.shared ? <PaperText kind="body" testID="vehicle-in-use">{user ? `現在 ${user} 在用` : '現在沒有人在用'}</PaperText> : null}
+        </Paper>
 
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>
           {([

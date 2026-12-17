@@ -10,6 +10,9 @@ const src = path.resolve(__dirname, '../../design/tokens.json');
 const out = path.resolve(__dirname, '../src/theme/tokens.ts');
 const t = JSON.parse(fs.readFileSync(src, 'utf8'));
 
+/** 手寫感字體（issue 223）：app/assets/fonts，於根版面以 expo-font 載入；缺字時系統自動改用預設字體 */
+const HAND_FONT = 'LXGWWenKaiTC';
+
 const px = (v) => Number(String(v).replace('px', ''));
 const camel = (s) => s.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 
@@ -27,6 +30,7 @@ for (const g of t.type.groups) {
       lineHeight: px(s.lineHeight),
       fontWeight: String(s.fontWeight),
       ...(s.family === 'mono' || g.family === 'mono' ? { fontFamily: 'monospace' } : {}),
+      ...(g.family === 'hand' ? { fontFamily: HAND_FONT } : {}),
     };
   }
 }
@@ -59,7 +63,7 @@ export const colors = ${JSON.stringify(colors, null, 2)} as const;
 export type ColorScheme = keyof typeof colors;
 export type ColorToken = keyof (typeof colors)['light'];
 
-export const fontFamily = { sans: undefined as string | undefined, mono: 'monospace' };
+export const fontFamily = { sans: undefined as string | undefined, mono: 'monospace', hand: '${HAND_FONT}' };
 
 export const type = ${JSON.stringify(type, null, 2)} as const;
 

@@ -1,5 +1,6 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -27,6 +28,7 @@ import { afterInteractions, markLifeReady } from '../data/lifeRefresh';
 import { SessionProvider, useSession } from '../data/session';
 import { consentRedirect, useConsent } from '../data/legal';
 import { ThemeProvider, useTheme } from '../theme';
+import { fontFamily } from '../theme/tokens';
 
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
@@ -110,6 +112,8 @@ function Gate() {
 export const ErrorBoundary = RootErrorBoundary;
 
 export default function RootLayout() {
+  // issue 223：手寫感字體（主紙用）。不等載入完成；還沒載入或缺字時用系統字體
+  useFonts({ [fontFamily.hand]: require('../../assets/fonts/LXGWWenKaiTC-Regular.ttf') });
   return (
     <SafeAreaProvider>
       <ThemeProvider>

@@ -144,7 +144,8 @@ export function SwipeRow({ id, children, actions, onPress, testID }: SwipeRowPro
           testID={testID ? `${testID}-card` : undefined}
           style={[
             styles.card,
-            { backgroundColor: t.c.surface, borderColor: t.c.border, borderRadius: t.radius.lg, minHeight: t.size.row },
+            // issue 225：便條紙風格，左側模組色條
+            { backgroundColor: t.c.surface, borderColor: t.c.border, borderLeftColor: t.accent, borderLeftWidth: 5, borderRadius: t.radius.lg, minHeight: t.size.row },
           ]}
         >
           {children}
@@ -158,6 +159,6 @@ const styles = StyleSheet.create({
   actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   action: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // userSelect: 'none'：網頁版拖過文字會開始選取並中斷滑動
-  card: { borderWidth: 1, paddingVertical: 10, paddingLeft: 14, paddingRight: 14, justifyContent: 'center', userSelect: 'none' },
+  card: { borderWidth: 1, paddingVertical: 10, paddingLeft: 10, paddingRight: 14, justifyContent: 'center', userSelect: 'none' },
   under: { position: 'absolute', top: 6, bottom: 6, borderWidth: 1 },
 });

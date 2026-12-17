@@ -864,3 +864,11 @@
 - #219 新元件 `HeaderAction`（圖示＋短文字）：物品、採購頁首最多 2 個，家庭計劃捷徑移到頁內；#220 通知時間與提前天數失焦即存、可復原；#221 SwipeRow 移除握把線、空白提示靠上
 - 規則寫進 design/brand.md 與 Fab、EmptyState、SwipeRow README
 - 驗證：app 617、tsc、web export、e2e 新增 layout（全部通過）、anniversary、calendar-sync、life、life-more、modules、plan-push、poll、contacts、today、nav、m6（修正過時的低庫存導頁步驟）通過、m2（改為完成採購後進詳情頁的新流程）
+
+## 2026-12-16 #223～#226 便條紙風格
+- 品牌改為便條紙基調、每個模組一種紙（擁有者從三種提案選定）：倉管便條＋磁鐵、家計簿收據、家庭計劃線圈記事本、車輛吊牌、生活資訊剪報、寵物拍立得
+- #223 tokens：暖白 `bg`、紙張色（含深色）、`shadow-paper`、`pet` 主色、手寫字級 hand-*；字體 LXGW WenKai TC（OFL）常用字子集 3.9 MB（Big5 常用字＋App 內用字，約 6,000 字），expo-font 執行期載入、缺字退回系統字體；授權清單加入打包字型（`BUNDLED_ASSETS`）
+- #224 brand.md「便條紙風格」章節、Paper README／preview；HeroCard 標註由 Paper 取代
+- #225 `Paper`／`PaperText` 元件（6 種變體、減少動態效果或大字時不歪斜）；SwipeRow 左側模組色條
+- #226 六個模組首頁套用主紙；寵物頁改用寵物主色
+- 驗證：app 622、tsc、web export、深淺色截圖；e2e layout、life、life-icons、life-more、bills、calendar、plan-push、m6、nav、modules、pet、vehicle 通過；m1、m3 為舊架構過時腳本（需 API 伺服器／已移除的發票提示），與本次無關

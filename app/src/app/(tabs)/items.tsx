@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, ConfirmDialog, EmptyState, Fab, fabClearance, FormField, HeaderAction, QuickStepper, SegmentedControl, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
+import { Badge, ConfirmDialog, EmptyState, Fab, fabClearance, FormField, HeaderAction, Paper, PaperText, QuickStepper, SegmentedControl, SwipeGroup, SwipeRow, SyncStatus, useToast } from '../../components';
 import { useQuickRecord } from '../../features/useQuickRecord';
 import { ItemSheet } from '../../features/ItemSheet';
 import { ItemView, itemViews, locationNodes } from '../../data/inventory';
@@ -136,6 +136,15 @@ export default function Items() {
                 </View>
                 <SyncStatus />
               </View>
+              {/* issue 226：居家倉管的主紙是冰箱上的便條；有快用完的耗材才貼 */}
+              {view === 'all' && lowList.length ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`今天記得：${lowList.length} 樣快用完，看清單`} onPress={() => setView('low')} testID="items-note" style={{ marginTop: t.space[2], marginBottom: t.space[1] }}>
+                  <Paper variant="note">
+                    <PaperText kind="muted">今天記得</PaperText>
+                    <PaperText kind="display" numberOfLines={2}>{lowList.slice(0, 3).map((i) => i.name).join('、')}{lowList.length > 3 ? ` 等 ${lowList.length} 樣` : ''}快用完了</PaperText>
+                  </Paper>
+                </Pressable>
+              ) : null}
               <SegmentedControl value={view} onChange={setView} options={[{ value: 'all', label: '全部' }, { value: 'locations', label: '依位置' }, { value: 'low', label: lowList.length ? `快用完・${lowList.length}` : '快用完' }]} testID="items-view" />
               {view === 'locations' ? (
                 <LocationTree renderItems={(loc) => {

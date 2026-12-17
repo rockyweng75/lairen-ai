@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, fabClearance, ModuleHeader, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { BottomSheet, ConfirmDialog, DayHeader, EmptyState, Fab, fabClearance, ModuleHeader, Paper, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { formatDate } from '../../../components/DateField';
 import { MemberFilter } from '../../../features/MemberFilter';
 import { PlanShortcuts } from '../../../features/PlanShortcuts';
@@ -199,7 +199,8 @@ export default function PlansCalendar() {
 
         {view === 'month' ? (
           <>
-            <View style={{ backgroundColor: t.c.surface, borderRadius: t.radius.xl, borderWidth: 1, borderColor: t.c.plansBorder, overflow: 'hidden' }}>
+            {/* issue 226：家庭計劃的主紙是線圈記事本（月曆自帶格線，不畫橫線） */}
+            <Paper variant="notepad" lines={false} testID="plans-notepad" style={{ padding: 0, paddingTop: t.space[4], marginTop: t.space[1] }}>
               <PlanMonthGrid
                 month={month}
                 today={today}
@@ -210,7 +211,7 @@ export default function PlansCalendar() {
                 onSelect={setSelected}
                 onLongPress={(d) => { setSelected(d); setSheet({ editing: null }); }}
               />
-            </View>
+            </Paper>
 
             <Text style={[t.type.bodyStrong, { color: selInfo.off ? t.c.plansHoliday : t.c.ink }]} testID="day-title">{formatDate(selected)}{dayTag(selected) ? `・${dayTag(selected)}` : ''}・{dayList.length} 項</Text>
             {annivOn(selected).map((x) => <AnnivRow key={x.item.id} name={x.item.name} />)}
