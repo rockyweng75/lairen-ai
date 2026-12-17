@@ -73,3 +73,16 @@ describe('傢俱（自己佈置）', () => {
     expect(svg).toContain(`translate(${PET_PROP_X.sofa},250)`);
   });
 });
+
+describe('傢俱細節', () => {
+  it('夜晚魚缸亮燈、路燈照亮地面；白天沒有', () => {
+    const sc = { ...DEFAULT_PET_SCENE, props: ['fishtank', 'lamp'] } as PetScene;
+    const night = petPropsSvg(sc, look, 'night', 200, 'tennis', C), day = petPropsSvg(sc, look, 'day', 200, 'tennis', C);
+    expect(night.split(C.art.scene11).length).toBeGreaterThan(day.split(C.art.scene11).length + 1);
+  });
+  it('鞦韆擺動、魚缸冒泡用動畫 class（移除動畫時由舞台停掉）', () => {
+    const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['swing', 'fishtank'] } as PetScene, look, 'day', 200, 'tennis', C);
+    expect(svg).toContain('class="sway"');
+    expect(svg).toContain('class="bub"');
+  });
+});
