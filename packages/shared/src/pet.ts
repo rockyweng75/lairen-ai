@@ -5,6 +5,7 @@
  */
 import { addDays } from './stock';
 import type { PetFace, PetTime } from './petArt';
+import { petPropX } from './petArt';
 
 // ── 部位與背景選項 ─────────────────────────────────
 
@@ -26,7 +27,8 @@ export const PET_PART_OPTIONS = {
   mouth: [['cat', '貓嘴＋鬍鬚', 1], ['smile', '微笑', 1], ['beak', '小嘴喙', 1]],
   tail: [['curl', '捲尾', 1], ['long', '長尾', 1], ['puff', '毛球', 1], ['none', '沒有', 1]],
   pattern: [['belly', '白肚', 1], ['spots', '斑點', 1], ['stripes', '條紋', 1], ['vmark', '胸前白 V', 1], ['scales', '鱗片', 1], ['solid', '純色短毛', 1], ['feather', '長飾毛', 1], ['none', '沒有', 1]],
-  acc: [['none', '沒有', 1], ['sprout', '小芽', 1], ['bow', '領結', 1], ['scarf', '圍巾', 2], ['hat', '派對帽', 3], ['flower', '小花', 5]],
+  acc: [['none', '沒有', 1], ['sprout', '小芽', 1], ['bow', '領結', 1], ['scarf', '圍巾', 2], ['hat', '派對帽', 3], ['flower', '小花', 5],
+    ['bell', '鈴鐺', 2], ['glasses', '圓眼鏡', 4], ['beanie', '毛線帽', 4], ['crown', '小皇冠', 7]],
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
@@ -61,7 +63,13 @@ export const PET_PATTERN_BREED: Partial<Record<string, Partial<Record<PetParts['
 
 export const PET_PART_LABEL: Record<PetPartKey, string> = { habit: '習性', body: '體型', fur: '毛髮', ears: '耳朵', extra: '特徵', eyes: '眼睛', mouth: '嘴巴', tail: '尾巴', pattern: '花紋', acc: '配件' };
 export type PetHabit = (typeof PET_HABITS)[number][0];
-export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number][0] } & { color: number };
+/** accColor：配件顏色（PET_ACC_COLOR_NAMES 的索引；沒設定＝0「原色」，依配件而定） */
+export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number][0] } & { color: number; accColor?: number };
+
+/** 玩家自選的配件顏色（色碼在 petArt 的 petAccColors，順序相同；0＝各配件的原色） */
+export const PET_ACC_COLOR_NAMES = ['原色', '紅', '黃', '粉', '藍', '綠', '紫', '白'] as const;
+/** 可以換顏色的配件（小芽、小花是植物，維持原色） */
+export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown'];
 
 /** 顏色的名稱（色碼在 design/tokens.json pet.palettes，順序相同） */
 export const PET_COLOR_NAMES = ['薄荷', '奶茶', '粉桃', '天空', '灰灰', '檸檬', '葡萄', '墨黑', '藍鵲藍', '栗棕'] as const;
@@ -76,10 +84,25 @@ export const PET_SCENE_OPTIONS = {
 export type PetSceneKey = keyof typeof PET_SCENE_OPTIONS;
 export const PET_SCENE_LABEL: Record<PetSceneKey, string> = { time: '時段', season: '季節', weather: '天氣', far: '遠景', ground: '地面' };
 
-export const PET_PROPS = [['bed', '窩', 1], ['bowl', '碗', 1], ['ball', '球', 1], ['plant', '盆栽', 1], ['flowers', '花圃', 2], ['tree', '樹', 2], ['fence', '圍籬', 4], ['lamp', '路燈', 4]] as const satisfies readonly PetOption[];
+export const PET_PROPS = [['bed', '窩', 1], ['bowl', '碗', 1], ['ball', '球', 1], ['plant', '盆栽', 1], ['flowers', '花圃', 2], ['tree', '樹', 2], ['fence', '圍籬', 4], ['lamp', '路燈', 4],
+  ['rug', '地墊', 1], ['toybox', '玩具箱', 2], ['cushion', '坐墊', 2], ['sofa', '沙發', 3], ['cattree', '貓跳台', 3], ['fishtank', '魚缸', 5], ['swing', '鞦韆', 6]] as const satisfies readonly PetOption[];
 export type PetProp = (typeof PET_PROPS)[number][0];
 
-export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[] };
+/** layout：玩家自己擺的位置（擺設 → 橫向位置 x，畫面寬 400）；沒設定的用預設位置 */
+export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[]; layout?: Partial<Record<PetProp, number>> };
+
+/** 可以自己移動位置的擺設（花圃、樹、圍籬是背景，球會被玩，位置固定） */
+export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing'];
+export const PET_PROP_X_MIN = 20;
+export const PET_PROP_X_MAX = 380;
+/** 移動一次的距離 */
+export const PET_PROP_STEP = 30;
+/** 左移（dir＝-1）或右移一格，超出畫面時停在邊界 */
+export function movePetProp(scene: PetScene, p: PetProp, dir: -1 | 1): PetScene {
+  const x = Math.max(PET_PROP_X_MIN, Math.min(PET_PROP_X_MAX, petPropX(scene, p) + dir * PET_PROP_STEP));
+  return { ...scene, layout: { ...scene.layout, [p]: x } };
+}
+const validPropX = (x: unknown) => Number.isInteger(x) && (x as number) >= PET_PROP_X_MIN && (x as number) <= PET_PROP_X_MAX;
 
 export const DEFAULT_PET_PARTS: PetParts = { habit: 'cat', body: 'round', fur: 'tuft', ears: 'cat', extra: 'none', eyes: 'round', mouth: 'cat', tail: 'curl', pattern: 'belly', acc: 'sprout', color: 0 };
 export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'spring', weather: 'sunny', far: 'hill', ground: 'grass', props: ['bed', 'bowl', 'ball', 'plant'] };
@@ -139,6 +162,8 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
   }
   if (isPetPatternHidden(input.parts.habit, input.parts.pattern)) return `${PET_PART_LABEL.pattern}的選項不正確`;
   if (!Number.isInteger(input.parts.color) || input.parts.color < 0 || input.parts.color >= PET_COLOR_NAMES.length) return '顏色不正確';
+  const ac = input.parts.accColor;
+  if (ac != null && (!Number.isInteger(ac) || ac < 0 || ac >= PET_ACC_COLOR_NAMES.length)) return '配件顏色不正確';
   for (const key of Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]) {
     const v = (input.scene as Record<string, unknown>)[key];
     const o = typeof v === 'string' ? optionOf(PET_SCENE_OPTIONS[key], v) : undefined;
@@ -150,6 +175,11 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
     const o = optionOf(PET_PROPS, p);
     if (!o) return '擺設不正確';
     if (level < o[2]) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
+  }
+  const lay = input.scene.layout;
+  if (lay != null) {
+    if (typeof lay !== 'object' || Array.isArray(lay)) return '擺設位置不正確';
+    for (const [k, x] of Object.entries(lay)) if (!PET_MOVABLE_PROPS.includes(k as PetProp) || !validPropX(x)) return '擺設位置不正確';
   }
   return null;
 }
@@ -163,12 +193,19 @@ export function normalizePet(parts: Partial<PetParts> | undefined, scene: Partia
   }
   const c = parts?.color;
   if (Number.isInteger(c) && (c as number) >= 0 && (c as number) < PET_COLOR_NAMES.length) p.color = c;
+  const ac = parts?.accColor;
+  if (Number.isInteger(ac) && (ac as number) > 0 && (ac as number) < PET_ACC_COLOR_NAMES.length) p.accColor = ac;
   const sc = { ...DEFAULT_PET_SCENE } as Record<string, unknown>;
   for (const key of Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]) {
     const v = (scene as Record<string, unknown> | undefined)?.[key];
     if (typeof v === 'string' && optionOf(PET_SCENE_OPTIONS[key], v)) sc[key] = v;
   }
   if (Array.isArray(scene?.props)) sc.props = scene!.props.filter((x) => optionOf(PET_PROPS, x));
+  const lay = scene?.layout;
+  if (lay && typeof lay === 'object' && !Array.isArray(lay)) {
+    const ok = Object.entries(lay).filter(([k, x]) => PET_MOVABLE_PROPS.includes(k as PetProp) && validPropX(x));
+    if (ok.length) sc.layout = Object.fromEntries(ok);
+  }
   return { parts: fixPetPattern(p as PetParts), scene: sc as PetScene };
 }
 

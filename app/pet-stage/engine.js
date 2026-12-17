@@ -197,6 +197,8 @@
     foamEl.setAttribute('transform', `translate(${r(walkX)},255)`);
   }
   const hasProp = (k) => !AR && B.props.includes(k);
+  /** 窩的位置（玩家可自己擺） */
+  const BEDX = () => Math.max(40, Math.min(360, petPropX(B, 'bed')));
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
   const gloomy = () => B.weather === 'rain' || B.weather === 'snow';
   const say = (t) => post({ type: 'say', text: t });
@@ -405,7 +407,7 @@
     if (n === 'lick') setTimeout(SND.lick, d * 600);
     if (n === 'feed') { act.food = food; act.fav = FAV === food; }
     /* issue 197 躲雨：有窩時先走到窩邊再躲 */
-    if (n === 'shelter' && hasProp('bed') && Math.abs(walkX - 80) > 12) { const fx0 = walkX; act.n = 'goto'; act.d = Math.max(0.6, Math.abs(80 - fx0) / 70); act.to = 80; act.face = fx0 > 80 ? -1 : 1; act.next = ['shelter', d]; }
+    if (n === 'shelter' && hasProp('bed') && Math.abs(walkX - BEDX()) > 12) { const fx0 = walkX; act.n = 'goto'; act.d = Math.max(0.6, Math.abs(BEDX() - fx0) / 70); act.to = BEDX(); act.face = fx0 > BEDX() ? -1 : 1; act.next = ['shelter', d]; }
     ({ standup: SND.chirp, callout: () => { SND.chirp(); setTimeout(SND.chirp, 600); }, dig: SND.shake, tongue: SND.lick, curl: SND.hop, pounce: SND.hop, prance: SND.hop, hopping: SND.hop, swing: SND.chirp, graze: SND.chew, knead: SND.purr, slowblink: SND.purr, groom: SND.lick, playbow: SND.chirp, rollover: SND.chirp, pant: SND.pant, headtilt: SND.chirp, binky: SND.hop, stuff: SND.chew, sing: SND.chirp, flutter: SND.hop }[n] || (() => {}))();
     if (n === 'sing') { setTimeout(SND.chirp, 700); setTimeout(SND.chirp, 1400); }
     if (n === 'thump') [0, 0.45, 0.9].forEach((a) => SND.thump(a));
@@ -861,7 +863,7 @@
           drawFoam(g.cells, dir);
         } break;
         /* 狀態的對應動作 */
-        case 'lick': { const bd = hasProp('bowl') && walkX > 330 ? -1 : 1; look = bd * 5; rot = bd * 4; mopen = p > 0.25 && p < 0.85 && Math.sin(t * 14) > 0.2; if (p > 0.5 && !act.once) { act.once = 1; spawn('drop', walkX + 6, 230); } } break;
+        case 'lick': { const bd = hasProp('bowl') && walkX > petPropX(B, 'bowl') ? -1 : 1; look = bd * 5; rot = bd * 4; mopen = p > 0.25 && p < 0.85 && Math.sin(t * 14) > 0.2; if (p > 0.5 && !act.once) { act.once = 1; spawn('drop', walkX + 6, 230); } } break;
         case 'scratch': aR = 120 + Math.sin(t * 30) * 22; rot = -6 + Math.sin(t * 30) * 1.5; em = 'closed'; if (Math.random() < 0.12) spawn('dust', walkX + 24, 195 + Math.random() * 20); break;
         case 'doze': if (p < 0.78) { const q = ease(p / 0.78); piv = true; rot = 9 * q + Math.sin(t * 2) * 1.5 * q; sy *= 1 - 0.06 * q; y = 2 * q; em = p > 0.12 ? 'closed' : 'open'; aL = aR = 0; } else { const q = (p - 0.78) / 0.22; em = 'wow'; y = -Math.sin(Math.PI * q) * 8; if (!act.once) { act.once = 1; spawn('text', walkX + 46, 170, '！'); } } break;
         case 'sigh': { const q = Math.sin(Math.PI * p); sy *= 1 - 0.09 * q; sx *= 1 + 0.04 * q; aL = -10 * q; aR = 10 * q; em = p > 0.3 && p < 0.8 ? 'closed' : 'open'; if (p > 0.35 && !act.once) { act.once = 1; spawn('text', walkX + 46, 172, '唉～'); } } break;
@@ -899,7 +901,7 @@
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */
-    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) { if (lieAmt < 0.05 && Math.abs(walkX - 80) > 6 && !tutDemo) { /* 先走到床邊再躺下（不要躺著滑過去） */ const fx0 = walkX; play('goto', Math.max(0.6, Math.abs(80 - fx0) / 70)); act.to = 80; act.face = fx0 > 80 ? -1 : 1; } else walkX += (80 - walkX) * 0.02; } if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + (walkX < 200 ? 30 : -30), 212); SND.snore(); } }
+    if (sleeping && !act) { em = F === 'down' ? 'open' : 'closed'; aL = aR = 0; flap = 0; if (hasProp('bed') && !RM) { if (lieAmt < 0.05 && Math.abs(walkX - BEDX()) > 6 && !tutDemo) { /* 先走到床邊再躺下（不要躺著滑過去） */ const fx0 = walkX; play('goto', Math.max(0.6, Math.abs(BEDX() - fx0) / 70)); act.to = BEDX(); act.face = fx0 > BEDX() ? -1 : 1; } else walkX += (BEDX() - walkX) * 0.02; } if (F !== 'down' && t - lastZ > 1.6) { lastZ = t; spawn('z', walkX + (walkX < 200 ? 30 : -30), 212); SND.snore(); } }
     /* issue 197 睡著時偶爾冒夢泡泡（夢到最愛的食物或球） */
     if (sleeping && !act && F !== 'down' && !AR && t - lastDream > 9) { lastDream = t; spawn('dream', walkX + (walkX < 200 ? 64 : -64), 150, FAV && Math.random() < 0.7 ? FAV : 'ball'); }
     if (em === 'open' && F !== 'down' && t > blinkT) { blinkOn = t + 0.14; blinkT = t + 2 + Math.random() * 3; }

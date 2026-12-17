@@ -1,7 +1,7 @@
 import {
   applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, isPetSceneUnlocked, PET_FAR_GROUND, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
-  PET_LOCKED_PARTS,
+  PET_LOCKED_PARTS, PET_ACC_COLOR_NAMES, PET_ACC_TINTABLE, PET_MOVABLE_PROPS, movePetProp,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View, Switch } from 'react-native';
@@ -10,7 +10,7 @@ import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
 import { PetSceneImage, PetThumb, type PetLook } from './PetCard';
 
-type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props';
+type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props' | 'accColor';
 
 export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
 
@@ -49,9 +49,13 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
     if (err) setError(err);
   };
   const partKeys = Object.keys(PET_PART_OPTIONS) as PetPartKey[];
+  /** 配件後面接「配件顏色」 */
+  const withAccColor = (list: { key: Section; label: string }[]) => list.flatMap((x) => (x.key === 'acc' ? [x, { key: 'accColor' as Section, label: '配件顏色' }] : [x]));
+  const move = (p: PetProp, dir: -1 | 1) => setD((x) => ({ ...x, scene: movePetProp(x.scene, p, dir) }));
+  const resetPos = (p: PetProp) => setD((x) => { const { [p]: _drop, ...rest } = x.scene.layout ?? {}; return { ...x, scene: { ...x.scene, layout: rest } }; });
   const colorFixed = d.parts.habit === 'magpie' || d.parts.habit === 'macaque' || d.parts.habit === 'deer';
   const sections: { key: Section; label: string }[] = tab === 'pet'
-    ? (adopting
+    ? withAccColor(adopting
       ? [{ key: 'name', label: '名字' }, ...partKeys.filter((k) => k !== 'habit').map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
       // 領養後只能換配件與特徵（種類、名字、天生外型鎖定）
       : partKeys.filter((k) => !PET_LOCKED_PARTS.includes(k)).map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })))
@@ -105,17 +109,44 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
           {PET_COLOR_NAMES.map((name, i) => petCard(name, name, { ...d.parts, color: i }, d.parts.color === i, null, () => setD((x) => ({ ...x, parts: { ...x.parts, color: i } })), `pet-color-${i}`, i))}
         </View>
       );
-    if (sec === 'props') return (
-      <>
+    if (sec === 'accColor') return PET_ACC_TINTABLE.includes(d.parts.acc)
+      ? (
         <View style={row}>
-          {PET_PROPS.map(([p, name, need], i) => {
-            const open = isPetPropUnlocked(p, level);
-            return sceneCard(p, name, { ...d.scene, props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
-          })}
+          {PET_ACC_COLOR_NAMES.map((name, i) => petCard(name, name, { ...d.parts, accColor: i }, (d.parts.accColor ?? 0) === i, null, () => setD((x) => ({ ...x, parts: { ...x.parts, accColor: i } })), `pet-acc-color-${i}`, i))}
         </View>
-        {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。室內場景的天氣只出現在窗外。')}
-      </>
-    );
+      )
+      : hint(d.parts.acc === 'none' ? '先在「配件」選一個配件，再來換顏色' : '小芽和小花是植物，維持原本的顏色', 'pet-acc-color-fixed');
+    if (sec === 'props') {
+      const placed = PET_MOVABLE_PROPS.filter((p) => d.scene.props.includes(p));
+      return (
+        <>
+          <View style={row}>
+            {PET_PROPS.map(([p, name, need], i) => {
+              const open = isPetPropUnlocked(p, level);
+              return sceneCard(p, name, { ...d.scene, props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
+            })}
+          </View>
+          {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。室內場景的天氣只出現在窗外。')}
+          {placed.length ? (
+            <View style={{ gap: t.space[2], paddingTop: t.space[2] }} testID="pet-layout">
+              <Text style={[t.type.label, { color: t.c.ink2 }]}>擺放位置</Text>
+              {hint('自己佈置小窩：左右移動擺設，上方預覽會跟著變。寵物睡覺會走到窩的位置。')}
+              {placed.map((p) => {
+                const name = PET_PROPS.find((o) => o[0] === p)?.[1] ?? p;
+                return (
+                  <View key={p} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] }}>
+                    <Text style={[t.type.body, { color: t.c.ink, flexGrow: 1, minWidth: 64 }]}>{name}</Text>
+                    <Button label="左移" variant="outline" size="sm" onPress={() => move(p, -1)} accessibilityLabel={`${name}左移`} testID={`pet-move-${p}-left`} />
+                    <Button label="右移" variant="outline" size="sm" onPress={() => move(p, 1)} accessibilityLabel={`${name}右移`} testID={`pet-move-${p}-right`} />
+                    {d.scene.layout?.[p] != null ? <Button label="放回原位" variant="secondary" size="sm" onPress={() => resetPos(p)} accessibilityLabel={`${name}放回原位`} testID={`pet-move-${p}-reset`} /> : null}
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </>
+      );
+    }
     if (tab === 'scene') {
       const k = sec as PetSceneKey;
       return (
