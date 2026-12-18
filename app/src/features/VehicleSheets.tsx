@@ -1,8 +1,8 @@
 import { estimateFuelCost, FUEL_LABEL, oilHistory, oilView, type FuelKey, type OilPrice } from '@home/shared';
 import { energyType, energyUnit, inspectionExempt, isElectric, isMotorcycle, newVehicleSuggestion, NEEDS_ODOMETER, autoInspectionStep, inspectionDueFromMonth, presetsFor, RECORD_LABEL, todayTaipei, VEHICLE_KIND_LABEL, type RecordType, type VehicleKind, type VehicleRetired } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, formatMonth, FormField, isIsoDate, SegmentedControl } from '../components';
+import { Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, DateField, formatMonth, FormField, isIsoDate, SegmentedControl, Toggle } from '../components';
 import { lifeFetcher, loadLifeSettings } from '../data/life';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
@@ -99,7 +99,7 @@ export function VehicleSheet({ visible, editing, onClose, onSaved, onRetire }: {
           <Text style={[t.type.body, { color: t.c.ink }]}>家裡共用的車</Text>
           <Text style={[t.type.caption, { color: t.c.muted }]}>開啟後家人可以在「調配」預約用車</Text>
         </View>
-        <Switch value={f.shared} onValueChange={(v) => set({ shared: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="家裡共用的車" testID="vehicle-shared" />
+        <Toggle value={f.shared} onValueChange={(v) => set({ shared: v })} accessibilityLabel="家裡共用的車" testID="vehicle-shared" />
       </View>
       {!editing ? (
         <>
@@ -208,7 +208,7 @@ export function RecordSheet({ visible, vehicle, type, editing, onClose, onSaved 
         <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center' }}>
           <View style={{ flex: 1 }}><FormField label={`${unit.amount}`} value={f.liters} onChangeText={(v) => set({ liters: v.replace(/[^\d.]/g, '') })} keyboardType="decimal-pad" testID="record-liters" /></View>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Switch value={f.fullTank} onValueChange={(v) => set({ fullTank: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={isElectric(vehicle.kind) ? '充飽' : '加滿'} testID="record-full" />
+            <Toggle value={f.fullTank} onValueChange={(v) => set({ fullTank: v })} accessibilityLabel={isElectric(vehicle.kind) ? '充飽' : '加滿'} testID="record-full" />
             <Text style={[t.type.control, { color: t.c.ink }]}>{isElectric(vehicle.kind) ? '充飽' : '加滿'}</Text>
           </View>
         </View>

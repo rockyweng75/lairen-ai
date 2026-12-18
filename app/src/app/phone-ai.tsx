@@ -1,7 +1,7 @@
 import { APP_FN_DEFS, APP_FN_MODULE_LABEL, APP_FN_MODULES, APP_FN_NAMES, APP_FN_RESULT_LABEL, APP_FN_SHORT, DEFAULT_APP_FN_SETTINGS, type AppFnLogEntry, type AppFnModule, type AppFnName, type AppFnSettings } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { BackHeader, Button, ConfirmDialog, Notice, Screen, SettingsGroup, SettingsRow, useToast, type IconName } from '../components';
+import { Text, View } from 'react-native';
+import { BackHeader, Button, ConfirmDialog, Notice, Screen, SettingsGroup, SettingsRow, useToast, type IconName, Toggle } from '../components';
 import { clearAppFnLog, loadAppFnLog, loadAppFnSettings, mergeAppFnLog, saveAppFnSettings } from '../data/appFunctions';
 import { appFnBridge } from '../features/appFunctions/bridge';
 import { useTheme } from '../theme';
@@ -28,7 +28,7 @@ export default function PhoneAi() {
   };
   const toggleModule = (m: AppFnModule, v: boolean) => save({ ...s, modules: v ? [...s.modules, m] : s.modules.filter((x) => x !== m) }, v ? `已開放${APP_FN_MODULE_LABEL[m]}` : `已停止開放${APP_FN_MODULE_LABEL[m]}`);
   const sw = (value: boolean, onChange: (v: boolean) => void, label: string, testID: string, disabled = false) => (
-    <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={label} testID={testID} />
+    <Toggle value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} testID={testID} />
   );
   const fnName = (fn: string) => (APP_FN_NAMES as readonly string[]).includes(fn) ? APP_FN_SHORT[fn as AppFnName] : '不認得的功能';
   return (

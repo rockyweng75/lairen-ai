@@ -1,8 +1,8 @@
 import { DEFAULT_CAL_SYNC, type CalSyncPrefs } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Card, ConfirmDialog, Notice, Section, useToast } from '../components';
+import { BackHeader, BottomSheet, Button, Card, ConfirmDialog, Notice, Section, useToast, Toggle } from '../components';
 import { Icon } from '../components/Icon';
 import { exportIcsText, loadCalPrefs, runCalendarSync, saveCalPrefs, stopCalendarSync } from '../data/calendarSync';
 import { calendarPermission, calendarSupported, writableCalendars, type DeviceCal } from '../data/deviceCalendar';
@@ -88,7 +88,7 @@ function CalendarSync() {
                 <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>寫入這台手機的月曆</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]} testID="cal-target">{prefs.enabled ? prefs.calendarTitle ?? '已選月曆' : '尚未開啟'}</Text>
               </View>
-              <Switch value={prefs.enabled} onValueChange={(v) => (v ? void turnOn() : setConfirmOff(true))} accessibilityLabel="寫入這台手機的月曆" testID="cal-enable" />
+              <Toggle value={prefs.enabled} onValueChange={(v) => (v ? void turnOn() : setConfirmOff(true))} accessibilityLabel="寫入這台手機的月曆" testID="cal-enable" />
             </View>
             {prefs.enabled ? <Pressable accessibilityRole="button" onPress={() => void turnOn()} hitSlop={8} testID="cal-change"><Text style={[t.type.control, { color: t.accent }]}>更換月曆</Text></Pressable> : null}
           </Card>
@@ -101,7 +101,7 @@ function CalendarSync() {
                 <Text style={[t.type.body, { color: t.c.ink }]}>{x.label}</Text>
                 {x.hint ? <Text style={[t.type.caption, { color: t.c.muted }]}>{x.hint}</Text> : null}
               </View>
-              <Switch value={prefs[x.key]} onValueChange={(v) => void update({ ...prefs, [x.key]: v })} accessibilityLabel={x.label} testID={`cal-${x.key}`} />
+              <Toggle value={prefs[x.key]} onValueChange={(v) => void update({ ...prefs, [x.key]: v })} accessibilityLabel={x.label} testID={`cal-${x.key}`} />
             </View>
           ))}
           {calendarSupported ? (
@@ -110,7 +110,7 @@ function CalendarSync() {
                 <Text style={[t.type.body, { color: t.c.ink }]}>在家庭計劃月曆顯示手機月曆的行程</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>只顯示、不存進 App，也不會同步給家人</Text>
               </View>
-              <Switch value={prefs.showExternal} onValueChange={async (v) => { if (v && !(await calendarPermission(true))) return; void update({ ...prefs, showExternal: v }); }} accessibilityLabel="在家庭計劃月曆顯示手機月曆的行程" testID="cal-external" />
+              <Toggle value={prefs.showExternal} onValueChange={async (v) => { if (v && !(await calendarPermission(true))) return; void update({ ...prefs, showExternal: v }); }} accessibilityLabel="在家庭計劃月曆顯示手機月曆的行程" testID="cal-external" />
             </View>
           ) : null}
         </Section>

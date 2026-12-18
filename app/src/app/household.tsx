@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { GuideLink } from '../features/GuideSheet';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, Switch, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 import { removalKeyShareHint } from '../data/keyShare';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, TabBar, SwipeGroup, SwipeRow, useToast, type IconName } from '../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Icon, Notice, QrCode, Screen, Section, SettingsGroup, SettingsRow, TabBar, SwipeGroup, SwipeRow, useToast, type IconName, Toggle } from '../components';
 import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -254,7 +254,7 @@ export default function HouseholdSettings() {
           const on = !!modules.get(d.key)?.isEnabled;
           return (
             <SettingsRow key={d.key} icon={MODULE_ICON[d.key] ?? 'more'} label={d.name} right={
-              <Switch
+              <Toggle
                 value={on}
                 disabled={!isAdmin}
                 onValueChange={(v) => {
@@ -263,7 +263,6 @@ export default function HouseholdSettings() {
                   mutate(m);
                   toast.show({ message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}`, action: v && MODULE_ROUTE[d.key] ? { label: '前往', onPress: () => router.push(MODULE_ROUTE[d.key] as never), testID: `module-go-${d.key}` } : undefined, onUndo: async () => { const r = mutations.toggleModule(sync, d.key, !v); if (typeof r !== 'string') mutate(r); } });
                 }}
-                trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel={d.name}
                 testID={`module-toggle-${d.key}`}
               />

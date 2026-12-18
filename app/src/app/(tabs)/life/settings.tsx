@@ -1,9 +1,9 @@
 import { accessModeOf, FUEL_KEYS, FUEL_LABEL, PAID_PLATFORM_IDS, stationName, tdxReady, todayTaipei, type FuelKey, type LifeLocation, type LifeSettings } from '@home/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Chip, Icon, ModuleHeader, TabBar, Section, SettingsGroup, SettingsRow, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Chip, Icon, ModuleHeader, TabBar, Section, SettingsGroup, SettingsRow, SwipeGroup, SwipeRow, useToast, Toggle } from '../../../components';
 import { subscriptionUrl } from '../../../data/entitlement';
 import { saveLifeSettings } from '../../../data/life';
 import { sourceRows, type SourceRow } from '../../../data/lifeSources';
@@ -65,7 +65,7 @@ export default function LifeSettingsScreen() {
         <SettingsGroup title="今天頁">
           <SettingsRow icon="customize" label="自訂今天頁" detail="要看哪些卡片、排列順序、和你家有關的提醒" onPress={() => setCardsSheet(true)} testID="cards-open" />
           <SettingsRow icon="bell" label="降雨與大雨強風提醒" detail="依早上的預報，在每日摘要時間提醒；不為推播另外查詢" right={
-            <Switch value={s.push !== false} onValueChange={(v) => void save({ ...s, push: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="降雨與大雨強風提醒" testID="life-push-toggle" />
+            <Toggle value={s.push !== false} onValueChange={(v) => void save({ ...s, push: v })} accessibilityLabel="降雨與大雨強風提醒" testID="life-push-toggle" />
           } />
         </SettingsGroup>
 

@@ -500,8 +500,7 @@ export default function PetArScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg, padding: t.space[4], paddingTop: t.space[6], gap: t.space[3] }}>
         <BackHeader title="帶寵物出門" />
-        <EmptyState text="先領養寵物，才能帶牠出門" icon="pet" />
-        <Button label="去領養" onPress={() => router.replace('/pet' as never)} testID="pet-ar-adopt" />
+        <EmptyState text="先領養寵物，才能帶牠出門。" icon="pet" actionLabel="去領養寵物" actionIcon="pet" onAction={() => router.replace('/pet' as never)} actionTestID="pet-ar-adopt" />
       </SafeAreaView>
     );
   }

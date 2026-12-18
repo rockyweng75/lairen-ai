@@ -1,8 +1,8 @@
 import { type LifeCategoryState, LIFE_CARDS, categoriesOf, lifeCategoryMeta, moveCategory, toggleCategory,  LIFE_TIP_GROUPS, lifeCardOn, lifeCards, mainLifeCards, moveLifeCard, toggleLifeCard, type LifeCardId, type LifeSettings } from '@home/shared';
 import { Fragment } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { BottomSheet, Button, Chip } from '../../components';
+import { BottomSheet, Button, Chip, Toggle } from '../../components';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
 
@@ -43,7 +43,7 @@ export function CardsSheet({ visible, settings, tdx, onClose, onSave }: { visibl
             </Pressable>
           </>
         ) : null}
-        <Switch value={on} disabled={parentOff} onValueChange={(v) => set({ cards: toggleLifeCard(cards, id, v) })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={`顯示「${m.label}」`} testID={`card-on-${id}`} />
+        <Toggle value={on} disabled={parentOff} onValueChange={(v) => set({ cards: toggleLifeCard(cards, id, v) })} accessibilityLabel={`顯示「${m.label}」`} testID={`card-on-${id}`} />
       </View>
     );
   };
@@ -69,7 +69,7 @@ export function CardsSheet({ visible, settings, tdx, onClose, onSave }: { visibl
           style={{ padding: t.space[2], borderRadius: t.radius.pill, opacity: i === cats.length - 1 ? 0.3 : 1 }}>
           <Icon name="moveDown" size={18} color={t.c.ink2} />
         </Pressable>
-        <Switch value={c.on} disabled={c.locked} onValueChange={(v) => set({ categories: toggleCategory(cats, c.id, v) })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={`開啟「${m.label}」`} testID={`cat-on-${c.id}`} />
+        <Toggle value={c.on} disabled={c.locked} onValueChange={(v) => set({ categories: toggleCategory(cats, c.id, v) })} accessibilityLabel={`開啟「${m.label}」`} testID={`cat-on-${c.id}`} />
       </View>
     );
   };
@@ -85,7 +85,7 @@ export function CardsSheet({ visible, settings, tdx, onClose, onSave }: { visibl
           <Text style={[t.type.body, { color: t.c.ink }]}>顯示宜忌</Text>
           <Text style={[t.type.caption, { color: t.c.muted }]}>農民曆的宜與忌，僅供參考</Text>
         </View>
-        <Switch value={settings.yiJi !== false} onValueChange={(v) => set({ yiJi: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="顯示宜忌" testID="yiji-on" />
+        <Toggle value={settings.yiJi !== false} onValueChange={(v) => set({ yiJi: v })} accessibilityLabel="顯示宜忌" testID="yiji-on" />
       </View>
       <View style={{ height: 1, backgroundColor: t.c.divider }} />
       <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>今天頁卡片</Text>

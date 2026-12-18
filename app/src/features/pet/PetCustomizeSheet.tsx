@@ -4,8 +4,8 @@ import {
   PET_LOCKED_PARTS, PET_ACC_COLOR_NAMES, PET_ACC_TINTABLE, PET_MOVABLE_PROPS, movePetProp,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View, Switch } from 'react-native';
-import { BottomSheet, Button, FormField, SegmentedControl } from '../../components';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { BottomSheet, Button, FormField, SegmentedControl, Toggle } from '../../components';
 import { Icon } from '../../components/Icon';
 import { useTheme } from '../../theme';
 import { PetSceneImage, PetThumb, type PetLook } from './PetCard';
@@ -201,7 +201,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
             <Text style={[t.type.body, { color: t.c.ink }]}>節日裝扮</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>春節、中秋、聖誕自動換上節日擺設；沒戴配件時戴上節日配件</Text>
           </View>
-          <Switch value={festival.on} onValueChange={festival.onChange} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="節日裝扮" testID="pet-festival" />
+          <Toggle value={festival.on} onValueChange={festival.onChange} accessibilityLabel="節日裝扮" testID="pet-festival" />
         </View>
       ) : null}
     </BottomSheet>

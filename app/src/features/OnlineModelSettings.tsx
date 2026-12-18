@@ -1,7 +1,7 @@
 import { checkUrlPolicy, guideForProvider, maskSecret, ONLINE_PROVIDERS, redact, validateOnlineConfig, type OnlineProvider } from '@home/shared';
 import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { Button, Chip, ConfirmDialog, FormField, Notice } from '../components';
+import { Text, View } from 'react-native';
+import { Button, Chip, ConfirmDialog, FormField, Notice, Toggle } from '../components';
 import { authenticate } from '../data/appLock';
 import { callOnline, keyStillBound, saveOnline, type OnlineSettings } from '../data/onlineModel';
 import { useTheme } from '../theme';
@@ -91,7 +91,7 @@ export function OnlineModelSettings({ value, onChange }: { value: OnlineSettings
     <View style={{ gap: t.space[3] }} testID="online-settings">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
         <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>線上模型</Text>
-        <Switch value={draft.enabled} onValueChange={(v) => { void save(v).then((ok) => ok && setStatus(v ? { tone: 'ok', text: `已開啟 ${info.name}` } : { tone: 'ok', text: '已關閉線上模型' })); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用線上模型" testID="online-enabled" />
+        <Toggle value={draft.enabled} onValueChange={(v) => { void save(v).then((ok) => ok && setStatus(v ? { tone: 'ok', text: `已開啟 ${info.name}` } : { tone: 'ok', text: '已關閉線上模型' })); }} accessibilityLabel="使用線上模型" testID="online-enabled" />
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>
         用你自己的 API 金鑰，手機直接連到服務。開啟後，內建規則看不懂的那句話和物品名稱、手機上辨識不出來的照片才會送到 {info.sendsTo}；分析問題送出彙總前會先問你。金鑰只存在這支手機，也只會送到這個服務。

@@ -1,7 +1,7 @@
 import { ITEM_TEMPLATE_GROUPS, ITEM_TEMPLATES, MODULE_REGISTRY, searchItemTemplates, SPACE_TEMPLATES, type ModuleKey } from '@home/shared';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
-import { Button, Chip, FormField, Notice, Screen } from '../../components';
+import { Pressable, Text, View } from 'react-native';
+import { Button, Chip, FormField, Notice, Screen, Toggle } from '../../components';
 import { ACCESS_KEY, assistantModeFor, DEFAULT_ACCESS, PENDING_SYNC_KEY, STORAGE_OPTIONS, syncSetupTarget, type AccessChoices } from '../../data/access';
 import { persist } from '../../data/persist';
 import { permissionsSupported, requestPermission, type PermissionKind } from '../../data/permissions';
@@ -157,7 +157,7 @@ export default function CreateHousehold() {
       </View>
     );
     const sw = (value: boolean, onChange: (v: boolean) => void, label: string, testID: string) => (
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={label} testID={testID} />
+      <Toggle value={value} onValueChange={onChange} accessibilityLabel={label} testID={testID} />
     );
     return (
       <Screen

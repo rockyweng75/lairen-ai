@@ -911,3 +911,10 @@
 - #237 空白提示統一為「狀態。例：…。按右下 ＋ 新增。」，寫進 EmptyState README；SegmentedControl README 補「頁內不疊第二條分段切換」
 - 驗證：app 626、tsc、web export、深淺色截圖；e2e layout（新增 6 項檢查）、today、calendar、bills、modules、anniversary、poll、plan-push、m2、personal-key、nav 通過
 - relay 開發指令修復：relay 已升到 TypeScript 7（沒有 JS API），ts-node 會在啟動時出錯；`npm run dev -w relay` 改為先 tsc 編譯再執行 `dist/main.js`，移除 ts-node；`npm start -w relay` 原本指到 `dist/server.js`（只匯出、不會啟動），改為 `dist/main.js`（與 Dockerfile 相同）
+
+## 2026-12-18 #239～#242 介面檢討（三）
+- #239 新元件 `Toggle`：開啟時軌道與圓鈕跟著模組主色、關閉為中性色；全 App 44 處 `Switch` 換成 Toggle，規則測試禁止直接用 `Switch`
+- #240 儲蓄目標顏色選項加色塊（`Chip swatch`），加「顏色」標題與 radiogroup
+- #241 我的菜色、新設備耗電評估、帶寵物出門改用 EmptyState；新增入口統一虛線主色按鈕（新元件 `DashedAction`）
+- #242 新增固定支出：範本收成「從範本選」一列（選了自動收合並帶入），名稱與週期在第一屏
+- 驗證：app 627、tsc、web export、深淺色截圖；e2e layout（新增 7 項）、bills（改為先展開範本）、tools、pet、m4、calendar-sync、anniversary 通過

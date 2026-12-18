@@ -1,7 +1,7 @@
 import { ADDRESS_OPTIONS, PERSONA_LIMITS, withAddress } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { Chip, FormField } from '../components';
+import { Text, View } from 'react-native';
+import { Chip, FormField, Toggle } from '../components';
 import { useTheme } from '../theme';
 import { usePersona } from './usePersona';
 
@@ -20,7 +20,7 @@ export function PersonaSettingsSection() {
           <Text style={[t.type.body, { color: t.c.ink }]}>管家語氣</Text>
           <Text style={[t.type.caption, { color: t.c.muted }]}>叫出來人時先打招呼，回覆開頭用管家口吻（{withAddress('「遵命。午餐 NT$ 150，請{您}過目。」', p.address)}）。錯誤、刪除、金鑰與安全相關不開玩笑。</Text>
         </View>
-        <Switch value={p.on} onValueChange={(on) => void save({ ...p, on })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="管家語氣" testID="persona-on" />
+        <Toggle value={p.on} onValueChange={(on) => void save({ ...p, on })} accessibilityLabel="管家語氣" testID="persona-on" />
       </View>
       {p.on ? (
         <>

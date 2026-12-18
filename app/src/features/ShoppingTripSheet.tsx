@@ -1,7 +1,7 @@
 import { SHOPPING_SCOPE_LABEL, TRIP_DAY_LABEL, TRIP_REMIND_LABEL, todayTaipei, tripDate, type ShoppingScope, type TripDay, type TripRemind } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, Notice, SegmentedControl } from '../components';
+import { Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, DateField, Notice, SegmentedControl, Toggle } from '../components';
 import { formatDate } from '../components/DateField';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -64,7 +64,7 @@ export function ShoppingTripSheet({ visible, onClose, onDone }: { visible: boole
       <SegmentedControl value={scope} onChange={setScope} options={(Object.keys(SHOPPING_SCOPE_LABEL) as ShoppingScope[]).map((v) => ({ value: v, label: SHOPPING_SCOPE_LABEL[v] }))} testID="trip-scope" />
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
         <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>每週重複</Text>
-        <Switch value={weekly} onValueChange={setWeekly} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="每週重複" testID="trip-weekly" />
+        <Toggle value={weekly} onValueChange={setWeekly} accessibilityLabel="每週重複" testID="trip-weekly" />
       </View>
       <Text style={[t.type.caption, { color: t.c.muted }]}>待辦會即時顯示清單內容；完成採購後待辦自動打勾{weekly ? '，並排好下一次' : ''}。</Text>
       {error ? <Notice text={error} /> : null}

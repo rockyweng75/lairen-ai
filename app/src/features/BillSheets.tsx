@@ -3,8 +3,8 @@ import {
   type BillDue, type BillFrequency, type BillStatus, BILL_STATUS_LABEL, type BillGroup, type BillLike, type BillTemplate,
 } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
-import { type BadgeTone, BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl, type ToastOptions } from '../components';
+import { Pressable, Text, View } from 'react-native';
+import { type BadgeTone, BottomSheet, Button, Chip, DateField, FormField, Icon, isIsoDate, SegmentedControl, type ToastOptions } from '../components';
 import { allOpenDues, billCalendar, billVehicle, billViews, estimateAmount, lastPaymentMethod, paymentViews, urgentDues, vehicleFeeEstimate, type BillFields } from '../data/bills';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -109,10 +109,12 @@ export function BillSheet({ visible, editing, defaultPersonal, onClose, show }: 
   const { sync, mutate, me, sealPrivate } = useSession();
   const [f, setF] = useState<Form>(blank());
   const [error, setError] = useState<string>();
+  const [tplOpen, setTplOpen] = useState(false);
   const cars = useMemo(() => vehicles(sync), [sync]);
   useEffect(() => {
     if (!visible) return;
     setError(undefined);
+    setTplOpen(false);
     setF(editing ? {
       template: null, name: editing.name, kind: editing.kind, category: editing.category, frequency: editing.frequency, months: editing.months, dueDay: String(editing.dueDay), windowStart: editing.windowStart ? String(editing.windowStart) : '',
       dueOffset: editing.dueOffset ?? 0, amount: editing.amount != null ? String(editing.amount) : '', estimate: editing.estimate, remindDays: editing.remindDays, vehicleId: editing.vehicleId ?? null, taxKey: editing.taxKey ?? null,
@@ -160,15 +162,24 @@ export function BillSheet({ visible, editing, defaultPersonal, onClose, show }: 
   const monthPick = f.frequency !== 'Monthly';
   return (
     <BottomSheet visible={visible} onClose={onClose} title={editing ? '編輯固定支出' : '新增固定支出'} testID="bill-sheet" footer={<Button label="儲存" block onPress={save} testID="bill-save" />}>
-      {!editing ? GROUPS.map((g) => (
+      {/* issue 242：範本收成一列，打開表單先看到名稱與週期 */}
+      {!editing ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: tplOpen }} onPress={() => setTplOpen((v) => !v)} testID="bill-tpl-toggle"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: t.size.touch, paddingHorizontal: t.space[3], borderRadius: t.radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: t.accent }}>
+          <Icon name="tax" size={18} color={t.accent} />
+          <Text style={[t.type.control, { color: t.accent, flex: 1 }]} numberOfLines={1}>{tp ? `範本：${tp.name}（換一個）` : '從範本選（電費、管理費、稅費…）'}</Text>
+          <Icon name={tplOpen ? 'chevronUp' : 'chevronDown'} size={18} color={t.accent} />
+        </Pressable>
+      ) : null}
+      {!editing && tplOpen ? GROUPS.map((g) => (
         <View key={g} style={{ gap: t.space[1] }}>
           <Text style={[t.type.label, { color: t.c.ink2 }]}>{BILL_GROUP_LABEL[g]}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            {BILL_TEMPLATES.filter((x) => x.group === g).map((x) => <Chip key={x.key} label={x.name} selected={f.template === x.key} onPress={() => setF(fromTemplate(x, f.personal))} testID={`bill-tpl-${x.key}`} />)}
+            {BILL_TEMPLATES.filter((x) => x.group === g).map((x) => <Chip key={x.key} label={x.name} selected={f.template === x.key} onPress={() => { setF(fromTemplate(x, f.personal)); setTplOpen(false); }} testID={`bill-tpl-${x.key}`} />)}
           </View>
         </View>
       )) : null}
-      {!editing ? <Text style={[t.type.caption, { color: t.c.muted }]}>車險請在車輛管理的保單設定（到期會提醒），這裡不重複建立。</Text> : null}
+      {!editing && tplOpen ? <Text style={[t.type.caption, { color: t.c.muted }]}>車險請在車輛管理的保單設定（到期會提醒），這裡不重複建立。</Text> : null}
       {tp?.hint ? <Text style={[t.type.caption, { color: t.c.muted }]}>{tp.hint}</Text> : null}
       <FormField label="名稱" value={f.name} onChangeText={(v) => set({ name: v })} placeholder="例：電費" error={error} testID="bill-name" />
       {needsCar ? (

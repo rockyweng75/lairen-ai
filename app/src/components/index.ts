@@ -29,3 +29,4 @@ export * from './DateGroups';
 export * from './SettingsList';
 export * from './TabBar';
 export * from './Paper';
+export * from './Toggle';

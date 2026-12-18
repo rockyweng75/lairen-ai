@@ -1,8 +1,8 @@
 import { LinkedContacts } from './contacts/LinkedContacts';
 import { parsePrep, REMIND_LABEL, REMIND_MINUTES, REPEAT_LABEL, type PlanEventLike, type PlanKind, type Remind, type Repeat } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, FormField, SegmentedControl, useToast } from '../components';
+import { Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, DateField, FormField, SegmentedControl, useToast, Toggle } from '../components';
 import { isModuleOn } from '../data/modules';
 import { sharedVehicles } from '../data/vehicle';
 import { useRouter } from 'expo-router';
@@ -47,7 +47,7 @@ export function PlanSheet({ visible, onClose, editing, kind: initialKind = 'Even
       {f.kind === 'Event' && f.repeat === 'None' ? <DateField label="結束日（多天行程，選填）" value={f.endDate ?? ''} onChange={(v) => set({ endDate: v || null })} quick={false} testID="plan-end" /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
         <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>整天</Text>
-        <Switch value={f.allDay} onValueChange={(v) => set({ allDay: v, startTime: v ? null : '09:00' })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="整天" />
+        <Toggle value={f.allDay} onValueChange={(v) => set({ allDay: v, startTime: v ? null : '09:00' })} accessibilityLabel="整天" />
       </View>
       {!f.allDay ? <FormField label="時間" value={f.startTime ?? ''} onChangeText={(v) => set({ startTime: v })} placeholder="HH:MM" maxLength={5} testID="plan-time" /> : null}
       <Text style={[t.type.label, { color: t.c.ink2 }]}>重複</Text>

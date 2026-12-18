@@ -1,8 +1,8 @@
 import { checkIngredients, DISH_CAT_LABEL, DISH_CATS, dishAllowed, dishWeight, frequentEateries, pickWeighted, recipeSearchUrl, todayTaipei, type Dish, type IngCheck } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Switch, Text, View } from 'react-native';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, FormField, Screen, useToast } from '../../components';
+import { Linking, Text, View } from 'react-native';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, FormField, Screen, useToast, Toggle } from '../../components';
 import { allDishes, expiringNames, stockItems } from '../../data/dishes';
 import { portionsFor } from '../../data/meals';
 import { isModuleOn } from '../../data/modules';
@@ -191,7 +191,7 @@ export default function ToolDinner() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
             <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>只抽素食</Text>
-            <Switch value={dp.prefs.vegetarian} onValueChange={(v) => update({ ...dp, prefs: { ...dp.prefs, vegetarian: v } })} accessibilityLabel="只抽素食" testID="dinner-veg" />
+            <Toggle value={dp.prefs.vegetarian} onValueChange={(v) => update({ ...dp, prefs: { ...dp.prefs, vegetarian: v } })} accessibilityLabel="只抽素食" testID="dinner-veg" />
           </View>
           <FormField label="不吃（用頓號分開）" value={dp.prefs.exclude.join('、')} placeholder="例：牛、辣" testID="dinner-exclude"
             onChangeText={(v) => update({ ...dp, prefs: { ...dp.prefs, exclude: v.split(/[、,，\s]+/).filter(Boolean).slice(0, 20) } })} />

@@ -1,9 +1,9 @@
 import { addDays, POLL_MAX_OPTIONS, POLL_STATUS_LABEL } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, fabClearance, FormField, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, fabClearance, FormField, SwipeGroup, SwipeRow, useToast, Toggle } from '../../components';
 import { Icon } from '../../components/Icon';
 import { mutations, pollManagerError } from '../../data/mutations';
 import { pollViews } from '../../data/polls';
@@ -109,7 +109,7 @@ function PollList() {
             {([['multi', '可複選'], ['allowMaybe', '可以回覆「待定」'], ['allowGuests', '可以帶人（填人數）']] as const).map(([k, label]) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{label}</Text>
-                <Switch value={form[k]} onValueChange={(v) => setForm({ ...form, [k]: v })} accessibilityLabel={label} testID={`poll-${k}`} />
+                <Toggle value={form[k]} onValueChange={(v) => setForm({ ...form, [k]: v })} accessibilityLabel={label} testID={`poll-${k}`} />
               </View>
             ))}
             <FormField label="說明（選填）" value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} testID="poll-note" />

@@ -1,7 +1,7 @@
 import { SUGGEST_DAILY_LIMITS, SUGGEST_KIND_LABEL, SUGGEST_KINDS, type SuggestKind, type SuggestPrefs } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { Button, Card, Chip, FormField, SegmentedControl, useToast } from '../components';
+import { Text, View } from 'react-native';
+import { Button, Card, Chip, FormField, SegmentedControl, useToast, Toggle } from '../components';
 import { DEFAULT_SUGGEST_PREFS, loadSuggestPrefs, onSuggestPrefs, saveSuggestPrefs } from '../data/suggest';
 import { useTheme } from '../theme';
 
@@ -40,14 +40,14 @@ export function SuggestSettings() {
         const shown = !p.muted.includes(k);
         return (
           <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Switch value={shown} onValueChange={(v) => toggleShow(k, v)} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={`顯示${SUGGEST_KIND_LABEL[k]}建議`} testID={`ss-show-${k}`} />
+            <Toggle value={shown} onValueChange={(v) => toggleShow(k, v)} accessibilityLabel={`顯示${SUGGEST_KIND_LABEL[k]}建議`} testID={`ss-show-${k}`} />
             <Text style={[t.type.control, { color: shown ? t.c.ink : t.c.muted, flex: 1 }]}>{SUGGEST_KIND_LABEL[k]}</Text>
             {p.push && shown ? <Chip label="推播" icon="bell" selected={p.pushKinds.includes(k)} onPress={() => togglePush(k)} testID={`ss-push-${k}`} /> : null}
           </View>
         );
       })}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-        <Switch value={p.push} onValueChange={(v) => save({ ...p, push: v }, v ? '已開啟建議推播' : '已關閉建議推播')} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="推播建議" testID="ss-push" />
+        <Toggle value={p.push} onValueChange={(v) => save({ ...p, push: v }, v ? '已開啟建議推播' : '已關閉建議推播')} accessibilityLabel="推播建議" testID="ss-push" />
         <Text style={[t.type.control, { color: t.c.ink, flex: 1 }]}>推播建議（通知中心已推播的不重複）</Text>
       </View>
       {p.push ? (
@@ -55,7 +55,7 @@ export function SuggestSettings() {
           <Text style={[t.type.control, { color: t.c.ink2 }]}>每天最多推播</Text>
           <SegmentedControl value={String(p.dailyLimit)} onChange={(v) => save({ ...p, dailyLimit: Number(v) }, `每天最多推播 ${v} 則建議`)} options={SUGGEST_DAILY_LIMITS.map((n) => ({ value: String(n), label: `${n} 則` }))} testID="ss-limit" />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Switch value={quietOn} onValueChange={(v) => save({ ...p, quietFrom: v ? from : null, quietTo: v ? to : null }, v ? '已開啟建議的勿擾時段' : '已關閉建議的勿擾時段')} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="建議勿擾時段" testID="ss-quiet" />
+            <Toggle value={quietOn} onValueChange={(v) => save({ ...p, quietFrom: v ? from : null, quietTo: v ? to : null }, v ? '已開啟建議的勿擾時段' : '已關閉建議的勿擾時段')} accessibilityLabel="建議勿擾時段" testID="ss-quiet" />
             <Text style={[t.type.control, { color: t.c.ink, flex: 1 }]}>勿擾時段（延到結束再推）</Text>
           </View>
           {quietOn ? (

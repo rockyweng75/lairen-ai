@@ -54,4 +54,17 @@ describe('設計規則', () => {
     walk(path.join(__dirname, '..', 'src'));
     expect(hits).toEqual([]);
   });
+
+  it('開關一律用 Toggle（issue 239），不直接用 Switch', () => {
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of fs.readdirSync(dir)) {
+        const p = path.join(dir, f);
+        if (fs.statSync(p).isDirectory()) walk(p);
+        else if (/\.tsx$/.test(f) && !p.endsWith(path.join('components', 'Toggle.tsx')) && /<Switch\b/.test(fs.readFileSync(p, 'utf8'))) hits.push(p);
+      }
+    };
+    walk(path.join(__dirname, '..', 'src'));
+    expect(hits).toEqual([]);
+  });
 });
