@@ -8,7 +8,7 @@ import { addDays } from './stock';
  */
 export type PetFestival = 'cny' | 'midautumn' | 'xmas';
 export const PET_FESTIVAL_LABEL: Record<PetFestival, string> = { cny: '春節', midautumn: '中秋', xmas: '聖誕' };
-export const PET_FESTIVAL_ACC: Record<PetFestival, PetParts['acc']> = { cny: 'scarf', midautumn: 'bow', xmas: 'hat' };
+export const PET_FESTIVAL_ACC: Record<PetFestival, PetParts['acc']> = { cny: 'scarf', midautumn: 'bow', xmas: 'beanie' };
 
 export function petFestivalOn(date: string): PetFestival | null {
   const md = date.slice(5);

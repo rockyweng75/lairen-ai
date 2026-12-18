@@ -17,7 +17,7 @@ describe('節日裝扮（issue 207）', () => {
     expect(['12-23', '12-24', '12-25', '12-26'].map((d) => petFestivalOn(`2026-${d}`))).toEqual([null, 'xmas', 'xmas', null]);
   });
   it('只在沒戴配件時換上節日配件', () => {
-    expect(petFestivalParts({ ...DEFAULT_PET_PARTS, acc: 'none' }, 'xmas').acc).toBe('hat');
+    expect(petFestivalParts({ ...DEFAULT_PET_PARTS, acc: 'none' }, 'xmas').acc).toBe('beanie');
     expect(petFestivalParts({ ...DEFAULT_PET_PARTS, acc: 'flower' }, 'xmas').acc).toBe('flower');
     expect(petFestivalParts({ ...DEFAULT_PET_PARTS, acc: 'none' }, null).acc).toBe('none');
   });

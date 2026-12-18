@@ -18,12 +18,14 @@ export interface ButtonProps {
   block?: boolean;
   style?: ViewStyle;
   testID?: string;
+  /** 螢幕閱讀器讀的名稱（同一畫面有多個同名按鈕時補上對象，例：「沙發左移」）；沒給用 label */
+  accessibilityLabel?: string;
 }
 
 const HEIGHT: Record<ButtonSize, number> = { lg: 52, md: 48, sm: 40 };
 
 /** 設計系統 Button：文字用動詞；一個畫面只有一個 primary；disabled 透明度 45% */
-export function Button({ label, icon, onPress, variant = 'primary', size = 'lg', disabled, loading, block, style, testID }: ButtonProps) {
+export function Button({ label, icon, onPress, variant = 'primary', size = 'lg', disabled, loading, block, style, testID, accessibilityLabel }: ButtonProps) {
   const t = useTheme();
   const palette = {
     primary: { bg: t.accent, fg: t.c.onAccent, border: t.accent },
@@ -38,7 +40,7 @@ export function Button({ label, icon, onPress, variant = 'primary', size = 'lg',
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       disabled={inactive}
       onPress={onPress}
       hitSlop={size === 'sm' ? (t.size.touch - HEIGHT.sm) / 2 : undefined}

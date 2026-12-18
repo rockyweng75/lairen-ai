@@ -106,6 +106,15 @@ export function verifyP256Sig(pub: string, msg: string, sig: string): boolean {
 const ID = /^[A-Za-z0-9-]{8,64}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+/** 權杖：16～512 字的字串（不是字串的值不可拿去算雜湊，會讓伺服器出錯） */
+const tokenOk = (t: unknown): t is string => typeof t === 'string' && t.length >= 16 && t.length <= 512;
+/** 版本向量：裝置 id → 非負整數；不是物件回傳 null，格式不對的項目略過（相容舊資料，也不會汙染原型） */
+export function seqVector(v: unknown): Record<string, number> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out: Record<string, number> = Object.create(null);
+  for (const [k, n] of Object.entries(v)) if (k.length <= 128 && k !== '__proto__' && Number.isSafeInteger(n) && (n as number) >= 0) out[k] = n as number;
+  return out;
+}
 
 export function createRelay(opts: RelayOptions): Server {
   const maxBody = opts.maxBodyBytes ?? 20 * 1024 * 1024;
@@ -143,7 +152,7 @@ export function createRelay(opts: RelayOptions): Server {
   const dir = (hid: string, ...p: string[]) => path.join(opts.dataDir, hid, ...p);
 
   const json = (res: ServerResponse, status: number, body?: unknown) => {
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
     res.end(body === undefined ? '' : JSON.stringify(body));
   };
 
@@ -246,8 +255,8 @@ export function createRelay(opts: RelayOptions): Server {
     if (!meta) return null;
     const h = sha(token);
     if (same(meta.tokenHash, h)) return { kind: 'full' };
-    const now = Date.now();
-    const r = (meta.readOnly ?? []).find((x) => same(x.hash, h) && Date.parse(x.until) > now);
+    const t = now();
+    const r = (meta.readOnly ?? []).find((x) => same(x.hash, h) && Date.parse(x.until) > t);
     return r ? { kind: 'read', vector: r.vector ?? null } : null;
   }
   const authorized = async (hid: string, token: string | null | undefined) => (await role(hid, token))?.kind === 'full';
@@ -340,7 +349,7 @@ export function createRelay(opts: RelayOptions): Server {
         const feedFile = dir(chid, 'circles', cid, 'feed.json');
         if (caction === 'reader' && req.method === 'PUT') {
           const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string; graceDays?: number };
-          if (!body.token || body.token.length < 16) return json(res, 400, { error: 'token required' });
+          if (!tokenOk(body.token)) return json(res, 400, { error: 'token required' });
           const grace = Math.min(Math.max(Number(body.graceDays) || 0, 0), 30);
           const until = new Date(now() + grace * 86400000).toISOString();
           const old = (cmeta?.readers ?? []).filter((r) => (!r.until || Date.parse(r.until) > now()) && !same(r.hash, sha(body.token!)));
@@ -396,7 +405,7 @@ export function createRelay(opts: RelayOptions): Server {
           return json(res, 403, { error: 'admin secret required' });
         }
         const { token } = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string };
-        if (!token || token.length < 16) return json(res, 400, { error: 'token required' });
+        if (!tokenOk(token)) return json(res, 400, { error: 'token required' });
         await fs.mkdir(opts.dataDir, { recursive: true });
         try {
           await fs.mkdir(dir(hid), { recursive: false });
@@ -512,7 +521,7 @@ export function createRelay(opts: RelayOptions): Server {
 
       if (action === 'rotate' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { token?: string; epoch?: number; rotation?: string };
-        if (!body.token || body.token.length < 16) return json(res, 400, { error: 'token required' });
+        if (!tokenOk(body.token)) return json(res, 400, { error: 'token required' });
         if (body.epoch != null && (!Number.isInteger(body.epoch) || typeof body.rotation !== 'string' || !body.rotation)) return json(res, 400, { error: 'bad rotation' });
         const r = await withLock(hid, async () => {
           const meta = (await readMeta(hid))!;
@@ -521,8 +530,8 @@ export function createRelay(opts: RelayOptions): Server {
           if (!same(meta.tokenHash, sha(bearer))) return { status: 403, error: 'token changed' };
           const last = Math.max(0, ...(meta.rotations ?? []).map((x) => x.epoch));
           if (body.epoch != null && body.epoch <= last) return { status: 409, error: 'already rotated' };
-          const until = new Date(Date.now() + 30 * 86400000).toISOString();
-          const readOnly = [...(meta.readOnly ?? []).filter((x) => Date.parse(x.until) > Date.now()), { hash: meta.tokenHash, until, vector: await vector(hid) }];
+          const until = new Date(now() + 30 * 86400000).toISOString();
+          const readOnly = [...(meta.readOnly ?? []).filter((x) => Date.parse(x.until) > now()), { hash: meta.tokenHash, until, vector: await vector(hid) }];
           const rotations = body.epoch != null ? [...(meta.rotations ?? []), { epoch: body.epoch, rotation: body.rotation!, at: new Date().toISOString() }] : meta.rotations;
           await fs.writeFile(metaFile(hid), JSON.stringify({ ...meta, tokenHash: sha(body.token!), readOnly, ...(rotations ? { rotations } : {}) }));
           return null;
@@ -546,14 +555,14 @@ export function createRelay(opts: RelayOptions): Server {
         if (req.method === 'PUT') {
           const body = (await readBody(req)).toString('utf8');
           const snap = JSON.parse(body) as { vector: Record<string, number>; data: string };
-          const sum = (v: Record<string, number>) => Object.values(v ?? {}).reduce((a, b) => a + b, 0);
+          const sum = (v: unknown) => Object.values(seqVector(v) ?? {}).reduce((a, b) => a + b, 0);
           let cur: { vector: Record<string, number> } | null = null;
           try {
             cur = JSON.parse(await fs.readFile(file, 'utf8'));
           } catch {
             /* 沒有舊快照 */
           }
-          if (!snap?.vector || typeof snap.data !== 'string') return json(res, 400, { error: 'bad snapshot' });
+          if (!snap || !seqVector(snap.vector) || typeof snap.data !== 'string') return json(res, 400, { error: 'bad snapshot' });
           if (cur && sum(cur.vector) >= sum(snap.vector)) return json(res, 409, { error: 'older snapshot' });
           await fs.writeFile(file, body);
           return json(res, 200, { ok: true });
@@ -567,7 +576,8 @@ export function createRelay(opts: RelayOptions): Server {
       }
 
       if (action === 'batches' && req.method === 'GET') {
-        const mine = JSON.parse(url.searchParams.get('vector') || '{}') as Record<string, number>;
+        const mine = seqVector(JSON.parse(url.searchParams.get('vector') || '{}'));
+        if (!mine) return json(res, 400, { error: 'bad vector' });
         const wanted = (await listBatches(hid)).filter((b) => b.toSeq > (mine[b.device] ?? 0) && within(who, b.device, b.toSeq)).sort((a, b) => (a.device === b.device ? a.fromSeq - b.fromSeq : a.device < b.device ? -1 : 1));
         const out: Envelope[] = [];
         for (const b of wanted) out.push(JSON.parse(await fs.readFile(b.file, 'utf8')) as Envelope);
@@ -578,7 +588,7 @@ export function createRelay(opts: RelayOptions): Server {
         const list = JSON.parse((await readBody(req)).toString('utf8')) as Envelope[];
         if (!Array.isArray(list)) return json(res, 400, { error: 'array expected' });
         for (const e of list) {
-          if (!ID.test(e.device) || !Number.isInteger(e.fromSeq) || !Number.isInteger(e.toSeq) || e.fromSeq < 1 || e.toSeq < e.fromSeq || typeof e.data !== 'string') {
+          if (!e || typeof e !== 'object' || typeof e.device !== 'string' || !ID.test(e.device) || !Number.isInteger(e.fromSeq) || !Number.isInteger(e.toSeq) || e.fromSeq < 1 || e.toSeq < e.fromSeq || typeof e.data !== 'string') {
             return json(res, 400, { error: 'bad envelope' });
           }
           const d = dir(hid, 'batches', e.device);
@@ -619,13 +629,16 @@ export function createRelay(opts: RelayOptions): Server {
       }
       return json(res, 405, { error: 'method not allowed' });
     } catch (e) {
-      const status = (e as { status?: number }).status ?? 500;
+      // 格式錯誤的 JSON 是請求的問題：回 400，不寫進錯誤紀錄（避免被灌爆）
+      const status = e instanceof SyntaxError ? 400 : ((e as { status?: number }).status ?? 500);
       if (status === 500) console.error(e);
-      return json(res, status, { error: status === 413 ? 'too large' : 'server error' });
+      if (res.headersSent) return res.destroy();
+      return json(res, status, { error: status === 413 ? 'too large' : status === 400 ? 'bad request' : 'server error' });
     }
   });
 
-  const wss = new WebSocketServer({ noServer: true });
+  // 用戶端只需要接收通知、不需要送東西：限制訊息大小（預設 100 MB 會被拿來吃光記憶體）
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   server.on('upgrade', async (req, socket, head) => {
     const url = new URL(req.url ?? '/', 'http://relay');
     const ip = clientIp(req);
@@ -650,6 +663,7 @@ export function createRelay(opts: RelayOptions): Server {
       const room = rooms.get(hid) ?? rooms.set(hid, new Set()).get(hid)!;
       room.add(ws);
       ws.on('close', () => room.delete(ws));
+      ws.on('error', () => ws.terminate());
       ws.send(JSON.stringify({ type: 'ready' }));
     });
   });
