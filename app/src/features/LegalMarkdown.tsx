@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Text, View, type TextInstance } from 'react-native';
 import { useTheme } from '../theme';
 
 /**
@@ -81,7 +81,8 @@ function Inline({ text, color }: { text: string; color: string }) {
   return <Text style={{ color }}>{parts}</Text>;
 }
 
-export function LegalMarkdown({ source, testID }: { source: string; testID?: string }) {
+/** sections：二級標題（章節）的元件，給目錄量位置、捲動用 */
+export function LegalMarkdown({ source, testID, sections }: { source: string; testID?: string; sections?: Record<string, TextInstance | null> }) {
   const t = useTheme();
   const blocks = parseMarkdown(source);
   return (
@@ -89,7 +90,7 @@ export function LegalMarkdown({ source, testID }: { source: string; testID?: str
       {blocks.map((b, i) => {
         if (b.type === 'h') {
           const style = b.level === 1 ? t.type.title : b.level === 2 ? t.type.sheetTitle : t.type.bodyStrong;
-          return <Text key={i} accessibilityRole="header" style={[style, { color: t.c.ink, marginTop: i ? t.space[3] : 0 }]}><Inline text={b.text} color={t.c.ink} /></Text>;
+          return <Text key={i} accessibilityRole="header" ref={b.level === 2 && sections ? (r) => { sections[b.text] = r; } : undefined} style={[style, { color: t.c.ink, marginTop: i ? t.space[3] : 0 }]}><Inline text={b.text} color={t.c.ink} /></Text>;
         }
         if (b.type === 'li') {
           return (

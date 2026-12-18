@@ -1,14 +1,15 @@
-import { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { ReactNode, type RefObject } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 
-export function Screen({ title, subtitle, children, footer, headerRight }: { title?: string; subtitle?: string; children: ReactNode; footer?: ReactNode; headerRight?: ReactNode }) {
+/** scrollRef：需要程式捲動時（例：法律文件目錄跳到章節） */
+export function Screen({ title, subtitle, children, footer, headerRight, scrollRef }: { title?: string; subtitle?: string; children: ReactNode; footer?: ReactNode; headerRight?: ReactNode; scrollRef?: RefObject<ScrollViewInstance | null> }) {
   const t = useTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4], flexGrow: 1 }}>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], gap: t.space[4], flexGrow: 1 }}>
           {title ? (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3] }}>
               <View style={{ flex: 1, gap: t.space[1] }}>
