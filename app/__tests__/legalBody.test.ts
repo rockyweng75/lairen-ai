@@ -10,6 +10,12 @@ describe('法律文件頁版面（splitLegalBody）', () => {
     expect(r.toc).toEqual(['1. 第一節', '2. 第二節']);
   });
 
+  it('更新說明寫成多行時整段收進更新紀錄', () => {
+    const r = splitLegalBody('**1.3.0 更新**：第一行，\n接著第二行。\n\n本文。');
+    expect(r.updates).toEqual([{ version: '1.3.0', text: '第一行，接著第二行。' }]);
+    expect(r.body).toBe('本文。');
+  });
+
   it('隱私權政策：最新更新是目前版本，正文從說明開始、目錄涵蓋所有章節', () => {
     const d = legalDoc('privacy');
     const r = splitLegalBody(d.body);

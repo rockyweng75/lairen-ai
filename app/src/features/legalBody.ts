@@ -11,13 +11,17 @@ export function splitLegalBody(src: string): LegalBody {
   const updates: LegalUpdate[] = [];
   const out: string[] = [];
   let seenTitle = false;
+  /** 更新說明寫成多行時，緊接的續行併進同一筆 */
+  let inUpdate = false;
   // HTML 註解是擁有者待辦，畫面不顯示
   for (const line of src.replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
     const s = line.trim();
+    if (inUpdate && s && !/^(#|[-*]\s|>|\||\*\*\d)/.test(s)) { updates[updates.length - 1].text += s; continue; }
+    inUpdate = false;
     if (!seenTitle && /^#\s+/.test(s)) { seenTitle = true; continue; }
     if (/^版本\s*\d+\.\d+\.\d+・生效日期/.test(s)) continue;
     const u = UPDATE.exec(s);
-    if (u) { updates.push({ version: u[1], text: u[2] }); continue; }
+    if (u) { updates.push({ version: u[1], text: u[2] }); inUpdate = true; continue; }
     out.push(line);
   }
   // 版本新的在前

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View, type ScrollViewInstance, type TextInstance, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, Pressable, Text, View, type ScrollViewInstance, type TextInstance, type ViewInstance } from 'react-native';
 import { BackHeader, Button, Card, EmptyState, Screen, Section } from '../../components';
 import { Icon } from '../../components/Icon';
 import { isLegalDocId, legalDoc } from '../../data/legal';
@@ -56,7 +56,11 @@ function PolicyScreen({ doc, title, body, version, effective }: { doc: string; t
   const jump = (h: string) => {
     const el = sections[h];
     if (!el || !docRef.current) return;
-    el.measureLayout(docRef.current, (_x: number, y: number) => scroll.current?.scrollTo({ y: Math.max(0, docY.current + y - t.space[2]), animated: true }), () => 0);
+    el.measureLayout(docRef.current, (_x: number, y: number) => {
+      scroll.current?.scrollTo({ y: Math.max(0, docY.current + y - t.space[2]), animated: true });
+      // 螢幕閱讀器的焦點也移到該章節標題（網頁版沒有這個 API 就略過）
+      AccessibilityInfo.sendAccessibilityEvent?.(el, 'focus');
+    }, () => 0);
   };
   const [latest, ...past] = updates;
   return (
