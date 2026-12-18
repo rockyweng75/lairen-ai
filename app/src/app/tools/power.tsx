@@ -2,7 +2,7 @@ import { checkDevice, compareDevices, type DeviceCandidate, type DeviceSeason } 
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { Badge, BackHeader, BottomSheet, Button, Chip, FormField, Screen, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { Badge, BackHeader, BottomSheet, Button, Chip, DashedAction, EmptyState, FormField, Screen, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { loadPowerPrefs, savePowerPrefs, type PowerPrefs } from '../../features/tools/store';
 import { useTheme } from '../../theme';
 
@@ -78,8 +78,8 @@ export default function ToolPower() {
           );
         })}
       </SwipeGroup>
-      {!prefs.candidates.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>新增想買的設備；加兩台以上就能比較</Text> : null}
-      <Button label="新增設備" icon="add" variant="secondary" onPress={() => { setErr(undefined); setDraft({ ...EMPTY }); }} testID="power-add" />
+      {!prefs.candidates.length ? <EmptyState icon="utility" text="還沒有要比較的設備。加兩台以上就能比較一年用電與電費。" testID="power-empty" /> : null}
+      <DashedAction label="新增設備（例：變頻冷氣 A 款）" onPress={() => { setErr(undefined); setDraft({ ...EMPTY }); }} testID="power-add" />
       <Text style={[t.type.caption, { color: t.c.muted }]}>僅為估算，實際用電依使用習慣而定。只存在這台手機。</Text>
 
       <BottomSheet visible={!!draft} onClose={() => setDraft(null)} title={draft?.id ? '編輯設備' : '新增設備'} testID="power-sheet"

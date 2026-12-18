@@ -1,7 +1,7 @@
 import { conversionPreview, DOCUMENT_LABEL, REQUIRED_DOCUMENTS, toBase, validateConversions, type DocumentType } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, Switch, Text, View } from 'react-native';
-import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl } from '../components';
+import { Image, Pressable, Text, View } from 'react-native';
+import { BottomSheet, Button, Chip, DateField, FormField, isIsoDate, SegmentedControl, Toggle } from '../components';
 import { ItemRow } from '../data/inventory';
 import { mutations } from '../data/mutations';
 import { PickedPhoto, pickPhoto } from '../data/pickPhoto';
@@ -182,7 +182,7 @@ export function ItemSheet({ visible, onClose, editing, onSaved }: { visible: boo
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>追蹤效期</Text>
               <Text style={[t.type.caption, { color: t.c.muted }]}>食品建議開啟；可不填，之後再補</Text>
             </View>
-            <Switch value={trackExpiry} onValueChange={setTrackExpiry} trackColor={{ true: t.accent, false: t.c.fieldBorder }} testID="item-track-expiry" accessibilityLabel="追蹤效期" />
+            <Toggle value={trackExpiry} onValueChange={setTrackExpiry} testID="item-track-expiry" accessibilityLabel="追蹤效期" />
           </View>
         </>
       ) : null}

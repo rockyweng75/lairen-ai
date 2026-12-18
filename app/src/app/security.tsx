@@ -1,7 +1,7 @@
 import { BACKUP_PART_LABEL, BACKUP_PARTS, passphraseProblem, pinCheckText, pinProblem, type BackupPart } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Share, Switch, Text, View } from 'react-native';
-import { BackHeader, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, SegmentedControl, Section, useToast } from '../components';
+import { Pressable, Share, Text, View } from 'react-native';
+import { BackHeader, BottomSheet, Button, Card, Chip, ConfirmDialog, FormField, Notice, QrCode, Screen, SegmentedControl, Section, useToast, Toggle } from '../components';
 import { getSecurityState, isDowngrade, LEVEL_INFO, levelProblem, setAppLock, setLockTimeout, setModuleLock, setRememberByok, setSecurityLevel, type AppLockSettings, type LockTimeout, type SecurityLevel, type SecurityState } from '../data/secrets';
 import { authenticate, lockAvailable, TIMEOUT_OPTIONS, timeoutLabel } from '../data/appLock';
 import { effectiveTimeout, isLockOn, lockableModules, lockMethodProblem, toggleModuleLock, type LockKey } from '../data/moduleLock';
@@ -317,10 +317,9 @@ export default function SecuritySettings() {
               <Text style={[t.type.body, { color: t.c.ink }]}>新裝置加入需要硬體證明</Text>
               <Text style={[t.type.caption, { color: t.c.muted }]}>用 Android 的硬體證明確認身分金鑰在安全晶片內（手機上離線驗證）。沒通過的裝置換金鑰時拿不到新金鑰。</Text>
             </View>
-            <Switch
+            <Toggle
               value={hs.rule.requireAttestation}
               onValueChange={(v) => (v ? setRuleConfirm('attest-on') : void changeRule({ requireAttestation: false }, '已關閉「新裝置需要硬體證明」', true))}
-              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
               accessibilityLabel="新裝置加入需要硬體證明"
               testID="rule-attestation"
             />
@@ -351,11 +350,10 @@ export default function SecuritySettings() {
                 {hs.selfHost ? '同步目的地是家裡的伺服器：可放寬傳輸與驗證，資料加密不變。' : '同步網址是家裡的私有網段（或下面標記為自架）才能開啟。'}
               </Text>
             </View>
-            <Switch
+            <Toggle
               value={hs.rule.trustedSelfHost}
               disabled={!hs.selfHost && !hs.rule.trustedSelfHost}
               onValueChange={(v) => (v ? setRuleConfirm('selfhost-on') : void changeRule({ trustedSelfHost: false }, '已關閉「信任的自架環境」'))}
-              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
               accessibilityLabel="信任的自架環境"
               testID="rule-selfhost"
             />
@@ -363,7 +361,7 @@ export default function SecuritySettings() {
           {secret?.sync?.kind === 'relay' && !selfHostEligible(secret.sync) ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
               <Text style={[t.type.control, { color: t.c.ink2, flex: 1 }]}>這台把同步網址標記為自架（例如 nas.local）</Text>
-              <Switch value={hs.marked} onValueChange={(v) => void hs.setMarked(v)} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="標記為自架" testID="rule-selfhost-mark" />
+              <Toggle value={hs.marked} onValueChange={(v) => void hs.setMarked(v)} accessibilityLabel="標記為自架" testID="rule-selfhost-mark" />
             </View>
           ) : null}
         </Section>
@@ -390,10 +388,9 @@ export default function SecuritySettings() {
                 <Text style={[t.type.body, { color: t.c.ink }]}>只接受裝置簽章</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>全家共用。已登記 {relayState.devices.length} 台裝置。</Text>
               </View>
-              <Switch
+              <Toggle
                 value={relayState.signedOnly}
                 onValueChange={(v) => setConfirmSigned(v)}
-                trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel="只接受裝置簽章"
                 testID="relay-signed-only"
               />
@@ -424,10 +421,9 @@ export default function SecuritySettings() {
               <Text style={[t.type.body, { color: t.c.ink }]}>在這台電腦記住自備金鑰</Text>
               <Text style={[t.type.caption, { color: t.c.muted }]}>線上模型、生活資訊的金鑰。關閉時只保留到關閉分頁為止。</Text>
             </View>
-            <Switch
+            <Toggle
               value={state?.rememberByok ?? false}
               onValueChange={(v) => { void setRememberByok(v).then(() => { toast.show({ message: v ? '已記住自備金鑰' : '已改成只保留到關閉分頁' }); return refresh(); }); }}
-              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
               accessibilityLabel="在這台電腦記住自備金鑰"
               testID="security-remember-byok"
             />
@@ -440,11 +436,10 @@ export default function SecuritySettings() {
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
               <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>使用 App 鎖</Text>
-              <Switch
+              <Toggle
                 value={!!state?.appLock}
                 disabled={!lockOk?.ok || state?.level === 'enhanced' || state?.level === 'highest'}
                 onValueChange={(v) => void changeLock(v ? { mode: 'app', timeoutMin: 5 } : null)}
-                trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel="使用 App 鎖"
                 testID="security-lock-toggle"
               />
@@ -478,11 +473,10 @@ export default function SecuritySettings() {
         {lockableModules().map((m) => (
           <View key={m.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.size.touch }}>
             <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{m.name}</Text>
-            <Switch
+            <Toggle
               value={isLockOn(modules.settings, m.key)}
               disabled={!!methodProblem && !isLockOn(modules.settings, m.key)}
               onValueChange={(v) => void changeModule(m.key, v)}
-              trackColor={{ true: t.accent, false: t.c.fieldBorder }}
               accessibilityLabel={`${m.name}進入時需要驗證`}
               testID={`module-lock-${m.key}`}
             />
@@ -578,7 +572,7 @@ export default function SecuritySettings() {
             {BACKUP_PARTS.map((k) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size.touch }}>
                 <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{BACKUP_PART_LABEL[k]}</Text>
-                <Switch value={parts.includes(k)} onValueChange={(on) => setParts((x) => (on ? [...new Set([...x, k])] : x.filter((y) => y !== k)))} accessibilityLabel={BACKUP_PART_LABEL[k]} testID={`backup-part-${k}`} />
+                <Toggle value={parts.includes(k)} onValueChange={(on) => setParts((x) => (on ? [...new Set([...x, k])] : x.filter((y) => y !== k)))} accessibilityLabel={BACKUP_PART_LABEL[k]} testID={`backup-part-${k}`} />
               </View>
             ))}
             <Text style={[t.type.caption, { color: t.c.muted }]}>沒放入的項目換手機後要重新設定：自備金鑰要重新輸入、親友圈要請親友重新邀請。App 內 PIN、App 鎖與模組上鎖不會放進備份，換手機後重新設定即可；分享給家人的金鑰也要在新手機重新開啟分享。</Text>

@@ -4,9 +4,9 @@ import {
 } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Badge, BottomSheet, Button, Card, Chip, FormField, Notice, Stepper, useToast } from '../components';
+import { BackHeader, Badge, BottomSheet, Button, Card, Chip, FormField, Notice, Stepper, useToast, Toggle } from '../components';
 import { PurchaseMetaEditor, usePurchaseMeta } from '../features/PurchaseMeta';
 import { ScanCamera } from '../features/ScanCamera';
 import { itemViews, type ItemView } from '../data/inventory';
@@ -263,7 +263,7 @@ export default function Scan() {
                 <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>連續掃描</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>已綁定的條碼確認後直接掃下一個</Text>
               </View>
-              <Switch value={continuous} onValueChange={setContinuous} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="連續掃描" testID="scan-continuous" />
+              <Toggle value={continuous} onValueChange={setContinuous} accessibilityLabel="連續掃描" testID="scan-continuous" />
             </View>
             <Text style={[t.type.caption, { color: t.c.muted }]}>可以掃商品條碼，或電子發票左側的 QR Code。</Text>
             <Button label="從相簿選擇" icon="photo" variant="outline" size="md" block loading={reading} onPress={() => void fromLibrary()} testID="scan-library" />

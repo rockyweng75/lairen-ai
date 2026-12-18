@@ -2,8 +2,8 @@ import type { ReportSection } from '@home/shared';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Platform, Pressable, Share, Switch, Text, View } from 'react-native';
-import { BackHeader, Button, Card, ConfirmDialog, FormField, Notice, Screen, Section, useToast } from '../../components';
+import { Image, Platform, Pressable, Share, Text, View } from 'react-native';
+import { BackHeader, Button, Card, ConfirmDialog, FormField, Notice, Screen, Section, useToast, Toggle } from '../../components';
 import { clearDiag, diagEntries, subscribeDiag } from '../../data/diagLog';
 import { buildSections, feedbackUrl, finalText, finalTitle, quota, screenshotFrom, submitFeedback } from '../../data/feedback';
 import { pickPhoto } from '../../data/pickPhoto';
@@ -165,7 +165,7 @@ export default function Feedback() {
             <Text style={[t.type.body, { color: t.c.ink }]}>附上日誌</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]} testID="feedback-log-count">{`最近 2 天、${logCount} 筆：錯誤、畫面切換、同步、外部資料、App 狀態。已模糊化，送出前可以再看一次。`}</Text>
           </View>
-          <Switch value={includeLogs} onValueChange={setIncludeLogs} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="附上日誌" testID="feedback-include-logs" />
+          <Toggle value={includeLogs} onValueChange={setIncludeLogs} accessibilityLabel="附上日誌" testID="feedback-include-logs" />
         </View>
         {logCount ? <Button label="清除日誌" variant="danger-outline" size="sm" onPress={() => setConfirmClear(true)} style={{ alignSelf: 'flex-start' }} testID="feedback-clear-logs" /> : null}
       </Section>

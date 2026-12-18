@@ -38,6 +38,7 @@ const due = (offset) => { const d = taipei(offset); return { month: Number(d.sli
   // ── 固定支出頁：從範本加入電費（每兩個月，單／雙月依這個月）與地價稅（改到這個月方便測） ──
   await A.goto(`${URL}/ledger/bills`);
   await A.getByTestId('bill-add').click();
+  await A.getByTestId('bill-tpl-toggle').click();
   await A.getByTestId('bill-tpl-electricity').click();
   const e = due(2);
   await A.getByTestId(`bill-oddeven-${e.month % 2 ? 'odd' : 'even'}`).click();
@@ -46,6 +47,7 @@ const due = (offset) => { const d = taipei(offset); return { month: Number(d.sli
   await toast(/已新增固定支出「電費」/);
 
   await A.getByTestId('bill-add').click();
+  await A.getByTestId('bill-tpl-toggle').click();
   await A.getByTestId('bill-tpl-landTax').click();
   const l = due(5);
   await A.getByTestId(`bill-month-${l.month}`).click();

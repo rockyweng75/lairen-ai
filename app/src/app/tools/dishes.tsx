@@ -1,7 +1,7 @@
 import { BUILTIN_DISHES, DISH_AI_SYSTEM, DISH_CAT_LABEL, DISH_CATS, DISH_TAGS, isSeasoning, parseDishAi, type Dish, type DishCat, type Ingredient } from '@home/shared';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { BackHeader, BottomSheet, Button, Chip, FormField, Screen, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
+import { BackHeader, BottomSheet, Button, Chip, DashedAction, EmptyState, FormField, Screen, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { myDishes } from '../../data/dishes';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
@@ -82,10 +82,11 @@ export default function ToolDishes() {
           </SwipeRow>
         ))}
       </SwipeGroup>
-      {!mine.length ? <Text style={[t.type.caption, { color: t.c.muted }]}>還沒有我的菜色。</Text> : null}
-      <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-        <Button label="新增菜色" icon="add" onPress={() => open(toDraft(null))} testID="dish-new" />
-        <Button label="從家常菜複製" icon="add" variant="secondary" onPress={() => { setQ(''); setPicking(true); }} testID="dish-copy" />
+      {!mine.length ? <EmptyState icon="dining" text="還沒有我的菜色。例：阿嬤的滷肉。可以自己新增，或從家常菜複製後改材料。" testID="dish-empty" /> : null}
+      {/* issue 241：新增入口統一用虛線主色按鈕 */}
+      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+        <DashedAction label="新增菜色" onPress={() => open(toDraft(null))} testID="dish-new" style={{ flex: 1 }} />
+        <DashedAction label="從家常菜複製" icon="add" onPress={() => { setQ(''); setPicking(true); }} testID="dish-copy" style={{ flex: 1 }} />
       </View>
 
       <BottomSheet visible={picking} onClose={() => setPicking(false)} title="從家常菜複製" testID="dish-pick-sheet">

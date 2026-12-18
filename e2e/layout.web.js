@@ -133,6 +133,38 @@ const APP = 'http://localhost:8081';
   await A.getByTestId('report-empty').waitFor();
   check((await A.getByTestId('report-bars').count()) === 0, '報表沒有支出時收起長條圖');
 
+  // issue 239：開關開啟時軌道與圓鈕都不是網頁預設的青綠色（家庭計劃新增行程「整天」）
+  await A.goto(`${APP}/plans`);
+  await A.getByTestId('plan-add').click();
+  const sw = await A.locator('[role="switch"]').first().evaluate((e) => {
+    const parent = e.parentElement; const divs = [...parent.querySelectorAll('div')].map((d) => getComputedStyle(d).backgroundColor);
+    return divs;
+  });
+  check(!sw.includes('rgb(0, 150, 136)'), `開關沒有預設青綠圓鈕（${sw.join(' ')}）`);
+  // issue 240：儲蓄目標顏色有色塊
+  await A.goto(`${APP}/plans/goals`);
+  await A.getByTestId('goal-add').click();
+  check((await A.getByTestId('goal-color-plans-swatch').count()) === 1, '儲蓄目標顏色選項有色塊');
+  // issue 241：小工具空白狀態用 EmptyState、新增入口為虛線按鈕
+  await A.goto(`${APP}/tools/dishes`);
+  await A.getByTestId('dish-empty').waitFor();
+  const dashed = async (id) => A.getByTestId(id).evaluate((e) => getComputedStyle(e).borderStyle);
+  check((await dashed('dish-new')) === 'dashed' && (await dashed('dish-copy')) === 'dashed', '我的菜色：空白提示＋虛線新增按鈕');
+  await A.goto(`${APP}/tools/power`);
+  await A.getByTestId('power-empty').waitFor();
+  check((await dashed('power-add')) === 'dashed', '耗電評估：空白提示＋虛線新增按鈕');
+  // issue 242：新增固定支出先看到名稱，範本收合
+  await A.goto(`${APP}/ledger/bills`);
+  await A.getByTestId('bill-add').click();
+  await A.getByTestId('bill-name').waitFor();
+  await A.waitForTimeout(800); // 等 BottomSheet 滑上來
+  check((await A.getByTestId('bill-tpl-electricity').count()) === 0, '新增固定支出：範本預設收合');
+  const nameY = await A.getByTestId('bill-name').evaluate((e) => e.getBoundingClientRect().top);
+  check(nameY < 844 * 0.6, `新增固定支出：名稱在第一屏（${Math.round(nameY)}px）`);
+  await A.getByTestId('bill-tpl-toggle').click();
+  await A.getByTestId('bill-tpl-electricity').click();
+  check((await A.getByTestId('bill-name').inputValue()) === '電費' && (await A.getByTestId('bill-tpl-electricity').count()) === 0, '選範本後帶入名稱並收合');
+
   // issue 213：深色模式手機條碼頁標題可讀（標題色與頁面底色不同）
   const D = await setup('dark');
   await D.goto(`${APP}/carrier`);

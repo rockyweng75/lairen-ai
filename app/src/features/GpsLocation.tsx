@@ -1,7 +1,7 @@
 import { gpsStatusText, type GpsState } from '@home/shared';
 import { useState } from 'react';
-import { Linking, Platform, Switch, Text, View } from 'react-native';
-import { Button, Card, Notice, useToast } from '../components';
+import { Linking, Platform, Text, View } from 'react-native';
+import { Button, Card, Notice, useToast, Toggle } from '../components';
 import { declineGps, enableGps, turnOffGps } from '../data/gps';
 import { emitLifeChange } from '../data/life';
 import { runLifeRefresh, whenLifeReady } from '../data/lifeRefresh';
@@ -89,7 +89,7 @@ export function GpsSettingRow({ gps, manualDistricts }: { gps: GpsState; manualD
           <Text style={[t.type.body, { color: t.c.ink }]}>目前位置</Text>
           <Text style={[t.type.caption, { color: t.c.muted }]} testID="life-gps-district">{gps.enabled ? (gps.district ? `${gps.district}（今天頁顯示）` : '還沒有定位成功') : '關閉時只用下面手動選的地點'}</Text>
         </View>
-        <Switch value={gps.enabled} disabled={busy} onValueChange={(v) => void toggle(v)} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用目前位置看天氣" testID="life-gps-toggle" />
+        <Toggle value={gps.enabled} disabled={busy} onValueChange={(v) => void toggle(v)} accessibilityLabel="使用目前位置看天氣" testID="life-gps-toggle" />
       </View>
       <GpsStatus gps={gps} />
       {gps.enabled && gps.failure === 'denied' && Platform.OS !== 'web' ? <Button label="開啟手機設定" variant="outline" size="sm" onPress={openSettings} testID="life-gps-open-settings" /> : null}

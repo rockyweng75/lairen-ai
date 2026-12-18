@@ -87,8 +87,9 @@ export default function PlanGoals() {
             <FormField label="名稱" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} placeholder="例：暑假旅行" error={error} testID="goal-name" />
             <FormField label="目標金額" value={form.amount} onChangeText={(v) => setForm({ ...form, amount: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="NT$" testID="goal-amount" />
             <DateField label="目標日" value={form.date} onChange={(v) => setForm({ ...form, date: v })} testID="goal-date" />
-            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-              {COLORS.map((c) => <Chip key={c} role="radio" label={{ plans: '玫瑰', member1: '青綠', member3: '藍', ledger: '金', vehicle: '靛' }[c]} selected={form.color === c} onPress={() => setForm({ ...form, color: c })} />)}
+            <Text style={[t.type.label, { color: t.c.ink2 }]}>顏色</Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="顏色" style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+              {COLORS.map((c) => <Chip key={c} role="radio" swatch={t.c[c]} label={{ plans: '玫瑰', member1: '青綠', member3: '藍', ledger: '金', vehicle: '靛' }[c]} selected={form.color === c} onPress={() => setForm({ ...form, color: c })} testID={`goal-color-${c}`} />)}
             </View>
           </>
         ) : null}

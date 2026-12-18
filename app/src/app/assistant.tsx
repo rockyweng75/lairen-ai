@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Chip, ConfirmDialog, SegmentedControl, useToast } from '../components';
+import { BackHeader, BottomSheet, Button, Chip, ConfirmDialog, SegmentedControl, useToast, Toggle } from '../components';
 import { Icon } from '../components/Icon';
 import { onlineReady, type OnlineSettings } from '../data/onlineModel';
 import { pickPhoto } from '../data/pickPhoto';
@@ -140,7 +140,7 @@ export default function Assistant() {
             <Text style={[t.type.body, { color: t.c.ink }]}>使用手機上的模型</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>關閉後只用內建規則解析，資料一樣不離開手機</Text>
           </View>
-          <Switch value={deviceModel} onValueChange={(v) => chat.setAccess({ ...(chat.access ?? {}), aiLocal: v })} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="使用手機上的模型" testID="ai-device-model" />
+          <Toggle value={deviceModel} onValueChange={(v) => chat.setAccess({ ...(chat.access ?? {}), aiLocal: v })} accessibilityLabel="使用手機上的模型" testID="ai-device-model" />
         </View>
         {voice.present ? (
           <>
@@ -151,7 +151,7 @@ export default function Assistant() {
                 <Text style={[t.type.caption, { color: t.c.muted }]}>App 開著時聽喚醒詞，可以直接接指令：「來人啊，衛生紙剩兩包」。只用手機上的離線辨識，聲音不離開手機；App 到背景就停止收音。</Text>
                 {!wakeOffline ? <Text style={[t.type.caption, { color: t.c.warning }]} testID="ai-wake-offline">這支手機沒有離線語音辨識，不能開喚醒（可以在系統設定下載離線語音）。麥克風鍵仍可使用。</Text> : null}
               </View>
-              <Switch value={wakeOn} disabled={!wakeOffline && !wakeOn} onValueChange={(v) => { if (v) setWakeConfirm(true); else void setWakeOn(false); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="喊來人啊叫助手" testID="ai-wake" />
+              <Toggle value={wakeOn} disabled={!wakeOffline && !wakeOn} onValueChange={(v) => { if (v) setWakeConfirm(true); else void setWakeOn(false); }} accessibilityLabel="喊來人啊叫助手" testID="ai-wake" />
             </View>
             {wakeOn && !voice.available() ? <Text style={[t.type.caption, { color: t.c.warning }]}>這支手機沒有可用的語音辨識服務。</Text> : null}
           </>

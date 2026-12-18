@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
-import { Card, useToast } from '../../components';
+import { Text, View } from 'react-native';
+import { Card, useToast, Toggle } from '../../components';
 import { Icon } from '../../components/Icon';
 import { isModuleOn } from '../../data/modules';
 import { useSession } from '../../data/session';
@@ -27,7 +27,7 @@ export function PetPushSettings() {
         <Text style={[t.type.body, { color: t.c.ink }]}>{label}</Text>
         <Text style={[t.type.caption, { color: t.c.muted }]}>{hint}</Text>
       </View>
-      <Switch value={on} onValueChange={onChange} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel={label} testID={testID} />
+      <Toggle value={on} onValueChange={onChange} accessibilityLabel={label} testID={testID} />
     </View>
   );
   const mine = prefs.pushMine !== false, family = prefs.pushFamily !== false;

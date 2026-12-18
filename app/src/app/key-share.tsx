@@ -1,7 +1,7 @@
 import { KEY_SHARE_CONSOLE, KEY_SHARE_LABEL, SHAREABLE_SERVICES, type KeyShareService } from '@home/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Switch, Text, View } from 'react-native';
-import { BackHeader, Button, ConfirmDialog, Notice, Screen, Section, useToast } from '../components';
+import { Linking, Text, View } from 'react-native';
+import { BackHeader, Button, ConfirmDialog, Notice, Screen, Section, useToast, Toggle } from '../components';
 import { loadOwnSecrets, mySharedServices, onOwnKeyChange, ownSecretFor, shareRows } from '../data/keyShare';
 import { useSession } from '../data/session';
 import { useKeyShare, useMemberName } from '../features/keyShare/useKeyShare';
@@ -59,11 +59,10 @@ export default function KeyShareScreen() {
                 <Text style={[t.type.body, { color: t.c.ink }]}>{KEY_SHARE_LABEL[s]}</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>{on ? `已分享給家人（第 ${versions[s] ?? 1} 版）` : have[s] ? '只有這台在用' : '這台還沒有設定這把金鑰'}</Text>
               </View>
-              <Switch
+              <Toggle
                 value={on}
                 disabled={deviceRevoked || (!on && !have[s])}
                 onValueChange={(v) => { if (v) setConfirm(s); else void toggle(s, false); }}
-                trackColor={{ true: t.accent, false: t.c.fieldBorder }}
                 accessibilityLabel={`分享「${KEY_SHARE_LABEL[s]}」給家人`}
                 testID={`keyshare-toggle-${s}`}
               />
@@ -84,10 +83,9 @@ export default function KeyShareScreen() {
             <Text style={[t.type.body, { color: t.c.ink }]}>使用家人分享的金鑰</Text>
             <Text style={[t.type.caption, { color: t.c.muted }]}>自己有填的金鑰一律優先。關閉後這台只用自己的金鑰。</Text>
           </View>
-          <Switch
+          <Toggle
             value={!(ks?.optOut ?? false)}
             onValueChange={(v) => { void setKeyShareOptOut(!v).then(() => toast.show({ message: v ? '已改成使用家人分享的金鑰' : '已改成只用自己的金鑰', onUndo: async () => { await setKeyShareOptOut(v); } })); }}
-            trackColor={{ true: t.accent, false: t.c.fieldBorder }}
             accessibilityLabel="使用家人分享的金鑰"
             testID="keyshare-use-shared"
           />

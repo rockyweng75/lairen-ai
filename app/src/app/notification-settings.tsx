@@ -1,8 +1,8 @@
 import { AUDIENCE_LABEL, CATEGORY_LABEL, DELIVERY_LABEL, NOTIFY_CATEGORIES, type Audience, type Delivery, type NotifyCategory, DEFAULT_EVENING } from '@home/shared';
 import { useEffect, useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, Card, Chip, FormField, SegmentedControl, useToast } from '../components';
+import { BackHeader, Card, Chip, FormField, SegmentedControl, useToast, Toggle } from '../components';
 import { prefsOf, rulesOf } from '../data/notifications';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
@@ -78,7 +78,7 @@ export default function NotificationSettings() {
         <Card style={{ gap: t.space[3] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>時間（只影響你）</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-            <Switch value={quiet} onValueChange={(v) => { setQuiet(v); saveTimes({ quiet: v }); }} trackColor={{ true: t.accent, false: t.c.fieldBorder }} accessibilityLabel="勿擾時段" testID="ns-quiet" />
+            <Toggle value={quiet} onValueChange={(v) => { setQuiet(v); saveTimes({ quiet: v }); }} accessibilityLabel="勿擾時段" testID="ns-quiet" />
             <Text style={[t.type.control, { color: t.c.ink, flex: 1 }]}>勿擾時段（只累積，不推播）</Text>
           </View>
           {quiet ? (
