@@ -1,4 +1,4 @@
-import { Switch, type SwitchProps } from 'react-native';
+import { Platform, Switch, type SwitchProps } from 'react-native';
 import { useTheme } from '../theme';
 
 /**
@@ -14,8 +14,8 @@ export function Toggle(props: Omit<SwitchProps, 'trackColor' | 'thumbColor' | 'i
       trackColor={{ true: t.accent, false: t.c.fieldBorder }}
       thumbColor={on ? t.c.onAccent : t.c.muted}
       ios_backgroundColor={t.c.fieldBorder}
-      // 網頁版圓鈕顏色另用 activeThumbColor
-      {...({ activeThumbColor: t.c.onAccent, activeTrackColor: t.accent } as object)}
+      // 網頁版開啟時的圓鈕顏色另用 activeThumbColor（原生不認得這個屬性，只在網頁傳）
+      {...(Platform.OS === 'web' ? ({ activeThumbColor: t.c.onAccent, activeTrackColor: t.accent } as object) : {})}
     />
   );
 }
