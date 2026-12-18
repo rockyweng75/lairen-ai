@@ -63,6 +63,18 @@ const check = (ok, name) => { results.push([!!ok, name]); console.log(`${ok ? '�
     await A.getByTestId('consent-open-privacy').click();
     await A.getByTestId('legal-doc-privacy').waitFor();
     check(/不收集、不上傳個人資料/.test(await A.getByTestId('legal-doc-body').textContent()), '使用聲明可開啟隱私權政策全文');
+    {
+      const body = await A.getByTestId('legal-doc-body').textContent();
+      check(!/隱私權政策版本|生效日期 20|更新\*\*|1\.2\.0 更新重點/.test(body) && (await A.getByText('來人 AI 隱私權政策').count()) === 0, '本文不重複標題、版本行與更新紀錄');
+      check(/這一版更新（1\.\d+\.\d+）/.test(await A.getByTestId('legal-latest-update').textContent()), '最上面顯示這一版更新');
+      check(!(await A.getByTestId('legal-older-updates').isVisible().catch(() => false)), '過去的更新預設收起');
+      await A.getByTestId('legal-older-toggle').click();
+      check(/1\.2\.0/.test(await A.getByTestId('legal-older-updates').textContent()), '按「看過去的更新」展開舊紀錄');
+      await A.getByTestId('legal-toc-2').click();
+      await A.waitForTimeout(800);
+      const box = await A.getByRole('heading', { name: /^3\. / }).first().boundingBox();
+      check(box && box.y >= 0 && box.y < 120, '點目錄跳到該章節');
+    }
     await A.goBack();
 
     // 勾選 → 同意 → 首次設定
