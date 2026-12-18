@@ -910,3 +910,4 @@
 - #236 固定支出總額卡改用收據紙（`Paper receipt`），與總覽一致
 - #237 空白提示統一為「狀態。例：…。按右下 ＋ 新增。」，寫進 EmptyState README；SegmentedControl README 補「頁內不疊第二條分段切換」
 - 驗證：app 626、tsc、web export、深淺色截圖；e2e layout（新增 6 項檢查）、today、calendar、bills、modules、anniversary、poll、plan-push、m2、personal-key、nav 通過
+- relay 開發指令修復：relay 已升到 TypeScript 7（沒有 JS API），ts-node 會在啟動時出錯；`npm run dev -w relay` 改為先 tsc 編譯再執行 `dist/main.js`，移除 ts-node；`npm start -w relay` 原本指到 `dist/server.js`（只匯出、不會啟動），改為 `dist/main.js`（與 Dockerfile 相同）
