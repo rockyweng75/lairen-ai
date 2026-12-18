@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, EmptyState, Fab, fabClearance, ModuleHeader, Notice, SegmentedControl, SwipeGroup, SwipeRow, useToast } from '../../../components';
+import { Badge, EmptyState, Fab, fabClearance, ModuleHeader, Notice, Paper, PaperText, SwipeGroup, SwipeRow, useToast } from '../../../components';
 import { IconTile } from '../../../components/Icon';
 import { billMonth } from '../../../data/bills';
 import { mutations } from '../../../data/mutations';
@@ -12,6 +12,7 @@ import { useToday } from '../../../data/today';
 import { SensitiveGate, useSensitiveScreen } from '../../../features/AppLock';
 import { BILL_TONE, BillSheet, dueBadge, PayBillSheet, useBills } from '../../../features/BillSheets';
 import { LEDGER_ICON } from '../../../features/icons';
+import { LedgerScope } from '../../../features/LedgerScope';
 import { useTheme } from '../../../theme';
 
 
@@ -86,13 +87,14 @@ export default function Bills() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.ledgerBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[4] }}>
         <ModuleHeader title="固定支出" testID="bills-switch" />
-        <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'shared', label: '家庭共用' }, { value: 'personal', label: '我的個人帳' }]} testID="bills-scope" />
+        <LedgerScope value={scope} onChange={setScope} testID="bills-scope" />
         {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以查看個人帳" /> : (<>
-          <View style={{ backgroundColor: t.c.ledgerHero, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[2] }} testID="bills-hero">
-            <Text style={[t.type.label, { color: t.c.ledgerHeroMuted }]}>本月固定支出</Text>
-            <Text style={[t.type.display, { color: t.c.ledgerOnHero }]} testID="bills-total">{formatNtd(sum.total)}</Text>
-            <Text style={[t.type.caption, { color: t.c.ledgerHeroMuted }]} testID="bills-pending">待繳 {sum.pending} 筆{sum.unknownAmount ? `・${sum.unknownAmount} 筆金額待輸入` : ''}</Text>
-          </View>
+          {/* issue 236：和家計簿總覽一樣用收據紙 */}
+          <Paper variant="receipt" pageBg={t.c.ledgerBg} testID="bills-hero" style={{ marginHorizontal: t.space[2] }}>
+            <PaperText kind="label">本月固定支出</PaperText>
+            <PaperText kind="number" testID="bills-total">{formatNtd(sum.total)}</PaperText>
+            <PaperText kind="muted" testID="bills-pending">待繳 {sum.pending} 筆{sum.unknownAmount ? `・${sum.unknownAmount} 筆金額待輸入` : ''}</PaperText>
+          </Paper>
           {all.cal == null && bills.length ? <Notice tone="info" text="假日資料未更新：截止日遇假日暫不順延，連線後自動更新。" testID="bills-no-calendar" /> : null}
 
           <View style={{ gap: t.space[2] }} testID="bills-urgent">
@@ -110,7 +112,7 @@ export default function Bills() {
 
           <View style={{ gap: t.space[2] }} testID="bills-all">
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>全部・{bills.length}</Text>
-            {!bills.length ? <EmptyState icon="tax" text={scope === 'personal' ? '沒有個人的固定支出。個人帳只有你看得到，也只在你的裝置提醒。' : '還沒有固定支出。按右下「新增」從範本加入電費、管理費、稅費…'} /> : null}
+            {!bills.length ? <EmptyState icon="tax" text={scope === 'personal' ? '沒有個人的固定支出。個人帳只有你看得到，也只在你的裝置提醒。' : '還沒有固定支出。例：電費、管理費、稅費，可從範本加入。按右下 ＋ 新增。'} /> : null}
             <SwipeGroup>
               {bills.map((b) => {
                 const c = ledgerCategory(b.category);

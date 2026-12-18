@@ -901,3 +901,13 @@
 - 服務條款、隱私權政策：拿掉本文重複的「# 標題」與「版本…生效日期」（頁首已顯示）；開頭的「X.Y.Z 更新」段落收成「這一版更新」卡片，過去的更新按「看過去的更新（N）」展開；新增目錄（二級章節），點了跳到該章節（點擊時才量位置，展開更新紀錄後仍準確）
 - 新增 `app/src/features/legalBody.ts`（splitLegalBody）與單元測試；Screen 新增 `scrollRef`；e2e legal 增加 5 項（36 項通過）
 - 文件來源（app/assets/legal）不變，程式授權頁不變
+
+## 2026-12-18 #232～#237 介面檢討（二）
+- #232 今天頁首有日期時不顯示家庭名稱（模組選單標題看得到），同步狀態只留圓點，點了用提示列說明（`SyncStatus compact`）
+- #233 家庭計劃：成員篩選與月曆／清單切換併成一排，390×844 月份標題約在 249px
+- #234 家計簿總覽、固定支出的「家庭共用／我的個人帳」改用 Chip（`LedgerScope`），分頁下方只剩一條分段切換
+- #235 報表近 6 個月都沒有支出時收起長條圖與支出分布，只顯示空白提示
+- #236 固定支出總額卡改用收據紙（`Paper receipt`），與總覽一致
+- #237 空白提示統一為「狀態。例：…。按右下 ＋ 新增。」，寫進 EmptyState README；SegmentedControl README 補「頁內不疊第二條分段切換」
+- 驗證：app 626、tsc、web export、深淺色截圖；e2e layout（新增 6 項檢查）、today、calendar、bills、modules、anniversary、poll、plan-push、m2、personal-key、nav 通過
+- relay 開發指令修復：relay 已升到 TypeScript 7（沒有 JS API），ts-node 會在啟動時出錯；`npm run dev -w relay` 改為先 tsc 編譯再執行 `dist/main.js`，移除 ts-node；`npm start -w relay` 原本指到 `dist/server.js`（只匯出、不會啟動），改為 `dist/main.js`（與 Dockerfile 相同）

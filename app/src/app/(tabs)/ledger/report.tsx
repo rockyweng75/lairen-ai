@@ -21,13 +21,16 @@ export default function LedgerReport() {
   const change = prev.expense > 0 && month !== series[0].month ? Math.round((summary.expense / prev.expense - 1) * 100) : null;
   const hints = ledgerHints({ month, byCategory: expenseByCategory(entries, month), prevAvg: prevAverage(entries, month), budgets: budgetsFor(sync, month), unplanned: unplannedFor(sync, month) });
   const total = Math.max(1, summary.expense);
+  // issue 235：近 6 個月都沒有支出時收起長條圖，只留空白提示
+  const anyExpense = series.some((x) => x.expense > 0);
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.ledgerBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 40, gap: t.space[4] }}>
         <ModuleHeader title="報表" />
         <Text style={[t.type.caption, { color: t.c.muted }]}>家庭共用帳・近 6 個月支出</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 160, gap: t.space[2] }} accessibilityRole="tablist">
+        {!anyExpense ? <EmptyState icon="report" text="近 6 個月還沒有支出。記帳後，這裡會比較每個月花了多少。" testID="report-empty" /> : (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 160, gap: t.space[2] }} accessibilityRole="tablist" testID="report-bars">
           {series.map((x) => {
             const on = x.month === month;
             return (
@@ -38,6 +41,7 @@ export default function LedgerReport() {
             );
           })}
         </View>
+        )}
 
         <Card testID="report-metrics">
           <Text style={[t.type.label, { color: t.c.muted }]}>{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</Text>
@@ -60,7 +64,7 @@ export default function LedgerReport() {
           </View>
         ) : null}
 
-        <View style={{ gap: t.space[2] }}>
+        {anyExpense ? <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>支出分布</Text>
           {!summary.byCategory.length ? <EmptyState icon="report" text="這個月沒有支出。" /> : null}
           {summary.byCategory.map((c) => (
@@ -72,7 +76,7 @@ export default function LedgerReport() {
               <Text style={[t.type.caption, { color: t.c.ink2, width: 40, textAlign: 'right' }]}>{Math.round((c.amount / total) * 100)}%</Text>
             </View>
           ))}
-        </View>
+        </View> : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -29,7 +29,6 @@ const SHOTS = process.argv[2] ?? '.';
   // ── 底部選單（#63）：今天、物品、來人、採購、家計簿（沒有「位置」「家庭」）──
   const tabs = await A.locator('[data-testid^="tab-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   console.log('tabs:', tabs.join(','));
-  console.log('header household:', await A.getByTestId('header-household').textContent());
 
   // ── 模組選單（BottomSheet）：模組＋今日摘要＋全家共用入口 ──
   await A.getByTestId('module-switch').click();

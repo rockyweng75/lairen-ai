@@ -33,7 +33,10 @@ const APP = 'http://localhost:8081';
   // 標題「今天」＋日期＋家庭名稱
   check((await A.getByTestId('module-switch').innerText()).includes('今天'), '標題是「今天」');
   check(/\d+\/\d+（[日一二三四五六]）/.test(await A.getByTestId('header-subtitle').innerText()), '標題旁顯示日期與星期');
-  check((await A.getByTestId('header-household').innerText()) === '甜蜜的家', '顯示家庭名稱');
+  // #232：今天頁首不擠家庭名稱（模組選單標題看得到），同步狀態只留圓點、點了用提示列說明
+  check((await A.getByTestId('header-household').count()) === 0, '今天頁首不顯示被截斷的家庭名稱');
+  await A.getByTestId('sync-status').first().click();
+  check(await A.getByText('只存在這台裝置').first().isVisible(), '點同步圓點顯示狀態說明');
   // 快速動作 4 格
   const quick = (await ids('home-quick-')).concat(await ids('home-scan'));
   console.log('快速動作：', quick.join(','));

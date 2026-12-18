@@ -52,7 +52,7 @@ export default function PlanGoals() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }}>
         <ModuleHeader title="儲蓄目標" />
         {unassigned > 0 ? <Notice tone="info" text={`未分配 ${formatNtd(unassigned)}：來自已刪除的目標`} /> : null}
-        {!goals.length ? <EmptyState icon="goal" text="還沒有目標。例如：明年暑假旅行 NT$ 60,000，每月會算出需要存多少。按右下 ＋ 新增。" /> : null}
+        {!goals.length ? <EmptyState icon="goal" text="還沒有目標。例：明年暑假旅行 NT$ 60,000，每月會算出需要存多少。按右下 ＋ 新增。" /> : null}
         <SwipeGroup>
           {goals.map((g) => {
             const color = t.c[g.color as keyof typeof t.c] as string ?? t.accent;

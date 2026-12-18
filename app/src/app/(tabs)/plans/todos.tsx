@@ -55,7 +55,7 @@ export default function PlanTodos() {
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }}>
         <ModuleHeader title="待辦" />
         <MemberFilter value={member} onChange={setMember} />
-        {!list.length ? <EmptyState icon="todo" text="沒有待辦。按右下 ＋ 新增，例如每月繳電費。" /> : null}
+        {!list.length ? <EmptyState icon="todo" text="沒有待辦。例：每月繳電費。按右下 ＋ 新增。" /> : null}
         {ORDER.map((g) => {
           const rows = list.filter((v) => v.group === g);
           if (!rows.length) return null;
