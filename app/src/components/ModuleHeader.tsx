@@ -21,6 +21,7 @@ const ACCENT: Partial<Record<ModuleKey, Accent>> = { inventory: 'inventory', led
 /**
  * 模組頁首（所有模組共用，#37）：模組名稱 ▾，右側小字顯示家庭名稱；
  * 點名稱打開模組選單（BottomSheet）；模組子頁時下方顯示分段切換（#63）。
+ * 有副標（今天頁日期）時（issue 232）：不顯示家庭名稱（模組選單標題可看到），同步狀態只留圓點。
  */
 export function ModuleHeader({ title, testID, right, subtitle }: { title: string; testID?: string; right?: ReactNode; subtitle?: string }) {
   const t = useTheme();
@@ -44,9 +45,9 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
           {subtitle ? <Text style={[t.type.caption, { color: t.c.muted }]} numberOfLines={1} testID="header-subtitle">{subtitle}</Text> : null}
         </View>
       </Pressable>
-      {/* issue 214：標題與日期不縮，家庭名稱與同步狀態空間不夠時省略 */}
-      {household ? <Text style={[t.type.caption, { color: t.c.muted, maxWidth: 120, flexShrink: 1 }]} numberOfLines={1} testID="header-household">{household.name}</Text> : null}
-      <SyncStatus />
+      {/* issue 214：標題與日期不縮；issue 232 有副標時不擠家庭名稱，避免只剩「甜…」 */}
+      {household && !subtitle ? <Text style={[t.type.caption, { color: t.c.muted, maxWidth: 120, flexShrink: 1 }]} numberOfLines={1} testID="header-household">{household.name}</Text> : null}
+      <SyncStatus compact={!!subtitle} />
       {right}
       <ModuleSwitcher visible={open} onClose={() => setOpen(false)} />
     </View>

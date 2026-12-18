@@ -179,9 +179,14 @@ export default function PlansCalendar() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.plansBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[3] }}>
         <ModuleHeader title="家庭計劃" testID="plans-switch" />
-        <SegmentedControl value={view} onChange={setView} options={[{ value: 'month', label: '月曆' }, { value: 'list', label: '清單' }]} testID="plans-view" />
         <PlanShortcuts />
-        <MemberFilter value={member} onChange={setMember} />
+        {/* issue 233：成員篩選與月曆／清單切換併成一排，月曆不被擠到下半頁 */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID="plans-filter-row">
+          <View style={{ flex: 1, minWidth: 0 }}><MemberFilter value={member} onChange={setMember} /></View>
+          <View style={{ width: 136 }}>
+            <SegmentedControl value={view} onChange={setView} options={[{ value: 'month', label: '月曆' }, { value: 'list', label: '清單' }]} testID="plans-view" />
+          </View>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
           <View style={{ alignItems: 'center' }}>
@@ -223,14 +228,14 @@ export default function PlansCalendar() {
                 <Icon name="forward" size={18} color={t.c.danger} />
               </Pressable>
             ) : null}
-            {!dayList.length && !annivOn(selected).length ? <EmptyState icon="calendar" text="這天沒有安排。長按日期或按右下 ＋ 新增行程或待辦。" /> : null}
+            {!dayList.length && !annivOn(selected).length ? <EmptyState icon="calendar" text="這天沒有安排。長按日期，或按右下 ＋ 新增。" /> : null}
             <SwipeGroup>
               {dayList.map((it) => renderRow(it))}
             </SwipeGroup>
           </>
         ) : (
           <View testID="plans-list" style={{ gap: t.space[2] }}>
-            {!listGroups.length ? <EmptyState icon="calendar" text="這段期間沒有安排。按右下 ＋ 新增行程或待辦。" /> : null}
+            {!listGroups.length ? <EmptyState icon="calendar" text="這段期間沒有安排。按右下 ＋ 新增。" /> : null}
             {listGroups.map(([d, list]) => {
               const i = dayInfo(d, cal);
               const tag = [dayTag(d), susDates.has(d) ? '停班課' : null].filter(Boolean).join('・');

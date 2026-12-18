@@ -107,6 +107,32 @@ const APP = 'http://localhost:8081';
   await A.waitForTimeout(500);
   check((await A.getByTestId('ns-digest').inputValue()) === '08:00', '復原後回到 08:00');
 
+  // issue 232：今天頁首不出現被截斷的家庭名稱、同步狀態只留圓點
+  await A.goto(`${APP}/home`);
+  await A.getByTestId('header-subtitle').waitFor();
+  check((await A.getByTestId('header-household').count()) === 0 && (await A.getByTestId('sync-status').first().getAttribute('aria-label')) === '只存在這台裝置', '今天頁首不擠家庭名稱，同步狀態只留圓點');
+  // issue 233：家庭計劃月曆月份標題在畫面上半部、切換與成員篩選同一排
+  await A.goto(`${APP}/plans`);
+  await A.getByTestId('cal-month').waitFor();
+  const calY = await A.getByTestId('cal-month').evaluate((e) => e.getBoundingClientRect().top);
+  check(calY < 422 && (await A.getByTestId('plans-filter-row').getByTestId('plans-view-list').count()) === 1, `家庭計劃月份標題在上半部（${Math.round(calY)}px）`);
+  // issue 234：家計簿分頁下方只剩一條分段切換
+  const heroBg = {};
+  for (const r of ['/ledger', '/ledger/bills']) {
+    await A.goto(`${APP}${r}`);
+    await A.getByTestId(r === '/ledger' ? 'ledger-scope-personal' : 'bills-scope-personal').waitFor();
+    heroBg[r] = await A.getByTestId(r === '/ledger' ? 'ledger-hero' : 'bills-hero').evaluate((e) => getComputedStyle(e).backgroundColor);
+    // 底部分頁列也是 tablist，只算畫面上半部
+    const tl = await A.locator('[role="tablist"]').evaluateAll((els) => els.filter((e) => { const b = e.getBoundingClientRect(); return e.offsetParent !== null && b.width > 0 && b.left >= 0 && b.left < 390 && b.top < 400; }).length);
+    check(tl === 1, `${r} 只有一條分段切換（${tl}）`);
+  }
+  // issue 236：固定支出總額卡用收據紙
+  check(heroBg['/ledger'] === heroBg['/ledger/bills'], `固定支出總額卡與總覽同為收據紙（${heroBg['/ledger/bills']}）`);
+  // issue 235：沒有支出時報表不顯示空白長條圖
+  await A.goto(`${APP}/ledger/report`);
+  await A.getByTestId('report-empty').waitFor();
+  check((await A.getByTestId('report-bars').count()) === 0, '報表沒有支出時收起長條圖');
+
   // issue 213：深色模式手機條碼頁標題可讀（標題色與頁面底色不同）
   const D = await setup('dark');
   await D.goto(`${APP}/carrier`);

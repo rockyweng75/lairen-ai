@@ -7,6 +7,7 @@ import { BottomSheet, Button, Chip, DateField, EmptyState, Fab, fabClearance, Fo
 import { budgetsFor, entryViews, monthSummary, type EntryFields, type EntryView } from '../../../data/ledger';
 import { mutations } from '../../../data/mutations';
 import { useSession } from '../../../data/session';
+import { LedgerScope } from '../../../features/LedgerScope';
 import { useTheme } from '../../../theme';
 import { LEDGER_ICON, PAY_ICON } from '../../../features/icons';
 import { Icon, IconTile } from '../../../components/Icon';
@@ -94,7 +95,7 @@ export default function LedgerOverview() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.c.ledgerBg }}>
       <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: fabClearance(t), gap: t.space[4] }}>
         <ModuleHeader title="家計簿" testID="ledger-switch" />
-        <SegmentedControl value={scope} onChange={setScope} options={[{ value: 'shared', label: '家庭共用' }, { value: 'personal', label: '我的個人帳' }]} testID="ledger-scope" />
+        <LedgerScope value={scope} onChange={setScope} testID="ledger-scope" />
         {sensitive.locked ? <SensitiveGate onUnlock={() => void sensitive.unlock()} label="解鎖以查看個人帳" /> : (<>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="上個月" onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={8} style={{ padding: t.space[2] }}><Icon name="back" size={22} color={t.c.ink2} /></Pressable>
@@ -160,7 +161,7 @@ export default function LedgerOverview() {
 
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>明細・{list.length}</Text>
-          {!list.length ? <EmptyState icon="wallet" text={scope === 'personal' ? '沒有個人帳。個人帳只有你看得到，家人的裝置上解不開。' : '沒有紀錄，按右下 ＋ 記一筆。完成採購也會自動記帳。'} /> : null}
+          {!list.length ? <EmptyState icon="wallet" text={scope === 'personal' ? '沒有個人帳。個人帳只有你看得到，家人的裝置上解不開。' : '沒有紀錄。完成採購也會自動記帳。按右下 ＋ 新增。'} /> : null}
           <SwipeGroup>
             {list.map((e) => {
               const c = ledgerCategory(e.category, e.type);
