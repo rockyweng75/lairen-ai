@@ -9,7 +9,7 @@ import { isPrivateHost } from '../security';
 /** 中繼設定網頁 QR 的開頭（與 relay/src/pairing.ts 相同） */
 export const RELAY_PAIR_PREFIX = 'LAIRENRELAY1:';
 /** 目前發布的中繼版本；比這個舊就提示更新映像（與 relay/src/version.ts 相同） */
-export const RELAY_LATEST_VERSION = '0.3.0';
+export const RELAY_LATEST_VERSION = '0.3.1';
 
 export interface RelayPair {
   /** 家裡網路的位址（例 http://192.168.1.10:8787） */
