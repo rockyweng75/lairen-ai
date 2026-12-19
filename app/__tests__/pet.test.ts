@@ -1,5 +1,6 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
+import { petMutations } from '../src/modules/pet/mutations';
 import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/modules/pet/data';
 import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/modules/pet/components/places';
@@ -51,11 +52,11 @@ describe('電子寵物（issue 147）', () => {
 
   it('領養：只能領養自己的寵物（id＝成員 id），驗證在 mutations', () => {
     const d = home();
-    expect(mutations.savePet(d.s, null, pet, 1)).toBe('請先加入家庭');
-    expect(mutations.savePet(d.s, 'stranger', pet, 1)).toBe('找不到你的成員資料');
-    expect(mutations.savePet(d.s, 'mom', { ...pet, name: '' }, 1)).toBe('請幫寵物取名字');
-    expect(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'hat' } }, 1)).toContain('Lv.3');
-    const m = d.run(mutations.savePet(d.s, 'mom', pet, 1));
+    expect(petMutations.savePet(d.s, null, pet, 1)).toBe('請先加入家庭');
+    expect(petMutations.savePet(d.s, 'stranger', pet, 1)).toBe('找不到你的成員資料');
+    expect(petMutations.savePet(d.s, 'mom', { ...pet, name: '' }, 1)).toBe('請幫寵物取名字');
+    expect(petMutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'hat' } }, 1)).toContain('Lv.3');
+    const m = d.run(petMutations.savePet(d.s, 'mom', pet, 1));
     expect(m.label).toBe('領養「糰子」');
     expect(m.ops[0]).toMatchObject({ entity: 'pet', entityId: 'mom', kind: 'create' });
     // 等級、經驗值、狀態都不存；存領養時間（生理需求從這時開始算）
@@ -67,33 +68,33 @@ describe('電子寵物（issue 147）', () => {
 
   it('領養後鎖定種類、名字、天生外型；只能換配件與背景，只寫有變的欄位，可復原', () => {
     const d = home();
-    d.run(mutations.savePet(d.s, 'mom', pet, 1));
-    expect(mutations.savePet(d.s, 'mom', pet, 1)).toBe('沒有變更');
-    expect(mutations.savePet(d.s, 'mom', { ...pet, name: '小芋' }, 1)).toBe('領養後不能改名字');
-    expect(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, habit: 'dog' } }, 1)).toBe('領養後只能更換配件與背景');
-    expect(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, color: 2 } }, 1)).toBe('領養後只能更換配件與背景');
-    const acc = d.run(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }, 1));
+    d.run(petMutations.savePet(d.s, 'mom', pet, 1));
+    expect(petMutations.savePet(d.s, 'mom', pet, 1)).toBe('沒有變更');
+    expect(petMutations.savePet(d.s, 'mom', { ...pet, name: '小芋' }, 1)).toBe('領養後不能改名字');
+    expect(petMutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, habit: 'dog' } }, 1)).toBe('領養後只能更換配件與背景');
+    expect(petMutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, color: 2 } }, 1)).toBe('領養後只能更換配件與背景');
+    const acc = d.run(petMutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }, 1));
     expect(acc.label).toBe('更換「糰子」的配件');
     expect(Object.keys(acc.ops[0].fields!)).toEqual(['parts']);
-    const bg = d.run(mutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' }, scene: { ...DEFAULT_PET_SCENE, weather: 'rain' } }, 1));
+    const bg = d.run(petMutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' }, scene: { ...DEFAULT_PET_SCENE, weather: 'rain' } }, 1));
     expect(bg.label).toBe('更換背景');
-    d.run(mutations.undoPet('mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }));
+    d.run(petMutations.undoPet('mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }));
     expect(petViews(d.s, TODAY)[0].scene.weather).toBe('sunny');
-    d.run(mutations.undoPet('mom', null));
+    d.run(petMutations.undoPet('mom', null));
     expect(petViews(d.s, TODAY)).toHaveLength(0);
   });
 
   it('照顧：任何家人都能照顧，只新增紀錄；效果由紀錄推算（過量有反效果）', () => {
     const d = home();
     const t0 = '2026-12-05T02:00:00.000Z';
-    d.run(mutations.savePet(d.s, 'mom', pet, 1, t0));
-    expect(mutations.carePet(d.s, null, 'mom', { kind: 'pat' }, null)).toBe('請先加入家庭');
-    expect(mutations.carePet(d.s, 'dad', 'nobody', { kind: 'pat' }, null)).toBe('找不到這隻寵物');
-    expect(mutations.carePet(d.s, 'dad', 'mom', { kind: 'feed' }, null)).toBe('請選擇食物');
+    d.run(petMutations.savePet(d.s, 'mom', pet, 1, t0));
+    expect(petMutations.carePet(d.s, null, 'mom', { kind: 'pat' }, null)).toBe('請先加入家庭');
+    expect(petMutations.carePet(d.s, 'dad', 'nobody', { kind: 'pat' }, null)).toBe('找不到這隻寵物');
+    expect(petMutations.carePet(d.s, 'dad', 'mom', { kind: 'feed' }, null)).toBe('請選擇食物');
     const later = (h: number) => new Date(Date.parse(t0) + h * 3600000).toISOString();
-    const m = d.run(mutations.carePet(d.s, 'dad', 'mom', { kind: 'feed', food: 'fish' }, { full: 30, mood: null, clean: null }, later(8)), 'dad');
+    const m = d.run(petMutations.carePet(d.s, 'dad', 'mom', { kind: 'feed', food: 'fish' }, { full: 30, mood: null, clean: null }, later(8)), 'dad');
     expect(m.ops[0]).toMatchObject({ entity: 'petCare', kind: 'create', fields: { petId: 'mom', kind: 'feed', food: 'fish', fam: { full: 30 } } });
-    for (let i = 0; i < 3; i++) d.run(mutations.carePet(d.s, 'mom', 'mom', { kind: 'feed', food: 'apple' }, null, later(8.1 + i * 0.01)));
+    for (let i = 0; i < 3; i++) d.run(petMutations.carePet(d.s, 'mom', 'mom', { kind: 'feed', food: 'apple' }, null, later(8.1 + i * 0.01)));
     const v = petVitalsOf(d.s, 'mom', later(8.2))!;
     expect(v.effects[0]).toBe('weak');
     expect(v.effects).toContain('overdo');
@@ -102,15 +103,15 @@ describe('電子寵物（issue 147）', () => {
   it('沒人照顧會病倒、過世；過世後不能照顧，可以重新領養（舊的進紀念冊、可復原）', () => {
     const d = home();
     const t0 = '2026-12-01T02:00:00.000Z';
-    d.run(mutations.savePet(d.s, 'mom', pet, 1, t0));
+    d.run(petMutations.savePet(d.s, 'mom', pet, 1, t0));
     const late = '2026-12-06T02:00:00.000Z';
     expect(petVitalsOf(d.s, 'mom', late)!.phase).toBe('dead');
-    expect(mutations.carePet(d.s, 'mom', 'mom', { kind: 'pat' }, null, late)).toBe('「糰子」已經離開了');
-    const re = d.run(mutations.savePet(d.s, 'mom', { ...pet, name: '小芋', parts: { ...DEFAULT_PET_PARTS, habit: 'dog' } }, 1, late));
+    expect(petMutations.carePet(d.s, 'mom', 'mom', { kind: 'pat' }, null, late)).toBe('「糰子」已經離開了');
+    const re = d.run(petMutations.savePet(d.s, 'mom', { ...pet, name: '小芋', parts: { ...DEFAULT_PET_PARTS, habit: 'dog' } }, 1, late));
     expect(re.label).toBe('領養「小芋」');
     expect(petMemorials(d.s, 'mom')).toMatchObject([{ name: '糰子', days: 4 }]);
     expect(petVitalsOf(d.s, 'mom', late)!.phase).toBe('ok');
-    d.run(mutations.undoPet('mom', { ...pet, adoptedAt: t0 }, re.ids!.memorialId));
+    d.run(petMutations.undoPet('mom', { ...pet, adoptedAt: t0 }, re.ids!.memorialId));
     expect(petMemorials(d.s, 'mom')).toHaveLength(0);
     expect(petVitalsOf(d.s, 'mom', late)!.phase).toBe('dead');
   });
@@ -128,8 +129,8 @@ describe('電子寵物（issue 147）', () => {
     d.run(mutations.completeTodo(id, TODAY, 'mom'));
     const chores = petChores(d.s);
     expect(chores).toEqual([{ kind: 'todo', date: TODAY, members: ['mom', 'dad'], key: `${id}:${TODAY}` }]);
-    d.run(mutations.savePet(d.s, 'mom', pet, 1));
-    d.run(mutations.savePet(d.s, 'dad', { ...pet, name: '阿福' }, 1), 'dad');
+    d.run(petMutations.savePet(d.s, 'mom', pet, 1));
+    d.run(petMutations.savePet(d.s, 'dad', { ...pet, name: '阿福' }, 1), 'dad');
     const v = petViews(d.s, TODAY);
     // 20 × 1.05 ＋ 本週全家完成率 100% 每人 +50
     expect(v.map((p) => p.exp.total)).toEqual([71, 71]);
@@ -199,13 +200,13 @@ describe('寵物舞台', () => {
 describe('帶寵物出門（issue 147）', () => {
   it('散步：要先領養，驗證在 mutations；只算本人，1000 步 10 點、每天最多 30 點，可刪除', () => {
     const d = home();
-    expect(mutations.recordPetWalk(d.s, 'mom', { steps: 3000, minutes: 20, date: TODAY }, TODAY)).toBe('先領養寵物才能帶出門');
-    d.run(mutations.savePet(d.s, 'mom', pet, 1));
-    expect(mutations.recordPetWalk(d.s, null, { steps: 3000, minutes: 20, date: TODAY }, TODAY)).toBe('請先加入家庭');
-    expect(mutations.recordPetWalk(d.s, 'mom', { steps: -1, minutes: 20, date: TODAY }, TODAY)).toBe('步數不正確');
-    expect(mutations.recordPetWalk(d.s, 'mom', { steps: 60000, minutes: 20, date: TODAY }, TODAY)).toBe('步數不正確');
-    expect(mutations.recordPetWalk(d.s, 'mom', { steps: 100, minutes: 20, date: '2026-12-06' }, TODAY)).toBe('日期不正確');
-    const w = d.run(mutations.recordPetWalk(d.s, 'mom', { steps: 2600, minutes: 18.4, date: TODAY }, TODAY));
+    expect(petMutations.recordPetWalk(d.s, 'mom', { steps: 3000, minutes: 20, date: TODAY }, TODAY)).toBe('先領養寵物才能帶出門');
+    d.run(petMutations.savePet(d.s, 'mom', pet, 1));
+    expect(petMutations.recordPetWalk(d.s, null, { steps: 3000, minutes: 20, date: TODAY }, TODAY)).toBe('請先加入家庭');
+    expect(petMutations.recordPetWalk(d.s, 'mom', { steps: -1, minutes: 20, date: TODAY }, TODAY)).toBe('步數不正確');
+    expect(petMutations.recordPetWalk(d.s, 'mom', { steps: 60000, minutes: 20, date: TODAY }, TODAY)).toBe('步數不正確');
+    expect(petMutations.recordPetWalk(d.s, 'mom', { steps: 100, minutes: 20, date: '2026-12-06' }, TODAY)).toBe('日期不正確');
+    const w = d.run(petMutations.recordPetWalk(d.s, 'mom', { steps: 2600, minutes: 18.4, date: TODAY }, TODAY));
     expect(w.label).toBe('散步 2,600 步');
     expect(petWalks(d.s)[0]).toMatchObject({ memberId: 'mom', steps: 2600, minutes: 18 });
     const walkExp = () => petChores(d.s).filter((c) => c.kind === 'walk' && c.members.includes('mom')).reduce((a, c) => a + (c.exp ?? 0), 0);
@@ -213,11 +214,11 @@ describe('帶寵物出門（issue 147）', () => {
     // 別人寫的散步紀錄不算（只信任作者本人）
     d.run({ label: 'x', ops: [{ entity: 'petWalk', entityId: 'fake', kind: 'create', fields: { memberId: 'mom', date: TODAY, steps: 9000, minutes: 60 } }] } as Mutation, 'dad');
     expect(walkExp()).toBe(20);
-    d.run(mutations.recordPetWalk(d.s, 'mom', { steps: 5000, minutes: 40, date: TODAY }, TODAY));
+    d.run(petMutations.recordPetWalk(d.s, 'mom', { steps: 5000, minutes: 40, date: TODAY }, TODAY));
     const before = petViews(d.s, TODAY).find((p) => p.id === 'mom')!.exp.total;
-    d.run(mutations.recordPetWalk(d.s, 'mom', { steps: 5000, minutes: 40, date: TODAY }, TODAY));
+    d.run(petMutations.recordPetWalk(d.s, 'mom', { steps: 5000, minutes: 40, date: TODAY }, TODAY));
     expect(petViews(d.s, TODAY).find((p) => p.id === 'mom')!.exp.total).toBe(before); // 已達每天上限
-    d.run(mutations.deletePetWalk(w.ids!.id));
+    d.run(petMutations.deletePetWalk(w.ids!.id));
     expect(petWalks(d.s).some((x) => x.id === w.ids!.id)).toBe(false);
   });
 

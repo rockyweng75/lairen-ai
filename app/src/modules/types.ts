@@ -1,4 +1,4 @@
-import type { ModuleKey, PlannedPush } from '@home/shared';
+import type { ModuleKey, OpDraft, PlannedPush } from '@home/shared';
 import type { ComponentType } from 'react';
 import type { SyncState } from '../data/sync';
 import type { ModuleAccent } from '../theme';
@@ -32,6 +32,18 @@ export interface AppModule {
   pushPrefixes?: readonly ModulePushPrefix[];
   /** Android 桌面小工具的資料（畫面在 ModuleUi.widgetViews） */
   widgets?: readonly ModuleWidget[];
+  /**
+   * 成員被移出家庭時，模組要一起處理的資料（軟刪除）；併進核心「移除成員並更換金鑰」的同一個 Mutation。
+   * 例：電子寵物每人一隻，成員移除時寵物一起軟刪除。
+   */
+  onMemberRemoved?: (s: SyncState, memberId: string) => OpDraft[];
+  /**
+   * 線上 AI 可以附帶的名稱（docs/data-model.md §8）：預設不送任何模組資料。
+   * 模組上鎖且還沒解鎖時不送；只送名稱，不送數量、金額、備註。
+   */
+  onlineNames?: { max: number; names: (s: SyncState) => string[]; prompt: (names: string[]) => string };
+  /** 助手說明（意圖 unknown 時「我可以幫你」的一行；模組啟用才列） */
+  assistHelp?: string;
 }
 
 /** 推播排程時模組拿得到的資料（PushScheduler 提供） */

@@ -101,7 +101,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` }, ...extra });
       return;
     }
-    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory'), hideVehicles: locked.has('vehicle') });
+    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hidden: locked });
     const mod = intentModule(u.intent);
     if (mod && locked.has(mod)) return askUnlock(mod, q);
     // ＃108 生活資訊：只讀快取回答（不發請求）

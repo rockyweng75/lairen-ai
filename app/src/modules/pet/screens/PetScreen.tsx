@@ -8,7 +8,7 @@ import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, useWindowDime
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, BottomSheet, Button, Card, EmptyState, Paper, PaperText, useToast } from '../../../components';
 import { Icon } from '../../../components/Icon';
-import { mutations } from '../../../data/mutations';
+import { petMutations } from '../mutations';
 import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data';
 import { memberNames } from '../../../data/meals';
 import { prefsOf } from '../../../data/notifications';
@@ -265,7 +265,7 @@ function PetPage() {
   const record = (kind: PetCareKind, o: { food?: PetFood } = {}): PetCareEffect => {
     const r = outcome(kind, o.food ?? food);
     if (!r || !mine || !me) return 'none';
-    const m = mutations.carePet(sync, me.id, mine.id, r.next, { full: status.full, mood: status.mood, clean: status.clean }, r.at);
+    const m = petMutations.carePet(sync, me.id, mine.id, r.next, { full: status.full, mood: status.mood, clean: status.clean }, r.at);
     if (typeof m !== 'string') mutate(m);
     setNowIso(r.at);
     return r.effect;
@@ -302,12 +302,12 @@ function PetPage() {
   const save = (d: PetDraft): string | null => {
     if (!me) return '請先加入家庭';
     const prev = own ? { name: own.name, parts: own.parts, scene: own.scene, adoptedAt: own.adoptedAt } : null;
-    const m = mutations.savePet(sync, me.id, d, myLevel);
+    const m = petMutations.savePet(sync, me.id, d, myLevel);
     if (typeof m === 'string') return m === '沒有變更' ? (setEditing(false), null) : m;
     mutate(m);
     setEditing(false);
     const memorialId = m.ids?.memorialId;
-    toast.show({ message: !prev || memorialId ? `已領養「${d.name.trim()}」` : `已${m.label}`, onUndo: async () => mutate(mutations.undoPet(me.id, prev, memorialId)) });
+    toast.show({ message: !prev || memorialId ? `已領養「${d.name.trim()}」` : `已${m.label}`, onUndo: async () => mutate(petMutations.undoPet(me.id, prev, memorialId)) });
     return null;
   };
 

@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { BackHeader, BottomSheet, Button, Chip, EmptyState, Icon, useToast } from '../../../components';
 import { expoLocator } from '../../../data/gps';
-import { mutations } from '../../../data/mutations';
+import { petMutations } from '../mutations';
 import { familyPetStatus, petViews, petVitalsOf } from '../data';
 import { careDone, careReaction, careStart, type PendingCare } from '../components/careReact';
 import { petHaptic } from '../components/haptics';
@@ -222,7 +222,7 @@ export default function PetArScreen() {
   const record = (kind: PetCareKind): PetCareEffect => {
     const r = outcome(kind);
     if (!r || !mine || !me) return 'none';
-    const m = mutations.carePet(sync, me.id, mine.id, r.next, { full: status.full, mood: status.mood, clean: status.clean }, r.at);
+    const m = petMutations.carePet(sync, me.id, mine.id, r.next, { full: status.full, mood: status.mood, clean: status.clean }, r.at);
     if (typeof m !== 'string') mutate(m);
     return r.effect;
   };
@@ -371,13 +371,13 @@ export default function PetArScreen() {
     setWalk(null);
     const mins = (Date.now() - walk.start) / 60_000;
     if (mins < 1 || !me) { if (!leaving) toast.show({ message: '散步不到 1 分鐘，這次沒有記錄' }); return; }
-    const m = mutations.recordPetWalk(sync, me.id, { steps, minutes: mins, date: today }, today);
+    const m = petMutations.recordPetWalk(sync, me.id, { steps, minutes: mins, date: today }, today);
     if (typeof m === 'string') { toast.show({ message: m }); return; }
     mutate(m);
     const exp = petWalkExp(steps);
     toast.show({
       message: `已記錄散步 ${steps.toLocaleString('en-US')} 步${exp ? `，經驗值 +${Math.min(exp, PET_WALK_DAILY_CAP)}` : ''}`,
-      onUndo: async () => mutate(mutations.deletePetWalk(m.ids!.id)),
+      onUndo: async () => mutate(petMutations.deletePetWalk(m.ids!.id)),
     });
     if (!leaving) {
       stage.current?.send({ type: 'celebrate', kind: 'level' });

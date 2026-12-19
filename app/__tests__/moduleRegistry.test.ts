@@ -56,8 +56,6 @@ describe('模組界線', () => {
   const ALLOW: Record<string, string> = {
     // 路由檔（expo-router 規定放在 app/）只轉出模組畫面
     'app/pet.tsx': 'route', 'app/pet-ar.tsx': 'route',
-    // issue 249 會把寵物的寫入搬到 modules/pet/mutations.ts
-    'data/mutations.ts': 'issue 249',
   };
   const files: string[] = [];
   const walk = (dir: string) => {
@@ -76,5 +74,37 @@ describe('模組界線', () => {
       return src.includes(`modules/${key}/`) || new RegExp(`['"]${key}['":]`).test(src);
     });
     expect(hits.map((p) => path.relative(SRC, p))).toEqual([]);
+  });
+});
+
+/** 資料表歸屬（issue 249）：每個寫入的資料表都要登記；模組只寫自己的資料表，核心不寫已搬遷模組的資料表 */
+describe('寫入的資料表歸屬', () => {
+  const { CORE_ENTITIES, MODULE_REGISTRY: REG, entityModule } = require('@home/shared') as typeof import('@home/shared');
+  const WRITE = /\b(?:create|patch|patch_|del|restore)\('([a-zA-Z]+)'/g;
+  const filesUnder = (dir: string): string[] => fs.readdirSync(dir).flatMap((f) => {
+    const p = path.join(dir, f);
+    return fs.statSync(p).isDirectory() ? filesUnder(p) : /\.tsx?$/.test(f) ? [p] : [];
+  });
+  const writes = (p: string) => [...fs.readFileSync(p, 'utf8').matchAll(WRITE)].map((m) => m[1]);
+  const all = filesUnder(SRC);
+  it('每個寫入的資料表都屬於核心或某個模組', () => {
+    const known = new Set<string>([...CORE_ENTITIES, ...REG.flatMap((m) => m.entities)]);
+    const unknown = [...new Set(all.flatMap(writes))].filter((e) => !known.has(e));
+    expect(unknown).toEqual([]);
+  });
+  it('modules/<key>/ 只寫自己宣告的資料表', () => {
+    const bad: string[] = [];
+    for (const key of fs.readdirSync(path.join(SRC, 'modules'))) {
+      const dir = path.join(SRC, 'modules', key);
+      if (!fs.statSync(dir).isDirectory()) continue;
+      for (const p of filesUnder(dir)) for (const e of writes(p)) if (entityModule(e) !== key) bad.push(`${path.relative(SRC, p)} 寫 ${e}`);
+    }
+    expect(bad).toEqual([]);
+  });
+  it('核心不寫已搬遷模組的資料表（要寫請呼叫模組的 mutations 或掛勾）', () => {
+    const migrated = new Set(fs.readdirSync(path.join(SRC, 'modules')).filter((k) => fs.statSync(path.join(SRC, 'modules', k)).isDirectory()));
+    const bad = all.filter((p) => !p.startsWith(path.join(SRC, 'modules') + path.sep))
+      .flatMap((p) => writes(p).filter((e) => { const m = entityModule(e); return m && migrated.has(m); }).map((e) => `${path.relative(SRC, p)} 寫 ${e}`));
+    expect(bad).toEqual([]);
   });
 });

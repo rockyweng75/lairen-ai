@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_HELP_LINES, INTENT_DEFS, NAV_TARGETS, QUICK_COMMANDS } from '../src/ai/intentCatalog';
 import { checkModuleRegistry, CORE_ENTITIES, defineModule, entityModule, MODULE_KEYS, MODULE_REGISTRY } from '../src/modules';
 
 describe('模組註冊表（issue 248）', () => {
@@ -19,5 +20,10 @@ describe('模組註冊表（issue 248）', () => {
     expect(issues).toContain('模組 pet 重複');
     expect(issues).toContain('pet 的資料表 member 是核心資料表');
     expect(issues).toContain('資料表 pet 同時屬於 pet 與 pet');
+  });
+  it('意圖、開畫面、快速指令、說明所屬的模組都在註冊表（issue 249）', () => {
+    const keys = new Set(MODULE_REGISTRY.map((m) => m.key));
+    const used = [...Object.values(INTENT_DEFS).map((d) => d.module), ...Object.values(NAV_TARGETS).map((n) => n.module), ...QUICK_COMMANDS.map((c) => c.module), ...DEFAULT_HELP_LINES.map((l) => l.module)];
+    expect(used.filter((m) => m && !keys.has(m))).toEqual([]);
   });
 });

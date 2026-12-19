@@ -4,6 +4,7 @@ import { homeSummary, itemViews, type ItemRow } from '../src/data/inventory';
 import { shoppingViews } from '../src/data/ledger';
 import { commitLocal, currentWidgetData, PROFILE_KEY, setLiveSession, type Profile } from '../src/data/localStore';
 import { mutations, type Mutation } from '../src/data/mutations';
+import { petMutations } from '../src/modules/pet/mutations';
 import { opStore } from '../src/data/opstore';
 import { persist } from '../src/data/persist';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
@@ -233,7 +234,7 @@ describe('桌面小工具：寵物狀態（issue 210）', () => {
     d.run({ label: '啟用寵物', ops: [{ entity: 'module', entityId: 'pet', kind: 'create', fields: { key: 'pet', isEnabled: true } }] } as Mutation);
     expect(petWidgetView(d.s, ME, now, ['pet'])).toMatchObject({ kind: 'locked', name: '', svg: '' });
     expect(petWidgetView(d.s, ME, now)).toMatchObject({ kind: 'none', text: '領養一隻寵物' });
-    d.run(mutations.savePet(d.s, ME, { name: '小藍', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE }, 1, '2026-11-14T01:00:00.000Z'));
+    d.run(petMutations.savePet(d.s, ME, { name: '小藍', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE }, 1, '2026-11-14T01:00:00.000Z'));
     const v = petWidgetView(d.s, ME, now);
     expect(v).toMatchObject({ kind: 'alive', name: '小藍' });
     expect(v.svg).toContain('<svg');

@@ -2,6 +2,7 @@ import { liveRows } from '../data/sync';
 import { homeSummary } from '../data/inventory';
 import { shoppingViews } from '../data/ledger';
 import { itemsInRange } from '../data/plans';
+import { activeVehicles } from '../data/vehicle';
 import type { AppModule } from './types';
 
 /**
@@ -21,6 +22,16 @@ export const inventoryModule: AppModule = {
     const expiring = homeSummary(s, today).expiringSoon.length;
     return shopping || expiring ? [shopping ? `待買 ${shopping}` : '', expiring ? `快到期 ${expiring}` : ''].filter(Boolean).join('・') : '沒有待處理';
   },
+  // 線上 AI 只送物品名稱（消耗品在前、設備在後，最多 200 個），不送數量、價格、位置
+  onlineNames: {
+    max: 200,
+    names: (s) => {
+      const rows = liveRows<{ name: string; trackingType: string }>(s, 'item');
+      return [...rows.filter((i) => i.trackingType === 'Consumable'), ...rows.filter((i) => i.trackingType === 'Asset')].map((i) => i.name);
+    },
+    prompt: (names) => `家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。`,
+  },
+  assistHelp: '查庫存或記採購、使用、丟棄（「用了 2 包衛生紙」）',
 };
 
 export const ledgerModule: AppModule = {
@@ -34,6 +45,7 @@ export const ledgerModule: AppModule = {
     const n = liveRows<{ date: string | null; ownerUserId: string | null }>(s, 'ledgerEntry').filter((e) => !e.ownerUserId && e.date?.startsWith(month)).length;
     return n ? `本月 ${n} 筆共用帳` : '本月還沒有記帳';
   },
+  assistHelp: '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）',
 };
 
 export const plansModule: AppModule = {
@@ -47,6 +59,7 @@ export const plansModule: AppModule = {
     const n = itemsInRange(s, today, today, null).filter((x) => !x.done).length;
     return n ? `今天 ${n} 件` : '今天沒有安排';
   },
+  assistHelp: '加行程、用餐確認（「週六 10 點打疫苗」「今晚不回家吃飯」）',
 };
 
 export const vehicleModule: AppModule = {
@@ -59,6 +72,9 @@ export const vehicleModule: AppModule = {
     const n = liveRows(s, 'vehicle').length;
     return n ? `${n} 台車` : '還沒有車輛';
   },
+  // ＃108：線上 AI 只送車名（最多 20 個），不送車牌、里程、花費
+  onlineNames: { max: 20, names: (s) => activeVehicles(s).map((v) => v.name), prompt: (names) => `家裡的車：${names.join('、')}。vehicle 用這些名稱。` },
+  assistHelp: '記加油保養（「加油 1200 里程 35210」）',
 };
 
 export const lifeModule: AppModule = {
@@ -68,6 +84,7 @@ export const lifeModule: AppModule = {
   accent: 'life',
   sections: [{ key: 'index', label: '今天', href: '/life' }, { key: 'settings', label: '設定', href: '/life/settings' }],
   summary: () => '天氣・車班・油價',
+  assistHelp: '問天氣、油價、停班停課、發票（「明天會下雨嗎」）',
   // #46 生活資訊推播（降雨、節日…）：同一天同一種只送一次，紀錄保留 70 天
   pushPrefixes: [{ prefix: 'life.', keepMs: 70 * 86400000 }],
 };

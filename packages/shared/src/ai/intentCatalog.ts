@@ -1,3 +1,5 @@
+import type { ModuleKey } from '../modules';
+
 /**
  * AI 助手意圖目錄（#108）：意圖種類、欄位、所屬模組、例句與易混淆反例、畫面與生活資訊主題、快速指令。
  * 內建規則、Gemini Nano 與線上模型共用同一份（poc/gemini-nano IntentSchema.kt 同步），
@@ -70,8 +72,8 @@ export interface Intent {
 
 export const emptyIntent = (intent: IntentKind): Intent => ({ intent, item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null });
 
-/** 意圖所屬模組（模組上鎖 #94：涉及上鎖模組先要求解鎖）；null＝不涉及模組資料 */
-export type IntentModule = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life';
+/** 意圖所屬模組（模組上鎖 #94：涉及上鎖模組先要求解鎖；issue 249 模組停用時不回應）；null＝不涉及模組資料 */
+export type IntentModule = ModuleKey;
 
 export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; module: IntentModule | null; words: string[] }> = {
   ledger: { label: '家計簿', href: '/ledger', module: 'ledger', words: ['家計簿', '記帳本', '帳本', '記帳'] },
@@ -131,17 +133,19 @@ export const INTENT_DEFS: Record<Exclude<IntentKind, 'unknown'>, IntentDef> = {
 export const intentModuleKey = (i: Pick<Intent, 'intent' | 'target'>): IntentModule | null =>
   i.intent === 'navigate' ? (i.target ? NAV_TARGETS[i.target]?.module ?? null : null) : i.intent === 'unknown' ? null : INTENT_DEFS[i.intent].module;
 
-/** unknown 時列出能做的事（只列模組有開的） */
-export function helpText(enabled?: (m: IntentModule) => boolean): string {
+/** 內建模組的說明（App 端改由各模組的 assistHelp 提供，issue 249） */
+export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: string }> = [
+  { module: 'inventory', line: '查庫存或記採購、使用、丟棄（「用了 2 包衛生紙」）' },
+  { module: 'ledger', line: '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）' },
+  { module: 'vehicle', line: '記加油保養（「加油 1200 里程 35210」）' },
+  { module: 'plans', line: '加行程、用餐確認（「週六 10 點打疫苗」「今晚不回家吃飯」）' },
+  { module: 'life', line: '問天氣、油價、停班停課、發票（「明天會下雨嗎」）' },
+];
+
+/** unknown 時列出能做的事（只列模組有開的）；moduleLines＝各模組的說明（預設內建模組） */
+export function helpText(enabled?: (m: IntentModule) => boolean, moduleLines: ReadonlyArray<{ module: IntentModule; line: string }> = DEFAULT_HELP_LINES): string {
   const on = (m: IntentModule) => !enabled || enabled(m);
-  const lines = [
-    on('inventory') ? '查庫存或記採購、使用、丟棄（「用了 2 包衛生紙」）' : null,
-    on('ledger') ? '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）' : null,
-    on('vehicle') ? '記加油保養（「加油 1200 里程 35210」）' : null,
-    on('plans') ? '加行程、用餐確認（「週六 10 點打疫苗」「今晚不回家吃飯」）' : null,
-    on('life') ? '問天氣、油價、停班停課、發票（「明天會下雨嗎」）' : null,
-    '開畫面或小工具（「開家計簿」「計時 10 分鐘」）',
-  ].filter(Boolean);
+  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
   return `我可以幫你：\n${lines.map((l) => `・${l}`).join('\n')}\n寫入前都會先讓你確認。`;
 }
 

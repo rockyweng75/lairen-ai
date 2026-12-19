@@ -932,3 +932,11 @@
 - 核心改讀註冊表：模組入口、路由區域（_layout READY_AREAS、moduleLock）、模組選單摘要與子頁、圖示、模組色（寵物改用寵物色）、首頁卡片、通知設定、推播排程與遮蔽、桌面小工具資料（`WidgetData.modules`）
 - 規則測試：核心不可引用 modules/pet 或用 'pet' 判斷（例外：mutations.ts 待 issue 249）
 - 驗證：app 635 測試、tsc、web 匯出；e2e pet、modules、today、nav、layout
+
+## 2026-12-19 模組外掛化（二）issue 249
+- `data/mutationKit.ts`：Mutation 與 create／patch／del／restore、withOperation；`data/mutations.ts` 改用
+- 寵物寫入搬到 `modules/pet/mutations.ts`（`petMutations`）；成員移除改走模組 `onMemberRemoved` 掛勾
+- AppModule 新增 `onlineNames`（線上 AI 可附帶的名稱，預設不送）、`assistHelp`；`understand` 的 hideItems／hideVehicles 改成 `hidden`（上鎖模組集合）
+- 助手：意圖所屬模組停用時不回應（`disabledModuleReply`）；shared `IntentModule = ModuleKey`、`helpText` 可帶模組說明（`DEFAULT_HELP_LINES`）
+- 測試：寫入的資料表都已登記、模組只寫自己的資料表、核心不寫已搬遷模組的資料表；掛勾、線上範圍、停用不回應、說明；shared 意圖模組都在註冊表
+- 驗證：app 642、shared 1010 測試、tsc、web 匯出；e2e pet、records、m4、modules、intents、lairen、module-lock、no-leak、household-key-rotate

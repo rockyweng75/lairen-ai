@@ -61,7 +61,7 @@ describe('線上模型：路由', () => {
   });
   it('#94 倉管上鎖且還沒解鎖：不把物品名稱送給線上模型', async () => {
     const m = model('{"intent":"consume","item":"牛奶","quantity":1,"unit":"瓶"}');
-    await understand('早餐配了點牛奶', home().s, today, 'auto', null, 8000, m, { hideItems: true });
+    await understand('早餐配了點牛奶', home().s, today, 'auto', null, 8000, m, { hidden: new Set(['inventory']) });
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0].system).not.toContain('家裡登記的物品');
   });
