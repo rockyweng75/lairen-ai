@@ -1,5 +1,5 @@
 import { isValidCarrier } from '@home/shared';
-import { checkModuleToggle, MODULE_REGISTRY, type ModuleKey, type OpDraft } from '@home/shared';
+import { checkModuleToggle, isModuleOpen, MODULE_REGISTRY, type ModuleKey, type OpDraft } from '@home/shared';
 import type { DeviceClaim, DeviceIdentity, HouseholdKeyGrant, KeySharePlan, PersonalKeyGrant, PersonalKeyProof } from '@home/shared';
 import { isShareableService, keyShareGrantId, HOUSEHOLD_RULE_ID, normalizeHouseholdRule, type HouseholdSecurityRule } from '@home/shared';
 import type { Audience, Delivery, NotifyCategory, NotifySettings, NotifyState, NotifyStateRow, Role } from '@home/shared';
@@ -30,10 +30,10 @@ export const coreMutations = {
       create('onboarding', input.memberId, { done: ['household'], hidden: false }),
     ];
     // 至少保留一個模組：都沒選時開啟第一個預設開啟的模組（居家倉管）
-    const fallback = MODULE_REGISTRY.filter((m) => m.defaultEnabled && !m.comingSoon).sort((a, b) => a.sortOrder - b.sortOrder)[0]?.key;
-    const chosen = MODULE_REGISTRY.some((m) => !m.comingSoon && input.modules.includes(m.key)) ? input.modules : ((fallback ? [fallback] : []) as ModuleKey[]);
+    const fallback = MODULE_REGISTRY.filter((m) => m.defaultEnabled && isModuleOpen(m)).sort((a, b) => a.sortOrder - b.sortOrder)[0]?.key;
+    const chosen = MODULE_REGISTRY.some((m) => isModuleOpen(m) && input.modules.includes(m.key)) ? input.modules : ((fallback ? [fallback] : []) as ModuleKey[]);
     for (const m of MODULE_REGISTRY) {
-      ops.push(create('module', m.key, { key: m.key, isEnabled: m.required || (!m.comingSoon && chosen.includes(m.key)), sortOrder: m.sortOrder }));
+      ops.push(create('module', m.key, { key: m.key, isEnabled: m.required || (isModuleOpen(m) && chosen.includes(m.key)), sortOrder: m.sortOrder }));
     }
     // 模組的初始資料（issue 250；例：居家倉管依選的空間與常用物品建立位置與物品）
     for (const m of appModules()) ops.push(...(m.onHouseholdCreated?.({ memberId: input.memberId, spaces: input.spaces, items: input.items }) ?? []));

@@ -949,3 +949,12 @@
 - 規則測試：核心只用 registry／ui／types／mutations（INTEGRATION 白名單註明原因）、核心不用模組 key 字串、模組只引用 uses 的模組、模組只寫自己或 uses 模組的資料表、核心不寫模組資料表、寫入方法不重複
 - 驗證：app 646、shared 1010、tsc、web 匯出；e2e 40 支通過（layout、today、modules、vehicle、bills、calendar、records、tools、pet、life、life-more、nav、onboarding、meal、poll、anniversary、circle、usedup、quick-record、invoice-match、plan-push、calendar-sync、m2、m3、m5、m6、contacts、messages、deeplink、due、intents、lairen、module-lock、persona、phone-ai、feedback、gps-weather、no-leak、personal-key、storage-secrets、photo-library）；guides、legal、support 在 main 也失敗（既有，與本次無關）
 - 注意：自帶伺服器的 e2e 預設讀 `app/dist`（舊版），要設 `E2E_DIST` 指到這次的 web 匯出
+
+## 2026-12-19 模組外掛化（四）issue 251
+- 腳手架 `npm run new-module -- <key> --name 名稱 [--accent 既有模組色] [--dev-only] [--dry-run]`（`scripts/new-module.js`）：產生模組資料夾、路由檔、單元測試、e2e 範本，並在 shared 清單與 App 三個註冊表的 `new-module:` 標記處登記；沒給 `--accent` 時新增模組色並重產 tokens
+- shared：`devOnly`、`setDevModules`、`isModuleOpen`；建立家庭、模組設定、首次設定改用 `isModuleOpen`
+- 範例模組 `modules/sample`（腳手架產物，只在開發版）：清單、新增 BottomSheet、左滑刪除可復原、今天頁卡片
+- 文件：`CONTRIBUTING.md`（授權、DCO、流程）、`docs/module-guide.md`、README 開發者段落與架構圖、CLAUDE.md 連結、`.github` issue／PR 範本
+- 驗證：app 649、shared 1010、tsc、web 匯出；腳手架另以不帶 accent 的模組試產生（tsc、測試通過後丟棄）；e2e sample（`EXPO_PUBLIC_DEV_MODULES=1` 匯出）、modules、onboarding、layout、today 通過；正式版不出現範例模組
+- 未做：AI 意圖（NavTarget 仍是 shared 固定清單）與 AppFunctions 尚未開放模組註冊，之後另開 issue
+

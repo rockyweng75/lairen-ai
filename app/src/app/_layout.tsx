@@ -1,3 +1,4 @@
+import { setDevModules } from '@home/shared';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -23,6 +24,9 @@ import { areaAllowed, areaOf, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
 import { afterInteractions } from '../data/afterInteractions';
 import { MODULE_UI } from '../modules/ui';
+
+// 開發用模組（範例模組，issue 251）只在開發版出現；匯出網頁版測試時用 EXPO_PUBLIC_DEV_MODULES=1 打開
+setDevModules(__DEV__ || process.env.EXPO_PUBLIC_DEV_MODULES === '1');
 import { SessionProvider, useSession } from '../data/session';
 import { consentRedirect, useConsent } from '../data/legal';
 import { ThemeProvider, useTheme } from '../theme';

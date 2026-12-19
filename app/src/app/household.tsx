@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, parseRelayPair, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
+import { MODULE_REGISTRY, isModuleOpen, checkAdminRetention, checkUrlPolicy, parseRelayPair, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { GuideLink } from '../features/GuideSheet';
@@ -250,7 +250,7 @@ export default function HouseholdSettings() {
 
       {tab === 'modules' ? (
       <SettingsGroup testID="module-section" footer={`停用只隱藏入口，資料保留；至少保留一個模組。${isAdmin ? '' : '只有管理者可以變更。'}`}>
-        {MODULE_REGISTRY.filter((d) => !d.comingSoon).map((d) => {
+        {MODULE_REGISTRY.filter(isModuleOpen).map((d) => {
           const on = !!modules.get(d.key)?.isEnabled;
           return (
             <SettingsRow key={d.key} icon={moduleIcon(d.key)} label={d.name} right={

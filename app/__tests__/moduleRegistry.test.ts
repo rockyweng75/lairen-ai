@@ -12,7 +12,9 @@ const ICONS = fs.readFileSync(path.join(SRC, 'components', 'Icon.tsx'), 'utf8');
 describe('App 模組註冊表（issue 248）', () => {
   it('每個開放的模組都有 App 定義，key 與路由區域不重複', () => {
     expect(checkAppModules()).toEqual([]);
-    expect(appModules().map((m) => m.key)).toEqual(availableModules().map((m) => m.key));
+    // 開發用模組（範例模組）也要註冊：正式版只是不列出
+    expect(appModules().map((m) => m.key)).toEqual(MODULE_REGISTRY.filter((m) => !m.comingSoon).map((m) => m.key));
+    expect(availableModules().some((m) => m.devOnly)).toBe(false);
   });
   it('畫面擴充點只登記已註冊的模組', () => {
     const keys = new Set(appModules().map((m) => m.key));

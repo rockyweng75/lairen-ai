@@ -1,5 +1,5 @@
 /** 模組清單定義在程式碼；資料表只存各家庭的啟用狀態（data-model §1 HouseholdModule） */
-export const MODULE_KEYS = ['inventory', 'ledger', 'plans', 'vehicle', 'life', 'pet', 'smarthome', 'network'] as const;
+export const MODULE_KEYS = ['inventory', 'ledger', 'plans', 'vehicle', 'life', 'pet', 'smarthome', 'network', 'sample'] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
 /**
@@ -27,6 +27,11 @@ export interface ModuleManifest {
    * 對方可能停用，畫面要自己判斷（例：記加油同時寫一筆家計簿，家計簿停用時資料保留、只是看不到）。
    */
   uses?: readonly ModuleKey[];
+  /**
+   * 只在開發版出現（issue 251，例：範例模組）。正式版當作不存在：不列在模組設定、不能開啟。
+   * App 啟動時依 __DEV__ 呼叫 setDevModules；測試預設關閉。
+   */
+  devOnly?: boolean;
 }
 
 /** 舊名稱（相容） */
@@ -77,7 +82,21 @@ export const MODULE_REGISTRY: readonly ModuleManifest[] = [
   }),
   defineModule({ key: 'smarthome', name: '智能設備', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 6, icon: 'utility', entities: [] }),
   defineModule({ key: 'network', name: '網路管理', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 7, icon: 'wifi', entities: [] }),
+  // 範例模組（issue 251，scripts/new-module.js 產生）：清單、新增面板、左滑刪除、首頁卡片；只在開發版出現
+  defineModule({ key: 'sample', name: '範例模組', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 8, icon: 'tip', entities: ['sampleNote'], devOnly: true }),
+  // new-module: manifest（腳手架在這行之前插入新模組，請保留）
 ];
+
+let devModules = false;
+/** 開發版顯示 devOnly 模組（App 啟動時依 __DEV__ 設定；測試可暫時打開） */
+export function setDevModules(on: boolean): void {
+  devModules = on;
+}
+
+/** 模組可以開啟：不是尚未開放，也不是正式版裡的開發用模組 */
+export function isModuleOpen(m: ModuleManifest): boolean {
+  return !m.comingSoon && (!m.devOnly || devModules);
+}
 
 /** 資料表屬於哪個模組；核心資料表或未知的回傳 null */
 export function entityModule(entity: string): ModuleKey | null {
@@ -114,9 +133,9 @@ export function getModule(key: string): ModuleDefinition | undefined {
   return MODULE_REGISTRY.find((m) => m.key === key);
 }
 
-/** 可開啟的模組（排除尚未開放），依 registry 順序 */
+/** 可開啟的模組（排除尚未開放與正式版的開發用模組），依 registry 順序 */
 export function availableModules(): readonly ModuleDefinition[] {
-  return MODULE_REGISTRY.filter((m) => !m.comingSoon);
+  return MODULE_REGISTRY.filter(isModuleOpen);
 }
 
 /**
@@ -127,9 +146,9 @@ export function checkModuleToggle(key: string, enable: boolean, enabledKeys: rea
   const def = getModule(key);
   if (!def) return '沒有這個模組';
   if (def.required && !enable) return `${def.name}不能停用`;
-  if (def.comingSoon && enable) return `${def.name}尚未開放`;
+  if (!isModuleOpen(def) && enable) return `${def.name}尚未開放`;
   if (!enable) {
-    const rest = enabledKeys.filter((k) => k !== key && !!getModule(k) && !getModule(k)!.comingSoon);
+    const rest = enabledKeys.filter((k) => k !== key && !!getModule(k) && isModuleOpen(getModule(k)!));
     if (!rest.length) return '至少要保留一個模組';
   }
   return null;

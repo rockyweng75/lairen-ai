@@ -4,15 +4,17 @@ import { ledgerMutations } from './ledger/mutations';
 import { petMutations } from './pet/mutations';
 import { plansMutations } from './plans/mutations';
 import { vehicleMutations } from './vehicle/mutations';
+import { sampleMutations } from './sample/mutations';
+// new-module: import（腳手架在這行之前插入，請保留）
 
 /**
  * 寫入彙整（issue 250）：畫面一律用 `mutations.xxx`（data/mutations.ts 轉出這裡），不用管寫入在哪個模組。
  * 新增模組時在 PARTS 加上模組的 mutations 物件，並在 AllMutations 加上型別；方法名稱不可重複（測試檢查）。
  * 用 Proxy 延後查找：模組之間互相引用時，不會因為載入順序拿到還沒建立好的物件。
  */
-const PARTS = () => [coreMutations, inventoryMutations, ledgerMutations, plansMutations, vehicleMutations, petMutations] as const;
+const PARTS = () => [coreMutations, inventoryMutations, ledgerMutations, plansMutations, vehicleMutations, petMutations, sampleMutations/* new-module: parts */] as const;
 
-export type AllMutations = typeof coreMutations & typeof inventoryMutations & typeof ledgerMutations & typeof plansMutations & typeof vehicleMutations & typeof petMutations;
+export type AllMutations = typeof coreMutations & typeof inventoryMutations & typeof ledgerMutations & typeof plansMutations & typeof vehicleMutations & typeof petMutations & typeof sampleMutations/* new-module: type */;
 
 export const mutations = new Proxy({} as AllMutations, {
   get(_t, key) {
