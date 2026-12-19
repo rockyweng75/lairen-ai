@@ -110,7 +110,7 @@ export const ${key}Module: AppModule = {
     const n = ${key}Notes(s).length;
     return n ? \`\${n} 則筆記\` : '還沒有筆記';
   },
-  assistHelp: '「打開${name.trim()}」：到${name.trim()}',
+  // 助手說明 assistHelp 只寫已經有意圖支援的說法（意圖目前在 @home/shared ai/intentCatalog）
 };
 `);
 

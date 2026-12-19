@@ -12,5 +12,5 @@ export const sampleModule: AppModule = {
     const n = sampleNotes(s).length;
     return n ? `${n} 則筆記` : '還沒有筆記';
   },
-  assistHelp: '「打開範例模組」：到範例模組',
+  // 助手說明 assistHelp 只寫已經有意圖支援的說法（意圖目前在 @home/shared ai/intentCatalog）
 };
