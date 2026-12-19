@@ -7,7 +7,7 @@
 | `note` | 居家倉管（物品頁，有快用完的耗材才貼） | 黃便條，上緣一顆模組色磁鐵 | `paper-note` |
 | `receipt` | 家計簿 | 發票收據：下緣鋸齒、虛線分隔、最後一行合計 | `paper-receipt`、`paper-rule` |
 | `notepad` | 家庭計劃（包住月曆） | 線圈記事本：上緣線圈、橫線（月曆自帶格線時關掉 `lines`） | `paper-notepad`、`paper-notepad-line`、`paper-ring` |
-| `tag` | 車輛管理 | 牛皮紙保養吊牌：左側綁繩孔、右側圓角 | `paper-tag`、`paper-tag-edge` |
+| `tag` | 車輛管理 | 牛皮紙保養吊牌：左側粗邊金屬圈＋綁繩（不可做成細邊空心圓，會像單選鈕，issue 246）、右側圓角 | `paper-tag`、`paper-tag-edge` |
 | `clipping` | 生活資訊（天氣） | 剪報，上緣兩段膠帶 | `paper-clipping`、`paper-tape` |
 | `polaroid` | 寵物 | 拍立得：白框、下緣手寫說明 | `paper-polaroid` |
 

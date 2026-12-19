@@ -46,6 +46,15 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await A.getByTestId('vehicle-ask-compulsory').waitFor();
   console.log('ask compulsory:', await A.getByTestId('vehicle-ask-compulsory').isVisible());
   await A.getByTestId('vehicle-ask-compulsory-no').click();
+  // issue 246：吊牌有綁繩（圓孔不像單選鈕）；issue 244：還沒有花費時統計不顯示空白長條圖
+  if (!(await A.locator('[data-testid$="-string"]').count())) throw new Error('吊牌沒有綁繩');
+  console.log('PASS 吊牌有綁繩');
+  await A.goto('http://localhost:8081/vehicle/stats');
+  await A.getByTestId('vstats-empty').waitFor();
+  if (await A.getByTestId('vstats-chart').count()) throw new Error('沒有花費仍顯示長條圖');
+  console.log('PASS 沒有花費時收起每月花費圖表');
+  await A.goto('http://localhost:8081/vehicle');
+  await A.getByTestId('vehicle-odo').waitFor();
   console.log('service items:', await A.locator('[data-testid^="svcitem-detail-"]').count());
   // ── 驗車週期：完成後自動排下一次（＋1 年），可復原 ──
   {

@@ -1,4 +1,4 @@
-import { formatQuantity, ledgerCategory, shiftMonth, suggestedQuantity, type EntryType } from '@home/shared';
+import { formatNtd, formatQuantity, ledgerCategory, shiftMonth, suggestedQuantity, type EntryType } from '@home/shared';
 import { itemViews, type ItemView } from './inventory';
 import { liveRows, type SyncState } from './sync';
 
@@ -139,4 +139,15 @@ export function unplannedFor(s: SyncState, month: string) {
 /** 每個分類近 3 個月的支出（建議預算用） */
 export function categoryHistory(entries: EntryView[], month: string, key: string): number[] {
   return [3, 2, 1].map((i) => expenseByCategory(entries, shiftMonth(month, -i))[key] ?? 0);
+}
+
+/**
+ * 預算頁每個分類旁的說明（issue 245）：本月已花＋建議值的依據（前 3 個月平均，不含本月）。
+ * 避免本月已有支出卻顯示「沒有支出」。
+ */
+export function budgetRowHint(spentThisMonth: number, suggestion: number): { spent: string | null; ref: string } {
+  return {
+    spent: spentThisMonth > 0 ? `本月已花 ${formatNtd(spentThisMonth)}` : null,
+    ref: suggestion > 0 ? `建議 ${formatNtd(suggestion)}（前 3 個月平均）` : '前 3 個月沒有支出',
+  };
 }

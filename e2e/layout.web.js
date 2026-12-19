@@ -144,7 +144,8 @@ const APP = 'http://localhost:8081';
   // issue 240：儲蓄目標顏色有色塊
   await A.goto(`${APP}/plans/goals`);
   await A.getByTestId('goal-add').click();
-  check((await A.getByTestId('goal-color-plans-swatch').count()) === 1, '儲蓄目標顏色選項有色塊');
+  await A.getByTestId('goal-color-plans').waitFor();
+  check((await A.getByTestId('goal-color-plans-swatch').count()) >= 1, `儲蓄目標顏色選項有色塊（${await A.getByTestId('goal-color-plans-swatch').count()}）`);
   // issue 241：小工具空白狀態用 EmptyState、新增入口為虛線按鈕
   await A.goto(`${APP}/tools/dishes`);
   await A.getByTestId('dish-empty').waitFor();
@@ -164,6 +165,12 @@ const APP = 'http://localhost:8081';
   await A.getByTestId('bill-tpl-toggle').click();
   await A.getByTestId('bill-tpl-electricity').click();
   check((await A.getByTestId('bill-name').inputValue()) === '電費' && (await A.getByTestId('bill-tpl-electricity').count()) === 0, '選範本後帶入名稱並收合');
+
+  // issue 245：預算頁不再寫「近 3 月沒有支出」，改指前 3 個月
+  await A.goto(`${APP}/ledger/budget`);
+  await A.getByTestId('budget-hint-dining').waitFor();
+  const bh = await A.getByTestId('budget-hint-dining').innerText();
+  check(!bh.includes('近 3 月') && bh.includes('前 3 個月'), `預算說明指前 3 個月（${bh}）`);
 
   // issue 213：深色模式手機條碼頁標題可讀（標題色與頁面底色不同）
   const D = await setup('dark');

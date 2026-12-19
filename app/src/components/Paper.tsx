@@ -106,7 +106,11 @@ export function Paper({ variant, children, accent, pageBg, caption, tilt, lines 
         </View>
       ) : null}
       {variant === 'tag' ? (
-        <View pointerEvents="none" aria-hidden style={{ position: 'absolute', left: 14, top: '50%', marginTop: -7, width: 14, height: 14, borderRadius: 7, backgroundColor: hole, borderWidth: 2, borderColor: t.c.paperTagEdge }} />
+        // issue 246：綁繩＋粗邊金屬圈，避免看起來像沒勾選的單選鈕
+        <>
+          <View pointerEvents="none" aria-hidden testID={testID ? `${testID}-string` : undefined} style={{ position: 'absolute', left: -12, top: '50%', marginTop: 2, width: 34, height: 3, borderRadius: 2, backgroundColor: t.c.paperTagEdge, transform: [{ rotate: '-24deg' }] }} />
+          <View pointerEvents="none" aria-hidden style={{ position: 'absolute', left: 13, top: '50%', marginTop: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: hole, borderWidth: 4, borderColor: t.c.paperTagEdge }} />
+        </>
       ) : null}
       {variant === 'clipping' ? (
         <>
