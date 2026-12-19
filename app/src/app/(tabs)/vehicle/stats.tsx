@@ -92,7 +92,9 @@ export default function VehicleStats() {
         </Text>
 
         <Section title="每月花費">
-          <Card style={{ gap: t.space[3] }}>
+          {/* issue 244：近 6 個月都沒有花費時收起長條圖與圖例 */}
+          {!monthly.some((m) => m.total > 0) ? <EmptyState icon="stats" text="近 6 個月還沒有花費。記錄加油、保養或停車後，這裡會比較每個月花了多少。" testID="vstats-empty" /> : (
+          <Card style={{ gap: t.space[3] }} testID="vstats-chart">
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 140, gap: t.space[2] }}>
               {monthly.map((m) => (
                 <Pressable key={m.month} accessibilityRole="button" accessibilityLabel={`${Number(m.month.slice(5))} 月 ${formatNtd(m.total)}`} onPress={() => setPicked(picked === m.month ? null : m.month)} testID={`vbar-${m.month}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 4 }}>
@@ -118,6 +120,7 @@ export default function VehicleStats() {
               </View>
             ) : <Text style={[t.type.caption, { color: t.c.muted }]}>點長條看明細</Text>}
           </Card>
+          )}
         </Section>
 
         <Section title={`${isElectric(v.kind) ? '電耗' : '油耗'}趨勢（加滿到加滿）`}>

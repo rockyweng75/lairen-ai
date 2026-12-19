@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, FormField, ModuleHeader, Notice, useToast } from '../../../components';
-import { budgetsFor, categoryHistory, entryViews } from '../../../data/ledger';
+import { budgetRowHint, budgetsFor, categoryHistory, entryViews, expenseByCategory } from '../../../data/ledger';
 import { mutations } from '../../../data/mutations';
 import { useSession } from '../../../data/session';
 import { useTheme } from '../../../theme';
@@ -12,7 +12,7 @@ import { useFollowToday, useToday } from '../../../data/today';
 
 const EXPENSE = LEDGER_CATEGORIES.filter((c) => c.type === 'Expense');
 
-/** 預算（家庭共用）：建議值＝近 3 月平均取整 500；可沿用上月；未儲存時顯示提示 */
+/** 預算（家庭共用）：建議值＝前 3 個月平均取整 500（不含本月）；可沿用上月；未儲存時顯示提示 */
 export default function LedgerBudget() {
   const t = useTheme();
   const toast = useToast();
@@ -28,6 +28,7 @@ export default function LedgerBudget() {
     setDraft(Object.fromEntries(EXPENSE.map((c) => [c.key, saved[c.key] ? String(saved[c.key]) : ''])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, JSON.stringify(saved)]);
+  const spent = useMemo(() => expenseByCategory(entries, month), [entries, month]);
   const dirty = EXPENSE.some((c) => (Number(draft[c.key]) || 0) !== (saved[c.key] ?? 0));
   const total = EXPENSE.reduce((n, c) => n + (Number(draft[c.key]) || 0), 0);
 
@@ -60,13 +61,15 @@ export default function LedgerBudget() {
         </View>
         {EXPENSE.map((c) => {
           const suggestion = suggestBudget(categoryHistory(entries, month, c.key));
+          const hint = budgetRowHint(spent[c.key] ?? 0, suggestion);
           return (
             <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] }}>
               <View style={{ flex: 1 }}>
                 <FormField label={c.name} value={draft[c.key] ?? ''} onChangeText={(v) => setDraft((d) => ({ ...d, [c.key]: v.replace(/\D/g, '') }))} keyboardType="number-pad" placeholder="不設" testID={`budget-${c.key}`} />
               </View>
-              <Pressable accessibilityRole="button" disabled={!suggestion} onPress={() => setDraft((d) => ({ ...d, [c.key]: String(suggestion) }))} style={{ minHeight: t.size.touch + 4, justifyContent: 'center', width: 110 }}>
-                <Text style={[t.type.caption, { color: suggestion ? t.accent : t.c.muted }]}>{suggestion ? `建議 ${formatNtd(suggestion)}` : '近 3 月沒有支出'}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={[hint.spent, hint.ref].filter(Boolean).join('，')} accessibilityHint={suggestion ? '套用建議值' : undefined} disabled={!suggestion} onPress={() => setDraft((d) => ({ ...d, [c.key]: String(suggestion) }))} style={{ minHeight: t.size.touch + 4, justifyContent: 'center', width: 124, gap: 2 }} testID={`budget-hint-${c.key}`}>
+                {hint.spent ? <Text style={[t.type.caption, { color: t.c.ink2 }]}>{hint.spent}</Text> : null}
+                <Text style={[t.type.caption, { color: suggestion ? t.accent : t.c.muted }]}>{hint.ref}</Text>
               </Pressable>
             </View>
           );

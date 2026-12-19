@@ -918,3 +918,9 @@
 - #241 我的菜色、新設備耗電評估、帶寵物出門改用 EmptyState；新增入口統一虛線主色按鈕（新元件 `DashedAction`）
 - #242 新增固定支出：範本收成「從範本選」一列（選了自動收合並帶入），名稱與週期在第一屏
 - 驗證：app 627、tsc、web export、深淺色截圖；e2e layout（新增 7 項）、bills（改為先展開範本）、tools、pet、m4、calendar-sync、anniversary 通過
+
+## 2026-12-19 #244～#246 介面檢討（四）
+- #244 車輛統計近 6 個月沒有花費時收起「每月花費」長條圖與圖例，改顯示空白提示
+- #245 預算頁分類旁顯示「本月已花 NT$ …」，參考值改為「建議 NT$ …（前 3 個月平均）」／「前 3 個月沒有支出」（`budgetRowHint`，有單元測試）
+- #246 車輛吊牌圓孔改成粗邊金屬圈＋綁繩，不再像沒勾選的單選鈕；Paper README、preview 同步
+- 驗證：app 629、tsc、web export、深淺色截圖；e2e layout（預算說明）、vehicle（吊牌綁繩、統計空白）、bills、records 通過
