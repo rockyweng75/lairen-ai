@@ -48,6 +48,8 @@
 **HouseholdModule**：HouseholdId、ModuleKey、IsEnabled、SortOrder
 - ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）/ life（生活資訊，#46）
 - 模組清單定義在程式碼（registry），資料表只存各家庭的啟用狀態；停用只隱藏入口，不刪資料；僅 Admin 可變更
+- 模組清單（issue 248）：`@home/shared` 的 `ModuleManifest`（key、名稱、預設啟用、排序、圖示、**擁有的資料表 entities**）；一個資料表只屬於一個模組，家庭、成員、裝置、通知、訊息、通訊錄等屬於核心（`CORE_ENTITIES`），`checkModuleRegistry` 檢查不重複
+- App 端擴充點在 `app/src/modules/`：`AppModule`（入口路由、路由區域 areas、模組色、子頁 sections、模組選單摘要、推播前綴與保留時間、桌面小工具資料）登記在 `modules/registry.ts`；`ModuleUi`（首頁卡片、通知設定區塊、推播排程、小工具畫面）登記在 `modules/ui.ts`。已搬遷的模組（目前：電子寵物）核心不可直接引用（規則測試）
 - 所有模組都可停用（含居家倉管），但家庭**至少保留一個模組**（`@home/shared` `checkModuleToggle`；首次設定至少選一個，都沒選時開居家倉管）
 - 開 App 進入跨模組的「今天」（`/home`，#63；模組都停用時到家庭與設定）；停在已停用模組的畫面時導回今天
 - 各模組共用：家庭成員、AI 助手；模組產生的費用在資料層寫入 LedgerEntry

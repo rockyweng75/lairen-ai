@@ -1,8 +1,8 @@
 import { PET_COLLECTION_TABS, type PetCollectionItem, type PetCollectionTab } from '@home/shared';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { BottomSheet, Icon, SegmentedControl } from '../../components';
-import { useTheme } from '../../theme';
+import { BottomSheet, Icon, SegmentedControl } from '../../../components';
+import { useTheme } from '../../../theme';
 
 /** 收集冊（issue 209）：拿到的打勾，沒拿到的顯示鎖頭與取得方式 */
 export function PetCollectionSheet({ visible, onClose, data }: { visible: boolean; onClose: () => void; data: Record<PetCollectionTab, PetCollectionItem[]> }) {

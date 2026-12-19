@@ -1,6 +1,7 @@
 import { APP_NAME, code39Svg, isCode39Encodable } from '@home/shared';
 import { FlexWidget, ListWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
-import { carrierLink, deepLink, LOCKED_WIDGET_TEXT, WIDGET_LINKS, type WidgetCarrier, type WidgetData, type WidgetShoppingRow } from '../data/widgets';
+import { carrierLink, LOCKED_WIDGET_TEXT, WIDGET_LINKS, type WidgetCarrier, type WidgetData, type WidgetShoppingRow } from '../data/widgets';
+import { open, Txt } from './kit';
 import { BARCODE_COLORS, widgetRadius as R, widgetSpace as S, widgetType as T, type WidgetPalette } from './theme';
 
 /**
@@ -8,12 +9,6 @@ import { BARCODE_COLORS, widgetRadius as R, widgetSpace as S, widgetType as T, t
  * 只在 Android 載入；資料由 data/widgets.ts 的純函式組裝，這裡只負責排版。
  * 桌面不顯示金額與個人帳。
  */
-
-const open = (path: string) => ({ clickAction: 'OPEN_URI' as const, clickActionData: { uri: deepLink(path) } });
-
-function Txt({ text, size, color, bold, lines = 1, align }: { text: string; size: number; color: `#${string}`; bold?: boolean; lines?: number; align?: 'left' | 'center' | 'right' }) {
-  return <TextWidget text={text} maxLines={lines} truncate="END" style={{ fontSize: size, color, fontWeight: bold ? '700' : '400', textAlign: align }} />;
-}
 
 function Root({ p, children, center, label }: { p: WidgetPalette; children: unknown; center?: boolean; label?: string }) {
   return (
@@ -240,20 +235,6 @@ export function ScanWidget({ p }: { p: WidgetPalette }) {
       style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.accent, borderRadius: R['2xl'], alignItems: 'center', justifyContent: 'center', flexDirection: 'column', flexGap: 2 }}>
       <SvgWidget svg={scanIcon(p.onAccent)} style={{ width: 28, height: 28 }} />
       <Txt text="掃描" size={T.caption} color={p.onAccent} bold />
-    </FlexWidget>
-  );
-}
-
-// ── 6. 寵物狀態（2×2，issue 210）：寵物圖、名字、一句狀態；點開寵物頁 ──
-export function PetWidget({ data, p }: { data: WidgetData; p: WidgetPalette }) {
-  const pet = data.pet ?? { kind: 'off' as const, name: '', text: '寵物模組未啟用', svg: '' };
-  const to = pet.kind === 'locked' ? WIDGET_LINKS.unlock : WIDGET_LINKS.pet;
-  return (
-    <FlexWidget {...open(to)} accessibilityLabel={pet.name ? `${pet.name}，${pet.text}` : pet.text}
-      style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.bg, borderRadius: R['2xl'], padding: S[2], alignItems: 'center', justifyContent: 'center', flexDirection: 'column', flexGap: 2 }}>
-      {pet.svg ? <SvgWidget svg={pet.svg} style={{ width: 84, height: 78 }} /> : null}
-      {pet.name ? <Txt text={pet.name} size={T.title} color={p.ink} bold align="center" /> : null}
-      <Txt text={pet.text} size={T.caption} color={pet.kind === 'alive' ? p.ink2 : p.accent} align="center" lines={2} />
     </FlexWidget>
   );
 }

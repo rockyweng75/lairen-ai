@@ -1,8 +1,10 @@
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { colors, ColorScheme, radius, shadows, size, space, type } from './tokens';
+import type { ModuleKey } from '@home/shared';
 
-export type ModuleAccent = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life' | 'pet';
+/** 模組強調色：design tokens 裡有模組色的模組 key（issue 248：新增模組要在 design/tokens.json 加 <key> 與 <key>Tint） */
+export type ModuleAccent = Extract<ModuleKey, keyof (typeof colors)['light']>;
 
 export interface Theme {
   scheme: ColorScheme;

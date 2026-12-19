@@ -1,5 +1,5 @@
 import { nearestDistrict, type GpsPoint } from '@home/shared';
-import { persist } from '../../data/persist';
+import { persist } from '../../../data/persist';
 
 /**
  * 帶寵物出門的地點紀念（issue 147）：只存在這台裝置（`pet.places`），不同步、不寫變更紀錄。

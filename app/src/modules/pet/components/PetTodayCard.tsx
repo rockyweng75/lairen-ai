@@ -2,14 +2,14 @@ import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petFaceGrade, petFaceOf, petLook,
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
-import { LOCKED_TEXT } from '../../data/moduleLock';
-import { familyPetStatus, petNagCandidates, petViews, petVitalsOf } from '../../data/pet';
+import { LOCKED_TEXT } from '../../../data/moduleLock';
+import { familyPetStatus, petNagCandidates, petViews, petVitalsOf } from '../data';
 import { loadPetNagSeen } from './prefs';
-import { isModuleOn } from '../../data/modules';
-import { onPetReact } from '../../data/petReact';
-import { useSession } from '../../data/session';
-import { useTheme } from '../../theme';
-import { useModuleLocks } from '../AppLock';
+import { isModuleOn } from '../../../data/modules';
+import { onPetReact } from '../../../data/petReact';
+import { useSession } from '../../../data/session';
+import { useTheme } from '../../../theme';
+import { useModuleLocks } from '../../../features/AppLock';
 import { PetSceneImage } from './PetCard';
 
 /** 今天頁的寵物卡（issue 147）：自己的寵物與全家狀態一句話；點進寵物頁。寵物模組上鎖時只寫「已上鎖」 */

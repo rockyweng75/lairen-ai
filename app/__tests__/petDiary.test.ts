@@ -1,4 +1,4 @@
-import { addPlace, normalizePlaces, petDiary, petDiaryDay, type PetPlace } from '../src/features/pet/places';
+import { addPlace, normalizePlaces, petDiary, petDiaryDay, type PetPlace } from '../src/modules/pet/components/places';
 
 const P = (date: string, district: string, x: Partial<PetPlace> = {}): PetPlace => ({ date, county: '臺北市', district, ...x });
 

@@ -15,8 +15,11 @@ import { NOTIFY_ICON } from '../features/icons';
 import { IconTile } from '../components/Icon';
 import { maskNotices, visibleByCategory } from '../data/moduleLock';
 import { useModuleLocks } from '../features/AppLock';
+import { appModule } from '../modules/registry';
 
-const ACCENT: Record<ModuleKey, 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life'> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life', pet: 'plans', smarthome: 'inventory', network: 'inventory' };
+/** 通知的強調色：模組宣告的模組色（未註冊的模組用倉管色） */
+const accentOf = (m: ModuleKey) => appModule(m)?.accent ?? 'inventory';
+
 
 /** 通知中心：依模組篩選、全部已讀；每則一個主要動作＋明天再提醒＋略過，皆可復原 */
 export default function Notifications() {
@@ -112,11 +115,11 @@ export default function Notifications() {
         )) : null}
         {!shown.length && !masked.locked.length ? <EmptyState icon="bell" text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
         {shown.map((n) => {
-          const accent = t.c[ACCENT[n.module]];
+          const accent = t.c[accentOf(n.module)];
           return (
             <View key={n.key} testID={`nf-item-${n.title}`} style={{ backgroundColor: n.read ? t.c.surface : t.c.surfaceSubtle, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[4], gap: t.space[2] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                <IconTile name={NOTIFY_ICON[n.category]} tint={t.c[`${ACCENT[n.module]}Tint` as keyof typeof t.c] as string} color={accent} size={32} />
+                <IconTile name={NOTIFY_ICON[n.category]} tint={t.c[`${accentOf(n.module)}Tint` as keyof typeof t.c] as string} color={accent} size={32} />
                 {!n.read ? <View accessibilityLabel="未讀" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.c.danger }} /> : null}
                 <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>{n.title}</Text>
               </View>

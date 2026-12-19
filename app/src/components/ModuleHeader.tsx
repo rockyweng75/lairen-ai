@@ -3,20 +3,18 @@ import { useIsFocused, usePathname, useRouter } from 'expo-router';
 import { ReactNode, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLifeSections } from '../data/lifeSections';
-import { enabledModuleKeys, MODULE_ROUTE, moduleSummaries, sectionsFor } from '../data/modules';
+import { enabledModuleKeys, moduleRoute, moduleSummaries, sectionsFor } from '../data/modules';
 import { SegmentedControl } from './SegmentedControl';
 import { maskSummaries } from '../data/moduleLock';
 import { useModuleLocks } from '../features/AppLock';
 import { useSession } from '../data/session';
-import { MODULE_ICON } from '../features/icons';
+import { appModule, moduleIcon } from '../modules/registry';
 import { useTheme } from '../theme';
 import { BottomSheet } from './BottomSheet';
 import { Chip } from './Chip';
 import { Icon, IconTile, type IconName } from './Icon';
 import { SyncStatus } from './SyncStatus';
 
-type Accent = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life';
-const ACCENT: Partial<Record<ModuleKey, Accent>> = { inventory: 'inventory', ledger: 'ledger', plans: 'plans', vehicle: 'vehicle', life: 'life' };
 
 /**
  * 模組頁首（所有模組共用，#37）：模組名稱 ▾，右側小字顯示家庭名稱；
@@ -89,8 +87,8 @@ export function ModuleSwitcher({ visible, onClose }: { visible: boolean; onClose
     <BottomSheet visible={visible} onClose={onClose} title={household?.name ?? '切換模組'} testID="module-sheet">
       <Text style={[t.type.label, { color: t.c.ink2 }]}>模組</Text>
       {list.map((m) => {
-        const accent = ACCENT[m.key] ?? 'inventory';
-        const route = MODULE_ROUTE[m.key];
+        const accent = appModule(m.key)?.accent ?? 'inventory';
+        const route = moduleRoute(m.key);
         return (
           <Pressable
             key={m.key}
@@ -100,7 +98,7 @@ export function ModuleSwitcher({ visible, onClose }: { visible: boolean; onClose
             testID={`module-open-${m.key}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.xl, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }}
           >
-            <IconTile name={MODULE_ICON[m.key]} tint={t.c[`${accent}Tint`]} color={t.c[accent]} size={40} />
+            <IconTile name={moduleIcon(m.key)} tint={t.c[`${accent}Tint`]} color={t.c[accent]} size={40} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{m.name}</Text>
               {summaries[m.key] ? <Text style={[t.type.caption, { color: t.c.muted }]} testID={`module-summary-${m.key}`}>{summaries[m.key]}</Text> : null}

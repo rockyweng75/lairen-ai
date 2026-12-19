@@ -1,5 +1,5 @@
 import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
-import { petColors } from '../../theme/tokens';
+import { petColors } from '../../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
 /** 舞台的初始資料（寵物、背景、外觀狀態）；互動與動作只在這台裝置播放、不同步 */

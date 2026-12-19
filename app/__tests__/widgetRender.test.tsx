@@ -47,7 +47,7 @@ const PREVIEW = {
     { id: 'd', name: '洗碗精', quantityText: '1 瓶', checked: false, runningOut: false },
   ],
   checkedCount: 1, carriers: [{ memberId: 'm', name: '媽媽', code: '/ABC1234' }],
-  pet: { kind: 'alive', name: '小藍', text: '心情很好', svg: petThumbSvg(DEFAULT_PET_PARTS, { full: 90, mood: 90, clean: 90, face: 'happy', stage: 1 }, petColors, 'w', 'open', true) },
+  modules: { PetStatus: { kind: 'alive', name: '小藍', text: '心情很好', svg: petThumbSvg(DEFAULT_PET_PARTS, { full: 90, mood: 90, clean: 90, face: 'happy', stage: 1 }, petColors, 'w', 'open', true) } },
 } as unknown as WidgetData;
 
 it('預覽圖畫面樹', async () => {

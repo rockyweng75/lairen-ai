@@ -1,9 +1,9 @@
 import { petLiveWeather, petWeatherMoods, resolvePetScene, weatherKey, type Forecast, type PetClimate, type PetLiveWeather, type PetScene, type PetWeatherMood } from '@home/shared';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { lifeFetcher, loadLifeSettings, onLifeChange } from '../../data/life';
-import { isModuleOn } from '../../data/modules';
-import { useSession } from '../../data/session';
-import { useModuleLocks } from '../AppLock';
+import { lifeFetcher, loadLifeSettings, onLifeChange } from '../../../data/life';
+import { isModuleOn } from '../../../data/modules';
+import { useSession } from '../../../data/session';
+import { useModuleLocks } from '../../../features/AppLock';
 
 /**
  * issue 197 寵物背景「跟著現在」：只讀首頁生活資訊已快取的預報（第一個地點），不另外抓網路、不送位置。

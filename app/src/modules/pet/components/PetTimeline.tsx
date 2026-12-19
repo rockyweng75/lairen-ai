@@ -1,8 +1,8 @@
 import type { PetTimelineDay } from '@home/shared';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Card } from '../../components';
-import { useTheme } from '../../theme';
+import { Button, Card } from '../../../components';
+import { useTheme } from '../../../theme';
 
 /** 照顧時間軸（issue 205）：今天誰照顧了牠；可展開看最近 7 天 */
 export function PetTimelineCard({ days, today, nameOf }: { days: readonly PetTimelineDay[]; today: string; nameOf: (id: string | null) => string }) {

@@ -2,9 +2,9 @@ import { PET_BALLS, PET_FOODS, petBallSvg, petFoodSvg, petHandSvg, type PetBall,
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Icon, type IconName } from '../../components/Icon';
-import { useTheme } from '../../theme';
-import { petColors } from '../../theme/tokens';
+import { Icon, type IconName } from '../../../components/Icon';
+import { useTheme } from '../../../theme';
+import { petColors } from '../../../theme/tokens';
 
 /**
  * 寵物互動的遊戲式操作列（issue 147）：上排分頁圖示、下排道具托盤；字只留圖示下的小標籤。

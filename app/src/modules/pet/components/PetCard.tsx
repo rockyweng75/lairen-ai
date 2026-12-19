@@ -5,7 +5,7 @@ export type PetLook = { full: number; mood: number; clean: number; face?: PetFac
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { petColors } from '../../theme/tokens';
+import { petColors } from '../../../theme/tokens';
 import { usePetScene } from './weather';
 
 /** 靜態寵物小窩（今天頁卡片）：背景＋擺設＋寵物，4:3 */

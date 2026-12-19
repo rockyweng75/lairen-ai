@@ -24,7 +24,7 @@ import { MEAL_LABEL, MEAL_STATUS_LABEL, todayTaipei, roundOpen, roundReplyId, va
 import { MEAL_SETTINGS_ID, mealSettingsOf } from './meals';
 import { validateAnniversary, type AnniversaryLike } from '@home/shared';
 import { checkPet, checkPetLock, checkPetWalk, normalizePet, PET_CARE_DAILY_CAP, PET_CARE_KINDS, PET_FOODS, petDays, type PetCareKind, type PetFam, type PetParts, type PetScene } from '@home/shared';
-import { petCares, petViews, petVitalsOf, taipeiDate, type PetRow } from './pet';
+import { petCares, petViews, petVitalsOf, taipeiDate, type PetRow } from '../modules/pet/data';
 import { adoptedEvent, canNudge, pollDeadlineAt, pollState, pollVoteId, validatePoll, validateVote, type PollAnswer, type PollLike, type PollVoteLike } from '@home/shared';
 
 /**

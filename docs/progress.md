@@ -924,3 +924,11 @@
 - #245 預算頁分類旁顯示「本月已花 NT$ …」，參考值改為「建議 NT$ …（前 3 個月平均）」／「前 3 個月沒有支出」（`budgetRowHint`，有單元測試）
 - #246 車輛吊牌圓孔改成粗邊金屬圈＋綁繩，不再像沒勾選的單選鈕；Paper README、preview 同步
 - 驗證：app 629、tsc、web export、深淺色截圖；e2e layout（預算說明）、vehicle（吊牌綁繩、統計空白）、bills、records 通過
+
+## 2026-12-19 模組外掛化（一）issue 248
+- shared：`ModuleManifest`（加 icon、entities）、`CORE_ENTITIES`、`entityModule`、`checkModuleRegistry`＋測試
+- app：`src/modules/types.ts`（AppModule／ModuleUi）、`registry.ts`、`ui.ts`、`builtin.ts`（倉管、家計簿、計劃、車輛、生活資訊的相容定義，issue 250 搬遷後刪除）
+- 電子寵物搬進 `src/modules/pet/`（components、data、screens、module.ts、ui.tsx、widget.ts）；`app/pet.tsx`、`pet-ar.tsx` 只轉出畫面
+- 核心改讀註冊表：模組入口、路由區域（_layout READY_AREAS、moduleLock）、模組選單摘要與子頁、圖示、模組色（寵物改用寵物色）、首頁卡片、通知設定、推播排程與遮蔽、桌面小工具資料（`WidgetData.modules`）
+- 規則測試：核心不可引用 modules/pet 或用 'pet' 判斷（例外：mutations.ts 待 issue 249）
+- 驗證：app 635 測試、tsc、web 匯出；e2e pet、modules、today、nav、layout

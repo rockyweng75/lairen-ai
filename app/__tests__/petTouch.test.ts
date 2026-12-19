@@ -1,7 +1,7 @@
 /**
  * 電子寵物手指互動（issue 156）：球的物理、放手速度、照顧紀錄完成才記。
  */
-import { careDone, careStart } from '../src/features/pet/careReact';
+import { careDone, careStart } from '../src/modules/pet/components/careReact';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const phy = require('../pet-stage/physics.js') as {

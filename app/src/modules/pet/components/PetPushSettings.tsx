@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Card, useToast, Toggle } from '../../components';
-import { Icon } from '../../components/Icon';
-import { isModuleOn } from '../../data/modules';
-import { useSession } from '../../data/session';
-import { useTheme } from '../../theme';
+import { Card, useToast, Toggle } from '../../../components';
+import { Icon } from '../../../components/Icon';
+import { isModuleOn } from '../../../data/modules';
+import { useSession } from '../../../data/session';
+import { useTheme } from '../../../theme';
 import { DEFAULT_PET_PREFS, loadPetPrefs, savePetPrefs, type PetPrefs } from './prefs';
 
 /** issue 200 通知設定的「電子寵物」：自己的寵物生病、病倒；家人的寵物病倒（設定只存在這台裝置） */

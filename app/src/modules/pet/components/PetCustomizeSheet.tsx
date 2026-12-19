@@ -5,9 +5,9 @@ import {
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { BottomSheet, Button, FormField, SegmentedControl, Toggle } from '../../components';
-import { Icon } from '../../components/Icon';
-import { useTheme } from '../../theme';
+import { BottomSheet, Button, FormField, SegmentedControl, Toggle } from '../../../components';
+import { Icon } from '../../../components/Icon';
+import { useTheme } from '../../../theme';
 import { PetSceneImage, PetThumb, type PetLook } from './PetCard';
 
 type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props' | 'accColor';

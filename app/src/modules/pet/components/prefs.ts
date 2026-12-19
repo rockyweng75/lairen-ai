@@ -1,5 +1,5 @@
 import type { PetNagSeen } from '@home/shared';
-import { persist } from '../../data/persist';
+import { persist } from '../../../data/persist';
 
 /** 寵物的裝置設定（不同步）：音效、手的膚色、看過手指操作示範；看過的等級（升級慶祝只播一次） */
 /** pushMine／pushFamily（issue 200）：自己的寵物生病病倒、家人的寵物病倒時推播（沒設定＝開） */

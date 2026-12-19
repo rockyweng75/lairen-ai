@@ -1,0 +1,71 @@
+import type { ModuleKey, PlannedPush } from '@home/shared';
+import type { ComponentType } from 'react';
+import type { SyncState } from '../data/sync';
+import type { ModuleAccent } from '../theme';
+import type { WidgetPalette } from '../widgets/theme';
+
+/**
+ * App 端的模組定義（issue 248）。與平台無關的部分（名稱、資料表）在 @home/shared 的 ModuleManifest；
+ * 這裡是 App 才有的擴充點。分成兩份，避免資料層（可在測試直接載入）引入畫面元件：
+ * - AppModule（modules/<key>/module.ts）：純資料與函式，註冊在 modules/registry.ts
+ * - ModuleUi（modules/<key>/ui.tsx）：畫面元件、推播、桌面小工具，註冊在 modules/ui.ts
+ * 規則與步驟見 docs/module-guide.md。
+ */
+
+export interface ModuleSection { key: string; label: string; href: string }
+
+/** 推播 key 前綴（例 'pet:'）：上鎖時遮蔽內容、已送出紀錄保留多久 */
+export interface ModulePushPrefix { prefix: string; keepMs: number }
+
+export interface AppModule {
+  key: ModuleKey;
+  /** 模組入口路由 */
+  route: string;
+  /** 路由第一段（expo-router 的 area）屬於這個模組：模組停用時不能進、上鎖時要驗證 */
+  areas: readonly string[];
+  /** 強調色（design tokens 的模組色） */
+  accent: ModuleAccent;
+  /** 頁首分段切換的子頁 */
+  sections?: readonly ModuleSection[];
+  /** 模組選單上的今日摘要（模組啟用時才呼叫） */
+  summary?: (s: SyncState, today: string) => string;
+  pushPrefixes?: readonly ModulePushPrefix[];
+  /** Android 桌面小工具的資料（畫面在 ModuleUi.widgetViews） */
+  widgets?: readonly ModuleWidget[];
+}
+
+/** 推播排程時模組拿得到的資料（PushScheduler 提供） */
+export interface ModulePushContext {
+  sync: SyncState;
+  meId: string;
+  now: number;
+  /** 已送出的推播（key → 送出時間） */
+  sent: Readonly<Record<string, number>>;
+  /** 套用勿擾時段 */
+  afterQuiet: (ms: number) => number;
+}
+
+export interface ModulePush {
+  /** 計算要預排的推播；模組停用時不會呼叫 */
+  plan: (ctx: ModulePushContext) => Promise<PlannedPush[]>;
+  /** 偏好改變時通知重排，回傳取消訂閱 */
+  subscribe?: (onChange: () => void) => () => void;
+}
+
+/** Android 桌面小工具（名稱需同時登記在 app.json 的 react-native-android-widget 與 data/widgets.ts 的 WidgetName） */
+export interface ModuleWidget<T = unknown> {
+  name: string;
+  /** 小工具資料（存進小工具快取，不可含金鑰；倉管上鎖不影響，模組自己判斷是否上鎖） */
+  data: (s: SyncState, ctx: { meId: string | null; nowIso: string; lockedModules: readonly string[] }) => T;
+}
+
+export interface ModuleUi {
+  key: ModuleKey;
+  /** 首頁「今天」的卡片（模組啟用時顯示） */
+  HomeCard?: ComponentType<{ today: string }>;
+  /** 通知設定頁的模組區塊 */
+  NotificationSettings?: ComponentType;
+  push?: ModulePush;
+  /** 桌面小工具畫面（key 是小工具名稱，data 來自 AppModule.widgets） */
+  widgetViews?: Readonly<Record<string, ComponentType<{ data: unknown; p: WidgetPalette }>>>;
+}

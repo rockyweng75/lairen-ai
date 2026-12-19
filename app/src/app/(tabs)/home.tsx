@@ -33,7 +33,7 @@ import { type BillDue } from '@home/shared';
 import { MealTodayCard } from '../../features/MealTodayCard';
 import { VehicleLapseCards } from '../../features/VehicleLapseCards';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
-import { PetTodayCard } from '../../features/pet/PetTodayCard';
+import { MODULE_UI } from '../../modules/ui';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
 import { useAiTask } from '../../features/useGuides';
 
@@ -208,8 +208,8 @@ export default function Today() {
       {me ? <SuggestCardsView sg={sg} show={show} skip={skipSuggest} /> : null}
       {/* #80 用餐確認：家庭計劃有開且沒上鎖時，顯示人數與自己一鍵回覆 */}
       {mealCard ? <MealTodayCard /> : null}
-      {/* issue 147 電子寵物：放在前面，開啟模組後容易找到 */}
-      {on('pet') ? <PetTodayCard today={today} /> : null}
+      {/* 模組提供的首頁卡片（issue 248；例：電子寵物放在前面，開啟模組後容易找到） */}
+      {MODULE_UI.map((m) => (m.HomeCard && on(m.key) ? <m.HomeCard key={m.key} today={today} /> : null))}
       {showTasks ? (
         <Card testID="onboarding-card">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>

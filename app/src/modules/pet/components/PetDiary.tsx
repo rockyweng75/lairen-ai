@@ -1,8 +1,8 @@
 import type { PetParts } from '@home/shared';
 import { forwardRef, type ComponentRef } from 'react';
 import { Text, View } from 'react-native';
-import { Card, Icon } from '../../components';
-import { useTheme } from '../../theme';
+import { Card, Icon } from '../../../components';
+import { useTheme } from '../../../theme';
 import { PetThumb, type PetLook } from './PetCard';
 import { PET_DIARY_STICKERS, type PetDiaryDay, type PetDiaryMonth, type PetDiarySticker } from './places';
 

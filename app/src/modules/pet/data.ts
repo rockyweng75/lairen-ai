@@ -1,11 +1,11 @@
 import { addDays, normalizePet, petFavoriteFood, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
-import { itemViews, remainingByBatch, type BatchRow } from './inventory';
-import type { LockKey } from './moduleLock';
-import { enabledModuleKeys } from './modules';
-import { itemsInRange, todoViews } from './plans';
-import { dueViews } from './history';
-import { restockViews } from './usage';
-import { getRow, liveRows, type SyncState } from './sync';
+import { itemViews, remainingByBatch, type BatchRow } from '../../data/inventory';
+import type { LockKey } from '../../data/moduleLock';
+import { enabledModuleKeys } from '../../data/modules';
+import { itemsInRange, todoViews } from '../../data/plans';
+import { dueViews } from '../../data/history';
+import { restockViews } from '../../data/usage';
+import { getRow, liveRows, type SyncState } from '../../data/sync';
 
 /**
  * 電子寵物（issue 147）的資料：只存 Pet（名字、部位、背景），狀態與經驗值都由家裡現有的資料推算（docs/data-model.md §12）。

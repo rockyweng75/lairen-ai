@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { lifeFetcher, loadLifeSettings, onLifeChange } from '../data/life';
 import { LOCKED_TEXT } from '../data/moduleLock';
-import { MODULE_ROUTE } from '../data/modules';
+import { moduleRoute } from '../data/modules';
 import { useSession } from '../data/session';
 import { ledgerCardOf, plansCardOf, vehicleCardOf } from '../data/todayPage';
 import { useTheme } from '../theme';
@@ -86,7 +86,7 @@ export function TodaySummaryCards({ on, visible, today }: { on: (m: ModuleKey) =
       {list.map((m) => {
         const c = visible(m) ? cards[m] : { label: NAME[m], value: LOCKED_TEXT, note: '解鎖後顯示' };
         return (
-          <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${c?.label ?? NAME[m]}，${c?.value ?? ''}`} onPress={() => router.push(MODULE_ROUTE[m] as never)} testID={`today-card-${m}`}
+          <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${c?.label ?? NAME[m]}，${c?.value ?? ''}`} onPress={() => router.push(moduleRoute(m) as never)} testID={`today-card-${m}`}
             style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: tint[m], borderRadius: t.radius.lg, padding: t.space[3], gap: 2 }}>
             <Text style={[t.type.caption, { color: t.c.ink2 }]} numberOfLines={1}>{c?.label ?? NAME[m]}</Text>
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{c?.value ?? '…'}</Text>

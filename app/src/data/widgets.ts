@@ -1,7 +1,5 @@
-import { isValidCarrier, PET_FACE_LABEL, petThumbSvg, petVitalsLook } from '@home/shared';
-import { petColors } from '../theme/tokens';
-import { enabledModuleKeys } from './modules';
-import { petViews, petVitalsOf } from './pet';
+import { isValidCarrier } from '@home/shared';
+import { appModules } from '../modules/registry';
 import { dueViews } from './history';
 import { homeSummary } from './inventory';
 import { shoppingViews } from './ledger';
@@ -56,25 +54,13 @@ export interface WidgetData {
   hasVehicle?: boolean;
   /** #94：倉管模組上鎖（今日摘要、採購清單、賣場模式顯示「已上鎖・點開解鎖」，不帶任何數字或名稱） */
   locked?: boolean;
-  /** issue 210 寵物狀態小工具（寵物模組上鎖時只顯示通用文字） */
-  pet?: WidgetPet;
+  /** 模組提供的小工具資料（key 是小工具名稱；例：issue 210 寵物狀態，寵物模組上鎖時只顯示通用文字） */
+  modules?: Record<string, unknown>;
 }
 
-/** off 寵物模組停用、locked 上鎖、none 還沒領養、dead 過世、alive 在家 */
-export interface WidgetPet { kind: 'off' | 'locked' | 'none' | 'dead' | 'alive'; name: string; text: string; svg: string }
-
-/** 寵物狀態小工具（issue 210）：自己的寵物，依生理狀態的表情與一句話 */
-export function petWidgetView(s: SyncState, meId: string | null, nowIso: string, lockedModules: readonly string[] = []): WidgetPet {
-  if (!enabledModuleKeys(s).includes('pet')) return { kind: 'off', name: '', text: '寵物模組未啟用', svg: '' };
-  if (lockedModules.includes('pet')) return { kind: 'locked', name: '', text: LOCKED_WIDGET_TEXT, svg: '' };
-  const today = new Date(Date.parse(nowIso) + 8 * 3600000).toISOString().slice(0, 10);
-  const mine = meId ? petViews(s, today).find((p) => p.id === meId) : undefined;
-  if (!mine) return { kind: 'none', name: '電子寵物', text: '領養一隻寵物', svg: '' };
-  const v = petVitalsOf(s, mine.id, nowIso);
-  if (!v || v.phase === 'dead') return { kind: 'dead', name: mine.name, text: `${mine.name}已經離開了`, svg: '' };
-  const look = petVitalsLook(v);
-  const text = v.phase === 'down' ? '病倒了，快來照顧' : PET_FACE_LABEL[look.face ?? 'ok'];
-  return { kind: 'alive', name: mine.name, text, svg: petThumbSvg(mine.parts, { ...look, stage: mine.level.stage }, petColors, 'w', 'open', true) };
+/** 模組提供的小工具資料（issue 248；key 是小工具名稱，例 PetStatus） */
+export function moduleWidgetData(s: SyncState, meId: string | null, nowIso: string, lockedModules: readonly string[] = []): Record<string, unknown> {
+  return Object.fromEntries(appModules().flatMap((m) => (m.widgets ?? []).map((w) => [w.name, w.data(s, { meId, nowIso, lockedModules })])));
 }
 
 export const EMPTY_WIDGET_DATA: WidgetData = { ready: false, summary: { expiring: 0, restock: 0, toBuy: 0, maintenance: 0 }, shopping: [], checkedCount: 0, carriers: [] };
@@ -121,8 +107,8 @@ export function widgetData(s: SyncState, opts: { meId: string | null; today: str
   const hasHousehold = liveRows(s, 'household').length > 0;
   const me = getRow(s, 'member', opts.meId);
   if (!hasHousehold || !me) return EMPTY_WIDGET_DATA;
-  const pet = petWidgetView(s, opts.meId, opts.nowIso ?? new Date().toISOString(), opts.lockedModules);
-  if (opts.lockedModules?.includes(WIDGET_MODULE)) return { ...EMPTY_WIDGET_DATA, ready: true, locked: true, carriers: widgetCarriers(s, opts.meId), pet };
+  const modules = moduleWidgetData(s, opts.meId, opts.nowIso ?? new Date().toISOString(), opts.lockedModules);
+  if (opts.lockedModules?.includes(WIDGET_MODULE)) return { ...EMPTY_WIDGET_DATA, ready: true, locked: true, carriers: widgetCarriers(s, opts.meId), modules };
   const shopping = widgetShopping(s, opts.today);
   return {
     ready: true,
@@ -131,7 +117,7 @@ export function widgetData(s: SyncState, opts: { meId: string | null; today: str
     checkedCount: shopping.filter((r) => r.checked).length,
     carriers: widgetCarriers(s, opts.meId),
     hasVehicle: liveRows<{ key: string; isEnabled: boolean }>(s, 'module').some((m) => m.key === 'vehicle' && m.isEnabled) && liveRows(s, 'vehicle').length > 0,
-    pet,
+    modules,
   };
 }
 

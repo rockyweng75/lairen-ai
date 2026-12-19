@@ -29,11 +29,14 @@ import { SessionProvider, useSession } from '../data/session';
 import { consentRedirect, useConsent } from '../data/legal';
 import { ThemeProvider, useTheme } from '../theme';
 import { fontFamily } from '../theme/tokens';
+import { appModules } from '../modules/registry';
 
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['home', 'items', 'shopping', 'locations', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask', 'link-commands', 'phone-ai', 'contacts', 'polls', 'anniversaries', 'calendar-sync', 'guides', 'pet', 'pet-ar', 'tools', 'support', 'messages'];
+/** 全家共用（不屬於任何模組）的路由區域；模組的區域由模組註冊表的 areas 宣告（issue 248） */
+const CORE_AREAS = ['home', 'household', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'carrier', 'devices', 'security', 'feedback', 'legal', 'key-share', 'ask', 'link-commands', 'phone-ai', 'contacts', 'guides', 'tools', 'support', 'messages'];
+const READY_AREAS = [...CORE_AREAS, ...appModules().flatMap((m) => m.areas)];
 
 /**
  * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。

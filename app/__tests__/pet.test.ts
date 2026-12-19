@@ -1,9 +1,9 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/data/pet';
-import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/features/pet/ar';
-import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/features/pet/places';
-import { areaModule, MODULE_ROUTE } from '../src/data/modules';
+import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/modules/pet/data';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
+import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/modules/pet/components/places';
+import { areaModule, moduleRoute } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('../src/data/persist', () => ({ persist: { read: async () => null, write: async () => {} } }));
@@ -45,7 +45,7 @@ const pet = { name: '糰子', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE
 
 describe('電子寵物（issue 147）', () => {
   it('模組：/pet 路由屬於 pet 模組（停用或上鎖時擋）', () => {
-    expect(MODULE_ROUTE.pet).toBe('/pet');
+    expect(moduleRoute('pet')).toBe('/pet');
     expect(areaModule('pet')).toBe('pet');
   });
 
@@ -184,11 +184,11 @@ describe('寵物舞台', () => {
       expect(PET_FACE_MOTIONS[f].length > 0).toBe(f !== 'ok' && f !== 'down');
       for (const [name] of PET_FACE_MOTIONS[f]) expect(engine).toContain(`case '${name}'`);
     }
-    const { stageHtml } = require('../src/features/pet/stage') as typeof import('../src/features/pet/stage');
+    const { stageHtml } = require('../src/modules/pet/components/stage') as typeof import('../src/modules/pet/components/stage');
     expect(stageHtml({ petId: 'mom', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE, look: { full: 80, mood: 80, clean: 80 }, stage: 0, sound: true, skin: 0 })).toContain('"faceMotions"');
   });
   it('注入顏色與寵物資料，不留預留位置', () => {
-    const { stageHtml } = require('../src/features/pet/stage') as typeof import('../src/features/pet/stage');
+    const { stageHtml } = require('../src/modules/pet/components/stage') as typeof import('../src/modules/pet/components/stage');
     const html = stageHtml({ petId: 'mom', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE, look: { full: 80, mood: 80, clean: 80 }, stage: 0, sound: true, skin: 0 });
     expect(html).not.toContain('__PET_');
     expect(html).toContain('"habit":"cat"');
@@ -307,7 +307,7 @@ describe('帶寵物出門（issue 147）', () => {
 
 describe('帶出門：指定位置走過去（issue 174-B）', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  const ar = require('../src/modules/pet/components/ar') as typeof import('../src/modules/pet/components/ar');
   it('近的用走、遠一點用跑；時間依角距離，面向依左右', () => {
     const near = ar.arWalkPlan({ yaw: 0, pitch: -0.5 }, { yaw: 0.2, pitch: -0.5 }, true)!;
     expect(near).toMatchObject({ run: false, dir: 1 });
@@ -346,7 +346,7 @@ describe('帶出門：指定位置走過去（issue 174-B）', () => {
 
 describe('帶出門：找不到寵物時的邊緣箭頭', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  const ar = require('../src/modules/pet/components/ar') as typeof import('../src/modules/pet/components/ar');
   const view = { w: 400, h: 800 }, f = 500, now = { yaw: 0, pitch: -0.3 };
   it('在畫面內不顯示', () => {
     expect(ar.arLost({ yaw: 0.1, pitch: -0.5 }, now, view, f)).toBeNull();
@@ -380,7 +380,7 @@ describe('帶出門：找不到寵物時的邊緣箭頭', () => {
 
 describe('AR 丟球：丟到任一點、跑去叼回（issue 174-C）', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const ar = require('../src/features/pet/ar') as typeof import('../src/features/pet/ar');
+  const ar = require('../src/modules/pet/components/ar') as typeof import('../src/modules/pet/components/ar');
   it('拋物線從手上出發、落在點的位置，中途比兩端高', () => {
     const from = { x: 200, y: 900 }, to = { x: 300, y: 500 };
     expect(ar.arThrowAt(from, to, 0)).toEqual(from);
