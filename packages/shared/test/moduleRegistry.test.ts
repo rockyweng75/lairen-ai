@@ -20,6 +20,7 @@ describe('模組註冊表（issue 248）', () => {
     expect(issues).toContain('模組 pet 重複');
     expect(issues).toContain('pet 的資料表 member 是核心資料表');
     expect(issues).toContain('資料表 pet 同時屬於 pet 與 pet');
+    expect(checkModuleRegistry([{ ...a, entities: [], uses: ['pet', 'garden' as never] }])).toEqual(['pet 不能依賴自己', 'pet 依賴的模組 garden 不存在']);
   });
   it('意圖、開畫面、快速指令、說明所屬的模組都在註冊表（issue 249）', () => {
     const keys = new Set(MODULE_REGISTRY.map((m) => m.key));

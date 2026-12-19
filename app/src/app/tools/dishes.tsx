@@ -2,7 +2,7 @@ import { BUILTIN_DISHES, DISH_AI_SYSTEM, DISH_CAT_LABEL, DISH_CATS, DISH_TAGS, i
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BackHeader, BottomSheet, Button, Chip, DashedAction, EmptyState, FormField, Screen, Stepper, SwipeGroup, SwipeRow, useToast } from '../../components';
-import { myDishes } from '../../data/dishes';
+import { myDishes } from '../../modules/plans/dishes';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { useTextModel } from '../../features/useTextModel';

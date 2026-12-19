@@ -3,15 +3,15 @@ import {
   type AppFnLifeKind, type AppFnLogEntry, type AppFnSearchRow, type AppFnSettings, type AppFnSnapshot, type AppFnSource, type AppFnUpcomingRow, type LifeTopic, type LinkResult,
 } from '@home/shared';
 import { appFnBridge } from '../features/appFunctions/bridge';
-import { billViews } from './bills';
-import { calSource } from './calendarSync';
+import { billViews } from '../modules/ledger/bills';
+import { calSource } from '../modules/plans/calendarSync';
 import { contactViews } from './contacts';
 import { dueViews } from './history';
-import { itemViews, locationNodes } from './inventory';
-import { entryViews } from './ledger';
+import { itemViews, locationNodes } from '../modules/inventory/data';
+import { entryViews } from '../modules/ledger/data';
 import { liveRows, type SyncState } from './sync';
-import { vehicles } from './vehicle';
-import { lifeAnswer } from './lifeAnswer';
+import { vehicles } from '../modules/vehicle/data';
+import { lifeAnswer } from '../modules/life/answer';
 import { enabledModuleKeys } from './modules';
 import { persist } from './persist';
 

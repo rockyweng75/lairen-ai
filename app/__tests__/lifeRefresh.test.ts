@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { lifeErrorText, lifeFetcher, setLifeEnabled } from '../src/data/life';
-import { afterInteractions, kindState, lifeAuto, lifeJobs, markLifeReady, onLifeProgress, whenLifeReady } from '../src/data/lifeRefresh';
+import { lifeErrorText, lifeFetcher, setLifeEnabled } from '../src/modules/life/data';
+import { afterInteractions, kindState, lifeAuto, lifeJobs, markLifeReady, onLifeProgress, whenLifeReady } from '../src/modules/life/refresh';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));
 

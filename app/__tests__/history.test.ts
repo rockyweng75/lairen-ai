@@ -1,6 +1,6 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { activityViews, boughtViews, depositsOf, disposalStats, disposalViews, dueViews, groupByDate, handledNotices, barcodesOf } from '../src/data/history';
-import { itemViews } from '../src/data/inventory';
+import { itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 

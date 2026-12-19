@@ -6,10 +6,10 @@ import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { diagContext, diagEntries } from './diagLog';
-import { entryViews } from './ledger';
+import { entryViews } from '../modules/ledger/data';
 import { persist } from './persist';
 import type { SyncState } from './sync';
-import type { EntryFields } from './ledger';
+import type { EntryFields } from '../modules/ledger/data';
 
 /**
  * 回報問題（#86）：組裝回報（分段、可刪段落、再模糊化一次）、送出管道、我的回報。

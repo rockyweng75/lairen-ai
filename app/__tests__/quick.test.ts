@@ -1,13 +1,13 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { itemViews, transactionsOf, type ItemRow } from '../src/data/inventory';
-import { homeSummary } from '../src/data/inventory';
+import { itemViews, transactionsOf, type ItemRow } from '../src/modules/inventory/data';
+import { homeSummary } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import {
   addItemToShopping, applyAmountKey, canMerge, fillExpiries, frequentUsed, LAST_ENTRY_KEY, loadLastEntry, QUICK_MERGE_MS, quickMessage, quickStep,
   recentEntries, sanitizeLastEntry, saveLastEntry, shoppingSuggestions, shouldOfferShopping, type QuickBurst,
-} from '../src/data/quick';
+} from '../src/modules/inventory/quick';
 import { liveRows, type SyncState } from '../src/data/sync';
-import type { EntryView } from '../src/data/ledger';
+import type { EntryView } from '../src/modules/ledger/data';
 
 jest.mock('expo-crypto', () => {
   let n = 0;

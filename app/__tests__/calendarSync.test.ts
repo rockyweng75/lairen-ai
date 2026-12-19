@@ -1,6 +1,6 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { exportIcsText, loadCalMap, runCalendarSync, stopCalendarSync } from '../src/data/calendarSync';
+import { exportIcsText, loadCalMap, runCalendarSync, stopCalendarSync } from '../src/modules/plans/calendarSync';
 import { DEFAULT_CAL_SYNC } from '@home/shared';
 import type { SyncState } from '../src/data/sync';
 

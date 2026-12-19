@@ -1,9 +1,9 @@
 import { applyOp, emptyMaterialized, HlcClock, type InvoiceParsed, type Op } from '@home/shared';
 import { dueViews } from '../src/data/history';
-import { homeSummary, itemViews, ItemRow } from '../src/data/inventory';
-import { entryViews, shoppingViews } from '../src/data/ledger';
+import { homeSummary, itemViews, ItemRow } from '../src/modules/inventory/data';
+import { entryViews, shoppingViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { filterPurchases, groupPurchasesByMonth, itemPurchaseHistory, purchaseDetail, purchaseIdByOperation, purchaseViews } from '../src/data/purchases';
+import { filterPurchases, groupPurchasesByMonth, itemPurchaseHistory, purchaseDetail, purchaseIdByOperation, purchaseViews } from '../src/modules/inventory/purchases';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {

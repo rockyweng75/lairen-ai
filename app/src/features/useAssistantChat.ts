@@ -7,10 +7,10 @@ import { CARD_MODULE, confirmCard, matchItem, respond, understand, type Card, ty
 import { budgetNotice, decorateReply } from '../data/persona';
 import { usePersona } from './usePersona';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
-import { analysisSummary } from '../data/analysis';
+import { analysisSummary } from '../modules/ledger/analysis';
 import { setScanCodes } from '../data/handoff';
 import { onKeyShareChange } from '../data/keyShare';
-import { LOCAL_LIFE_TOPICS, lifeAnswer } from '../data/lifeAnswer';
+import { LOCAL_LIFE_TOPICS, lifeAnswer } from '../modules/life/answer';
 import { intentModule, lockName, type LockKey } from '../data/moduleLock';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
@@ -22,7 +22,7 @@ import { makePhotoCache } from '../data/photoCache';
 import { analyzePhoto } from '../data/photoPipeline';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { useSession } from '../data/session';
-import { activeVehicles, parseOdometerCommand } from '../data/vehicle';
+import { activeVehicles, parseOdometerCommand } from '../modules/vehicle/data';
 import { useModuleLocks } from './AppLock';
 import { useLocalAi } from './useLocalAi';
 

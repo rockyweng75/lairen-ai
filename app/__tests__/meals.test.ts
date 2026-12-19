@@ -1,5 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { mealRounds, mealStatsOn, mealView, roundReplies } from '../src/data/meals';
+import { mealRounds, mealStatsOn, mealView, roundReplies } from '../src/modules/plans/meals';
 import { roundSummary } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { candidates, mealReminderList, myNotifications, rulesOf } from '../src/data/notifications';

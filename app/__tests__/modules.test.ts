@@ -1,8 +1,8 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { areaAllowed, areaOf, enabledModuleKeys, moduleSummaries, sectionsFor, startRoute } from '../src/data/modules';
-import { dueTrips, nextTrip, todoViews, tripShoppingList } from '../src/data/plans';
-import { shoppingViews } from '../src/data/ledger';
+import { dueTrips, nextTrip, todoViews, tripShoppingList } from '../src/modules/plans/data';
+import { shoppingViews } from '../src/modules/ledger/data';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {

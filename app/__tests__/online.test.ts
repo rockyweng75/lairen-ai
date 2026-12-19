@@ -1,7 +1,7 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op, type OnlineConfig } from '@home/shared';
 import { confirmCard, photoReply, respond, understand, type OnlineModel } from '../src/data/assistant';
-import { analysisSummary } from '../src/data/analysis';
-import { batchViews, itemViews } from '../src/data/inventory';
+import { analysisSummary } from '../src/modules/ledger/analysis';
+import { batchViews, itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { callOnline } from '../src/data/onlineModel';
 import type { SyncState } from '../src/data/sync';

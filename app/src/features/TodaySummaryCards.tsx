@@ -2,7 +2,7 @@ import { categoriesOf, categoryOn, fetchWeather, formatNtd, oilHistory, oilView,
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { lifeFetcher, loadLifeSettings, onLifeChange } from '../data/life';
+import { lifeFetcher, loadLifeSettings, onLifeChange } from '../modules/life/data';
 import { LOCKED_TEXT } from '../data/moduleLock';
 import { moduleRoute } from '../data/modules';
 import { useSession } from '../data/session';

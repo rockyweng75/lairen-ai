@@ -1,8 +1,8 @@
 import { applyOp, efficiency, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { entryViews } from '../src/data/ledger';
+import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
-import { recordsOf, vehicleById, type VehicleRow } from '../src/data/vehicle';
+import { recordsOf, vehicleById, type VehicleRow } from '../src/modules/vehicle/data';
 
 jest.mock('expo-crypto', () => {
   let n = 0;

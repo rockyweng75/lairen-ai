@@ -1,7 +1,7 @@
 import type React from 'react';
 import { oilView } from '@home/shared';
 import { render, screen } from '@testing-library/react-native';
-import { OilTrend } from '../src/features/OilTrend';
+import { OilTrend } from '../src/modules/life/components/OilTrend';
 import { ThemeProvider } from '../src/theme';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));

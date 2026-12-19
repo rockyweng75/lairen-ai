@@ -1,10 +1,10 @@
 import { formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, ruleConfident, ruleParse, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
-import { batchViews, itemViews, locationNodes, type ItemView } from './inventory';
+import { batchViews, itemViews, locationNodes, type ItemView } from '../modules/inventory/data';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
 import { appModules } from '../modules/registry';
-import type { EntryFields, ShoppingRow } from './ledger';
-import { activeVehicles } from './vehicle';
+import type { EntryFields, ShoppingRow } from '../modules/ledger/data';
+import { activeVehicles } from '../modules/vehicle/data';
 import { actionFor, contactActions, matchContactName, type ContactAction, type ContactActionKind } from '@home/shared';
 import type { ContactView } from './contacts';
 

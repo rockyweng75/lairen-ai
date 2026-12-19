@@ -1,10 +1,10 @@
 import { addDays, billDueText, DOCUMENT_LABEL, formatNtd, formatQuantity, ledgerCard, usageText, type BillDue, type DocumentType, type LedgerCard, type ModuleKey, type NotifyCandidate, type TodayPending, upcomingFor } from '@home/shared';
-import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from './vehicle';
-import { homeSummary, itemViews, type AssetRow, type ScheduleRow } from './inventory';
-import { budgetsFor, entryViews, pendingAmounts, shoppingViews, type Opener } from './ledger';
-import { todoViews, tripShoppingList, tripViews } from './plans';
+import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from '../modules/vehicle/data';
+import { homeSummary, itemViews, type AssetRow, type ScheduleRow } from '../modules/inventory/data';
+import { budgetsFor, entryViews, pendingAmounts, shoppingViews, type Opener } from '../modules/ledger/data';
+import { todoViews, tripShoppingList, tripViews } from '../modules/plans/data';
 import { liveRows, type SyncState } from './sync';
-import { restockViews } from './usage';
+import { restockViews } from '../modules/inventory/usage';
 
 /**
  * 今天頁（#63）App 端：把各模組資料整理成待處理（TodayPending），排序與合併交給 @home/shared `buildTodayPending`。

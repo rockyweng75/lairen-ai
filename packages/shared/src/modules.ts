@@ -22,6 +22,11 @@ export interface ModuleManifest {
    * 家庭、成員、裝置、通知、訊息、通訊錄等全家共用的資料表屬於核心（CORE_ENTITIES）。
    */
   entities: readonly string[];
+  /**
+   * 依賴的其他模組（issue 250）：可以引用對方的公開程式（modules/<key>/ 下的檔案）、寫入對方的資料表。
+   * 對方可能停用，畫面要自己判斷（例：記加油同時寫一筆家計簿，家計簿停用時資料保留、只是看不到）。
+   */
+  uses?: readonly ModuleKey[];
 }
 
 /** 舊名稱（相容） */
@@ -41,24 +46,34 @@ export const MODULE_REGISTRY: readonly ModuleManifest[] = [
   defineModule({
     key: 'inventory', name: '居家倉管', required: false, comingSoon: false, defaultEnabled: true, sortOrder: 0, icon: 'items',
     entities: ['item', 'itemBarcode', 'batch', 'location', 'asset', 'assetEvent', 'document', 'schedule', 'transaction', 'shopping', 'purchase', 'purchaseLine', 'productAlias', 'invoice', 'circleListing', 'circleLoan'],
+    // 採購同時記帳（家計簿）、完成採購行程（家庭計劃）、發票對獎資料（生活資訊）
+    uses: ['ledger', 'plans', 'life'],
   }),
   defineModule({
     key: 'ledger', name: '家計簿', required: false, comingSoon: false, defaultEnabled: true, sortOrder: 1, icon: 'wallet',
     entities: ['ledgerEntry', 'budget', 'recurringBill', 'billPayment'],
+    // 帳目來自採購或車輛紀錄：刪帳目時一起處理來源；繳費日遇假日（生活資訊的公開資料）
+    uses: ['inventory', 'vehicle', 'life'],
   }),
   defineModule({
     key: 'plans', name: '家庭計劃', required: false, comingSoon: false, defaultEnabled: true, sortOrder: 2, icon: 'calendar',
     entities: ['planEvent', 'planException', 'planCompletion', 'poll', 'pollVote', 'anniversary', 'mealRound', 'mealRoundReply', 'mealCheck', 'mealHabit', 'mealSettings', 'dish', 'savingsGoal', 'savingsDeposit'],
+    // 採購行程、菜色缺的材料加採購（倉管）；紀念日禮物記帳（家計簿）；車輛預約顯示在月曆；放假與節日（生活資訊）
+    uses: ['inventory', 'ledger', 'vehicle', 'life'],
   }),
   defineModule({
     key: 'vehicle', name: '車輛管理', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 3, icon: 'car',
     entities: ['vehicle', 'vehicleRecord', 'vehiclePolicy', 'vehicleBooking', 'vehicleClaim', 'serviceItem', 'bookingNote'],
+    // 加油保養記帳、保費與稅費固定支出（家計簿）；保養待辦（家庭計劃）；收據與耗材（倉管）；油價（生活資訊）
+    uses: ['ledger', 'plans', 'inventory', 'life'],
   }),
-  // 生活資訊只用公開資料與裝置快取，沒有自己的資料表
-  defineModule({ key: 'life', name: '生活資訊', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 4, icon: 'weather', entities: [] }),
+  // 生活資訊只用公開資料與裝置快取，沒有自己的資料表；提醒會讀其他模組（收衣服、召回比對物品、加油提醒、行程天氣）
+  defineModule({ key: 'life', name: '生活資訊', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 4, icon: 'weather', entities: [], uses: ['inventory', 'plans', 'vehicle', 'ledger'] }),
   defineModule({
     key: 'pet', name: '電子寵物', required: false, comingSoon: false, defaultEnabled: false, sortOrder: 5, icon: 'pet',
     entities: ['pet', 'petCare', 'petMemorial', 'petWalk'],
+    // 寵物依全家的家事（倉管、計劃、用餐）與天氣（生活資訊）反應
+    uses: ['inventory', 'plans', 'life'],
   }),
   defineModule({ key: 'smarthome', name: '智能設備', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 6, icon: 'utility', entities: [] }),
   defineModule({ key: 'network', name: '網路管理', required: false, comingSoon: true, defaultEnabled: false, sortOrder: 7, icon: 'wifi', entities: [] }),
@@ -70,7 +85,7 @@ export function entityModule(entity: string): ModuleKey | null {
 }
 
 /**
- * 註冊表檢查（測試與開發版啟動時用）：key 不重複、資料表不重複、不與核心資料表重疊。
+ * 註冊表檢查（測試與開發版啟動時用）：key 不重複、資料表不重複、不與核心資料表重疊、依賴的模組存在。
  * 回傳問題清單，沒有問題時為空陣列。
  */
 export function checkModuleRegistry(list: readonly ModuleManifest[] = MODULE_REGISTRY): string[] {
@@ -86,6 +101,11 @@ export function checkModuleRegistry(list: readonly ModuleManifest[] = MODULE_REG
       if (prev) out.push(`資料表 ${e} 同時屬於 ${prev} 與 ${m.key}`);
       owner.set(e, m.key);
     }
+  }
+  // 依賴的模組要存在、不能依賴自己
+  for (const m of list) for (const u of m.uses ?? []) {
+    if (u === m.key) out.push(`${m.key} 不能依賴自己`);
+    else if (!keys.has(u)) out.push(`${m.key} 依賴的模組 ${u} 不存在`);
   }
   return out;
 }

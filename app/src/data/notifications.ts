@@ -2,17 +2,17 @@ import {
   addDays, bookingReminders, budgetState, DEFAULT_EVENING, isShoppingTrip, planReminders, remindAt, reminderBody, planUrl, type PlanReminder, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
   visibleNotifications, audienceIncludes, compulsoryLapse, lapseReminderDay, loanCandidates, NO_LOANS, type LoanSources, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
-import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from './ledger';
-import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from './inventory';
-import { planSets, todoViews, tripShoppingList, type PlanRow } from './plans';
+import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from '../modules/ledger/data';
+import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from '../modules/inventory/data';
+import { planSets, todoViews, tripShoppingList, type PlanRow } from '../modules/plans/data';
 import { getRow, liveRows, type SyncState } from './sync';
-import { activeVehicles, allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from './vehicle';
-import { usageViews } from './usage';
-import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from './bills';
+import { activeVehicles, allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from '../modules/vehicle/data';
+import { usageViews } from '../modules/inventory/usage';
+import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from '../modules/ledger/bills';
 import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices, roundNotices } from '@home/shared';
-import { anniversaries } from './anniversaries';
-import { polls, pollVotes } from './polls';
-import { mealChecks, mealDayOff, mealHabits, mealRounds, mealSettingsOf, mealStatsOn, memberIds, memberNames, roundReplies } from './meals';
+import { anniversaries } from '../modules/plans/anniversaries';
+import { polls, pollVotes } from '../modules/plans/polls';
+import { mealChecks, mealDayOff, mealHabits, mealRounds, mealSettingsOf, mealStatsOn, memberIds, memberNames, roundReplies } from '../modules/plans/meals';
 
 /** 用餐確認（#80）：截止前提醒未回覆者（今天與明天） */
 export const mealReminderList = (s: SyncState, today: string, nowMs: number) => !mealStatsOn(s) ? [] : mealReminders({ today, settings: mealSettingsOf(s), memberIds: memberIds(s), checks: mealChecks(s), habits: mealHabits(s), nowMs, isOff: mealDayOff });

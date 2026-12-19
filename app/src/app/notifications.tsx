@@ -10,7 +10,7 @@ import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { runNotifyAction } from '../features/notifyActions';
 import { useNotifications } from '../features/useNotifications';
-import { useTheme } from '../theme';
+import { DEFAULT_ACCENT, useTheme } from '../theme';
 import { NOTIFY_ICON } from '../features/icons';
 import { IconTile } from '../components/Icon';
 import { maskNotices, visibleByCategory } from '../data/moduleLock';
@@ -18,7 +18,7 @@ import { useModuleLocks } from '../features/AppLock';
 import { appModule } from '../modules/registry';
 
 /** 通知的強調色：模組宣告的模組色（未註冊的模組用倉管色） */
-const accentOf = (m: ModuleKey) => appModule(m)?.accent ?? 'inventory';
+const accentOf = (m: ModuleKey) => appModule(m)?.accent ?? DEFAULT_ACCENT;
 
 
 /** 通知中心：依模組篩選、全部已讀；每則一個主要動作＋明天再提醒＋略過，皆可復原 */

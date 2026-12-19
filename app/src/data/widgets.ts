@@ -1,11 +1,11 @@
 import { isValidCarrier } from '@home/shared';
 import { appModules } from '../modules/registry';
 import { dueViews } from './history';
-import { homeSummary } from './inventory';
-import { shoppingViews } from './ledger';
+import { homeSummary } from '../modules/inventory/data';
+import { shoppingViews } from '../modules/ledger/data';
 import { mutations, type Mutation } from './mutations';
 import { getRow, liveRows, type SyncState } from './sync';
-import { restockViews } from './usage';
+import { restockViews } from '../modules/inventory/usage';
 
 /**
  * Android 桌面小工具的資料組裝（純函式，可在 App 內或背景工作中由本機快照計算）。

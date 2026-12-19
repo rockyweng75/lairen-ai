@@ -3,7 +3,7 @@ import { aqiTone, lifeA11y, uvLevel, windLevel, type LevelTone, type WeatherKind
 import { render, screen } from '@testing-library/react-native';
 import { buildTheme, ThemeProvider } from '../src/theme';
 import { LIFE_STAT_ICON, toneColors, TREND_ICON, WEATHER_ICON } from '../src/features/icons';
-import { HeroStat, LevelPill, TileHeader } from '../src/features/LifeTiles';
+import { HeroStat, LevelPill, TileHeader } from '../src/modules/life/components/LifeTiles';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));
 

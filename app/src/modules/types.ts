@@ -27,6 +27,10 @@ export interface AppModule {
   accent: ModuleAccent;
   /** 頁首分段切換的子頁 */
   sections?: readonly ModuleSection[];
+  /** 不在分段裡、但要顯示分段列（不選取任何一項）的頁面，例：生活資訊沒開的分類頁 */
+  sectionPages?: readonly string[];
+  /** 分段很多時改用可橫向捲動的 Chip 列；customizeHref＝最後的「自訂」按鈕開啟的網址（後面會加時間戳，讓同一頁也能重開） */
+  sectionChips?: { customizeHref?: string };
   /** 模組選單上的今日摘要（模組啟用時才呼叫） */
   summary?: (s: SyncState, today: string) => string;
   pushPrefixes?: readonly ModulePushPrefix[];
@@ -37,6 +41,8 @@ export interface AppModule {
    * 例：電子寵物每人一隻，成員移除時寵物一起軟刪除。
    */
   onMemberRemoved?: (s: SyncState, memberId: string) => OpDraft[];
+  /** 建立家庭時模組的初始資料（併進「建立家庭」的同一個 Mutation）；例：居家倉管依選的空間與常用物品建立位置與物品 */
+  onHouseholdCreated?: (input: { memberId: string; spaces: readonly string[]; items: readonly string[] }) => OpDraft[];
   /**
    * 線上 AI 可以附帶的名稱（docs/data-model.md §8）：預設不送任何模組資料。
    * 模組上鎖且還沒解鎖時不送；只送名稱，不送數量、金額、備註。
@@ -73,6 +79,14 @@ export interface ModuleWidget<T = unknown> {
 
 export interface ModuleUi {
   key: ModuleKey;
+  /** 一直掛在根畫面的背景元件（不顯示內容，例：月曆同步、資料遷移、親友圈同步）；模組自己判斷是否啟用 */
+  Background?: ComponentType;
+  /** App 進入可用畫面（首頁畫好、互動結束）時通知；false＝沒有家庭（首次設定中），不要發網路請求 */
+  onAppReady?: (ready: boolean) => void;
+  /** 首頁最上方的警示（模組啟用且沒上鎖時顯示），例：強制險過期 */
+  HomeAlert?: ComponentType;
+  /** 動態的頁首分段（例：生活資訊依開啟的分類）；回傳 null 時用 AppModule.sections */
+  useSections?: () => ReadonlyArray<ModuleSection> | null;
   /** 首頁「今天」的卡片（模組啟用時顯示） */
   HomeCard?: ComponentType<{ today: string }>;
   /** 通知設定頁的模組區塊 */

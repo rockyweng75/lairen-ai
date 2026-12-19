@@ -2,13 +2,13 @@ import { aiTaskState, type AiTaskState, type GuideStatusInput, type ModuleKey } 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
 import { onKeyShareChange, onOwnKeyChange, loadKeyShare, mySharedServices, type KeyShareLocal } from '../data/keyShare';
-import { loadEffectiveLifeKeys } from '../data/life';
+import { loadEffectiveLifeKeys } from '../modules/life/data';
 import { type LockKey } from '../data/moduleLock';
 import { loadOnline, loadSharedOnline, onlineReady } from '../data/onlineModel';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
 import { getRow, liveRows } from '../data/sync';
-import { useCircles } from './circles/useCircles';
+import { useCircles } from '../modules/inventory/components/circles/useCircles';
 import { useMemberName } from './keyShare/useKeyShare';
 import { useModuleVisible } from './ModuleLock';
 import { useLocalAi } from './useLocalAi';

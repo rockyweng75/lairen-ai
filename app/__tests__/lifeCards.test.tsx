@@ -1,6 +1,6 @@
 import { DEFAULT_LIFE_SETTINGS, lifeCardOn, lifeCards, mainLifeCards, type LifeSettings } from '@home/shared';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { CardsSheet } from '../src/features/lifeSettings/CardsSheet';
+import { CardsSheet } from '../src/modules/life/components/settings/CardsSheet';
 import { ThemeProvider } from '../src/theme';
 
 async function setup(settings: LifeSettings = DEFAULT_LIFE_SETTINGS) {

@@ -1,10 +1,10 @@
 import { todayTaipei } from '@home/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { loanSources } from '../data/circles';
+import { loanSources } from '../modules/inventory/circles';
 import { myNotifications } from '../data/notifications';
-import { useBillCalendarTick } from './useBillCalendar';
+import { useBillCalendarTick } from '../modules/ledger/components/useBillCalendar';
 import { useSession } from '../data/session';
-import { useCircles } from './circles/useCircles';
+import { useCircles } from '../modules/inventory/components/circles/useCircles';
 
 /** 我目前的通知（資料變動即時重算；每分鐘重算一次讓「明天再提醒」到時出現）；含親友圈借用（issue 112） */
 export function useNotifications() {

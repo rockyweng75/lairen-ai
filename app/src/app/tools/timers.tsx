@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { BackHeader, Button, Card, Chip, EmptyState, FormField, Notice, Screen, SwipeGroup, SwipeRow, useToast } from '../../components';
-import { itemViews } from '../../data/inventory';
+import { itemViews } from '../../modules/inventory/data';
 import { isModuleOn } from '../../data/modules';
 import { mutations } from '../../data/mutations';
 import { cancelTimer, pushSupported, scheduleTimer } from '../../data/notifyPush';

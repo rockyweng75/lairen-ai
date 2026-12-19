@@ -7,9 +7,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BottomSheet, Button, type ToastOptions } from '../components';
 import { Icon, type IconName } from '../components/Icon';
-import { loanSources } from '../data/circles';
+import { loanSources } from '../modules/inventory/circles';
 import { lockName, type LockKey } from '../data/moduleLock';
-import { onLifeChange } from '../data/life';
+import { onLifeChange } from '../modules/life/data';
 import { prefsOf } from '../data/notifications';
 import { useSession } from '../data/session';
 import {
@@ -18,9 +18,9 @@ import {
 import { runSuggestAction } from '../data/suggestActions';
 import { useTheme } from '../theme';
 import { useModuleLocks } from './AppLock';
-import { useBillCalendarTick } from './useBillCalendar';
-import { useCircles } from './circles/useCircles';
-import { LifeTipSheet } from './LifeTipSheet';
+import { useBillCalendarTick } from '../modules/ledger/components/useBillCalendar';
+import { useCircles } from '../modules/inventory/components/circles/useCircles';
+import { LifeTipSheet } from '../modules/life/components/LifeTipSheet';
 import { ModuleUnlockSheet } from './ModuleLock';
 
 const KIND_ICON: Record<SuggestKind, IconName> = { stock: 'lowStock', expiry: 'expiry', care: 'service', budget: 'budget', bill: 'tax', vehicle: 'car', plan: 'todo', life: 'weather', loan: 'family' };

@@ -6,9 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { PushScheduler } from '../features/PushScheduler';
-import { CalendarSyncer } from '../features/CalendarSyncer';
 import { PhoneAiSync } from '../features/PhoneAiSync';
-import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
 import { LairenHost, LairenProvider } from '../features/Lairen';
@@ -17,14 +15,14 @@ import { ModuleGate } from '../features/ModuleLock';
 import { useModuleLocks } from '../features/AppLock';
 import { areaLockKey } from '../data/moduleLock';
 import { DiagTracker } from '../features/DiagTracker';
-import { CircleSync } from '../features/circles/CircleSync';
 import { RestoreNotice } from '../features/RestoreNotice';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, areaOf, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
-import { afterInteractions, markLifeReady } from '../data/lifeRefresh';
+import { afterInteractions } from '../data/afterInteractions';
+import { MODULE_UI } from '../modules/ui';
 import { SessionProvider, useSession } from '../data/session';
 import { consentRedirect, useConsent } from '../data/legal';
 import { ThemeProvider, useTheme } from '../theme';
@@ -86,9 +84,11 @@ function Gate() {
   // #87：首頁畫好且互動（轉場動畫）結束後（RN 0.88 已移除 InteractionManager，改用下一畫格＋requestIdleCallback），才允許生活資訊請求；首次設定（onboarding）期間不發任何請求
   const onModuleScreen = status === 'ready' && READY_AREAS.includes(area ?? '');
   useEffect(() => {
-    if (status === 'noHousehold') { markLifeReady(false); return; }
+    // 模組的就緒通知（issue 250；例：#87 生活資訊請求）
+    const ready = (v: boolean) => MODULE_UI.forEach((m) => m.onAppReady?.(v));
+    if (status === 'noHousehold') { ready(false); return; }
     if (!onModuleScreen) return;
-    return afterInteractions(() => markLifeReady(true));
+    return afterInteractions(() => ready(true));
   }, [status, onModuleScreen]);
 
   if (status === 'loading' || consent.loading) {
@@ -128,13 +128,12 @@ export default function RootLayout() {
               <StatusBar style="auto" />
               <Gate />
               <PushScheduler />
-              <CalendarSyncer />
               <PhoneAiSync />
-              <VehicleMigrator />
               <ShareInHandler />
               <WakeListener />
               <DiagTracker />
-              <CircleSync />
+              {/* 模組的背景元件（issue 250；例：手機月曆同步、車輛資料遷移、親友圈同步） */}
+              {MODULE_UI.map((m) => (m.Background ? <m.Background key={m.key} /> : null))}
               <RestoreNotice />
             </LairenProvider>
             </ShareInProvider>

@@ -1,9 +1,9 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { itemViews, type ItemRow } from '../src/data/inventory';
+import { itemViews, type ItemRow } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { candidates, rulesOf } from '../src/data/notifications';
 import { liveRows, type SyncState } from '../src/data/sync';
-import { usageOf } from '../src/data/usage';
+import { usageOf } from '../src/modules/inventory/usage';
 import { runNotifyAction } from '../src/features/notifyActions';
 
 jest.mock('expo-crypto', () => {

@@ -4,7 +4,7 @@ import {
   type Op, type PersonalKeyGrant, type PersonalKeyProof,
 } from '@home/shared';
 import { isRevoked, myDevices } from '../src/data/devices';
-import { entryViews } from '../src/data/ledger';
+import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
 import { normalizeSecret, personalKeysToTry, personalRing, withRing, type HouseholdSecret } from '../src/data/syncManager';

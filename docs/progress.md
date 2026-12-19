@@ -940,3 +940,12 @@
 - 助手：意圖所屬模組停用時不回應（`disabledModuleReply`）；shared `IntentModule = ModuleKey`、`helpText` 可帶模組說明（`DEFAULT_HELP_LINES`）
 - 測試：寫入的資料表都已登記、模組只寫自己的資料表、核心不寫已搬遷模組的資料表；掛勾、線上範圍、停用不回應、說明；shared 意圖模組都在註冊表
 - 驗證：app 642、shared 1010 測試、tsc、web 匯出；e2e pet、records、m4、modules、intents、lairen、module-lock、no-leak、household-key-rotate
+
+## 2026-12-19 模組外掛化（三）issue 250
+- 倉管、家計簿、家庭計劃、車輛、生活資訊搬進 `src/modules/<key>/`（100 項；36 個路由檔改成只轉出畫面）；`modules/builtin.ts` 刪除，各模組有 `module.ts`、`ui.tsx`
+- 寫入拆分：`data/coreMutations.ts`（家庭、成員、金鑰、通知、訊息、通訊錄、載具）＋各模組 `mutations.ts`；`modules/mutations.ts` 用 Proxy 彙整，呼叫端 `mutations.xxx` 不變
+- 新擴充點：`Background`、`onAppReady`、`HomeAlert`、`useSections`、`sectionPages`、`sectionChips`、`onHouseholdCreated`；_layout、首頁、頁首、建立家庭不再寫死模組
+- shared 清單加 `uses`（模組依賴）與檢查；`DEFAULT_ACCENT`
+- 規則測試：核心只用 registry／ui／types／mutations（INTEGRATION 白名單註明原因）、核心不用模組 key 字串、模組只引用 uses 的模組、模組只寫自己或 uses 模組的資料表、核心不寫模組資料表、寫入方法不重複
+- 驗證：app 646、shared 1010、tsc、web 匯出；e2e 40 支通過（layout、today、modules、vehicle、bills、calendar、records、tools、pet、life、life-more、nav、onboarding、meal、poll、anniversary、circle、usedup、quick-record、invoice-match、plan-push、calendar-sync、m2、m3、m5、m6、contacts、messages、deeplink、due、intents、lairen、module-lock、persona、phone-ai、feedback、gps-weather、no-leak、personal-key、storage-secrets、photo-library）；guides、legal、support 在 main 也失敗（既有，與本次無關）
+- 注意：自帶伺服器的 e2e 預設讀 `app/dist`（舊版），要設 `E2E_DIST` 指到這次的 web 匯出

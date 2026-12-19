@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '../src/theme';
-import { RailSheet } from '../src/features/RailSheet';
+import { RailSheet } from '../src/modules/life/components/RailSheet';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));
 

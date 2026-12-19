@@ -1,11 +1,11 @@
 import { applyOp, emptyMaterialized, HlcClock, lifeTips, parseForecast, type Op, type PlanEventLike } from '@home/shared';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { lifeErrorText, lifeEvents, stockList } from '../src/data/life';
+import { lifeErrorText, lifeEvents, stockList } from '../src/modules/life/data';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { itemsInRange } from '../src/data/plans';
+import { itemsInRange } from '../src/modules/plans/data';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
-import type { BookingRow, VehicleRow } from '../src/data/vehicle';
+import type { BookingRow, VehicleRow } from '../src/modules/vehicle/data';
 
 jest.mock('expo-crypto', () => {
   let n = 0;

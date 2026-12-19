@@ -2,14 +2,14 @@ import { availableModules, type ModuleKey } from '@home/shared';
 import { useIsFocused, usePathname, useRouter } from 'expo-router';
 import { ReactNode, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useLifeSections } from '../data/lifeSections';
+import { useModuleSections } from '../modules/ui';
 import { enabledModuleKeys, moduleRoute, moduleSummaries, sectionsFor } from '../data/modules';
 import { SegmentedControl } from './SegmentedControl';
 import { maskSummaries } from '../data/moduleLock';
 import { useModuleLocks } from '../features/AppLock';
 import { useSession } from '../data/session';
 import { appModule, moduleIcon } from '../modules/registry';
-import { useTheme } from '../theme';
+import { DEFAULT_ACCENT, useTheme } from '../theme';
 import { BottomSheet } from './BottomSheet';
 import { Chip } from './Chip';
 import { Icon, IconTile, type IconName } from './Icon';
@@ -30,8 +30,9 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
   // 背景分頁（例：切到家計簿時仍掛著的今天頁）不跟著目前網址顯示分段
   const pathname = usePathname();
   const focused = useIsFocused();
-  const lifeOptions = useLifeSections();
-  const sections = focused ? sectionsFor(pathname, lifeOptions) : null;
+  const dynamic = useModuleSections();
+  const sections = focused ? sectionsFor(pathname, dynamic) : null;
+  const chips = sections ? appModule(sections.module)?.sectionChips : undefined;
   const go = (key: string) => { const o = sections?.options.find((x) => x.key === key); if (o && key !== sections!.value) router.replace(o.href as never); };
   return (
     <View style={{ gap: t.space[2] }}>
@@ -49,11 +50,11 @@ export function ModuleHeader({ title, testID, right, subtitle }: { title: string
       {right}
       <ModuleSwitcher visible={open} onClose={() => setOpen(false)} />
     </View>
-    {sections && sections.module === 'life' ? (
-      // #64 生活資訊分類列：今天＋開啟的分類＋設定＋自訂（可橫向捲動）
+    {sections && chips ? (
+      // 模組宣告用 Chip 列（例：#64 生活資訊分類列：今天＋開啟的分類＋設定＋自訂，可橫向捲動）
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2], paddingVertical: 2 }} testID="tab">
         {sections.options.map((o) => <Chip key={o.key} role="radio" label={o.label} selected={o.key === sections.value} onPress={() => go(o.key)} testID={`tab-${o.key}`} />)}
-        <Chip label="自訂" icon="customize" onPress={() => router.replace(`/life?customize=${Date.now()}` as never)} testID="tab-customize" />
+        {chips.customizeHref ? <Chip label="自訂" icon="customize" onPress={() => router.replace(`${chips.customizeHref}${Date.now()}` as never)} testID="tab-customize" /> : null}
       </ScrollView>
     ) : sections ? (
       <SegmentedControl value={sections.value} options={sections.options.map((o) => ({ value: o.key, label: o.label }))} testID="tab" onChange={go} />
@@ -87,7 +88,7 @@ export function ModuleSwitcher({ visible, onClose }: { visible: boolean; onClose
     <BottomSheet visible={visible} onClose={onClose} title={household?.name ?? '切換模組'} testID="module-sheet">
       <Text style={[t.type.label, { color: t.c.ink2 }]}>模組</Text>
       {list.map((m) => {
-        const accent = appModule(m.key)?.accent ?? 'inventory';
+        const accent = appModule(m.key)?.accent ?? DEFAULT_ACCENT;
         const route = moduleRoute(m.key);
         return (
           <Pressable

@@ -1,6 +1,6 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { goalViews, itemsInRange, todoViews } from '../src/data/plans';
-import { entryViews, monthSummary } from '../src/data/ledger';
+import { goalViews, itemsInRange, todoViews } from '../src/modules/plans/data';
+import { entryViews, monthSummary } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 

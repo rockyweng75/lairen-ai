@@ -1,8 +1,8 @@
 import { classifyScan, expiryFromText, looksLikeReceipt, parsePhotoJson, photoSystemPrompt, receiptTextSystemPrompt, type OnlineImage, type PhotoResult } from '@home/shared';
 import { photoReply, type ChatMessage, type Engine, type OnlineModel } from './assistant';
-import { itemViews } from './inventory';
+import { itemViews } from '../modules/inventory/data';
 import type { PhotoCache } from './photoCache';
-import { findBarcode } from './scan';
+import { findBarcode } from '../modules/inventory/scan';
 import type { SyncState } from './sync';
 
 /**

@@ -1,5 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, itemIconOf, type Materialized } from '@home/shared';
-import { batchViews, homeSummary, itemViews, ItemRow, locationItemCounts, locationNodes } from '../src/data/inventory';
+import { batchViews, homeSummary, itemViews, ItemRow, locationItemCounts, locationNodes } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 

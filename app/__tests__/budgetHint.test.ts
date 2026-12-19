@@ -1,4 +1,4 @@
-import { budgetRowHint } from '../src/data/ledger';
+import { budgetRowHint } from '../src/modules/ledger/data';
 
 describe('預算頁分類說明（issue 245）', () => {
   it('本月已有支出時顯示本月已花，不說「沒有支出」', () => {

@@ -1,5 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, type OnlineConfig, type OnlineRequest, type Op, type PhotoResult } from '@home/shared';
-import { itemViews } from '../src/data/inventory';
+import { itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { analyzePhoto, type PhotoDeps } from '../src/data/photoPipeline';
 import { insertCache, lookupCache, makePhotoCache, PHOTO_CACHE_KEY, PHOTO_CACHE_MAX, PHOTO_CACHE_TTL_MS, type PhotoCacheEntry } from '../src/data/photoCache';

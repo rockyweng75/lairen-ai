@@ -10,7 +10,7 @@ import { BackHeader, BottomSheet, Button, Card, EmptyState, Paper, PaperText, us
 import { Icon } from '../../../components/Icon';
 import { petMutations } from '../mutations';
 import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data';
-import { memberNames } from '../../../data/meals';
+import { memberNames } from '../../plans/meals';
 import { prefsOf } from '../../../data/notifications';
 import { PetDiaryList } from '../components/PetDiary';
 import { PetTimelineCard } from '../components/PetTimeline';

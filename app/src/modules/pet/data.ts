@@ -1,10 +1,10 @@
 import { addDays, normalizePet, petFavoriteFood, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
-import { itemViews, remainingByBatch, type BatchRow } from '../../data/inventory';
+import { itemViews, remainingByBatch, type BatchRow } from '../inventory/data';
 import type { LockKey } from '../../data/moduleLock';
 import { enabledModuleKeys } from '../../data/modules';
-import { itemsInRange, todoViews } from '../../data/plans';
+import { itemsInRange, todoViews } from '../plans/data';
 import { dueViews } from '../../data/history';
-import { restockViews } from '../../data/usage';
+import { restockViews } from '../inventory/usage';
 import { getRow, liveRows, type SyncState } from '../../data/sync';
 
 /**

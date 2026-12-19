@@ -6,8 +6,8 @@ import { NotifyBell } from '../../features/NotifyBell';
 import { MessageButton } from '../../features/MessageButton';
 import { Badge, BottomSheet, Button, Card, DateField, EmptyState, FormField, isIsoDate, ModuleHeader, Notice, Screen, useToast, type BadgeTone } from '../../components';
 import { formatDate } from '../../components/DateField';
-import { itemViews } from '../../data/inventory';
-import { entryViews, type EntryView } from '../../data/ledger';
+import { itemViews } from '../../modules/inventory/data';
+import { entryViews, type EntryView } from '../../modules/ledger/data';
 import { mutations } from '../../data/mutations';
 import { getRow, liveRows } from '../../data/sync';
 import { useSession } from '../../data/session';
@@ -15,23 +15,22 @@ import { useTheme } from '../../theme';
 import { isModuleOn } from '../../data/modules';
 import { useModuleVisible } from '../../features/ModuleLock';
 import { lockedPendingText, type LockKey } from '../../data/moduleLock';
-import { nextTrip } from '../../data/plans';
-import { mealStatsOn } from '../../data/meals';
+import { nextTrip } from '../../modules/plans/data';
+import { mealStatsOn } from '../../modules/plans/meals';
 import { Icon, type IconName } from '../../components/Icon';
 import { useToday } from '../../data/today';
 import { collectTodayPending } from '../../data/todayPage';
 import { QuickEntrySheet } from '../../features/QuickEntrySheet';
-import { QuickUseSheet } from '../../features/QuickUseSheet';
-import { BatchExpirySheet } from '../../features/BatchExpirySheet';
-import { useQuickRecord } from '../../features/useQuickRecord';
-import { loanSources } from '../../data/circles';
+import { QuickUseSheet } from '../../modules/inventory/components/QuickUseSheet';
+import { BatchExpirySheet } from '../../modules/inventory/components/BatchExpirySheet';
+import { useQuickRecord } from '../../modules/inventory/components/useQuickRecord';
+import { loanSources } from '../../modules/inventory/circles';
 import { rulesOf } from '../../data/notifications';
-import { useCircles } from '../../features/circles/useCircles';
+import { useCircles } from '../../modules/inventory/components/circles/useCircles';
 import { SuggestCardsView, useSuggestions } from '../../features/SuggestCards';
-import { PayBillSheet, useBills } from '../../features/BillSheets';
+import { PayBillSheet, useBills } from '../../modules/ledger/components/BillSheets';
 import { type BillDue } from '@home/shared';
-import { MealTodayCard } from '../../features/MealTodayCard';
-import { VehicleLapseCards } from '../../features/VehicleLapseCards';
+import { MealTodayCard } from '../../modules/plans/components/MealTodayCard';
 import { TodaySummaryCards } from '../../features/TodaySummaryCards';
 import { MODULE_UI } from '../../modules/ui';
 import { ModuleUnlockSheet } from '../../features/ModuleLock';
@@ -202,8 +201,8 @@ export default function Today() {
       </Pressable>
       {me && deviceRevoked ? <Notice testID="device-revoked-home" text="這台裝置已被移除，已停止同步。本機資料保留；要清除，請到「家庭」選「離開家庭」。" /> : null}
       {!me ? <Notice testID="removed-notice" text="你已被移出這個家庭，之後不會再收到新資料。可以到「家庭」選「離開家庭」清除這台裝置上的資料。" /> : null}
-      {/* issue 165-B 強制險過期：置頂警示（車輛模組有開且沒上鎖） */}
-      {usable('vehicle') ? <VehicleLapseCards aboveNav /> : null}
+      {/* 模組的置頂警示（模組有開且沒上鎖；例：issue 165-B 強制險過期） */}
+      {MODULE_UI.map((m) => (m.HomeAlert && usable(m.key) ? <m.HomeAlert key={m.key} /> : null))}
       {/* ＃109 主動提醒：最多 3 張；待處理不重複列出 */}
       {me ? <SuggestCardsView sg={sg} show={show} skip={skipSuggest} /> : null}
       {/* #80 用餐確認：家庭計劃有開且沒上鎖時，顯示人數與自己一鍵回覆 */}

@@ -2,9 +2,9 @@ import { MEAL_STATUS_LABEL, MEAL_TONIGHT, type Meal, type NotifyView, type Sugge
 import { runNotifyAction } from '../features/notifyActions';
 import { getRow, type SyncState } from './sync';
 import { mutations, type Mutation } from './mutations';
-import type { ItemRow } from './inventory';
-import { vehicles } from './vehicle';
-import { billVehicle, billViews, estimateAmount, lastPaymentMethod, paymentViews, type PrivateOpener } from './bills';
+import type { ItemRow } from '../modules/inventory/data';
+import { vehicles } from '../modules/vehicle/data';
+import { billVehicle, billViews, estimateAmount, lastPaymentMethod, paymentViews, type PrivateOpener } from '../modules/ledger/bills';
 import { formatNtd } from '@home/shared';
 
 /** 一鍵動作的結果：寫入（附完成文字與復原）、導頁、開生活資訊確認面板，或錯誤文字 */

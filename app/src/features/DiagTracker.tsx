@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { diag, flushDiag, setDiagNameSource } from '../data/diagLog';
 import { namesFor } from '../data/feedback';
-import { loadLifeSettings, onLifeChange } from '../data/life';
+import { loadLifeSettings, onLifeChange } from '../modules/life/data';
 import { enabledModuleKeys } from '../data/modules';
 import { useSession } from '../data/session';
 

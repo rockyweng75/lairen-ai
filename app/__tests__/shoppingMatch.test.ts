@@ -1,8 +1,8 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { itemViews } from '../src/data/inventory';
-import { shoppingViews } from '../src/data/ledger';
+import { itemViews } from '../src/modules/inventory/data';
+import { shoppingViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { exactItemMatch, normalizeItemName, resolveShoppingInput } from '../src/data/shoppingMatch';
+import { exactItemMatch, normalizeItemName, resolveShoppingInput } from '../src/modules/inventory/shoppingMatch';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {

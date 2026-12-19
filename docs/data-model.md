@@ -49,7 +49,9 @@
 - ModuleKey：inventory（居家倉管）/ ledger（家計簿）/ smarthome（智能設備）/ network（網路管理）/ plans（家庭計劃）/ vehicle（車輛管理）/ life（生活資訊，#46）
 - 模組清單定義在程式碼（registry），資料表只存各家庭的啟用狀態；停用只隱藏入口，不刪資料；僅 Admin 可變更
 - 模組清單（issue 248）：`@home/shared` 的 `ModuleManifest`（key、名稱、預設啟用、排序、圖示、**擁有的資料表 entities**）；一個資料表只屬於一個模組，家庭、成員、裝置、通知、訊息、通訊錄等屬於核心（`CORE_ENTITIES`），`checkModuleRegistry` 檢查不重複
-- App 端擴充點在 `app/src/modules/`：`AppModule`（入口路由、路由區域 areas、模組色、子頁 sections、模組選單摘要、推播前綴與保留時間、桌面小工具資料）登記在 `modules/registry.ts`；`ModuleUi`（首頁卡片、通知設定區塊、推播排程、小工具畫面）登記在 `modules/ui.ts`。已搬遷的模組（目前：電子寵物）核心不可直接引用（規則測試）
+- App 端擴充點在 `app/src/modules/`：`AppModule`（入口路由、路由區域 areas、模組色、子頁 sections、模組選單摘要、推播前綴與保留時間、桌面小工具資料）登記在 `modules/registry.ts`；`ModuleUi`（首頁卡片、通知設定區塊、推播排程、小工具畫面）登記在 `modules/ui.ts`。六個模組都在 `modules/<key>/`（issue 250）：`module.ts`（AppModule）、`ui.tsx`（ModuleUi）、`mutations.ts`、`data.ts`、`components/`、`screens/`（`app/` 的路由檔只轉出畫面）；模組依賴在清單的 `uses` 宣告（可引用對方的檔案、寫對方的資料表），核心只透過 `modules/registry`、`ui`、`types`、`mutations` 使用模組；需要同時讀多個模組的彙整（今天頁、通知、搜尋、助手、小工具等）列在規則測試的 INTEGRATION 白名單並註明原因
+- 擴充點（issue 250）：ModuleUi 另有 `Background`（根畫面背景元件）、`onAppReady`、`HomeAlert`（首頁置頂警示）、`useSections`（動態分段）；AppModule 另有 `sectionPages`、`sectionChips`、`onHouseholdCreated`（建立家庭時的初始資料）
+- 寫入彙整（issue 250）：`data/mutations.ts` 轉出 `modules/mutations.ts` 的 `mutations`（Proxy 依序查 core 與各模組，方法名稱不可重複）；核心寫入在 `data/coreMutations.ts`
 - 寫入（issue 249）：共用零件在 `app/src/data/mutationKit.ts`（Mutation、create／patch／del／restore、withOperation）；已搬遷模組的寫入在 `modules/<key>/mutations.ts`（例 `petMutations`），只寫自己宣告的資料表、核心不寫模組資料表（規則測試）；成員移除時模組用 `onMemberRemoved` 回傳要一起軟刪除的紀錄，併進同一個 Mutation
 - 助手（issue 249）：意圖所屬模組停用時回覆「X 模組沒有開啟」（`disabledModuleReply`；開畫面另有說明、生活資訊的節日／放假等本機主題照常）；「我可以幫你」的各行來自模組的 `assistHelp`；線上模型附帶的名稱來自模組的 `onlineNames`（見 §8）
 - 所有模組都可停用（含居家倉管），但家庭**至少保留一個模組**（`@home/shared` `checkModuleToggle`；首次設定至少選一個，都沒選時開居家倉管）

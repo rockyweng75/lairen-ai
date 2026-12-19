@@ -1,5 +1,9 @@
 import { getModule, type ModuleKey } from '@home/shared';
-import { inventoryModule, ledgerModule, lifeModule, plansModule, vehicleModule } from './builtin';
+import { inventoryModule } from './inventory/module';
+import { ledgerModule } from './ledger/module';
+import { lifeModule } from './life/module';
+import { plansModule } from './plans/module';
+import { vehicleModule } from './vehicle/module';
 import { petModule } from './pet/module';
 import type { IconName } from '../components/Icon';
 import type { AppModule } from './types';

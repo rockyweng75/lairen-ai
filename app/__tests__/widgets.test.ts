@@ -1,14 +1,14 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { dueViews } from '../src/data/history';
-import { homeSummary, itemViews, type ItemRow } from '../src/data/inventory';
-import { shoppingViews } from '../src/data/ledger';
+import { homeSummary, itemViews, type ItemRow } from '../src/modules/inventory/data';
+import { shoppingViews } from '../src/modules/ledger/data';
 import { commitLocal, currentWidgetData, PROFILE_KEY, setLiveSession, type Profile } from '../src/data/localStore';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { petMutations } from '../src/modules/pet/mutations';
 import { opStore } from '../src/data/opstore';
 import { persist } from '../src/data/persist';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
-import { restockViews } from '../src/data/usage';
+import { restockViews } from '../src/modules/inventory/usage';
 import { petWidgetView, type WidgetPet } from '../src/modules/pet/widget';
 import { carrierLink, deepLink, nextCarrier, pickCarrier, WIDGET_LINKS, widgetData, widgetToggle } from '../src/data/widgets';
 import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE } from '@home/shared';

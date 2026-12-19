@@ -1,6 +1,6 @@
 import { petLiveWeather, petWeatherMoods, resolvePetScene, weatherKey, type Forecast, type PetClimate, type PetLiveWeather, type PetScene, type PetWeatherMood } from '@home/shared';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { lifeFetcher, loadLifeSettings, onLifeChange } from '../../../data/life';
+import { lifeFetcher, loadLifeSettings, onLifeChange } from '../../life/data';
 import { isModuleOn } from '../../../data/modules';
 import { useSession } from '../../../data/session';
 import { useModuleLocks } from '../../../features/AppLock';

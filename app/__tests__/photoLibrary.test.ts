@@ -2,9 +2,9 @@ import { applyOp, emptyMaterialized, HlcClock, mergeInvoiceRight, parseInvoiceLe
 import { Platform } from 'react-native';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { photoPermissionNeeded } from '../src/data/photoPermission';
-import { readInvoiceFromImage } from '../src/data/invoiceFromImage';
+import { readInvoiceFromImage } from '../src/modules/inventory/invoiceFromImage';
 import type { SyncState } from '../src/data/sync';
-import { recordsOf, serviceItemsOf, vehicleById, type VehicleRow } from '../src/data/vehicle';
+import { recordsOf, serviceItemsOf, vehicleById, type VehicleRow } from '../src/modules/vehicle/data';
 
 jest.mock('expo-crypto', () => {
   let n = 0;

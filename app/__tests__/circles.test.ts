@@ -1,6 +1,6 @@
 import { webcrypto } from 'crypto';
 import { applyOp, emptyMaterialized, HlcClock, incomingRequests, outgoingStatus, type Op, type LoanRow } from '@home/shared';
-import { acceptReply, browseItems, buildFeed, createCircle, feedsOf, joinCircle, leaveCircle, makeInvite, publishCircle, pullCircle, rekeyCircle, type ChannelEnv, type CircleCache, type CircleState } from '../src/data/circles';
+import { acceptReply, browseItems, buildFeed, createCircle, feedsOf, joinCircle, leaveCircle, makeInvite, publishCircle, pullCircle, rekeyCircle, type ChannelEnv, type CircleCache, type CircleState } from '../src/modules/inventory/circles';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { liveRows, type SyncState } from '../src/data/sync';
 
