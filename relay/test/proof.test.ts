@@ -154,4 +154,38 @@ describe('#253 中繼：權杖證明取代權杖', () => {
     await removeRelayDevice(cfg(phone, NEW), gone.deviceId);
     expect(await status(relayTransport(cfg(gone, NEW)).vector())).toBe(401);
   });
+
+  it('退役裝置拿著目前權杖（只換個人帳金鑰、沒換權杖）也只看得到退役當下的批次', async () => {
+    const H2 = 'household-proof-0002';
+    const T2 = 'proof-second-token-xxxxxxxxxxx';
+    const a = dev('a2-00001');
+    const b = dev('b2-00001');
+    const c2 = (sign: RelaySigner, token = T2) => ({ url, token, householdId: H2, sign });
+    await registerHousehold(url, H2, T2, 'secret', fetch, undefined, true);
+    await registerRelayDevice(c2(a), { deviceId: a.deviceId, pub: a.pub });
+    await registerRelayDevice(c2(b), { deviceId: b.deviceId, pub: b.pub });
+    await relayTransport(c2(a)).push([{ device: a.deviceId, fromSeq: 1, toSeq: 1, data: 'before' }]);
+    await removeRelayDevice(c2(a), b.deviceId, fetch, { retire: true });
+    await relayTransport(c2(a)).push([{ device: a.deviceId, fromSeq: 2, toSeq: 2, data: 'after' }]);
+    expect((await relayTransport(c2(b)).pull({})).map((e) => e.data)).toEqual(['before']);
+    expect(await relayTransport(c2(b)).vector()).toEqual({ [a.deviceId]: 1 });
+    expect(await status(relayTransport(c2(b)).getSnapshot())).toBe(403);
+  });
+
+  it('換權杖時還沒登記過的家人裝置：可用舊權杖自行登記（唯讀），不能蓋掉已登記的裝置', async () => {
+    const H3 = 'household-proof-0003';
+    const T3 = 'proof-third-token-xxxxxxxxxxxx';
+    const N3 = 'proof-third-new-yyyyyyyyyyyyyy';
+    const a = dev('a3-00001');
+    const late = dev('late-0001');
+    const c3 = (sign: RelaySigner, token: string) => ({ url, token, householdId: H3, sign });
+    await registerHousehold(url, H3, T3, 'secret', fetch, undefined, true);
+    await registerRelayDevice(c3(a, T3), { deviceId: a.deviceId, pub: a.pub });
+    await rotateRelayToken(c3(a, T3), N3);
+    expect(await registerRelayDevice(c3(late, T3), { deviceId: late.deviceId, pub: late.pub })).toBe('registered');
+    expect(await relayTransport(c3(late, T3)).vector()).toBeTruthy();
+    expect(await status(relayTransport(c3(late, T3)).push([{ device: late.deviceId, fromSeq: 1, toSeq: 1, data: 'x' }]))).toBe(403);
+    const thief = { ...dev('x3-00001'), deviceId: a.deviceId };
+    expect(await status(registerRelayDevice(c3(thief, T3), { deviceId: a.deviceId, pub: thief.pub }))).not.toBe(200);
+  });
 });

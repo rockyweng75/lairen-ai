@@ -190,7 +190,7 @@ export function createRelay(opts: RelayOptions): Server {
     rotations?: Array<{ epoch: number; rotation: string; at: string }>;
     createdAt: string;
     /** #59 已登記的裝置簽章公鑰（裝置 id → 公鑰） */
-    devices?: Record<string, { pub: string; at: string; retiredUntil?: string }>;
+    devices?: Record<string, { pub: string; at: string; retiredUntil?: string; retiredVector?: Record<string, number> }>;
     /** #59 只接受簽章時自行登記、等家人核准的裝置 */
     pending?: Record<string, { pub: string; at: string }>;
     /** #59 只接受裝置簽章的請求 */
@@ -217,7 +217,7 @@ export function createRelay(opts: RelayOptions): Server {
   };
 
   type SigFields = { device: string; ts: string; nonce: string; sig: string };
-  type SigResult = { kind: 'none' } | { kind: 'ok'; device: string; msg: string; retired?: boolean } | { kind: 'unknown'; f: SigFields; msg: string } | { kind: 'fail'; error: string };
+  type SigResult = { kind: 'none' } | { kind: 'ok'; device: string; msg: string; retired?: boolean; retiredVector?: Record<string, number> } | { kind: 'unknown'; f: SigFields; msg: string } | { kind: 'fail'; error: string };
   /** 讀簽章標頭（或 WebSocket 查詢字串）並驗證；未登記的裝置回 unknown（交給登記端點用 body 內的公鑰驗證） */
   function checkSig(hid: string, meta: Meta, method: string, pathWithQuery: string, body: Buffer | null, given: Partial<SigFields>): SigResult {
     if (!given.device && !given.sig && !given.ts && !given.nonce) return { kind: 'none' };
@@ -232,7 +232,7 @@ export function createRelay(opts: RelayOptions): Server {
     if (retired && Date.parse(reg.retiredUntil!) <= now()) return { kind: 'fail', error: 'device retired' };
     if (!verifyP256Sig(reg.pub, msg, f.sig)) return { kind: 'fail', error: 'bad signature' };
     if (!useNonce(hid, f.nonce)) return { kind: 'fail', error: 'replayed' };
-    return { kind: 'ok', device: f.device, msg, ...(retired ? { retired } : {}) };
+    return { kind: 'ok', device: f.device, msg, ...(retired ? { retired, retiredVector: reg.retiredVector ?? {} } : {}) };
   }
   /** #253 權杖證明：HMAC-SHA256(權杖雜湊, 簽章字串)；只在簽章字串可用（已驗證或交給登記端點驗證）時有效 */
   const proofOf = (tokenHash: string, msg: string) => createHmac('sha256', Buffer.from(tokenHash, 'hex')).update(msg, 'utf8').digest('hex');
@@ -467,7 +467,7 @@ export function createRelay(opts: RelayOptions): Server {
         authLimit.hit(ip);
         return json(res, 401, { error: sig.error });
       }
-      const who = byToken ?? proofRole(meta0, sig, proof);
+      let who = byToken ?? proofRole(meta0, sig, proof);
       if (!who) {
         authLimit.hit(ip);
         return json(res, 401, { error: 'unauthorized' });
@@ -478,6 +478,12 @@ export function createRelay(opts: RelayOptions): Server {
       }
       // #253 退役的裝置只能讀（讓它收到自己被移除的紀錄）；拿到目前權杖也一樣
       const retired = sig.kind === 'ok' && !!sig.retired;
+      // 退役裝置只看得到退役當下凍結的批次：沒換權杖（只換個人帳金鑰）時它還拿著目前的權杖，也不能讀之後的新資料
+      if (retired && sig.kind === 'ok') {
+        const rv = sig.retiredVector ?? {};
+        const wv = who.kind === 'read' ? who.vector : null;
+        who = { kind: 'read', vector: wv ? Object.fromEntries(Object.keys(rv).map((d) => [d, Math.min(rv[d], wv[d] ?? 0)])) : rv };
+      }
       const reRegister = action === 'devices' && !arg && req.method === 'POST';
       if (retired && !reRegister && (writes || action === 'devices' || action === 'policy' || action === 'approve' || action === 'snapshot' || action === 'photos')) return json(res, 403, { error: 'device retired' });
       /** 這個請求是否持有某份 meta 的目前權杖（換權杖在鎖內用最新的 meta 再確認一次） */
@@ -489,9 +495,9 @@ export function createRelay(opts: RelayOptions): Server {
       }
       if (meta0.signedOnly && sig.kind !== 'ok' && !selfRegister) return json(res, 401, { error: 'signature required' });
       // 舊權杖不能寫入（換權杖另外處理：只接受重送同一次輪換）；#253 已登記的裝置重送自己的登記例外（App 重開會重送，handler 內只當確認）
-      if (writes && who.kind !== 'full' && action !== 'rotate' && !(reRegister && sig.kind === 'ok')) return json(res, 403, { error: 'read-only token' });
+      if (writes && who.kind !== 'full' && action !== 'rotate' && !(reRegister && (sig.kind === 'ok' || sig.kind === 'unknown'))) return json(res, 403, { error: 'read-only token' });
       // 舊權杖只能讀批次、版本向量與輪換紀錄；快照與照片可能是新金鑰加密的，一律拒絕
-      if (who.kind === 'read' && !['vector', 'batches', 'rotation', 'rotate'].includes(action) && !(reRegister && sig.kind === 'ok')) return json(res, 403, { error: 'read-only token' });
+      if (who.kind === 'read' && !['vector', 'batches', 'rotation', 'rotate'].includes(action) && !(reRegister && (sig.kind === 'ok' || sig.kind === 'unknown'))) return json(res, 403, { error: 'read-only token' });
 
       if (action === 'approve' && req.method === 'POST') {
         if (sig.kind !== 'ok') return json(res, 401, { error: 'signature required' });
@@ -534,7 +540,22 @@ export function createRelay(opts: RelayOptions): Server {
             // 同一把公鑰重送登記照樣回「已登記」（App 重開會重送），實際上仍只能讀
             const ret = devices[body.deviceId]?.retiredUntil ? devices[body.deviceId] : null;
             // 舊權杖（唯讀）：只能確認自己的登記，不能改任何裝置
-            if (who.kind !== 'full' && !ret) return sig.kind === 'ok' && sig.device === body.deviceId && devices[body.deviceId]?.pub === body.pub ? [200, { ok: true, status: 'registered' }] : [403, { error: 'read-only token' }];
+            if (who.kind !== 'full' && !ret) {
+              if (sig.kind === 'ok' && sig.device === body.deviceId && devices[body.deviceId]?.pub === body.pub) return [200, { ok: true, status: 'registered' }];
+              // 換權杖時還沒登記過的家人裝置（離線、剛更新 App）：可以用舊權杖自行登記，才拿得到新權杖；
+              // 只限沒被登記過的裝置 id（不能蓋掉別台），只接受簽章時照樣進待核准；之後的請求角色仍由權杖決定（舊權杖＝唯讀）
+              if (sig.kind !== 'unknown' || sig.f.device !== body.deviceId || devices[body.deviceId] || !verifyP256Sig(body.pub, sig.msg, sig.f.sig)) return [403, { error: 'read-only token' }];
+              if (!useNonce(hid, sig.f.nonce)) return [401, { error: 'replayed' }];
+              if (meta.signedOnly) {
+                pending[body.deviceId] = { pub: body.pub, at };
+                await writeMeta(hid, { ...meta, pending });
+                return [202, { ok: true, status: 'pending' }];
+              }
+              devices[body.deviceId] = { pub: body.pub, at };
+              delete pending[body.deviceId];
+              await writeMeta(hid, { ...meta, devices, pending });
+              return [200, { ok: true, status: 'registered' }];
+            }
             if (ret) return !signed && sig.kind === 'unknown' ? [403, { error: 'device retired' }] : ret.pub === body.pub && sig.kind === 'ok' && sig.device === body.deviceId ? [200, { ok: true, status: 'registered' }] : [403, { error: 'device retired' }];
             if (signed) {
               // 重送自己同一把公鑰（App 重開都會送）：不用重寫
@@ -564,7 +585,7 @@ export function createRelay(opts: RelayOptions): Server {
             // #253 ?retire=1（家人移除成員或裝置時）：保留 30 天只能讀，讓它收到自己被移除的紀錄；過期的退役裝置順便清掉
             const t = now();
             for (const [id, v] of Object.entries(devices)) if (v.retiredUntil && Date.parse(v.retiredUntil) <= t) delete devices[id];
-            if (url.searchParams.get('retire') === '1' && devices[am[1]]) devices[am[1]] = { ...devices[am[1]], retiredUntil: devices[am[1]].retiredUntil ?? new Date(t + 30 * 86400000).toISOString() };
+            if (url.searchParams.get('retire') === '1' && devices[am[1]]) devices[am[1]] = devices[am[1]].retiredUntil ? devices[am[1]] : { ...devices[am[1]], retiredUntil: new Date(t + 30 * 86400000).toISOString(), retiredVector: await vector(hid) };
             else delete devices[am[1]];
             delete pending[am[1]];
             await writeMeta(hid, { ...meta, devices, pending });
