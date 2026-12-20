@@ -20,7 +20,7 @@ type NeckDraw = (k: PetAccPaint, nw: number, side?: boolean) => string;
 interface Base { slot: PetAccSlot; tint: boolean; base: number | ((A: Art) => [string, string]) }
 interface HeadDef extends Base { slot: 'head' | 'float' | 'ear'; draw: Draw }
 interface FaceDef extends Base { slot: 'face'; lens: FaceDraw; single?: boolean }
-interface NeckDef extends Base { slot: 'neck'; strap: 'cord' | 'band' | 'beads' | 'flowers' | 'none'; pendant: NeckDraw }
+interface NeckDef extends Base { slot: 'neck'; strap: 'cord' | 'band' | 'beads' | 'flowers' | 'none'; pendant: NeckDraw; side?: (k: PetAccPaint, a: Required<PetAccNeckSideAnchor>) => string }
 export type PetAccDef = HeadDef | FaceDef | NeckDef;
 
 const r = (n: number) => Math.round(n * 10) / 10;
@@ -119,11 +119,29 @@ const FACE: Record<string, FaceDef> = {
   mask: { slot: 'face', tint: true, base: 6, lens: (k, g) => { const T = tone(k); const o = `M${r(g * 1.3)},${r(-g * 0.6)}Q${r(-g * 0.4)},${r(-g * 1.55)} ${r(-g * 1.9)},${r(-g * 1.25)}Q${r(-g * 1.5)},${r(g * 1.1)} ${r(g * 1.3)},${r(g * 0.75)}Z`, i = `M${r(g * 0.85)},${r(-g * 0.35)}Q${r(-g * 0.3)},${r(-g * 0.95)} ${r(-g * 0.95)},${r(-g * 0.5)}Q${r(-g * 0.9)},${r(g * 0.55)} ${r(g * 0.85)},${r(g * 0.4)}Z`; return `${T.def}<g transform="translate(${r(-g * 1.75)},${r(-g * 1.2)}) rotate(-30)"><path d="M0,0C-3,-6 -1,-14 4,-18C5,-11 4,-5 0,0Z" fill="${k.A.pet25}" stroke="${k.d}" stroke-width=".6"/><path d="M0,0L3,-15" stroke="${k.d}" stroke-width=".5"/></g><path d="${o}${i}" fill="${T.lin}" fill-rule="evenodd" stroke="${k.d}" stroke-width="1" stroke-linejoin="round"/>${[[-1.3, -0.9], [-0.4, -1.1], [0.5, -0.9], [-1.4, 0.4], [0.3, 0.75], [-0.6, 0.85]].map(([x, y]) => `<circle cx="${r(g * x)}" cy="${r(g * y)}" r=".9" fill="${k.A.pet23}"/>`).join('')}<circle cx="${r(-g * 1.9)}" cy="${r(-g * 1.25)}" r="2" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width=".5"/>${hl(k, `M${r(-g * 1.2)},${r(-g * 0.95)}q${r(g * 0.5)},${r(-g * 0.3)} ${r(g * 1)},${r(-g * 0.2)}`, 1, 0.6)}`; } },
 };
 
+/** 側面披風：從脖子披過背部往後垂，蓋住身體上半側面，下擺金邊；扣環在喉前 */
+function capeSide(k: PetAccPaint, a: Required<PetAccNeckSideAnchor>): string {
+  const { hx, hy, hrE, bl, bh, by } = a, T = tone(k), lining = mix(k.c, k.A.ink, 0.35);
+  const top = (x: number) => by - bh * 0.86 * Math.sqrt(Math.max(0, 1 - (x / bl) ** 2));
+  const nx = hx - hrE * 0.72, ny = Math.min(hy + hrE * 0.5, top(Math.min(nx, bl * 0.95)) - 2);
+  const tx = hx + hrE * 0.3, ty = hy + hrE * 0.9;
+  const xr = -bl * 0.55, yr = top(xr) - 1.5, xm = (nx + xr) / 2;
+  const hb = by + bh * 0.12, rx = -bl * 0.75, fx = Math.min(bl * 0.55, hx - hrE * 0.2), fy = by + bh * 0.02;
+  const n = 3, w = (fx - rx) / n;
+  const hem = Array.from({ length: n }, (_, i) => { const x0 = rx + w * i, y0 = hb + (fy - hb) * (i / n), y1 = hb + (fy - hb) * ((i + 1) / n); return `Q${r(x0 + w / 2)},${r((y0 + y1) / 2 + 5)} ${r(x0 + w)},${r(y1)}`; }).join('');
+  const body = `M${r(nx)},${r(ny)}Q${r(xm)},${r(top(xm) - 5)} ${r(xr)},${r(yr)}Q${r(xr - bl * 0.18)},${r(by - bh * 0.35)} ${r(rx)},${r(hb)}${hem}Q${r(fx + hrE * 0.15)},${r(fy - bh * 0.4)} ${r(tx - hrE * 0.15)},${r(ty)}Z`;
+  const folds = [0.3, 0.6].map((u) => { const x = nx + (xr - nx) * u, y = top(x) + 2; return `<path d="M${r(x)},${r(y)}Q${r(x - 4)},${r((y + hb) / 2)} ${r(x - 7)},${r(hb + (fy - hb) * (1 - u) - 2)}" fill="none" stroke="${T.lo}" stroke-width="1.2" opacity=".6"/>`; }).join('');
+  const flare = `<path d="M${r(xr)},${r(yr)}Q${r(xr - bl * 0.18)},${r(by - bh * 0.35)} ${r(rx)},${r(hb)}L${r(rx + 6)},${r(hb - 3)}Q${r(xr - bl * 0.05)},${r(by - bh * 0.3)} ${r(xr + 3)},${r(yr + 3)}Z" fill="${lining}"/>`;
+  const trim = `<path d="M${r(rx)},${r(hb)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="1.8" stroke-linecap="round"/>`;
+  const collar = `<path d="M${r(nx - 1)},${r(ny - 1)}Q${r((nx + tx) / 2)},${r(ty + 3)} ${r(tx)},${r(ty)}" fill="none" stroke="${k.d}" stroke-width="5" stroke-linecap="round"/><path d="M${r(nx - 1)},${r(ny - 1)}Q${r((nx + tx) / 2)},${r(ty + 3)} ${r(tx)},${r(ty)}" fill="none" stroke="${k.c}" stroke-width="3" stroke-linecap="round"/>`;
+  return `${T.def}<path d="${body}" fill="${T.lin}" ${k.s}/>${flare}${folds}${trim}${hl(k, `M${r(nx - 2)},${r(ny + 3)}Q${r(xm)},${r(top(xm) - 2)} ${r(xr + 4)},${r(yr + 2)}`, 1.4, 0.5)}${collar}<g transform="translate(${r(tx)},${r(ty)}) scale(.75)"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
+}
+
 const NECK: Record<string, NeckDef> = {
   medal: { slot: 'neck', tint: true, base: 2, strap: 'cord', pendant: (k) => { const T = tone(k); return `${T.def}<path d="M-5,-3L0,6L5,-3Z" fill="${k.A.pet12}" stroke="${k.A.pet13}" stroke-width=".5"/><path d="M-1.5,-3L0,4L1.5,-3Z" fill="${k.A.white}" opacity=".8"/><circle cy="12" r="8" fill="${T.rad}" stroke="${k.d}" stroke-width="1.2"/><circle cy="12" r="6" fill="none" stroke="${k.d}" stroke-width=".6" stroke-dasharray="1 1"/><path d="${star(4.5)}" transform="translate(0,12)" fill="${T.hi}" stroke="${k.d}" stroke-width=".6"/><path d="M-5,8.5a6,6 0 0 1 4,-2.4" fill="none" stroke="${k.A.white}" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`; } },
   pearls: { slot: 'neck', tint: true, base: 7, strap: 'beads', pendant: (k) => { const T = tone(k); return `${T.def}<path d="M-2,1.5h4l-.6,2h-2.8Z" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width=".5"/><path d="M0,3.5C-4,6 -4,11 0,11C4,11 4,6 0,3.5Z" fill="${T.rad}" ${k.s}/><circle cx="-1.2" cy="6.4" r="1" fill="${k.A.white}"/>`; } },
   heartlocket: { slot: 'neck', tint: true, base: 3, strap: 'cord', pendant: (k) => { const T = tone(k); return `${T.def}<circle cy="1.5" r="1.4" fill="none" stroke="${k.A.pet24}" stroke-width="1"/><path d="${heart(6.8)}" transform="translate(0,9)" fill="${T.rad}" stroke="${k.A.pet24}" stroke-width="1.3"/><path d="${heart(4.6)}" transform="translate(0,9.2)" fill="none" stroke="${k.d}" stroke-width=".6" opacity=".7"/><path d="M-1.6,9.5q1.6,-2.2 3.2,0q-1.6,2 -3.2,0Z" fill="none" stroke="${k.d}" stroke-width=".5" opacity=".7"/><path d="M-3,6q1.5,-2.2 3.2,-1.4" fill="none" stroke="${k.A.white}" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`; } },
-  cape: { slot: 'neck', tint: true, base: 1, strap: 'none', pendant: (k, nw, side) => { const T = tone(k); const flap = side ? `<path d="M2,-1L${r(-nw * 1.4)},-6Q${r(-nw * 2.2)},10 ${r(-nw * 2)},30L${r(-nw * 0.9)},24Q-4,12 2,-1Z" fill="${T.lin}" ${k.s}/><path d="M${r(-nw * 1.3)},2Q${r(-nw * 1.7)},14 ${r(-nw * 1.6)},26M${r(-nw * 0.8)},4Q${r(-nw * 1.1)},14 ${r(-nw * 1.1)},22" fill="none" stroke="${T.lo}" stroke-width="1" opacity=".55"/><path d="M${r(-nw * 2)},30L${r(-nw * 0.9)},24" stroke="${k.A.pet23}" stroke-width="1.6"/>` : mirror(`<path d="M-4,-1L${r(-nw)},-3Q${r(-nw - 10)},14 ${r(-nw - 8)},28L${r(-nw + 4)},22Q-6,10 -4,-1Z" fill="${T.lin}" ${k.s}/><path d="M${r(-nw + 2)},20Q-6,10 -5,1" fill="none" stroke="${k.d}" stroke-width="2.2" opacity=".55"/><path d="M${r(-nw - 4)},2Q${r(-nw - 7)},14 ${r(-nw - 5)},24" fill="none" stroke="${T.lo}" stroke-width="1" opacity=".55"/><path d="M${r(-nw - 8)},28L${r(-nw + 4)},22" stroke="${k.A.pet23}" stroke-width="1.6" stroke-linecap="round"/>`); return `${T.def}${flap}<circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}`; } },
+  cape: { slot: 'neck', tint: true, base: 1, strap: 'none', side: capeSide, pendant: (k, nw, side) => { const T = tone(k); const flap = side ? `<path d="M2,-1L${r(-nw * 1.4)},-6Q${r(-nw * 2.2)},10 ${r(-nw * 2)},30L${r(-nw * 0.9)},24Q-4,12 2,-1Z" fill="${T.lin}" ${k.s}/><path d="M${r(-nw * 1.3)},2Q${r(-nw * 1.7)},14 ${r(-nw * 1.6)},26M${r(-nw * 0.8)},4Q${r(-nw * 1.1)},14 ${r(-nw * 1.1)},22" fill="none" stroke="${T.lo}" stroke-width="1" opacity=".55"/><path d="M${r(-nw * 2)},30L${r(-nw * 0.9)},24" stroke="${k.A.pet23}" stroke-width="1.6"/>` : mirror(`<path d="M-4,-1L${r(-nw)},-3Q${r(-nw - 10)},14 ${r(-nw - 8)},28L${r(-nw + 4)},22Q-6,10 -4,-1Z" fill="${T.lin}" ${k.s}/><path d="M${r(-nw + 2)},20Q-6,10 -5,1" fill="none" stroke="${k.d}" stroke-width="2.2" opacity=".55"/><path d="M${r(-nw - 4)},2Q${r(-nw - 7)},14 ${r(-nw - 5)},24" fill="none" stroke="${T.lo}" stroke-width="1" opacity=".55"/><path d="M${r(-nw - 8)},28L${r(-nw + 4)},22" stroke="${k.A.pet23}" stroke-width="1.6" stroke-linecap="round"/>`); return `${T.def}${flap}<circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}`; } },
   lei: { slot: 'neck', tint: false, base: 3, strap: 'flowers', pendant: () => '' },
   bib: { slot: 'neck', tint: true, base: 7, strap: 'none', pendant: (k, nw) => { const w = nw * 0.7; return `${Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (i / 8); return `<circle cx="${r(-Math.cos(a) * w)}" cy="${r(-4 + Math.sin(a) * 23.5)}" r="2.4" fill="${k.A.white}" stroke="${k.A.scene30}" stroke-width=".6"/>`; }).join('')}<path d="M${r(-w)},-4Q0,1 ${r(w)},-4Q${r(w)},18 0,20Q${r(-w)},18 ${r(-w)},-4Z" fill="${k.c}" ${k.s}/><path d="M${r(-w * 0.88)},0Q0,5 ${r(w * 0.88)},0" fill="none" stroke="${k.A.pet15}" stroke-width="1.4" stroke-dasharray="2 2"/>${st(`M${r(-w * 0.82)},1Q${r(-w * 0.8)},15 0,17Q${r(w * 0.8)},15 ${r(w * 0.82)},1`, k.d, 0.5)}<path d="${heart(3.8)}" transform="translate(0,10)" fill="${k.A.pet15}" stroke="${k.A.pet9}" stroke-width=".6" stroke-dasharray="1 .8"/><circle cx="-1.2" cy="8.6" r=".7" fill="${k.A.white}"/>`; } },
   collartag: { slot: 'neck', tint: true, base: 4, strap: 'band', pendant: (k) => `<circle cy="2" r="1.8" fill="none" stroke="${k.A.pet24}" stroke-width="1.2"/><path d="M-5,5h10a3,3 0 0 1 0,6a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3a3,3 0 0 1 0,-6Z" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/><path d="M-3,9.2h6M-2,11.2h4" stroke="${k.A.pet24}" stroke-width=".7" stroke-linecap="round"/><path d="M-4,6.6q2,-1 4,-.6" fill="none" stroke="${k.A.white}" stroke-width=".9" stroke-linecap="round" opacity=".85"/>` },
@@ -192,13 +210,15 @@ export function petAccSideHeadSvg(acc: string, k: PetAccPaint, a: PetAccSideAnch
   return '';
 }
 
-export interface PetAccNeckSideAnchor { hx: number; hy: number; hrE: number }
+/** 側面脖子錨點；bl／bh／by 是身體橢圓（半長、半高、中心 y），披風這類蓋住背部的配件需要 */
+export interface PetAccNeckSideAnchor { hx: number; hy: number; hrE: number; bl?: number; bh?: number; by?: number }
 
 /** 側面頸部配件（身體座標）；不是第二批頸部配件時回傳 null */
 export function petAccSideNeckSvg(acc: string, k: PetAccPaint, a: PetAccNeckSideAnchor): string | null {
   const def = PET_ACC_ART[acc];
   if (!def || def.slot !== 'neck') return null;
   const { hx, hy, hrE } = a;
+  if (def.side && a.bl != null && a.bh != null && a.by != null) return def.side(k, a as Required<PetAccNeckSideAnchor>);
   return strapSvg(def, k, hx - hrE * 0.78, hy + hrE * 0.5, hx - hrE * 0.15, hy + hrE * 1.0, hx + hrE * 0.4, hy + hrE * 0.85, 0.75)
     + `<g transform="translate(${r(hx - hrE * 0.08)},${r(hy + hrE * 0.82)}) scale(.7)">${def.pendant(k, hrE * 0.9, true)}</g>`;
 }
