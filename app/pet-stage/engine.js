@@ -578,7 +578,7 @@
       const favP = g > 0 ? Object.keys(PFAV.props).filter((k) => hasProp(k)) : [];
       if (favP.length && Math.random() < 0.15) {
         const k = favP[Math.floor(Math.random() * favP.length)], to = Math.max(110, Math.min(270, petPropX(B, k)));
-        if (Math.abs(to - walkX) > 12) { say(PFAV.props[k]); play('goto', Math.min(2.6, 0.6 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; idleNext = t + 4 + Math.random() * 3; }
+        if (Math.abs(to - walkX) > 12) { say(PFAV.props[k]); play('goto', Math.min(2.6, 0.6 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; }
       }
       if (!act) {
         const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n), pm = PMOT.find((x) => x[0] === n);

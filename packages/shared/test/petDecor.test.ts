@@ -122,3 +122,24 @@ describe('傢俱細節', () => {
     }
   });
 });
+
+describe('穿山甲的配件位置', () => {
+  const pang = (acc: string) => ({ ...DEFAULT_PET_PARTS, habit: 'pangolin', ears: 'none', acc }) as PetParts;
+  /** 頭頂配件的錨點 y（petAccFrontSvg 的 head 群組） */
+  const hatY = (svg: string) => Number(/translate\(0,(-?[\d.]+)\) scale\(/.exec(svg)?.[1]);
+  it('正面帽子戴在臉的上緣，不在鱗片隆起的最高點', () => {
+    const p = petSvg(pang('beret'), look, 'pb', 'open', C);
+    expect(hatY(p.svg)).toBeGreaterThan(p.meta.top + 20);
+    expect(hatY(p.svg)).toBeLessThan(p.meta.fy);
+  });
+  it('正面披風圍住頭部往上揚起（畫在鱗片上、五官下），不往下蓋身體', () => {
+    const svg = petSvg(pang('cape'), look, 'pc', 'open', C).svg;
+    expect(svg).toContain('fill-rule="evenodd"');
+    expect(svg.indexOf('fill-rule="evenodd"')).toBeLessThan(svg.indexOf('id="pceyes"'));
+    expect(petSvg({ ...pang('cape'), habit: 'cat', ears: 'cat' } as PetParts, look, 'cc', 'open', C).svg).not.toContain('fill-rule="evenodd"');
+  });
+  it('側面脖子配件轉到後頸，墜飾不跟著轉', () => {
+    for (const acc of ['medal', 'necktie', 'bell']) expect(petSideSvg(pang(acc), look, 's' + acc, C).svg).toMatch(/rotate\(55,/);
+    expect(petSideSvg({ ...pang('medal'), habit: 'cat', ears: 'cat' } as PetParts, look, 'sc', C).svg).not.toMatch(/rotate\(55,/);
+  });
+});
