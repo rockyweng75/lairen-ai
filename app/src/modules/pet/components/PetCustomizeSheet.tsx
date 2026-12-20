@@ -1,7 +1,7 @@
 import {
   applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, isPetSceneUnlocked, PET_FAR_GROUND, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
-  PET_LOCKED_PARTS, PET_ACC_COLOR_NAMES, PET_ACC_TINTABLE, PET_MOVABLE_PROPS, movePetProp, PET_PERSONA_FAVORITES, type PetPersona,
+  PET_LOCKED_PARTS, PET_ACC_COLOR_NAMES, PET_ACC_TINTABLE, PET_MOVABLE_PROPS, movePetProp, PET_PERSONA_FAVORITES, type PetPersona, PET_BG_PROPS, PET_BG_DECOR, petBgDecorShown,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -125,13 +125,21 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       const placed = PET_MOVABLE_PROPS.filter((p) => d.scene.props.includes(p));
       return (
         <>
-          <View style={row}>
-            {PET_PROPS.map(([p, name, need], i) => {
-              const open = isPetPropUnlocked(p, level);
-              return sceneCard(p, loved('props', p) ? `${name}（最愛）` : name, { ...d.scene, props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
-            })}
-          </View>
-          {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。室內場景的天氣只出現在窗外。')}
+          {([['furniture', '傢俱與玩具', PET_PROPS.filter(([p]) => !PET_BG_PROPS.includes(p))], ['background', '背景裝置', PET_PROPS.filter(([p]) => PET_BG_PROPS.includes(p))]] as const).map(([g, title, list]) => (
+            <View key={g} style={{ gap: t.space[2] }} testID={`pet-props-${g}`}>
+              <Text style={[t.type.label, { color: t.c.ink2 }]}>{title}</Text>
+              <View style={row}>
+                {list.map(([p, name, need], i) => {
+                  const open = isPetPropUnlocked(p, level);
+                  /* 室外（或室內）限定的背景裝置：預覽換成看得到的場景 */
+                  const indoor = d.scene.far === 'window', dec = PET_BG_DECOR[p];
+                  const far = dec && !petBgDecorShown(p, indoor) ? (indoor ? 'hill' : 'window') : d.scene.far;
+                  return sceneCard(p, loved('props', p) ? `${name}（最愛）` : name, { ...d.scene, far, ground: far === d.scene.far ? d.scene.ground : PET_FAR_GROUND[far], props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
+                })}
+              </View>
+            </View>
+          ))}
+          {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。室內場景的天氣只出現在窗外。背景裝置位置固定；掛畫、掛鐘、相框牆只在室內出現，其他大多只在室外出現。')}
           {fav && persona ? hint(`${persona[1]}的寵物最愛：${favNames('props')}；擺出來牠常會走過去。`, 'pet-fav-props') : null}
           {placed.length ? (
             <View style={{ gap: t.space[2], paddingTop: t.space[2] }} testID="pet-layout">

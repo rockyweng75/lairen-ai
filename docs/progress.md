@@ -966,3 +966,10 @@
 - 測試：shared 1017、App 651（新增 petPersona8）、e2e pet.web.js 全過
 - 待實機：Android 舞台上新配件的外觀與動作台詞頻率
 
+## 2026-12-20 背景裝置 30 種與傢俱 30 種
+- 新增 packages/shared/src/petPropArt.ts：背景裝置（室外 25、室內牆面 3、兩者皆可 2）畫在場景各層，隨季節、下雪、夜晚變化；傢俱 30 種畫在擺設層、可左右移動
+- 舞台打包（gen-pet-stage）一併包進 petPropArt；新增 `.spin` 動畫（風車、電風扇），減少動態時停止
+- 自訂畫面擺設分成「傢俱與玩具」「背景裝置」兩組；室外／室內限定的背景裝置預覽換成看得到的場景
+- 測試：shared 1026（新增 petPropArt.test）、App 651、tsc、e2e pet.web.js 全過
+- 待實機：Android 舞台上背景裝置與傢俱的外觀、風車與電風扇轉動、多個擺設重疊時的觀感
+
