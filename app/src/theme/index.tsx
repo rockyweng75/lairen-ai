@@ -1,8 +1,10 @@
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { colors, ColorScheme, radius, shadows, size, space, type } from './tokens';
+import type { ModuleKey } from '@home/shared';
 
-export type ModuleAccent = 'inventory' | 'ledger' | 'plans' | 'vehicle' | 'life' | 'pet';
+/** 模組強調色：design tokens 裡有模組色的模組 key（issue 248：新增模組要在 design/tokens.json 加 <key> 與 <key>Tint） */
+export type ModuleAccent = Extract<ModuleKey, keyof (typeof colors)['light']>;
 
 export interface Theme {
   scheme: ColorScheme;
@@ -19,7 +21,10 @@ export interface Theme {
 
 const ThemeContext = createContext<Theme | null>(null);
 
-export function buildTheme(scheme: ColorScheme, module: ModuleAccent = 'inventory'): Theme {
+/** 沒有指定模組時的強調色（全家共用的畫面） */
+export const DEFAULT_ACCENT: ModuleAccent = 'inventory';
+
+export function buildTheme(scheme: ColorScheme, module: ModuleAccent = DEFAULT_ACCENT): Theme {
   const c = colors[scheme];
   return {
     scheme, c, type, space, radius, size, shadow: shadows[scheme],
@@ -28,7 +33,7 @@ export function buildTheme(scheme: ColorScheme, module: ModuleAccent = 'inventor
   };
 }
 
-export function ThemeProvider({ children, module = 'inventory', scheme }: { children: ReactNode; module?: ModuleAccent; scheme?: ColorScheme }) {
+export function ThemeProvider({ children, module = DEFAULT_ACCENT, scheme }: { children: ReactNode; module?: ModuleAccent; scheme?: ColorScheme }) {
   const system = useColorScheme();
   const resolved: ColorScheme = scheme ?? (system === 'dark' ? 'dark' : 'light');
   const theme = useMemo(() => buildTheme(resolved, module), [resolved, module]);

@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY, checkAdminRetention, checkUrlPolicy, parseRelayPair, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
+import { MODULE_REGISTRY, isModuleOpen, checkAdminRetention, checkUrlPolicy, parseRelayPair, countdownText, INVITE_TTL_CHOICES, PAIRING_TTL_MS, type Role } from '@home/shared';
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { GuideLink } from '../features/GuideSheet';
@@ -10,7 +10,8 @@ import { useConsent } from '../data/legal';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { liveRows } from '../data/sync';
-import { MODULE_ROUTE } from '../data/modules';
+import { moduleRoute } from '../data/modules';
+import { moduleIcon } from '../modules/registry';
 import { DriveSheet } from '../features/DriveSheet';
 import { InviteScanner } from '../features/InviteScanner';
 import { RelayStatus } from '../features/RelayStatus';
@@ -23,7 +24,6 @@ type HhTab = 'family' | 'sync' | 'modules' | 'other';
 const HH_TABS: Array<{ value: HhTab; label: string }> = [{ value: 'family', label: '家人' }, { value: 'sync', label: '同步' }, { value: 'modules', label: '模組' }, { value: 'other', label: '其他' }];
 interface MemberRow { id: string; displayName: string; role: Role }
 interface ModuleRow { id: string; key: string; isEnabled: boolean }
-const MODULE_ICON: Record<string, IconName> = { inventory: 'items', shopping: 'shopping', ledger: 'wallet', plans: 'calendar', vehicle: 'car', life: 'weather', pet: 'pet' };
 
 /**
  * 家庭與設定（全家共用，#37；頁內分頁：家人｜同步｜模組｜其他，?tab= 指定、?setup= 切到同步）：成員、邀請、加入另一台裝置、同步方式、模組開關、通知設定、安全性（#56）、家庭名稱、離開家庭。
@@ -250,10 +250,10 @@ export default function HouseholdSettings() {
 
       {tab === 'modules' ? (
       <SettingsGroup testID="module-section" footer={`停用只隱藏入口，資料保留；至少保留一個模組。${isAdmin ? '' : '只有管理者可以變更。'}`}>
-        {MODULE_REGISTRY.filter((d) => !d.comingSoon).map((d) => {
+        {MODULE_REGISTRY.filter(isModuleOpen).map((d) => {
           const on = !!modules.get(d.key)?.isEnabled;
           return (
-            <SettingsRow key={d.key} icon={MODULE_ICON[d.key] ?? 'more'} label={d.name} right={
+            <SettingsRow key={d.key} icon={moduleIcon(d.key)} label={d.name} right={
               <Toggle
                 value={on}
                 disabled={!isAdmin}
@@ -261,7 +261,7 @@ export default function HouseholdSettings() {
                   const m = mutations.toggleModule(sync, d.key, v);
                   if (typeof m === 'string') return toast.show({ message: m });
                   mutate(m);
-                  toast.show({ message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}`, action: v && MODULE_ROUTE[d.key] ? { label: '前往', onPress: () => router.push(MODULE_ROUTE[d.key] as never), testID: `module-go-${d.key}` } : undefined, onUndo: async () => { const r = mutations.toggleModule(sync, d.key, !v); if (typeof r !== 'string') mutate(r); } });
+                  toast.show({ message: `已${v ? '啟用' : '停用'}${d.name}${v ? '' : '（資料保留）'}`, action: v && moduleRoute(d.key) ? { label: '前往', onPress: () => router.push(moduleRoute(d.key) as never), testID: `module-go-${d.key}` } : undefined, onUndo: async () => { const r = mutations.toggleModule(sync, d.key, !v); if (typeof r !== 'string') mutate(r); } });
                 }}
                 accessibilityLabel={d.name}
                 testID={`module-toggle-${d.key}`}

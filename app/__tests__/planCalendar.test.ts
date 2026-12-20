@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyOp, emptyMaterialized, HlcClock, layoutWeek, monthGrid, refreshCalendar, refreshLife, DEFAULT_LIFE_SETTINGS, type Op } from '@home/shared';
-import { lifeFetcher, setLifeEnabled, setLifeNetworkReady } from '../src/data/life';
-import { calEntries, readOfficeData } from '../src/data/planCalendar';
-import { itemsInRange } from '../src/data/plans';
+import { lifeFetcher, setLifeEnabled, setLifeNetworkReady } from '../src/modules/life/data';
+import { calEntries, readOfficeData } from '../src/modules/plans/calendar';
+import { itemsInRange } from '../src/modules/plans/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 

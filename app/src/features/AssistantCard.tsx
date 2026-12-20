@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Chip, ConfirmCard, SegmentedControl, type ConfirmField } from '../components';
 import { CARD_TITLE, cardEffects, type Card, type CardFields } from '../data/assistant';
 import type { SyncState } from '../data/sync';
-import { activeVehicles } from '../data/vehicle';
+import { activeVehicles } from '../modules/vehicle/data';
 import { useTheme } from '../theme';
 
 const VEHICLE_TYPES: RecordType[] = ['Fuel', 'Charge', 'Service', 'Repair', 'Parking'];

@@ -19,7 +19,7 @@ jest.mock('../src/data/persist', () => ({
 }));
 
 /* eslint-disable import/first */
-import { loanSources, resetCirclesCache, type CircleCache, type CircleState } from '../src/data/circles';
+import { loanSources, resetCirclesCache, type CircleCache, type CircleState } from '../src/modules/inventory/circles';
 import { applyBackupExtras, BACKUP_QR_MAX, buildBackup, RESTORE_NOTICE_KEY, restorePlan } from '../src/data/householdBackup';
 import type { Profile } from '../src/data/localStore';
 import { areaAllowed } from '../src/data/modules';
@@ -95,7 +95,7 @@ describe('#112 親友圈歸入倉管模組（上鎖與停用）', () => {
   });
   it('親友圈畫面的邀請碼與回覆碼都用敏感畫面保護（FLAG_SECURE＋解鎖）', () => {
     for (const f of ['index.tsx', '[id].tsx']) {
-      const src = readFileSync(join(__dirname, '../src/app/circles', f), 'utf8');
+      const src = readFileSync(join(__dirname, '../src/modules/inventory/screens/circles', f), 'utf8');
       expect(src).toContain('useSensitiveScreen(');
       const lines = src.split('\n');
       const qr = lines.map((l, i) => [l, i] as const).filter(([l]) => l.includes('<QrCode'));

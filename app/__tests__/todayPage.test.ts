@@ -1,7 +1,7 @@
 import { addDays, applyOp, buildTodayPending, emptyMaterialized, HlcClock, maskTodayPending, todayTaipei, type ModuleKey, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { collectTodayPending, ledgerCardOf, plansCardOf } from '../src/data/todayPage';
-import type { EntryFields } from '../src/data/ledger';
+import type { EntryFields } from '../src/modules/ledger/data';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {

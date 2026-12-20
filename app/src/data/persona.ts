@@ -1,7 +1,7 @@
 import { butlerLine, DEFAULT_PERSONA, formatNtd, ledgerCategory, normalizePersona, percentText, type Intent, type PersonaSettings } from '@home/shared';
 import type { Card, ChatMessage } from './assistant';
 import { CARD_TITLE } from './assistant';
-import { budgetsFor, entryViews } from './ledger';
+import { budgetsFor, entryViews } from '../modules/ledger/data';
 import { persist } from './persist';
 import type { SyncState } from './sync';
 

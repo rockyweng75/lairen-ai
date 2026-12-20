@@ -1,8 +1,8 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { myNotifications } from '../src/data/notifications';
-import { itemsInRange } from '../src/data/plans';
-import { getPoll, pollView } from '../src/data/polls';
+import { itemsInRange } from '../src/modules/plans/data';
+import { getPoll, pollView } from '../src/modules/plans/polls';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {

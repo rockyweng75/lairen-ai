@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, EmptyState, FormField, Notice, SegmentedControl, useToast } from '../components';
 import { Icon } from '../components/Icon';
-import { itemViews } from '../data/inventory';
+import { itemViews } from '../modules/inventory/data';
 import { memberList, messageReads, threadMessages, threadsOf, type MessageRow } from '../data/messages';
 import { mutations } from '../data/mutations';
 import { liveRows } from '../data/sync';

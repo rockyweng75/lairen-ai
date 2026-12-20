@@ -7,11 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, Chip, EmptyState, Fab, fabClearance, FormField, Notice, SwipeGroup, SwipeRow, useToast } from '../../components';
 import { Icon } from '../../components/Icon';
 import { actionsOf, contactViews, filterContacts, type ContactView } from '../../data/contacts';
-import { itemViews } from '../../data/inventory';
+import { itemViews } from '../../modules/inventory/data';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
-import { vehicles } from '../../data/vehicle';
+import { vehicles } from '../../modules/vehicle/data';
 import { ContactActions } from '../../features/contacts/ContactActions';
 import { useTheme } from '../../theme';
 

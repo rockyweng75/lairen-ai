@@ -2,7 +2,7 @@ import { DISH_CAT_LABEL, LEFTOVER_AI_SYSTEM, leftoverAiInput, leftoverDishes, pa
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { BackHeader, Button, Card, EmptyState, Screen } from '../../components';
-import { allDishes, expiringNames, stockItems } from '../../data/dishes';
+import { allDishes, expiringNames, stockItems } from '../../modules/plans/dishes';
 import { useSession } from '../../data/session';
 import { useTextModel } from '../../features/useTextModel';
 import { isModuleOn } from '../../data/modules';

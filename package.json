@@ -14,7 +14,8 @@
     "test:scripts": "node --test scripts/check-secrets.test.js",
     "hooks:install": "git config core.hooksPath .githooks",
     "test:feedback": "node --test feedback/test/*.test.js",
-    "docs:index": "node scripts/gen-docs-index.js"
+    "docs:index": "node scripts/gen-docs-index.js",
+    "new-module": "node scripts/new-module.js"
   },
   "engines": {
     "node": ">=20.19"

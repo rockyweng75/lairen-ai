@@ -1,4 +1,4 @@
-import { ITEM_TEMPLATE_GROUPS, ITEM_TEMPLATES, MODULE_REGISTRY, searchItemTemplates, SPACE_TEMPLATES, type ModuleKey } from '@home/shared';
+import { isModuleOpen, ITEM_TEMPLATE_GROUPS, ITEM_TEMPLATES, MODULE_REGISTRY, searchItemTemplates, SPACE_TEMPLATES, type ModuleKey } from '@home/shared';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Chip, FormField, Notice, Screen, Toggle } from '../../components';
@@ -28,7 +28,7 @@ export default function CreateHousehold() {
   const [displayName, setDisplayName] = useState('');
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
   const [modules, setModules] = useState<Set<ModuleKey>>(
-    () => new Set(MODULE_REGISTRY.filter((m) => m.defaultEnabled && !m.comingSoon).map((m) => m.key)),
+    () => new Set(MODULE_REGISTRY.filter((m) => m.defaultEnabled && isModuleOpen(m)).map((m) => m.key)),
   );
   const [nameError, setNameError] = useState<string | null>(null);
   const [spaces, setSpaces] = useState<string[]>(DEFAULT_SPACES);
@@ -242,10 +242,10 @@ export default function CreateHousehold() {
       <Screen
         title="要用哪些功能？"
         subtitle="至少選一個，之後可以在「家庭與設定」隨時開關，停用不會刪資料。"
-        footer={<Button label="下一步" block disabled={![...modules].some((k) => !MODULE_REGISTRY.find((m) => m.key === k)?.comingSoon)} onPress={() => setStep('access')} testID="create-submit" />}
+        footer={<Button label="下一步" block disabled={![...modules].some((k) => MODULE_REGISTRY.some((m) => m.key === k && isModuleOpen(m)))} onPress={() => setStep('access')} testID="create-submit" />}
       >
         {progress}
-        {MODULE_REGISTRY.map((m) => {
+        {MODULE_REGISTRY.filter((m) => !m.devOnly || isModuleOpen(m)).map((m) => {
           const on = modules.has(m.key);
           const disabled = m.comingSoon;
           return (

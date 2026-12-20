@@ -1,9 +1,9 @@
 import { contactCategoryLabel, normalizePhone, intentModuleKey, LEDGER_CATEGORIES, ruleConfident, ruleParse, type IntentModule, type QuickContext } from '@home/shared';
-import { itemViews } from './inventory';
-import { entryViews } from './ledger';
+import { itemViews } from '../modules/inventory/data';
+import { entryViews } from '../modules/ledger/data';
 import type { LockKey } from './moduleLock';
 import { liveRows, getRow, type SyncState } from './sync';
-import { vehicles } from './vehicle';
+import { vehicles } from '../modules/vehicle/data';
 import { searchContacts, type ContactView } from './contacts';
 
 /**

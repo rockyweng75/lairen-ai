@@ -25,7 +25,7 @@ import { createHardwareIdentity, loadIdentitySigner, readStoredIdentity, removeI
 import { approveDevice, removeDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, setSignedOnly, type RelaySignState } from './relayAuth';
 import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
-import type { EntryFields } from './ledger';
+import type { EntryFields } from '../modules/ledger/data';
 import { getDriveToken } from './gdriveAuth';
 import { setLiveSession, type Profile } from './localStore';
 import { applyBackupExtras, buildBackup, collectBackupExtras, restorePlan } from './householdBackup';
@@ -35,7 +35,7 @@ import { isRevoked } from './devices';
 import { loadKeyShare, saveKeyShare } from './keyShare';
 import { useKeyShares } from './useKeyShares';
 import { directRecipients, dmMembers, openDirect, sealDirect, trustedMessageSender, type DirectPayload, type MessageLike, type MessageSeal } from '@home/shared';
-import { resetCirclesCache } from './circles';
+import { resetCirclesCache } from '../modules/inventory/circles';
 import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 

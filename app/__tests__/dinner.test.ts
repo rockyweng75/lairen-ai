@@ -1,6 +1,6 @@
 import { applyOp, BUILTIN_DISHES, checkIngredients, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { allDishes, expiringNames, myDishes, stockItems } from '../src/data/dishes';
-import { itemViews } from '../src/data/inventory';
+import { allDishes, expiringNames, myDishes, stockItems } from '../src/modules/plans/dishes';
+import { itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { liveRows, type SyncState } from '../src/data/sync';
 

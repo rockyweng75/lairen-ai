@@ -1,6 +1,6 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { anniversaryDays, anniversaryViews } from '../src/data/anniversaries';
-import { entryViews, shoppingViews } from '../src/data/ledger';
+import { anniversaryDays, anniversaryViews } from '../src/modules/plans/anniversaries';
+import { entryViews, shoppingViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { myNotifications, myUpcomingReminders } from '../src/data/notifications';
 import { suggestionsFor } from '../src/data/suggest';

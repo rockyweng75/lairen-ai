@@ -1,9 +1,9 @@
 import { applyOp, emptyMaterialized, HlcClock, monthBills, presetsFor, type Op } from '@home/shared';
-import { billViews, paymentViews } from '../src/data/bills';
-import { entryViews } from '../src/data/ledger';
+import { billViews, paymentViews } from '../src/modules/ledger/bills';
+import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
-import { activeVehicles, compulsoryLapses, lapseHint, policiesOf, recordsOf, sharedVehicles, vehicleById, type VehicleRow } from '../src/data/vehicle';
+import { activeVehicles, compulsoryLapses, lapseHint, policiesOf, recordsOf, sharedVehicles, vehicleById, type VehicleRow } from '../src/modules/vehicle/data';
 import { candidates, rulesOf } from '../src/data/notifications';
 import { buildSuggestions } from '@home/shared';
 

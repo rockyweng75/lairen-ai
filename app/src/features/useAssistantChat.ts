@@ -7,10 +7,10 @@ import { CARD_MODULE, confirmCard, matchItem, respond, understand, type Card, ty
 import { budgetNotice, decorateReply } from '../data/persona';
 import { usePersona } from './usePersona';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
-import { analysisSummary } from '../data/analysis';
+import { analysisSummary } from '../modules/ledger/analysis';
 import { setScanCodes } from '../data/handoff';
 import { onKeyShareChange } from '../data/keyShare';
-import { LOCAL_LIFE_TOPICS, lifeAnswer } from '../data/lifeAnswer';
+import { LOCAL_LIFE_TOPICS, lifeAnswer } from '../modules/life/answer';
 import { intentModule, lockName, type LockKey } from '../data/moduleLock';
 import { isModuleOn } from '../data/modules';
 import { mutations } from '../data/mutations';
@@ -22,7 +22,7 @@ import { makePhotoCache } from '../data/photoCache';
 import { analyzePhoto } from '../data/photoPipeline';
 import { recognizeText, scanCodes } from '../data/deviceOcr';
 import { useSession } from '../data/session';
-import { activeVehicles, parseOdometerCommand } from '../data/vehicle';
+import { activeVehicles, parseOdometerCommand } from '../modules/vehicle/data';
 import { useModuleLocks } from './AppLock';
 import { useLocalAi } from './useLocalAi';
 
@@ -101,7 +101,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` }, ...extra });
       return;
     }
-    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hideItems: locked.has('inventory'), hideVehicles: locked.has('vehicle') });
+    const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hidden: locked });
     const mod = intentModule(u.intent);
     if (mod && locked.has(mod)) return askUnlock(mod, q);
     // ＃108 生活資訊：只讀快取回答（不發請求）

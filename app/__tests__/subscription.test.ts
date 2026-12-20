@@ -4,7 +4,7 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));
 
 import { loadEntitlement, loadSubscriptionUsage, recordSubscriptionUsage, redeemUnlockCode } from '../src/data/entitlement';
-import { meteoAccessFor, tdxAccessFor } from '../src/features/useLife';
+import { meteoAccessFor, tdxAccessFor } from '../src/modules/life/components/useLife';
 
 const kp = unlockKeyPair(new Uint8Array(32).fill(3));
 const today = '2026-11-20';

@@ -3,18 +3,18 @@ import {
   periodLabel, SUSPENSION_LABEL, suspensionHash, todayTaipei, warrantyState, weatherKey, fetchWeather, type LifeTip, type LoanSources, type Forecast, type Role, type Suggestion, type SuggestFact,
   type SuggestMemory, type SuggestPrefs, type Suspension, NO_LOANS,
 } from '@home/shared';
-import { itemViews, type AssetRow } from './inventory';
-import { lifeEvents, lifeFetcher, loadClaimed, loadLifeSettings, localInvoices, stockList } from './life';
+import { itemViews, type AssetRow } from '../modules/inventory/data';
+import { lifeEvents, lifeFetcher, loadClaimed, loadLifeSettings, localInvoices, stockList } from '../modules/life/data';
 import { isModuleOn } from './modules';
 import { myNotifications } from './notifications';
 import { persist } from './persist';
 import { liveRows, type SyncState } from './sync';
 import type { LockKey } from './moduleLock';
-import type { PrivateOpener } from './bills';
+import type { PrivateOpener } from '../modules/ledger/bills';
 import { cutoffOf, MEAL_TONIGHT, mealCutoffAt, mealsOn, type MealAsk } from '@home/shared';
-import { mealDayOff, mealSettingsOf, mealStatsOn, mealView } from './meals';
+import { mealDayOff, mealSettingsOf, mealStatsOn, mealView } from '../modules/plans/meals';
 import { daysLeftLabel, nthLabel } from '@home/shared';
-import { anniversaryViews } from './anniversaries';
+import { anniversaryViews } from '../modules/plans/anniversaries';
 
 /** 紀念日快到（#80）：7 天內（含當天）；一鍵開紀念日頁準備（加採購、記帳要再確認） */
 export function anniversaryFacts(s: SyncState, today: string): SuggestFact[] {

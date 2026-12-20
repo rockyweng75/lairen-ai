@@ -1,11 +1,11 @@
 import { applyOp, emptyMaterialized, HlcClock, type InvoiceParsed, type Op } from '@home/shared';
-import { itemViews, type ItemRow } from '../src/data/inventory';
+import { itemViews, type ItemRow } from '../src/modules/inventory/data';
 import {
   addAllNew, applyAllSuggestions, applySuggestion, asNewItem, draftLine, lineStatus, matchableItems, matchSummary, recentItemIds, restLedgerOnly, spaceLocationId,
-} from '../src/data/invoiceMatch';
+} from '../src/modules/inventory/invoiceMatch';
 import { mutations, type Mutation } from '../src/data/mutations';
-import { purchaseViews } from '../src/data/purchases';
-import { findAlias } from '../src/data/scan';
+import { purchaseViews } from '../src/modules/inventory/purchases';
+import { findAlias } from '../src/modules/inventory/scan';
 import { liveRows, type SyncState } from '../src/data/sync';
 
 jest.mock('expo-crypto', () => {

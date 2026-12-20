@@ -1,5 +1,5 @@
 import { scrubOnlineRequest, secretStrings, type GpsState, type OnlineForbidden, type OnlineRequest } from '@home/shared';
-import { loadCircleCache, loadCircles, type CircleCache, type CircleState } from './circles';
+import { loadCircleCache, loadCircles, type CircleCache, type CircleState } from '../modules/inventory/circles';
 import { loadGps } from './gps';
 import { readSecret } from './secrets';
 import { liveRows, type SyncState } from './sync';

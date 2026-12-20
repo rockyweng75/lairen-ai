@@ -1,7 +1,7 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { cardEffects, confirmCard, respond, understand, type Card, type LocalModel } from '../src/data/assistant';
-import { itemViews } from '../src/data/inventory';
-import { entryViews } from '../src/data/ledger';
+import { itemViews } from '../src/modules/inventory/data';
+import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { liveRows, type SyncState } from '../src/data/sync';
 

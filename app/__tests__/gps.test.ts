@@ -1,6 +1,6 @@
 import { GPS_LOCATION_ID } from '@home/shared';
 import { enableGps, GPS_KEY, loadGps, setLocator, turnOffGps, updateGps, type Locator, type Permission } from '../src/data/gps';
-import { LIFE_SETTINGS_KEY, loadLifeSettings, saveLifeSettings } from '../src/data/life';
+import { LIFE_SETTINGS_KEY, loadLifeSettings, saveLifeSettings } from '../src/modules/life/data';
 import { diagEntries } from '../src/data/diagLog';
 import { persist } from '../src/data/persist';
 

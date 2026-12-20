@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 產生電子寵物舞台（issue 147、156）：把 packages/shared/src/petArt.ts（作圖）、pet-stage/physics.js（球物理）與 pet-stage/engine.js（動畫、音效、手指互動）
- * 包成一份 HTML 字串 src/features/pet/stageHtml.ts，給 WebView（Android）與 iframe（網頁）使用。
+ * 包成一份 HTML 字串 src/modules/pet/components/stageHtml.ts，給 WebView（Android）與 iframe（網頁）使用。
  * 顏色與寵物資料在執行時才注入（__PET_COLORS__、__PET_INIT__），產生的檔案不含色碼。
  * 改了 petArt.ts、physics.js 或 engine.js 後執行 `npm run gen:pet-stage -w app`；`--check` 只檢查是否已更新（測試用）。
  */
@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, '..');
 const artSrc = fs.readFileSync(path.resolve(root, '../packages/shared/src/petArt.ts'), 'utf8');
 const engine = fs.readFileSync(path.resolve(root, 'pet-stage/engine.js'), 'utf8');
 const physics = fs.readFileSync(path.resolve(root, 'pet-stage/physics.js'), 'utf8');
-const out = path.resolve(root, 'src/features/pet/stageHtml.ts');
+const out = path.resolve(root, 'src/modules/pet/components/stageHtml.ts');
 
 const art = transformSync(artSrc, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
   .code.replace(/^import .*$/gm, '')

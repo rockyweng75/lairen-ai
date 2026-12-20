@@ -1,7 +1,7 @@
 import { applyOp, emptyMaterialized, generateKey, HlcClock, openJson, sealJson, type Op } from '@home/shared';
 import { webcrypto } from 'crypto';
-import { itemViews, ItemRow } from '../src/data/inventory';
-import { entryViews, monthSummary, pendingAmounts, shoppingViews, type EntryFields } from '../src/data/ledger';
+import { itemViews, ItemRow } from '../src/modules/inventory/data';
+import { entryViews, monthSummary, pendingAmounts, shoppingViews, type EntryFields } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 
@@ -157,7 +157,7 @@ describe('個人帳', () => {
 });
 
 import { parseInvoiceLeft, toBase64Url } from '@home/shared';
-import { findAlias, findBarcode } from '../src/data/scan';
+import { findAlias, findBarcode } from '../src/modules/inventory/scan';
 
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(8, '0');
 const invoiceText = (number = 'AB12345678') =>
@@ -207,7 +207,7 @@ describe('發票', () => {
   });
 });
 
-import { budgetsFor, unplannedFor } from '../src/data/ledger';
+import { budgetsFor, unplannedFor } from '../src/modules/ledger/data';
 describe('預算與報表資料', () => {
   it('預算儲存與刪除；非計畫購買統計只算共用；個人採購不留明文金額', () => {
     const a = device('A');

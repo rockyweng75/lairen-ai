@@ -13,6 +13,7 @@
 - design/tokens.json：設計 tokens 來源，產生 app/src/theme/tokens.ts（禁止手寫色碼）
 - design/components/*/README.md 與 preview.html：元件的規格與外觀參考（含 Paper 主紙）
 - design/brand.md：品牌與介面語氣
+- docs/module-guide.md：模組開發指南（新功能做成模組、界線規則、送審清單；腳手架 `npm run new-module -- <key> --name 名稱`）；與本檔規則互相引用，改規則時兩邊一起改
 - poc/gemini-nano：本機 Gemini PoC；正式版在 app/modules/expo-local-ai（原生模組，雲端環境無法建置 Android）
 - AI 助手：本機 Gemini Nano → 使用者自選的線上模型（自備金鑰，只存在裝置加密區 `ai.online`，可選擇分享給家人）→ 內建規則（@home/shared ai/intent）；送出線上前的範圍見 docs/data-model.md §8
 

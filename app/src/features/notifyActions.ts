@@ -1,6 +1,6 @@
 import { todayTaipei, type NotifyView } from '@home/shared';
 import { getRow, liveRows, type SyncState } from '../data/sync';
-import { remainingByBatch, type AssetRow, type ItemRow, type ScheduleRow, type TxRow } from '../data/inventory';
+import { remainingByBatch, type AssetRow, type ItemRow, type ScheduleRow, type TxRow } from '../modules/inventory/data';
 import { mutations, type Mutation } from '../data/mutations';
 
 export interface ActionResult { message: string; undo?: Mutation; done: boolean }

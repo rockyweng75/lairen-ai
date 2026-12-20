@@ -1,7 +1,7 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op, type OnlineConfig } from '@home/shared';
 import { confirmCard, photoReply, respond, understand, type OnlineModel } from '../src/data/assistant';
-import { analysisSummary } from '../src/data/analysis';
-import { batchViews, itemViews } from '../src/data/inventory';
+import { analysisSummary } from '../src/modules/ledger/analysis';
+import { batchViews, itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { callOnline } from '../src/data/onlineModel';
 import type { SyncState } from '../src/data/sync';
@@ -61,7 +61,7 @@ describe('線上模型：路由', () => {
   });
   it('#94 倉管上鎖且還沒解鎖：不把物品名稱送給線上模型', async () => {
     const m = model('{"intent":"consume","item":"牛奶","quantity":1,"unit":"瓶"}');
-    await understand('早餐配了點牛奶', home().s, today, 'auto', null, 8000, m, { hideItems: true });
+    await understand('早餐配了點牛奶', home().s, today, 'auto', null, 8000, m, { hidden: new Set(['inventory']) });
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0].system).not.toContain('家裡登記的物品');
   });

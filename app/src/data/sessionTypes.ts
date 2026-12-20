@@ -1,6 +1,6 @@
 // 工作階段（SessionProvider）對外的型別；實作在 session.tsx
 import type { BackupPart, DeviceTrust, DirectPayload, HouseholdSecurityRule, KeyShareService, MessageLike, MessageSeal, ModuleKey, Op, RelaySigner, Role } from '@home/shared';
-import type { EntryFields } from './ledger';
+import type { EntryFields } from '../modules/ledger/data';
 import type { Mutation } from './mutations';
 import type { RelaySignState } from './relayAuth';
 import type { IdentityHooks } from './secrets';

@@ -1,6 +1,6 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, todayTaipei, type Op } from '@home/shared';
 import { candidates, myNotifications, rulesOf, statesOf } from '../src/data/notifications';
-import { itemViews } from '../src/data/inventory';
+import { itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 import { runNotifyAction } from '../src/features/notifyActions';

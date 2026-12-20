@@ -5,12 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Button, EmptyState, SegmentedControl, SwipeGroup, SwipeRow, useToast, type SwipeAction } from '../components';
 import { Icon, IconTile, type IconName } from '../components/Icon';
 import { DUE_BUCKET_LABEL, dueViews, type DueBucket, type DueKind, type DueView } from '../data/history';
-import { itemViews, type ScheduleRow } from '../data/inventory';
+import { itemViews, type ScheduleRow } from '../modules/inventory/data';
 import { getRow } from '../data/sync';
 import { mutations } from '../data/mutations';
 import { useSession } from '../data/session';
 import { isModuleOn } from '../data/modules';
-import { vehicleById } from '../data/vehicle';
+import { vehicleById } from '../modules/vehicle/data';
 import { useTheme } from '../theme';
 import { useToday } from '../data/today';
 

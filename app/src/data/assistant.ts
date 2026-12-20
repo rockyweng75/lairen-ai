@@ -1,9 +1,10 @@
-import { formatNtd, formatQuantity, helpText, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, ruleConfident, ruleParse, toBase, type Intent, type IntentModule, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
-import { batchViews, itemViews, locationNodes, type ItemView } from './inventory';
+import { formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, ruleConfident, ruleParse, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
+import { batchViews, itemViews, locationNodes, type ItemView } from '../modules/inventory/data';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
-import type { EntryFields, ShoppingRow } from './ledger';
-import { activeVehicles } from './vehicle';
+import { appModules } from '../modules/registry';
+import type { EntryFields, ShoppingRow } from '../modules/ledger/data';
+import { activeVehicles } from '../modules/vehicle/data';
 import { actionFor, contactActions, matchContactName, type ContactAction, type ContactActionKind } from '@home/shared';
 import type { ContactView } from './contacts';
 
@@ -84,6 +85,20 @@ export function shoppingCard(s: SyncState, item: string, qty: number | null, uni
 
 // ── 理解：本機 Gemini → 內建規則（有把握）→ 線上模型 ──
 
+/**
+ * 送給線上模型的附加內容（issue 249）：各模組用 onlineNames 宣告可送的名稱（例：倉管物品最多 200 個、車名最多 20 個）。
+ * 沒宣告的模組一律不送；allowed 回傳 false（#94 上鎖且還沒解鎖）時不送。
+ */
+export function onlineContext(s: SyncState, allowed: (m: ModuleKey) => boolean): string {
+  return appModules()
+    .filter((m) => m.onlineNames && allowed(m.key))
+    .map((m) => {
+      const names = [...new Set(m.onlineNames!.names(s).map((n) => n.trim()).filter(Boolean))].slice(0, m.onlineNames!.max);
+      return names.length ? `\n${m.onlineNames!.prompt(names)}` : '';
+    })
+    .join('');
+}
+
 export interface LocalModel {
   available: () => Promise<boolean>;
   generate: (system: string, input: string) => Promise<{ text: string; error: string | null }>;
@@ -96,7 +111,7 @@ export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, r
  * 理解一句話：本機 Gemini（可用時）→ 內建規則（有把握就直接用）→ 線上模型（有開啟才用）→ 規則結果加說明。
  * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
-export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hideItems?: boolean; hideVehicles?: boolean } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
+export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hidden?: ReadonlySet<string> } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
   const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: activeVehicles(s).map((v) => v.name) };
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
@@ -116,11 +131,8 @@ export async function understand(text: string, s: SyncState, today: string, mode
   if (ruleConfident(parsed)) return rules(note);
   if (online) {
     const provider = ONLINE_PROVIDERS[online.config.provider].name;
-    // #94：倉管上鎖且還沒解鎖時，不把物品名稱送給線上模型
-    const names = opts.hideItems ? [] : [...ctx.items, ...ctx.assets].slice(0, 200);
-    // ＃108：車名（車輛上鎖時不送）；不送帳目、金額、行程、聯絡人、個人帳（data-model §8）
-    const cars = opts.hideVehicles ? [] : ctx.vehicles.slice(0, 20);
-    const system = `${intentSystemPrompt(today)}${names.length ? `\n家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。` : ''}${cars.length ? `\n家裡的車：${cars.join('、')}。vehicle 用這些名稱。` : ''}`;
+    // 線上模型只送模組宣告可送的名稱（issue 249；data-model §8）：#94 上鎖且還沒解鎖時不送
+    const system = `${intentSystemPrompt(today)}${onlineContext(s, (m) => !opts.hidden?.has(m))}`;
     try {
       const raw = await online.call(online.config, { system, text, json: true, maxTokens: 256 });
       const p = parseIntentJson(raw);
@@ -161,9 +173,20 @@ export interface RespondOpts {
 const DINNER = ['滷肉飯', '水餃', '咖哩飯', '牛肉麵', '炒飯', '義大利麵', '火鍋', '便當', '拉麵', '番茄炒蛋配白飯', '三杯雞', '鍋燒意麵'];
 
 /** 依意圖產生回覆：查詢直接回答；寫入類產生待確認卡片 */
+/** 意圖所屬模組（INTENT_DEFS）停用時的回覆；開畫面與不涉及模組的意圖回傳 null */
+export function disabledModuleReply(intent: Intent, enabled?: (m: IntentModule) => boolean): Pick<ChatMessage, 'text' | 'link'> | null {
+  if (!enabled || intent.intent === 'navigate' || intent.intent === 'unknown') return null;
+  const mod = INTENT_DEFS[intent.intent].module;
+  if (!mod || enabled(mod)) return null;
+  return { text: `${getModule(mod)?.name ?? '這個'}模組沒有開啟，可以到家庭與設定開啟。`, link: { label: '前往家庭與設定', href: '/household' } };
+}
+
 export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
+  // issue 249：意圖所屬模組沒有開啟時不回應（開畫面另外處理，會說明是哪個畫面）
+  const off = disabledModuleReply(intent, opts.enabled);
+  if (off) return off;
   switch (intent.intent) {
     case 'ledger_entry': {
       const type = intent.entryType ?? (ledgerCategory(intent.category ?? 'other').type === 'Income' ? 'Income' : 'Expense');
@@ -246,7 +269,7 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       }
       return { text: '這類分析問題需要線上模型。可以到助手設定開啟線上模型，或先看報表與預算頁的趨勢和提示。', link: { label: '前往報表', href: '/ledger/report' } };
     default:
-      return { text: helpText(opts.enabled) };
+      return { text: helpText(opts.enabled, appModules().flatMap((m) => (m.assistHelp ? [{ module: m.key, line: m.assistHelp }] : []))) };
   }
 }
 

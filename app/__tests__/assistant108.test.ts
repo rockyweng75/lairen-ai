@@ -1,7 +1,7 @@
 import { applyOp, emptyMaterialized, HlcClock, ruleParse, type Op } from '@home/shared';
 import { cardEffects, confirmCard, respond, type Card } from '../src/data/assistant';
-import { entryViews } from '../src/data/ledger';
-import { formatLifeAnswer } from '../src/data/lifeAnswer';
+import { entryViews } from '../src/modules/ledger/data';
+import { formatLifeAnswer } from '../src/modules/life/answer';
 import { intentModule } from '../src/data/moduleLock';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { liveRows, type SyncState } from '../src/data/sync';

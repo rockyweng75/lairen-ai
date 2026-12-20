@@ -7,7 +7,7 @@ jest.mock('../src/data/onlineModel', () => ({
   loadSharedOnline: jest.fn(async () => ({ enabled: true, provider: 'gemini', apiKey: 'AIzaSECRET-SHARED', model: 'm', baseUrl: '', boundHost: 'x', sharedBy: 'dad' })),
   onlineReady: (s: { enabled?: boolean; apiKey?: string } | null) => !!s && !!s.enabled && !!s.apiKey,
 }));
-jest.mock('../src/data/life', () => ({
+jest.mock('../src/modules/life/data', () => ({
   loadEffectiveLifeKeys: jest.fn(async () => ({ keys: {}, own: { cwa: 'CWA-SECRET', tdx: { clientId: 'id', clientSecret: 'TDX-SECRET' } }, sharedBy: { openMeteo: 'mom' } })),
 }));
 const ks = { householdId: 'h', in: [], waiting: [{ shareId: 's', service: 'ai', owner: 'dad' }, { shareId: 't', service: 'unlock', owner: 'dad' }], optOut: false, out: {}, salt: 'x' };

@@ -1,5 +1,5 @@
 import { BACKUP_PARTS, BACKUP_VERSION, restoreGaps, type BackupPart, type HouseholdBackup, type HouseholdBackupExtras, type InvitePayload } from '@home/shared';
-import { loadCircles, resetCirclesCache, saveCircles, type CircleState } from './circles';
+import { loadCircles, resetCirclesCache, saveCircles, type CircleState } from '../modules/inventory/circles';
 import type { Profile } from './localStore';
 import { persist } from './persist';
 import { readSecret, writeSecret } from './secrets';

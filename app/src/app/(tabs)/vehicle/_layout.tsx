@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { VehicleSelection } from '../../../features/VehicleContext';
+import { VehicleSelection } from '../../../modules/vehicle/components/VehicleContext';
 import { ThemeProvider, useTheme } from '../../../theme';
 
 function VehicleStack() {

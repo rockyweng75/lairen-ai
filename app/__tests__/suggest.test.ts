@@ -1,5 +1,5 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, maskSuggestions, muteKind, planSuggestionPushes, DEFAULT_SUGGEST_PREFS, EMPTY_SUGGEST_MEMORY, markHandled, todayTaipei, visibleSuggestions, type Op, type PlannedPush } from '@home/shared';
-import { itemViews } from '../src/data/inventory';
+import { itemViews } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import { maskPush, type LockKey } from '../src/data/moduleLock';
 import { suggestionsFor, warrantyFacts } from '../src/data/suggest';

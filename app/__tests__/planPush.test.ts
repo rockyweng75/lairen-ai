@@ -2,8 +2,8 @@ import { applyOp, DEFAULT_DELIVERY, emptyMaterialized, HlcClock, planDeliveries,
 import { myNotifications, myUpcomingReminders, prefsOf } from '../src/data/notifications';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
-import { todoViews } from '../src/data/plans';
-import { vehicleById, type VehicleRow } from '../src/data/vehicle';
+import { todoViews } from '../src/modules/plans/data';
+import { vehicleById, type VehicleRow } from '../src/modules/vehicle/data';
 
 jest.mock('expo-crypto', () => {
   let n = 0;

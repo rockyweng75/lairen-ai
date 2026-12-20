@@ -3,10 +3,10 @@
  * 全部由同步快照計算（離線可用），不新增資料表。
  */
 import { addDays, ASSET_EVENT_LABEL, formatQuantity, toBase, upcomingFor, warrantyState, type AssetEventType, type Upcoming } from '@home/shared';
-import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from './vehicle';
-import { itemViews, remainingByBatch, type AssetEventRow, type AssetRow, type BatchRow, type ItemRow, type ScheduleRow, type TxRow } from './inventory';
-import type { DepositRow } from './plans';
-import type { AliasRow, BarcodeRow } from './scan';
+import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from '../modules/vehicle/data';
+import { itemViews, remainingByBatch, type AssetEventRow, type AssetRow, type BatchRow, type ItemRow, type ScheduleRow, type TxRow } from '../modules/inventory/data';
+import type { DepositRow } from '../modules/plans/data';
+import type { AliasRow, BarcodeRow } from '../modules/inventory/scan';
 import { liveRows, type SyncState } from './sync';
 
 type Named = (id: string | null) => string | null;

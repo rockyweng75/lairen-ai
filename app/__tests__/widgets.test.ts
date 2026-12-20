@@ -1,14 +1,16 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { dueViews } from '../src/data/history';
-import { homeSummary, itemViews, type ItemRow } from '../src/data/inventory';
-import { shoppingViews } from '../src/data/ledger';
+import { homeSummary, itemViews, type ItemRow } from '../src/modules/inventory/data';
+import { shoppingViews } from '../src/modules/ledger/data';
 import { commitLocal, currentWidgetData, PROFILE_KEY, setLiveSession, type Profile } from '../src/data/localStore';
 import { mutations, type Mutation } from '../src/data/mutations';
+import { petMutations } from '../src/modules/pet/mutations';
 import { opStore } from '../src/data/opstore';
 import { persist } from '../src/data/persist';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
-import { restockViews } from '../src/data/usage';
-import { carrierLink, deepLink, nextCarrier, petWidgetView, pickCarrier, WIDGET_LINKS, widgetData, widgetToggle } from '../src/data/widgets';
+import { restockViews } from '../src/modules/inventory/usage';
+import { petWidgetView, type WidgetPet } from '../src/modules/pet/widget';
+import { carrierLink, deepLink, nextCarrier, pickCarrier, WIDGET_LINKS, widgetData, widgetToggle } from '../src/data/widgets';
 import { DEFAULT_PET_PARTS, DEFAULT_PET_SCENE } from '@home/shared';
 
 jest.mock('expo-crypto', () => {
@@ -232,13 +234,13 @@ describe('桌面小工具：寵物狀態（issue 210）', () => {
     d.run({ label: '啟用寵物', ops: [{ entity: 'module', entityId: 'pet', kind: 'create', fields: { key: 'pet', isEnabled: true } }] } as Mutation);
     expect(petWidgetView(d.s, ME, now, ['pet'])).toMatchObject({ kind: 'locked', name: '', svg: '' });
     expect(petWidgetView(d.s, ME, now)).toMatchObject({ kind: 'none', text: '領養一隻寵物' });
-    d.run(mutations.savePet(d.s, ME, { name: '小藍', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE }, 1, '2026-11-14T01:00:00.000Z'));
+    d.run(petMutations.savePet(d.s, ME, { name: '小藍', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE }, 1, '2026-11-14T01:00:00.000Z'));
     const v = petWidgetView(d.s, ME, now);
     expect(v).toMatchObject({ kind: 'alive', name: '小藍' });
     expect(v.svg).toContain('<svg');
     // 倉管上鎖不影響寵物小工具；寵物上鎖時不帶名字
-    expect(widgetData(d.s, { meId: ME, today, lockedModules: ['inventory'], nowIso: now }).pet?.kind).toBe('alive');
-    expect(widgetData(d.s, { meId: ME, today, lockedModules: ['pet'], nowIso: now }).pet?.name).toBe('');
+    expect((widgetData(d.s, { meId: ME, today, lockedModules: ['inventory'], nowIso: now }).modules?.PetStatus as WidgetPet).kind).toBe('alive');
+    expect((widgetData(d.s, { meId: ME, today, lockedModules: ['pet'], nowIso: now }).modules?.PetStatus as WidgetPet).name).toBe('');
     expect(WIDGET_LINKS.pet).toBe('/pet');
   });
 });

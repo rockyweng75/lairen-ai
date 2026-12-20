@@ -115,8 +115,6 @@ export function maskPush(p: PlannedPush, moduleOf: (key: string) => LockKey | nu
   return { ...p, title, body, url: '/notifications' };
 }
 
-/** 生活資訊推播 key 的模組（life.*）；其他由通知清單或提醒對應 */
-export const lifePushModule = (key: string): LockKey | null => (key.startsWith('life.') ? 'life' : null);
 
 /** 助手意圖會用到哪個模組的資料（null＝不碰資料，例如說明） */
 export function intentModule(intent: Intent): LockKey | null {

@@ -1,9 +1,9 @@
 import { applyOp, emptyMaterialized, HlcClock, upcomingFor, type Op } from '@home/shared';
-import { entryViews } from '../src/data/ledger';
+import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
-import { allBookings, currentPoliciesOf, policiesOf, recordsOf, serviceItemsOf, vehicleById, vehiclesToMigrate, type VehicleRow } from '../src/data/vehicle';
-import { todoViews } from '../src/data/plans';
+import { allBookings, currentPoliciesOf, policiesOf, recordsOf, serviceItemsOf, vehicleById, vehiclesToMigrate, type VehicleRow } from '../src/modules/vehicle/data';
+import { todoViews } from '../src/modules/plans/data';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -232,7 +232,7 @@ describe('強制險一鍵續保', () => {
 });
 
 describe('助手快速里程', () => {
-  const { parseOdometerCommand } = jest.requireActual('../src/data/vehicle') as typeof import('../src/data/vehicle');
+  const { parseOdometerCommand } = jest.requireActual('../src/modules/vehicle/data') as typeof import('../src/modules/vehicle/data');
   const list = [{ id: 'a', name: '家用車', odometer: 48210 }, { id: 'b', name: '機車', odometer: 12000 }];
   it('車名＋里程，可只打後幾碼', () => {
     expect(parseOdometerCommand('家用車 48500', list)).toEqual({ vehicleId: 'a', name: '家用車', km: 48500 });

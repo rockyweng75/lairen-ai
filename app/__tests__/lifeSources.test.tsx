@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { sourceRows, type SourceInput } from '../src/data/lifeSources';
-import { SourcesSection } from '../src/features/lifeSettings/SourcesSection';
+import { sourceRows, type SourceInput } from '../src/modules/life/sources';
+import { SourcesSection } from '../src/modules/life/components/settings/SourcesSection';
 import { ThemeProvider } from '../src/theme';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'x' }));

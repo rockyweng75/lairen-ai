@@ -2,10 +2,10 @@ import { compareOffers, offerPerItemBase, versusHistory, type Offer } from '@hom
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BackHeader, Badge, Button, Card, Chip, FormField, Notice, Screen, useToast } from '../../components';
-import { itemViews, type ItemView } from '../../data/inventory';
+import { itemViews, type ItemView } from '../../modules/inventory/data';
 import { isModuleOn } from '../../data/modules';
 import { mutations } from '../../data/mutations';
-import { itemPurchaseHistory } from '../../data/purchases';
+import { itemPurchaseHistory } from '../../modules/inventory/purchases';
 import { useSession } from '../../data/session';
 import { useTheme } from '../../theme';
 

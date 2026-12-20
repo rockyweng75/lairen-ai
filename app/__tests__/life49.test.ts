@@ -1,5 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import { lifeFetcher, lifePushes49, localInvoices, recallItems, setClaimed } from '../src/data/life';
+import { lifeFetcher, lifePushes49, localInvoices, recallItems, setClaimed } from '../src/modules/life/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 

@@ -1,3 +1,4 @@
+import { setDevModules } from '@home/shared';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -6,9 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { PushScheduler } from '../features/PushScheduler';
-import { CalendarSyncer } from '../features/CalendarSyncer';
 import { PhoneAiSync } from '../features/PhoneAiSync';
-import { VehicleMigrator } from '../features/VehicleMigrator';
 import { ShareInHandler, ShareInProvider } from '../features/ShareIn';
 import { WakeListener } from '../features/voice';
 import { LairenHost, LairenProvider } from '../features/Lairen';
@@ -17,23 +16,29 @@ import { ModuleGate } from '../features/ModuleLock';
 import { useModuleLocks } from '../features/AppLock';
 import { areaLockKey } from '../data/moduleLock';
 import { DiagTracker } from '../features/DiagTracker';
-import { CircleSync } from '../features/circles/CircleSync';
 import { RestoreNotice } from '../features/RestoreNotice';
 import { RootErrorBoundary } from '../features/RootErrorBoundary';
 import { installLogGuards } from '../data/errorLog';
 import { PENDING_SYNC_KEY } from '../data/access';
 import { areaAllowed, areaOf, startRoute } from '../data/modules';
 import { persist } from '../data/persist';
-import { afterInteractions, markLifeReady } from '../data/lifeRefresh';
+import { afterInteractions } from '../data/afterInteractions';
+import { MODULE_UI } from '../modules/ui';
+
+// 開發用模組（範例模組，issue 251）只在開發版出現；匯出網頁版測試時用 EXPO_PUBLIC_DEV_MODULES=1 打開
+setDevModules(__DEV__ || process.env.EXPO_PUBLIC_DEV_MODULES === '1');
 import { SessionProvider, useSession } from '../data/session';
 import { consentRedirect, useConsent } from '../data/legal';
 import { ThemeProvider, useTheme } from '../theme';
 import { fontFamily } from '../theme/tokens';
+import { appModules } from '../modules/registry';
 
 // #57：console 與全域錯誤先遮蔽（正式版不輸出 debug log）
 installLogGuards();
 
-const READY_AREAS = ['home', 'items', 'shopping', 'locations', 'item', 'asset', 'quantities', 'purchase-add', 'household', 'ledger', 'scan', 'plans', 'vehicle', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'purchase', 'carrier', 'used-up', 'life', 'devices', 'security', 'feedback', 'legal', 'key-share', 'circles', 'ask', 'link-commands', 'phone-ai', 'contacts', 'polls', 'anniversaries', 'calendar-sync', 'guides', 'pet', 'pet-ar', 'tools', 'support', 'messages'];
+/** 全家共用（不屬於任何模組）的路由區域；模組的區域由模組註冊表的 areas 宣告（issue 248） */
+const CORE_AREAS = ['home', 'household', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'carrier', 'devices', 'security', 'feedback', 'legal', 'key-share', 'ask', 'link-commands', 'phone-ai', 'contacts', 'guides', 'tools', 'support', 'messages'];
+const READY_AREAS = [...CORE_AREAS, ...appModules().flatMap((m) => m.areas)];
 
 /**
  * 使用聲明（#90）：這台裝置還沒同意（或文件主版本更新）時，一律先到 /consent（首次設定、加入家庭都在後面）。
@@ -83,9 +88,11 @@ function Gate() {
   // #87：首頁畫好且互動（轉場動畫）結束後（RN 0.88 已移除 InteractionManager，改用下一畫格＋requestIdleCallback），才允許生活資訊請求；首次設定（onboarding）期間不發任何請求
   const onModuleScreen = status === 'ready' && READY_AREAS.includes(area ?? '');
   useEffect(() => {
-    if (status === 'noHousehold') { markLifeReady(false); return; }
+    // 模組的就緒通知（issue 250；例：#87 生活資訊請求）
+    const ready = (v: boolean) => MODULE_UI.forEach((m) => m.onAppReady?.(v));
+    if (status === 'noHousehold') { ready(false); return; }
     if (!onModuleScreen) return;
-    return afterInteractions(() => markLifeReady(true));
+    return afterInteractions(() => ready(true));
   }, [status, onModuleScreen]);
 
   if (status === 'loading' || consent.loading) {
@@ -125,13 +132,12 @@ export default function RootLayout() {
               <StatusBar style="auto" />
               <Gate />
               <PushScheduler />
-              <CalendarSyncer />
               <PhoneAiSync />
-              <VehicleMigrator />
               <ShareInHandler />
               <WakeListener />
               <DiagTracker />
-              <CircleSync />
+              {/* 模組的背景元件（issue 250；例：手機月曆同步、車輛資料遷移、親友圈同步） */}
+              {MODULE_UI.map((m) => (m.Background ? <m.Background key={m.key} /> : null))}
               <RestoreNotice />
             </LairenProvider>
             </ShareInProvider>
