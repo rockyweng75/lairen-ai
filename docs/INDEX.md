@@ -51,7 +51,7 @@
 - L926 支持開發、未來計畫、許願板（#55-A）
 - L937 使用聲明與法律文件（#90）
 
-## docs/security.md（63 KB，451 行）
+## docs/security.md（65 KB，454 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -98,10 +98,10 @@
 - L394 14. 安全等級（#59，需統籌確認）
   - L396 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
   - L408 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
-  - L418 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
-  - L427 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
-- L435 15. 家庭訊息（issue 104-A）
-- L442 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
+  - L421 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
+  - L430 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
+- L438 15. 家庭訊息（issue 104-A）
+- L445 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
 
 ## docs/sync-design.md（33 KB，262 行）
 
@@ -174,7 +174,7 @@
   - L128 公開 JSON
   - L137 擁有者操作
 
-## docs/progress.md（145 KB，961 行）
+## docs/progress.md（148 KB，972 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -268,3 +268,4 @@
 - L936 2026-12-19 模組外掛化（二）issue 249
 - L944 2026-12-19 模組外掛化（三）issue 250
 - L953 2026-12-19 模組外掛化（四）issue 251
+- L962 2026-12-20 中繼權杖證明取代權杖 #253

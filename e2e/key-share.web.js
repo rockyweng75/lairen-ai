@@ -6,6 +6,7 @@
 // 用法：中繼（PORT=8787 DATA_DIR=<資料夾> RELAY_SECRET=test-secret npm run dev -w relay）與網頁版（8081，建議 expo export 的 dist）啟動後執行
 //   RELAY_DATA=<中繼資料夾> node e2e/key-share.web.js
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const fs = require('fs');
 const path = require('path');
 const { readLocal } = require('./lib/local');
@@ -93,8 +94,7 @@ function tra() {
     await P.getByTestId('go-join').click();
     await P.getByTestId('join-code').fill(code);
     await P.getByTestId('join-name').fill(name);
-    await P.getByTestId('join-submit').click();
-    await P.getByTestId('tab-home').waitFor({ timeout: 20000 });
+    await joinApproved(P, A, 'tab-home', 20000);
   };
   await join(B, await invite(), '媽媽');
 

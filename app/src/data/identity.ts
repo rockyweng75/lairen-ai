@@ -121,14 +121,27 @@ export async function createHardwareIdentity(ctx: { householdId: string; member:
 }
 
 /** 軟體身分金鑰（同步請求簽章；不是「最高」）：沒有才建立。硬體金鑰不見時不覆蓋（讓設定頁提示重新產生） */
+/** 建立中的軟體身分（同時呼叫只建立一把：設定中繼與背景同步會同時要，各建一把會讓中繼登記的公鑰對不上） */
+let creating: Promise<IdentitySigner> | null = null;
+
 export async function ensureSoftwareIdentity(): Promise<IdentitySigner> {
   const cur = await loadIdentitySigner();
   if (cur) return cur;
-  if ((await readStoredIdentity())?.kind === 'hardware') throw new Error('安全晶片的身分金鑰不見了');
-  const stored: StoredIdentity = { v: 1, kind: 'software', ...generateSoftwareIdentity() };
-  await secure.write(DEVICE_IDENTITY, stored);
-  cached = null;
-  return (await loadIdentitySigner())!;
+  if (creating) return creating;
+  creating = (async () => {
+    const again = await loadIdentitySigner();
+    if (again) return again;
+    if ((await readStoredIdentity())?.kind === 'hardware') throw new Error('安全晶片的身分金鑰不見了');
+    const stored: StoredIdentity = { v: 1, kind: 'software', ...generateSoftwareIdentity() };
+    await secure.write(DEVICE_IDENTITY, stored);
+    cached = null;
+    return (await loadIdentitySigner())!;
+  })();
+  try {
+    return await creating;
+  } finally {
+    creating = null;
+  }
 }
 
 /**

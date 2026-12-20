@@ -67,7 +67,8 @@ App 會同時記住「家裡網路」與「外出用」兩個位址，家裡網�
 
 | 方式 | 優點 | 缺點 | 建議 |
 |---|---|---|---|
-| **Tailscale** | 免開 port、自動 https 憑證、只有自己裝置連得到 | 全家手機都要裝 Tailscale App | **建議** |
+| **Tailscale** | 免開 port、自動 https 憑證、不用網域、只有自己裝置連得到 | 全家手機都要裝 Tailscale App | **建議（首選）** |
+| NAS 免費網域（`synology.me`／myQNAPcloud） | 不用買網域、NAS 內建 Let's Encrypt 與反向代理 | 外出要轉 port | 沒網域、家人不想裝 App 時 |
 | Cloudflare Tunnel | 免開 port、家人不用裝東西 | 需要自己的網域；網址公開在網路上（仍需同步權杖） | 有網域時 |
 | 路由器轉 port＋DDNS | 不依賴第三方 | 要自己處理 https 憑證（NAS 內建 Let's Encrypt＋反向代理），對外開 port 風險較高 | 不建議 |
 
@@ -82,6 +83,14 @@ App 會同時記住「家裡網路」與「外出用」兩個位址，家裡網�
 1. Cloudflare 後台「Zero Trust → Networks → Tunnels」建立通道，在 NAS 以 Docker 執行 cloudflared
 2. Public hostname（例 `relay.example.com`）指向 `http://<NAS 的 IP>:8787`
 3. 中繼加環境變數 `TRUST_PROXY=1`（限流以真實來源 IP 計算），`PUBLIC_URL=https://relay.example.com`
+
+### NAS 免費網域（沒有網域、沒有憑證）
+1. Synology：「控制台 → 外部存取 → DDNS」新增 Synology 的 `<名稱>.synology.me`，勾選 Let's Encrypt 憑證；「登入入口 → 進階 → 反向代理」把 `https://<名稱>.synology.me:8443` 轉到 `http://localhost:8787`
+2. QNAP：myQNAPcloud 註冊 `<名稱>.myqnapcloud.com` 並安裝 Let's Encrypt 憑證，「網頁伺服器 → 反向代理」轉到 `http://localhost:8787`
+3. 中繼加 `TRUST_PROXY=1` 與 `PUBLIC_URL`；外出用要在路由器只轉那一個 port
+4. 只在家裡用也可以不開 port：路由器要支援 NAT loopback，或用 relay/README.md 的「DuckDNS＋Caddy DNS 驗證」
+
+> 只在家裡用 `http://` 也可以：中繼 0.4.0 起裝置不再送出同步權杖本身（權杖證明，relay/README.md），同一個 Wi-Fi 的人只看得到連線時間與流量大小。
 
 ### 路由器轉 port＋DDNS
 1. NAS 申請 DDNS 與 Let's Encrypt 憑證，用 NAS 的反向代理把 `https://relay.<你的 DDNS>` 轉到 `http://localhost:8787`

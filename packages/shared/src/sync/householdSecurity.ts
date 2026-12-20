@@ -123,7 +123,7 @@ export function effectiveProtections(input: {
     { key: 'chip', label: '安全晶片身分金鑰', on: input.level === 'highest', detail: input.level === 'highest' ? '家庭金鑰要這台的安全晶片才解得開' : '「最高」等級才有' },
     ...(relay ? [{ key: 'signed', label: '只接受裝置簽章的同步請求', on: !!input.signedOnly, detail: input.signedOnly ? '只有權杖的請求一律拒絕' : trusted ? '信任的自架環境：不要求' : '未開啟（可在「同步簽章」開啟）' }] : []),
     { key: 'attest', label: '新裝置需要硬體證明', on: input.rule.requireAttestation && !trusted, detail: !input.rule.requireAttestation ? '未開啟' : trusted ? '信任的自架環境：不要求' : '未驗證的裝置換金鑰時拿不到新金鑰' },
-    ...(http ? [{ key: 'http', label: '同步連線加密（HTTPS）', on: false, detail: trusted ? '私有網段 http://，信任的自架環境不再提示' : '私有網段 http://，同一個 Wi-Fi 上的人可能看到同步權杖' }] : []),
+    ...(http ? [{ key: 'http', label: '同步連線加密（HTTPS）', on: false, detail: trusted ? '私有網段 http://，信任的自架環境不再提示' : '私有網段 http://；中繼 0.4 以上不送同步權杖，但看得到連線時間與流量' }] : []),
     { key: 'invite', label: '邀請碼 15 分鐘內有效', on: !trusted, detail: trusted ? '信任的自架環境：可延長到 24 小時' : '過期自動換新、一次性' },
     ...(input.platform === 'web' ? [{ key: 'web', label: '網頁版', on: false, detail: '只能使用「標準」，較不安全' }] : []),
   ];

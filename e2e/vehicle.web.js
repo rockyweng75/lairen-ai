@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const { acceptConsent } = require('./lib/consent');
 const { hh } = require('./lib/household');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/vehicle.web.js <截圖資料夾>
@@ -212,8 +213,7 @@ const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDa
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByTestId('join-name').fill('媽媽');
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-items').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-items', 15000);
 
   // ── 爸爸預約週六 09:00 起 3 小時（只選時間）──
   const sat = addDays(today, (6 - new Date(`${today}T00:00:00Z`).getUTCDay() + 7) % 7 || 7);

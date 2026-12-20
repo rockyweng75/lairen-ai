@@ -1,6 +1,6 @@
 {
   "name": "relay",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "居家倉管 家裡自架同步中繼：只存加密批次與照片，不理解內容",

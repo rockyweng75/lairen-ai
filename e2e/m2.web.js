@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const { addEntry } = require('./lib/entry');
 const { acceptConsent } = require('./lib/consent');
 const { hh } = require('./lib/household');
@@ -136,8 +137,7 @@ const SHOTS = process.argv[2] ?? '.';
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByTestId('join-name').fill('媽媽');
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-home', 15000);
   await B.goto('http://localhost:8081/ledger');
   await B.getByTestId('ledger-expense').waitFor();
   await B.waitForTimeout(1500);

@@ -958,3 +958,14 @@
 - 驗證：app 649、shared 1010、tsc、web 匯出；腳手架另以不帶 accent 的模組試產生（tsc、測試通過後丟棄）；e2e sample（`EXPO_PUBLIC_DEV_MODULES=1` 匯出）、modules、onboarding、layout、today 通過；正式版不出現範例模組
 - 未做：AI 意圖（NavTarget 仍是 shared 固定清單）與 AppFunctions 尚未開放模組註冊，之後另開 issue
 
+
+## 2026-12-20 中繼權杖證明取代權杖 #253
+- 中繼 0.4.0：`/health` 宣告 `features: ["token-proof"]`；簽章請求可不帶 `Authorization`，改帶 `X-Lairen-Proof`＝HMAC-SHA256(SHA-256(權杖), 簽章字串)（WebSocket 查詢字串 `proof`）；舊權杖雜湊算出的證明只能讀；登記家庭、換權杖、親友圈唯讀權杖接受 `tokenHash`；舊版 App 照舊送權杖
+- shared：`relayTokenHash`、`relayTokenProof`、`RelaySigner.proof`、`parseRelayHealth().proof`；relayTransport／circleChannel／relayWsUrl 在 proof 時不送權杖本身
+- App：`relaySupportsProof`（/health，結果放記憶體）；設定中繼時只送雜湊，第一台裝置登記後自動開啟「只接受簽章」（決定 C；已在使用的家庭不自動開）；http 提示文字更新
+- 移除成員或裝置：中繼公鑰改成退役 30 天只能讀（被移除的裝置仍收得到移除紀錄並停止同步）；舊權杖期間重送自己的登記只當確認；`meta.json` 原子寫入（修同時讀寫偶爾回 unauthorized）；App 身分金鑰建立改成單一進行（設定中繼與背景同步同時建立會產生兩把）；即時通知在簽章就緒前不以權杖連線
+- 隱私權政策 1.2.8（3.12 補權杖證明與移除裝置公鑰保留 30 天；小版號不需重新同意）；中繼升 0.4.0（Docker 映像需重新建置發布）
+- e2e：relay-sign 檢查請求與 WebSocket 都沒有權杖本身；新增 e2e/lib/approve.js（加入時待核准就由家人核准），套用到使用中繼的 11 支；rotate 改成每人各自產生邀請碼（邀請碼只能用一次）
+- 文件：relay/README.md（權杖證明、沒有網域與憑證的做法比較表、NAS 免費網域、DuckDNS＋Caddy DNS 驗證）、docs/nas-relay.md、docs/security.md §14.2、docs/sync-design.md §4.3
+- 驗證：relay 56（新增 proof.test.ts 10 項）、shared 1011、app 651、tsc、check:secrets；e2e relay-sign（連跑 5 次）、household-key-rotate（3 次）、rotate、relay、personal-key、personal-key-rotate、key-share、contacts、m2、vehicle、poll、meal、messages、circle、nas-pair、no-leak、storage-secrets、security57、security59
+- 待實機：Android 在家 http 中繼同步與即時通知、最高等級（安全晶片簽章）、新版 App＋舊版中繼、舊版 App＋新版中繼、新家庭加入第二台裝置的核准流程、Synology／QNAP 免費網域與 DuckDNS 步驟

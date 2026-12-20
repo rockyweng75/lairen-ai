@@ -9,7 +9,9 @@ import { isPrivateHost } from '../security';
 /** 中繼設定網頁 QR 的開頭（與 relay/src/pairing.ts 相同） */
 export const RELAY_PAIR_PREFIX = 'LAIRENRELAY1:';
 /** 目前發布的中繼版本；比這個舊就提示更新映像（與 relay/src/version.ts 相同） */
-export const RELAY_LATEST_VERSION = '0.3.1';
+export const RELAY_LATEST_VERSION = '0.4.0';
+/** #253 中繼 /health features：支援權杖證明（不送權杖本身） */
+export const RELAY_FEATURE_PROOF = 'token-proof';
 
 export interface RelayPair {
   /** 家裡網路的位址（例 http://192.168.1.10:8787） */
@@ -69,13 +71,16 @@ export interface RelayHealth {
   /** 資料夾所在磁碟剩餘空間（位元組）；舊版中繼沒有 */
   free: number | null;
   total: number | null;
+  /** #253 支援權杖證明 */
+  proof: boolean;
 }
 
 export function parseRelayHealth(body: unknown): RelayHealth {
-  const o = (body && typeof body === 'object' ? body : {}) as { ok?: unknown; version?: unknown; disk?: { free?: unknown; total?: unknown } };
+  const o = (body && typeof body === 'object' ? body : {}) as { ok?: unknown; version?: unknown; features?: unknown; disk?: { free?: unknown; total?: unknown } };
   const version = typeof o.version === 'string' && /^\d+\.\d+\.\d+$/.test(o.version) ? o.version : null;
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
-  return { ok: o.ok === true, version, outdated: !version || compareVersion(version, RELAY_LATEST_VERSION) < 0, free: num(o.disk?.free), total: num(o.disk?.total) };
+  const proof = Array.isArray(o.features) && o.features.includes(RELAY_FEATURE_PROOF);
+  return { ok: o.ok === true, version, outdated: !version || compareVersion(version, RELAY_LATEST_VERSION) < 0, free: num(o.disk?.free), total: num(o.disk?.total), proof };
 }
 
 /** 位元組轉「12.3 GB」 */

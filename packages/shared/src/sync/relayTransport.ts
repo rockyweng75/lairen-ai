@@ -1,5 +1,5 @@
 import type { Envelope, SnapshotEnvelope, Transport } from './engine';
-import { signRelayRequest, type RelaySigner } from './relaySign';
+import { relayTokenHash, signRelayRequest, type RelaySigner } from './relaySign';
 import { markRelayActive, parseRelayHealth, relayActiveUrl, relayCandidates, type RelayHealth } from './relayPairing';
 
 /**
@@ -28,9 +28,11 @@ async function relayFetch(f: typeof fetch, cfg: RelayCfg, path: string, init: Re
   const full = relayPath(cfg, path);
   // #105 區網／外網位址：連不上時試另一個（每次重新簽章，nonce 不重複）
   for (const base of relayCandidates(cfg.url)) {
-    const sig = cfg.sign ? await signRelayRequest(cfg.sign, init.method ?? 'GET', full, (init.body as Uint8Array | string | undefined) ?? null) : {};
+    // #253 中繼支援權杖證明：不送權杖本身
+    const proof = !!cfg.sign?.proof;
+    const sig = cfg.sign ? await signRelayRequest(cfg.sign, init.method ?? 'GET', full, (init.body as Uint8Array | string | undefined) ?? null, Date.now(), undefined, proof ? cfg.token : undefined) : {};
     try {
-      const res = await f(base + full, { ...init, headers: { Authorization: `Bearer ${cfg.token}`, ...sig, ...((init.headers as Record<string, string>) ?? {}) } });
+      const res = await f(base + full, { ...init, headers: { ...(proof ? {} : { Authorization: `Bearer ${cfg.token}` }), ...sig, ...((init.headers as Record<string, string>) ?? {}) } });
       markRelayActive(cfg.url, base);
       return res;
     } catch {
@@ -44,9 +46,12 @@ async function relayFetch(f: typeof fetch, cfg: RelayCfg, path: string, init: Re
 async function authError(res: Response): Promise<RelayError> {
   let code = '';
   try { code = String(((await res.clone().json()) as { error?: string }).error ?? ''); } catch { /* 不是 JSON */ }
+  if (code === 'token disabled') return new RelayError('家裡的伺服器已停用權杖，請更新 App', res.status);
   if (code === 'signature required') return new RelayError('家裡的伺服器只接受裝置簽章，請更新 App 或請家人核准這台裝置', res.status);
   if (code === 'device pending') return new RelayError('這台裝置等待家人核准後才能同步', res.status);
-  if (code === 'unknown device' || code === 'bad signature' || code === 'clock skew' || code === 'replayed') return new RelayError(code === 'clock skew' ? '手機時間和伺服器差太多，請校正時間' : '同步伺服器不認得這台裝置的簽章', res.status);
+  if (code === 'device retired') return new RelayError('這台裝置已被移出這個家庭', res.status);
+  if (code === 'unknown device') return new RelayError('這台裝置不在家裡伺服器的名單上（可能已被家人移除，或要請家人重新核准）', res.status);
+  if (code === 'bad signature' || code === 'clock skew' || code === 'replayed') return new RelayError(code === 'clock skew' ? '手機時間和伺服器差太多，請校正時間' : '同步伺服器不認得這台裝置的簽章', res.status);
   return new RelayError('同步伺服器拒絕存取，請確認邀請碼', res.status);
 }
 
@@ -105,7 +110,9 @@ export function relayTransport(cfg: RelayCfg, f: typeof fetch = fetch): Transpor
  * 帶 epoch／rotation 時，中繼記下採用的輪換；同一版本已被別台換過會回 409。
  */
 export async function rotateRelayToken(cfg: RelayCfg, newToken: string, f: typeof fetch = fetch, meta?: { epoch: number; rotation: string }) {
-  const res = await relayFetch(f, cfg, '/rotate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: newToken, ...(meta ?? {}) }) });
+  // #253 支援權杖證明的中繼只收新權杖的雜湊（權杖本身不經網路）
+  const tok = cfg.sign?.proof ? { tokenHash: relayTokenHash(newToken) } : { token: newToken };
+  const res = await relayFetch(f, cfg, '/rotate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...tok, ...(meta ?? {}) }) });
   if (res.status === 409) throw new RelayError('另一台裝置剛好也在換金鑰', 409);
   if (!res.ok) throw new RelayError(res.status === 401 || res.status === 403 ? '沒有權限更換權杖' : '更換權杖失敗', res.status);
 }
@@ -118,15 +125,15 @@ export async function relayRotations(cfg: RelayCfg, f: typeof fetch = fetch): Pr
   return Object.fromEntries((body.rotations ?? []).map((r) => [r.epoch, r.rotation]));
 }
 
-/** 第一次設定：在中繼登記家庭（自架伺服器可設定管理密碼） */
-export async function registerHousehold(url: string, householdId: string, token: string, adminSecret?: string, f: typeof fetch = fetch, pairCode?: string) {
+/** 第一次設定：在中繼登記家庭（自架伺服器可設定管理密碼）；hashOnly＝中繼支援權杖證明，只送權杖雜湊（#253） */
+export async function registerHousehold(url: string, householdId: string, token: string, adminSecret?: string, f: typeof fetch = fetch, pairCode?: string, hashOnly = false) {
   let res: Response;
   try {
     res = await f(`${url.replace(/\/+$/, '')}/h/${encodeURIComponent(householdId)}/register`, {
       method: 'POST',
       // #105 掃中繼設定網頁的 QR：用一次性配對碼代替管理密碼
       headers: { 'Content-Type': 'application/json', ...(adminSecret ? { 'X-Relay-Secret': adminSecret } : {}), ...(pairCode ? { 'X-Relay-Pair': pairCode } : {}) },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify(hashOnly ? { tokenHash: relayTokenHash(token) } : { token }),
     });
   } catch {
     throw new RelayError('連不上同步伺服器，請確認網址與網路', 0);
@@ -137,12 +144,13 @@ export async function registerHousehold(url: string, householdId: string, token:
   if (!res.ok) throw new RelayError('登記失敗', res.status);
 }
 
-/** 即時通知網址（WebSocket）；有簽章設定時把簽章放在查詢字串（簽的路徑是 /h/<家庭>/ws） */
+/** 即時通知網址（WebSocket）；有簽章設定時把簽章放在查詢字串（簽的路徑是 /h/<家庭>/ws）；#253 支援權杖證明時不帶權杖 */
 export async function relayWsUrl(cfg: RelayCfg): Promise<string> {
-  const base = `${relayBase(cfg).replace(/^http/, 'ws')}${relayPath(cfg, '/ws')}?token=${encodeURIComponent(cfg.token)}`;
+  const proof = !!cfg.sign?.proof;
+  const base = `${relayBase(cfg).replace(/^http/, 'ws')}${relayPath(cfg, '/ws')}${proof ? '' : `?token=${encodeURIComponent(cfg.token)}`}`;
   if (!cfg.sign) return base;
-  const h = await signRelayRequest(cfg.sign, 'GET', relayPath(cfg, '/ws'), null);
-  return `${base}&${Object.entries(h).map(([k, v]) => `${k.replace('x-lairen-', '')}=${encodeURIComponent(v)}`).join('&')}`;
+  const h = await signRelayRequest(cfg.sign, 'GET', relayPath(cfg, '/ws'), null, Date.now(), undefined, proof ? cfg.token : undefined);
+  return `${base}${proof ? '?' : '&'}${Object.entries(h).map(([k, v]) => `${k.replace('x-lairen-', '')}=${encodeURIComponent(v)}`).join('&')}`;
 }
 
 // ── #59 裝置簽章：中繼上的裝置公鑰與「只接受簽章」 ─────────────────
@@ -179,8 +187,9 @@ export async function approveRelayDevice(cfg: RelayCfg, deviceId: string, f: typ
   await relayJson(f, cfg, `/devices/${encodeURIComponent(deviceId)}/approve`, { method: 'POST' });
 }
 
-export async function removeRelayDevice(cfg: RelayCfg, deviceId: string, f: typeof fetch = fetch): Promise<void> {
-  await relayJson(f, cfg, `/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+/** retire（#253，家人移除成員或裝置時）：中繼保留 30 天只能讀，讓那台收到自己被移除的紀錄；沒給就立刻刪除 */
+export async function removeRelayDevice(cfg: RelayCfg, deviceId: string, f: typeof fetch = fetch, opts?: { retire?: boolean }): Promise<void> {
+  await relayJson(f, cfg, `/devices/${encodeURIComponent(deviceId)}${opts?.retire ? '?retire=1' : ''}`, { method: 'DELETE' });
 }
 
 /** 家庭的「只接受簽章」（要由已登記的裝置簽章才能改，偷到權杖也關不掉） */

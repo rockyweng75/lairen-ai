@@ -1,6 +1,7 @@
 // 兩位成員的家（#80 共用）：爸爸 A 建立家庭並連上中繼，媽媽 B 用邀請碼加入。
 // family(browser, { app, relay, modules }) → { A, B, errs }
 const { acceptConsent } = require('./consent');
+const { joinApproved } = require('./approve');
 const { hh } = require('./household');
 
 const BLOCK = ['https://api.open-meteo.com/**', 'https://air-quality-api.open-meteo.com/**', 'https://vipmbr.cpc.com.tw/**', 'https://data.gov.tw/**', 'https://www.dgpa.gov.tw/**', 'https://invoice.etax.nat.gov.tw/**', 'https://data.fda.gov.tw/**'];
@@ -43,8 +44,7 @@ async function family(browser, { app, relay, clock } = {}) {
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByTestId('join-name').fill('媽媽');
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 20000 });
+  await joinApproved(B, A, 'tab-home', 20000);
   return { A, B, errs };
 }
 

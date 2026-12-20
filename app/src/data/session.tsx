@@ -22,7 +22,7 @@ import { persist } from './persist';
 import { loadProfile, saveProfile as saveProfileRecord } from './profileStore';
 import { clearHouseholdLocal, prepareSecurity, readLevel, readModuleLock, readSecret, setSecurityLevel, writeSecret, type IdentityHooks } from './secrets';
 import { createHardwareIdentity, loadIdentitySigner, readStoredIdentity, removeIdentity } from './identity';
-import { approveDevice, removeDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, setSignedOnly, type RelaySignState } from './relayAuth';
+import { approveDevice, removeDevice, ensureRelayDevice, forgetRelayDevices, relaySignForSync, relaySignState, relaySupportsProof, setSignedOnly, type RelaySignState } from './relayAuth';
 import { attachDiagStorage } from './diagLog';
 import { getRow, liveRows, type SyncState } from './sync';
 import type { EntryFields } from '../modules/ledger/data';
@@ -395,9 +395,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!policy.ok) throw new Error(policy.reason);
     const alt = relayAltOf(opts?.alt);
     const token = toBase64Url(random(24));
-    await registerHousehold(clean, p.householdId, token, adminSecret?.trim() || undefined, fetch, opts?.pair);
+    // issue 253 新版中繼只收權杖雜湊（權杖本身不經網路）
+    const proof = await relaySupportsProof(clean);
+    await registerHousehold(clean, p.householdId, token, adminSecret?.trim() || undefined, fetch, opts?.pair, proof);
     setRelayAlternates(clean, alt);
     await saveSecret(p.householdId, { ...sec, sync: { kind: 'relay', url: clean, token, ...(alt ? { alt } : {}) } });
+    // issue 253 決定 C：第一台裝置登記完成就開啟「只接受簽章」（之後新裝置要家人核准）；失敗不影響設定，可在「安全性」再開
+    if (proof) {
+      const cfg = { url: clean, token, householdId: p.householdId };
+      try {
+        const sign = await relaySignForSync(cfg, p.deviceId);
+        if (sign && (await ensureRelayDevice(cfg, sign)) === 'registered') await setSignedOnly(cfg, p.deviceId, true);
+      } catch {
+        /* 連線中斷：保持未開啟 */
+      }
+    }
   }, [saveSecret]);
 
   const setRelayAlt = useCallback(async (altIn: string) => {
