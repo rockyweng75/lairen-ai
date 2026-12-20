@@ -131,15 +131,23 @@ function capeSidePang(k: PetAccPaint, a: Required<PetAccNeckSideAnchor>, T: Retu
   const collar = `<path d="M${r(bx)},${r(byy)}Q${r((bx + fx) / 2 - 3)},${r((byy + fy) / 2 + 2)} ${r(fx)},${r(fy)}" fill="none" stroke="${k.d}" stroke-width="5" stroke-linecap="round"/><path d="M${r(bx)},${r(byy)}Q${r((bx + fx) / 2 - 3)},${r((byy + fy) / 2 + 2)} ${r(fx)},${r(fy)}" fill="none" stroke="${k.c}" stroke-width="3" stroke-linecap="round"/>`;
   return `${T.def}<path d="${cloth}" fill="${T.lin}" ${k.s}/>${inner}${fold}<path d="M${r(x0)},${r(hemY)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="1.8" stroke-linecap="round"/>${collar}<g transform="translate(${r(fx)},${r(fy)}) scale(.75)"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
 }
-/** 穿山甲正面披風：臉在鱗片中間，披風從臉的兩旁垂下，扣環在下巴 */
+/** 穿山甲正面披風（身體前面那層）：下巴的領口與扣環 */
 function capeFrontPang(k: PetAccPaint, a: PetAccFrontAnchor, g: { fw: number; hw: number }): string {
-  const T = tone(k), { fy, ny } = a, fw = g.fw, out = Math.min(g.hw * 0.92, fw * 1.9), bot = -3;
-  const side = `<path d="M${r(-fw * 0.62)},${r(fy - 19)}Q${r(-fw * 1.15)},${r(fy - 16)} ${r(-out)},${r(bot)}Q${r(-out * 0.85)},${r(bot + 4)} ${r(-out * 0.7)},${r(bot)}Q${r(-out * 0.55)},${r(bot + 4)} ${r(-fw * 0.75)},${r(bot - 1)}C${r(-fw * 1.02)},${r(fy + 14)} ${r(-fw * 1.0)},${r(fy - 4)} ${r(-fw * 0.62)},${r(fy - 19)}Z" fill="${T.lin}" ${k.s}/>`
-    + `<path d="M${r(-fw * 0.95)},${r(fy - 10)}Q${r(-fw * 1.25)},${r(fy + 8)} ${r(-out * 0.82)},${r(bot - 1)}" fill="none" stroke="${T.lo}" stroke-width="1.2" opacity=".6"/>`
-    + `<path d="M${r(-out)},${r(bot)}Q${r(-out * 0.85)},${r(bot + 4)} ${r(-out * 0.7)},${r(bot)}Q${r(-out * 0.55)},${r(bot + 4)} ${r(-fw * 0.75)},${r(bot - 1)}" fill="none" stroke="${k.A.pet23}" stroke-width="1.8" stroke-linecap="round"/>`
-    + hl(k, `M${r(-fw * 0.8)},${r(fy - 16)}Q${r(-fw * 1.1)},${r(fy - 10)} ${r(-fw * 1.3)},${r(fy + 4)}`, 1.4, 0.5);
-  const cy = ny + 5;
-  return `${T.def}${mirror(side)}<path d="M${r(-fw * 0.55)},${r(cy - 3)}Q0,${r(cy + 4)} ${r(fw * 0.55)},${r(cy - 3)}" fill="none" stroke="${k.d}" stroke-width="4.4" stroke-linecap="round"/><path d="M${r(-fw * 0.55)},${r(cy - 3)}Q0,${r(cy + 4)} ${r(fw * 0.55)},${r(cy - 3)}" fill="none" stroke="${k.c}" stroke-width="2.6" stroke-linecap="round"/><g transform="translate(0,${r(cy + 0.5)})"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
+  const cy = a.ny + 5, w = g.fw * 0.62;
+  const strap = (c: string, sw: number) => `<path d="M${r(-w)},${r(cy - 5)}Q0,${r(cy + 4)} ${r(w)},${r(cy - 5)}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  return `${tone(k).def}${strap(k.d, 4.4)}${strap(k.c, 2.6)}<g transform="translate(0,${r(cy + 0.5)})"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
+}
+/** 正面畫在身體後面的配件層：穿山甲的披風垂在背後，只從鱗片兩側往下擺開、露出內裡與金邊下擺 */
+export function petAccFrontBackSvg(acc: string, k: PetAccPaint, a: PetAccFrontAnchor): string {
+  if (acc !== 'cape' || !a.pang) return '';
+  const T = tone(k), lining = mix(k.c, k.A.ink, 0.35), { hw } = a.pang, sh = a.fy - 6, x0 = hw * 0.7, x1 = hw + 18, bot = -1;
+  const n = 3, w = (x1 - x0 * 0.6) / n;
+  const hem = Array.from({ length: n }, (_, i) => `Q${r(-x1 + w * i + w / 2)},${r(bot + 4)} ${r(-x1 + w * (i + 1))},${r(bot)}`).join('');
+  const half = `<path d="M${r(-x0)},${r(sh)}Q${r(-x1 + 4)},${r(sh + 10)} ${r(-x1)},${r(bot)}${hem}L${r(-x0 * 0.5)},${r(sh + 6)}Z" fill="${T.lin}" ${k.s}/>`
+    + `<path d="M${r(-x0)},${r(sh)}Q${r(-x1 + 4)},${r(sh + 10)} ${r(-x1)},${r(bot)}L${r(-x1 + 6)},${r(bot - 1)}Q${r(-x1 + 9)},${r(sh + 14)} ${r(-x0 + 2)},${r(sh + 3)}Z" fill="${lining}"/>`
+    + `<path d="M${r(-x1 + 12)},${r(sh + 16)}Q${r(-x1 + 9)},${r((sh + bot) / 2 + 6)} ${r(-x1 + w * 1.2)},${r(bot - 1)}" fill="none" stroke="${T.lo}" stroke-width="1.2" opacity=".6"/>`
+    + `<path d="M${r(-x1)},${r(bot)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="2" stroke-linecap="round"/>`;
+  return T.def + mirror(half);
 }
 /** 側面披風：從脖子披過背部往後垂，蓋住身體上半側面，下擺金邊；扣環在喉前 */
 function capeSide(k: PetAccPaint, a: Required<PetAccNeckSideAnchor>): string {
