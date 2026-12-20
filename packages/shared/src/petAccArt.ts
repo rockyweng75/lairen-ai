@@ -136,20 +136,27 @@ function capeFrontPang(k: PetAccPaint, a: PetAccFrontAnchor): string {
   const cy = a.fy + 29;
   return `<g transform="translate(0,${r(cy)})"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
 }
-/** 正面畫在鱗片之上、臉部五官之下的配件層：穿山甲披風圍住頭部、往上高出一小段，往下蓋住背上的鱗片，前面敞開露出肚子 */
+/** 正面畫在鱗片之上、臉部五官之下的配件層：穿山甲披風從下巴繞到頭後，往上往後揚起（看得到內裡），不往下蓋身體 */
 export function petAccFrontMidSvg(acc: string, k: PetAccPaint, a: PetAccFrontAnchor): string {
   if (acc !== 'cape' || !a.pang) return '';
-  const T = tone(k), lining = mix(k.c, k.A.ink, 0.35), { fy } = a, { fw, hw } = a.pang;
-  // 小件：頭頂只高出一點，往下只到肩背上半段
-  const topY = fy - 28, out = Math.min(hw * 0.9, fw * 1.42), bot = fy + 26, inX = fw * 0.72, n = 2, w = (out - inX) / n;
-  const hem = Array.from({ length: n }, (_, i) => `Q${r(out - w * i - w / 2)},${r(bot + 4)} ${r(out - w * (i + 1))},${r(bot)}`).join('');
-  // 右半邊：頭頂 → 外緣往下 → 波浪下擺 → 前襟往上到下巴 → 沿臉的輪廓回到頭頂
-  const half = `M0,${r(topY)}C${r(fw * 1.2)},${r(topY)} ${r(fw * 1.4)},${r(fy - 10)} ${r(out)},${r(bot)}${hem}Q${r(fw * 0.4)},${r(fy + 27)} 6,${r(fy + 24)}C${r(fw)},${r(fy + 6)} ${r(fw)},${r(fy - 22)} 0,${r(fy - 22)}Z`;
-  const rim = `<path d="M6,${r(fy + 24)}C${r(fw)},${r(fy + 6)} ${r(fw)},${r(fy - 22)} 0,${r(fy - 22)}" fill="none" stroke="${lining}" stroke-width="3.2"/>`;
-  const folds = `<path d="M${r(fw * 1.15)},${r(fy - 4)}Q${r(fw * 1.3)},${r(fy + 12)} ${r(out - w * 0.9)},${r(bot - 1)}" fill="none" stroke="${T.lo}" stroke-width="1.2" opacity=".6"/>`;
-  const trim = `<path d="M${r(out)},${r(bot)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="2" stroke-linecap="round"/>`;
-  const shine = hl(k, `M${r(fw * 0.3)},${r(topY + 2.5)}Q${r(fw * 1.0)},${r(topY + 3)} ${r(fw * 1.2)},${r(fy - 10)}`, 1.4, 0.55);
-  return T.def + mirror(`<path d="${half}" fill="${T.lin}" ${k.s}/>${rim}${folds}${trim}${shine}`);
+  const T = tone(k), lining = mix(k.c, k.A.ink, 0.32), { fy } = a, { fw } = a.pang;
+  // 外緣：頭頂中間 → 右上波浪翻邊 → 右側往下收到下巴；左半邊鏡射。s 往臉中心縮放（畫內裡用）
+  const shape = (s: number) => {
+    const P = (x: number, y: number) => `${r(x * s)} ${r(fy + (y - fy) * s)}`, topY = fy - 40;
+    const R = (sd: number) => [
+      `Q${P(sd * fw * 0.35, topY - 4)} ${P(sd * fw * 0.65, topY + 2)}`, `Q${P(sd * fw * 0.95, topY - 6)} ${P(sd * fw * 1.3, topY + 5)}`,
+      `C${P(sd * fw * 1.45, fy - 18)} ${P(sd * fw * 1.25, fy + 6)} ${P(sd * fw * 0.9, fy + 16)}`, `Q${P(sd * fw * 0.5, fy + 25)} ${P(0, fy + 27)}`,
+    ];
+    const L = [`Q${P(-fw * 0.5, fy + 25)} ${P(-fw * 0.9, fy + 16)}`, `C${P(-fw * 1.25, fy + 6)} ${P(-fw * 1.45, fy - 18)} ${P(-fw * 1.3, topY + 5)}`,
+      `Q${P(-fw * 0.95, topY - 6)} ${P(-fw * 0.65, topY + 2)}`, `Q${P(-fw * 0.35, topY - 4)} ${P(0, topY + 6)}`];
+    return { d: `M${P(0, topY + 6)}${R(1).join('')}${L.join('')}Z`, top: topY };
+  };
+  const face = `M0,${r(fy - 22)}C${r(fw)},${r(fy - 22)} ${r(fw)},${r(fy + 6)} 6,${r(fy + 24)}Q0,${r(fy + 31)} -6,${r(fy + 24)}C${r(-fw)},${r(fy + 6)} ${r(-fw)},${r(fy - 22)} 0,${r(fy - 22)}Z`;
+  const o = shape(1), inn = shape(0.84), topY = o.top;
+  // 外圈是翻出來的正面（亮），頭後面一圈是內裡（深），看得出往後揚起的深度
+  const trim = `<path d="M${r(-fw * 1.3)},${r(topY + 5)}Q${r(-fw * 0.95)},${r(topY - 6)} ${r(-fw * 0.65)},${r(topY + 2)}Q${r(-fw * 0.35)},${r(topY - 4)} 0,${r(topY + 6)}Q${r(fw * 0.35)},${r(topY - 4)} ${r(fw * 0.65)},${r(topY + 2)}Q${r(fw * 0.95)},${r(topY - 6)} ${r(fw * 1.3)},${r(topY + 5)}" fill="none" stroke="${k.A.pet23}" stroke-width="1.8" stroke-linecap="round"/>`;
+  const folds = `<path d="M${r(-fw * 0.65)},${r(topY + 6)}Q${r(-fw * 0.95)},${r(fy - 20)} ${r(-fw * 1.05)},${r(fy - 4)}M${r(fw * 0.65)},${r(topY + 6)}Q${r(fw * 0.95)},${r(fy - 20)} ${r(fw * 1.05)},${r(fy - 4)}" fill="none" stroke="${mix(lining, k.A.ink, 0.25)}" stroke-width="1.1" opacity=".55"/>`;
+  return `${T.def}<path d="${o.d}${face}" fill-rule="evenodd" fill="${T.lin}" ${k.s}/><path d="${inn.d}${face}" fill-rule="evenodd" fill="${lining}"/>${folds}${trim}${hl(k, `M${r(fw * 0.85)},${r(topY + 6)}Q${r(fw * 1.3)},${r(fy - 22)} ${r(fw * 1.2)},${r(fy - 2)}`, 1.4, 0.5)}`;
 }
 /** 側面披風：從脖子披過背部往後垂，蓋住身體上半側面，下擺金邊；扣環在喉前 */
 function capeSide(k: PetAccPaint, a: Required<PetAccNeckSideAnchor>): string {
