@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, movePetProp, normalizePet, PET_ACC_COLOR_NAMES, PET_MOVABLE_PROPS, PET_PART_OPTIONS, PET_PROP_X_MAX, PET_PROP_X_MIN, PET_PROPS, type PetParts, type PetScene } from '../src/pet';
+import { PET_ACC_ART, PET_ACC_ART_KEYS } from '../src/petAccArt';
 import { PET_PROP_X, petAccColors, petPropsSvg, petPropX, petSideSvg, petSvg, type PetArtColors } from '../src/petArt';
 
 // 測試用的假色（只看是否套用到正確的位置）
@@ -36,6 +37,35 @@ describe('配件（自己設計顏色）', () => {
       expect(petSvg(parts, look, 'f', 'open', C).svg, acc).toContain(C.art.pet12);
       expect(petSideSvg(parts, look, 's', C).svg, acc).toContain(C.art.pet12);
     }
+  });
+  it('第二批 50 個配件：都能選、名稱不重複、正面與側面都畫得出來', () => {
+    expect(PET_ACC_ART_KEYS).toHaveLength(50);
+    const opts = new Map<string, readonly [string, string, number]>(PET_PART_OPTIONS.acc.map((o) => [o[0], o]));
+    expect(new Set(PET_PART_OPTIONS.acc.map((o) => o[1])).size).toBe(PET_PART_OPTIONS.acc.length);
+    for (const acc of PET_ACC_ART_KEYS) {
+      const o = opts.get(acc);
+      expect(o, acc).toBeDefined();
+      expect(o![2]).toBeGreaterThanOrEqual(1);
+      expect(o![2]).toBeLessThanOrEqual(10);
+      for (const habit of ['cat', 'dog', 'bird', 'deer'] as const) {
+        const parts = { ...DEFAULT_PET_PARTS, habit, acc, accColor: PET_ACC_ART[acc].tint ? 4 : undefined } as PetParts;
+        const none = { ...parts, acc: 'none' } as PetParts;
+        const f = petSvg(parts, look, 'f', 'open', C).svg, s = petSideSvg(parts, look, 's', C).svg;
+        // 狗的頸部配件會取代原本的紅項圈，所以只比較有沒有變
+        expect(f, `${acc} ${habit} 正面`).not.toBe(petSvg(none, look, 'f', 'open', C).svg);
+        expect(s, `${acc} ${habit} 側面`).not.toBe(petSideSvg(none, look, 's', C).svg);
+        expect(f, acc).not.toMatch(/NaN|undefined/);
+        expect(s, acc).not.toMatch(/NaN|undefined/);
+        if (PET_ACC_ART[acc].tint) { expect(f, acc).toContain(C.art.pet12); expect(s, acc).toContain(C.art.pet12); }
+      }
+      expect(checkPet({ name, parts: { ...DEFAULT_PET_PARTS, acc } as PetParts, scene: DEFAULT_PET_SCENE }, o![2])).toBeNull();
+      if (o![2] > 1) expect(checkPet({ name, parts: { ...DEFAULT_PET_PARTS, acc } as PetParts, scene: DEFAULT_PET_SCENE }, o![2] - 1)).toMatch(/Lv/);
+    }
+  });
+  it('狗戴第二批頸部配件時不再畫紅項圈', () => {
+    const dog = (acc: string) => petSvg({ ...DEFAULT_PET_PARTS, habit: 'dog', acc } as PetParts, look, 'f', 'open', C).svg;
+    expect(dog('medal')).not.toContain(C.art.pet21 + '" stroke-width="1"/><circle cx="0"');
+    expect(dog('none')).toContain(C.art.pet21);
   });
   it('沒戴配件時不畫配件色', () => {
     const svg = petSvg({ ...DEFAULT_PET_PARTS, acc: 'none', accColor: 4 } as PetParts, look, 'f', 'open', C).svg;

@@ -6,6 +6,7 @@
 import { addDays } from './stock';
 import type { PetFace, PetTime } from './petArt';
 import { petPropX } from './petArt';
+import { PET_ACC_ART, PET_ACC_ART_KEYS } from './petAccArt';
 
 // ── 部位與背景選項 ─────────────────────────────────
 
@@ -30,7 +31,17 @@ export const PET_PART_OPTIONS = {
   acc: [['none', '沒有', 1], ['sprout', '小芽', 1], ['bow', '領結', 1], ['scarf', '圍巾', 2], ['hat', '派對帽', 3], ['flower', '小花', 5],
     ['bell', '鈴鐺', 2], ['glasses', '圓眼鏡', 4], ['beanie', '毛線帽', 4], ['crown', '小皇冠', 7],
     ['hairbow', '蝴蝶結髮夾', 2], ['bandana', '領巾', 3], ['headphones', '耳機', 5], ['straw', '草帽', 6],
-    ['necktie', '領帶', 3], ['sunglasses', '太陽眼鏡', 5], ['chefhat', '廚師帽', 6], ['halo', '天使光環', 9]],
+    ['necktie', '領帶', 3], ['sunglasses', '太陽眼鏡', 5], ['chefhat', '廚師帽', 6], ['halo', '天使光環', 9],
+    // 第二批（畫法在 petAccArt.ts）
+    ['beret', '貝雷帽', 3], ['cap', '棒球帽', 2], ['bucket', '漁夫帽', 3], ['santa', '聖誕帽', 4], ['cowboy', '牛仔帽', 6], ['pirate', '海盜帽', 7],
+    ['witchhat', '魔法帽', 6], ['tophat', '紳士高帽', 7], ['bunnyband', '兔耳髮箍', 3], ['catband', '貓耳髮箍', 3], ['flowercrown', '花環', 4], ['leafcrown', '桂冠', 8],
+    ['unicorn', '獨角獸角', 8], ['devilhorns', '小惡魔角', 6], ['propeller', '竹蜻蜓帽', 5], ['helmet', '安全帽', 4], ['graduation', '學士帽', 9], ['tiara', '小后冠', 8],
+    ['frog', '青蛙帽', 5], ['mushroom', '香菇帽', 5], ['egg', '蛋殼帽', 2], ['pudding', '布丁帽', 4], ['headband', '運動頭帶', 2], ['sailor', '水手帽', 4],
+    ['nightcap', '睡帽', 2], ['strawberry', '草莓帽', 5],
+    ['star', '小星星', 7], ['cloud', '小雲朵', 4], ['heartfloat', '愛心泡泡', 3],
+    ['hairclip', '星星髮夾', 2], ['hibiscus', '扶桑花', 3], ['cherry', '櫻桃髮飾', 2], ['feather', '羽毛', 4], ['earring', '耳環', 5], ['maple', '楓葉', 3], ['clover', '幸運草', 6],
+    ['monocle', '單片眼鏡', 7], ['squareglasses', '方框眼鏡', 3], ['heartglasses', '愛心眼鏡', 4], ['starglasses', '星星眼鏡', 5], ['goggles', '護目鏡', 5], ['eyepatch', '眼罩', 6], ['mask', '舞會面具', 8],
+    ['medal', '金牌', 8], ['pearls', '珍珠項鍊', 7], ['heartlocket', '愛心項鍊', 5], ['cape', '小披風', 6], ['lei', '花圈', 4], ['bib', '口水巾', 1], ['collartag', '名牌項圈', 1]],
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
@@ -71,7 +82,8 @@ export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number]
 /** 玩家自選的配件顏色（色碼在 petArt 的 petAccColors，順序相同；0＝各配件的原色） */
 export const PET_ACC_COLOR_NAMES = ['原色', '紅', '黃', '粉', '藍', '綠', '紫', '白'] as const;
 /** 可以換顏色的配件（小芽、小花是植物；廚師帽固定白色） */
-export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'halo'];
+export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'halo',
+  ...(PET_ACC_ART_KEYS.filter((k) => PET_ACC_ART[k].tint) as PetParts['acc'][])];
 
 /** 顏色的名稱（色碼在 design/tokens.json pet.palettes，順序相同） */
 export const PET_COLOR_NAMES = ['薄荷', '奶茶', '粉桃', '天空', '灰灰', '檸檬', '葡萄', '墨黑', '藍鵲藍', '栗棕'] as const;

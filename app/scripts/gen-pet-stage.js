@@ -16,7 +16,15 @@ const engine = fs.readFileSync(path.resolve(root, 'pet-stage/engine.js'), 'utf8'
 const physics = fs.readFileSync(path.resolve(root, 'pet-stage/physics.js'), 'utf8');
 const out = path.resolve(root, 'src/modules/pet/components/stageHtml.ts');
 
-const art = transformSync(artSrc, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
+/** 配件第二批（petAccArt.ts）：包在自己的範圍裡（避免與 petArt 的輔助函式同名），只露出 export 的名稱 */
+const accSrc = fs.readFileSync(path.resolve(root, '../packages/shared/src/petAccArt.ts'), 'utf8');
+const accNames = [...accSrc.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]);
+const accCode = transformSync(accSrc, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
+  .code.replace(/^export \{\s*\};?$/gm, '')
+  .replace(/^export /gm, '');
+const accArt = `const { ${accNames.join(', ')} } = (() => {\n${accCode}\nreturn { ${accNames.join(', ')} };\n})();\n`;
+
+const art = accArt + transformSync(artSrc, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
   .code.replace(/^import .*$/gm, '')
   .replace(/^export \{\s*\};?$/gm, '')
   .replace(/^export /gm, '');
