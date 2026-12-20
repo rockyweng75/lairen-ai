@@ -131,23 +131,24 @@ function capeSidePang(k: PetAccPaint, a: Required<PetAccNeckSideAnchor>, T: Retu
   const collar = `<path d="M${r(bx)},${r(byy)}Q${r((bx + fx) / 2 - 3)},${r((byy + fy) / 2 + 2)} ${r(fx)},${r(fy)}" fill="none" stroke="${k.d}" stroke-width="5" stroke-linecap="round"/><path d="M${r(bx)},${r(byy)}Q${r((bx + fx) / 2 - 3)},${r((byy + fy) / 2 + 2)} ${r(fx)},${r(fy)}" fill="none" stroke="${k.c}" stroke-width="3" stroke-linecap="round"/>`;
   return `${T.def}<path d="${cloth}" fill="${T.lin}" ${k.s}/>${inner}${fold}<path d="M${r(x0)},${r(hemY)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="1.8" stroke-linecap="round"/>${collar}<g transform="translate(${r(fx)},${r(fy)}) scale(.75)"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
 }
-/** 穿山甲正面披風（身體前面那層）：下巴的領口與扣環 */
-function capeFrontPang(k: PetAccPaint, a: PetAccFrontAnchor, g: { fw: number; hw: number }): string {
-  const cy = a.ny + 5, w = g.fw * 0.62;
-  const strap = (c: string, sw: number) => `<path d="M${r(-w)},${r(cy - 5)}Q0,${r(cy + 4)} ${r(w)},${r(cy - 5)}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/>`;
-  return `${tone(k).def}${strap(k.d, 4.4)}${strap(k.c, 2.6)}<g transform="translate(0,${r(cy + 0.5)})"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
+/** 穿山甲正面披風（身體前面那層）：下巴的扣環；布料在 petAccFrontMidSvg */
+function capeFrontPang(k: PetAccPaint, a: PetAccFrontAnchor): string {
+  const cy = a.fy + 32;
+  return `<g transform="translate(0,${r(cy)})"><circle r="4" fill="${k.A.pet23}" stroke="${k.A.pet24}" stroke-width="1"/>${gem(k, 0, 0, 2, k.A.pet20)}</g>`;
 }
-/** 正面畫在身體後面的配件層：穿山甲的披風垂在背後，只從鱗片兩側往下擺開、露出內裡與金邊下擺 */
-export function petAccFrontBackSvg(acc: string, k: PetAccPaint, a: PetAccFrontAnchor): string {
+/** 正面畫在鱗片之上、臉部五官之下的配件層：穿山甲披風圍住頭部、往上高出一小段，往下蓋住背上的鱗片，前面敞開露出肚子 */
+export function petAccFrontMidSvg(acc: string, k: PetAccPaint, a: PetAccFrontAnchor): string {
   if (acc !== 'cape' || !a.pang) return '';
-  const T = tone(k), lining = mix(k.c, k.A.ink, 0.35), { hw } = a.pang, sh = a.fy - 6, x0 = hw * 0.7, x1 = hw + 18, bot = -1;
-  const n = 3, w = (x1 - x0 * 0.6) / n;
-  const hem = Array.from({ length: n }, (_, i) => `Q${r(-x1 + w * i + w / 2)},${r(bot + 4)} ${r(-x1 + w * (i + 1))},${r(bot)}`).join('');
-  const half = `<path d="M${r(-x0)},${r(sh)}Q${r(-x1 + 4)},${r(sh + 10)} ${r(-x1)},${r(bot)}${hem}L${r(-x0 * 0.5)},${r(sh + 6)}Z" fill="${T.lin}" ${k.s}/>`
-    + `<path d="M${r(-x0)},${r(sh)}Q${r(-x1 + 4)},${r(sh + 10)} ${r(-x1)},${r(bot)}L${r(-x1 + 6)},${r(bot - 1)}Q${r(-x1 + 9)},${r(sh + 14)} ${r(-x0 + 2)},${r(sh + 3)}Z" fill="${lining}"/>`
-    + `<path d="M${r(-x1 + 12)},${r(sh + 16)}Q${r(-x1 + 9)},${r((sh + bot) / 2 + 6)} ${r(-x1 + w * 1.2)},${r(bot - 1)}" fill="none" stroke="${T.lo}" stroke-width="1.2" opacity=".6"/>`
-    + `<path d="M${r(-x1)},${r(bot)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="2" stroke-linecap="round"/>`;
-  return T.def + mirror(half);
+  const T = tone(k), lining = mix(k.c, k.A.ink, 0.35), { fy } = a, { fw, hw } = a.pang;
+  const topY = fy - 34, out = hw * 0.98, bot = -5, inX = fw * 0.72, n = 3, w = (out - inX) / n;
+  const hem = Array.from({ length: n }, (_, i) => `Q${r(out - w * i - w / 2)},${r(bot + 4)} ${r(out - w * (i + 1))},${r(bot)}`).join('');
+  // 右半邊：頭頂 → 外緣往下 → 波浪下擺 → 前襟往上到下巴 → 沿臉的輪廓回到頭頂
+  const half = `M0,${r(topY)}C${r(fw * 1.45)},${r(topY)} ${r(fw * 1.55)},${r(fy - 4)} ${r(out)},${r(bot)}${hem}Q${r(fw * 0.5)},${r(fy + 32)} 6,${r(fy + 24)}C${r(fw)},${r(fy + 6)} ${r(fw)},${r(fy - 22)} 0,${r(fy - 22)}Z`;
+  const rim = `<path d="M6,${r(fy + 24)}C${r(fw)},${r(fy + 6)} ${r(fw)},${r(fy - 22)} 0,${r(fy - 22)}" fill="none" stroke="${lining}" stroke-width="3.2"/>`;
+  const folds = `<path d="M${r(fw * 1.25)},${r(fy - 2)}Q${r(fw * 1.45)},${r(fy + 18)} ${r(out - w * 0.9)},${r(bot - 1)}M${r(fw * 1.0)},${r(fy + 16)}Q${r(fw * 1.05)},${r(fy + 30)} ${r(out - w * 2.1)},${r(bot - 1)}" fill="none" stroke="${T.lo}" stroke-width="1.2" opacity=".6"/>`;
+  const trim = `<path d="M${r(out)},${r(bot)}${hem}" fill="none" stroke="${k.A.pet23}" stroke-width="2" stroke-linecap="round"/>`;
+  const shine = hl(k, `M${r(fw * 0.35)},${r(topY + 3)}Q${r(fw * 1.2)},${r(topY + 4)} ${r(fw * 1.38)},${r(fy - 8)}`, 1.6, 0.55);
+  return T.def + mirror(`<path d="${half}" fill="${T.lin}" ${k.s}/>${rim}${folds}${trim}${shine}`);
 }
 /** 側面披風：從脖子披過背部往後垂，蓋住身體上半側面，下擺金邊；扣環在喉前 */
 function capeSide(k: PetAccPaint, a: Required<PetAccNeckSideAnchor>): string {
@@ -207,7 +208,7 @@ export function petAccFrontSvg(acc: string, k: PetAccPaint, a: PetAccFrontAnchor
   const def = PET_ACC_ART[acc];
   if (!def) return null;
   if (def.slot === 'neck') {
-    if (acc === 'cape' && a.pang) return capeFrontPang(k, a, a.pang);
+    if (acc === 'cape' && a.pang) return capeFrontPang(k, a);
     const cy = a.ny + 5, nw = a.neckW(cy + 2) * 0.96;
     return strapSvg(def, k, -nw, cy, 0, cy + 9, nw, cy, 1) + `<g transform="translate(0,${r(cy + 4.5)})">${def.pendant(k, nw)}</g>`;
   }
