@@ -55,7 +55,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-save').click();
     await p.getByText('已領養「小藍」').waitFor();
     await p.getByTestId('pet-stage').waitFor();
-    check(await p.getByTestId('pet-persona').textContent().then((x) => /個性：(黏人|獨立|貪吃|好動|愛睡)/.test(x)), '顯示寵物個性');
+    check(await p.getByTestId('pet-persona').textContent().then((x) => /個性：(黏人|獨立|貪吃|好動|愛睡|好奇|害羞|愛現)/.test(x)), '顯示寵物個性');
     check(await p.getByTestId('pet-stage').getAttribute('aria-label').then((x) => (x ?? '').startsWith('小藍，')), '舞台有狀態描述（螢幕閱讀器）');
     await p.waitForTimeout(1500);
     const frame = p.frameLocator('[data-testid="pet-stage"] iframe');
@@ -158,6 +158,10 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByLabel('換配件').click();
     check((await p.getByTestId('pet-sec-name').count()) === 0 && (await p.getByTestId('pet-sec-color').count()) === 0 && (await p.getByTestId('pet-sec-pattern').count()) === 0, '領養後不能改名字、毛色、花紋');
     check(await p.getByTestId('pet-sec-acc').waitFor({ timeout: 5000 }).then(() => true, () => false), '可以換配件');
+    // 第二批配件與個性的最愛（八種個性）
+    check(await p.getByTestId('pet-acc-collartag').isVisible().catch(() => false) && (await p.getByTestId('pet-acc-mask').count()) === 1, '第二批配件出現在選單（名牌項圈、舞會面具）');
+    check(/的寵物最愛：.+換上會很開心/.test(await p.getByTestId('pet-fav-acc').innerText().catch(() => '')), '配件顯示個性的最愛');
+    check((await p.getByText(/（最愛）$/).count()) >= 1, '最愛的配件標「最愛」');
     await p.getByTestId('pet-tab-scene').click();
     await p.getByTestId('pet-sec-weather').click();
     // issue 197：天氣可選「跟著現在」（沒有天氣快取時畫成晴天）

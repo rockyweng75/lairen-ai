@@ -958,3 +958,11 @@
 - 驗證：app 649、shared 1010、tsc、web 匯出；腳手架另以不帶 accent 的模組試產生（tsc、測試通過後丟棄）；e2e sample（`EXPO_PUBLIC_DEV_MODULES=1` 匯出）、modules、onboarding、layout、today 通過；正式版不出現範例模組
 - 未做：AI 意圖（NavTarget 仍是 shared 固定清單）與 AppFunctions 尚未開放模組註冊，之後另開 issue
 
+## 2026-12-20 寵物配件 50 個與八種個性
+- 新增 packages/shared/src/petAccArt.ts：50 個配件依位置（頭頂、漂浮、耳邊、眼部、頸部）只畫一次，正面、側面套錨點；舞台產生器把它包進 stageHtml
+- 個性 5 → 8 種（好奇、害羞、愛現），5/8 的舊寵物個性不變；每種個性 4 個動作各有動作細節台詞、最愛配件與擺設；舞台：換上最愛配件冒愛心說話、待機走向最愛擺設
+- 自訂畫面標示「（最愛）」與最愛清單
+- 配件美術加細節：共用漸層立體感（顏色由 tokens 混出）、反光、投影、縫線、毛絨邊、葉脈、寶石切面；鍊條、珠子反光、項圈縫線
+- 測試：shared 1017、App 651（新增 petPersona8）、e2e pet.web.js 全過
+- 待實機：Android 舞台上新配件的外觀與動作台詞頻率
+

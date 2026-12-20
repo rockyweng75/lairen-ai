@@ -24,6 +24,9 @@
   let FEST = INIT.festival || null;
   /* issue 201 個性的待機動作（黏人、獨立、貪吃、好動、愛睡） */
   const PIDLE = INIT.personaIdle || [];
+  /* 八種個性：動作細節（[動作, 名稱, 秒數, 台詞]）與喜愛的項目（配件、擺設與各自的台詞） */
+  const PMOT = INIT.personaMotions || [];
+  const PFAV = INIT.personaFav || { acc: {}, props: {} };
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
@@ -571,9 +574,19 @@
       if (g > 0) for (const n of PIDLE) pool.push(n, n);
       if (ROUT === 'noon') pool.push('yawn', 'doze', 'doze');
       for (const h of HAB) { if ((h[0] === 'rollover' && g !== 2) || (h[0] === 'puff' && !gloomy()) || (h[0] === 'tuck' && g !== 0)) continue; pool.push(h[0], h[0]); }
-      const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n);
-      if (m && m[3]) say(m[3]);
-      play(n, (m ? m[2] : 2.6) * (g === 0 ? 1.4 : 1));
+      /* 喜愛的擺設：心情不差時偶爾走過去，說一句個性的話 */
+      const favP = g > 0 ? Object.keys(PFAV.props).filter((k) => hasProp(k)) : [];
+      if (favP.length && Math.random() < 0.15) {
+        const k = favP[Math.floor(Math.random() * favP.length)], to = Math.max(110, Math.min(270, petPropX(B, k)));
+        if (Math.abs(to - walkX) > 12) { say(PFAV.props[k]); play('goto', Math.min(2.6, 0.6 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; }
+      }
+      if (!act) {
+        const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n), pm = PMOT.find((x) => x[0] === n);
+        /* 個性的動作：一半的機會說出動作細節 */
+        if (pm && Math.random() < 0.5) say(pm[3]);
+        else if (m && m[3]) say(m[3]);
+        play(n, ((pm && !m) ? pm[2] : m ? m[2] : 2.6) * (g === 0 ? 1.4 : 1));
+      }
       idleNext = t + (g === 0 ? 6 : 3.5) + Math.random() * 3;
     }
     if (act) {
@@ -1139,7 +1152,10 @@
         const stageChanged = m.stage != null && m.stage !== S.stage;
         /* 換外型（裝扮）：彈一下、冒一點煙，讓人看得出換了 */
         if (m.parts && JSON.stringify(m.parts) !== JSON.stringify(P) && !RM) { popT = performance.now() / 1000; for (let i = 0; i < 5; i++) spawn('dust', walkX + (Math.random() - 0.5) * 60, 245); }
+        /* 換上個性喜愛的配件：冒愛心、說一句話 */
+        const favAcc = m.parts && m.parts.acc !== P.acc && PFAV.acc[m.parts.acc];
         if (m.parts) P = m.parts;
+        if (favAcc && !RM) { say(favAcc); for (let i = 0; i < 4; i++) spawn('heart', walkX + (Math.random() - 0.5) * 60, 185 + Math.random() * 20); }
         const sceneChanged = !!m.scene && JSON.stringify(m.scene) !== JSON.stringify(B);
         if (sceneChanged) snapBg();
         if (m.scene) B = m.scene;
