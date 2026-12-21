@@ -3,6 +3,7 @@
 //   PORT=8787 DATA_DIR=/tmp/relay-data RELAY_SECRET=test-secret npm run dev -w relay
 // 再 `RELAY_DATA=/tmp/relay-data node e2e/personal-key.web.js`（會自己在 8081 提供 app/dist）
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const { addEntry } = require('./lib/entry');
 const http = require('http');
 const fs = require('fs');
@@ -76,8 +77,7 @@ async function personalExpense(P) {
   await B.getByTestId('join-code').fill(deviceCode);
   await B.getByText('加入成為我的另一台裝置').waitFor();
   console.log('B name field hidden:', (await B.getByTestId('join-name').count()) === 0);
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-home', 15000);
 
   // C 媽媽：一般邀請
   await C.goto('http://localhost:8081/');
@@ -85,8 +85,7 @@ async function personalExpense(P) {
   await C.getByTestId('go-join').click();
   await C.getByTestId('join-code').fill(familyCode);
   await C.getByTestId('join-name').fill('媽媽');
-  await C.getByTestId('join-submit').click();
-  await C.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(C, A, 'tab-home', 15000);
 
   // 等 A 收到登記、封裝，B 收到封裝（即時通知；最多 60 秒）
   let got = null;

@@ -1,6 +1,6 @@
 import type { CircleChannel, CircleEnvelope } from './circle';
 import { gdriveClient } from './gdriveTransport';
-import { signRelayRequest, type RelaySigner } from './relaySign';
+import { relayTokenHash, signRelayRequest, type RelaySigner } from './relaySign';
 
 /**
  * 親友圈的發布管道（#95）：每家只寫自己的管道，其他家用唯讀方式讀取。
@@ -27,8 +27,10 @@ async function call(f: typeof fetch, url: string, init: RequestInit): Promise<Re
 export function circleRelayPublisher(cfg: { url: string; household: string; token: string; sign?: RelaySigner | null }, f: typeof fetch = fetch) {
   const send = async (circle: string, action: 'feed' | 'reader', method: string, body?: string) => {
     const p = `/c/${encodeURIComponent(cfg.household)}/${encodeURIComponent(circle)}/${action}`;
-    const sig = cfg.sign ? await signRelayRequest(cfg.sign, method, p, body ?? null) : {};
-    return call(f, `${cfg.url.replace(/\/+$/, '')}${p}`, { method, headers: { Authorization: `Bearer ${cfg.token}`, ...sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body } : {}) });
+    // #253 中繼支援權杖證明：不送自家權杖本身
+    const proof = !!cfg.sign?.proof;
+    const sig = cfg.sign ? await signRelayRequest(cfg.sign, method, p, body ?? null, Date.now(), undefined, proof ? cfg.token : undefined) : {};
+    return call(f, `${cfg.url.replace(/\/+$/, '')}${p}`, { method, headers: { ...(proof ? {} : { Authorization: `Bearer ${cfg.token}` }), ...sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body } : {}) });
   };
   return {
     async publish(circle: string, env: CircleEnvelope): Promise<void> {
@@ -38,7 +40,8 @@ export function circleRelayPublisher(cfg: { url: string; household: string; toke
     },
     /** 換唯讀權杖：舊的保留 graceDays 天（只看得到之後的密文） */
     async setReader(circle: string, readToken: string, graceDays = 0): Promise<void> {
-      const r = await send(circle, 'reader', 'PUT', JSON.stringify({ token: readToken, graceDays }));
+      // #253 支援權杖證明的中繼只收唯讀權杖的雜湊
+      const r = await send(circle, 'reader', 'PUT', JSON.stringify(cfg.sign?.proof ? { tokenHash: relayTokenHash(readToken), graceDays } : { token: readToken, graceDays }));
       if (!r.ok) throw new CircleChannelError('設定親友圈唯讀權杖失敗', r.status);
     },
     async remove(circle: string): Promise<void> {

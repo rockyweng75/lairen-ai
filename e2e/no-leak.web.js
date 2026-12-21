@@ -7,6 +7,7 @@
 // 再 `RELAY_DATA=/tmp/relay-noleak node e2e/no-leak.web.js`（會自己在 8081 提供 app/dist）
 // 截圖（失敗時）寫到 E2E_SHOTS 指定的資料夾，預設系統暫存資料夾；不要提交進 repo
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const { addEntry } = require('./lib/entry');
 const { readLocal } = require('./lib/local');
 const http = require('http');
@@ -124,8 +125,7 @@ const SECRET_FIELDS = /"(privateKey|personalKey|personalKeys|apiKey|token|access
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(familyCode);
   await B.getByTestId('join-name').fill('媽媽');
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-home', 15000);
   await A.goto('http://localhost:8081/household');
   await (await hh(A, 'family')).getByTestId('member-媽媽').waitFor({ timeout: 15000 });
   await B.goto('http://localhost:8081/ledger');

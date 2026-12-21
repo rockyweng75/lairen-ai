@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行 node e2e/relay.web.js <截圖資料夾>；需要 Playwright
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
@@ -69,8 +70,7 @@ const RELAY = process.env.RELAY ?? 'http://localhost:8787';
   await B.getByText('加入「甜蜜的家」').waitFor();
   await B.getByTestId('join-name').fill('媽媽');
   await B.screenshot({ path: `${SHOTS}/r2-join.png` });
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-home', 15000);
   await B.goto('http://localhost:8081/items');
   await B.getByTestId('items-filter-Asset').click();
   await B.getByTestId('item-客廳冷氣').waitFor();

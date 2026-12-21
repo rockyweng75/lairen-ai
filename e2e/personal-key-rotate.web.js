@@ -3,6 +3,7 @@
 // 用法：中繼（8787，RELAY_SECRET=test-secret）與網頁版（8081）啟動後執行
 //   RELAY_DATA=<中繼資料夾> node e2e/personal-key-rotate.web.js <截圖資料夾>
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const { addEntry } = require('./lib/entry');
 const fs = require('fs');
 const path = require('path');
@@ -77,15 +78,13 @@ const { secretOf, profileOf } = require('./lib/local');
   await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(deviceCode);
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-home', 15000);
   await C.goto('http://localhost:8081/');
   await acceptConsent(C);
   await C.getByTestId('go-join').click();
   await C.getByTestId('join-code').fill(familyCode);
   await C.getByTestId('join-name').fill('媽媽');
-  await C.getByTestId('join-submit').click();
-  await C.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(C, A, 'tab-home', 15000);
 
   // 等 B 拿到個人帳金鑰（看得到咖啡）並寫了持有證明
   let got = null;

@@ -110,7 +110,7 @@ export function checkUrlPolicy(raw: string, purpose: 'key' | 'sync'): UrlPolicy 
   if (!isPrivateHost(url.hostname)) return { ok: false, reason: 'http:// 只能用在家裡的網路（192.168.x.x、10.x.x.x 等）；外部服務請用 https://' };
   return {
     ok: true, url, plaintext: true,
-    warning: purpose === 'key' ? '這個網址不是 HTTPS，金鑰會以明文在家用網路傳送。' : '這個網址不是 HTTPS，同一個 Wi-Fi 上的人可能看到同步權杖，建議改用 HTTPS。',
+    warning: purpose === 'key' ? '這個網址不是 HTTPS，金鑰會以明文在家用網路傳送。' : '這個網址不是 HTTPS。家裡的伺服器更新到 0.4 以上就不會送出同步權杖，同步內容本來就加密；仍建議改用 HTTPS。',
   };
 }
 

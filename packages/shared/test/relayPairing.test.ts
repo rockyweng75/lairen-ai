@@ -25,6 +25,12 @@ describe('#105 中繼健康檢查', () => {
     expect(formatBytes(12.34 * 1024 ** 3)).toBe('12.3 GB');
     expect(formatBytes(512)).toBe('512 B');
   });
+
+  it('#253 features 含 token-proof 才用權杖證明；舊中繼沒有 features', () => {
+    expect(parseRelayHealth({ ok: true, version: '0.4.0', features: ['token-proof'] }).proof).toBe(true);
+    expect(parseRelayHealth({ ok: true, version: '0.3.1' }).proof).toBe(false);
+    expect(parseRelayHealth({ ok: true, features: 'token-proof' }).proof).toBe(false);
+  });
 });
 
 describe('#105 區網／外網位址自動切換', () => {

@@ -1,4 +1,4 @@
-import { generateSoftwareIdentity, softwareSigner, verifyRelayRequest, bodyHash } from '@home/shared';
+import { generateSoftwareIdentity, softwareSigner, verifyRelayRequest, bodyHash, relayTransport, relayTokenHash, relayTokenProof, canonicalRelayRequest } from '@home/shared';
 import { ensureRelayDevice, relaySignForSync, relaySignState, resetRelayAuthCache } from '../src/data/relayAuth';
 import { ensureSoftwareIdentity, readStoredIdentity, removeIdentity, setIdentityBackend } from '../src/data/identity';
 import { secure } from '../src/data/secure';
@@ -54,6 +54,36 @@ describe('同步中繼裝置簽章（#59，App 端）', () => {
     expect(await relaySignForSync(cfg, 'dev-0001', fakeRelay({ status: 404 }).f)).toBeNull();
     resetRelayAuthCache();
     await expect(relaySignForSync(cfg, 'dev-0001', fakeRelay({ status: 0 }).f)).rejects.toThrow('連不上');
+  });
+
+  it('#253 新版中繼（/health 宣告 token-proof）：登記與同步都不帶權杖本身，改帶權杖證明', async () => {
+    const seen: Array<{ path: string; headers: Record<string, string>; body: string }> = [];
+    const f = (async (u: string, init: RequestInit = {}) => {
+      const headers = (init.headers ?? {}) as Record<string, string>;
+      const path = u.replace(cfg.url, '');
+      seen.push({ path, headers, body: typeof init.body === 'string' ? init.body : '' });
+      if (path === '/health') return new Response(JSON.stringify({ ok: true, version: '0.4.0', features: ['token-proof'] }), { status: 200 });
+      if (path.endsWith('/devices')) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch;
+    const sign = await relaySignForSync(cfg, 'dev-0001', f);
+    expect(sign?.proof).toBe(true);
+    await relayTransport({ ...cfg, sign }, f).vector();
+    const reqs = seen.filter((x) => x.path !== '/health');
+    expect(reqs).toHaveLength(2);
+    for (const r of reqs) {
+      expect(r.headers.Authorization).toBeUndefined();
+      const h = r.headers;
+      const msg = canonicalRelayRequest({ method: r.path.endsWith('/devices') ? 'POST' : 'GET', path: r.path, bodyHash: bodyHash(r.body), ts: h['x-lairen-ts'], nonce: h['x-lairen-nonce'], device: h['x-lairen-device'] });
+      expect(h['x-lairen-proof']).toBe(relayTokenProof(relayTokenHash(cfg.token), msg));
+    }
+    expect(JSON.stringify(seen)).not.toContain(cfg.token);
+  });
+
+  it('issue 253 同時要身分金鑰（設定中繼與背景同步）只建立一把', async () => {
+    const [a, b, c] = await Promise.all([ensureSoftwareIdentity(), ensureSoftwareIdentity(), ensureSoftwareIdentity()]);
+    expect(new Set([a.sign, b.sign, c.sign]).size).toBe(1);
+    expect((await readStoredIdentity())?.sign).toBe(a.sign);
   });
 
   it('設定頁狀態：已登記時列出裝置與待核准', async () => {

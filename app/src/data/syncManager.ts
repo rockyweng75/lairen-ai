@@ -1,3 +1,4 @@
+import { relaySupportsProof } from './relayAuth';
 import { gdriveTransport, localVector, relayTransport, relayWsUrl, syncOnce, syncDiagMessage, type Materialized, type Op, type RelaySigner, type SyncConfig, type SyncResult, type Transport, type PairingToken, type PersonalKeyRing } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import { getDriveToken } from './gdriveAuth';
@@ -152,7 +153,13 @@ export function subscribe(hid: string, cfg: SyncConfig, onChanged: () => void, o
   const connect = async () => {
     if (closed) return;
     // #59 每次連線重新簽（nonce 只能用一次）
-    const u = await relayWsUrl({ url: cfg.url, token: cfg.token, householdId: hid, sign: sign?.() ?? null }).catch(() => null);
+    const signer = sign?.() ?? null;
+    // issue 253 新版中繼：簽章設定還沒準備好（第一次同步前）時先等，不用權杖本身連線
+    if (!signer && (await relaySupportsProof(cfg.url))) {
+      if (!closed) retry = setTimeout(() => void connect(), 2000);
+      return;
+    }
+    const u = await relayWsUrl({ url: cfg.url, token: cfg.token, householdId: hid, sign: signer }).catch(() => null);
     if (closed) return;
     if (!u) { retry = setTimeout(() => void connect(), 5000); return; }
     ws = new WebSocket(u);

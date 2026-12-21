@@ -1,10 +1,11 @@
 // 移除裝置時一併換家庭金鑰與同步權杖（#52）：爸爸手機 A、爸爸平板 B、媽媽 C 經中繼
 // A 在「我的裝置」移除 B，勾選「同時更換全家的同步金鑰（建議）」→
-//   B 顯示「這台裝置已被移除」、停止同步；B 寫的新物品送不出去，用 B 的權杖直接寫中繼被拒（403）；B 看不到之後新增的共用物品
+//   B 顯示「這台裝置已被移除」、停止同步；B 寫的新物品送不出去，用 B 的權杖直接寫中繼被拒（403；只接受簽章時 401）；B 看不到之後新增的共用物品
 //   A、C 自動換到新金鑰並正常同步（雙向）；中繼資料夾沒有任何版本的金鑰、權杖或物品名稱明文
 // 用法：中繼（PORT=8787 DATA_DIR=<資料夾> RELAY_SECRET=test-secret npm run dev -w relay）與網頁版（8081，建議 expo export 的 dist）啟動後執行
 //   RELAY_DATA=<中繼資料夾> node e2e/household-key-rotate.web.js <截圖資料夾>
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const fs = require('fs');
 const path = require('path');
 const { acceptConsent } = require('./lib/consent');
@@ -85,15 +86,13 @@ const { secretOf, profileOf } = require('./lib/local');
   await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(deviceCode);
-  await B.getByTestId('join-submit').click();
-  await B.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(B, A, 'tab-home', 15000);
   await C.goto(`${APP}/`);
   await acceptConsent(C);
   await C.getByTestId('go-join').click();
   await C.getByTestId('join-code').fill(familyCode);
   await C.getByTestId('join-name').fill('媽媽');
-  await C.getByTestId('join-submit').click();
-  await C.getByTestId('tab-home').waitFor({ timeout: 15000 });
+  await joinApproved(C, A, 'tab-home', 15000);
   check(await sees(B, '換金鑰前的物品') && await sees(C, '換金鑰前的物品'), 'B、C 加入後看得到既有物品');
   const bToken = (await secretOf(B)).sync.token;
   const bId = (await profileOf(B)).deviceId.slice(0, 4).toUpperCase();
@@ -155,9 +154,10 @@ const { secretOf, profileOf } = require('./lib/local');
   // B 的權杖直接寫中繼：被拒
   const hid = (await profileOf(A)).householdId;
   const res = await fetch(`${RELAY}/h/${hid}/batches`, { method: 'POST', headers: { Authorization: `Bearer ${bToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify([{ device: (await profileOf(B)).deviceId, fromSeq: 999, toSeq: 999, epoch: 1, data: 'x' }]) });
-  check(res.status === 403, `B 的舊權杖寫入中繼被拒（${res.status}）`);
+  // issue 253 新家庭只接受簽章：只帶權杖的請求先被 401 擋下；沒開時舊權杖是 403
+  check(res.status === 403 || res.status === 401, `B 的舊權杖寫入中繼被拒（${res.status}）`);
   const snap = await fetch(`${RELAY}/h/${hid}/snapshot`, { headers: { Authorization: `Bearer ${bToken}` } });
-  check(snap.status === 403, `B 的舊權杖讀不到快照（${snap.status}）`);
+  check(snap.status === 403 || snap.status === 401, `B 的舊權杖讀不到快照（${snap.status}）`);
 
   if (RELAY_DATA) {
     const blob = walk(RELAY_DATA).map((f) => fs.readFileSync(f).toString('latin1')).join('\n');

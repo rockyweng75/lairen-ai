@@ -6,6 +6,7 @@
 // 用法：中繼（PORT=8787 DATA_DIR=<資料夾> RELAY_SECRET=test-secret npm run dev -w relay）與網頁版（8081）啟動後執行
 //   node e2e/contacts.web.js
 const { chromium } = require('playwright');
+const { joinApproved } = require('./lib/approve');
 const { acceptConsent } = require('./lib/consent');
 const { readLocal } = require('./lib/local');
 const { hh } = require('./lib/household');
@@ -56,8 +57,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await B.getByTestId('go-join').click();
     await B.getByTestId('join-code').fill(code);
     await B.getByTestId('join-name').fill('媽媽');
-    await B.getByTestId('join-submit').click();
-    await B.getByTestId('tab-home').waitFor({ timeout: 20000 });
+    await joinApproved(B, A, 'tab-home', 20000);
 
     // 從家庭與設定進通訊錄：成員自動出現
     await A.goto(`${APP}/household`);
