@@ -70,6 +70,29 @@ export function arDepthScale(world: ArAngles): number {
   return Math.max(AR_DEPTH_MIN, Math.min(AR_DEPTH_MAX, Math.tan(Math.min(dep, 1.3)) / Math.tan(AR_DEPTH_REF)));
 }
 
+/** 地面的最小俯角（約 3.4°）：點到地平線以上的天空時，寵物改站在地平線下一點的地面（遠處），不浮在空中 */
+export const AR_GROUND_MIN = 0.06;
+/** 點的位置換成世界方向，並限制在地面上；clamped＝原本點在天空（給提示用） */
+export function arGroundAnchor(p: { x: number; y: number }, at: ArAngles, view: Size, f: number): { world: ArAngles; clamped: boolean } {
+  const w = arAnchor(p, at, view, f);
+  if (w.pitch <= -AR_GROUND_MIN) return { world: w, clamped: false };
+  return { world: { yaw: w.yaw, pitch: -AR_GROUND_MIN }, clamped: true };
+}
+
+/** 寵物框寬度：畫面寬×大小×遠近，限制在 0.18～1.1 倍畫面寬（太近不會比畫面還大、太遠不會小到看不見） */
+export const AR_PET_MIN = 0.18;
+export const AR_PET_MAX = 1.1;
+export function arPetWidth(viewW: number, size: number, depth: number): number {
+  return Math.max(viewW * AR_PET_MIN, Math.min(viewW * AR_PET_MAX, viewW * size * depth));
+}
+
+/** 腳底的影子（橢圓）：寬度約框寬 45%、高度是寬的 22%；越遠越淡（0.12～0.3） */
+export function arShadow(foot: { x: number; y: number }, petW: number, depth: number): { x: number; y: number; w: number; h: number; opacity: number } {
+  const w = petW * 0.45, h = w * 0.22;
+  const k = (Math.max(AR_DEPTH_MIN, Math.min(AR_DEPTH_MAX, depth)) - AR_DEPTH_MIN) / (AR_DEPTH_MAX - AR_DEPTH_MIN);
+  return { x: foot.x - w / 2, y: foot.y - h / 2, w, h, opacity: Math.round((0.12 + 0.18 * k) * 100) / 100 };
+}
+
 /**
  * One-Euro 濾波（Casiez 2012）：慢慢轉時多平滑（不抖），快轉時少平滑（不拖）。
  * t 以毫秒計；minCutoff、dCutoff 以 Hz 計。

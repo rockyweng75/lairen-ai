@@ -203,6 +203,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.waitForTimeout(1500);
     const arFrame = p.frameLocator('[data-testid="pet-ar-pet"] iframe');
     check(await arFrame.locator('#pa g').count() > 5, 'AR：相機畫面上畫出寵物');
+    check(await p.getByTestId('pet-ar-shadow').isVisible(), 'AR：寵物腳底有影子');
     check(await arFrame.locator('#c_ground *').count() === 0 && await arFrame.locator('#sky *').count() === 0, 'AR：不畫背景與擺設');
     await p.getByTestId('pet-ar-pat').click();
     await p.waitForTimeout(300);

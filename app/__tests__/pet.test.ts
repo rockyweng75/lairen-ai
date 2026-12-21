@@ -2,7 +2,7 @@ import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcCl
 import { mutations, type Mutation } from '../src/data/mutations';
 import { petMutations } from '../src/modules/pet/mutations';
 import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/modules/pet/data';
-import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_GROUND_MIN, AR_PHOTO_EYES, arAnchor, arGroundAnchor, arPetWidth, arShadow, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/modules/pet/components/places';
 import { areaModule, moduleRoute } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
@@ -280,6 +280,26 @@ describe('帶寵物出門（issue 147）', () => {
     expect(arDepthScale({ yaw: 0, pitch: -0.8 })).toBeGreaterThan(1);
     expect(arDepthScale({ yaw: 0, pitch: 0.2 })).toBe(AR_DEPTH_MIN);
     expect(arDepthScale({ yaw: 0, pitch: -1.5 })).toBe(AR_DEPTH_MAX);
+  });
+
+  it('相機疊圖：只能站在地上、大小有上下限、腳底影子越遠越淡', () => {
+    const view = { w: 300, h: 600 }, f = arFocal(view);
+    const level = { yaw: 0, pitch: 0 };
+    // 手機水平朝前：點畫面下半部是地面，點上半部（天空）改放到地平線下一點
+    expect(arGroundAnchor({ x: 150, y: 500 }, level, view, f)).toMatchObject({ clamped: false });
+    const sky = arGroundAnchor({ x: 200, y: 100 }, level, view, f);
+    expect(sky.clamped).toBe(true);
+    expect(sky.world.pitch).toBe(-AR_GROUND_MIN);
+    expect(sky.world.yaw).toBeCloseTo(arAnchor({ x: 200, y: 100 }, level, view, f).yaw);
+    // 放在天空的點投影回畫面時，在畫面中線以下（地平線下）
+    expect(arFoot(sky.world, level, view, f).y).toBeGreaterThan(view.h / 2);
+    expect(arPetWidth(300, 1.05, 1.6)).toBeCloseTo(330);
+    expect(arPetWidth(300, 0.55, 0.2)).toBeCloseTo(54);
+    expect(arPetWidth(300, 0.8, 1)).toBeCloseTo(240);
+    const near = arShadow({ x: 100, y: 200 }, 200, AR_DEPTH_MAX), far = arShadow({ x: 100, y: 200 }, 200, AR_DEPTH_MIN);
+    expect(near).toMatchObject({ w: 90, x: 55, opacity: 0.3 });
+    expect(near.y + near.h / 2).toBeCloseTo(200);
+    expect(far.opacity).toBe(0.12);
   });
 
   it('合照表情：自動跟著目前狀態，也可以自選', () => {
