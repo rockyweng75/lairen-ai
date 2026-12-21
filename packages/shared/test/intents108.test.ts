@@ -89,6 +89,26 @@ describe('沒有 AI 模型：同義詞與建議說法', () => {
     expect(p('鮮乳用完了')).toMatchObject({ intent: 'consume', item: '鮮奶' });
     expect(p('把面紙加到採購清單')).toMatchObject({ intent: 'shopping_add', item: '衛生紙' });
   });
+  it('動詞同義說法', () => {
+    const v = (s: string) => ruleParse(s, { ...ctx, items: [...ctx.items, '雞蛋'], goals: ['日本旅遊'] });
+    expect(v('在全聯購入衛生紙兩包 150')).toMatchObject({ intent: 'purchase', item: '衛生紙', quantity: 2, amount: 150, store: '全聯' });
+    expect(v('網購了洗衣精 299 元')).toMatchObject({ intent: 'purchase', item: '洗衣精', amount: 299 });
+    expect(v('要添購雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
+    expect(v('洗衣精用光了')).toMatchObject({ intent: 'consume', item: '洗衣精', allUsed: true });
+    expect(v('醬油見底了').intent).toBe('consume');
+    expect(v('醬油快見底了').intent).toBe('shopping_add');
+    expect(v('優格酸掉了')).toMatchObject({ intent: 'discard', item: '優格' });
+    expect(v('蘋果扔掉兩顆')).toMatchObject({ intent: 'discard', item: '蘋果', quantity: 2 });
+    expect(v('冷氣清理好了 1500')).toMatchObject({ intent: 'asset_event', asset: '冷氣', eventType: 'maintenance', amount: 1500 });
+    expect(v('洗衣機報修')).toMatchObject({ intent: 'asset_event', asset: '洗衣機', eventType: 'repair' });
+    expect(v('繳交了管理費')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '管理費' });
+    expect(v('致電陳師傅')).toMatchObject({ intent: 'contact_action', contact: '陳師傅' });
+    expect(v('叫我明天倒垃圾')).toMatchObject({ intent: 'todo', title: '倒垃圾' });
+    expect(v('電鑽出借給王家')).toMatchObject({ intent: 'circle_lend', item: '電鑽', circle: '王家' });
+    expect(v('衛生紙剩餘多少')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(v('存進 500 日本旅遊')).toMatchObject({ intent: 'goal', goalAction: 'deposit', amount: 500, title: '日本旅遊' });
+    expect(v('清潔劑快沒了')).toMatchObject({ intent: 'shopping_add', item: '清潔劑' });
+  });
   it('看不懂時依物品、金額、日期提出看得懂的說法（每句都再驗證過）', () => {
     expect(ruleSuggestions('面紙', ctx)).toEqual(['衛生紙還剩多少', '記得買衛生紙', '衛生紙用完了']);
     expect(ruleSuggestions('衛生紙 200', ctx)[0]).toBe('買了衛生紙 200 元');
@@ -112,7 +132,7 @@ describe('中文金額', () => {
     expect(normalize('計程車三十塊')).toBe('計程車30塊');
     expect(normalize('十二點開會')).toBe('十二點開會');
     expect(normalize('兩包衛生紙')).toBe('兩包衛生紙');
-    expect(normalize('千萬別忘了')).toBe('千萬別忘了');
+    expect(normalize('千萬別忘了')).not.toMatch(/\d/);
   });
   it('各意圖都能用中文金額', () => {
     expect(p('午餐一百二')).toMatchObject({ intent: 'ledger_entry', amount: 120 });

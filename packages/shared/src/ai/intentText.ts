@@ -58,15 +58,60 @@ function cnAmountsToDigits(t: string): string {
     .replace(/(?<![\d一二兩三四五六七八九十百千萬])([一二兩三四五六七八九]?十[一二三四五六七八九]?)(?=\s*(?:元|塊錢?(?![\p{Script=Han}])|塊$))/gu, (m) => String(cnNumber(m) ?? m));
 }
 
+/**
+ * 動詞同義說法 → 內建規則認得的說法（在解析前統一；依序套用，長的先換）。
+ * 名詞的同義說法見 ITEM_ALIASES。
+ */
+export const VERB_ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
+  // 記採購（已經買了）
+  [/購入|買進|入手了?|購得|添購了|採買了|選購了|團購了|網購了|訂購了/g, '買了'],
+  // 加入採購（還沒買）
+  [/添購|採買|選購|補買|補貨/g, '買'],
+  // 記使用
+  [/用光光?了?|用盡了?|耗盡了?|(?<!快)見底了/g, '用完了'],
+  [/吃光光?了?/g, '吃完了'],
+  [/喝光光?了?/g, '喝完了'],
+  [/嗑掉|吞掉/g, '吃掉'],
+  [/拆了|拆開了/g, '開了'],
+  // 記丟棄
+  [/扔掉|扔了|丟棄了|倒掉了?|報廢了?|丟到垃圾桶|丟進垃圾桶|處理掉/g, '丟掉'],
+  [/壞了不能(吃|用|喝)|不能吃了|酸掉了?|餿掉了?|爛掉了?/g, '壞掉'],
+  // 設備
+  [/清理好了?|清潔好了?|洗好了?(?=.*(冷氣|濾網|洗衣機|冰箱|除濕機|空氣清淨機|抽油煙機))/g, '清洗好了'],
+  [/修理好了?|修復了?|維修好了?|修好了/g, '修好'],
+  [/叫人來修|請人來修|報修/g, '找師傅修'],
+  // 繳費、付款
+  [/繳交了|繳納了|付清了/g, '繳了'],
+  [/繳交|繳納/g, '繳'],
+  [/支付了|付款了/g, '付了'],
+  // 聯絡
+  [/致電給?|撥打給?|撥電話給|聯絡|聯繫/g, '打給'],
+  [/(?:用)?(?:LINE|line|Line|賴)\s*一下/g, '傳 LINE 給'],
+  // 待辦提醒
+  [/提醒一下我?|通知我|叫我記得|叫我/g, '提醒我'],
+  [/不要忘記|千萬別忘了|別忘記/g, '別忘了'],
+  // 借用
+  [/借出去給|借出給|出借給/g, '借給'],
+  // 查詢
+  [/剩餘|剩下多少/g, '還剩多少'],
+  [/查詢一下|查看一下|查一查/g, '查'],
+  // 存錢
+  [/存(?:進|入)\s*(\d+(?:\.\d+)?)\s*(?:元|塊)?\s*(?:到|進)?\s*/g, '存 $1 到'],
+  [/存進去?|存放到/g, '存到'],
+  [/儲蓄了|攢了/g, '存了'],
+];
+
+const applyVerbAliases = (t: string) => VERB_ALIASES.reduce((s, [re, to]) => s.replace(re, to), t);
+
 export function normalize(text: string) {
-  return cnAmountsToDigits(text
+  return applyVerbAliases(cnAmountsToDigits(text
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[，、]/g, ',')
     .replace(/[？]/g, '?')
     .replace(/[：]/g, ':')
     .replace(/(\d),(\d{3})/g, '$1$2')
-    .trim());
+    .trim()));
 }
 
 const dowOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
