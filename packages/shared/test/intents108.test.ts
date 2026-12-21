@@ -385,4 +385,26 @@ describe('沒有 AI 模型：名詞同義說法（商店、帳單、分類、稱
     expect(matchContactName(list, '王師父')?.name).toBe('王師傅');
     expect(matchContactName(list, '老爸')).toBeNull();
   });
+  it('再擴充：藥品、文具、飲料、寵物與口語動詞', () => {
+    const items = ['牛奶', '電池', '衛生紙', '原子筆', '退燒藥', '貓罐頭', '麻油'];
+    const q = (s: string) => ruleParse(s, { today, items, assets: ['冷氣'] });
+    expect(q('普拿疼還有幾個')).toMatchObject({ intent: 'query_stock', item: '退燒藥' });
+    expect(q('主食罐用完了')).toMatchObject({ intent: 'consume', item: '貓罐頭', allUsed: true });
+    expect(q('香油快沒了')).toMatchObject({ intent: 'shopping_add', item: '麻油' });
+    expect(q('電池沒了')).toMatchObject({ intent: 'consume', item: '電池', allUsed: true });
+    expect(q('衛生紙沒了嗎')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(q('牛奶剩多少')).toMatchObject({ intent: 'query_stock', item: '牛奶' });
+    expect(normalize('牛奶還剩多少')).toBe('牛奶還剩多少');
+    expect(q('昨天在好事多敗了衛生紙 589')).toMatchObject({ intent: 'purchase', item: '衛生紙', amount: 589, store: '好市多' });
+    expect(q('牛奶發臭了')).toMatchObject({ intent: 'discard', item: '牛奶' });
+    expect(q('冷氣打掃好了')).toMatchObject({ intent: 'asset_event', eventType: 'maintenance' });
+    expect(q('冷氣拿去修')).toMatchObject({ intent: 'asset_event', eventType: 'repair' });
+    expect(q('交了管理費 2000')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '管理費' });
+    expect(q('繳了Netflix 390')).toMatchObject({ intent: 'bill', title: '串流訂閱' });
+    expect(q('買了筆 30 元')).toMatchObject({ intent: 'purchase', item: '原子筆' });
+    // 「記一筆」的「筆」不是原子筆
+    expect(pickItem('記一筆 200', items)).toBeNull();
+    expect(q('打個電話給媽媽')).toMatchObject({ intent: 'contact_action', contact: '媽媽' });
+    expect(q('幫我記住週五繳房租')).toMatchObject({ intent: 'todo' });
+  });
 });
