@@ -102,6 +102,12 @@ describe('更多日期與口語說法', () => {
     expect(p('月底前繳房租')).toMatchObject({ intent: 'bill', title: '房租', billAction: 'remind', date: '2026-11-30' });
     expect(p('下週提醒我繳費')).toMatchObject({ intent: 'todo', title: '繳費', date: '2026-11-30' });
   });
+  it('口語：幫我記、每週幾、改天去買、從清單刪掉', () => {
+    expect(p('幫我記午餐 120')).toMatchObject({ intent: 'ledger_entry', title: '午餐', amount: 120 });
+    expect(p('每週三倒垃圾')).toMatchObject({ intent: 'plan_event', title: '倒垃圾', repeat: 'Weekly' });
+    expect(p('後天去全聯買雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
+    expect(p('把衛生紙從採購清單刪掉')).toMatchObject({ intent: 'navigate', target: 'shopping' });
+  });
   it('句尾兩位數中文金額', () => {
     expect(p('早餐八十五')).toMatchObject({ intent: 'ledger_entry', amount: 85 });
   });

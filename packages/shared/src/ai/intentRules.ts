@@ -186,7 +186,7 @@ function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   if (amount == null || !(amount > 0)) return null;
   if (pick(t, ctx.items) || pick(t, ctx.assets) || pick(t, ctx.vehicles)) return null;
   const hit = LEDGER_WORDS.find(([, , re]) => re.test(t));
-  const title = clean(t.replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, ' ').replace(/(今天|昨天|大前天|前天|昨晚|剛剛|剛才|花了?|總共|共|付了?|入帳|個人帳|私帳|記在|記到|記一筆|記帳)/g, '').replace(/\d{1,2}[月/]\d{1,2}[日號]?/g, '').replace(/[,\s]+/g, ' '));
+  const title = clean(t.replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, ' ').replace(/(幫我記一?下?|今天|昨天|大前天|前天|昨晚|剛剛|剛才|花了?|總共|共|付了?|入帳|個人帳|私帳|記在|記到|記一筆|記帳)/g, '').replace(/\d{1,2}[月/]\d{1,2}[日號]?/g, '').replace(/[,\s]+/g, ' '));
   // 沒有分類詞時，只接受「短說明＋金額」（「洗車 300」）；長句交給其他規則或線上模型
   if (!hit && (!title || title.length > 8 || /[?嗎]/.test(t))) return null;
   const [category, entryType] = hit ? [hit[0], hit[1]] : ['other', 'Expense' as const];
@@ -197,11 +197,14 @@ function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
 const LIST_WORD = '(?:採購|購物|待買)(?:清單)?';
 const QTY_RE = new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})`);
 function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
+  // 從清單刪掉：開採購清單（左滑刪除）
+  if (new RegExp(`${LIST_WORD}.*(刪掉|刪除|移除|拿掉|取消)|(刪掉|刪除|移除|拿掉|取消).*${LIST_WORD}`).test(t)) return { ...emptyIntent('navigate'), target: 'shopping' };
   if (/買了|買到|已經買|剛買|買單|[?嗎]|什麼|哪/.test(t)) return null;
   if (/(?:NT\$|\$)\s*\d|\d\s*(?:元|塊)|花了?\s*\d/.test(t)) return null;
   const body = (t.match(new RegExp(`^(?:幫我)?(?:把)?(.+?)(?:加到|加入|加進|放進|放到|列入)${LIST_WORD}`))?.[1]
     ?? t.match(new RegExp(`^${LIST_WORD}(?:加上?|加入|新增|要)(.+)$`))?.[1]
     ?? t.match(/(?:記得|要|得|該|需要|幫我|順便|再)(?:去)?買(.+)$/)?.[1]
+    ?? t.match(/(?:明天|後天|大後天|今晚|晚點|等一下|待會|下班|週末|(?:下|這)?(?:週|周|禮拜|星期)[一二三四五六日天])(?:要|會)?(?:去)?[^買]{0,6}?買(.+)$/)?.[1]
     ?? t.match(/^(.+?)(?:快沒了|快用完了?|快不夠了?|剩不多了?|快見底了?)$/)?.[1]) ?? null;
   if (!body) return null;
   const qm = body.match(QTY_RE);
@@ -215,7 +218,7 @@ function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
 function todoRule(t: string, today: string): Intent | null {
   if (/[?嗎]/.test(t) || timeOf(t)) return null;
   const m = t.match(/^(?:幫我)?(?:加|新增|建立)?(?:個|一個|一筆)?待辦(?:事項)?[:：\s]*(.+)$/)
-    ?? t.match(/^(.*?)(?:請)?(?:提醒我|記得|別忘了|不要忘了|不要忘記|幫我記得?)(?:要)?(.+)$/);
+    ?? t.match(/^(.*?)(?:請)?(?:提醒我|記得|別忘了|不要忘了|不要忘記|幫我記得)(?:要)?(.+)$/);
   if (!m) return null;
   const body = m.slice(1).join(' ');
   const title = clean(body
