@@ -135,10 +135,10 @@ function mealRule(t: string, today: string): Intent | null {
 // ── 繳費 ──
 const BILL_NAMES = ['管理費', '電話費', '手機費', '電費', '水費', '瓦斯費', '瓦斯', '網路費', '第四台', '保費', '保險費', '房租', '學費', '信用卡費', '信用卡', '卡費', '房貸', '車貸', '牌照稅', '燃料費', '停車月租'];
 function billRule(t: string, today: string): Intent | null {
-  const name = pick(t, BILL_NAMES) ?? t.match(/([\p{Script=Han}]{1,4}費)/u)?.[1] ?? null;
-  if (!name) return null;
+  const name = pick(t, BILL_NAMES) ?? t.match(/([\p{Script=Han}]{1,4}費)/u)?.[1]?.replace(/^.*(提醒我|記得|別忘了|要|該|得)/, '').replace(/^繳/, '') ?? null;
+  if (!name || name.length < 2) return null;
   const paid = /繳了|已繳|繳完|繳清|付清|繳好|付了.*費|費.*繳了/.test(t);
-  const remind = /每個?月|每年|每季|(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[號日](前)?|到期|截止|提醒(我)?繳|要繳|該繳|記得繳/.test(t);
+  const remind = /每個?月|每年|每季|月底|(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[號日](前)?|到期|截止|提醒(我)?繳|要繳|該繳|記得繳/.test(t);
   if (!paid && !remind) return null;
   const r: Intent = { ...emptyIntent('bill'), title: name.replace(/^繳/, ''), billAction: paid ? 'paid' : 'remind', amount: amountOf(t) };
   if (paid) { r.date = relDate(t, today) ?? today; return r; }
@@ -186,7 +186,7 @@ function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   if (amount == null || !(amount > 0)) return null;
   if (pick(t, ctx.items) || pick(t, ctx.assets) || pick(t, ctx.vehicles)) return null;
   const hit = LEDGER_WORDS.find(([, , re]) => re.test(t));
-  const title = clean(t.replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, ' ').replace(/(今天|昨天|前天|昨晚|剛剛|剛才|花了?|總共|共|付了?|入帳|個人帳|私帳|記在|記到|記一筆|記帳)/g, '').replace(/\d{1,2}[月/]\d{1,2}[日號]?/g, '').replace(/[,\s]+/g, ' '));
+  const title = clean(t.replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, ' ').replace(/(今天|昨天|大前天|前天|昨晚|剛剛|剛才|花了?|總共|共|付了?|入帳|個人帳|私帳|記在|記到|記一筆|記帳)/g, '').replace(/\d{1,2}[月/]\d{1,2}[日號]?/g, '').replace(/[,\s]+/g, ' '));
   // 沒有分類詞時，只接受「短說明＋金額」（「洗車 300」）；長句交給其他規則或線上模型
   if (!hit && (!title || title.length > 8 || /[?嗎]/.test(t))) return null;
   const [category, entryType] = hit ? [hit[0], hit[1]] : ['other', 'Expense' as const];

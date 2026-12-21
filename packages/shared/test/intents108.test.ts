@@ -94,6 +94,19 @@ describe('中文金額', () => {
   });
 });
 
+describe('更多日期與口語說法', () => {
+  it('大前天、下個月幾號、月底、下週', () => {
+    expect(p('大前天午餐 150')).toMatchObject({ intent: 'ledger_entry', title: '午餐', date: '2026-11-25' });
+    expect(p('下個月 5 號看牙醫')).toMatchObject({ intent: 'plan_event', title: '看牙醫', date: '2026-12-05' });
+    expect(p('提醒我下個月 3 號換濾網')).toMatchObject({ intent: 'todo', title: '換濾網', date: '2026-12-03' });
+    expect(p('月底前繳房租')).toMatchObject({ intent: 'bill', title: '房租', billAction: 'remind', date: '2026-11-30' });
+    expect(p('下週提醒我繳費')).toMatchObject({ intent: 'todo', title: '繳費', date: '2026-11-30' });
+  });
+  it('句尾兩位數中文金額', () => {
+    expect(p('早餐八十五')).toMatchObject({ intent: 'ledger_entry', amount: 85 });
+  });
+});
+
 describe('存錢目標', () => {
   const g = (s: string) => ruleParse(s, { ...ctx, goals: ['日本旅遊', '換車'] });
   it('存入：目標名稱與金額', () => {
