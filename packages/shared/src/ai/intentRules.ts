@@ -165,7 +165,7 @@ function vehicleRule(t: string, ctx: ExtraContext): Intent | null {
 }
 
 // ── 記一筆 ──
-const LEDGER_WORDS: Array<[string, 'Income' | 'Expense', RegExp]> = [
+export const LEDGER_WORDS: Array<[string, 'Income' | 'Expense', RegExp]> = [
   ['salary', 'Income', /薪水|薪資|月薪|年終|獎金|加班費/],
   ['sell', 'Income', /賣了|賣掉|轉賣|二手賣/],
   ['otherInc', 'Income', /收入|紅包收|收到紅包|退款|退稅|利息|股利|入帳|中獎/],

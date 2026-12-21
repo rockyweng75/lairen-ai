@@ -20,6 +20,7 @@ export * from './notifications';
 export * from './suggest';
 export * from './bills';
 export * from './ai/intent';
+export * from './ai/followUp';
 export * from './deeplink';
 export * from './itemIcon';
 export * from './usage';

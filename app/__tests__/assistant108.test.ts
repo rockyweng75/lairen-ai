@@ -1,5 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, ruleParse, type Op } from '@home/shared';
-import { cardEffects, confirmCard, respond, type Card } from '../src/data/assistant';
+import { cardEffects, confirmCard, continueFollowUp, planFollowUp, respond, type Card } from '../src/data/assistant';
 import { entryViews } from '../src/modules/ledger/data';
 import { formatLifeAnswer } from '../src/modules/life/answer';
 import { intentModule } from '../src/data/moduleLock';
@@ -63,6 +63,52 @@ describe('沒有 AI 模型時接話', () => {
     const r = respond(d.s, ruleParse('面紙', { today, items: names }), today, { question: '面紙' });
     expect(r.quick).toContain('衛生紙還剩多少');
     expect(respond(d.s, ruleParse('講個笑話', { today }), today, { question: '講個笑話' }).quick).toBeUndefined();
+  });
+});
+
+describe('追問：缺什麼就問一句，下一句補上', () => {
+  const withItem = () => {
+    const d = device();
+    d.run({ label: '新增', ops: [{ entity: 'item', entityId: 'i1', kind: 'create', fields: { name: '衛生紙', trackingType: 'Consumable', baseUnit: '包', conversions: [] } }] });
+    return d;
+  };
+  it('只說「午餐」：問多少錢，回「120」出記帳卡', () => {
+    const d = device();
+    const p = planFollowUp(d.s, ruleParse('午餐', { today }), '午餐', today);
+    expect(p.ask).toMatchObject({ field: 'amount', question: '午餐多少錢？' });
+    const step = continueFollowUp(d.s, p.ask!, '120', today);
+    expect(step).toMatchObject({ kind: 'respond', intent: { intent: 'ledger_entry', amount: 120, category: 'dining' } });
+    if (step.kind !== 'respond') throw new Error();
+    expect(respond(d.s, step.intent, today).card).toMatchObject({ kind: 'entry', fields: { amount: '120', title: '午餐' } });
+  });
+  it('「買了」：先問買什麼、再問多少錢；說「不用填」直接出卡', () => {
+    const d = withItem();
+    const p = planFollowUp(d.s, ruleParse('買了', { today, items: ['衛生紙'] }), '買了', today);
+    expect(p.ask).toMatchObject({ field: 'item', options: ['衛生紙'] });
+    const s1 = continueFollowUp(d.s, { ...p.ask!, round: 1 }, '面紙', today);
+    expect(s1).toMatchObject({ kind: 'ask', ask: { field: 'amount', intent: { item: '衛生紙' } } });
+    if (s1.kind !== 'ask') throw new Error();
+    expect(continueFollowUp(d.s, { ...s1.ask, round: 2 }, '199', today)).toMatchObject({ kind: 'respond', intent: { intent: 'purchase', item: '衛生紙', amount: 199 } });
+    expect(continueFollowUp(d.s, { ...s1.ask, round: 2 }, '不用填', today)).toMatchObject({ kind: 'respond', intent: { item: '衛生紙', amount: null } });
+  });
+  it('「繳費」連問兩題；「打給」附通訊錄名字；「算了」取消；回新指令就當新指令', () => {
+    const d = device();
+    const p = planFollowUp(d.s, ruleParse('繳費', { today }), '繳費', today);
+    const s1 = continueFollowUp(d.s, { ...p.ask!, round: 1 }, '電費', today);
+    expect(s1).toMatchObject({ kind: 'ask', ask: { field: 'billAction' } });
+    if (s1.kind !== 'ask') throw new Error();
+    expect(continueFollowUp(d.s, { ...s1.ask, round: 2 }, '已經繳了', today)).toMatchObject({ kind: 'respond', intent: { intent: 'bill', title: '電費', billAction: 'paid' } });
+    const c = planFollowUp(d.s, ruleParse('打給', { today }), '打給', today, { contacts: ['媽媽', '陳師傅'] });
+    expect(c.ask).toMatchObject({ question: '要打給誰？', options: ['媽媽', '陳師傅'] });
+    expect(continueFollowUp(d.s, c.ask!, '算了', today)).toEqual({ kind: 'cancel' });
+    const l = planFollowUp(d.s, ruleParse('午餐', { today }), '午餐', today);
+    expect(continueFollowUp(d.s, l.ask!, '牛奶還剩多少', today)).toEqual({ kind: 'new' });
+  });
+  it('模組沒開不追問；說得完整不追問', () => {
+    const d = device();
+    expect(planFollowUp(d.s, ruleParse('午餐', { today }), '午餐', today, { enabled: (m) => m !== 'ledger' }).ask).toBeNull();
+    expect(planFollowUp(d.s, ruleParse('午餐 120', { today }), '午餐 120', today).ask).toBeNull();
+    expect(planFollowUp(d.s, ruleParse('講個笑話', { today }), '講個笑話', today).ask).toBeNull();
   });
 });
 

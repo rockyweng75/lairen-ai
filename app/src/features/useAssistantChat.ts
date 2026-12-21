@@ -3,7 +3,8 @@ import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useToast, type ToastOptions } from '../components';
-import { CARD_MODULE, confirmCard, matchItem, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { CARD_MODULE, confirmCard, continueFollowUp, matchItem, planFollowUp, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import type { FollowUp, Intent } from '@home/shared';
 import { budgetNotice, decorateReply } from '../data/persona';
 import { usePersona } from './usePersona';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
@@ -101,7 +102,34 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` }, ...extra });
       return;
     }
+    const fopts = { enabled: (m: Parameters<typeof isModuleOn>[1]) => isModuleOn(sync, m), contacts: contactViews(sync, me?.id ?? null, openPrivate).map((c) => c.name) };
+    // 追問中（10 分鐘內）：這句話先當成上一題的答案
+    const pending = [...msgsRef.current].reverse().find((m) => m.role === 'assistant');
+    if (pending?.ask?.state === 'pending' && Date.now() - Date.parse(pending.at) < 10 * 60 * 1000) {
+      patch(pending.id, { ask: { ...pending.ask, state: 'done' } });
+      const step = continueFollowUp(sync, pending.ask, q, today, fopts);
+      if (step.kind === 'cancel') { append({ role: 'assistant', engine: 'rules', text: '好的，取消了。' }); return; }
+      if (step.kind === 'ask') return askNext(step.ask, pending.ask.round + 1, pending.ask.input, locked);
+      if (step.kind === 'respond') return reply(step.intent, { intent: step.intent, engine: 'rules' as const }, pending.ask.input, locked, extra);
+    }
     const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hidden: locked });
+    const plan = planFollowUp(sync, u.intent, q, today, fopts);
+    const mod0 = intentModule(plan.intent);
+    if (mod0 && locked.has(mod0)) return askUnlock(mod0, q);
+    if (plan.ask) return askNext(plan.ask, 1, q, locked, u);
+    return reply(u.intent, u, q, locked, extra);
+  };
+
+  /** 追問一句（附快速回覆）；答案在下一句補上 */
+  const askNext = (ask: FollowUp, round: number, q: string, locked: Set<LockKey>, u?: { engine: ChatMessage['engine']; note?: string; provider?: string }) => {
+    const mod = intentModule(ask.intent);
+    if (mod && locked.has(mod)) return askUnlock(mod, q);
+    append({ role: 'assistant', engine: u?.engine ?? 'rules', note: u?.note, provider: u?.provider, text: ask.question, quick: ask.options.length ? ask.options : undefined, ask: { ...ask, state: 'pending', round } });
+  };
+
+  const reply = async (intent: Intent, u: { intent: Intent; engine: ChatMessage['engine']; note?: string; provider?: string }, q: string, locked: Set<LockKey>, extra: Partial<ChatMessage>) => {
+    const today = todayTaipei();
+    u = { ...u, intent };
     const mod = intentModule(u.intent);
     if (mod && locked.has(mod)) return askUnlock(mod, q);
     // ＃108 生活資訊：只讀快取回答（不發請求）
@@ -111,12 +139,12 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
       return;
     }
-    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined });
+    const res = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined });
     const it = u.intent.intent === 'query_stock' ? matchItem(sync, u.intent.item, 'Consumable') : null;
     const lowStock = it?.low ? { name: it.name, left: `${Math.round(it.stock * 100) / 100} ${it.baseUnit}` } : undefined;
-    const text = withPersona(u.intent, { ...reply, external: extra.external, lowStock });
-    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply, ...extra, text });
-    if (reply.navigate) go(reply.navigate);
+    const text = withPersona(u.intent, { ...res, external: extra.external, lowStock });
+    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...res, ...extra, text });
+    if (res.navigate) go(res.navigate);
   };
 
   const send = async (input: string, extra: Partial<ChatMessage> = {}) => {
