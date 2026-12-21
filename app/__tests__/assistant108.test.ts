@@ -29,6 +29,74 @@ const today = '2026-11-28';
 const parse = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, vehicles: liveRows<{ name: string }>(d.s, 'vehicle').map((v) => v.name) });
 const shared = (s: SyncState) => entryViews(s, 'me', () => null);
 
+describe('加入採購與待辦 → 確認卡 → 確認後才寫入', () => {
+  it('加入採購：沒登記的品項用文字記下，確認後才進採購清單', () => {
+    const d = device();
+    const r = respond(d.s, parse('要買衛生紙兩包', d), today);
+    expect(r.card).toMatchObject({ kind: 'shopping', state: 'pending', fields: { item: '衛生紙', quantity: '2', unit: '包' } });
+    expect(liveRows(d.s, 'shopping')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-s');
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows<{ name: string; status: string }>(d.s, 'shopping')).toMatchObject([{ name: '衛生紙', status: 'Pending' }]);
+  });
+  it('待辦：沒說日期預設今天，確認後是家庭計劃的待辦', () => {
+    const d = device();
+    const r = respond(d.s, parse('提醒我倒垃圾', d), today);
+    expect(r.card).toMatchObject({ kind: 'todo', state: 'pending', fields: { title: '倒垃圾', date: today, repeat: 'None' } });
+    expect(cardEffects(d.s, r.card!)).toEqual(['加入待辦，2026/11/28 到期']);
+    expect(liveRows(d.s, 'planEvent')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-t');
+    if ('error' in ok) throw new Error(ok.error);
+    expect(ok.result.href).toBe('/plans/todos');
+    d.run(ok.mutation);
+    expect(liveRows<{ kind: string; title: string; sourceMessageId: string }>(d.s, 'planEvent')).toMatchObject([{ kind: 'Todo', title: '倒垃圾', sourceMessageId: 'msg-t' }]);
+    expect(confirmCard(d.s, { ...r.card!, fields: { ...r.card!.fields, title: ' ' } }, 'msg-t2')).toEqual({ field: 'title', error: '請輸入待辦內容' });
+  });
+});
+
+describe('存錢目標 → 確認卡 → 確認後才寫入', () => {
+  const gp = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, goals: liveRows<{ name: string }>(d.s, 'savingsGoal').map((g) => g.name) });
+  it('新增目標：確認後才新增，沒說目標日預設一年後', () => {
+    const d = device();
+    const r = respond(d.s, gp('新增存錢目標 日本旅遊 5萬', d), today);
+    expect(r.card).toMatchObject({ kind: 'goalCreate', fields: { title: '日本旅遊', amount: '50000', date: '2027-11-28' } });
+    expect(liveRows(d.s, 'savingsGoal')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-g', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows<{ name: string; targetAmount: number; color: string }>(d.s, 'savingsGoal')).toMatchObject([{ name: '日本旅遊', targetAmount: 50000, color: 'plans' }]);
+  });
+  it('存入：比對目標、記家計簿儲蓄；多個目標沒說名稱要選', () => {
+    const d = device();
+    d.run(mutations.saveGoal(null, { name: '日本旅遊', targetAmount: 50000, targetDate: '2027-06-30', color: 'plans', startDate: today }));
+    const r = respond(d.s, gp('存 3000 到旅遊', d), today);
+    expect(r.card).toMatchObject({ kind: 'goalDeposit', fields: { title: '日本旅遊', amount: '3000' } });
+    expect(cardEffects(d.s, r.card!)[0]).toContain('存入「日本旅遊」');
+    const ok = confirmCard(d.s, r.card!, 'msg-d', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows<{ amount: number }>(d.s, 'savingsDeposit')).toMatchObject([{ amount: 3000 }]);
+    expect(liveRows<{ type: string; category: string }>(d.s, 'ledgerEntry')).toMatchObject([{ type: 'Transfer', category: 'savings' }]);
+    d.run(mutations.saveGoal(null, { name: '換車', targetAmount: 300000, targetDate: '2028-12-31', color: 'plans', startDate: today }));
+    const r2 = respond(d.s, gp('存了 1000', d), today);
+    expect(r2.card?.fields.title).toBe('');
+    expect(confirmCard(d.s, r2.card!, 'msg-d2', { today })).toMatchObject({ field: 'title' });
+  });
+  it('問進度：直接回答已存、還差、每月約存', () => {
+    const d = device();
+    expect(respond(d.s, gp('目標進度', d), today).text).toContain('還沒有存錢目標');
+    d.run(mutations.saveGoal(null, { name: '日本旅遊', targetAmount: 50000, targetDate: '2027-05-28', color: 'plans', startDate: today }));
+    const g = liveRows<{ id: string; name: string }>(d.s, 'savingsGoal')[0];
+    d.run(mutations.deposit(g, 10000, today, null));
+    const r = respond(d.s, gp('日本旅遊還差多少', d), today);
+    expect(r.text).toContain('已存');
+    expect(r.text).toContain('20%');
+    expect(r.text).toContain('還差');
+    expect(r.card).toBeUndefined();
+  });
+});
+
 describe('#108 新意圖 → 確認卡 → 確認後才寫入', () => {
   it('記一筆：預設共用帳，確認後寫入家計簿，可復原', () => {
     const d = device();

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf } from '../src/ai/intent';
+import { cnAmount, normalize } from '../src/ai/intentText';
+import { goalDate } from '../src/ai/intentRules';
 
 const today = '2026-11-28'; // 週六
 const ctx = { today, items: ['衛生紙', '洗衣精', '鮮奶', '電鑽', '梯子', '帳篷', '醬油', '牛奶', '吐司', '優格', '蘋果', '香蕉', '電池', '米'], assets: ['冷氣', '冰箱', '洗衣機', '除濕機', '淨水器'], vehicles: ['家用車'], circles: ['王家', '小陳家'] };
@@ -24,7 +26,137 @@ describe('#108 易混淆反例', () => {
     expect(p('電費 1350')).toMatchObject({ intent: 'ledger_entry', amount: 1350, category: 'utility' });
     expect(p('繳了電話費')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '電話費' });
     expect(p('加油')).toMatchObject({ intent: 'vehicle_event', recordType: 'Fuel' });
-    expect(p('明天要買牛奶').intent).toBe('purchase');
+    expect(p('明天要買牛奶')).toMatchObject({ intent: 'shopping_add', item: '牛奶' });
+  });
+});
+
+describe('加入採購與待辦', () => {
+  it('加入採購：品項、數量；已經買了仍是記採購', () => {
+    expect(p('要買衛生紙兩包')).toMatchObject({ intent: 'shopping_add', item: '衛生紙', quantity: 2, unit: '包' });
+    expect(p('把洗衣精加到採購清單')).toMatchObject({ intent: 'shopping_add', item: '洗衣精' });
+    expect(p('採購清單加雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
+    expect(p('醬油快沒了')).toMatchObject({ intent: 'shopping_add', item: '醬油' });
+    expect(p('下班順便買吐司')).toMatchObject({ intent: 'shopping_add', item: '吐司' });
+    expect(p('要買什麼').intent).not.toBe('shopping_add');
+    expect(p('買了牛奶兩瓶 130 元').intent).toBe('purchase');
+    expect(ruleConfident(p('記得買牛奶'))).toBe(true);
+  });
+  it('待辦：標題、日期、重複；有幾點是行程', () => {
+    expect(p('提醒我倒垃圾')).toMatchObject({ intent: 'todo', title: '倒垃圾', date: null, repeat: 'None' });
+    expect(p('別忘了明天收包裹')).toMatchObject({ intent: 'todo', title: '收包裹', date: '2026-11-29' });
+    expect(p('待辦：換床單')).toMatchObject({ intent: 'todo', title: '換床單' });
+    expect(p('提醒我每週三倒資源回收')).toMatchObject({ intent: 'todo', repeat: 'Weekly' });
+    expect(p('提醒我換機油').intent).toBe('todo');
+    expect(p('提醒我明天下午三點看牙醫').intent).toBe('plan_event');
+    expect(ruleConfident(p('提醒我倒垃圾'))).toBe(true);
+  });
+  it('開新畫面：寵物、吃飯、目標、固定支出；「去吃飯」不是開畫面', () => {
+    expect(p('開寵物')).toMatchObject({ intent: 'navigate', target: 'pet' });
+    expect(p('看菜單')).toMatchObject({ intent: 'navigate', target: 'meals' });
+    expect(p('打開存錢目標')).toMatchObject({ intent: 'navigate', target: 'goals' });
+    expect(p('看固定支出')).toMatchObject({ intent: 'navigate', target: 'bills' });
+    expect(p('開出席調查')).toMatchObject({ intent: 'navigate', target: 'polls' });
+    expect(p('去掃描')).toMatchObject({ intent: 'navigate', target: 'scan' });
+    expect(p('去吃飯').intent).not.toBe('navigate');
+    expect(intentModuleKey({ intent: 'navigate', target: 'pet' })).toBe('pet');
+  });
+  it('線上模型輸出：新意圖的必要欄位', () => {
+    expect(parseIntentJson('{"intent":"shopping_add","item":"牛奶","quantity":2,"unit":"瓶"}')).toMatchObject({ ok: true, intent: { item: '牛奶', quantity: 2 } });
+    expect(parseIntentJson('{"intent":"todo","title":"倒垃圾","date":null}')).toMatchObject({ ok: true, intent: { title: '倒垃圾' } });
+    expect(parseIntentJson('{"intent":"todo"}').ok).toBe(false);
+    expect(parseIntentJson('{"intent":"navigate","target":"pet"}')).toMatchObject({ ok: true, intent: { target: 'pet' } });
+    expect(intentSystemPrompt(today)).toContain('shopping_add');
+  });
+});
+
+describe('中文金額', () => {
+  it('百、千、萬與口語省略', () => {
+    expect(cnAmount('一百二')).toBe(120);
+    expect(cnAmount('三千五')).toBe(3500);
+    expect(cnAmount('一百零五')).toBe(105);
+    expect(cnAmount('五萬二')).toBe(52000);
+    expect(cnAmount('1.2萬')).toBe(12000);
+    expect(cnAmount('兩百五十')).toBe(250);
+  });
+  it('句中換成數字，時間、數量、成語不動', () => {
+    expect(normalize('午餐一百二')).toBe('午餐120');
+    expect(normalize('計程車三十塊')).toBe('計程車30塊');
+    expect(normalize('十二點開會')).toBe('十二點開會');
+    expect(normalize('兩包衛生紙')).toBe('兩包衛生紙');
+    expect(normalize('千萬別忘了')).toBe('千萬別忘了');
+  });
+  it('各意圖都能用中文金額', () => {
+    expect(p('午餐一百二')).toMatchObject({ intent: 'ledger_entry', amount: 120 });
+    expect(p('薪水五萬二')).toMatchObject({ intent: 'ledger_entry', amount: 52000, entryType: 'Income' });
+    expect(p('冷氣清洗好了，花了一千八')).toMatchObject({ intent: 'asset_event', amount: 1800 });
+    expect(p('加油一千二')).toMatchObject({ intent: 'vehicle_event', amount: 1200 });
+    expect(p('昨天在全聯買了洗衣精一百九十九元')).toMatchObject({ intent: 'purchase', amount: 199 });
+  });
+});
+
+describe('更多日期與口語說法', () => {
+  it('大前天、下個月幾號、月底、下週', () => {
+    expect(p('大前天午餐 150')).toMatchObject({ intent: 'ledger_entry', title: '午餐', date: '2026-11-25' });
+    expect(p('下個月 5 號看牙醫')).toMatchObject({ intent: 'plan_event', title: '看牙醫', date: '2026-12-05' });
+    expect(p('提醒我下個月 3 號換濾網')).toMatchObject({ intent: 'todo', title: '換濾網', date: '2026-12-03' });
+    expect(p('月底前繳房租')).toMatchObject({ intent: 'bill', title: '房租', billAction: 'remind', date: '2026-11-30' });
+    expect(p('下週提醒我繳費')).toMatchObject({ intent: 'todo', title: '繳費', date: '2026-11-30' });
+  });
+  it('口語：幫我記、每週幾、改天去買、從清單刪掉', () => {
+    expect(p('幫我記午餐 120')).toMatchObject({ intent: 'ledger_entry', title: '午餐', amount: 120 });
+    expect(p('每週三倒垃圾')).toMatchObject({ intent: 'plan_event', title: '倒垃圾', repeat: 'Weekly' });
+    expect(p('後天去全聯買雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
+    expect(p('把衛生紙從採購清單刪掉')).toMatchObject({ intent: 'navigate', target: 'shopping' });
+  });
+  it('快過期是查庫存、交通是交通分類、這個月存了多少是整體進度', () => {
+    expect(p('冰箱的牛奶快過期了')).toMatchObject({ intent: 'query_stock', item: '牛奶' });
+    expect(p('牛奶過期了丟掉').intent).toBe('discard');
+    expect(p('記一筆 交通 120')).toMatchObject({ intent: 'ledger_entry', category: 'transport' });
+    expect(p('這個月存了多少')).toMatchObject({ intent: 'goal', goalAction: 'query', title: null });
+  });
+  it('句尾兩位數中文金額', () => {
+    expect(p('早餐八十五')).toMatchObject({ intent: 'ledger_entry', amount: 85 });
+  });
+});
+
+describe('存錢目標', () => {
+  const g = (s: string) => ruleParse(s, { ...ctx, goals: ['日本旅遊', '換車'] });
+  it('存入：目標名稱與金額', () => {
+    expect(g('存 500 到旅遊基金')).toMatchObject({ intent: 'goal', goalAction: 'deposit', amount: 500, title: '旅遊基金', date: today });
+    expect(g('日本旅遊存了三千')).toMatchObject({ intent: 'goal', goalAction: 'deposit', amount: 3000, title: '日本旅遊' });
+    expect(g('存一萬到換車')).toMatchObject({ goalAction: 'deposit', amount: 10000, title: '換車' });
+    expect(g('昨天存了 1000')).toMatchObject({ goalAction: 'deposit', amount: 1000, title: null, date: '2026-11-27' });
+    expect(ruleConfident(g('存了 1000'))).toBe(true);
+  });
+  it('新增：名稱、金額、目標日', () => {
+    expect(g('新增存錢目標 換新車 30萬 明年底')).toMatchObject({ goalAction: 'create', title: '換新車', amount: 300000, date: '2027-12-31' });
+    expect(g('存錢目標：買相機 3萬 2027/6')).toMatchObject({ goalAction: 'create', title: '買相機', amount: 30000, date: '2027-06-30' });
+    expect(g('三個月內存到 2萬 買手機')).toMatchObject({ goalAction: 'create', title: '買手機', amount: 20000, date: '2027-02-28' });
+    expect(ruleConfident(g('新增存錢目標 買相機'))).toBe(false);
+  });
+  it('問進度', () => {
+    expect(g('日本旅遊存多少了')).toMatchObject({ goalAction: 'query', title: '日本旅遊' });
+    expect(g('換車還差多少')).toMatchObject({ goalAction: 'query', title: '換車' });
+    expect(g('存錢目標進度如何')).toMatchObject({ goalAction: 'query', title: null });
+  });
+  it('不是存錢目標', () => {
+    expect(g('定存 10萬').intent).not.toBe('goal');
+    expect(g('牛奶放冰箱保存').intent).not.toBe('goal');
+    expect(g('看目標').intent).toBe('navigate');
+    expect(g('衛生紙還剩幾包？').intent).toBe('query_stock');
+  });
+  it('目標日說法', () => {
+    expect(goalDate('年底', today)).toBe('2026-12-31');
+    expect(goalDate('明年 6 月', today)).toBe('2027-06-30');
+    expect(goalDate('3 月底', today)).toBe('2027-03-31');
+    expect(goalDate('半年後', today)).toBe('2027-05-31');
+    expect(goalDate('2027年2月', today)).toBe('2027-02-28');
+  });
+  it('模型輸出：goal_action 與必要欄位', () => {
+    expect(parseIntentJson('{"intent":"goal","goal_action":"deposit","amount":500,"title":"旅遊"}')).toMatchObject({ ok: true, intent: { goalAction: 'deposit', amount: 500 } });
+    expect(parseIntentJson('{"intent":"goal","goal_action":"deposit"}').ok).toBe(false);
+    expect(parseIntentJson('{"intent":"goal","goal_action":"create","amount":1000}').ok).toBe(false);
+    expect(parseIntentJson('{"intent":"goal","goal_action":"query"}').ok).toBe(true);
   });
 });
 

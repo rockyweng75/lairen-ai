@@ -24,7 +24,7 @@ export function cardSummary(c: Card): string {
   const f = c.fields;
   const n = Number((f.amount ?? '').replace(/,/g, ''));
   const money = f.amount && Number.isFinite(n) && n > 0 ? ` ${formatNtd(n)}` : '';
-  const name = ['entry', 'billPaid', 'plan', 'meal', 'billRemind'].includes(c.kind) ? (f.title || CARD_TITLE[c.kind]) : c.kind === 'vehicle' ? CARD_TITLE.vehicle : `${CARD_TITLE[c.kind]}「${f.item}」`;
+  const name = ['entry', 'billPaid', 'plan', 'meal', 'billRemind', 'todo', 'goalDeposit', 'goalCreate'].includes(c.kind) ? (f.title || CARD_TITLE[c.kind]) : c.kind === 'vehicle' ? CARD_TITLE.vehicle : `${CARD_TITLE[c.kind]}「${f.item}」`;
   return `${name}${money}`.slice(0, CARD_SUMMARY_MAX);
 }
 

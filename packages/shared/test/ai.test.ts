@@ -40,7 +40,7 @@ describe('AI 意圖', () => {
     expect(intentSystemPrompt('2026-11-13')).toContain('今天是 2026-11-13（週五）');
   });
 
-  it.each(['2026-11-13', '2026-11-14', '2026-11-16'])('內建規則：18 題測試集全對（%s）', (today) => {
+  it.each(['2026-11-13', '2026-11-14', '2026-11-16'])('內建規則：24 題測試集全對（%s）', (today) => {
     const fails = benchmarkCases(today).map((c) => ({ c, s: scoreIntent(c, ruleParse(c.input, { today })) })).filter((x) => !x.s.ok);
     expect(fails.map((f) => `${f.c.input} → ${f.s.wrong.join(',')}`)).toEqual([]);
   });

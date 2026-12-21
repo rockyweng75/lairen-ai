@@ -125,6 +125,25 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     check((await last()).includes('通訊錄裡沒有「陳師傅」'), '聯絡：通訊錄沒有這個人時引導新增');
     await say('計時 10 分鐘');
     check(await A.getByTestId('ai-timer').last().isVisible(), '小工具：計時倒數');
+    // 存錢目標、待辦、加入採購
+    await say('目標進度');
+    check((await last()).includes('還沒有存錢目標'), '存錢目標：沒有目標時引導新增');
+    await say('新增存錢目標 日本旅遊 5萬 明年底');
+    check((await cardTitle()).includes('新增存錢目標') && (await cardTitle()).includes('50,000'), '新增存錢目標：確認卡帶入名稱與金額');
+    await A.getByTestId('ai-card').last().screenshot({ path: path.join(SHOTS, 'intents-goal-create.png') });
+    check((await confirmLast()).includes('日本旅遊'), '新增存錢目標：確認後新增');
+    await say('存三千到旅遊');
+    check((await cardTitle()).includes('存入目標') && (await cardTitle()).includes('日本旅遊'), '存入目標：比對到「日本旅遊」');
+    await A.getByTestId('ai-card').last().screenshot({ path: path.join(SHOTS, 'intents-goal-deposit.png') });
+    check((await confirmLast()).includes('3,000'), '存入目標：確認後存入');
+    await say('日本旅遊還差多少');
+    check((await last()).includes('還差') && (await last()).includes('6%'), '存錢目標：直接回答進度');
+    await say('提醒我倒垃圾');
+    check((await cardTitle()).includes('新增待辦'), '待辦：確認卡');
+    await A.getByTestId('ai-card').last().screenshot({ path: path.join(SHOTS, 'intents-todo.png') });
+    check((await confirmLast()).includes('倒垃圾'), '待辦：確認後加入');
+    await say('記得買牛奶');
+    check((await cardTitle()).includes('加入採購'), '加入採購：確認卡');
     await say('講個笑話');
     check((await last()).includes('我可以幫你'), 'unknown：列出能做的事');
     await say('開家計簿');

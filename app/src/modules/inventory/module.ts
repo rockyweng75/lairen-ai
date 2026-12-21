@@ -27,7 +27,7 @@ export const inventoryModule: AppModule = {
     },
     prompt: (names) => `家裡登記的物品：${names.join('、')}。item 或 asset 盡量用這些名稱。`,
   },
-  assistHelp: '查庫存或記採購、使用、丟棄（「用了 2 包衛生紙」）',
+  assistHelp: '查庫存、記採購使用丟棄、加入採購清單（「用了 2 包衛生紙」「記得買牛奶」）',
   // 建立家庭時：選的空間建成位置、選的常用物品建成消耗品（放在對應空間）
   onHouseholdCreated: ({ spaces, items }) => {
     const ops: OpDraft[] = [];

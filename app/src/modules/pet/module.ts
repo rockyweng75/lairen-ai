@@ -14,5 +14,6 @@ export const petModule: AppModule = {
   pushPrefixes: [{ prefix: 'pet:', keepMs: 3 * 86400000 }],
   // issue 147 成員移除時寵物一起軟刪除
   onMemberRemoved: (s, memberId) => (getRow(s, 'pet', memberId) ? [del('pet', memberId)] : []),
+  assistHelp: '看寵物（「開寵物」）',
   widgets: [{ name: PET_WIDGET, data: (s, c) => petWidgetView(s, c.meId, c.nowIso, c.lockedModules) }],
 };

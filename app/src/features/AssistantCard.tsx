@@ -4,6 +4,7 @@ import { Chip, ConfirmCard, SegmentedControl, type ConfirmField } from '../compo
 import { CARD_TITLE, cardEffects, type Card, type CardFields } from '../data/assistant';
 import type { SyncState } from '../data/sync';
 import { activeVehicles } from '../modules/vehicle/data';
+import { goalViews } from '../modules/plans/data';
 import { useTheme } from '../theme';
 
 const VEHICLE_TYPES: RecordType[] = ['Fuel', 'Charge', 'Service', 'Repair', 'Parking'];
@@ -49,6 +50,20 @@ export function cardFields(card: Card, err?: { field: string; error: string }): 
         { key: 'quantity', label: '數量', value: f.quantity, keyboard: 'decimal-pad', error: e('quantity') },
         { key: 'unit', label: '單位', value: f.unit, error: e('unit') },
       ];
+    case 'todo':
+      return [{ key: 'title', label: '待辦', value: v('title'), error: e('title') }, { key: 'date', label: '到期日', value: f.date, error: e('date') }];
+    case 'goalDeposit':
+      return [
+        { key: 'title', label: '目標', value: v('title'), error: e('title') },
+        { key: 'amount', label: '金額 NT$', value: f.amount, keyboard: 'number-pad', error: e('amount') },
+        { key: 'date', label: '日期', value: f.date, error: e('date') },
+      ];
+    case 'goalCreate':
+      return [
+        { key: 'title', label: '目標名稱', value: v('title'), error: e('title') },
+        { key: 'amount', label: '目標金額 NT$', value: f.amount, keyboard: 'number-pad', error: e('amount') },
+        { key: 'date', label: '目標日', value: f.date, error: e('date') },
+      ];
     case 'meal':
       return [{ key: 'title', label: '內容', value: v('title'), error: e('title') }, { key: 'date', label: '日期', value: f.date, error: e('date') }];
     case 'billRemind':
@@ -69,7 +84,7 @@ export function cardFields(card: Card, err?: { field: string; error: string }): 
   }
 }
 
-const cardName = (c: Card) => (c.kind === 'vehicle' ? RECORD_LABEL[c.fields.recordType ?? 'Fuel'] : ['entry', 'billPaid', 'plan', 'meal', 'billRemind'].includes(c.kind) ? c.fields.title || '未填' : c.fields.item || '未填');
+const cardName = (c: Card) => (c.kind === 'vehicle' ? RECORD_LABEL[c.fields.recordType ?? 'Fuel'] : ['entry', 'billPaid', 'plan', 'meal', 'billRemind', 'todo', 'goalDeposit', 'goalCreate'].includes(c.kind) ? c.fields.title || '未填' : c.fields.item || '未填');
 
 /** AI 確認卡（欄位、連動結果、類別切換）；寫入由呼叫端的 onConfirm 經 mutations 完成 */
 export function AssistantCard({ card, sync, error, onChange, onConfirm, onCancel, onOpen, testID = 'ai-card' }: {
@@ -113,7 +128,14 @@ export function AssistantCard({ card, sync, error, onChange, onConfirm, onCancel
         ) : null}
       </View>
     );
-  } else if (card.kind === 'plan' || card.kind === 'billRemind') {
+  } else if (card.kind === 'goalDeposit') {
+    const goals = goalViews(sync, f.date).goals;
+    extra = goals.length > 1 ? (
+      <View style={{ paddingTop: t.space[2], flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+        {goals.map((g) => <Chip key={g.id} label={g.name} selected={f.title === g.name} role="radio" onPress={() => set({ title: g.name }, 'title')} testID={`ai-card-goal-${g.name}`} />)}
+      </View>
+    ) : null;
+  } else if (card.kind === 'plan' || card.kind === 'billRemind' || card.kind === 'todo') {
     extra = <View style={{ paddingTop: t.space[2] }}><SegmentedControl value={f.repeat ?? 'None'} onChange={(v) => set({ repeat: v })} options={[{ value: 'None', label: '不重複' }, { value: 'Weekly', label: '每週' }, { value: 'Monthly', label: '每月' }, { value: 'Yearly', label: '每年' }]} testID="ai-card-repeat" /></View>;
   }
   return (

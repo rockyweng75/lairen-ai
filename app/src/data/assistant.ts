@@ -5,15 +5,16 @@ import { liveRows, type SyncState } from './sync';
 import { appModules } from '../modules/registry';
 import type { EntryFields, ShoppingRow } from '../modules/ledger/data';
 import { activeVehicles } from '../modules/vehicle/data';
+import { goalViews, type GoalView } from '../modules/plans/data';
 import { actionFor, contactActions, matchContactName, type ContactAction, type ContactActionKind } from '@home/shared';
 import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping' | 'todo' | 'goalDeposit' | 'goalCreate';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購', todo: '新增待辦', goalDeposit: '存入目標', goalCreate: '新增存錢目標' };
 /** ＃108：卡片所屬模組（上鎖時確認前要求解鎖） */
-export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory' };
+export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory', todo: 'plans', goalDeposit: 'plans', goalCreate: 'plans' };
 
 export interface CardFields {
   item: string;
@@ -112,7 +113,7 @@ export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, r
  * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
 export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hidden?: ReadonlySet<string> } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
-  const ctx = { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: activeVehicles(s).map((v) => v.name) };
+  const ctx = { today, goals: goalViews(s, today).goals.map((g) => g.name), items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: activeVehicles(s).map((v) => v.name) };
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
   if (mode === 'rules') return rules();
@@ -156,6 +157,25 @@ export function matchItem(s: SyncState, name: string | null, tracking: 'Consumab
   const hits = list.filter((i) => i.name.includes(q) || q.includes(i.name));
   return hits.sort((a, b) => Math.abs(a.name.length - q.length) - Math.abs(b.name.length - q.length))[0] ?? null;
 }
+
+/** 比對存錢目標：完全相同優先，其次互相包含（「旅遊」對到「日本旅遊」）；只有一個目標時沒說名稱也算 */
+export function matchGoal(s: SyncState, name: string | null | undefined, today: string): GoalView | null {
+  const list = goalViews(s, today).goals;
+  const q = (name ?? '').replace(/\s/g, '').replace(/(存錢|儲蓄)?(目標|基金)$/, '');
+  if (!q) return list.length === 1 ? list[0] : null;
+  const exact = list.find((g) => g.name === (name ?? '').trim());
+  if (exact) return exact;
+  const hits = list.filter((g) => g.name.includes(q) || q.includes(g.name.replace(/(存錢|儲蓄)?(目標|基金)$/, '')));
+  return hits.length === 1 ? hits[0] : hits.sort((a, b) => Math.abs(a.name.length - q.length) - Math.abs(b.name.length - q.length))[0] ?? null;
+}
+
+const goalLine = (g: GoalView) => `「${g.name}」已存 ${formatNtd(g.saved)}／${formatNtd(g.targetAmount)}（${Math.round(g.status.progress * 100)}%）`
+  + (g.status.done ? '，已達成' : `，還差 ${formatNtd(g.status.remaining)}${g.status.overdue ? '，已過目標日' : `，每月約存 ${formatNtd(g.status.monthly)}`}`);
+
+/** 助手新增的目標顏色（tokens 的計劃色；目標頁可再改） */
+const GOAL_COLOR = 'plans';
+/** 新增目標沒說目標日：一年後 */
+const yearLater = (today: string) => `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
 
 export interface RespondOpts {
   onlineProvider?: string | null;
@@ -211,6 +231,26 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
         return { text: '幫你記下這筆繳費，確認後會記進家計簿：', card: { kind: 'billPaid', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), category: /電|水|瓦斯|網路|電話|手機/.test(intent.title ?? '') ? 'utility' : 'other', entryType: 'Expense', date: intent.date ?? today } } };
       }
       return { text: '幫你設定繳費提醒，確認後會加到家庭計劃的待辦：', card: { kind: 'billRemind', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), date: intent.date ?? today, repeat: intent.repeat ?? 'Monthly' } } };
+    case 'shopping_add': {
+      const card = shoppingCard(s, intent.item ?? '', intent.quantity, intent.unit, today);
+      return { text: '幫你加到採購清單，確認後才會加入：', card };
+    }
+    case 'todo':
+      return { text: '幫你整理成待辦，確認後會加到家庭計劃：', card: { kind: 'todo', state: 'pending', fields: { ...blank, title: intent.title ?? '', date: intent.date ?? today, repeat: intent.repeat ?? 'None' } } };
+    case 'goal': {
+      const goals = goalViews(s, today).goals;
+      if (intent.goalAction === 'create') {
+        return { text: '幫你整理成存錢目標，確認後才會新增：', card: { kind: 'goalCreate', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), date: intent.date && intent.date > today ? intent.date : yearLater(today) } } };
+      }
+      if (!goals.length) return { text: '還沒有存錢目標。可以說「新增存錢目標 日本旅遊 5萬 明年底」，或到目標頁新增。', link: { label: '前往目標', href: '/plans/goals' } };
+      const g = matchGoal(s, intent.title, today);
+      if (intent.goalAction === 'deposit') {
+        return { text: `幫你存進${g ? `「${g.name}」` : `目標，家裡有 ${goals.length} 個目標，請選是哪一個`}，確認後會記進家計簿的儲蓄：`, card: { kind: 'goalDeposit', state: 'pending', fields: { ...blank, title: g?.name ?? '', amount: amt(intent.amount), date: intent.date ?? today } } };
+      }
+      if (g && intent.title) return { text: `${goalLine(g)}。`, link: { label: '前往目標', href: '/plans/goals' } };
+      if (intent.title) return { text: `沒有叫「${intent.title}」的目標。${goals.slice(0, 3).map(goalLine).join('；')}。`, link: { label: '前往目標', href: '/plans/goals' } };
+      return { text: `${goals.slice(0, 3).map(goalLine).join('；')}${goals.length > 3 ? `，還有 ${goals.length - 3} 個目標` : ''}。`, link: { label: '前往目標', href: '/plans/goals' } };
+    }
     case 'life_query':
       // 實際內容由畫面讀生活資訊快取回答（lifeAnswer）；這裡只是沒有快取時的退路
       return { text: '生活資訊在這裡看：', link: { label: '前往生活資訊', href: '/life' } };
@@ -292,6 +332,15 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     }
     case 'plan': return [`加入家庭計劃 ${f.date.replace(/-/g, '/')}${f.time ? ` ${f.time}` : ''}${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'meal': return [`家庭計劃 ${f.date.replace(/-/g, '/')} 顯示「${f.title}」，家人都看得到`];
+    case 'todo': return [`加入待辦，${f.date.replace(/-/g, '/')} 到期${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
+    case 'goalDeposit': {
+      const n = num(f.amount ?? '');
+      return [`存入「${f.title || '未選'}」${n ? formatNtd(n) : ''}`, '家計簿記一筆儲蓄轉帳（不算支出）'];
+    }
+    case 'goalCreate': {
+      const n = num(f.amount ?? '');
+      return [`新增存錢目標，${f.date.replace(/-/g, '/')} 前存到${n ? ` ${formatNtd(n)}` : '目標金額'}`];
+    }
     case 'shopping': {
       const it = matchItem(s, f.item, 'Consumable');
       return [`加入採購清單「${it?.name ?? f.item}」${f.quantity} ${f.unit}${it ? '' : '（家裡沒有登記，先用文字記下）'}`];
@@ -331,6 +380,8 @@ export interface ConfirmCtx {
   /** 目前成員（行程指派、車輛紀錄、個人帳） */
   me?: string | null;
   meName?: string;
+  /** 今天（YYYY-MM-DD；測試用，預設裝置日期） */
+  today?: string;
   /** 個人帳加密（session.sealPersonal）；沒有時不能記個人帳 */
   seal?: (f: EntryFields) => string;
 }
@@ -361,6 +412,23 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     const m = mutations.addShopping({ itemId: it?.id ?? null, name: it?.name ?? f.item.trim(), quantity: q, unit: (f.unit || it?.baseUnit || '個').trim() });
     return { mutation: m, result: { text: `已把「${it?.name ?? f.item.trim()}」加入採購清單`, href: '/shopping' } };
   }
+  if (c.kind === 'goalDeposit') {
+    const today = ctx.today ?? new Date().toISOString().slice(0, 10);
+    const goals = goalViews(s, today).goals;
+    const g = matchGoal(s, f.title, today);
+    if (!g) return { field: 'title', error: goals.length ? `請選擇目標（${goals.map((x) => x.name).join('、')}）` : '還沒有存錢目標' };
+    if (amount == null) return { field: 'amount', error: '請輸入金額' };
+    const m = mutations.deposit(g, amount, f.date, ctx.me ?? null);
+    if (typeof m === 'string') return { field: 'amount', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已存入「${g.name}」${formatNtd(amount)}`, href: '/plans/goals' } };
+  }
+  if (c.kind === 'goalCreate') {
+    if (amount == null) return { field: 'amount', error: '請輸入目標金額' };
+    const today = ctx.today ?? new Date().toISOString().slice(0, 10);
+    const m = mutations.saveGoal(null, { name: f.title ?? '', targetAmount: amount, targetDate: f.date, color: GOAL_COLOR, startDate: today });
+    if (typeof m === 'string') return { field: m.includes('名稱') ? 'title' : m.includes('金額') ? 'amount' : 'date', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已新增目標「${(f.title ?? '').trim()}」`, href: '/plans/goals' } };
+  }
   if (c.kind === 'vehicle') {
     const list = activeVehicles(s);
     const v = list.find((x) => x.name === (f.vehicle ?? '').trim());
@@ -373,20 +441,20 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     if (typeof m === 'string') return { field: m.includes('里程') ? 'odometer' : m.includes('數量') ? 'liters' : 'amount', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記錄${v.name}${RECORD_LABEL[type]} ${formatNtd(amount)}`, href: '/vehicle' } };
   }
-  if (c.kind === 'plan' || c.kind === 'meal' || c.kind === 'billRemind') {
+  if (c.kind === 'plan' || c.kind === 'meal' || c.kind === 'billRemind' || c.kind === 'todo') {
     const time = (f.time ?? '').trim();
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { field: 'time', error: '時間格式應為 HH:MM' };
     const title = (f.title ?? '').trim();
-    if (!title) return { field: 'title', error: c.kind === 'billRemind' ? '請輸入帳單名稱' : '請輸入標題' };
+    if (!title) return { field: 'title', error: c.kind === 'billRemind' ? '請輸入帳單名稱' : c.kind === 'todo' ? '請輸入待辦內容' : '請輸入標題' };
     const fullTitle = c.kind === 'meal' ? `${ctx.meName ? `${ctx.meName} ` : ''}${title}` : c.kind === 'billRemind' ? `繳${title.replace(/^繳/, '')}${amount ? ` ${formatNtd(amount)}` : ''}` : title;
     const m = mutations.savePlan(null, {
-      kind: c.kind === 'billRemind' ? 'Todo' : 'Event', title: fullTitle, startDate: f.date, endDate: null,
+      kind: c.kind === 'billRemind' || c.kind === 'todo' ? 'Todo' : 'Event', title: fullTitle, startDate: f.date, endDate: null,
       allDay: c.kind !== 'plan' || !time, startTime: c.kind === 'plan' && time ? time : null,
-      repeat: c.kind === 'meal' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'plan' && time ? 'Min30' : 'None',
+      repeat: c.kind === 'meal' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'todo' ? 'None' : c.kind === 'plan' && time ? 'Min30' : 'None',
       assignees: c.kind === 'meal' && ctx.me ? [ctx.me] : [],
     });
     if (typeof m === 'string') return { field: m.includes('時間') ? 'time' : m.includes('標題') ? 'title' : 'date', error: m };
-    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已加入「${fullTitle}」`, href: c.kind === 'billRemind' ? '/plans/todos' : '/plans' } };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已加入「${fullTitle}」`, href: c.kind === 'billRemind' || c.kind === 'todo' ? '/plans/todos' : '/plans' } };
   }
 
   if (c.kind === 'expiry') {

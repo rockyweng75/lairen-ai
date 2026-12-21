@@ -36,6 +36,8 @@ data class Intent(
     val direction: String? = null,
     val tool: String? = null,
     val minutes: Double? = null,
+    /** 存錢目標：deposit／create／query（名稱放 title、目標日放 date） */
+    val goalAction: String? = null,
 ) {
     fun summary(): String = buildList {
         add(intent)
@@ -57,11 +59,13 @@ data class Intent(
             "query_stock", "purchase", "consume", "discard", "asset_event",
             "ledger_entry", "vehicle_event", "plan_event", "meal_rsvp", "bill",
             "life_query", "contact_action", "navigate", "circle_lend", "tool",
+            "shopping_add", "todo", "goal",
             "needs_cloud", "unknown",
         )
         val RECORD_TYPES = setOf("Fuel", "Charge", "Service", "Repair", "Parking")
         val LIFE_TOPICS = setOf("weather", "rain", "air", "oil", "suspension", "invoice", "fx", "gold", "rail", "bus", "holiday", "alert")
-        val NAV_TARGETS = setOf("ledger", "budget", "report", "items", "shopping", "locations", "plans", "todos", "vehicle", "life", "due", "notifications", "settings", "circles", "contacts", "history")
+        val NAV_TARGETS = setOf("ledger", "budget", "report", "items", "shopping", "locations", "plans", "todos", "vehicle", "life", "due", "notifications", "settings", "circles", "contacts", "history",
+            "pet", "meals", "goals", "polls", "anniversaries", "bills", "insurance", "tools", "scan", "devices")
         fun fmt(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
     }
 }
@@ -133,6 +137,7 @@ object IntentParser {
             direction = o.str("direction")?.takeIf { it in setOf("lend", "borrow") },
             tool = o.str("tool")?.takeIf { it in setOf("timer", "dinner") },
             minutes = o.num("minutes")?.takeIf { it > 0 && it <= 1440 },
+            goalAction = (o.str("goal_action") ?: o.str("goalAction"))?.takeIf { it in setOf("deposit", "create", "query") },
         )
 
         // 依意圖檢查必要欄位：缺了就視為本機解析失敗，交給雲端
@@ -154,6 +159,15 @@ object IntentParser {
             "navigate" -> if (r.target == null) "target" else null
             "circle_lend" -> if (r.item == null) "item" else null
             "tool" -> if (r.tool == null) "tool" else null
+            "shopping_add" -> if (r.item == null) "item" else null
+            "todo" -> if (r.title == null) "title" else null
+            "goal" -> when {
+                r.goalAction == null -> "goal_action"
+                r.goalAction == "deposit" && r.amount == null -> "amount"
+                r.goalAction == "create" && r.title == null -> "title"
+                r.goalAction == "create" && r.amount == null -> "amount"
+                else -> null
+            }
             else -> null
         }
         if (missing != null) return ParseResult.Invalid("缺少必要欄位 $missing")
