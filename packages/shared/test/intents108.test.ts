@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf, ruleSuggestions, pickItem } from '../src/ai/intent';
 import { cnAmount, normalize } from '../src/ai/intentText';
+import { canonicalOf, STORE_ALIASES } from '../src/ai/intentText';
+import { matchContactName } from '../src/contacts';
 import { goalDate } from '../src/ai/intentRules';
 
 const today = '2026-11-28'; // 週六
@@ -331,5 +333,56 @@ describe('#108 模組、說明與快速指令', () => {
     const list = quickCommandsFor('vehicle', (m) => m !== 'ledger');
     expect(list[0].module).toBe('vehicle');
     expect(list.some((c) => c.module === 'ledger')).toBe(false);
+  });
+});
+
+describe('沒有 AI 模型：名詞同義說法（商店、帳單、分類、稱謂、蔬果）', () => {
+  const today = '2026-12-21';
+  const p = (s: string, items: string[] = []) => ruleParse(s, { today, items });
+  it('商店統一名稱', () => {
+    expect(p('在全聯福利中心買了衛生紙 199 元', ['衛生紙']).store).toBe('全聯');
+    expect(p('Costco 買了牛奶 2 瓶 300', ['牛奶']).store).toBe('好市多');
+    expect(p('在小七買了咖啡 55 元').store).toBe('7-11');
+    expect(p('在蝦皮購物買了洗衣精 299 元', ['洗衣精']).store).toBe('蝦皮');
+    // OK 繃不是 OK 超商
+    expect(p('買了OK繃 50 元', ['OK繃']).store).toBeNull();
+    expect(canonicalOf('惠康超市', STORE_ALIASES)).toBe('頂好');
+  });
+  it('帳單統一名稱', () => {
+    expect(p('繳了台電帳單 1350')).toMatchObject({ intent: 'bill', title: '電費', billAction: 'paid', amount: 1350 });
+    expect(p('提醒我每月 20 號繳寬頻費')).toMatchObject({ intent: 'bill', title: '網路費', dueDay: 20 });
+    expect(p('天然氣費繳了 480')).toMatchObject({ intent: 'bill', title: '瓦斯費' });
+    expect(p('每月 5 號繳租金 15000')).toMatchObject({ intent: 'bill', title: '房租', amount: 15000 });
+    expect(p('繳了卡費')).toMatchObject({ intent: 'bill', title: '信用卡費' });
+  });
+  it('家計簿分類的說法', () => {
+    const c = (s: string) => p(s).category;
+    expect(c('火鍋 680')).toBe('dining');
+    expect(c('消夜 150')).toBe('dining');
+    expect(c('台鐵 320')).toBe('transport');
+    expect(c('YouBike 20')).toBe('transport');
+    expect(c('健身房 1200')).toBe('fun');
+    expect(c('Spotify 149')).toBe('fun');
+    expect(c('牙醫 500')).toBe('other');
+    expect(c('有線電視 600')).toBe('utility');
+  });
+  it('蔬果肉品的台灣說法', () => {
+    expect(pickItem('土豆還剩多少', ['花生', '馬鈴薯'])).toBe('花生');
+    expect(pickItem('洋芋用完了', ['花生', '馬鈴薯'])).toBe('馬鈴薯');
+    expect(pickItem('記得買包心菜', ['高麗菜'])).toBe('高麗菜');
+    expect(pickItem('西紅柿快過期', ['番茄'])).toBe('番茄');
+    expect(pickItem('買了起士片', ['起司'])).toBe('起司');
+    // 單字「蔥」不會對到「洋蔥」
+    expect(pickItem('洋蔥還剩多少', ['青蔥'])).toBeNull();
+    expect(pickItem('買了一把蔥', ['青蔥'])).toBe('青蔥');
+  });
+  it('稱謂同義說法', () => {
+    const list = [{ name: '媽媽' }, { name: '老公' }, { name: '管理室' }, { name: '王師傅' }];
+    expect(matchContactName(list, '老媽')?.name).toBe('媽媽');
+    expect(matchContactName(list, '母親')?.name).toBe('媽媽');
+    expect(matchContactName(list, '先生')?.name).toBe('老公');
+    expect(matchContactName(list, '警衛室')?.name).toBe('管理室');
+    expect(matchContactName(list, '王師父')?.name).toBe('王師傅');
+    expect(matchContactName(list, '老爸')).toBeNull();
   });
 });

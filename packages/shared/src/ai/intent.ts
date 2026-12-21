@@ -7,10 +7,10 @@ import { APP_NAME } from '../brand';
 import { addDays } from '../stock';
 import { emptyIntent, INTENT_DEFS, INTENTS, NAV_TARGETS, type Intent, type IntentKind, type LifeTopic, type NavTarget } from './intentCatalog';
 import { earlyRules, planRule } from './intentRules';
-import { clean, cnNumber, futureDate, normalize, pick, pickItem, relDate, timeOf, UNITS } from './intentText';
+import { canonicalOf, clean, cnNumber, futureDate, normalize, pick, pickItem, relDate, STORE_ALIASES, timeOf, UNITS } from './intentText';
 
 export * from './intentCatalog';
-export { futureDate, ITEM_ALIASES, pickItem, timeOf } from './intentText';
+export { BILL_ALIASES, canonicalOf, futureDate, ITEM_ALIASES, pickItem, STORE_ALIASES, timeOf } from './intentText';
 
 /** 模型偶爾會包 ```json 或多講話：抓出第一個完整 JSON 物件 */
 export function extractJson(raw: string): string | null {
@@ -155,8 +155,6 @@ JSON 欄位（沒提到的填 null，不要猜）：
 
 // ── 內建規則解析：沒有 Gemini 的裝置（網頁、iPhone、不支援的 Android）或本機失敗時使用 ──
 
-const STORES = ['全聯', '好市多', 'Costco', '家樂福', '大潤發', '愛買', '7-11', '7-ELEVEN', '小七', '全家', '萊爾富', 'OK', '屈臣氏', '康是美', '寶雅', 'IKEA', '宜家', 'momo', '蝦皮', '美廉社', '頂好', '楓康', '日藥本舖', '大樹', '藥局', '菜市場', '市場'];
-
 export interface RuleContext { today: string; items?: string[]; assets?: string[]; vehicles?: string[]; circles?: string[]; goals?: string[] }
 
 /** 內建規則解析（離線、無模型也能用；準確度以測試集與 INTENT_DEFS 例句驗證） */
@@ -198,7 +196,7 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
 
   if (/買了|買到|購買|採購|買/.test(t)) {
     r.intent = 'purchase';
-    r.store = pick(t, STORES) ?? (t.match(/在(.{1,8}?)買/)?.[1] ?? null);
+    r.store = canonicalOf(t, STORE_ALIASES) ?? (t.match(/在(.{1,8}?)買/)?.[1] ?? null);
     const after = t.split(/買了|買到|購買|採購|買/).slice(1).join('');
     r.item = item ?? strip(after.replace(/^[^\p{Script=Han}A-Za-z0-9]+/u, ''));
     return r;
