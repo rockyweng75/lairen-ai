@@ -3,6 +3,7 @@
  * 全部是純函式；狀態、經驗值、等級都不存，一律由家裡現有的資料推算（避免同步衝突）。
  * 只存 Pet（id＝成員 id）：名字、部位、背景（docs/data-model.md §12）。
  */
+import { PET_BG_DECOR_OPTIONS, PET_FURNITURE_OPTIONS } from './petPropArt';
 import { addDays } from './stock';
 import type { PetFace, PetTime } from './petArt';
 import { petPropX } from './petArt';
@@ -101,14 +102,18 @@ export const PET_SCENE_LABEL: Record<PetSceneKey, string> = { time: '時段', se
 export const PET_PROPS = [['bed', '窩', 1], ['bowl', '碗', 1], ['ball', '球', 1], ['plant', '盆栽', 1], ['flowers', '花圃', 2], ['tree', '樹', 2], ['fence', '圍籬', 4], ['lamp', '路燈', 4],
   ['rug', '地墊', 1], ['toybox', '玩具箱', 2], ['cushion', '坐墊', 2], ['sofa', '沙發', 3], ['cattree', '貓跳台', 3], ['fishtank', '魚缸', 5], ['swing', '鞦韆', 6],
   ['shelf', '小書櫃', 2], ['balloons', '氣球', 3], ['tent', '帳篷', 4], ['pool', '戲水池', 5], ['piano', '小鋼琴', 8],
-  ['mailbox', '信箱', 2], ['bench', '長椅', 3], ['clock', '落地鐘', 4], ['hammock', '吊床', 6], ['telescope', '望遠鏡', 7]] as const satisfies readonly PetOption[];
+  ['mailbox', '信箱', 2], ['bench', '長椅', 3], ['clock', '落地鐘', 4], ['hammock', '吊床', 6], ['telescope', '望遠鏡', 7],
+  /* 第二批：背景裝置 30 種、傢俱 30 種（petPropArt.ts） */
+  ...PET_BG_DECOR_OPTIONS, ...PET_FURNITURE_OPTIONS] as const satisfies readonly PetOption[];
 export type PetProp = (typeof PET_PROPS)[number][0];
 
 /** layout：玩家自己擺的位置（擺設 → 橫向位置 x，畫面寬 400）；沒設定的用預設位置 */
 export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[]; layout?: Partial<Record<PetProp, number>> };
 
 /** 可以自己移動位置的擺設（花圃、樹、圍籬是背景，球會被玩，位置固定） */
-export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope'];
+export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope', ...PET_FURNITURE_OPTIONS.map((o) => o[0])];
+/** 背景裝置（位置固定，畫在場景圖層）：舊的花圃、樹、圍籬＋第二批 30 種 */
+export const PET_BG_PROPS: readonly PetProp[] = ['flowers', 'tree', 'fence', ...PET_BG_DECOR_OPTIONS.map((o) => o[0])];
 export const PET_PROP_X_MIN = 20;
 export const PET_PROP_X_MAX = 380;
 /** 移動一次的距離 */
