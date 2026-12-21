@@ -204,6 +204,11 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     const arFrame = p.frameLocator('[data-testid="pet-ar-pet"] iframe');
     check(await arFrame.locator('#pa g').count() > 5, 'AR：相機畫面上畫出寵物');
     check(await p.getByTestId('pet-ar-shadow').isVisible(), 'AR：寵物腳底有影子');
+    // 合照動作：選「揮手」寵物先做一次，按鈕呈選取
+    await p.getByTestId('pet-ar-pose-wave').click();
+    await p.waitForTimeout(300);
+    check((await p.getByTestId('pet-ar-say').textContent()).includes('揮手'), 'AR：選「揮手」動作，寵物擺好姿勢等合照');
+    await p.getByTestId('pet-ar-pose-sit').click();
     check(await arFrame.locator('#c_ground *').count() === 0 && await arFrame.locator('#sky *').count() === 0, 'AR：不畫背景與擺設');
     await p.getByTestId('pet-ar-pat').click();
     await p.waitForTimeout(300);
