@@ -50,7 +50,7 @@ describe('追問：下一句補上', () => {
   it('不用填、算了、新指令', () => {
     expect(talk('買了衛生紙', '不用填').r).toMatchObject({ kind: 'skip', intent: { item: '衛生紙' } });
     expect(talk('午餐', '算了').r).toEqual({ kind: 'cancel' });
-    expect(talk('午餐', '晚餐 250').r).toEqual({ kind: 'new' });
+    expect(talk('午餐', '晚餐 250').r).toMatchObject({ kind: 'filled', intent: { title: '晚餐', amount: 250 } });
     expect(talk('買了衛生紙', '牛奶還剩多少').r).toEqual({ kind: 'new' });
   });
   it('說得完整就不追問', () => {

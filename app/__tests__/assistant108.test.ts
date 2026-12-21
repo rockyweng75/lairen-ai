@@ -1,4 +1,5 @@
 import { applyOp, emptyMaterialized, HlcClock, ruleParse, type Op } from '@home/shared';
+import { applyCardEdit, listAnswer, spendAnswer, talkReply } from '../src/data/assistantTalk';
 import { cardEffects, confirmCard, continueFollowUp, planFollowUp, respond, type Card } from '../src/data/assistant';
 import { entryViews } from '../src/modules/ledger/data';
 import { formatLifeAnswer } from '../src/modules/life/answer';
@@ -109,6 +110,37 @@ describe('追問：缺什麼就問一句，下一句補上', () => {
     expect(planFollowUp(d.s, ruleParse('午餐', { today }), '午餐', today, { enabled: (m) => m !== 'ledger' }).ask).toBeNull();
     expect(planFollowUp(d.s, ruleParse('午餐 120', { today }), '午餐 120', today).ask).toBeNull();
     expect(planFollowUp(d.s, ruleParse('講個笑話', { today }), '講個笑話', today).ask).toBeNull();
+  });
+});
+
+describe('對話輔助：改卡片、花費、清單', () => {
+  it('「改成 150」改還沒確認的卡片；這張卡沒有那一格就不改', () => {
+    const d = device();
+    const card = respond(d.s, ruleParse('午餐 120', { today }), today).card!;
+    expect(applyCardEdit(card, { amount: 150 })).toMatchObject({ card: { fields: { amount: '150' } }, text: '已把金額改成 NT$ 150，確認後才會寫入。' });
+    expect(applyCardEdit(card, { date: '2026-11-27' })?.card.fields.date).toBe('2026-11-27');
+    expect(applyCardEdit(card, { quantity: 2 })).toBeNull();
+    expect(talkReply('thanks', 'x')).toBe('不客氣！還有需要再叫我。');
+  });
+  it('這個月花了多少：只算共用帳', () => {
+    const d = device();
+    for (const q of ['午餐 120', '計程車 260', '晚餐 300']) {
+      const ok = confirmCard(d.s, respond(d.s, ruleParse(q, { today }), today).card!, `m-${q}`, { today });
+      if ('error' in ok) throw new Error(ok.error);
+      d.run(ok.mutation);
+    }
+    expect(spendAnswer(d.s, { range: 'month', type: 'Expense' }, today)).toBe('這個月共用帳支出 NT$ 680，共 3 筆（餐飲 NT$ 420、交通 NT$ 260）。');
+    expect(spendAnswer(d.s, { range: 'month', type: 'Income' }, today)).toBe('這個月共用帳還沒有收入紀錄。');
+  });
+  it('什麼快過期、冰箱有什麼', () => {
+    const d = device();
+    const fridge = d.run(mutations.createLocation({ name: '冰箱', parentId: null }, 0)).ids!.id;
+    d.run(mutations.createConsumable({ name: '鮮奶', baseUnit: '瓶', conversions: [], safetyStock: null, trackExpiry: true, defaultLocationId: fridge, tags: [], initial: { quantity: 2, unit: '瓶', expiryDate: '2026-11-30', locationId: fridge } }));
+    d.run(mutations.createConsumable({ name: '衛生紙', baseUnit: '包', conversions: [], safetyStock: 5, trackExpiry: false, defaultLocationId: null, tags: [], initial: { quantity: 1, unit: '包', expiryDate: null, locationId: null } }));
+    expect(listAnswer(d.s, { kind: 'expiring' }, today).text).toBe('7 天內到期：鮮奶（11/30）。');
+    expect(listAnswer(d.s, { kind: 'location', place: '冰箱' }, today).text).toBe('冰箱裡有：鮮奶。');
+    expect(listAnswer(d.s, { kind: 'location', place: '陽台' }, today).text).toBe('還沒有叫「陽台」的位置。');
+    expect(listAnswer(d.s, { kind: 'low' }, today).text).toContain('快用完：衛生紙');
   });
 });
 

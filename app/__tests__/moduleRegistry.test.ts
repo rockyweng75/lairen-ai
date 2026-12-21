@@ -65,7 +65,7 @@ const INTEGRATION: Record<string, string> = {
   'data/history.ts': '異動紀錄彙整', 'data/lairen.ts': '搜尋彙整', 'features/Lairen.tsx': '統一入口', 'data/suggest.ts': '主動建議彙整', 'data/suggestActions.ts': '主動建議動作', 'features/SuggestCards.tsx': '主動建議',
   'data/widgets.ts': '桌面小工具（倉管）', 'app/messages.tsx': '訊息附帶物品連結', 'app/contacts/index.tsx': '通訊錄連到車輛保險、設備維修',
   // 助手：意圖目錄、確認卡、照片辨識、手機 AI 函式（意圖 schema 與本機模型同步，暫不拆）
-  'data/assistant.ts': '助手確認卡', 'features/AssistantCard.tsx': '助手確認卡', 'features/useAssistantChat.ts': '助手', 'data/appFunctions.ts': '手機 AI 函式', 'data/photoPipeline.ts': '收據辨識', 'data/onlineScope.ts': '線上送出範圍（親友圈）', 'data/persona.ts': '來人啊語氣（預算）',
+  'data/assistant.ts': '助手確認卡', 'data/assistantTalk.ts': '助手直接回答（花費、快過期、位置）', 'features/AssistantCard.tsx': '助手確認卡', 'features/useAssistantChat.ts': '助手', 'data/appFunctions.ts': '手機 AI 函式', 'data/photoPipeline.ts': '收據辨識', 'data/onlineScope.ts': '線上送出範圍（親友圈）', 'data/persona.ts': '來人啊語氣（預算）',
   // 全家共用的設定與資料
   'data/session.tsx': '個人帳加密（帳目欄位）、親友圈快取清除', 'data/sessionTypes.ts': '個人帳加密（帳目欄位）', 'data/householdBackup.ts': '加密備份', 'data/feedback.ts': '回報問題的診斷摘要', 'features/DiagTracker.tsx': '診斷摘要（生活資訊）',
   'features/useGuides.ts': '使用教學（親友圈）', 'app/guides/index.tsx': '使用教學分組', 'app/onboarding/create.tsx': '首次設定選模組',

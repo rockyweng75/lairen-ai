@@ -78,6 +78,8 @@ export interface ChatMessage {
   contact?: { name: string; actions: ContactAction[]; primary: ContactActionKind | null };
   /** 追問：缺必要欄位時先問一句，使用者的下一句補上這一格（round＝第幾次追問） */
   ask?: FollowUp & { state: 'pending' | 'done'; round: number };
+  /** 這則回覆理解成的意圖（「那牛奶呢？」沿用上一句） */
+  intent?: Intent;
 }
 
 /** ＃110 lairen://add-shopping：加入採購確認卡（比對家裡的物品；沒有的用自由文字） */

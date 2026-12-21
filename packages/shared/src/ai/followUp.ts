@@ -165,7 +165,11 @@ export function fillFollowUp(f: FollowUp, reply: string, ctx: RuleContext & Foll
 
   // 2. 下一句本身就是完整的指令：當新指令
   const alone = ruleParse(raw, ctx);
-  if (alone.intent !== 'unknown' && ruleConfident(alone) && !(f.field === 'title' && alone.intent === f.intent.intent)) return { kind: 'new' };
+  if (alone.intent !== 'unknown' && ruleConfident(alone)) {
+    // 同一種意圖（問「買了什麼？」回「衛生紙 199」）：當成補完整
+    if (alone.intent === f.intent.intent) return { kind: 'filled', intent: { ...alone, store: alone.store ?? f.intent.store } };
+    return { kind: 'new' };
+  }
 
   // 3. 和原本那句合起來再解析一次（「明天」＋「下午三點看牙醫」→ 行程）
   const merged = ruleParse(`${f.input} ${raw}`, ctx);

@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { cancelCommand, editCommand, followOn, listQuery, ruleParse, smallTalk, spendQuery, spendRange, splitCommands } from '../src';
+
+const ctx = { today: '2026-12-21', items: ['衛生紙', '牛奶', '雞蛋', '洗衣精'], goals: ['日本旅遊'], assets: ['冷氣'], vehicles: ['家用車'] };
+const p = (s: string) => ruleParse(s, ctx);
+
+describe('查詢問句不產生確認卡', () => {
+  it('開對應畫面', () => {
+    const nav = (s: string) => p(s).target;
+    expect(nav('今天要做什麼')).toBe('plans');
+    expect(nav('明天有什麼行程')).toBe('plans');
+    expect(nav('這週行程')).toBe('plans');
+    expect(nav('待辦有哪些')).toBe('todos');
+    expect(nav('採購清單有什麼')).toBe('shopping');
+    expect(nav('要買什麼')).toBe('shopping');
+    expect(nav('電費繳了沒')).toBe('bills');
+    expect(nav('帳單什麼時候繳')).toBe('bills');
+    expect(nav('下一筆帳單')).toBe('bills');
+    expect(nav('車子什麼時候保養')).toBe('vehicle');
+    expect(nav('冷氣多久沒洗了')).toBe('items');
+    expect(nav('家裡有什麼快過期')).toBe('due');
+    expect(nav('這個月花了多少')).toBe('report');
+  });
+  it('原本的寫入句不受影響', () => {
+    expect(p('明天下午三點看牙醫').intent).toBe('plan_event');
+    expect(p('繳了電話費').intent).toBe('bill');
+    expect(p('提醒我每月 5 號繳房租').intent).toBe('bill');
+    expect(p('日本旅遊存多少了').intent).toBe('goal');
+    expect(p('衛生紙還剩多少').intent).toBe('query_stock');
+    expect(p('明天會下雨嗎').intent).toBe('life_query');
+  });
+});
+
+describe('更多說法', () => {
+  it('物品＋金額是記採購；紅包與還款是收入；設幾分鐘是計時', () => {
+    expect(p('牛奶 2 瓶 130')).toMatchObject({ intent: 'purchase', item: '牛奶', quantity: 2, amount: 130 });
+    expect(p('全聯 衛生紙 199')).toMatchObject({ intent: 'purchase', item: '衛生紙', amount: 199, store: '全聯' });
+    expect(p('一盒雞蛋 75')).toMatchObject({ intent: 'purchase', item: '雞蛋', amount: 75 });
+    expect(p('媽媽給紅包 2000')).toMatchObject({ intent: 'ledger_entry', entryType: 'Income' });
+    expect(p('給媽媽紅包 2000')).toMatchObject({ intent: 'ledger_entry', entryType: 'Expense' });
+    expect(p('還我 500')).toMatchObject({ entryType: 'Income' });
+    expect(p('幫我設 10 分鐘')).toMatchObject({ intent: 'tool', tool: 'timer', minutes: 10 });
+    expect(p('10 分鐘後叫我')).toMatchObject({ tool: 'timer', minutes: 10 });
+  });
+});
+
+describe('對話輔助', () => {
+  it('閒聊', () => {
+    expect(smallTalk('謝謝')).toBe('thanks');
+    expect(smallTalk('謝謝你的幫忙')).toBe('thanks');
+    expect(smallTalk('嗨')).toBe('hello');
+    expect(smallTalk('你會做什麼')).toBe('help');
+    expect(smallTalk('掰掰')).toBe('bye');
+    expect(smallTalk('謝謝，幫我記午餐 120')).toBeNull();
+  });
+  it('「那牛奶呢？」沿用上一句', () => {
+    expect(followOn(p('衛生紙還剩多少'), '那牛奶呢', ctx)).toMatchObject({ intent: 'query_stock', item: '牛奶' });
+    expect(followOn(p('今天會下雨嗎'), '明天呢?', ctx)).toMatchObject({ intent: 'life_query', topic: 'rain', date: '2026-12-22' });
+    expect(followOn(p('午餐 120'), '晚餐呢', ctx)).toBeNull();
+    expect(followOn(p('衛生紙還剩多少'), '衛生紙用完了', ctx)).toBeNull();
+  });
+  it('修改與取消上一張卡片', () => {
+    expect(editCommand('改成 150', ctx.today)).toEqual({ amount: 150 });
+    expect(editCommand('不對,是 200', ctx.today)).toEqual({ amount: 200 });
+    expect(editCommand('日期改昨天', ctx.today)).toEqual({ date: '2026-12-20' });
+    expect(editCommand('改成明天', ctx.today)).toEqual({ date: '2026-12-22' });
+    expect(editCommand('數量改 3 瓶', ctx.today)).toEqual({ quantity: 3, unit: '瓶' });
+    expect(editCommand('午餐 120', ctx.today)).toBeNull();
+    expect(cancelCommand('剛剛那筆刪掉')).toBe(true);
+    expect(cancelCommand('取消剛剛那筆')).toBe(true);
+    expect(cancelCommand('取消')).toBe(false);
+  });
+  it('一句多筆', () => {
+    expect(splitCommands('買了牛奶 65 和雞蛋 80', ctx)).toEqual(['買了牛奶 65', '買了雞蛋 80']);
+    expect(splitCommands('在全聯買了牛奶 65、雞蛋 80', ctx)).toEqual(['在全聯買了牛奶 65', '在全聯買了雞蛋 80']);
+    expect(splitCommands('午餐 120 晚餐 200', ctx)).toEqual(['午餐 120', '晚餐 200']);
+    expect(splitCommands('昨天午餐 120,晚餐 200', ctx)).toEqual(['昨天午餐 120', '昨天 晚餐 200']);
+    expect(splitCommands('記得買牛奶和雞蛋', ctx)).toEqual(['記得買牛奶', '記得買雞蛋']);
+    expect(splitCommands('牛奶和雞蛋用完了', ctx)).toEqual(['牛奶用完了', '雞蛋用完了']);
+    // 一筆金額、人名並列：不拆
+    expect(splitCommands('買了牛奶和雞蛋 145', ctx)).toEqual(['買了牛奶和雞蛋 145']);
+    expect(splitCommands('帶小明和小華去看牙醫', ctx)).toEqual(['帶小明和小華去看牙醫']);
+  });
+  it('花費與清單查詢', () => {
+    expect(spendQuery('我今天花了多少')).toEqual({ range: 'today', type: 'Expense' });
+    expect(spendQuery('本月支出')).toEqual({ range: 'month', type: 'Expense' });
+    expect(spendQuery('上個月收入多少')).toEqual({ range: 'lastMonth', type: 'Income' });
+    expect(spendQuery('牛奶多少錢')).toBeNull();
+    expect(spendQuery('日本旅遊存了多少')).toBeNull();
+    expect(spendRange('lastMonth', '2026-01-15')).toMatchObject({ from: '2025-12-01', to: '2025-12-31' });
+    expect(spendRange('week', '2026-12-23')).toMatchObject({ from: '2026-12-21', to: '2026-12-23' });
+    expect(listQuery('家裡有什麼快過期')).toEqual({ kind: 'expiring' });
+    expect(listQuery('什麼快用完了')).toEqual({ kind: 'low' });
+    expect(listQuery('冰箱裡有什麼')).toEqual({ kind: 'location', place: '冰箱' });
+    expect(listQuery('保固快到期的有哪些')).toBeNull();
+  });
+});
