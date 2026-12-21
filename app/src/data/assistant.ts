@@ -335,7 +335,7 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     case 'todo': return [`加入待辦，${f.date.replace(/-/g, '/')} 到期${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'goalDeposit': {
       const n = num(f.amount ?? '');
-      return [`存入「${f.title || '未選'}」${n ? ` ${formatNtd(n)}` : ''}`, '家計簿記一筆儲蓄轉帳（不算支出）'];
+      return [`存入「${f.title || '未選'}」${n ? formatNtd(n) : ''}`, '家計簿記一筆儲蓄轉帳（不算支出）'];
     }
     case 'goalCreate': {
       const n = num(f.amount ?? '');
