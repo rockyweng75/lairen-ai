@@ -52,6 +52,13 @@ object TestCases {
             TestCase("今天天氣如何", "life_query"),
             // 無關
             TestCase("講個笑話", "unknown"),
+            // 中文金額、加入採購、待辦、存錢目標（與 @home/shared benchmarkCases 相同）
+            TestCase("午餐一百二", "ledger_entry", amount = 120.0),
+            TestCase("記得買牛奶", "shopping_add", item = "牛奶"),
+            TestCase("提醒我倒垃圾", "todo"),
+            TestCase("存 500 到旅遊基金", "goal", amount = 500.0),
+            TestCase("新增存錢目標 換車 30萬 明年底", "goal", amount = 300000.0),
+            TestCase("旅遊基金存多少了", "goal"),
         )
     }
 }

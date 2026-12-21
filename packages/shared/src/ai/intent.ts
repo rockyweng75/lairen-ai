@@ -266,7 +266,7 @@ export function ruleConfident(r: Intent): boolean {
   }
 }
 
-/** 18 題中文測試集（與 poc/gemini-nano TestCases.kt 相同；日期依當天計算；#108 起「今天天氣如何」是 life_query） */
+/** 24 題中文測試集（與 poc/gemini-nano TestCases.kt 相同；日期依當天計算；#108 起「今天天氣如何」是 life_query；後 6 題是中文金額、加入採購、待辦、存錢目標） */
 export function benchmarkCases(today: string): Array<{ input: string } & Partial<Intent> & { intent: IntentKind }> {
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
   const lastSat = addDays(today, -(((dow - 6 + 7) % 7) || 7));
@@ -289,6 +289,12 @@ export function benchmarkCases(today: string): Array<{ input: string } & Partial
     { input: '下個月預算怎麼抓比較好', intent: 'needs_cloud' },
     { input: '今天天氣如何', intent: 'life_query' },
     { input: '講個笑話', intent: 'unknown' },
+    { input: '午餐一百二', intent: 'ledger_entry', amount: 120 },
+    { input: '記得買牛奶', intent: 'shopping_add', item: '牛奶' },
+    { input: '提醒我倒垃圾', intent: 'todo' },
+    { input: '存 500 到旅遊基金', intent: 'goal', amount: 500 },
+    { input: '新增存錢目標 換車 30萬 明年底', intent: 'goal', amount: 300000 },
+    { input: '旅遊基金存多少了', intent: 'goal' },
   ];
 }
 
