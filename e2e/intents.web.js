@@ -144,6 +144,33 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     check((await confirmLast()).includes('倒垃圾'), '待辦：確認後加入');
     await say('記得買牛奶');
     check((await cardTitle()).includes('加入採購'), '加入採購：確認卡');
+    // 追問：缺什麼就問一句，下一句補上
+    await say('午餐');
+    check((await last()).includes('午餐多少錢？'), '追問：只說「午餐」先問多少錢');
+    await say('一百二');
+    check((await cardTitle()).includes('共用帳記一筆支出 NT$ 120（餐飲）'), '追問：回「一百二」後出記帳卡');
+    await say('繳費');
+    check((await last()).includes('繳哪一筆費用？'), '追問：「繳費」先問哪一筆');
+    const n0 = await A.getByTestId('ai-msg-assistant').count();
+    await A.getByTestId('ai-quick-電費').last().click();
+    await A.waitForFunction((k) => document.querySelectorAll('[data-testid="ai-msg-assistant"]').length > k, n0);
+    check((await last()).includes('電費已經繳了，還是要設定提醒？'), '追問：點「電費」快速回覆後再問繳了沒');
+    await say('算了');
+    check((await last()).includes('好的，取消了'), '追問：說「算了」取消');
+    // 對話輔助：改卡片、一句多筆、閒聊、查詢問句
+    await say('早餐 80');
+    await say('改成 95');
+    check((await last()).includes('已把金額改成 NT$ 95'), '「改成 95」修改上一張卡片');
+    check((await A.getByTestId('ai-card').last().textContent()).includes('95'), '卡片金額跟著改');
+    await say('午餐 120 晚餐 200');
+    check((await A.getByTestId('ai-card').count()) >= 3 && (await cardTitle()).includes('200'), '一句兩筆：拆成兩張確認卡');
+    await say('謝謝');
+    check((await last()).includes('不客氣'), '閒聊：謝謝 → 不客氣');
+    await say('今天要做什麼');
+    await A.waitForURL(/\/plans/);
+    check(true, '「今天要做什麼」開家庭計劃，不產生行程卡');
+    await A.goBack();
+    await A.waitForURL(/\/assistant/);
     await say('講個笑話');
     check((await last()).includes('我可以幫你'), 'unknown：列出能做的事');
     await say('開家計簿');

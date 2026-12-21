@@ -3,7 +3,11 @@ import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useToast, type ToastOptions } from '../components';
-import { CARD_MODULE, confirmCard, matchItem, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { CARD_MODULE, confirmCard, continueFollowUp, matchItem, planFollowUp, respond, understand, type Card, type ChatMessage, type EngineMode, type OnlineModel } from '../data/assistant';
+import { cancelCommand, editCommand, followOn, helpText, listQuery, ruleParse, smallTalk, spendQuery, splitCommands, type FollowUp, type Intent } from '@home/shared';
+import { applyCardEdit, listAnswer, spendAnswer, talkReply } from '../data/assistantTalk';
+import { appModules } from '../modules/registry';
+import { ruleContext } from '../data/assistant';
 import { budgetNotice, decorateReply } from '../data/persona';
 import { usePersona } from './usePersona';
 import { ACCESS_KEY, deviceModelEnabled, type AccessChoices } from '../data/access';
@@ -101,7 +105,76 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: 'rules', text: `把「${odo.name}」里程更新為 ${odo.km.toLocaleString('en-US')} km？開啟快速里程確認後才會寫入。`, link: { label: '確認里程', href: `/vehicle?action=odometer&vehicle=${odo.vehicleId}&km=${odo.km}` }, ...extra });
       return;
     }
+    const fopts = { enabled: (m: Parameters<typeof isModuleOn>[1]) => isModuleOn(sync, m), contacts: contactViews(sync, me?.id ?? null, openPrivate).map((c) => c.name) };
+    // 追問中（10 分鐘內）：這句話先當成上一題的答案
+    const pending = [...msgsRef.current].reverse().find((m) => m.role === 'assistant');
+    if (pending?.ask?.state === 'pending' && Date.now() - Date.parse(pending.at) < 10 * 60 * 1000) {
+      patch(pending.id, { ask: { ...pending.ask, state: 'done' } });
+      const step = continueFollowUp(sync, pending.ask, q, today, fopts);
+      if (step.kind === 'cancel') { append({ role: 'assistant', engine: 'rules', text: '好的，取消了。' }); return; }
+      if (step.kind === 'ask') return askNext(step.ask, pending.ask.round + 1, pending.ask.input, locked);
+      if (step.kind === 'respond') return reply(step.intent, { intent: step.intent, engine: 'rules' as const }, pending.ask.input, locked, extra);
+    }
+    if (await converse(q, today, locked, fopts.contacts, extra)) return;
     const u = await understand(q, sync, today, mode, deviceModel ? ai.engine : null, 8000, mode === 'rules' ? null : onlineModel, { hidden: locked });
+    const plan = planFollowUp(sync, u.intent, q, today, fopts);
+    const mod0 = intentModule(plan.intent);
+    if (mod0 && locked.has(mod0)) return askUnlock(mod0, q);
+    if (plan.ask) return askNext(plan.ask, 1, q, locked, u);
+    return reply(u.intent, u, q, locked, extra);
+  };
+
+  /** 對話輔助（內建規則、只讀本機資料）：閒聊、改卡片、取消、「那牛奶呢」、一句多筆、花費與清單查詢；處理了回傳 true */
+  const converse = async (q: string, today: string, locked: Set<LockKey>, contacts: string[], extra: Partial<ChatMessage>): Promise<boolean> => {
+    const say = (text: string, more: Partial<ChatMessage> = {}) => { append({ role: 'assistant', engine: 'rules', text, ...more }); return true; };
+    const talk = smallTalk(q);
+    if (talk) return say(talkReply(talk, helpText((m) => isModuleOn(sync, m), appModules().flatMap((m) => (m.assistHelp ? [{ module: m.key, line: m.assistHelp }] : [])))));
+    const recent = [...msgsRef.current].reverse().find((m) => m.role === 'assistant' && Date.now() - Date.parse(m.at) < 10 * 60 * 1000);
+    const lastCard = [...msgsRef.current].reverse().find((m) => m.role === 'assistant' && m.card);
+    if (cancelCommand(q) && lastCard?.card) {
+      if (lastCard.card.state === 'pending') { patch(lastCard.id, { card: { ...lastCard.card, state: 'cancelled' } }); return say('已取消剛剛那張卡片，沒有寫入。'); }
+      if (lastCard.card.state === 'confirmed') return say('剛剛那筆已經寫入了，可以到那一頁左滑刪除（刪除後可以復原）。', lastCard.card.result ? { link: { label: '前往查看', href: lastCard.card.result.href } } : {});
+      return say('剛剛那張卡片已經取消了。');
+    }
+    const edit = editCommand(q, today);
+    if (edit && lastCard?.card?.state === 'pending') {
+      const r = applyCardEdit(lastCard.card, edit);
+      if (r) { patch(lastCard.id, { card: r.card }); return say(r.text); }
+    }
+    if (recent?.intent) {
+      const next = followOn(recent.intent, q, { ...ruleContext(sync, today), contacts });
+      if (next) { await reply(next, { intent: next, engine: 'rules' }, q, locked, extra); return true; }
+    }
+    const spend = spendQuery(q);
+    if (spend && isModuleOn(sync, 'ledger')) {
+      if (locked.has('ledger')) { askUnlock('ledger', q); return true; }
+      return say(spendAnswer(sync, spend, today), { link: { label: '前往報表', href: '/ledger/report' } });
+    }
+    const lq = listQuery(q);
+    if (lq && isModuleOn(sync, 'inventory')) {
+      if (locked.has('inventory')) { askUnlock('inventory', q); return true; }
+      const a = listAnswer(sync, lq, today);
+      return say(a.text, { link: { label: '前往查看', href: a.href } });
+    }
+    const parts = splitCommands(q, ruleContext(sync, today));
+    if (parts.length > 1) {
+      say(`分成 ${parts.length} 筆，每筆都確認後才會寫入：`);
+      for (const p of parts) { const it = ruleParse(p, ruleContext(sync, today)); await reply(it, { intent: it, engine: 'rules' }, p, locked, extra); }
+      return true;
+    }
+    return false;
+  };
+
+  /** 追問一句（附快速回覆）；答案在下一句補上 */
+  const askNext = (ask: FollowUp, round: number, q: string, locked: Set<LockKey>, u?: { engine: ChatMessage['engine']; note?: string; provider?: string }) => {
+    const mod = intentModule(ask.intent);
+    if (mod && locked.has(mod)) return askUnlock(mod, q);
+    append({ role: 'assistant', engine: u?.engine ?? 'rules', note: u?.note, provider: u?.provider, text: ask.question, quick: ask.options.length ? ask.options : undefined, ask: { ...ask, state: 'pending', round } });
+  };
+
+  const reply = async (intent: Intent, u: { intent: Intent; engine: ChatMessage['engine']; note?: string; provider?: string }, q: string, locked: Set<LockKey>, extra: Partial<ChatMessage>) => {
+    const today = todayTaipei();
+    u = { ...u, intent };
     const mod = intentModule(u.intent);
     if (mod && locked.has(mod)) return askUnlock(mod, q);
     // ＃108 生活資訊：只讀快取回答（不發請求）
@@ -111,12 +184,12 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
       return;
     }
-    const reply = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined });
+    const res = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined });
     const it = u.intent.intent === 'query_stock' ? matchItem(sync, u.intent.item, 'Consumable') : null;
     const lowStock = it?.low ? { name: it.name, left: `${Math.round(it.stock * 100) / 100} ${it.baseUnit}` } : undefined;
-    const text = withPersona(u.intent, { ...reply, external: extra.external, lowStock });
-    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...reply, ...extra, text });
-    if (reply.navigate) go(reply.navigate);
+    const text = withPersona(u.intent, { ...res, external: extra.external, lowStock });
+    append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...res, ...extra, text, intent: u.intent });
+    if (res.navigate) go(res.navigate);
   };
 
   const send = async (input: string, extra: Partial<ChatMessage> = {}) => {

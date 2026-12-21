@@ -6,7 +6,7 @@ import { appModules } from '../modules/registry';
 import type { EntryFields, ShoppingRow } from '../modules/ledger/data';
 import { activeVehicles } from '../modules/vehicle/data';
 import { goalViews, type GoalView } from '../modules/plans/data';
-import { actionFor, contactActions, matchContactName, type ContactAction, type ContactActionKind } from '@home/shared';
+import { actionFor, contactActions, fillFollowUp, followUpFor, fragmentIntent, matchContactName, type ContactAction, type ContactActionKind, type FollowUp } from '@home/shared';
 import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
@@ -76,6 +76,10 @@ export interface ChatMessage {
   external?: boolean;
   /** issue 106 聯絡：動作圖示列（使用者點了才開撥號畫面或通訊軟體，不自動撥出） */
   contact?: { name: string; actions: ContactAction[]; primary: ContactActionKind | null };
+  /** 追問：缺必要欄位時先問一句，使用者的下一句補上這一格（round＝第幾次追問） */
+  ask?: FollowUp & { state: 'pending' | 'done'; round: number };
+  /** 這則回覆理解成的意圖（「那牛奶呢？」沿用上一句） */
+  intent?: Intent;
 }
 
 /** ＃110 lairen://add-shopping：加入採購確認卡（比對家裡的物品；沒有的用自由文字） */
@@ -108,12 +112,18 @@ export type EngineMode = 'auto' | 'rules';
 
 export interface OnlineModel { config: OnlineConfig; call: (cfg: OnlineConfig, req: OnlineRequest) => Promise<string> }
 
+/** 內建規則用的家裡名稱（物品、設備、車輛、目標；只在本機比對） */
+export function ruleContext(s: SyncState, today: string) {
+  const rows = liveRows<{ name: string; trackingType: string }>(s, 'item');
+  return { today, goals: goalViews(s, today).goals.map((g) => g.name), items: rows.filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: rows.filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: activeVehicles(s).map((v) => v.name) };
+}
+
 /**
  * 理解一句話：本機 Gemini（可用時）→ 內建規則（有把握就直接用）→ 線上模型（有開啟才用）→ 規則結果加說明。
  * 規則看得懂的句子不呼叫線上模型；線上模型只送這句話與家裡的物品名稱。
  */
 export async function understand(text: string, s: SyncState, today: string, mode: EngineMode, local: LocalModel | null, timeoutMs = 8000, online: OnlineModel | null = null, opts: { hidden?: ReadonlySet<string> } = {}): Promise<{ intent: Intent; engine: Engine; note?: string; provider?: string }> {
-  const ctx = { today, goals: goalViews(s, today).goals.map((g) => g.name), items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), assets: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Asset').map((i) => i.name), vehicles: activeVehicles(s).map((v) => v.name) };
+  const ctx = ruleContext(s, today);
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
   if (mode === 'rules') return rules();
@@ -144,6 +154,33 @@ export async function understand(text: string, s: SyncState, today: string, mode
     }
   }
   return rules(note);
+}
+
+// ── 追問（缺什麼就問一句，下一句自動補上） ──
+
+export interface FollowUpOpts { enabled?: (m: IntentModule) => boolean; contacts?: string[] }
+
+/** 要不要先追問：模組沒開時不問（交給 respond 說明）；看不懂的片段（「午餐」「繳費」）先猜意圖 */
+export function planFollowUp(s: SyncState, intent: Intent, input: string, today: string, opts: FollowUpOpts = {}): { intent: Intent; ask: FollowUp | null } {
+  const guess = intent.intent === 'unknown' ? fragmentIntent(input, today) : null;
+  const it = guess ?? intent;
+  if (disabledModuleReply(it, opts.enabled)) return { intent, ask: null };
+  const ctx = ruleContext(s, today);
+  const ask = followUpFor(it, input, { ...ctx, contacts: opts.contacts });
+  return { intent: it, ask };
+}
+
+export type FollowUpStep = { kind: 'ask'; ask: FollowUp } | { kind: 'respond'; intent: Intent } | { kind: 'cancel' } | { kind: 'new' };
+
+/** 用下一句話補上追問的那一格；還缺別的就再問（最多 3 次，之後直接出卡讓使用者在卡上填） */
+export function continueFollowUp(s: SyncState, ask: FollowUp & { round?: number }, reply: string, today: string, opts: FollowUpOpts = {}): FollowUpStep {
+  const ctx = { ...ruleContext(s, today), contacts: opts.contacts };
+  const r = fillFollowUp(ask, reply, ctx);
+  if (r.kind === 'cancel' || r.kind === 'new') return r;
+  if (r.kind === 'skip') return { kind: 'respond', intent: r.intent };
+  const next = followUpFor(r.intent, ask.input, ctx);
+  if (next && next.field !== ask.field && (ask.round ?? 1) < 3) return { kind: 'ask', ask: next };
+  return { kind: 'respond', intent: r.intent };
 }
 
 // ── 比對家裡的物品 ──

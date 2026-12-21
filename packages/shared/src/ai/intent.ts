@@ -230,6 +230,10 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     r.quantity = null; r.unit = null; r.amount = null;
     return r;
   }
+  // 「牛奶 2 瓶 130」「全聯 衛生紙 199」：家裡的物品＋金額，沒有其他動作 → 記採購
+  if (item && r.amount != null && r.amount > 0) {
+    return { ...r, intent: 'purchase', item, store: canonicalOf(t, STORE_ALIASES), date: r.date ?? ctx.today };
+  }
   return planRule(t, ctx.today) ?? (r.date ? { ...emptyIntent('unknown') } : r);
 }
 
