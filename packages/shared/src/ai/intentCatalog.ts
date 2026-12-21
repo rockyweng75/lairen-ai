@@ -10,14 +10,14 @@ export type IntentKind =
   | 'query_stock' | 'purchase' | 'consume' | 'discard' | 'asset_event'
   | 'ledger_entry' | 'vehicle_event' | 'plan_event' | 'meal_rsvp' | 'bill'
   | 'life_query' | 'contact_action' | 'navigate' | 'circle_lend' | 'tool'
-  | 'shopping_add' | 'todo'
+  | 'shopping_add' | 'todo' | 'goal'
   | 'needs_cloud' | 'unknown';
 
 export const INTENTS: readonly IntentKind[] = [
   'query_stock', 'purchase', 'consume', 'discard', 'asset_event',
   'ledger_entry', 'vehicle_event', 'plan_event', 'meal_rsvp', 'bill',
   'life_query', 'contact_action', 'navigate', 'circle_lend', 'tool',
-  'shopping_add', 'todo',
+  'shopping_add', 'todo', 'goal',
   'needs_cloud', 'unknown',
 ];
 
@@ -71,6 +71,8 @@ export interface Intent {
   direction?: 'lend' | 'borrow' | null;
   tool?: ToolKind | null;
   minutes?: number | null;
+  /** 存錢目標：存入（deposit）、新增（create）、問進度（query）；目標名稱放 title、目標日放 date */
+  goalAction?: 'deposit' | 'create' | 'query' | null;
 }
 
 export const emptyIntent = (intent: IntentKind): Intent => ({ intent, item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null });
@@ -143,6 +145,7 @@ export const INTENT_DEFS: Record<Exclude<IntentKind, 'unknown'>, IntentDef> = {
   tool: { kind: 'tool', label: '小工具', module: null, writes: false, examples: ['計時 10 分鐘', '倒數 3 分鐘', '今天吃什麼', '晚餐吃什麼', '幫我計時 30 秒'], confusions: [{ input: '今晚不回家吃飯', intent: 'meal_rsvp' }] },
   shopping_add: { kind: 'shopping_add', label: '加入採購', module: 'inventory', writes: true, examples: ['記得買牛奶', '要買衛生紙兩包', '把洗衣精加到採購清單', '採購清單加雞蛋', '醬油快沒了'], confusions: [{ input: '買了牛奶兩瓶 130 元', intent: 'purchase' }, { input: '洗衣精用完了', intent: 'consume' }] },
   todo: { kind: 'todo', label: '新增待辦', module: 'plans', writes: true, examples: ['提醒我倒垃圾', '待辦：換床單', '加個待辦 週六洗車', '別忘了明天收包裹', '記得幫植物澆水'], confusions: [{ input: '明天下午三點看牙醫', intent: 'plan_event' }, { input: '提醒我每月 5 號繳房租', intent: 'bill' }, { input: '提醒我 10 分鐘', intent: 'tool' }, { input: '記得買牛奶', intent: 'shopping_add' }] },
+  goal: { kind: 'goal', label: '存錢目標', module: 'plans', writes: true, examples: ['存 500 到旅遊基金', '日本旅遊存了三千', '新增存錢目標 換車 30萬 明年底', '旅遊基金存多少了', '買車還差多少'], confusions: [{ input: '薪水入帳 52000', intent: 'ledger_entry' }, { input: '看目標', intent: 'navigate' }] },
   needs_cloud: { kind: 'needs_cloud', label: '分析', module: 'ledger', writes: false, examples: ['這個月日用品為什麼超支？', '幫我比較這三個月的餐飲花費', '下個月預算怎麼抓比較好', '分析一下今年的水電費趨勢', '哪個月花最多'], confusions: [] },
 };
 
@@ -154,7 +157,7 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
   { module: 'inventory', line: '查庫存、記採購使用丟棄、加入採購清單（「用了 2 包衛生紙」「記得買牛奶」）' },
   { module: 'ledger', line: '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）' },
   { module: 'vehicle', line: '記加油保養（「加油 1200 里程 35210」）' },
-  { module: 'plans', line: '加行程、待辦、用餐確認（「週六 10 點打疫苗」「提醒我倒垃圾」「今晚不回家吃飯」）' },
+  { module: 'plans', line: '加行程、待辦、用餐確認、存錢目標（「週六 10 點打疫苗」「提醒我倒垃圾」「存 500 到旅遊基金」）' },
   { module: 'life', line: '問天氣、油價、停班停課、發票（「明天會下雨嗎」）' },
 ];
 
@@ -192,6 +195,7 @@ export const QUICK_COMMANDS: readonly QuickCommand[] = [
   { key: 'odometer', label: '更新里程', intent: 'vehicle_event', module: 'vehicle', href: '/vehicle?action=odometer', contexts: ['vehicle'], icon: 'vehicle' },
   { key: 'plan', label: '新增行程', intent: 'plan_event', module: 'plans', prefill: '明天 ', contexts: ['plans', 'any'], icon: 'plans' },
   { key: 'todo', label: '新增待辦', intent: 'todo', module: 'plans', prefill: '提醒我', contexts: ['plans'], icon: 'plans' },
+  { key: 'goal', label: '存錢', intent: 'goal', module: 'plans', prefill: '存 ', contexts: ['plans'], icon: 'plans' },
   { key: 'meal', label: '今晚不回家吃', intent: 'meal_rsvp', module: 'plans', prefill: '今晚不回家吃飯', contexts: ['plans'], icon: 'plans' },
   { key: 'weather', label: '今天天氣', intent: 'life_query', module: 'life', prefill: '今天天氣如何', contexts: ['life'], icon: 'life' },
   { key: 'stock', label: '查庫存', intent: 'query_stock', module: 'inventory', prefill: '還剩多少', contexts: ['inventory', 'item'], icon: 'items' },

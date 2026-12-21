@@ -5,12 +5,13 @@
  * - 「加油 1200」→ 車輛；「油價多少」→ 生活資訊
  * - 「下週三看牙醫」→ 行程；「看保固快到期」→ 開畫面
  * - 「今晚不回家吃飯」→ 用餐確認；「晚餐吃什麼」→ 小工具；「晚餐 250」→ 記一筆
+ * - 「存 500 到旅遊基金」→ 存錢目標；「薪水入帳 52000」→ 記一筆；「看目標」→ 開畫面
  * - 「記得買牛奶」→ 加入採購；「買了牛奶 130 元」→ 記採購；「提醒我倒垃圾」→ 待辦；「明天下午三點看牙醫」→ 行程
  */
 import { emptyIntent, NAV_TARGETS, type Intent, type LifeTopic, type NavTarget, type VehicleRecordKind } from './intentCatalog';
 import { clean, cnNumber, FUTURE_DATE_RE, futureDate, pick, relDate, TIME_RE, timeOf, UNITS } from './intentText';
 
-export interface ExtraContext { today: string; items: string[]; assets: string[]; vehicles: string[]; circles: string[] }
+export interface ExtraContext { today: string; items: string[]; assets: string[]; vehicles: string[]; circles: string[]; goals?: string[] }
 
 const NUM = '(\\d+(?:\\.\\d+)?)';
 const amountOf = (t: string): number | null => {
@@ -226,9 +227,97 @@ function todoRule(t: string, today: string): Intent | null {
   return { ...emptyIntent('todo'), title, date: futureDate(t, today), repeat };
 }
 
+// ── 存錢目標（存入、新增、問進度） ──
+const monthEnd = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+/** 目標日的說法（從句子拿掉後剩下的才是名稱與金額） */
+const GOAL_DATE_RE = /明年底|今年底|年底|明年\s*\d{1,2}\s*月底?|\d{4}\s*[年/-]\s*\d{1,2}\s*月?(?:\s*\d{1,2}\s*[日號]?)?底?|(?:\d+|[一二兩三四五六七八九十半]{1,3})\s*(?:個月|年)(?:後|內)?|\d{1,2}[月/]\d{1,2}[日號]?|\d{1,2}\s*月底?|明年/g;
+/** 目標日：年底、明年 6 月、2027/12、6/30、6 月底、3 個月後；只說月份抓月底 */
+export function goalDate(t: string, today: string): string | null {
+  const y = Number(today.slice(0, 4));
+  const m0 = Number(today.slice(5, 7));
+  if (/明年底/.test(t)) return `${y + 1}-12-31`;
+  if (/今年底|年底/.test(t)) return `${y}-12-31` > today ? `${y}-12-31` : `${y + 1}-12-31`;
+  const ny = t.match(/明年\s*(\d{1,2})\s*月/);
+  if (ny && Number(ny[1]) >= 1 && Number(ny[1]) <= 12) return monthEnd(y + 1, Number(ny[1]));
+  const full = t.match(/(\d{4})\s*[年/-]\s*(\d{1,2})\s*月?(?:\s*(\d{1,2})\s*[日號]?)?/);
+  if (full && Number(full[2]) >= 1 && Number(full[2]) <= 12) {
+    const iso = full[3] ? `${full[1]}-${full[2].padStart(2, '0')}-${full[3].padStart(2, '0')}` : monthEnd(Number(full[1]), Number(full[2]));
+    return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(iso) ? iso : null;
+  }
+  const later = t.match(/(\d+|[一二兩三四五六七八九十半]{1,3})\s*(個月|年)(?:後|內)?/);
+  if (later) {
+    const n = cnNumber(later[1]);
+    if (n && n > 0) {
+      const total = m0 - 1 + Math.round(later[2] === '年' ? n * 12 : n);
+      return monthEnd(y + Math.floor(total / 12), (total % 12) + 1);
+    }
+  }
+  if (/\d{1,2}[月/]\d{1,2}/.test(t)) return futureDate(t, today);
+  const mo = t.match(/(\d{1,2})\s*月底?/);
+  if (mo && Number(mo[1]) >= 1 && Number(mo[1]) <= 12) {
+    const iso = monthEnd(y, Number(mo[1]));
+    return iso > today ? iso : monthEnd(y + 1, Number(mo[1]));
+  }
+  if (/明年/.test(t)) return `${y + 1}-12-31`;
+  return null;
+}
+const GOAL_WORDS = /目標|基金|存錢|儲蓄/;
+const goalName = (s: string, ctx: ExtraContext): string | null => {
+  const known = pick(s, ctx.goals ?? []);
+  if (known) return known;
+  const name = clean(s
+    .replace(/^(往|幫|替|為|給|到|進|我們|我|今天|昨天|剛剛|又|再|也)+/, '')
+    .replace(/(的?帳戶|裡面|裡|那邊|這個)$/, '')
+    .replace(/[,\s]+/g, ' '));
+  return name && name.length <= 12 && !/^(錢|了|我|一下|存錢|儲蓄|目標)$/.test(name) ? name : null;
+};
+const AMT = '(?:NT\\$|\\$)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元|塊)?';
+const DEPOSIT_INTO = new RegExp(`^(?:幫我|我們|我|今天|昨天|剛剛|又|再)*存(?:了|入)?${AMT}\\s*(?:到|進|給|在|去|至|入)(.+)$`);
+const DEPOSIT_TAIL = new RegExp(`^(.*?)(?:又|再|也)?存(?:了|入|進去)?${AMT}$`);
+function goalRule(t: string, ctx: ExtraContext): Intent | null {
+  if (/定存|利息|存摺|存檔|寄存|存放|保存|冷藏|冷凍|存貨|庫存|提款|領錢|存款/.test(t)) return null;
+  const known = pick(t, ctx.goals ?? []);
+  // 問進度：「旅遊基金存多少了」「買車還差多少」「目標進度」
+  if (isQuestion(t) || /進度/.test(t)) {
+    const asks = /(存了?|存到|存好)(多少|幾|哪)|還差(多少|幾)|還要存(多少|幾)|差多少|進度|達成|存夠了?(沒|嗎)/;
+    if (!asks.test(t) || !(known || GOAL_WORDS.test(t) || /還差|差多少|存/.test(t))) return null;
+    const body = t
+      .replace(/(已經|目前|現在)?(存了?|存到|存好|還差|還要存|差多少|進度|達成|存夠).*$/, '')
+      .replace(/^(請問|幫我查|查一下|我們家?|我的|家裡的?)/, '')
+      .replace(/(存錢|儲蓄)?目標的?$|的$/, '');
+    return { ...emptyIntent('goal'), goalAction: 'query', title: known ?? (body ? goalName(body, ctx) : null) };
+  }
+  // 新增目標：「新增存錢目標 換車 30萬 明年底」「明年底前存到 30 萬換車」
+  const CREATE = /(新增|建立|設定|設|開|加|定)(一個|個)?(新的)?(存錢|儲蓄)?目標|存錢目標|儲蓄目標|(前|之前|以前|內)(要|想)?存(到|夠)|想(要)?存(到|夠)?\s*\d+.*(買|去|換|當|做|給)/;
+  if (CREATE.test(t)) {
+    const date = goalDate(t, ctx.today);
+    const noDate = t.replace(GOAL_DATE_RE, ' ');
+    const amount = amountOf(noDate);
+    const title = clean(noDate
+      .replace(/(新增|建立|設定|設|開|加|定)(一個|個)?(新的)?(存錢|儲蓄)?目標|存錢目標|儲蓄目標/g, ' ')
+      .replace(/(之前|以前|前|內)?(我們|我)?(想要|想|要)?存(到|夠)?/g, ' ')
+      .replace(/目標金額|金額|目標日|(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?|[:]/g, ' ')
+      .replace(/(^|\s)(來|去|當|做|給|用來|拿來)/g, ' ')
+      .replace(/[,\s]+/g, ' '));
+    return { ...emptyIntent('goal'), goalAction: 'create', title: title && title.length <= 12 ? title : null, amount, date };
+  }
+  // 存入：「存 500 到旅遊基金」「日本旅遊存了 3000」「存了 1000」
+  const date = relDate(t, ctx.today) ?? ctx.today;
+  const into = t.match(DEPOSIT_INTO);
+  if (into) return { ...emptyIntent('goal'), goalAction: 'deposit', amount: Number(into[1]), title: known ?? goalName(into[2], ctx), date };
+  const tail = t.match(DEPOSIT_TAIL);
+  if (tail) {
+    const lead = tail[1].replace(/(今天|昨天|前天|剛剛|剛才|又|再|也|幫我|我們|我)/g, '').replace(/[,\s]/g, '');
+    const name = known ?? (lead ? goalName(lead, ctx) : null);
+    if (lead && !name) return null;
+    return { ...emptyIntent('goal'), goalAction: 'deposit', amount: Number(tail[2]), title: name, date };
+  }
+  return null;
+}
+
 /** 在倉管規則（設備、採購、使用…）之前判斷的意圖 */
 export function earlyRules(t: string, ctx: ExtraContext): Intent | null {
-  return navigateRule(t) ?? contactRule(t) ?? toolRule(t) ?? lifeRule(t, ctx.today) ?? circleRule(t, ctx) ?? mealRule(t, ctx.today) ?? billRule(t, ctx.today)
+  return navigateRule(t) ?? contactRule(t) ?? toolRule(t) ?? lifeRule(t, ctx.today) ?? circleRule(t, ctx) ?? goalRule(t, ctx) ?? mealRule(t, ctx.today) ?? billRule(t, ctx.today)
     ?? shoppingRule(t, ctx) ?? todoRule(t, ctx.today) ?? vehicleRule(t, ctx) ?? ledgerRule(t, ctx);
 }
 

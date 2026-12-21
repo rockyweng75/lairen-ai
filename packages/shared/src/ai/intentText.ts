@@ -15,15 +15,56 @@ export function cnNumber(s: string): number | null {
   return s.length === 1 && s in CN ? CN[s] : null;
 }
 
+const CN_DIGIT: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const CN_UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
+
+/** 萬以下：「一百二」＝120、「三千五」＝3500、「一百零五」＝105、「1千2」＝1200 */
+function smallAmount(s: string, shorthand: number): number | null {
+  let total = 0;
+  let cur: number | null = null;
+  let last = shorthand;
+  let zero = false;
+  for (const tok of s.match(/\d+(?:\.\d+)?|./g) ?? []) {
+    if (/^\d/.test(tok)) { cur = Number(tok); continue; }
+    if (tok in CN_DIGIT) { if (CN_DIGIT[tok] === 0) zero = true; else cur = CN_DIGIT[tok]; continue; }
+    if (tok in CN_UNIT) { total += (cur ?? 1) * CN_UNIT[tok]; last = CN_UNIT[tok]; cur = null; zero = false; continue; }
+    return null;
+  }
+  // 口語省略：最後一個單位之後的單一數字是下一位（「一百二」＝120），中間有「零」就是個位
+  if (cur != null) total += !zero && cur < 10 && Number.isInteger(cur) && last > 1 ? cur * (last / 10) : cur;
+  return total;
+}
+
+/** 中文金額：「5萬」「1.2萬」「五萬二」「三千五」「兩百五十」→ 數字；看不懂回傳 null */
+export function cnAmount(s: string): number | null {
+  const i = s.indexOf('萬');
+  if (i < 0) return smallAmount(s, 1);
+  const hi = s.slice(0, i) ? smallAmount(s.slice(0, i), 1) : 1;
+  const lo = s.slice(i + 1) ? smallAmount(s.slice(i + 1), 10000) : 0;
+  if (hi == null || lo == null) return null;
+  return Math.round((hi * 10000 + lo) * 100) / 100;
+}
+
+/** 句中的中文金額換成阿拉伯數字（要有百、千、萬；「十二點」「兩包」不動；「五十元」「三十塊」也換） */
+function cnAmountsToDigits(t: string): string {
+  return t
+    .replace(/(?<![\d.])(?:\d+(?:\.\d+)?|[一二兩三四五六七八九十])[零〇一二兩三四五六七八九十百千萬\d.]*/g, (m) => {
+      if (!/[百千萬]/.test(m)) return m;
+      const n = cnAmount(m);
+      return n == null ? m : String(n);
+    })
+    .replace(/(?<![\d一二兩三四五六七八九十百千萬])([一二兩三四五六七八九]?十[一二三四五六七八九]?)(?=\s*(?:元|塊錢?(?![\p{Script=Han}])|塊$))/gu, (m) => String(cnNumber(m) ?? m));
+}
+
 export function normalize(text: string) {
-  return text
+  return cnAmountsToDigits(text
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[，、]/g, ',')
     .replace(/[？]/g, '?')
     .replace(/[：]/g, ':')
     .replace(/(\d),(\d{3})/g, '$1$2')
-    .trim();
+    .trim());
 }
 
 const dowOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();

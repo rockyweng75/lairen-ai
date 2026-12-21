@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf } from '../src/ai/intent';
+import { cnAmount, normalize } from '../src/ai/intentText';
+import { goalDate } from '../src/ai/intentRules';
 
 const today = '2026-11-28'; // 週六
 const ctx = { today, items: ['衛生紙', '洗衣精', '鮮奶', '電鑽', '梯子', '帳篷', '醬油', '牛奶', '吐司', '優格', '蘋果', '香蕉', '電池', '米'], assets: ['冷氣', '冰箱', '洗衣機', '除濕機', '淨水器'], vehicles: ['家用車'], circles: ['王家', '小陳家'] };
@@ -64,6 +66,72 @@ describe('加入採購與待辦', () => {
     expect(parseIntentJson('{"intent":"todo"}').ok).toBe(false);
     expect(parseIntentJson('{"intent":"navigate","target":"pet"}')).toMatchObject({ ok: true, intent: { target: 'pet' } });
     expect(intentSystemPrompt(today)).toContain('shopping_add');
+  });
+});
+
+describe('中文金額', () => {
+  it('百、千、萬與口語省略', () => {
+    expect(cnAmount('一百二')).toBe(120);
+    expect(cnAmount('三千五')).toBe(3500);
+    expect(cnAmount('一百零五')).toBe(105);
+    expect(cnAmount('五萬二')).toBe(52000);
+    expect(cnAmount('1.2萬')).toBe(12000);
+    expect(cnAmount('兩百五十')).toBe(250);
+  });
+  it('句中換成數字，時間、數量、成語不動', () => {
+    expect(normalize('午餐一百二')).toBe('午餐120');
+    expect(normalize('計程車三十塊')).toBe('計程車30塊');
+    expect(normalize('十二點開會')).toBe('十二點開會');
+    expect(normalize('兩包衛生紙')).toBe('兩包衛生紙');
+    expect(normalize('千萬別忘了')).toBe('千萬別忘了');
+  });
+  it('各意圖都能用中文金額', () => {
+    expect(p('午餐一百二')).toMatchObject({ intent: 'ledger_entry', amount: 120 });
+    expect(p('薪水五萬二')).toMatchObject({ intent: 'ledger_entry', amount: 52000, entryType: 'Income' });
+    expect(p('冷氣清洗好了，花了一千八')).toMatchObject({ intent: 'asset_event', amount: 1800 });
+    expect(p('加油一千二')).toMatchObject({ intent: 'vehicle_event', amount: 1200 });
+    expect(p('昨天在全聯買了洗衣精一百九十九元')).toMatchObject({ intent: 'purchase', amount: 199 });
+  });
+});
+
+describe('存錢目標', () => {
+  const g = (s: string) => ruleParse(s, { ...ctx, goals: ['日本旅遊', '換車'] });
+  it('存入：目標名稱與金額', () => {
+    expect(g('存 500 到旅遊基金')).toMatchObject({ intent: 'goal', goalAction: 'deposit', amount: 500, title: '旅遊基金', date: today });
+    expect(g('日本旅遊存了三千')).toMatchObject({ intent: 'goal', goalAction: 'deposit', amount: 3000, title: '日本旅遊' });
+    expect(g('存一萬到換車')).toMatchObject({ goalAction: 'deposit', amount: 10000, title: '換車' });
+    expect(g('昨天存了 1000')).toMatchObject({ goalAction: 'deposit', amount: 1000, title: null, date: '2026-11-27' });
+    expect(ruleConfident(g('存了 1000'))).toBe(true);
+  });
+  it('新增：名稱、金額、目標日', () => {
+    expect(g('新增存錢目標 換新車 30萬 明年底')).toMatchObject({ goalAction: 'create', title: '換新車', amount: 300000, date: '2027-12-31' });
+    expect(g('存錢目標：買相機 3萬 2027/6')).toMatchObject({ goalAction: 'create', title: '買相機', amount: 30000, date: '2027-06-30' });
+    expect(g('三個月內存到 2萬 買手機')).toMatchObject({ goalAction: 'create', title: '買手機', amount: 20000, date: '2027-02-28' });
+    expect(ruleConfident(g('新增存錢目標 買相機'))).toBe(false);
+  });
+  it('問進度', () => {
+    expect(g('日本旅遊存多少了')).toMatchObject({ goalAction: 'query', title: '日本旅遊' });
+    expect(g('換車還差多少')).toMatchObject({ goalAction: 'query', title: '換車' });
+    expect(g('存錢目標進度如何')).toMatchObject({ goalAction: 'query', title: null });
+  });
+  it('不是存錢目標', () => {
+    expect(g('定存 10萬').intent).not.toBe('goal');
+    expect(g('牛奶放冰箱保存').intent).not.toBe('goal');
+    expect(g('看目標').intent).toBe('navigate');
+    expect(g('衛生紙還剩幾包？').intent).toBe('query_stock');
+  });
+  it('目標日說法', () => {
+    expect(goalDate('年底', today)).toBe('2026-12-31');
+    expect(goalDate('明年 6 月', today)).toBe('2027-06-30');
+    expect(goalDate('3 月底', today)).toBe('2027-03-31');
+    expect(goalDate('半年後', today)).toBe('2027-05-31');
+    expect(goalDate('2027年2月', today)).toBe('2027-02-28');
+  });
+  it('模型輸出：goal_action 與必要欄位', () => {
+    expect(parseIntentJson('{"intent":"goal","goal_action":"deposit","amount":500,"title":"旅遊"}')).toMatchObject({ ok: true, intent: { goalAction: 'deposit', amount: 500 } });
+    expect(parseIntentJson('{"intent":"goal","goal_action":"deposit"}').ok).toBe(false);
+    expect(parseIntentJson('{"intent":"goal","goal_action":"create","amount":1000}').ok).toBe(false);
+    expect(parseIntentJson('{"intent":"goal","goal_action":"query"}').ok).toBe(true);
   });
 });
 

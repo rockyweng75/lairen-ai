@@ -60,6 +60,7 @@ function missingField(r: Intent): string | null {
     case 'tool': return r.tool ? null : 'tool';
     case 'shopping_add': return r.item ? null : 'item';
     case 'todo': return r.title ? null : 'title';
+    case 'goal': return !r.goalAction ? 'goal_action' : r.goalAction === 'deposit' && r.amount == null ? 'amount' : r.goalAction === 'create' && (!r.title || r.amount == null) ? (r.title ? 'amount' : 'title') : null;
     default: return null;
   }
 }
@@ -100,6 +101,7 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
     set('circle', str(o.circle));
     set('direction', oneOf(o.direction, ['lend', 'borrow'] as const));
     set('tool', oneOf(o.tool, ['timer', 'dinner'] as const));
+    set('goalAction', oneOf(o.goal_action ?? o.goalAction, ['deposit', 'create', 'query'] as const));
     const min = num(o.minutes);
     set('minutes', min != null && min > 0 && min <= 1440 ? min : null);
   }
@@ -127,7 +129,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
  "meal":"breakfast|lunch|dinner","attend":布林,"bill_action":"remind|paid","due_day",
  "topic":"${LIFE_TOPICS.join('|')}",
  "contact","channel":"call|line|sms","target":"${NAV_KEYS.join('|')}",
- "circle","direction":"lend|borrow","tool":"timer|dinner","minutes"}
+ "circle","direction":"lend|borrow","tool":"timer|dinner","minutes","goal_action":"deposit|create|query"}
 
 規則：
 - query_stock：問物品還有多少、在哪、夠不夠。
@@ -146,6 +148,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
 - tool：計時（timer、minutes）或今天吃什麼（dinner）。
 - shopping_add：還沒買、要記得買或快沒了，加入採購清單（item、quantity/unit）；已經買了是 purchase。
 - todo：待辦或提醒做某件事，沒有幾點（title、date 沒說填 null）；有幾點是 plan_event。
+- goal：存錢目標。存錢進某個目標（deposit，title 目標名稱、amount）、新增目標（create，title、amount 目標金額、date 目標日）、問存了多少或還差多少（query，title 沒說填 null）。
 - needs_cloud：分析、比較、原因、建議、跨月份統計。
 - unknown：以上都不是。`;
 }
@@ -154,7 +157,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
 
 const STORES = ['全聯', '好市多', 'Costco', '家樂福', '大潤發', '愛買', '7-11', '7-ELEVEN', '小七', '全家', '萊爾富', 'OK', '屈臣氏', '康是美', '寶雅', 'IKEA', '宜家', 'momo', '蝦皮', '美廉社', '頂好', '楓康', '日藥本舖', '大樹', '藥局', '菜市場', '市場'];
 
-export interface RuleContext { today: string; items?: string[]; assets?: string[]; vehicles?: string[]; circles?: string[] }
+export interface RuleContext { today: string; items?: string[]; assets?: string[]; vehicles?: string[]; circles?: string[]; goals?: string[] }
 
 /** 內建規則解析（離線、無模型也能用；準確度以測試集與 INTENT_DEFS 例句驗證） */
 export function ruleParse(input: string, ctx: RuleContext): Intent {
@@ -166,7 +169,7 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
 
   if (/為什麼|為何|比較|建議|怎麼(抓|規劃|省|分配)|分析|趨勢|統計|平均|哪個月|超支/.test(t) && !/買|用了|丟/.test(t)) return { ...emptyIntent('needs_cloud') };
   // #108：家計簿、車輛、行程、生活資訊…（在倉管規則之前，分開易混淆的句子）
-  const early = earlyRules(t, { today: ctx.today, items, assets, vehicles: ctx.vehicles ?? [], circles: ctx.circles ?? [] });
+  const early = earlyRules(t, { today: ctx.today, items, assets, vehicles: ctx.vehicles ?? [], circles: ctx.circles ?? [], goals: ctx.goals ?? [] });
   if (early) return early;
 
   // 數量＋單位（阿拉伯或中文數字）
@@ -235,7 +238,7 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
  * - 記使用：品項＋數量（或「用完了」全部用完）
  * - 記丟棄：品項＋數量
  * - 記設備：設備＋保養或維修
- * - 加入採購要品項；待辦要標題
+ * - 加入採購要品項；待辦要標題；存錢目標：問進度直接採用、存入要金額、新增要名稱＋金額
  * - #108：記一筆要金額；車輛要種類；行程要標題＋日期；用餐要回不回；繳費要名稱＋動作；生活資訊要主題；聯絡要對象；開畫面要目標；借用要物品＋對象；小工具要種類
  */
 export function ruleConfident(r: Intent): boolean {
@@ -258,6 +261,7 @@ export function ruleConfident(r: Intent): boolean {
     case 'tool': return r.tool != null;
     case 'shopping_add': return has(r.item);
     case 'todo': return has(r.title ?? null);
+    case 'goal': return r.goalAction === 'query' || (r.goalAction === 'deposit' && r.amount != null && r.amount > 0) || (r.goalAction === 'create' && has(r.title ?? null) && r.amount != null && r.amount > 0);
     default: return false;
   }
 }
