@@ -73,6 +73,18 @@ describe('沒有 AI 模型：同義詞與建議說法', () => {
   it('物品同義說法對到家裡登記的名稱', () => {
     expect(pickItem('面紙', ['衛生紙', '牛奶'])).toBe('衛生紙');
     expect(pickItem('蛋糕', ['雞蛋'])).toBeNull();
+    const home = ['白米', '砂糖', '尿布', '寵物尿布墊', '貓砂', '食用油', '廚房紙巾', '洗手乳', '濾心'];
+    expect(pickItem('米快沒了', home)).toBe('白米');
+    expect(pickItem('買米', home)).toBe('白米');
+    expect(pickItem('米粉', home)).toBeNull();
+    expect(pickItem('糖果', home)).toBeNull();
+    expect(pickItem('尿布墊用完了', home)).toBe('寵物尿布墊');
+    expect(pickItem('紙尿褲', home)).toBe('尿布');
+    expect(pickItem('豆腐砂', home)).toBe('貓砂');
+    expect(pickItem('沙拉油還有嗎', home)).toBe('食用油');
+    expect(pickItem('擦手紙', home)).toBe('廚房紙巾');
+    expect(pickItem('洗手液', home)).toBe('洗手乳');
+    expect(pickItem('濾芯', home)).toBe('濾心');
     expect(p('面紙還有幾包')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
     expect(p('鮮乳用完了')).toMatchObject({ intent: 'consume', item: '鮮奶' });
     expect(p('把面紙加到採購清單')).toMatchObject({ intent: 'shopping_add', item: '衛生紙' });
