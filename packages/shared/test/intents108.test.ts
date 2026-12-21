@@ -24,7 +24,46 @@ describe('#108 易混淆反例', () => {
     expect(p('電費 1350')).toMatchObject({ intent: 'ledger_entry', amount: 1350, category: 'utility' });
     expect(p('繳了電話費')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '電話費' });
     expect(p('加油')).toMatchObject({ intent: 'vehicle_event', recordType: 'Fuel' });
-    expect(p('明天要買牛奶').intent).toBe('purchase');
+    expect(p('明天要買牛奶')).toMatchObject({ intent: 'shopping_add', item: '牛奶' });
+  });
+});
+
+describe('加入採購與待辦', () => {
+  it('加入採購：品項、數量；已經買了仍是記採購', () => {
+    expect(p('要買衛生紙兩包')).toMatchObject({ intent: 'shopping_add', item: '衛生紙', quantity: 2, unit: '包' });
+    expect(p('把洗衣精加到採購清單')).toMatchObject({ intent: 'shopping_add', item: '洗衣精' });
+    expect(p('採購清單加雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
+    expect(p('醬油快沒了')).toMatchObject({ intent: 'shopping_add', item: '醬油' });
+    expect(p('下班順便買吐司')).toMatchObject({ intent: 'shopping_add', item: '吐司' });
+    expect(p('要買什麼').intent).not.toBe('shopping_add');
+    expect(p('買了牛奶兩瓶 130 元').intent).toBe('purchase');
+    expect(ruleConfident(p('記得買牛奶'))).toBe(true);
+  });
+  it('待辦：標題、日期、重複；有幾點是行程', () => {
+    expect(p('提醒我倒垃圾')).toMatchObject({ intent: 'todo', title: '倒垃圾', date: null, repeat: 'None' });
+    expect(p('別忘了明天收包裹')).toMatchObject({ intent: 'todo', title: '收包裹', date: '2026-11-29' });
+    expect(p('待辦：換床單')).toMatchObject({ intent: 'todo', title: '換床單' });
+    expect(p('提醒我每週三倒資源回收')).toMatchObject({ intent: 'todo', repeat: 'Weekly' });
+    expect(p('提醒我換機油').intent).toBe('todo');
+    expect(p('提醒我明天下午三點看牙醫').intent).toBe('plan_event');
+    expect(ruleConfident(p('提醒我倒垃圾'))).toBe(true);
+  });
+  it('開新畫面：寵物、吃飯、目標、固定支出；「去吃飯」不是開畫面', () => {
+    expect(p('開寵物')).toMatchObject({ intent: 'navigate', target: 'pet' });
+    expect(p('看菜單')).toMatchObject({ intent: 'navigate', target: 'meals' });
+    expect(p('打開存錢目標')).toMatchObject({ intent: 'navigate', target: 'goals' });
+    expect(p('看固定支出')).toMatchObject({ intent: 'navigate', target: 'bills' });
+    expect(p('開出席調查')).toMatchObject({ intent: 'navigate', target: 'polls' });
+    expect(p('去掃描')).toMatchObject({ intent: 'navigate', target: 'scan' });
+    expect(p('去吃飯').intent).not.toBe('navigate');
+    expect(intentModuleKey({ intent: 'navigate', target: 'pet' })).toBe('pet');
+  });
+  it('線上模型輸出：新意圖的必要欄位', () => {
+    expect(parseIntentJson('{"intent":"shopping_add","item":"牛奶","quantity":2,"unit":"瓶"}')).toMatchObject({ ok: true, intent: { item: '牛奶', quantity: 2 } });
+    expect(parseIntentJson('{"intent":"todo","title":"倒垃圾","date":null}')).toMatchObject({ ok: true, intent: { title: '倒垃圾' } });
+    expect(parseIntentJson('{"intent":"todo"}').ok).toBe(false);
+    expect(parseIntentJson('{"intent":"navigate","target":"pet"}')).toMatchObject({ ok: true, intent: { target: 'pet' } });
+    expect(intentSystemPrompt(today)).toContain('shopping_add');
   });
 });
 

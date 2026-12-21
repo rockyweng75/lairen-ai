@@ -13,7 +13,7 @@ object Prompts {
 今天是 $today（${weekday(today)}）。日期換算成 YYYY-MM-DD（過去的事用過去日期，行程與提醒用未來日期）。
 
 JSON 欄位（沒提到的填 null，不要猜）：
-{"intent":"query_stock|purchase|consume|discard|asset_event|ledger_entry|vehicle_event|plan_event|meal_rsvp|bill|life_query|contact_action|navigate|circle_lend|tool|needs_cloud|unknown",
+{"intent":"query_stock|purchase|consume|discard|asset_event|ledger_entry|vehicle_event|plan_event|meal_rsvp|bill|life_query|contact_action|navigate|circle_lend|tool|shopping_add|todo|needs_cloud|unknown",
  "item","quantity","unit","amount","store","date","asset","event_type":"maintenance|repair",
  "title","category","entry_type":"Expense|Income","personal":布林,
  "vehicle","record_type":"Fuel|Charge|Service|Repair|Parking","odometer","liters",
@@ -38,6 +38,8 @@ JSON 欄位（沒提到的填 null，不要猜）：
 - navigate：打開某個畫面（target）。
 - circle_lend：把物品借給親友（direction=lend）或向親友借（borrow）。
 - tool：計時（timer、minutes）或今天吃什麼（dinner）。
+- shopping_add：還沒買、要記得買或快沒了，加入採購清單（item、quantity/unit）；已經買了是 purchase。
+- todo：待辦或提醒做某件事，沒有幾點（title、date）；有幾點是 plan_event。
 - needs_cloud：分析、比較、原因、建議、跨月份統計。
 - unknown：以上都不是。
 """.trimIndent()

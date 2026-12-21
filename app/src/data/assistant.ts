@@ -10,10 +10,10 @@ import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping' | 'todo';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購', todo: '新增待辦' };
 /** ＃108：卡片所屬模組（上鎖時確認前要求解鎖） */
-export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory' };
+export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory', todo: 'plans' };
 
 export interface CardFields {
   item: string;
@@ -211,6 +211,12 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
         return { text: '幫你記下這筆繳費，確認後會記進家計簿：', card: { kind: 'billPaid', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), category: /電|水|瓦斯|網路|電話|手機/.test(intent.title ?? '') ? 'utility' : 'other', entryType: 'Expense', date: intent.date ?? today } } };
       }
       return { text: '幫你設定繳費提醒，確認後會加到家庭計劃的待辦：', card: { kind: 'billRemind', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), date: intent.date ?? today, repeat: intent.repeat ?? 'Monthly' } } };
+    case 'shopping_add': {
+      const card = shoppingCard(s, intent.item ?? '', intent.quantity, intent.unit, today);
+      return { text: '幫你加到採購清單，確認後才會加入：', card };
+    }
+    case 'todo':
+      return { text: '幫你整理成待辦，確認後會加到家庭計劃：', card: { kind: 'todo', state: 'pending', fields: { ...blank, title: intent.title ?? '', date: intent.date ?? today, repeat: intent.repeat ?? 'None' } } };
     case 'life_query':
       // 實際內容由畫面讀生活資訊快取回答（lifeAnswer）；這裡只是沒有快取時的退路
       return { text: '生活資訊在這裡看：', link: { label: '前往生活資訊', href: '/life' } };
@@ -292,6 +298,7 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     }
     case 'plan': return [`加入家庭計劃 ${f.date.replace(/-/g, '/')}${f.time ? ` ${f.time}` : ''}${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'meal': return [`家庭計劃 ${f.date.replace(/-/g, '/')} 顯示「${f.title}」，家人都看得到`];
+    case 'todo': return [`加入待辦，${f.date.replace(/-/g, '/')} 到期${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'shopping': {
       const it = matchItem(s, f.item, 'Consumable');
       return [`加入採購清單「${it?.name ?? f.item}」${f.quantity} ${f.unit}${it ? '' : '（家裡沒有登記，先用文字記下）'}`];
@@ -373,20 +380,20 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     if (typeof m === 'string') return { field: m.includes('里程') ? 'odometer' : m.includes('數量') ? 'liters' : 'amount', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記錄${v.name}${RECORD_LABEL[type]} ${formatNtd(amount)}`, href: '/vehicle' } };
   }
-  if (c.kind === 'plan' || c.kind === 'meal' || c.kind === 'billRemind') {
+  if (c.kind === 'plan' || c.kind === 'meal' || c.kind === 'billRemind' || c.kind === 'todo') {
     const time = (f.time ?? '').trim();
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { field: 'time', error: '時間格式應為 HH:MM' };
     const title = (f.title ?? '').trim();
-    if (!title) return { field: 'title', error: c.kind === 'billRemind' ? '請輸入帳單名稱' : '請輸入標題' };
+    if (!title) return { field: 'title', error: c.kind === 'billRemind' ? '請輸入帳單名稱' : c.kind === 'todo' ? '請輸入待辦內容' : '請輸入標題' };
     const fullTitle = c.kind === 'meal' ? `${ctx.meName ? `${ctx.meName} ` : ''}${title}` : c.kind === 'billRemind' ? `繳${title.replace(/^繳/, '')}${amount ? ` ${formatNtd(amount)}` : ''}` : title;
     const m = mutations.savePlan(null, {
-      kind: c.kind === 'billRemind' ? 'Todo' : 'Event', title: fullTitle, startDate: f.date, endDate: null,
+      kind: c.kind === 'billRemind' || c.kind === 'todo' ? 'Todo' : 'Event', title: fullTitle, startDate: f.date, endDate: null,
       allDay: c.kind !== 'plan' || !time, startTime: c.kind === 'plan' && time ? time : null,
-      repeat: c.kind === 'meal' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'plan' && time ? 'Min30' : 'None',
+      repeat: c.kind === 'meal' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'todo' ? 'None' : c.kind === 'plan' && time ? 'Min30' : 'None',
       assignees: c.kind === 'meal' && ctx.me ? [ctx.me] : [],
     });
     if (typeof m === 'string') return { field: m.includes('時間') ? 'time' : m.includes('標題') ? 'title' : 'date', error: m };
-    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已加入「${fullTitle}」`, href: c.kind === 'billRemind' ? '/plans/todos' : '/plans' } };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已加入「${fullTitle}」`, href: c.kind === 'billRemind' || c.kind === 'todo' ? '/plans/todos' : '/plans' } };
   }
 
   if (c.kind === 'expiry') {

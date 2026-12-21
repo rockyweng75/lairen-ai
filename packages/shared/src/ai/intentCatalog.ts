@@ -10,18 +10,21 @@ export type IntentKind =
   | 'query_stock' | 'purchase' | 'consume' | 'discard' | 'asset_event'
   | 'ledger_entry' | 'vehicle_event' | 'plan_event' | 'meal_rsvp' | 'bill'
   | 'life_query' | 'contact_action' | 'navigate' | 'circle_lend' | 'tool'
+  | 'shopping_add' | 'todo'
   | 'needs_cloud' | 'unknown';
 
 export const INTENTS: readonly IntentKind[] = [
   'query_stock', 'purchase', 'consume', 'discard', 'asset_event',
   'ledger_entry', 'vehicle_event', 'plan_event', 'meal_rsvp', 'bill',
   'life_query', 'contact_action', 'navigate', 'circle_lend', 'tool',
+  'shopping_add', 'todo',
   'needs_cloud', 'unknown',
 ];
 
 export type VehicleRecordKind = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Parking';
 export type LifeTopic = 'weather' | 'rain' | 'air' | 'oil' | 'suspension' | 'invoice' | 'rail' | 'bus' | 'holiday' | 'alert' | 'uv' | 'sun' | 'almanac' | 'festival';
-export type NavTarget = 'ledger' | 'budget' | 'report' | 'items' | 'shopping' | 'locations' | 'plans' | 'todos' | 'vehicle' | 'life' | 'due' | 'notifications' | 'settings' | 'circles' | 'contacts' | 'history';
+export type NavTarget = 'ledger' | 'budget' | 'report' | 'items' | 'shopping' | 'locations' | 'plans' | 'todos' | 'vehicle' | 'life' | 'due' | 'notifications' | 'settings' | 'circles' | 'contacts' | 'history'
+  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices';
 export type ToolKind = 'timer' | 'dinner';
 export type MealKind = 'breakfast' | 'lunch' | 'dinner';
 export type PlanRepeat = 'None' | 'Weekly' | 'Monthly' | 'Yearly';
@@ -92,6 +95,17 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
   circles: { label: '親友圈', href: '/circles', module: 'inventory', words: ['親友圈'] },
   contacts: { label: '通訊錄', href: '/contacts', module: null, words: ['通訊錄', '聯絡人'] },
   history: { label: '紀錄', href: '/history', module: null, words: ['異動紀錄', '紀錄'] },
+  pet: { label: '電子寵物', href: '/pet', module: 'pet', words: ['電子寵物', '寵物'] },
+  // 不用「吃飯」：「去吃飯」不是開畫面
+  meals: { label: '吃飯', href: '/plans/meals', module: 'plans', words: ['吃飯頁', '用餐安排', '用餐', '菜單'] },
+  goals: { label: '目標', href: '/plans/goals', module: 'plans', words: ['家庭目標', '存錢目標', '目標'] },
+  polls: { label: '出席調查', href: '/polls', module: 'plans', words: ['出席調查', '投票', '調查'] },
+  anniversaries: { label: '紀念日', href: '/anniversaries', module: 'plans', words: ['紀念日', '生日清單'] },
+  bills: { label: '固定支出', href: '/ledger/bills', module: 'ledger', words: ['固定支出', '帳單'] },
+  insurance: { label: '車輛保險', href: '/vehicle/insurance', module: 'vehicle', words: ['車輛保險', '車險', '強制險'] },
+  tools: { label: '小工具', href: '/tools', module: null, words: ['小工具', '工具'] },
+  scan: { label: '掃描', href: '/scan', module: 'inventory', words: ['掃描', '掃條碼', '掃發票', '掃收據'] },
+  devices: { label: '我的裝置', href: '/devices', module: null, words: ['我的裝置', '裝置'] },
 };
 
 export const LIFE_TOPIC_LABEL: Record<LifeTopic, string> = {
@@ -127,6 +141,8 @@ export const INTENT_DEFS: Record<Exclude<IntentKind, 'unknown'>, IntentDef> = {
   navigate: { kind: 'navigate', label: '開畫面', module: null, writes: false, examples: ['開家計簿', '看保固快到期', '打開採購清單', '去車輛', '顯示家庭計劃'], confusions: [{ input: '下週三看牙醫', intent: 'plan_event' }, { input: '開了一瓶醬油', intent: 'consume' }] },
   circle_lend: { kind: 'circle_lend', label: '親友圈借用', module: 'inventory', writes: true, examples: ['把電鑽借給王家', '梯子借給隔壁老王', '帳篷借給小陳家', '電鑽借出去給王家', '跟王家借帳篷'], confusions: [{ input: '借了 5000 給弟弟', intent: 'ledger_entry' }] },
   tool: { kind: 'tool', label: '小工具', module: null, writes: false, examples: ['計時 10 分鐘', '倒數 3 分鐘', '今天吃什麼', '晚餐吃什麼', '幫我計時 30 秒'], confusions: [{ input: '今晚不回家吃飯', intent: 'meal_rsvp' }] },
+  shopping_add: { kind: 'shopping_add', label: '加入採購', module: 'inventory', writes: true, examples: ['記得買牛奶', '要買衛生紙兩包', '把洗衣精加到採購清單', '採購清單加雞蛋', '醬油快沒了'], confusions: [{ input: '買了牛奶兩瓶 130 元', intent: 'purchase' }, { input: '洗衣精用完了', intent: 'consume' }] },
+  todo: { kind: 'todo', label: '新增待辦', module: 'plans', writes: true, examples: ['提醒我倒垃圾', '待辦：換床單', '加個待辦 週六洗車', '別忘了明天收包裹', '記得幫植物澆水'], confusions: [{ input: '明天下午三點看牙醫', intent: 'plan_event' }, { input: '提醒我每月 5 號繳房租', intent: 'bill' }, { input: '提醒我 10 分鐘', intent: 'tool' }, { input: '記得買牛奶', intent: 'shopping_add' }] },
   needs_cloud: { kind: 'needs_cloud', label: '分析', module: 'ledger', writes: false, examples: ['這個月日用品為什麼超支？', '幫我比較這三個月的餐飲花費', '下個月預算怎麼抓比較好', '分析一下今年的水電費趨勢', '哪個月花最多'], confusions: [] },
 };
 
@@ -135,10 +151,10 @@ export const intentModuleKey = (i: Pick<Intent, 'intent' | 'target'>): IntentMod
 
 /** 內建模組的說明（App 端改由各模組的 assistHelp 提供，issue 249） */
 export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: string }> = [
-  { module: 'inventory', line: '查庫存或記採購、使用、丟棄（「用了 2 包衛生紙」）' },
+  { module: 'inventory', line: '查庫存、記採購使用丟棄、加入採購清單（「用了 2 包衛生紙」「記得買牛奶」）' },
   { module: 'ledger', line: '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）' },
   { module: 'vehicle', line: '記加油保養（「加油 1200 里程 35210」）' },
-  { module: 'plans', line: '加行程、用餐確認（「週六 10 點打疫苗」「今晚不回家吃飯」）' },
+  { module: 'plans', line: '加行程、待辦、用餐確認（「週六 10 點打疫苗」「提醒我倒垃圾」「今晚不回家吃飯」）' },
   { module: 'life', line: '問天氣、油價、停班停課、發票（「明天會下雨嗎」）' },
 ];
 
@@ -175,6 +191,7 @@ export const QUICK_COMMANDS: readonly QuickCommand[] = [
   { key: 'fuel', label: '加油', intent: 'vehicle_event', module: 'vehicle', prefill: '加油 ', contexts: ['vehicle'], icon: 'vehicle' },
   { key: 'odometer', label: '更新里程', intent: 'vehicle_event', module: 'vehicle', href: '/vehicle?action=odometer', contexts: ['vehicle'], icon: 'vehicle' },
   { key: 'plan', label: '新增行程', intent: 'plan_event', module: 'plans', prefill: '明天 ', contexts: ['plans', 'any'], icon: 'plans' },
+  { key: 'todo', label: '新增待辦', intent: 'todo', module: 'plans', prefill: '提醒我', contexts: ['plans'], icon: 'plans' },
   { key: 'meal', label: '今晚不回家吃', intent: 'meal_rsvp', module: 'plans', prefill: '今晚不回家吃飯', contexts: ['plans'], icon: 'plans' },
   { key: 'weather', label: '今天天氣', intent: 'life_query', module: 'life', prefill: '今天天氣如何', contexts: ['life'], icon: 'life' },
   { key: 'stock', label: '查庫存', intent: 'query_stock', module: 'inventory', prefill: '還剩多少', contexts: ['inventory', 'item'], icon: 'items' },

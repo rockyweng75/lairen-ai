@@ -1,10 +1,11 @@
 /**
- * #108 新意圖的內建規則：家計簿、車輛、家庭計劃、用餐確認、繳費、生活資訊、聯絡、開畫面、親友圈、小工具。
+ * #108 新意圖的內建規則：家計簿、車輛、家庭計劃、用餐確認、繳費、生活資訊、聯絡、開畫面、親友圈、小工具、加入採購、待辦。
  * 判斷順序刻意安排來分開易混淆的句子（例句與反例見 intentCatalog INTENT_DEFS，單元測試逐句驗證）：
  * - 「電費 1350」→ 記一筆；「繳了電話費」「管理費 2000 每月 10 號」→ 繳費
  * - 「加油 1200」→ 車輛；「油價多少」→ 生活資訊
  * - 「下週三看牙醫」→ 行程；「看保固快到期」→ 開畫面
  * - 「今晚不回家吃飯」→ 用餐確認；「晚餐吃什麼」→ 小工具；「晚餐 250」→ 記一筆
+ * - 「記得買牛奶」→ 加入採購；「買了牛奶 130 元」→ 記採購；「提醒我倒垃圾」→ 待辦；「明天下午三點看牙醫」→ 行程
  */
 import { emptyIntent, NAV_TARGETS, type Intent, type LifeTopic, type NavTarget, type VehicleRecordKind } from './intentCatalog';
 import { clean, cnNumber, FUTURE_DATE_RE, futureDate, pick, relDate, TIME_RE, timeOf, UNITS } from './intentText';
@@ -191,12 +192,47 @@ function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   return { ...emptyIntent('ledger_entry'), amount, category, entryType, title, date: relDate(t, ctx.today) ?? ctx.today, personal: /個人帳|私帳|我自己的帳/.test(t) };
 }
 
-/** 在倉管規則（設備、採購、使用…）之前判斷的意圖 */
-export function earlyRules(t: string, ctx: ExtraContext): Intent | null {
-  return navigateRule(t) ?? contactRule(t) ?? toolRule(t) ?? lifeRule(t, ctx.today) ?? circleRule(t, ctx) ?? mealRule(t, ctx.today) ?? billRule(t, ctx.today) ?? vehicleRule(t, ctx) ?? ledgerRule(t, ctx);
+// ── 加入採購清單（還沒買；「買了…元」是記採購） ──
+const LIST_WORD = '(?:採購|購物|待買)(?:清單)?';
+const QTY_RE = new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})`);
+function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
+  if (/買了|買到|已經買|剛買|買單|[?嗎]|什麼|哪/.test(t)) return null;
+  if (/(?:NT\$|\$)\s*\d|\d\s*(?:元|塊)|花了?\s*\d/.test(t)) return null;
+  const body = (t.match(new RegExp(`^(?:幫我)?(?:把)?(.+?)(?:加到|加入|加進|放進|放到|列入)${LIST_WORD}`))?.[1]
+    ?? t.match(new RegExp(`^${LIST_WORD}(?:加上?|加入|新增|要)(.+)$`))?.[1]
+    ?? t.match(/(?:記得|要|得|該|需要|幫我|順便|再)(?:去)?買(.+)$/)?.[1]
+    ?? t.match(/^(.+?)(?:快沒了|快用完了?|快不夠了?|剩不多了?|快見底了?)$/)?.[1]) ?? null;
+  if (!body) return null;
+  const qm = body.match(QTY_RE);
+  const rest = body.replace(QTY_RE, ' ').replace(FUTURE_DATE_RE, ' ').replace(/^(今天|明天|下班|回家|順便|再|去|一下)+/, '');
+  const item = pick(body, ctx.items) ?? clean(rest.replace(/[,\s]+/g, ' '));
+  if (!item || item.length > 12) return null;
+  return { ...emptyIntent('shopping_add'), item, quantity: qm ? cnNumber(qm[1]) : null, unit: qm ? qm[2] : null };
 }
 
-// ── 行程（在倉管規則之後：「明天要買牛奶」仍是採購） ──
+// ── 待辦（沒有幾點；有幾點交給行程） ──
+function todoRule(t: string, today: string): Intent | null {
+  if (/[?嗎]/.test(t) || timeOf(t)) return null;
+  const m = t.match(/^(?:幫我)?(?:加|新增|建立)?(?:個|一個|一筆)?待辦(?:事項)?[:：\s]*(.+)$/)
+    ?? t.match(/^(.*?)(?:請)?(?:提醒我|記得|別忘了|不要忘了|不要忘記|幫我記得?)(?:要)?(.+)$/);
+  if (!m) return null;
+  const body = m.slice(1).join(' ');
+  const title = clean(body
+    .replace(FUTURE_DATE_RE, ' ')
+    .replace(/每(週|周|禮拜|星期)|每個?月|下下|下午|上午|早上|晚上|中午|傍晚|今晚|要|一下|幫我|提醒我/g, ' ')
+    .replace(/[,\s]+/g, ' '));
+  if (!title || title.length < 2) return null;
+  const repeat = /每(週|周|禮拜|星期)[一二三四五六日天]/.test(t) ? 'Weekly' : /每個?月\s*\d{1,2}\s*[號日]/.test(t) ? 'Monthly' : 'None';
+  return { ...emptyIntent('todo'), title, date: futureDate(t, today), repeat };
+}
+
+/** 在倉管規則（設備、採購、使用…）之前判斷的意圖 */
+export function earlyRules(t: string, ctx: ExtraContext): Intent | null {
+  return navigateRule(t) ?? contactRule(t) ?? toolRule(t) ?? lifeRule(t, ctx.today) ?? circleRule(t, ctx) ?? mealRule(t, ctx.today) ?? billRule(t, ctx.today)
+    ?? shoppingRule(t, ctx) ?? todoRule(t, ctx.today) ?? vehicleRule(t, ctx) ?? ledgerRule(t, ctx);
+}
+
+// ── 行程（在倉管規則之後；「明天要買牛奶」在前面已是加入採購） ──
 export function planRule(t: string, today: string): Intent | null {
   // 「今天天氣不錯」不是行程；農曆、節日字眼不擋（「媽生日農曆 3/5」是紀念日）
   if (LIFE.some(([k, re]) => k !== 'almanac' && k !== 'festival' && re.test(t)) && !timeOf(t)) return null;

@@ -57,11 +57,13 @@ data class Intent(
             "query_stock", "purchase", "consume", "discard", "asset_event",
             "ledger_entry", "vehicle_event", "plan_event", "meal_rsvp", "bill",
             "life_query", "contact_action", "navigate", "circle_lend", "tool",
+            "shopping_add", "todo",
             "needs_cloud", "unknown",
         )
         val RECORD_TYPES = setOf("Fuel", "Charge", "Service", "Repair", "Parking")
         val LIFE_TOPICS = setOf("weather", "rain", "air", "oil", "suspension", "invoice", "fx", "gold", "rail", "bus", "holiday", "alert")
-        val NAV_TARGETS = setOf("ledger", "budget", "report", "items", "shopping", "locations", "plans", "todos", "vehicle", "life", "due", "notifications", "settings", "circles", "contacts", "history")
+        val NAV_TARGETS = setOf("ledger", "budget", "report", "items", "shopping", "locations", "plans", "todos", "vehicle", "life", "due", "notifications", "settings", "circles", "contacts", "history",
+            "pet", "meals", "goals", "polls", "anniversaries", "bills", "insurance", "tools", "scan", "devices")
         fun fmt(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
     }
 }
@@ -154,6 +156,8 @@ object IntentParser {
             "navigate" -> if (r.target == null) "target" else null
             "circle_lend" -> if (r.item == null) "item" else null
             "tool" -> if (r.tool == null) "tool" else null
+            "shopping_add" -> if (r.item == null) "item" else null
+            "todo" -> if (r.title == null) "title" else null
             else -> null
         }
         if (missing != null) return ParseResult.Invalid("缺少必要欄位 $missing")

@@ -29,6 +29,32 @@ const today = '2026-11-28';
 const parse = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, vehicles: liveRows<{ name: string }>(d.s, 'vehicle').map((v) => v.name) });
 const shared = (s: SyncState) => entryViews(s, 'me', () => null);
 
+describe('加入採購與待辦 → 確認卡 → 確認後才寫入', () => {
+  it('加入採購：沒登記的品項用文字記下，確認後才進採購清單', () => {
+    const d = device();
+    const r = respond(d.s, parse('要買衛生紙兩包', d), today);
+    expect(r.card).toMatchObject({ kind: 'shopping', state: 'pending', fields: { item: '衛生紙', quantity: '2', unit: '包' } });
+    expect(liveRows(d.s, 'shopping')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-s');
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows<{ name: string; status: string }>(d.s, 'shopping')).toMatchObject([{ name: '衛生紙', status: 'Pending' }]);
+  });
+  it('待辦：沒說日期預設今天，確認後是家庭計劃的待辦', () => {
+    const d = device();
+    const r = respond(d.s, parse('提醒我倒垃圾', d), today);
+    expect(r.card).toMatchObject({ kind: 'todo', state: 'pending', fields: { title: '倒垃圾', date: today, repeat: 'None' } });
+    expect(cardEffects(d.s, r.card!)).toEqual(['加入待辦，2026/11/28 到期']);
+    expect(liveRows(d.s, 'planEvent')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-t');
+    if ('error' in ok) throw new Error(ok.error);
+    expect(ok.result.href).toBe('/plans/todos');
+    d.run(ok.mutation);
+    expect(liveRows<{ kind: string; title: string; sourceMessageId: string }>(d.s, 'planEvent')).toMatchObject([{ kind: 'Todo', title: '倒垃圾', sourceMessageId: 'msg-t' }]);
+    expect(confirmCard(d.s, { ...r.card!, fields: { ...r.card!.fields, title: ' ' } }, 'msg-t2')).toEqual({ field: 'title', error: '請輸入待辦內容' });
+  });
+});
+
 describe('#108 新意圖 → 確認卡 → 確認後才寫入', () => {
   it('記一筆：預設共用帳，確認後寫入家計簿，可復原', () => {
     const d = device();

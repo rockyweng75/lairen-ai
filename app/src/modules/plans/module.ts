@@ -13,5 +13,5 @@ export const plansModule: AppModule = {
     const n = itemsInRange(s, today, today, null).filter((x) => !x.done).length;
     return n ? `今天 ${n} 件` : '今天沒有安排';
   },
-  assistHelp: '加行程、用餐確認（「週六 10 點打疫苗」「今晚不回家吃飯」）',
+  assistHelp: '加行程、待辦、用餐確認（「週六 10 點打疫苗」「提醒我倒垃圾」「今晚不回家吃飯」）',
 };
