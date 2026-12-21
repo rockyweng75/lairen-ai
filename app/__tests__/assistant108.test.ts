@@ -55,6 +55,17 @@ describe('加入採購與待辦 → 確認卡 → 確認後才寫入', () => {
   });
 });
 
+describe('沒有 AI 模型時接話', () => {
+  it('看不懂：附上建議說法（快速回覆）', () => {
+    const d = device();
+    d.run({ label: '新增', ops: [{ entity: 'item', entityId: 'i1', kind: 'create', fields: { name: '衛生紙', trackingType: 'Consumable', baseUnit: '包', conversions: [] } }] });
+    const names = liveRows<{ name: string }>(d.s, 'item').map((i) => i.name);
+    const r = respond(d.s, ruleParse('面紙', { today, items: names }), today, { question: '面紙' });
+    expect(r.quick).toContain('衛生紙還剩多少');
+    expect(respond(d.s, ruleParse('講個笑話', { today }), today, { question: '講個笑話' }).quick).toBeUndefined();
+  });
+});
+
 describe('存錢目標 → 確認卡 → 確認後才寫入', () => {
   const gp = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, goals: liveRows<{ name: string }>(d.s, 'savingsGoal').map((g) => g.name) });
   it('新增目標：確認後才新增，沒說目標日預設一年後', () => {

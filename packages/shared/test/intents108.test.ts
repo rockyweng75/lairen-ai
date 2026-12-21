@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf } from '../src/ai/intent';
+import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf, ruleSuggestions, pickItem } from '../src/ai/intent';
 import { cnAmount, normalize } from '../src/ai/intentText';
 import { goalDate } from '../src/ai/intentRules';
 
@@ -66,6 +66,23 @@ describe('加入採購與待辦', () => {
     expect(parseIntentJson('{"intent":"todo"}').ok).toBe(false);
     expect(parseIntentJson('{"intent":"navigate","target":"pet"}')).toMatchObject({ ok: true, intent: { target: 'pet' } });
     expect(intentSystemPrompt(today)).toContain('shopping_add');
+  });
+});
+
+describe('沒有 AI 模型：同義詞與建議說法', () => {
+  it('物品同義說法對到家裡登記的名稱', () => {
+    expect(pickItem('面紙', ['衛生紙', '牛奶'])).toBe('衛生紙');
+    expect(pickItem('蛋糕', ['雞蛋'])).toBeNull();
+    expect(p('面紙還有幾包')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(p('鮮乳用完了')).toMatchObject({ intent: 'consume', item: '鮮奶' });
+    expect(p('把面紙加到採購清單')).toMatchObject({ intent: 'shopping_add', item: '衛生紙' });
+  });
+  it('看不懂時依物品、金額、日期提出看得懂的說法（每句都再驗證過）', () => {
+    expect(ruleSuggestions('面紙', ctx)).toEqual(['衛生紙還剩多少', '記得買衛生紙', '衛生紙用完了']);
+    expect(ruleSuggestions('衛生紙 200', ctx)[0]).toBe('買了衛生紙 200 元');
+    expect(ruleSuggestions('幫植物澆水', ctx)).toContain('記得幫植物澆水');
+    for (const s of ruleSuggestions('面紙', ctx)) expect(ruleConfident(p(s))).toBe(true);
+    expect(ruleSuggestions('講個笑話', ctx)).toEqual([]);
   });
 });
 

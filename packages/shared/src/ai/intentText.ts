@@ -169,5 +169,35 @@ export function timeOf(t: string): string | null {
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
+/** 常見物品的同義說法（每組互通；不收單字，避免「蛋」對到「蛋糕」） */
+export const ITEM_ALIASES: readonly (readonly string[])[] = [
+  ['衛生紙', '面紙', '抽取式衛生紙', '捲筒衛生紙', '廁紙'],
+  ['牛奶', '鮮奶', '鮮乳', '牛乳'],
+  ['洗衣精', '洗衣液', '洗衣乳'],
+  ['洗碗精', '洗潔精', '碗盤清潔劑'],
+  ['沐浴乳', '沐浴精', '沐浴露'],
+  ['洗髮精', '洗髮乳', '洗髮露'],
+  ['雞蛋', '蛋盒'],
+  ['礦泉水', '瓶裝水'],
+  ['垃圾袋', '清潔袋'],
+  ['廚房紙巾', '廚房紙'],
+  ['醬油', '醬油膏'],
+  ['電池', '乾電池'],
+  ['尿布', '紙尿褲'],
+  ['貓砂', '貓沙'],
+];
+
+/** 比對家裡的物品名稱；直接找不到時用同義說法（「面紙」→ 家裡登記的「衛生紙」） */
+export function pickItem(t: string, items: string[]): string | null {
+  const direct = pick(t, items);
+  if (direct) return direct;
+  for (const group of ITEM_ALIASES) {
+    if (!group.some((a) => t.includes(a))) continue;
+    const hit = items.find((i) => group.includes(i)) ?? items.find((i) => group.some((a) => i.includes(a)));
+    if (hit) return hit;
+  }
+  return null;
+}
+
 export const pick = (t: string, names: string[]) => [...names].sort((a, b) => b.length - a.length).find((n) => n && t.includes(n)) ?? null;
 export const clean = (s: string) => s.replace(/^[的了在把,\s]+|[的了,\s?!。]+$/g, '').replace(/^(一些|一點|幾)/, '').trim() || null;

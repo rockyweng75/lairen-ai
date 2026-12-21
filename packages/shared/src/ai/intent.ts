@@ -5,12 +5,12 @@ import { APP_NAME } from '../brand';
  * 意圖目錄（例句、模組、快速指令）見 ./intentCatalog，#108 新意圖的規則見 ./intentRules。
  */
 import { addDays } from '../stock';
-import { emptyIntent, INTENTS, NAV_TARGETS, type Intent, type IntentKind, type LifeTopic, type NavTarget } from './intentCatalog';
+import { emptyIntent, INTENT_DEFS, INTENTS, NAV_TARGETS, type Intent, type IntentKind, type LifeTopic, type NavTarget } from './intentCatalog';
 import { earlyRules, planRule } from './intentRules';
-import { clean, cnNumber, normalize, pick, relDate, UNITS } from './intentText';
+import { clean, cnNumber, futureDate, normalize, pick, pickItem, relDate, timeOf, UNITS } from './intentText';
 
 export * from './intentCatalog';
-export { futureDate, timeOf } from './intentText';
+export { futureDate, ITEM_ALIASES, pickItem, timeOf } from './intentText';
 
 /** 模型偶爾會包 ```json 或多講話：抓出第一個完整 JSON 物件 */
 export function extractJson(raw: string): string | null {
@@ -193,7 +193,7 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     return r;
   }
 
-  const item = pick(t, items);
+  const item = pickItem(t, items);
   const strip = (s: string) => clean(s.replace(new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})`, 'g'), '').replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, '').replace(/總共|共|花了?|付了?/g, ''));
 
   if (/買了|買到|購買|採購|買/.test(t)) {
@@ -233,6 +233,46 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     return r;
   }
   return planRule(t, ctx.today) ?? (r.date ? { ...emptyIntent('unknown') } : r);
+}
+
+/**
+ * 內建規則看不懂時的建議說法（沒有 AI 模型也能用）：依句中的物品、金額、日期改寫成看得懂的句子，
+ * 每句都再用內建規則驗證一次（有把握才列），最多 3 句；都沒有時用字面最像的例句。
+ */
+export function ruleSuggestions(input: string, ctx: RuleContext): string[] {
+  const t = normalize(input).replace(/[?!。]/g, '');
+  const items = ctx.items ?? [];
+  const out: string[] = [];
+  const item = pickItem(t, items);
+  const amount = t.match(/(\d+(?:\.\d+)?)\s*(?:元|塊)?\s*$/)?.[1] ?? t.match(/(\d+(?:\.\d+)?)\s*(?:元|塊)/)?.[1] ?? null;
+  const rest = clean(t.replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, ' ').replace(/(幫我|請|一下|記一筆|記帳|今天|昨天|剛剛)/g, ' ').replace(/[,\s]+/g, ''));
+  if (item) {
+    out.push(amount ? `買了${item} ${amount} 元` : `${item}還剩多少`, `記得買${item}`, `${item}用完了`);
+  }
+  if (amount && !item) {
+    const title = rest && rest.length <= 8 ? rest : null;
+    if (title) out.push(`${title} ${amount}`);
+    else out.push(`雜支 ${amount}`);
+    if (ctx.goals?.length && /存/.test(t)) out.push(`存 ${amount} 到${ctx.goals[0]}`);
+  }
+  if (!amount && !item && rest && rest.length <= 12) {
+    const when = futureDate(t, ctx.today) || timeOf(t);
+    const task = clean(rest.replace(/(今天|明天|後天|下週.?|週.|禮拜.|晚上|早上|下午|中午|\d+點|要|記得)/g, ''));
+    if (when && task && task.length >= 2) {
+      out.push(`${t.match(/明天|後天|下週.?|週.|禮拜./)?.[0] ?? '明天'} ${task}`);
+      out.push(`提醒我${t.match(/明天|後天/)?.[0] ?? ''}${task}`);
+    }
+  }
+  const ok = (s: string) => { const r = ruleParse(s, ctx); return r.intent !== 'unknown' && r.intent !== 'needs_cloud' && ruleConfident(r); };
+  const picked = [...new Set(out)].filter((s) => s !== t && ok(s)).slice(0, 3);
+  if (picked.length) return picked;
+  // 字面最像的例句（兩字詞重疊）
+  const grams = (s: string) => new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
+  const g = grams(t);
+  if (!g.size) return [];
+  return Object.values(INTENT_DEFS).flatMap((d) => d.examples)
+    .map((ex) => ({ ex, n: [...grams(ex)].filter((x) => g.has(x)).length }))
+    .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.ex);
 }
 
 /**
