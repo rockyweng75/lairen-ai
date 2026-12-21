@@ -1,4 +1,4 @@
-import { formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, ruleConfident, ruleParse, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
+import { formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from '../modules/inventory/data';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
@@ -155,7 +155,11 @@ export function matchItem(s: SyncState, name: string | null, tracking: 'Consumab
   const exact = list.find((i) => i.name === q);
   if (exact) return exact;
   const hits = list.filter((i) => i.name.includes(q) || q.includes(i.name));
-  return hits.sort((a, b) => Math.abs(a.name.length - q.length) - Math.abs(b.name.length - q.length))[0] ?? null;
+  const best = hits.sort((a, b) => Math.abs(a.name.length - q.length) - Math.abs(b.name.length - q.length))[0];
+  if (best) return best;
+  // 同義說法（「面紙」→ 登記的「衛生紙」）
+  const alias = pickItem(q, list.map((i) => i.name));
+  return alias ? list.find((i) => i.name === alias) ?? null : null;
 }
 
 /** 比對存錢目標：完全相同優先，其次互相包含（「旅遊」對到「日本旅遊」）；只有一個目標時沒說名稱也算 */
@@ -201,7 +205,7 @@ export function disabledModuleReply(intent: Intent, enabled?: (m: IntentModule) 
   return { text: `${getModule(mod)?.name ?? '這個'}模組沒有開啟，可以到家庭與設定開啟。`, link: { label: '前往家庭與設定', href: '/household' } };
 }
 
-export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact'> {
+export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact' | 'quick'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
   // issue 249：意圖所屬模組沒有開啟時不回應（開畫面另外處理，會說明是哪個畫面）
@@ -308,8 +312,12 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
         return { text: `這類分析需要把彙總數字送到 ${opts.onlineProvider}。只會送出共用帳近 3 個月的分類支出與本月預算，不含個別帳目、備註或個人帳。要送出嗎？`, consent: { question: opts.question ?? '', summary: opts.summary, state: 'pending' } };
       }
       return { text: '這類分析問題需要線上模型。可以到助手設定開啟線上模型，或先看報表與預算頁的趨勢和提示。', link: { label: '前往報表', href: '/ledger/report' } };
-    default:
-      return { text: helpText(opts.enabled, appModules().flatMap((m) => (m.assistHelp ? [{ module: m.key, line: m.assistHelp }] : []))) };
+    default: {
+      const help = helpText(opts.enabled, appModules().flatMap((m) => (m.assistHelp ? [{ module: m.key, line: m.assistHelp }] : [])));
+      // 沒有 AI 模型也能接話：依句中的物品、金額、日期提出看得懂的說法（點了直接送出）
+      const quick = opts.question ? ruleSuggestions(opts.question, { today, items: liveRows<{ name: string; trackingType: string }>(s, 'item').filter((i) => i.trackingType === 'Consumable').map((i) => i.name), goals: goalViews(s, today).goals.map((g) => g.name) }) : [];
+      return quick.length ? { text: `是不是想說下面這幾句？點一下就能送出。\n\n${help}`, quick } : { text: help };
+    }
   }
 }
 

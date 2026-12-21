@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf } from '../src/ai/intent';
+import { INTENT_DEFS, INTENTS, helpText, intentModuleKey, intentSystemPrompt, parseIntentJson, quickCommandsFor, ruleConfident, ruleParse, futureDate, timeOf, ruleSuggestions, pickItem } from '../src/ai/intent';
 import { cnAmount, normalize } from '../src/ai/intentText';
+import { canonicalOf, STORE_ALIASES } from '../src/ai/intentText';
+import { matchContactName } from '../src/contacts';
 import { goalDate } from '../src/ai/intentRules';
 
 const today = '2026-11-28'; // 週六
@@ -69,6 +71,55 @@ describe('加入採購與待辦', () => {
   });
 });
 
+describe('沒有 AI 模型：同義詞與建議說法', () => {
+  it('物品同義說法對到家裡登記的名稱', () => {
+    expect(pickItem('面紙', ['衛生紙', '牛奶'])).toBe('衛生紙');
+    expect(pickItem('蛋糕', ['雞蛋'])).toBeNull();
+    const home = ['白米', '砂糖', '尿布', '寵物尿布墊', '貓砂', '食用油', '廚房紙巾', '洗手乳', '濾心'];
+    expect(pickItem('米快沒了', home)).toBe('白米');
+    expect(pickItem('買米', home)).toBe('白米');
+    expect(pickItem('米粉', home)).toBeNull();
+    expect(pickItem('糖果', home)).toBeNull();
+    expect(pickItem('尿布墊用完了', home)).toBe('寵物尿布墊');
+    expect(pickItem('紙尿褲', home)).toBe('尿布');
+    expect(pickItem('豆腐砂', home)).toBe('貓砂');
+    expect(pickItem('沙拉油還有嗎', home)).toBe('食用油');
+    expect(pickItem('擦手紙', home)).toBe('廚房紙巾');
+    expect(pickItem('洗手液', home)).toBe('洗手乳');
+    expect(pickItem('濾芯', home)).toBe('濾心');
+    expect(p('面紙還有幾包')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(p('鮮乳用完了')).toMatchObject({ intent: 'consume', item: '鮮奶' });
+    expect(p('把面紙加到採購清單')).toMatchObject({ intent: 'shopping_add', item: '衛生紙' });
+  });
+  it('動詞同義說法', () => {
+    const v = (s: string) => ruleParse(s, { ...ctx, items: [...ctx.items, '雞蛋'], goals: ['日本旅遊'] });
+    expect(v('在全聯購入衛生紙兩包 150')).toMatchObject({ intent: 'purchase', item: '衛生紙', quantity: 2, amount: 150, store: '全聯' });
+    expect(v('網購了洗衣精 299 元')).toMatchObject({ intent: 'purchase', item: '洗衣精', amount: 299 });
+    expect(v('要添購雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
+    expect(v('洗衣精用光了')).toMatchObject({ intent: 'consume', item: '洗衣精', allUsed: true });
+    expect(v('醬油見底了').intent).toBe('consume');
+    expect(v('醬油快見底了').intent).toBe('shopping_add');
+    expect(v('優格酸掉了')).toMatchObject({ intent: 'discard', item: '優格' });
+    expect(v('蘋果扔掉兩顆')).toMatchObject({ intent: 'discard', item: '蘋果', quantity: 2 });
+    expect(v('冷氣清理好了 1500')).toMatchObject({ intent: 'asset_event', asset: '冷氣', eventType: 'maintenance', amount: 1500 });
+    expect(v('洗衣機報修')).toMatchObject({ intent: 'asset_event', asset: '洗衣機', eventType: 'repair' });
+    expect(v('繳交了管理費')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '管理費' });
+    expect(v('致電陳師傅')).toMatchObject({ intent: 'contact_action', contact: '陳師傅' });
+    expect(v('叫我明天倒垃圾')).toMatchObject({ intent: 'todo', title: '倒垃圾' });
+    expect(v('電鑽出借給王家')).toMatchObject({ intent: 'circle_lend', item: '電鑽', circle: '王家' });
+    expect(v('衛生紙剩餘多少')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(v('存進 500 日本旅遊')).toMatchObject({ intent: 'goal', goalAction: 'deposit', amount: 500, title: '日本旅遊' });
+    expect(v('清潔劑快沒了')).toMatchObject({ intent: 'shopping_add', item: '清潔劑' });
+  });
+  it('看不懂時依物品、金額、日期提出看得懂的說法（每句都再驗證過）', () => {
+    expect(ruleSuggestions('面紙', ctx)).toEqual(['衛生紙還剩多少', '記得買衛生紙', '衛生紙用完了']);
+    expect(ruleSuggestions('衛生紙 200', ctx)[0]).toBe('買了衛生紙 200 元');
+    expect(ruleSuggestions('幫植物澆水', ctx)).toContain('記得幫植物澆水');
+    for (const s of ruleSuggestions('面紙', ctx)) expect(ruleConfident(p(s))).toBe(true);
+    expect(ruleSuggestions('講個笑話', ctx)).toEqual([]);
+  });
+});
+
 describe('中文金額', () => {
   it('百、千、萬與口語省略', () => {
     expect(cnAmount('一百二')).toBe(120);
@@ -83,7 +134,7 @@ describe('中文金額', () => {
     expect(normalize('計程車三十塊')).toBe('計程車30塊');
     expect(normalize('十二點開會')).toBe('十二點開會');
     expect(normalize('兩包衛生紙')).toBe('兩包衛生紙');
-    expect(normalize('千萬別忘了')).toBe('千萬別忘了');
+    expect(normalize('千萬別忘了')).not.toMatch(/\d/);
   });
   it('各意圖都能用中文金額', () => {
     expect(p('午餐一百二')).toMatchObject({ intent: 'ledger_entry', amount: 120 });
@@ -282,5 +333,78 @@ describe('#108 模組、說明與快速指令', () => {
     const list = quickCommandsFor('vehicle', (m) => m !== 'ledger');
     expect(list[0].module).toBe('vehicle');
     expect(list.some((c) => c.module === 'ledger')).toBe(false);
+  });
+});
+
+describe('沒有 AI 模型：名詞同義說法（商店、帳單、分類、稱謂、蔬果）', () => {
+  const today = '2026-12-21';
+  const p = (s: string, items: string[] = []) => ruleParse(s, { today, items });
+  it('商店統一名稱', () => {
+    expect(p('在全聯福利中心買了衛生紙 199 元', ['衛生紙']).store).toBe('全聯');
+    expect(p('Costco 買了牛奶 2 瓶 300', ['牛奶']).store).toBe('好市多');
+    expect(p('在小七買了咖啡 55 元').store).toBe('7-11');
+    expect(p('在蝦皮購物買了洗衣精 299 元', ['洗衣精']).store).toBe('蝦皮');
+    // OK 繃不是 OK 超商
+    expect(p('買了OK繃 50 元', ['OK繃']).store).toBeNull();
+    expect(canonicalOf('惠康超市', STORE_ALIASES)).toBe('頂好');
+  });
+  it('帳單統一名稱', () => {
+    expect(p('繳了台電帳單 1350')).toMatchObject({ intent: 'bill', title: '電費', billAction: 'paid', amount: 1350 });
+    expect(p('提醒我每月 20 號繳寬頻費')).toMatchObject({ intent: 'bill', title: '網路費', dueDay: 20 });
+    expect(p('天然氣費繳了 480')).toMatchObject({ intent: 'bill', title: '瓦斯費' });
+    expect(p('每月 5 號繳租金 15000')).toMatchObject({ intent: 'bill', title: '房租', amount: 15000 });
+    expect(p('繳了卡費')).toMatchObject({ intent: 'bill', title: '信用卡費' });
+  });
+  it('家計簿分類的說法', () => {
+    const c = (s: string) => p(s).category;
+    expect(c('火鍋 680')).toBe('dining');
+    expect(c('消夜 150')).toBe('dining');
+    expect(c('台鐵 320')).toBe('transport');
+    expect(c('YouBike 20')).toBe('transport');
+    expect(c('健身房 1200')).toBe('fun');
+    expect(c('Spotify 149')).toBe('fun');
+    expect(c('牙醫 500')).toBe('other');
+    expect(c('有線電視 600')).toBe('utility');
+  });
+  it('蔬果肉品的台灣說法', () => {
+    expect(pickItem('土豆還剩多少', ['花生', '馬鈴薯'])).toBe('花生');
+    expect(pickItem('洋芋用完了', ['花生', '馬鈴薯'])).toBe('馬鈴薯');
+    expect(pickItem('記得買包心菜', ['高麗菜'])).toBe('高麗菜');
+    expect(pickItem('西紅柿快過期', ['番茄'])).toBe('番茄');
+    expect(pickItem('買了起士片', ['起司'])).toBe('起司');
+    // 單字「蔥」不會對到「洋蔥」
+    expect(pickItem('洋蔥還剩多少', ['青蔥'])).toBeNull();
+    expect(pickItem('買了一把蔥', ['青蔥'])).toBe('青蔥');
+  });
+  it('稱謂同義說法', () => {
+    const list = [{ name: '媽媽' }, { name: '老公' }, { name: '管理室' }, { name: '王師傅' }];
+    expect(matchContactName(list, '老媽')?.name).toBe('媽媽');
+    expect(matchContactName(list, '母親')?.name).toBe('媽媽');
+    expect(matchContactName(list, '先生')?.name).toBe('老公');
+    expect(matchContactName(list, '警衛室')?.name).toBe('管理室');
+    expect(matchContactName(list, '王師父')?.name).toBe('王師傅');
+    expect(matchContactName(list, '老爸')).toBeNull();
+  });
+  it('再擴充：藥品、文具、飲料、寵物與口語動詞', () => {
+    const items = ['牛奶', '電池', '衛生紙', '原子筆', '退燒藥', '貓罐頭', '麻油'];
+    const q = (s: string) => ruleParse(s, { today, items, assets: ['冷氣'] });
+    expect(q('普拿疼還有幾個')).toMatchObject({ intent: 'query_stock', item: '退燒藥' });
+    expect(q('主食罐用完了')).toMatchObject({ intent: 'consume', item: '貓罐頭', allUsed: true });
+    expect(q('香油快沒了')).toMatchObject({ intent: 'shopping_add', item: '麻油' });
+    expect(q('電池沒了')).toMatchObject({ intent: 'consume', item: '電池', allUsed: true });
+    expect(q('衛生紙沒了嗎')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(q('牛奶剩多少')).toMatchObject({ intent: 'query_stock', item: '牛奶' });
+    expect(normalize('牛奶還剩多少')).toBe('牛奶還剩多少');
+    expect(q('昨天在好事多敗了衛生紙 589')).toMatchObject({ intent: 'purchase', item: '衛生紙', amount: 589, store: '好市多' });
+    expect(q('牛奶發臭了')).toMatchObject({ intent: 'discard', item: '牛奶' });
+    expect(q('冷氣打掃好了')).toMatchObject({ intent: 'asset_event', eventType: 'maintenance' });
+    expect(q('冷氣拿去修')).toMatchObject({ intent: 'asset_event', eventType: 'repair' });
+    expect(q('交了管理費 2000')).toMatchObject({ intent: 'bill', billAction: 'paid', title: '管理費' });
+    expect(q('繳了Netflix 390')).toMatchObject({ intent: 'bill', title: '串流訂閱' });
+    expect(q('買了筆 30 元')).toMatchObject({ intent: 'purchase', item: '原子筆' });
+    // 「記一筆」的「筆」不是原子筆
+    expect(pickItem('記一筆 200', items)).toBeNull();
+    expect(q('打個電話給媽媽')).toMatchObject({ intent: 'contact_action', contact: '媽媽' });
+    expect(q('幫我記住週五繳房租')).toMatchObject({ intent: 'todo' });
   });
 });

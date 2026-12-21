@@ -270,9 +270,28 @@ export function matchContactName<T extends { name: string }>(list: T[], query: s
   if (starts) return starts;
   const inc = list.find((c) => c.name.includes(q) || q.includes(c.name));
   if (inc) return inc;
+  // 稱謂的同義說法：說「老媽」也找得到「媽媽」
+  const group = CONTACT_ALIASES.find((g) => g.includes(q));
+  const alias = group ? list.find((c) => group.includes(c.name)) : undefined;
+  if (alias) return alias;
   const bare = q.replace(/(師傅|師父|醫師|醫生|老師|先生|小姐|太太|阿姨|伯伯)$/, '');
   return bare && bare !== q ? list.find((c) => c.name.includes(bare)) ?? null : null;
 }
+
+/** 家人稱謂的同義說法（每組互通） */
+export const CONTACT_ALIASES: readonly (readonly string[])[] = [
+  ['媽媽', '媽', '老媽', '母親', '媽咪', '阿母', '娘'],
+  ['爸爸', '爸', '老爸', '父親', '爹地', '阿爸', '把拔'],
+  ['老婆', '太太', '妻子', '老婆大人', '另一半'],
+  ['老公', '先生', '丈夫', '老公大人'],
+  ['阿公', '爺爺', '祖父'],
+  ['阿嬤', '奶奶', '祖母', '阿媽'],
+  ['哥哥', '哥', '大哥', '老哥'],
+  ['姊姊', '姐姐', '姊', '姐', '老姊', '大姊'],
+  ['弟弟', '弟', '老弟', '小弟'],
+  ['妹妹', '妹', '老妹', '小妹'],
+  ['管理室', '管理員', '警衛室', '櫃檯', '物業'],
+];
 
 // ── vCard ───────────────────────────────────────────────
 

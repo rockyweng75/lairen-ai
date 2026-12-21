@@ -9,7 +9,7 @@
  * - 「記得買牛奶」→ 加入採購；「買了牛奶 130 元」→ 記採購；「提醒我倒垃圾」→ 待辦；「明天下午三點看牙醫」→ 行程
  */
 import { emptyIntent, NAV_TARGETS, type Intent, type LifeTopic, type NavTarget, type VehicleRecordKind } from './intentCatalog';
-import { clean, cnNumber, FUTURE_DATE_RE, futureDate, pick, relDate, TIME_RE, timeOf, UNITS } from './intentText';
+import { BILL_ALIASES, canonicalOf, pickItem, clean, cnNumber, FUTURE_DATE_RE, futureDate, pick, relDate, TIME_RE, timeOf, UNITS } from './intentText';
 
 export interface ExtraContext { today: string; items: string[]; assets: string[]; vehicles: string[]; circles: string[]; goals?: string[] }
 
@@ -102,13 +102,13 @@ function circleRule(t: string, ctx: ExtraContext): Intent | null {
   if (/\d{3,}/.test(t)) return null; // 借錢交給記帳
   const m1 = t.match(/^(?:把)?(.{1,10}?)(?:借出去|借)給(.{1,10}?)(?:了|用|啦)?$/);
   if (m1) {
-    const item = pick(m1[1], ctx.items) ?? clean(m1[1]);
+    const item = pickItem(m1[1], ctx.items) ?? clean(m1[1]);
     const circle = pick(m1[2], ctx.circles) ?? clean(m1[2]);
     if (item && circle) return { ...emptyIntent('circle_lend'), item, circle, direction: 'lend' };
   }
   const m2 = t.match(/^(.{1,10}?)(?:要|想)(?:跟我們)?借(.{1,10}?)$/);
   if (m2) {
-    const item = pick(m2[2], ctx.items) ?? clean(m2[2]);
+    const item = pickItem(m2[2], ctx.items) ?? clean(m2[2]);
     const circle = pick(m2[1], ctx.circles) ?? clean(m2[1]);
     if (item && circle) return { ...emptyIntent('circle_lend'), item, circle, direction: 'lend' };
   }
@@ -135,7 +135,7 @@ function mealRule(t: string, today: string): Intent | null {
 // ── 繳費 ──
 const BILL_NAMES = ['管理費', '電話費', '手機費', '電費', '水費', '瓦斯費', '瓦斯', '網路費', '第四台', '保費', '保險費', '房租', '學費', '信用卡費', '信用卡', '卡費', '房貸', '車貸', '牌照稅', '燃料費', '停車月租'];
 function billRule(t: string, today: string): Intent | null {
-  const name = pick(t, BILL_NAMES) ?? t.match(/([\p{Script=Han}]{1,4}費)/u)?.[1]?.replace(/^.*(提醒我|記得|別忘了|要|該|得)/, '').replace(/^繳/, '') ?? null;
+  const name = canonicalOf(t, BILL_ALIASES) ?? pick(t, BILL_NAMES) ?? t.match(/([\p{Script=Han}]{1,4}費)/u)?.[1]?.replace(/^.*(提醒我|記得|別忘了|要|該|得)/, '').replace(/^繳/, '') ?? null;
   if (!name || name.length < 2) return null;
   const paid = /繳了|已繳|繳完|繳清|付清|繳好|付了.*費|費.*繳了/.test(t);
   const remind = /每個?月|每年|每季|月底|(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[號日](前)?|到期|截止|提醒(我)?繳|要繳|該繳|記得繳/.test(t);
@@ -169,13 +169,13 @@ const LEDGER_WORDS: Array<[string, 'Income' | 'Expense', RegExp]> = [
   ['salary', 'Income', /薪水|薪資|月薪|年終|獎金|加班費/],
   ['sell', 'Income', /賣了|賣掉|轉賣|二手賣/],
   ['otherInc', 'Income', /收入|紅包收|收到紅包|退款|退稅|利息|股利|入帳|中獎/],
-  ['dining', 'Expense', /早餐|午餐|晚餐|宵夜|早午餐|飲料|咖啡|便當|吃飯|聚餐|外送|下午茶|餐廳|手搖|麵|飯/],
-  ['transport', 'Expense', /交通|計程車|小黃|捷運|公車|高鐵|火車票|車票|機票|悠遊卡|Uber|uber|客運/],
-  ['utility', 'Expense', /電費|水費|瓦斯|網路費|電話費|手機費/],
-  ['fun', 'Expense', /電影|KTV|門票|遊戲|旅遊|訂閱|Netflix|唱歌|展覽/],
-  ['home', 'Expense', /家具|五金|裝潢|修繕/],
-  ['daily', 'Expense', /日用品|雜貨/],
-  ['other', 'Expense', /管理費|房租|保費|學費|醫藥|看診|掛號|紅包|禮金|捐款|借/],
+  ['dining', 'Expense', /早餐|午餐|晚餐|宵夜|消夜|早午餐|早點|午飯|晚飯|點心|零食|飲料|咖啡|便當|吃飯|聚餐|外送|外帶|下午茶|餐廳|手搖|火鍋|燒肉|吃到飽|麥當勞|肯德基|摩斯|Uber Eats|foodpanda|麵|飯/],
+  ['transport', 'Expense', /交通|計程車|小黃|taxi|Taxi|捷運|公車|高鐵|台鐵|火車票|車票|機票|悠遊卡|一卡通|儲值|Uber|uber|客運|YouBike|youbike|微笑單車|共享機車|WeMo|GoShare|過路費|ETC|eTag/],
+  ['utility', 'Expense', /電費|水費|瓦斯|天然氣|台電|自來水|網路費|寬頻|電話費|手機費|電信費|月租費|第四台|有線電視/],
+  ['fun', 'Expense', /電影|KTV|門票|遊戲|電玩|旅遊|旅行|住宿|訂房|訂閱|Netflix|Disney|Spotify|YouTube|唱歌|展覽|演唱會|健身房|健身|按摩/],
+  ['home', 'Expense', /家具|家電|五金|裝潢|修繕|搬家/],
+  ['daily', 'Expense', /日用品|雜貨|生活用品|衛生用品/],
+  ['other', 'Expense', /管理費|房租|租金|保費|保險|學費|補習|安親|醫藥|看診|掛號|診所|牙醫|藥|紅包|禮金|奠儀|捐款|借/],
 ];
 function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   if (/買了|買到|購買|採購|買/.test(t) && !/買單/.test(t)) return null;
@@ -184,7 +184,7 @@ function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   if (/清洗|保養|換濾|濾心|濾網|維修|修好|修理|送修|師傅|除垢|用完|用掉|丟掉|過期/.test(t)) return null;
   const amount = amountOf(t);
   if (amount == null || !(amount > 0)) return null;
-  if (pick(t, ctx.items) || pick(t, ctx.assets) || pick(t, ctx.vehicles)) return null;
+  if (pickItem(t, ctx.items) || pick(t, ctx.assets) || pick(t, ctx.vehicles)) return null;
   const hit = LEDGER_WORDS.find(([, , re]) => re.test(t));
   const title = clean(t.replace(/(?:NT\$|\$)?\s*\d+(?:\.\d+)?\s*(元|塊)?/g, ' ').replace(/(幫我記一?下?|今天|昨天|大前天|前天|昨晚|剛剛|剛才|花了?|總共|共|付了?|入帳|個人帳|私帳|記在|記到|記一筆|記帳)/g, '').replace(/\d{1,2}[月/]\d{1,2}[日號]?/g, '').replace(/[,\s]+/g, ' '));
   // 沒有分類詞時，只接受「短說明＋金額」（「洗車 300」）；長句交給其他規則或線上模型
@@ -209,7 +209,7 @@ function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
   if (!body) return null;
   const qm = body.match(QTY_RE);
   const rest = body.replace(QTY_RE, ' ').replace(FUTURE_DATE_RE, ' ').replace(/^(今天|明天|下班|回家|順便|再|去|一下)+/, '');
-  const item = pick(body, ctx.items) ?? clean(rest.replace(/[,\s]+/g, ' '));
+  const item = pickItem(body, ctx.items) ?? clean(rest.replace(/[,\s]+/g, ' '));
   if (!item || item.length > 12) return null;
   return { ...emptyIntent('shopping_add'), item, quantity: qm ? cnNumber(qm[1]) : null, unit: qm ? qm[2] : null };
 }
