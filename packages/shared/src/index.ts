@@ -55,6 +55,8 @@ export * from './petWeather';
 export * from './petReact';
 export * from './petPush';
 export * from './petPersona';
+export * from './petAccArt';
+export * from './petPropArt';
 export * from './tools';
 export * from './dishes';
 export * from './support';

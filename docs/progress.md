@@ -969,3 +969,19 @@
 - 文件：relay/README.md（權杖證明、沒有網域與憑證的做法比較表、NAS 免費網域、DuckDNS＋Caddy DNS 驗證）、docs/nas-relay.md、docs/security.md §14.2、docs/sync-design.md §4.3
 - 驗證：relay 56（新增 proof.test.ts 10 項）、shared 1011、app 651、tsc、check:secrets；e2e relay-sign（連跑 5 次）、household-key-rotate（3 次）、rotate、relay、personal-key、personal-key-rotate、key-share、contacts、m2、vehicle、poll、meal、messages、circle、nas-pair、no-leak、storage-secrets、security57、security59
 - 待實機：Android 在家 http 中繼同步與即時通知、最高等級（安全晶片簽章）、新版 App＋舊版中繼、舊版 App＋新版中繼、新家庭加入第二台裝置的核准流程、Synology／QNAP 免費網域與 DuckDNS 步驟
+
+## 2026-12-20 寵物配件 50 個與八種個性
+- 新增 packages/shared/src/petAccArt.ts：50 個配件依位置（頭頂、漂浮、耳邊、眼部、頸部）只畫一次，正面、側面套錨點；舞台產生器把它包進 stageHtml
+- 個性 5 → 8 種（好奇、害羞、愛現），5/8 的舊寵物個性不變；每種個性 4 個動作各有動作細節台詞、最愛配件與擺設；舞台：換上最愛配件冒愛心說話、待機走向最愛擺設
+- 自訂畫面標示「（最愛）」與最愛清單
+- 配件美術加細節：共用漸層立體感（顏色由 tokens 混出）、反光、投影、縫線、毛絨邊、葉脈、寶石切面；鍊條、珠子反光、項圈縫線
+- 測試：shared 1017、App 651（新增 petPersona8）、e2e pet.web.js 全過
+- 待實機：Android 舞台上新配件的外觀與動作台詞頻率
+
+## 2026-12-20 背景裝置 30 種與傢俱 30 種
+- 新增 packages/shared/src/petPropArt.ts：背景裝置（室外 25、室內牆面 3、兩者皆可 2）畫在場景各層，隨季節、下雪、夜晚變化；傢俱 30 種畫在擺設層、可左右移動
+- 舞台打包（gen-pet-stage）一併包進 petPropArt；新增 `.spin` 動畫（風車、電風扇），減少動態時停止
+- 自訂畫面擺設分成「傢俱與玩具」「背景裝置」兩組；室外／室內限定的背景裝置預覽換成看得到的場景
+- 測試：shared 1026（新增 petPropArt.test）、App 651、tsc、e2e pet.web.js 全過
+- 待實機：Android 舞台上背景裝置與傢俱的外觀、風車與電風扇轉動、多個擺設重疊時的觀感
+

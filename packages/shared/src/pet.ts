@@ -3,9 +3,11 @@
  * 全部是純函式；狀態、經驗值、等級都不存，一律由家裡現有的資料推算（避免同步衝突）。
  * 只存 Pet（id＝成員 id）：名字、部位、背景（docs/data-model.md §12）。
  */
+import { PET_BG_DECOR_OPTIONS, PET_FURNITURE_OPTIONS } from './petPropArt';
 import { addDays } from './stock';
 import type { PetFace, PetTime } from './petArt';
 import { petPropX } from './petArt';
+import { PET_ACC_ART, PET_ACC_ART_KEYS } from './petAccArt';
 
 // ── 部位與背景選項 ─────────────────────────────────
 
@@ -30,7 +32,17 @@ export const PET_PART_OPTIONS = {
   acc: [['none', '沒有', 1], ['sprout', '小芽', 1], ['bow', '領結', 1], ['scarf', '圍巾', 2], ['hat', '派對帽', 3], ['flower', '小花', 5],
     ['bell', '鈴鐺', 2], ['glasses', '圓眼鏡', 4], ['beanie', '毛線帽', 4], ['crown', '小皇冠', 7],
     ['hairbow', '蝴蝶結髮夾', 2], ['bandana', '領巾', 3], ['headphones', '耳機', 5], ['straw', '草帽', 6],
-    ['necktie', '領帶', 3], ['sunglasses', '太陽眼鏡', 5], ['chefhat', '廚師帽', 6], ['halo', '天使光環', 9]],
+    ['necktie', '領帶', 3], ['sunglasses', '太陽眼鏡', 5], ['chefhat', '廚師帽', 6], ['halo', '天使光環', 9],
+    // 第二批（畫法在 petAccArt.ts）
+    ['beret', '貝雷帽', 3], ['cap', '棒球帽', 2], ['bucket', '漁夫帽', 3], ['santa', '聖誕帽', 4], ['cowboy', '牛仔帽', 6], ['pirate', '海盜帽', 7],
+    ['witchhat', '魔法帽', 6], ['tophat', '紳士高帽', 7], ['bunnyband', '兔耳髮箍', 3], ['catband', '貓耳髮箍', 3], ['flowercrown', '花環', 4], ['leafcrown', '桂冠', 8],
+    ['unicorn', '獨角獸角', 8], ['devilhorns', '小惡魔角', 6], ['propeller', '竹蜻蜓帽', 5], ['helmet', '安全帽', 4], ['graduation', '學士帽', 9], ['tiara', '小后冠', 8],
+    ['frog', '青蛙帽', 5], ['mushroom', '香菇帽', 5], ['egg', '蛋殼帽', 2], ['pudding', '布丁帽', 4], ['headband', '運動頭帶', 2], ['sailor', '水手帽', 4],
+    ['nightcap', '睡帽', 2], ['strawberry', '草莓帽', 5],
+    ['star', '小星星', 7], ['cloud', '小雲朵', 4], ['heartfloat', '愛心泡泡', 3],
+    ['hairclip', '星星髮夾', 2], ['hibiscus', '扶桑花', 3], ['cherry', '櫻桃髮飾', 2], ['feather', '羽毛', 4], ['earring', '耳環', 5], ['maple', '楓葉', 3], ['clover', '幸運草', 6],
+    ['monocle', '單片眼鏡', 7], ['squareglasses', '方框眼鏡', 3], ['heartglasses', '愛心眼鏡', 4], ['starglasses', '星星眼鏡', 5], ['goggles', '護目鏡', 5], ['eyepatch', '眼罩', 6], ['mask', '舞會面具', 8],
+    ['medal', '金牌', 8], ['pearls', '珍珠項鍊', 7], ['heartlocket', '愛心項鍊', 5], ['cape', '小披風', 6], ['lei', '花圈', 4], ['bib', '口水巾', 1], ['collartag', '名牌項圈', 1]],
 } as const satisfies Record<string, readonly PetOption[]>;
 
 export type PetPartKey = keyof typeof PET_PART_OPTIONS;
@@ -71,7 +83,8 @@ export type PetParts = { [K in PetPartKey]: (typeof PET_PART_OPTIONS)[K][number]
 /** 玩家自選的配件顏色（色碼在 petArt 的 petAccColors，順序相同；0＝各配件的原色） */
 export const PET_ACC_COLOR_NAMES = ['原色', '紅', '黃', '粉', '藍', '綠', '紫', '白'] as const;
 /** 可以換顏色的配件（小芽、小花是植物；廚師帽固定白色） */
-export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'halo'];
+export const PET_ACC_TINTABLE: readonly PetParts['acc'][] = ['bow', 'scarf', 'hat', 'bell', 'glasses', 'beanie', 'crown', 'hairbow', 'bandana', 'headphones', 'straw', 'necktie', 'sunglasses', 'halo',
+  ...(PET_ACC_ART_KEYS.filter((k) => PET_ACC_ART[k].tint) as PetParts['acc'][])];
 
 /** 顏色的名稱（色碼在 design/tokens.json pet.palettes，順序相同） */
 export const PET_COLOR_NAMES = ['薄荷', '奶茶', '粉桃', '天空', '灰灰', '檸檬', '葡萄', '墨黑', '藍鵲藍', '栗棕'] as const;
@@ -89,14 +102,18 @@ export const PET_SCENE_LABEL: Record<PetSceneKey, string> = { time: '時段', se
 export const PET_PROPS = [['bed', '窩', 1], ['bowl', '碗', 1], ['ball', '球', 1], ['plant', '盆栽', 1], ['flowers', '花圃', 2], ['tree', '樹', 2], ['fence', '圍籬', 4], ['lamp', '路燈', 4],
   ['rug', '地墊', 1], ['toybox', '玩具箱', 2], ['cushion', '坐墊', 2], ['sofa', '沙發', 3], ['cattree', '貓跳台', 3], ['fishtank', '魚缸', 5], ['swing', '鞦韆', 6],
   ['shelf', '小書櫃', 2], ['balloons', '氣球', 3], ['tent', '帳篷', 4], ['pool', '戲水池', 5], ['piano', '小鋼琴', 8],
-  ['mailbox', '信箱', 2], ['bench', '長椅', 3], ['clock', '落地鐘', 4], ['hammock', '吊床', 6], ['telescope', '望遠鏡', 7]] as const satisfies readonly PetOption[];
+  ['mailbox', '信箱', 2], ['bench', '長椅', 3], ['clock', '落地鐘', 4], ['hammock', '吊床', 6], ['telescope', '望遠鏡', 7],
+  /* 第二批：背景裝置 30 種、傢俱 30 種（petPropArt.ts） */
+  ...PET_BG_DECOR_OPTIONS, ...PET_FURNITURE_OPTIONS] as const satisfies readonly PetOption[];
 export type PetProp = (typeof PET_PROPS)[number][0];
 
 /** layout：玩家自己擺的位置（擺設 → 橫向位置 x，畫面寬 400）；沒設定的用預設位置 */
 export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[]; layout?: Partial<Record<PetProp, number>> };
 
 /** 可以自己移動位置的擺設（花圃、樹、圍籬是背景，球會被玩，位置固定） */
-export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope'];
+export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope', ...PET_FURNITURE_OPTIONS.map((o) => o[0])];
+/** 背景裝置（位置固定，畫在場景圖層）：舊的花圃、樹、圍籬＋第二批 30 種 */
+export const PET_BG_PROPS: readonly PetProp[] = ['flowers', 'tree', 'fence', ...PET_BG_DECOR_OPTIONS.map((o) => o[0])];
 export const PET_PROP_X_MIN = 20;
 export const PET_PROP_X_MAX = 380;
 /** 移動一次的距離 */

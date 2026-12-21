@@ -1,4 +1,4 @@
-import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, petFavoriteFood, petPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
+import { PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, PET_PERSONA_MOTIONS, PET_PERSONA_FAVORITES, PET_PART_OPTIONS, PET_PROPS, petPersonaLikeAcc, petPersonaLikeProp, petFavoriteFood, petPersona, type PetPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
 import { petColors } from '../../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -69,9 +69,21 @@ export type PetHapticKind = 'light' | 'medium' | 'heavy' | 'success';
 export interface PetStageHandle { send(cmd: PetStageCmd): void }
 export interface PetStageProps { init: PetStageInit; onEvent?: (e: PetStageEvent) => void; testID?: string; /** issue 211 螢幕閱讀器讀的狀態 */ accessibilityLabel?: string }
 
+/** 個性喜愛的項目 → 舞台用的台詞表（配件 id → 台詞、擺設 id → 台詞） */
+export function personaFavLines(p: PetPersona): { acc: Record<string, string>; props: Record<string, string> } {
+  const f = PET_PERSONA_FAVORITES[p];
+  const accName = (k: string) => PET_PART_OPTIONS.acc.find((o) => o[0] === k)?.[1] ?? k;
+  const propName = (k: string) => PET_PROPS.find((o) => o[0] === k)?.[1] ?? k;
+  return {
+    acc: Object.fromEntries(f.acc.map((k) => [k, petPersonaLikeAcc(p, accName(k))])),
+    props: Object.fromEntries(f.props.map((k) => [k, petPersonaLikeProp(p, propName(k))])),
+  };
+}
+
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {
-  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS, personaIdle: PET_PERSONA_IDLE[petPersona(init.petId)] };
+  const persona = petPersona(init.petId);
+  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS, personaIdle: PET_PERSONA_IDLE[persona], personaMotions: PET_PERSONA_MOTIONS[persona], personaFav: personaFavLines(persona) };
   // </script> 不可能出現在資料裡（都是選項值），仍保險起見跳脫 <
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
   return PET_STAGE_HTML.replace('__PET_COLORS__', json(petColors)).replace('__PET_INIT__', json(data));
