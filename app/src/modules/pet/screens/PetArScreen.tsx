@@ -15,7 +15,7 @@ import { petHaptic } from '../components/haptics';
 import { useSession } from '../../../data/session';
 import { useToday } from '../../../data/today';
 import { useModuleLocks } from '../../../features/AppLock';
-import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, arAnchor, arGroundAnchor, arPetWidth, arShadow, arUpright, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../components/ar';
+import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, AR_LOST_RETURN, AR_WANDER_QUIET, arAnchor, arGroundAnchor, arPetWidth, arShadow, arUpright, arWanderDelay, arWanderTarget, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../components/ar';
 import type { PetLook } from '../components/PetCard';
 import { PetStage } from '../components/PetStage';
 import { addPlace, loadPlaces, petDiaryDay, placeFromPoint, savePlaces, type PetPlace } from '../components/places';
@@ -164,6 +164,7 @@ export default function PetArScreen() {
   const stopWalk = () => { if (walkAnim.current) cancelAnimationFrame(walkAnim.current.raf); walkAnim.current = null; setTarget(null); };
   useEffect(() => () => { if (walkAnim.current) cancelAnimationFrame(walkAnim.current.raf); }, []);
   const putDown = (x: number, y: number) => {
+    lastTouch.current = Date.now();
     if (fetchRef.current) { throwTo(x, y); return; }
     if (busy) { setLine('先結束互動，再點畫面讓牠走過去'); return; }
     const cur = anchor.current?.world;
@@ -250,6 +251,7 @@ export default function PetArScreen() {
   };
   /** 出門也算照顧（餵最愛的食物、玩網球）：有效就用手指互動、完成才記；沒效果或過量直接播反應並記 */
   const interact = (kind: 'pat' | 'five' | 'feed' | 'ball') => {
+    lastTouch.current = Date.now();
     if (busy === kind) { stage.current?.send({ type: 'cancel' }); return; }
     if (busy) return;
     const r = outcome(kind);
@@ -474,6 +476,41 @@ export default function PetArScreen() {
       setSavingDiary(false);
     }
   };
+
+  // 閒著自己走動、跑出畫面太久自己跑回來（只在有轉動感測、沒在互動、沒開減少動態時）
+  const lastTouch = useRef(Date.now());
+  const autoRef = useRef({ wander: () => {}, lost: () => {} });
+  autoRef.current.wander = () => {
+    if (!placed.current || !angles.current || busy || fetchRef.current || walkAnim.current || photo || reduced || down || !appActive || lostRef.current || !cam.w) return;
+    if (Date.now() - lastTouch.current < AR_WANDER_QUIET) return;
+    const cur = anchor.current?.world;
+    if (!cur) return;
+    const to = arWanderTarget(cur, Math.random);
+    const at = arFoot(to, angles.current, cam, focal);
+    if (!arOnScreen(at, cam, -24)) return;
+    const plan = arWalkPlan(cur, to, true);
+    if (plan) walkBetween(cur, to, { ...plan, run: false }, at);
+  };
+  autoRef.current.lost = () => {
+    if (!lostRef.current || busy || fetchRef.current || walkAnim.current || photo || !appActive || down) return;
+    recall();
+    setLine(`${mine?.name ?? '寵物'}找不到你，自己跑回來了`);
+  };
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const loop = () => { timer = setTimeout(() => { autoRef.current.wander(); loop(); }, arWanderDelay(Math.random) * 1000); };
+    loop();
+    return () => clearTimeout(timer);
+  }, []);
+  const lostSince = useRef<number | null>(null);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!lostRef.current) { lostSince.current = null; return; }
+      lostSince.current ??= Date.now();
+      if (Date.now() - lostSince.current >= AR_LOST_RETURN) { lostSince.current = null; autoRef.current.lost(); }
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   // ── 合照 ──
   const shot = useRef<ComponentRef<typeof View>>(null);

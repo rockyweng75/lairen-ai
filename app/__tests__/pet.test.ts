@@ -2,7 +2,7 @@ import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcCl
 import { mutations, type Mutation } from '../src/data/mutations';
 import { petMutations } from '../src/modules/pet/mutations';
 import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/modules/pet/data';
-import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_GROUND_MIN, AR_PHOTO_EYES, arAnchor, arGroundAnchor, arLost, arPetWidth, arShadow, arUpright, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_GROUND_MIN, AR_PHOTO_EYES, arAnchor, arGroundAnchor, arLost, arPetWidth, arShadow, arUpright, arWanderDelay, arWanderTarget, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/modules/pet/components/places';
 import { areaModule, moduleRoute } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
@@ -338,6 +338,22 @@ describe('帶寵物出門（issue 147）', () => {
     // 找不到寵物的箭頭方向也跟著側傾
     const lost0 = arLost({ yaw: 1, pitch: 0 }, { yaw: 0, pitch: 0, roll: 0 }, view, f)!, lost1 = arLost({ yaw: 1, pitch: 0 }, { yaw: 0, pitch: 0, roll: 0.4 }, view, f)!;
     expect(lost1.angle - lost0.angle).toBeCloseTo(0.4);
+  });
+
+  it('相機疊圖：閒著自己走動只走一小段、只在地面上', () => {
+    const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
+    const cur = { yaw: 3.1, pitch: -0.5 };
+    const right = arWanderTarget(cur, seq(1, 0.9, 1));
+    // 跨過 ±180° 走短的那一邊
+    expect(right.yaw).toBeCloseTo(3.1 + 0.25 - 2 * Math.PI);
+    expect(right.pitch).toBeCloseTo(-0.44);
+    const left = arWanderTarget(cur, seq(0, 0.1, 0));
+    expect(left.yaw).toBeCloseTo(3.1 - 0.08);
+    expect(left.pitch).toBeCloseTo(-0.56);
+    // 已經在地平線附近：不會走到天空
+    expect(arWanderTarget({ yaw: 0, pitch: -0.07 }, seq(0.5, 0.5, 1)).pitch).toBeCloseTo(-(AR_GROUND_MIN + 0.02));
+    expect(arWanderDelay(() => 0)).toBe(12);
+    expect(arWanderDelay(() => 1)).toBe(25);
   });
 
   it('合照表情：自動跟著目前狀態，也可以自選', () => {

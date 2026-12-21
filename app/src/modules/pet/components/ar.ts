@@ -243,3 +243,20 @@ export function arPhotoEye(pick: ArPhotoEye, face: string): Exclude<ArPhotoEye, 
   if (face === 'sleepy' || face === 'sick' || face === 'down') return 'closed';
   return 'open';
 }
+
+/**
+ * 閒著自己走動：放下後一段時間沒互動，寵物在附近走一小段（左右 0.08～0.25 弧度、前後一點），
+ * 只在地面上（俯角 AR_GROUND_MIN＋0.02 到 1 弧度之間）。rnd 回傳 0～1。
+ */
+export function arWanderTarget(cur: ArAngles, rnd: () => number): ArAngles {
+  const dy = (0.08 + rnd() * 0.17) * (rnd() < 0.5 ? -1 : 1);
+  const dp = (rnd() - 0.5) * 0.12;
+  return { yaw: wrapAngle(cur.yaw + dy), pitch: Math.max(-1, Math.min(-(AR_GROUND_MIN + 0.02), cur.pitch + dp)) };
+}
+/** 下一次自己走動前要等幾秒（12～25 秒） */
+export const arWanderDelay = (rnd: () => number) => 12 + rnd() * 13;
+/** 使用者最近有操作，這麼久之內不自己走動（毫秒） */
+export const AR_WANDER_QUIET = 8000;
+
+/** 寵物在畫面外超過這麼久（毫秒）就自己跑回你面前 */
+export const AR_LOST_RETURN = 20000;
