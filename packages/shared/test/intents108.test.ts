@@ -108,6 +108,12 @@ describe('更多日期與口語說法', () => {
     expect(p('後天去全聯買雞蛋')).toMatchObject({ intent: 'shopping_add', item: '雞蛋' });
     expect(p('把衛生紙從採購清單刪掉')).toMatchObject({ intent: 'navigate', target: 'shopping' });
   });
+  it('快過期是查庫存、交通是交通分類、這個月存了多少是整體進度', () => {
+    expect(p('冰箱的牛奶快過期了')).toMatchObject({ intent: 'query_stock', item: '牛奶' });
+    expect(p('牛奶過期了丟掉').intent).toBe('discard');
+    expect(p('記一筆 交通 120')).toMatchObject({ intent: 'ledger_entry', category: 'transport' });
+    expect(p('這個月存了多少')).toMatchObject({ intent: 'goal', goalAction: 'query', title: null });
+  });
   it('句尾兩位數中文金額', () => {
     expect(p('早餐八十五')).toMatchObject({ intent: 'ledger_entry', amount: 85 });
   });

@@ -170,7 +170,7 @@ const LEDGER_WORDS: Array<[string, 'Income' | 'Expense', RegExp]> = [
   ['sell', 'Income', /賣了|賣掉|轉賣|二手賣/],
   ['otherInc', 'Income', /收入|紅包收|收到紅包|退款|退稅|利息|股利|入帳|中獎/],
   ['dining', 'Expense', /早餐|午餐|晚餐|宵夜|早午餐|飲料|咖啡|便當|吃飯|聚餐|外送|下午茶|餐廳|手搖|麵|飯/],
-  ['transport', 'Expense', /計程車|小黃|捷運|公車|高鐵|火車票|車票|機票|悠遊卡|Uber|uber|客運/],
+  ['transport', 'Expense', /交通|計程車|小黃|捷運|公車|高鐵|火車票|車票|機票|悠遊卡|Uber|uber|客運/],
   ['utility', 'Expense', /電費|水費|瓦斯|網路費|電話費|手機費/],
   ['fun', 'Expense', /電影|KTV|門票|遊戲|旅遊|訂閱|Netflix|唱歌|展覽/],
   ['home', 'Expense', /家具|五金|裝潢|修繕/],
@@ -286,7 +286,7 @@ function goalRule(t: string, ctx: ExtraContext): Intent | null {
     if (!asks.test(t) || !(known || GOAL_WORDS.test(t) || /還差|差多少|存/.test(t))) return null;
     const body = t
       .replace(/(已經|目前|現在)?(存了?|存到|存好|還差|還要存|差多少|進度|達成|存夠).*$/, '')
-      .replace(/^(請問|幫我查|查一下|我們家?|我的|家裡的?)/, '')
+      .replace(/^(請問|幫我查|查一下|我們家?|我的|家裡的?)/, '').replace(/(這個?月|本月|今年|這週|最近|目前|到現在|總共|一共)/g, '')
       .replace(/(存錢|儲蓄)?目標的?$|的$/, '');
     return { ...emptyIntent('goal'), goalAction: 'query', title: known ?? (body ? goalName(body, ctx) : null) };
   }
