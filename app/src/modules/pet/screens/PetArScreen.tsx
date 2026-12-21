@@ -15,7 +15,7 @@ import { petHaptic } from '../components/haptics';
 import { useSession } from '../../../data/session';
 import { useToday } from '../../../data/today';
 import { useModuleLocks } from '../../../features/AppLock';
-import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, arAnchor, arGroundAnchor, arPetWidth, arShadow, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../components/ar';
+import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, arAnchor, arGroundAnchor, arPetWidth, arShadow, arUpright, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../components/ar';
 import type { PetLook } from '../components/PetCard';
 import { PetStage } from '../components/PetStage';
 import { addPlace, loadPlaces, petDiaryDay, placeFromPoint, savePlaces, type PetPlace } from '../components/places';
@@ -82,6 +82,8 @@ export default function PetArScreen() {
   const box = useMemo(() => { const w = arPetWidth(cam.w, SIZES[size][1], depth); return { w, h: w * 0.75 }; }, [cam.w, size, depth]);
   // 腳底影子：位置跟著腳底（Animated），大小與深淺跟著框寬與遠近
   const shadowPos = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const rollAnim = useRef(new Animated.Value(0)).current;
+  const rollDeg = rollAnim.interpolate({ inputRange: [-180, 180], outputRange: ['-180deg', '180deg'] });
   const shadow = useMemo(() => arShadow({ x: 0, y: 0 }, box.w, depth), [box.w, depth]);
   // 畫面上的點 → 世界方向；有轉動感測時限制在地面上（點到天空就站到遠處地面，提示一次）
   const skyHint = useRef(false);
@@ -102,7 +104,11 @@ export default function PetArScreen() {
     if (!a.world) { a.world = toWorldRef.current(a); a.zero = !angles.current; if (angles.current) setDepth(arDepthScale(a.world)); }
     const f = arFoot(a.world, angles.current ?? ZERO, cam, focal);
     foot.current = f;
-    pos.setValue({ x: f.x - box.w * FOOT.x, y: f.y - box.h * FOOT.y });
+    // 手機側傾：寵物與影子以腳底為軸轉正（對齊地平線）
+    const roll = angles.current?.roll ?? 0;
+    const up = arUpright(f, box, roll, FOOT);
+    pos.setValue({ x: up.x, y: up.y });
+    rollAnim.setValue(up.deg);
     shadowPos.setValue({ x: f.x - shadow.w / 2, y: f.y - shadow.h / 2 });
     // 找不到寵物：畫面邊緣顯示指向牠的箭頭（位置、角度用 Animated，方位文字變了才更新）
     const l = arLost(a.world, angles.current ?? ZERO, cam, focal);
@@ -110,7 +116,7 @@ export default function PetArScreen() {
     if (l) { lostPos.setValue({ x: l.x - LOST_R, y: l.y - LOST_R }); lostRot.setValue(l.angle); }
     setLostWhere((w) => (l?.where ?? null) === w ? w : l?.where ?? null);
     placeBallRef.current();
-  }, [cam, focal, box.w, box.h, shadow.w, shadow.h, pos, shadowPos, lostPos, lostRot]);
+  }, [cam, focal, box, shadow.w, shadow.h, pos, shadowPos, rollAnim, lostPos, lostRot]);
   const placeRef = useRef(place);
   const placeBallRef = useRef<() => void>(() => {});
   placeRef.current = place;
@@ -120,7 +126,7 @@ export default function PetArScreen() {
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
 
   // 手機轉動（只在這個畫面開著、且沒在看合照時訂閱）
-  const [photo, setPhoto] = useState<{ uri: string; w: number; h: number; rect: { x: number; y: number; w: number; h: number } } | null>(null);
+  const [photo, setPhoto] = useState<{ uri: string; w: number; h: number; rect: { x: number; y: number; w: number; h: number }; roll: number; shadow: { w: number; h: number; opacity: number } } | null>(null);
   const photoOpen = !!photo;
   // App 切到背景：關掉相機與轉動感測（省電），回來再開
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
@@ -477,7 +483,8 @@ export default function PetArScreen() {
       const pic = await camera.current?.takePictureAsync({ quality: 0.85 });
       if (!pic) return;
       const rect = arPhotoRect({ x: foot.current.x - box.w * FOOT.x, y: foot.current.y - box.h * FOOT.y, w: box.w, h: box.h }, cam, { w: pic.width, h: pic.height });
-      setPhoto({ uri: pic.uri, w: pic.width, h: pic.height, rect });
+      // 合照和相機畫面一致：記下側傾角與影子（以框寬比例存）
+      setPhoto({ uri: pic.uri, w: pic.width, h: pic.height, rect, roll: angles.current?.roll ?? 0, shadow: { w: shadow.w / box.w, h: shadow.h / box.w, opacity: shadow.opacity } });
     } catch {
       toast.show({ message: '拍照失敗，請再試一次' });
     }
@@ -555,10 +562,10 @@ export default function PetArScreen() {
           </>
         )}
         {cam.w && prefs && !lostWhere ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: shadow.w, height: shadow.h, borderRadius: t.radius.pill, backgroundColor: t.c.ink, opacity: shadow.opacity, transform: shadowPos.getTranslateTransform() }} testID="pet-ar-shadow" />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: shadow.w, height: shadow.h, borderRadius: t.radius.pill, backgroundColor: t.c.ink, opacity: shadow.opacity, transform: [...shadowPos.getTranslateTransform(), { rotate: rollDeg }] }} testID="pet-ar-shadow" />
         ) : null}
         {cam.w && prefs ? (
-          <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: box.w, height: box.h, transform: pos.getTranslateTransform() }} testID="pet-ar-pet">
+          <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: box.w, height: box.h, transform: [...pos.getTranslateTransform(), { rotate: rollDeg }] }} testID="pet-ar-pet">
             <PetStage ref={stage} onEvent={onEvent}
               init={{ petId: mine.id, parts: mine.parts, scene: { ...mine.scene, weather: 'sunny' } /* 帶出門不畫背景、不播天氣動作 */, look, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced, ar: true }} />
           </Animated.View>
@@ -613,9 +620,20 @@ export default function PetArScreen() {
           {photo ? (
             <View ref={shot} collapsable={false} style={{ width: previewW, height: previewH, overflow: 'hidden' }} testID="pet-ar-photo">
               <Image source={{ uri: photo.uri }} style={{ width: previewW, height: previewH }} accessibilityLabel={`和${mine.name}的合照`} />
-              <View style={{ position: 'absolute', left: photo.rect.x * ps, top: photo.rect.y * ps, width: photo.rect.w * ps, height: photo.rect.h * ps }}>
-                <SvgXml xml={frameXml} width="100%" height="100%" />
-              </View>
+              {(() => {
+                const w = photo.rect.w * ps, h = photo.rect.h * ps;
+                const fx = (photo.rect.x + photo.rect.w * FOOT.x) * ps, fy = (photo.rect.y + photo.rect.h * FOOT.y) * ps;
+                const up = arUpright({ x: fx, y: fy }, { w, h }, photo.roll, FOOT);
+                const sw = photo.shadow.w * w, sh = photo.shadow.h * w;
+                return (
+                  <>
+                    <View style={{ position: 'absolute', left: fx - sw / 2, top: fy - sh / 2, width: sw, height: sh, borderRadius: t.radius.pill, backgroundColor: t.c.ink, opacity: photo.shadow.opacity, transform: [{ rotate: `${up.deg}deg` }] }} testID="pet-ar-photo-shadow" />
+                    <View style={{ position: 'absolute', left: up.x, top: up.y, width: w, height: h, transform: [{ rotate: `${up.deg}deg` }] }}>
+                      <SvgXml xml={frameXml} width="100%" height="100%" />
+                    </View>
+                  </>
+                );
+              })()}
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: t.space[2], paddingHorizontal: t.space[4] }} accessibilityRole="radiogroup" accessibilityLabel="合照表情">

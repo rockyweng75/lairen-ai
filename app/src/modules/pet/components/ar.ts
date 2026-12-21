@@ -2,7 +2,8 @@
  * 帶寵物出門的相機疊圖（issue 147）：不用 ARCore，用手機轉動量估算寵物在畫面上的位置。
  * 只用在這台裝置、不存任何資料。
  */
-export interface ArAngles { yaw: number; pitch: number }
+/** roll：手機側傾（畫面上方往右歪為負；世界的「上」在畫面上偏右為正）；世界方向（放下的位置）不帶 roll */
+export interface ArAngles { yaw: number; pitch: number; roll?: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Size { w: number; h: number }
 
@@ -34,8 +35,15 @@ export function arAngles(r: { alpha: number; beta: number; gamma: number }): ArA
   const dx = -(cg * sa * sb + ca * sg);
   const dy = -(sa * sg - ca * cg * sb);
   const dz = -(cb * cg);
-  return { yaw: Math.atan2(dx, dy), pitch: Math.asin(Math.max(-1, Math.min(1, dz))) };
+  // 世界的「上」投影到畫面（旋轉矩陣第三列的 x、y）：手機側傾時用來把寵物擺正
+  const ux = -cb * sg, uy = sb;
+  return { yaw: Math.atan2(dx, dy), pitch: Math.asin(Math.max(-1, Math.min(1, dz))), roll: Math.hypot(ux, uy) < 0.15 ? 0 : Math.atan2(ux, uy) };
 }
+
+/** 地平線座標（右、上）→ 畫面位移（右、下）；roll＝0 時不變 */
+const toScreen = (h: number, v: number, roll: number) => ({ x: h * Math.cos(roll) + v * Math.sin(roll), y: h * Math.sin(roll) - v * Math.cos(roll) });
+/** 畫面位移（右、下）→ 地平線座標（右、上） */
+const fromScreen = (x: number, y: number, roll: number) => ({ h: x * Math.cos(roll) + y * Math.sin(roll), v: x * Math.sin(roll) - y * Math.cos(roll) });
 
 /**
  * 相機預覽（cover 縮放）的焦距，單位是畫面點數。
@@ -50,14 +58,27 @@ export function arFocal(view: Size, longFov = AR_LONG_FOV, aspect = AR_SENSOR_AS
 
 /** 畫面上的點 → 世界方向（放下寵物時記下，之後只看手機轉了多少） */
 export function arAnchor(p: { x: number; y: number }, at: ArAngles, view: Size, f: number): ArAngles {
-  return { yaw: wrapAngle(at.yaw + Math.atan((p.x - view.w / 2) / f)), pitch: at.pitch - Math.atan((p.y - view.h / 2) / f) };
+  const { h, v } = fromScreen(p.x - view.w / 2, p.y - view.h / 2, at.roll ?? 0);
+  return { yaw: wrapAngle(at.yaw + Math.atan(h / f)), pitch: at.pitch + Math.atan(v / f) };
 }
 
 /** 世界方向 → 寵物腳底在畫面上的位置（透視投影；轉太遠時放到畫面外） */
 export function arFoot(world: ArAngles, now: ArAngles, view: Size, f: number): { x: number; y: number } {
   const dy = wrapAngle(world.yaw - now.yaw), dp = world.pitch - now.pitch;
   const off = (d: number) => (Math.abs(d) < AR_MAX_OFF ? f * Math.tan(d) : Math.sign(d) * view.w * 3);
-  return { x: view.w / 2 + off(dy), y: view.h / 2 - off(dp) };
+  const o = toScreen(off(dy), off(dp), now.roll ?? 0);
+  return { x: view.w / 2 + o.x, y: view.h / 2 + o.y };
+}
+
+/**
+ * 手機側傾時把寵物擺正：寵物框以腳底為軸轉 roll（RN 的 rotate 以框中心為軸，所以回傳補償後的左上角）。
+ * footRatio＝腳底在框內的位置（比例）。
+ */
+export function arUpright(foot: { x: number; y: number }, box: Size, roll: number, footRatio = { x: 0.5, y: 0.85 }): { x: number; y: number; deg: number } {
+  const ox = (footRatio.x - 0.5) * box.w, oy = (footRatio.y - 0.5) * box.h;
+  const c = Math.cos(roll), sn = Math.sin(roll);
+  const rx = ox * c - oy * sn, ry = ox * sn + oy * c;
+  return { x: foot.x - rx - box.w / 2, y: foot.y - ry - box.h / 2, deg: (roll * 180) / Math.PI };
 }
 
 /**
@@ -117,15 +138,18 @@ export function oneEuro(minCutoff = 1.2, beta = 0.6, dCutoff = 1) {
 
 /** 平滑手機姿態：yaw 先展開成連續值再濾波，避免跨過 ±180° 時跳動 */
 export function arSmoother(minCutoff?: number, beta?: number) {
-  const fy = oneEuro(minCutoff, beta), fp = oneEuro(minCutoff, beta);
-  let unwrapped: number | null = null, prevRaw = 0;
+  const fy = oneEuro(minCutoff, beta), fp = oneEuro(minCutoff, beta), fr = oneEuro(minCutoff, beta);
+  let unwrapped: number | null = null, prevRaw = 0, rollU: number | null = null, prevRoll = 0;
   return {
     next(raw: ArAngles, t: number): ArAngles {
       unwrapped = unwrapped == null ? raw.yaw : unwrapped + wrapAngle(raw.yaw - prevRaw);
       prevRaw = raw.yaw;
-      return { yaw: wrapAngle(fy.filter(unwrapped, t)), pitch: fp.filter(raw.pitch, t) };
+      const r = raw.roll ?? 0;
+      rollU = rollU == null ? r : rollU + wrapAngle(r - prevRoll);
+      prevRoll = r;
+      return { yaw: wrapAngle(fy.filter(unwrapped, t)), pitch: fp.filter(raw.pitch, t), roll: wrapAngle(fr.filter(rollU, t)) };
     },
-    reset() { unwrapped = null; fy.reset(); fp.reset(); },
+    reset() { unwrapped = null; rollU = null; fy.reset(); fp.reset(); fr.reset(); },
   };
 }
 
@@ -186,8 +210,9 @@ export function arLost(world: ArAngles, now: ArAngles, view: Size, f: number, ma
   // 畫面方向：右為 +x、下為 +y（前方用透視投影的方向，背後只看左右）
   const c = (a: number) => Math.max(-AR_MAX_OFF, Math.min(AR_MAX_OFF, a));
   const behind = Math.abs(dy) > Math.PI / 2;
-  const vx = behind ? Math.sign(dy) || 1 : Math.tan(c(dy)), vy = behind ? -Math.sin(dp) : -Math.tan(c(dp));
-  const angle = Math.atan2(vy, vx);
+  const hv = behind ? { h: Math.sign(dy) || 1, v: Math.sin(dp) } : { h: Math.tan(c(dy)), v: Math.tan(c(dp)) };
+  const sv = toScreen(hv.h, hv.v, now.roll ?? 0);
+  const angle = Math.atan2(sv.y, sv.x);
   const hw = view.w / 2 - margin, hh = view.h / 2 - margin;
   const k = Math.min(hw / Math.max(1e-6, Math.abs(Math.cos(angle))), hh / Math.max(1e-6, Math.abs(Math.sin(angle))));
   const side = dy < 0 ? '左' : '右';

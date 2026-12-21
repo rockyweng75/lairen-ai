@@ -2,7 +2,7 @@ import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcCl
 import { mutations, type Mutation } from '../src/data/mutations';
 import { petMutations } from '../src/modules/pet/mutations';
 import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/modules/pet/data';
-import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_GROUND_MIN, AR_PHOTO_EYES, arAnchor, arGroundAnchor, arPetWidth, arShadow, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_GROUND_MIN, AR_PHOTO_EYES, arAnchor, arGroundAnchor, arLost, arPetWidth, arShadow, arUpright, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/modules/pet/components/places';
 import { areaModule, moduleRoute } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
@@ -300,6 +300,44 @@ describe('帶寵物出門（issue 147）', () => {
     expect(near).toMatchObject({ w: 90, x: 55, opacity: 0.3 });
     expect(near.y + near.h / 2).toBeCloseTo(200);
     expect(far.opacity).toBe(0.12);
+  });
+
+  it('相機疊圖：手機側傾時位置與寵物都對齊地平線', () => {
+    // 手機前傾一點、再繞螢幕法線轉 θ（R＝R0·Rz(θ)），換回 W3C 角度
+    const euler = (b0: number, th: number) => {
+      const c = Math.cos, s = Math.sin;
+      const R0 = [[1, 0, 0], [0, c(b0), -s(b0)], [0, s(b0), c(b0)]];
+      const Rz = [[c(th), -s(th), 0], [s(th), c(th), 0], [0, 0, 1]];
+      const R = R0.map((row) => [0, 1, 2].map((j) => row.reduce((n, v, k) => n + v * Rz[k][j], 0)));
+      return { alpha: Math.atan2(-R[0][1], R[1][1]), beta: Math.asin(R[2][1]), gamma: Math.atan2(-R[2][0], R[2][2]) };
+    };
+    const flat = arAngles(euler(1.3, 0)), tilted = arAngles(euler(1.3, 0.3));
+    expect(flat.roll).toBeCloseTo(0);
+    expect(tilted.roll).toBeCloseTo(0.3);
+    // 側傾不改鏡頭方向
+    expect(tilted.yaw).toBeCloseTo(flat.yaw);
+    expect(tilted.pitch).toBeCloseTo(flat.pitch);
+    // 放下後再側傾：寵物沿地平線方向移動，畫面點與世界方向可以互換
+    const view = { w: 300, h: 600 }, f = arFocal(view);
+    const now = { yaw: 0, pitch: 0, roll: 0.4 };
+    const w = arAnchor({ x: 220, y: 450 }, now, view, f);
+    const p = arFoot(w, now, view, f);
+    expect(p.x).toBeCloseTo(220);
+    expect(p.y).toBeCloseTo(450);
+    // 正前方偏下的點：世界的「上」偏向畫面右邊時，往下的方向偏到畫面左下
+    const down = arFoot({ yaw: 0, pitch: -0.3 }, now, view, f);
+    expect(down.x).toBeLessThan(150);
+    expect(down.y).toBeGreaterThan(300);
+    // 以腳底為軸轉正：轉完腳底仍在同一點
+    const box = { w: 200, h: 150 }, foot = { x: 100, y: 300 }, r = 0.5;
+    const up = arUpright(foot, box, r);
+    const cx = up.x + box.w / 2, cy = up.y + box.h / 2, oy = 0.35 * box.h;
+    expect(cx - oy * Math.sin(r)).toBeCloseTo(foot.x);
+    expect(cy + oy * Math.cos(r)).toBeCloseTo(foot.y);
+    expect(arUpright(foot, box, 0)).toMatchObject({ x: 0, y: 300 - 0.85 * 150, deg: 0 });
+    // 找不到寵物的箭頭方向也跟著側傾
+    const lost0 = arLost({ yaw: 1, pitch: 0 }, { yaw: 0, pitch: 0, roll: 0 }, view, f)!, lost1 = arLost({ yaw: 1, pitch: 0 }, { yaw: 0, pitch: 0, roll: 0.4 }, view, f)!;
+    expect(lost1.angle - lost0.angle).toBeCloseTo(0.4);
   });
 
   it('合照表情：自動跟著目前狀態，也可以自選', () => {
