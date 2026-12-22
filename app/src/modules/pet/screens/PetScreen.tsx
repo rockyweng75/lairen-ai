@@ -3,10 +3,11 @@ import {
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Card, EmptyState, Paper, PaperText, useToast } from '../../../components';
+import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import { petMutations } from '../mutations';
 import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data';
@@ -23,7 +24,8 @@ import { useToday } from '../../../data/today';
 import { useModuleLocks } from '../../../features/AppLock';
 import { PetThumb, type PetLook } from '../components/PetCard';
 import { PetCustomizeSheet, type PetDraft } from '../components/PetCustomizeSheet';
-import { PetActionBar } from '../components/PetActionBar';
+import { PetActionBar, type PetExtra } from '../components/PetActionBar';
+import { PetFold } from '../components/PetFold';
 import { careDone, careReaction, careStart, type PendingCare } from '../components/careReact';
 import { petHaptic } from '../components/haptics';
 import { PetStage } from '../components/PetStage';
@@ -50,7 +52,7 @@ export default function PetScreen() {
 
 function PetPage() {
   const t = useTheme();
-  const { height: winH } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
   const router = useRouter();
   const toast = useToast();
   const { sync, mutate, me } = useSession();
@@ -135,6 +137,7 @@ function PetPage() {
   }, [ready, nag?.key, quiet]); // eslint-disable-line react-hooks/exhaustive-deps
   // issue 205 照顧時間軸（看家人的寵物也能看）
   const timeline = useMemo(() => (mine ? petTimeline(petCares(sync, mine.id), nowIso) : []), [sync, mine?.id, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayCares = timeline[0]?.date === today ? timeline[0].rows.length : 0;
   const nameOf = (id: string | null) => (id && id === me?.id ? '你' : (id && memberNames(sync).get(id)) || '家人');
   // issue 202 散步日記（只在這台裝置）；從帶出門回來時重新讀
   const [places, setPlaces] = useState<PetPlace[]>([]);
@@ -145,6 +148,12 @@ function PetPage() {
   const collection = useMemo(() => (own && !dead ? petCollection({ habit: own.parts.habit, level: own.level.level, adoptedAt: own.adoptedAt, today, districts: placeCount(places), bestDaySteps: Math.max(0, ...diary.flatMap((m) => m.days.map((d) => d.steps))) }) : null), [own, dead, today, places, diary]);
   const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 只有寵物頁可以轉成橫向（App 其他畫面維持直向）；離開時鎖回直向。網頁版不處理
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS === 'web') return undefined;
+    void ScreenOrientation.unlockAsync().catch(() => {});
+    return () => { void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); };
+  }, []));
   useEffect(() => { void loadPetPrefs().then((p) => { setPrefs(p); setPrefsLoaded(true); }); }, []);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {}); }, []);
   useEffect(() => { setFood(favorite); }, [favorite]);
@@ -314,34 +323,29 @@ function PetPage() {
   const adopting = !own || (!viewingOther && dead);
   const draft: PetDraft = own && !adopting ? { name: own.name, parts: own.parts, scene: own.scene } : { name: '', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE };
   const leftHours = down && vitals?.downAt ? Math.max(1, Math.ceil(PET_RESCUE_HOURS - (Date.parse(nowIso) - Date.parse(vitals.downAt)) / 3600000)) : 0;
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
-      <ScrollView scrollEnabled={!grab && !busy} contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[6], paddingBottom: 60, gap: t.space[3] }}>
-        <BackHeader title={mine ? (viewingOther ? `${mine.memberName}的${mine.name}` : mine.name) : '電子寵物'} actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />
-        {mine && dead ? (
-          <Card testID="pet-dead">
-            <View style={{ alignItems: 'center', opacity: 0.5 }}>
-              <PetThumb id="rip" parts={mine.parts} look={{ full: 0, mood: 0, clean: 50, face: 'bored' }} stage={mine.level.stage} size={140} eyes="closed" />
-            </View>
-            <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'center' }]}>{mine.name}已經離開了</Text>
-            <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]}>陪伴 {petDays(mine.adoptedAt ?? mine.createdAt, vitals!.diedAt!)} 天</Text>
-            {!viewingOther ? <Button label="領養新寵物" icon="pet" onPress={() => setEditing(true)} block testID="pet-readopt" /> : null}
-          </Card>
-        ) : !mine ? (
-          <Card testID="pet-adopt">
-            <View style={{ alignItems: 'center' }}>
-              <PetThumb id="adopt" parts={DEFAULT_PET_PARTS} look={look} stage={0} size={160} />
-            </View>
-            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>領養一隻自己的寵物</Text>
-            <Text style={[t.type.body, { color: t.c.ink2 }]}>寵物會餓、會髒、會累，要靠全家一起照顧；太久沒人照顧會生病，病倒一天沒救回就會離開。一起做家事，參與的人都會得到經驗值。</Text>
-            <Button label="領養寵物" icon="pet" onPress={() => setEditing(true)} block testID="pet-adopt-open" />
-          </Card>
-        ) : (
-          <>
-            {/* issue 226：寵物的主紙是拍立得；舞台可以摸、拖，所以平放不歪斜 */}
-            <Paper variant="polaroid" tilt={0} testID="pet-polaroid">
-            {/* 舞台佔畫面高度一半（比 4:3 高時左右裁切，寵物活動範圍在中間） */}
-            <View style={{ borderRadius: 2, overflow: 'hidden', height: Math.round(winH * 0.5), backgroundColor: petColors.art.stage }}>
+  const live = !!mine && !dead;
+  const header = <BackHeader title={mine ? (viewingOther ? `${mine.memberName}的${mine.name}` : mine.name) : '電子寵物'}
+    subtitle={live && persona ? `個性：${persona[1]}${closeName ? `・最常陪牠的是${closeName}` : ''}` : undefined} subtitleTestID="pet-persona" actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />;
+  // 遊戲分頁：小遊戲（睡覺、病倒、減少動態時不能玩）、找朋友、收集冊
+  const friendName = others.find((p) => p.id === friendId)?.name ?? '朋友';
+  const extras: PetExtra[] = [
+    ...(!reduced && !down ? (game
+      ? [{ key: 'game-off', label: '結束遊戲', active: true, onPress: () => stage.current?.send({ type: 'game', off: true }) }]
+      : PET_GAMES.map(([k, n]) => ({ key: `game-${k}`, label: n, disabled: sleeping || !!busy, onPress: () => startGame(k) }))) : []),
+    ...(!viewingOther && !dead && !down && friendable.length ? [friendId
+      ? { key: 'friend-off', label: `送${friendName}回家`, active: true, onPress: sendFriendHome }
+      : { key: 'friend', label: '找朋友來玩', onPress: () => setFriendPick(true) }] : []),
+    ...(!viewingOther && collection ? [{ key: 'collection', label: '收集冊', onPress: () => setCollecting(true) }] : []),
+  ];
+  /*
+   * 版面：直向時舞台約佔畫面高度 48%（不加外框），與操作列固定在上方，按了馬上看得到結果；
+   * 橫向時舞台在左（高度撐滿，右邊至少留 360 給操作列），右邊捲動操作列與資訊。下方資訊預設收起（PetFold）。
+   * 舞台在兩種版面都是同一個位置的子元素，轉向時不重新載入。
+   */
+  const landscape = live && winW > winH;
+  const stageW = Math.round(Math.max(240, Math.min(winW - 360, (winH - t.space[3] * 2) * 1.6)));
+  const stageView = !live || !mine ? null : (
+                        <View style={[{ borderRadius: t.radius.lg, overflow: 'hidden', backgroundColor: petColors.art.stage }, landscape ? { flex: 1 } : { height: Math.round(Math.max(240, winH * 0.48)) }]}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent} accessibilityLabel={petStageLabel(mine.name, vitals)}
                   init={{ petId: mine.id, parts: shownParts!, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, festival, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
@@ -362,17 +366,13 @@ function PetPage() {
                 </View>
               ) : null}
             </View>
-            {persona ? (
-              <PaperText kind="body" style={{ textAlign: 'center' }} testID="pet-persona">
-                個性：{persona[1]}{closeName ? `・最常陪牠的是${closeName}` : ''}
-              </PaperText>
-            ) : null}
-            </Paper>
-            {down ? (
+  );
+  const downBanner = !live || !down ? null : (
               <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.dangerTint }} testID="pet-down">
                 <Text style={[t.type.bodyStrong, { color: t.c.danger, flex: 1 }]}>病倒了・還剩 {leftHours} 小時</Text>
               </View>
-            ) : null}
+  );
+  const actionBar = !live || !mine ? null : (
             <PetActionBar favorite={favorite} skin={prefs.skin} sleeping={sleeping} sound={prefs.sound}
               motions={[...PET_HABIT_MOTIONS[mine.parts.habit], ...PET_MOTIONS]}
               busyKey={busyKey} onCancel={() => stage.current?.send({ type: 'cancel' })}
@@ -384,28 +384,46 @@ function PetPage() {
               onSleep={() => { if (!sleeping) care('sleep'); else if (!down) { setSleeping(false); stage.current?.send({ type: 'sleep', on: false }); } }}
               onSound={(on) => { setPref({ ...prefs, sound: on }); stage.current?.send({ type: 'sound', on }); }}
               onSkin={(i) => { setPref({ ...prefs, skin: i }); stage.current?.send({ type: 'skin', skin: i }); }}
-              onCamera={viewingOther ? undefined : () => router.push('/pet-ar' as never)} />
-            {!reduced && !down ? (
-              <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                {game
-                  ? <View style={{ flex: 1 }}><Button label="結束遊戲" variant="outline" onPress={() => stage.current?.send({ type: 'game', off: true })} block testID="pet-game-off" /></View>
-                  : PET_GAMES.map(([k, n]) => (
-                    <View key={k} style={{ flex: 1 }}><Button label={n} variant="outline" disabled={sleeping || !!busy} onPress={() => startGame(k)} block testID={`pet-game-${k}`} /></View>
-                  ))}
-              </View>
-            ) : null}
-            {!viewingOther && collection ? <Button label="收集冊" icon="pet" variant="outline" onPress={() => setCollecting(true)} block testID="pet-collection" /> : null}
-            {!viewingOther && !dead && !down && friendable.length ? (
-              friendId
-                ? <Button label={`送${others.find((p) => p.id === friendId)?.name ?? '朋友'}回家`} icon="family" variant="outline" onPress={sendFriendHome} block testID="pet-friend-off" />
-                : <Button label="找朋友來玩" icon="family" variant="outline" onPress={() => setFriendPick(true)} block testID="pet-friend" />
-            ) : null}
+              onCamera={viewingOther ? undefined : () => router.push('/pet-ar' as never)}
+              extras={extras} gameOn={!!game} />
+  );
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.c.bg }}>
+      <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column' }}>
+      {live ? (
+        <View style={landscape ? { width: stageW, padding: t.space[3], paddingRight: 0 } : { paddingHorizontal: t.space[4], paddingTop: t.space[6], paddingBottom: t.space[2], gap: t.space[2] }}>
+          {landscape ? null : header}
+          {stageView}
+          {landscape ? null : downBanner}
+          {landscape ? null : actionBar}
+        </View>
+      ) : null}
+      <ScrollView style={{ flex: 1 }} scrollEnabled={!grab && !busy} contentContainerStyle={{ padding: landscape ? t.space[3] : t.space[4], paddingTop: live && !landscape ? t.space[2] : landscape ? t.space[3] : t.space[6], paddingBottom: 60, gap: t.space[3] }}>
+        {live && !landscape ? null : header}
+        {landscape ? downBanner : null}
+        {landscape ? actionBar : null}
+        {mine && dead ? (
+          <Card testID="pet-dead">
+            <View style={{ alignItems: 'center', opacity: 0.5 }}>
+              <PetThumb id="rip" parts={mine.parts} look={{ full: 0, mood: 0, clean: 50, face: 'bored' }} stage={mine.level.stage} size={140} eyes="closed" />
+            </View>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink, textAlign: 'center' }]}>{mine.name}已經離開了</Text>
+            <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]}>陪伴 {petDays(mine.adoptedAt ?? mine.createdAt, vitals!.diedAt!)} 天</Text>
+            {!viewingOther ? <Button label="領養新寵物" icon="pet" onPress={() => setEditing(true)} block testID="pet-readopt" /> : null}
+          </Card>
+        ) : !mine ? (
+          <Card testID="pet-adopt">
+            <View style={{ alignItems: 'center' }}>
+              <PetThumb id="adopt" parts={DEFAULT_PET_PARTS} look={look} stage={0} size={160} />
+            </View>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>領養一隻自己的寵物</Text>
+            <Text style={[t.type.body, { color: t.c.ink2 }]}>寵物會餓、會髒、會累，要靠全家一起照顧；太久沒人照顧會生病，病倒一天沒救回就會離開。一起做家事，參與的人都會得到經驗值。</Text>
+            <Button label="領養寵物" icon="pet" onPress={() => setEditing(true)} block testID="pet-adopt-open" />
+          </Card>
+        ) : null}
 
-          </>
-        )}
-
-        <Text style={[t.type.label, { color: t.c.ink2 }]}>家人的寵物</Text>
-        {others.length ? others.filter((p) => p.id !== viewId).map((p) => (
+        <PetFold title="家人的寵物" summary={others.length ? `${others.length} 隻` : '還沒有'} testID="pet-fold-family">
+          {others.length ? others.filter((p) => p.id !== viewId).map((p) => (
           <Pressable key={p.id} onPress={() => router.push(`/pet?id=${p.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, padding: t.space[2] }} testID={`pet-family-${p.id}`}
             accessibilityRole="button" accessibilityLabel={`照顧${p.memberName}的${p.name}，${PET_FACE_LABEL[petFaceOf(otherLooks.get(p.id) ?? look)]}`}>
             <PetThumb id={p.id} parts={p.parts} look={otherLooks.get(p.id) ?? look} stage={p.level.stage} size={64} emote />
@@ -416,11 +434,20 @@ function PetPage() {
             <Icon name="forward" size={18} color={t.c.muted} />
           </Pressable>
         )) : <EmptyState text="家人還沒有領養寵物；邀請他們一起來，做家事就會一起長大" icon="family" />}
-        {mine && !dead ? <PetTimelineCard days={timeline} today={today} nameOf={nameOf} /> : null}
-        {mine && !viewingOther ? <PetDiaryList months={diary} /> : null}
+        </PetFold>
+        {mine && !dead ? (
+          <PetFold title="照顧紀錄" summary={todayCares ? `今天 ${todayCares} 次` : '今天還沒有人照顧'} testID="pet-fold-timeline">
+            <PetTimelineCard bare days={timeline} today={today} nameOf={nameOf} />
+          </PetFold>
+        ) : null}
+        {mine && !viewingOther && diary.length ? (
+          <PetFold title="散步日記" summary={`${diary.reduce((n, m) => n + m.days.length, 0)} 天`} testID="pet-fold-diary">
+            <PetDiaryList bare months={diary} />
+          </PetFold>
+        ) : null}
         {memorials.length || (mine && milestoneList.length) ? (
-          <View style={{ gap: t.space[2] }} testID="pet-memorials">
-            <Text style={[t.type.label, { color: t.c.ink2 }]}>紀念冊</Text>
+          <PetFold title="紀念冊" summary={memorials.length ? `${memorials.length} 隻離開了` : `${milestoneList.length} 個紀念日`} testID="pet-fold-memorials">
+            <View style={{ gap: t.space[2] }} testID="pet-memorials">
             {mine && milestoneList.length ? (
               <View style={{ gap: t.space[1] }} testID="pet-milestones">
                 <Text style={[t.type.caption, { color: t.c.ink2 }]}>{mine.name}・陪伴中</Text>
@@ -435,9 +462,11 @@ function PetPage() {
                 <Text style={[t.type.caption, { color: t.c.ink2, flex: 1 }]}>{m.name}・{memberName(m.memberId)}・陪伴 {m.days} 天</Text>
               </View>
             ))}
-          </View>
+            </View>
+          </PetFold>
         ) : null}
       </ScrollView>
+      </View>
       <BottomSheet visible={friendPick} onClose={() => setFriendPick(false)} title="找朋友來玩" testID="pet-friend-sheet">
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.caption, { color: t.c.muted }]}>家人的寵物會來小窩一起玩（只在這台裝置播放，不算照顧）</Text>

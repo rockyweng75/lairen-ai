@@ -9,7 +9,7 @@
 | `notepad` | 家庭計劃（包住月曆） | 線圈記事本：上緣線圈、橫線（月曆自帶格線時關掉 `lines`） | `paper-notepad`、`paper-notepad-line`、`paper-ring` |
 | `tag` | 車輛管理 | 牛皮紙保養吊牌：左側粗邊金屬圈＋綁繩（不可做成細邊空心圓，會像單選鈕，issue 246）、右側圓角 | `paper-tag`、`paper-tag-edge` |
 | `clipping` | 生活資訊（天氣） | 剪報，上緣兩段膠帶 | `paper-clipping`、`paper-tape` |
-| `polaroid` | 寵物 | 拍立得：白框、下緣手寫說明 | `paper-polaroid` |
+| `polaroid` | （保留，寵物頁已不用） | 拍立得：白框、下緣手寫說明 | `paper-polaroid` |
 
 - 每頁最多一張，放在標題（與分頁切換）下方。清單、表單、BottomSheet 不用紙張造型，保持平整好填。
 - 文字一律用紙上墨色 `paper-ink`／`paper-muted`（深色主題自動改淺色字）；不要用模組 hero 的白字。
