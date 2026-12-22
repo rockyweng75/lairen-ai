@@ -39,7 +39,7 @@ const writes = [];
 const write = (p, s) => writes.push([p, s]);
 
 const shared = read('packages/shared/src/modules.ts');
-if (new RegExp(`MODULE_KEYS = \\[[^\\]]*'${key}'`).test(shared)) fail(`模組 ${key} 已經存在`);
+if ((shared.match(/MODULE_KEYS = \[[^\]]*\]/)?.[0] ?? '').includes(`'${key}'`)) fail(`模組 ${key} 已經存在`);
 if (fs.existsSync(path.join(ROOT, 'app/src/modules', key))) fail(`app/src/modules/${key} 已經存在`);
 if (fs.existsSync(path.join(ROOT, 'app/src/app', `${key}.tsx`)) || fs.existsSync(path.join(ROOT, 'app/src/app', key))) fail(`路由 /${key} 已經被使用`);
 

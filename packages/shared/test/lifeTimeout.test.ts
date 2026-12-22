@@ -147,7 +147,7 @@ describe('#87 refreshLife 逐一通知', () => {
 
   it('天氣卡住 30 秒：其他來源先完成並各自通知，天氣 10 秒逾時後通知 timeout', async () => {
     vi.setSystemTime(Date.parse('2026-11-22T13:00:00+08:00')); // 週日下午：油價該抓
-    const { fn } = slowFetch((u) => (u.includes('//api.open-meteo.com') ? { delay: 30_000 } : { delay: 50 }));
+    const { fn } = slowFetch((u) => (new URL(u).hostname === 'api.open-meteo.com' ? { delay: 30_000 } : { delay: 50 }));
     const f = createLifeFetcher({ fetch: fn, store: memoryLifeStore() });
     const done: Array<{ at: number; d: LifeJobDone }> = [];
     let started: string[] = [];

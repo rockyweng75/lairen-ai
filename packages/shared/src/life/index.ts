@@ -21,3 +21,4 @@ export * from './gps';
 export * from './levels';
 export * from './almanac';
 export * from './categories';
+export * from './markup';

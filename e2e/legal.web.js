@@ -10,14 +10,14 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { distFile } = require('./static');
 const { readLocal } = require('./lib/local');
 const { hh } = require('./lib/household');
 const DIST = process.env.LEGAL_DIST ?? path.join(__dirname, '../app/dist');
 const SHOTS = process.env.E2E_SHOTS ?? os.tmpdir();
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
-  let f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));
-  if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html');
+  const f = distFile(DIST, req.url);
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });

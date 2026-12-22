@@ -25,7 +25,8 @@ export type ScrubReason = 'secret' | 'circle' | 'location' | 'contact';
 export const SCRUB_MARK: Record<ScrubReason, string> = { secret: '[已移除:金鑰]', circle: '[已移除:親友圈]', location: '[已移除:位置]', contact: '[已移除:聯絡人]' };
 
 /** 座標樣式（緯度,經度，小數 3 位以上） */
-const COORD_RE = /-?\d{1,3}\.\d{3,}\s*[,，、/ ]\s*-?\d{1,3}\.\d{3,}/g;
+// 分隔：標點（前後可有空白）或只有空白；兩種寫法互不重疊，避免回溯（CodeQL js/polynomial-redos）
+const COORD_RE = /-?\d{1,3}\.\d{3,}(?:[ \t]*[,，、/][ \t]*|[ \t]+)-?\d{1,3}\.\d{3,}/g;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const uniq = (xs: string[], min: number) => [...new Set(xs.map((x) => (typeof x === 'string' ? x.trim() : '')).filter((x) => x.length >= min))].sort((a, b) => b.length - a.length);

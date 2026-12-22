@@ -15,6 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const { hh } = require('./lib/household');
 const path = require('path');
+const { distFile } = require('./static');
 const { acceptConsent } = require('./lib/consent');
 const DIST = process.env.FEEDBACK_DIST ?? path.join(__dirname, '../app/dist');
 const WITH_SCRIPT = !!process.env.FEEDBACK_DIST;
@@ -24,8 +25,7 @@ const TOKEN = 'relaytoken_e2e_0123456789abcdefghijklmnopqrstuvwxyz'; // check-se
 const SENSITIVE = ['甜蜜的家', '爸爸', '全聯採買', '巷口咖啡', '黑松沙士', BYOK, TOKEN, 'NT$ 320', '150 元', '192.168.1.20', '/households/'];
 const TYPES = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
 const server = http.createServer((req, res) => {
-  let f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]));
-  if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DIST, 'index.html');
+  const f = distFile(DIST, req.url);
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });

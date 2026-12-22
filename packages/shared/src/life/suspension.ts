@@ -1,6 +1,6 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
-import { tagBlocks } from './markup';
+import { decodeEntities, stripTags, tagBlocks } from './markup';
 
 /**
  * 天然災害停止上班及上課情形（#49）：人事行政總處公告頁（www.dgpa.gov.tw/typh/daily/nds.html，免申請，只有網頁）。
@@ -16,7 +16,7 @@ export const SUSPENSION_LABEL: Record<SuspensionStatus, string> = { stop: '停�
 export interface SuspensionEntry { county: string; text: string; status: SuspensionStatus }
 export interface Suspension { active: boolean; updatedAt: string | null; entries: SuspensionEntry[] }
 
-const strip = (s: string) => s.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const strip = (s: string) => decodeEntities(stripTags(s.replace(/<br\s*\/?>/gi, ' '))).replace(/\s+/g, ' ').trim();
 
 export function statusOf(text: string): SuspensionStatus {
   const stop = /停止上班|停止辦公|停止上課|停班|停課/.test(text);

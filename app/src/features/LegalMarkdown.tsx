@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Linking, Text, View, type TextInstance } from 'react-native';
 import { useTheme } from '../theme';
+import { stripHtmlComments } from '@home/shared';
 
 /**
  * 法律文件用的簡易 Markdown（#90）：標題（# ## ###）、條列（-）、引言（>）、表格、段落；
@@ -19,7 +20,7 @@ const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').m
 
 export function parseMarkdown(src: string): MdBlock[] {
   const out: MdBlock[] = [];
-  const lines = src.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n/g, '\n').split('\n');
+  const lines = stripHtmlComments(src).replace(/\r\n/g, '\n').split('\n');
   let para: string | null = null;
   const flush = () => { if (para) out.push({ type: 'p', text: para }); para = null; };
   for (let i = 0; i < lines.length; i++) {

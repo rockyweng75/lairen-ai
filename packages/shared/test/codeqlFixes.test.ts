@@ -58,3 +58,27 @@ describe('標籤區塊擷取（取代回溯正規式）', () => {
     expect(Date.now() - t0).toBeLessThan(1000);
   });
 });
+
+import { decodeEntities, stripHtmlComments, stripTags } from '../src/life/markup';
+
+describe('去註解、去標籤、實體解碼（CodeQL 不完整清理）', () => {
+  it('移除註解後拼出的新註解也會被移除；沒結尾的註解連同後面移除', () => {
+    expect(stripHtmlComments('a<!-- x -->b')).toBe('ab');
+    expect(stripHtmlComments('a<!<!-- y -->-- z -->c')).toBe('ac');
+    expect(stripHtmlComments('ok<!-- 待辦')).toBe('ok');
+  });
+  it('去標籤後不會殘留可拼成標籤的 < >', () => {
+    expect(stripTags('<scr<b>ipt>x', '')).toBe('scriptx');
+    expect(stripTags('a<br>b', ' ')).toBe('a b');
+  });
+  it('實體只解碼一次', () => {
+    expect(decodeEntities('&amp;lt;b&amp;gt;')).toBe('&lt;b&gt;');
+    expect(decodeEntities('A&amp;B&nbsp;C')).toBe('A&B C');
+  });
+  it('大量重複的開頭也很快', () => {
+    const t0 = Date.now();
+    stripHtmlComments('<!--'.repeat(50000));
+    stripTags('<'.repeat(100000));
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
