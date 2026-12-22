@@ -86,15 +86,16 @@ export const isUnsafeKey = (k: unknown): boolean => typeof k !== 'string' || UNS
 
 /** 套用一筆 Op（就地修改並回傳；重複套用無副作用） */
 export function applyOp(m: Materialized, op: Op): Materialized {
-  if (isUnsafeKey(op.entity) || isUnsafeKey(op.entityId) || isUnsafeKey(op.device)) return m;
-  const table = (m.entities[op.entity] ??= {});
-  const clocks = ((m.clocks[op.entity] ??= {})[op.entityId] ??= {});
+  const { entity, entityId } = op;
+  if (isUnsafeKey(op.device) || entity === '__proto__' || entity === 'constructor' || entity === 'prototype' || entityId === '__proto__' || entityId === 'constructor' || entityId === 'prototype') return m;
+  const table = (m.entities[entity] ??= {});
+  const clocks = ((m.clocks[entity] ??= {})[entityId] ??= {});
   const iso = hlcToIso(op.hlc);
-  let row = table[op.entityId];
+  let row = table[entityId];
   if (!row) {
-    row = { id: op.entityId, isDeleted: false, createdAt: iso, updatedAt: iso, createdBy: op.author };
+    row = { id: entityId, isDeleted: false, createdAt: iso, updatedAt: iso, createdBy: op.author };
     clocks.isDeleted ??= '';
-    table[op.entityId] = row;
+    table[entityId] = row;
   }
   if (op.kind === 'create' && (!clocks.__created || op.hlc < clocks.__created)) {
     clocks.__created = op.hlc;
@@ -102,7 +103,7 @@ export function applyOp(m: Materialized, op: Op): Materialized {
     row.createdBy = op.author;
   }
   const set = (field: string, value: unknown) => {
-    if (META.has(field) || UNSAFE_KEYS.has(field)) return;
+    if (META.has(field) || field === '__proto__' || field === 'constructor' || field === 'prototype') return;
     const prev = clocks[field];
     // 同一 HLC 不可能來自不同事件；>= 讓重複套用保持冪等
     if (!prev || op.hlc >= prev) {
