@@ -230,7 +230,7 @@ function ShowcaseCard({ label, selected, need, onPress, testID, width, role, flu
 }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole={role} accessibilityLabel={need == null ? label.replace('\n', ' ') : `${label.replace('\n', ' ')}，未解鎖`}
+    <Pressable accessibilityRole={role} accessibilityLabel={need == null ? label.replaceAll('\n', ' ') : `${label.replaceAll('\n', ' ')}，未解鎖`}
       accessibilityState={role === 'radio' ? { checked: selected } : { selected }} aria-checked={role === 'radio' ? selected : undefined} onPress={onPress} testID={testID}
       style={{ width, borderRadius: t.radius.lg, borderWidth: selected ? 2 : 1, borderColor: selected ? t.accent : t.c.border, backgroundColor: selected ? t.accentTint : t.c.surface, overflow: 'hidden', alignItems: 'center', paddingTop: flush ? 0 : t.space[2], paddingBottom: t.space[2], gap: t.space[1] }}>
       <View style={{ opacity: need == null ? 1 : 0.45 }}>{children}</View>

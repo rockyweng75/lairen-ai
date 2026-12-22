@@ -229,9 +229,10 @@ export const LEFTOVER_AI_SYSTEM = [
 ].join('\n');
 
 const jsonOf = (text: string): unknown => {
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try { return JSON.parse(m[0]); } catch { return null; }
+  // 取第一個 { 到最後一個 } 之間（不用 /\{[\s\S]*\}/，避免長輸入回溯）
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; }
 };
 
 const AiDish = z.object({

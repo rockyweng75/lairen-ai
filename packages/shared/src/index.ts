@@ -70,3 +70,4 @@ export * from './petFestival';
 export * from './petGame';
 export * from './petCollection';
 export * from './petA11y';
+export * from './trim';

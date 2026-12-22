@@ -7,6 +7,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
+  /* 只取物件自己的鍵：動作名、品種名來自外部指令，不可取到 constructor 等原型方法（CodeQL js/unvalidated-dynamic-method-call） */
+  const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
   const RM = INIT.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (RM) document.documentElement.classList.add('rm'); /* 背景的 CSS 動畫（星星、窗燈、招牌、浪花、燈塔）一起停 */
   const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
@@ -322,7 +324,7 @@
     deer() { const b = pitch(); tone(b * 1.8, b * 2.5, 0.28, 'sine', 0.1); },
   };
   const SND = {
-    chirp() { (VOICE[P.habit] || VOICE.cat)(); },
+    chirp() { (own(VOICE, P.habit) || VOICE.cat)(); },
     purr() { for (let i = 0; i < 6; i++) tone(62, 52, 0.22, 'sawtooth', 0.035, i * 0.2); },
     pant() { for (let i = 0; i < 6; i++) tone(320, 180, 0.08, 'square', 0.025, i * 0.18); },
     thump(at) { tone(130, 45, 0.16, 'sine', 0.3, at); },
@@ -404,14 +406,14 @@
     if (n === 'run') act.to = walkX > 190 ? 95 + Math.random() * 30 : 275 - Math.random() * 30;
     if (n === 'tuck') act.to = Math.max(110, Math.min(270, walkX + (walkX > 200 ? -45 : 45)));
     if (n === 'walk') act.to = Math.max(110, Math.min(270, walkX + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80)));
-    ({ hop: SND.hop, run: SND.hop, puff: SND.shake, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, lick: SND.lick, scratch: SND.shake, doze: SND.snore, sigh: SND.sigh, kick: SND.shake, bounce: SND.hop, hum: SND.melody }[n] || (() => {}))();
+    (own({ hop: SND.hop, run: SND.hop, puff: SND.shake, yawn: SND.yawn, stretch: SND.yawn, look: SND.chirp, wag: SND.chirp, wave: SND.chirp, dance: SND.melody, rumble: SND.rumble, shake: SND.shake, lick: SND.lick, scratch: SND.shake, doze: SND.snore, sigh: SND.sigh, kick: SND.shake, bounce: SND.hop, hum: SND.melody }, n) || (() => {}))();
     if (n === 'rumble') spawn('text', walkX + 30, 195, '咕嚕～');
     if (n === 'sneeze') setTimeout(SND.sneeze, d * 450);
     if (n === 'lick') setTimeout(SND.lick, d * 600);
     if (n === 'feed') { act.food = food; act.fav = FAV === food; }
     /* issue 197 躲雨：有窩時先走到窩邊再躲 */
     if (n === 'shelter' && hasProp('bed') && Math.abs(walkX - BEDX()) > 12) { const fx0 = walkX; act.n = 'goto'; act.d = Math.max(0.6, Math.abs(BEDX() - fx0) / 70); act.to = BEDX(); act.face = fx0 > BEDX() ? -1 : 1; act.next = ['shelter', d]; }
-    ({ standup: SND.chirp, callout: () => { SND.chirp(); setTimeout(SND.chirp, 600); }, dig: SND.shake, tongue: SND.lick, curl: SND.hop, pounce: SND.hop, prance: SND.hop, hopping: SND.hop, swing: SND.chirp, graze: SND.chew, knead: SND.purr, slowblink: SND.purr, groom: SND.lick, playbow: SND.chirp, rollover: SND.chirp, pant: SND.pant, headtilt: SND.chirp, binky: SND.hop, stuff: SND.chew, sing: SND.chirp, flutter: SND.hop }[n] || (() => {}))();
+    (own({ standup: SND.chirp, callout: () => { SND.chirp(); setTimeout(SND.chirp, 600); }, dig: SND.shake, tongue: SND.lick, curl: SND.hop, pounce: SND.hop, prance: SND.hop, hopping: SND.hop, swing: SND.chirp, graze: SND.chew, knead: SND.purr, slowblink: SND.purr, groom: SND.lick, playbow: SND.chirp, rollover: SND.chirp, pant: SND.pant, headtilt: SND.chirp, binky: SND.hop, stuff: SND.chew, sing: SND.chirp, flutter: SND.hop }, n) || (() => {}))();
     if (n === 'sing') { setTimeout(SND.chirp, 700); setTimeout(SND.chirp, 1400); }
     if (n === 'thump') [0, 0.45, 0.9].forEach((a) => SND.thump(a));
     act.once = 0;
@@ -672,7 +674,7 @@
               pressing = mv > 0.6; g.trav = (g.trav || 0) + mv;
               if (g.trav > 32) {
                 g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; buzz('light'); spawn('heart', walkX + (Math.random() - 0.5) * 30, headTop - 12);
-                if (g.n % 3 === 1) ({ cat: SND.purr, dog: SND.pant }[P.habit] || SND.chirp)();
+                if (g.n % 3 === 1) (own({ cat: SND.purr, dog: SND.pant }, P.habit) || SND.chirp)();
                 if (g.n === 6) { for (let i = 0; i < 3; i++) spawn('heart', walkX - 18 + i * 18, headTop - 6); post({ type: 'interacted', kind: 'pat' }); }
               }
             }
@@ -1227,7 +1229,8 @@
       case 'skin': skin = m.skin; handKey = ''; break;
     }
   };
-  window.addEventListener('message', (e) => { if (e.data && e.data.petCmd) window.petCmd(e.data.petCmd); });
+  /* 網頁版只接受外層 App 視窗送來的指令（CodeQL js/missing-origin-check） */
+  window.addEventListener('message', (e) => { if (e.source !== window.parent) return; if (e.data && e.data.petCmd) window.petCmd(e.data.petCmd); });
 
   document.body.style.background = AR ? 'transparent' : C.art.stage;
   $('bfb').innerHTML = petBallSvg(ballK, C);

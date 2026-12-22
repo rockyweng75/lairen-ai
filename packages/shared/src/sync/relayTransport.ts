@@ -1,6 +1,7 @@
 import type { Envelope, SnapshotEnvelope, Transport } from './engine';
 import { relayTokenHash, signRelayRequest, type RelaySigner } from './relaySign';
 import { markRelayActive, parseRelayHealth, relayActiveUrl, relayCandidates, type RelayHealth } from './relayPairing';
+import { trimTrailing } from '../trim';
 
 /**
  * 管道 B：家裡自架的同步中繼。中繼只存加密批次與照片，不理解內容。
@@ -129,7 +130,7 @@ export async function relayRotations(cfg: RelayCfg, f: typeof fetch = fetch): Pr
 export async function registerHousehold(url: string, householdId: string, token: string, adminSecret?: string, f: typeof fetch = fetch, pairCode?: string, hashOnly = false) {
   let res: Response;
   try {
-    res = await f(`${url.replace(/\/+$/, '')}/h/${encodeURIComponent(householdId)}/register`, {
+    res = await f(`${trimTrailing(url, '/')}/h/${encodeURIComponent(householdId)}/register`, {
       method: 'POST',
       // #105 掃中繼設定網頁的 QR：用一次性配對碼代替管理密碼
       headers: { 'Content-Type': 'application/json', ...(adminSecret ? { 'X-Relay-Secret': adminSecret } : {}), ...(pairCode ? { 'X-Relay-Pair': pairCode } : {}) },

@@ -1,6 +1,7 @@
 import type { CircleChannel, CircleEnvelope } from './circle';
 import { gdriveClient } from './gdriveTransport';
 import { relayTokenHash, signRelayRequest, type RelaySigner } from './relaySign';
+import { trimTrailing } from '../trim';
 
 /**
  * 親友圈的發布管道（#95）：每家只寫自己的管道，其他家用唯讀方式讀取。
@@ -13,7 +14,7 @@ export class CircleChannelError extends Error {
   }
 }
 
-const base = (url: string, household: string, circle: string) => `${url.replace(/\/+$/, '')}/c/${encodeURIComponent(household)}/${encodeURIComponent(circle)}`;
+const base = (url: string, household: string, circle: string) => `${trimTrailing(url, '/')}/c/${encodeURIComponent(household)}/${encodeURIComponent(circle)}`;
 
 async function call(f: typeof fetch, url: string, init: RequestInit): Promise<Response> {
   try {
@@ -30,7 +31,7 @@ export function circleRelayPublisher(cfg: { url: string; household: string; toke
     // #253 中繼支援權杖證明：不送自家權杖本身
     const proof = !!cfg.sign?.proof;
     const sig = cfg.sign ? await signRelayRequest(cfg.sign, method, p, body ?? null, Date.now(), undefined, proof ? cfg.token : undefined) : {};
-    return call(f, `${cfg.url.replace(/\/+$/, '')}${p}`, { method, headers: { ...(proof ? {} : { Authorization: `Bearer ${cfg.token}` }), ...sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body } : {}) });
+    return call(f, `${trimTrailing(cfg.url, '/')}${p}`, { method, headers: { ...(proof ? {} : { Authorization: `Bearer ${cfg.token}` }), ...sig, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body } : {}) });
   };
   return {
     async publish(circle: string, env: CircleEnvelope): Promise<void> {

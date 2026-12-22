@@ -1,5 +1,6 @@
 import { gcm } from '@noble/ciphers/aes.js';
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { trimTrailing } from '../trim';
 
 /**
  * 家庭金鑰加密（AES-256-GCM，純 JS 實作，手機與網頁通用）。
@@ -28,7 +29,7 @@ export function toBase64Url(bytes: Uint8Array): string {
 }
 
 export function fromBase64Url(s: string): Uint8Array {
-  const clean = s.replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const clean = trimTrailing(s, '=').replace(/\+/g, '-').replace(/\//g, '_');
   const out: number[] = [];
   let buf = 0;
   let bits = 0;

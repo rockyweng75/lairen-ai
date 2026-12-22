@@ -80,17 +80,22 @@ export interface Materialized {
 export const emptyMaterialized = (): Materialized => ({ entities: {}, clocks: {}, vector: {}, maxHlc: '' });
 
 const META = new Set(['id', 'createdAt', 'createdBy', 'updatedAt']);
+/** 會改到物件原型的鍵：其他裝置或中繼送來的紀錄可能被竄改，這些鍵一律不寫入（CodeQL js/prototype-polluting-assignment） */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const isUnsafeKey = (k: unknown): boolean => typeof k !== 'string' || UNSAFE_KEYS.has(k);
 
 /** 套用一筆 Op（就地修改並回傳；重複套用無副作用） */
 export function applyOp(m: Materialized, op: Op): Materialized {
-  const table = (m.entities[op.entity] ??= {});
-  const clocks = ((m.clocks[op.entity] ??= {})[op.entityId] ??= {});
+  const { entity, entityId } = op;
+  if (isUnsafeKey(op.device) || entity === '__proto__' || entity === 'constructor' || entity === 'prototype' || entityId === '__proto__' || entityId === 'constructor' || entityId === 'prototype') return m;
+  const table = (m.entities[entity] ??= {});
+  const clocks = ((m.clocks[entity] ??= {})[entityId] ??= {});
   const iso = hlcToIso(op.hlc);
-  let row = table[op.entityId];
+  let row = table[entityId];
   if (!row) {
-    row = { id: op.entityId, isDeleted: false, createdAt: iso, updatedAt: iso, createdBy: op.author };
+    row = { id: entityId, isDeleted: false, createdAt: iso, updatedAt: iso, createdBy: op.author };
     clocks.isDeleted ??= '';
-    table[op.entityId] = row;
+    table[entityId] = row;
   }
   if (op.kind === 'create' && (!clocks.__created || op.hlc < clocks.__created)) {
     clocks.__created = op.hlc;
@@ -98,7 +103,7 @@ export function applyOp(m: Materialized, op: Op): Materialized {
     row.createdBy = op.author;
   }
   const set = (field: string, value: unknown) => {
-    if (META.has(field)) return;
+    if (META.has(field) || field === '__proto__' || field === 'constructor' || field === 'prototype') return;
     const prev = clocks[field];
     // 同一 HLC 不可能來自不同事件；>= 讓重複套用保持冪等
     if (!prev || op.hlc >= prev) {

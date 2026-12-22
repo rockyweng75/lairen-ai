@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { isPrivateHost, redact } from './security';
+import { trimTrailing } from './trim';
 
 /**
  * 回報問題與診斷日誌（#86）：純函式、沒有平台相依。
@@ -329,7 +330,7 @@ export interface FeedbackPayload {
 }
 
 /** 估算 base64 解碼後的位元組數 */
-export const base64Bytes = (b64: string) => Math.floor((b64.replace(/=+$/, '').length * 3) / 4);
+export const base64Bytes = (b64: string) => Math.floor((trimTrailing(b64, '=').length * 3) / 4);
 
 /** 送出前檢查（Apps Script 端也會檢查一次） */
 export function feedbackPayloadProblem(p: FeedbackPayload): string | null {

@@ -76,7 +76,7 @@ export function parseThsrTimetable(text: string): Departure[] {
 /** 「自強(3000)(EMU3000 型電車)」→「自強」 */
 export function shortTrainType(name: string): string {
   const m = name.match(/^(自強|莒光|復興|區間快|區間|普快|太魯閣|普悠瑪|觀光)/);
-  return m?.[1] ?? (name.replace(/\(.*$/, '') || '台鐵');
+  return m?.[1] ?? ((name.includes('(') ? name.slice(0, name.indexOf('(')) : name) || '台鐵');
 }
 
 /** 依時刻表的下一班（hhmm 以後，預設 3 班） */
