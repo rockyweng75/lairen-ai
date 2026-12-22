@@ -50,6 +50,8 @@
     const q = toStage(e), now = performance.now() / 1000;
     const f = { id: e.pointerId, x: q.x, y: q.y, t0: now, moved: 0, trail: [{ x: q.x, y: q.y, t: now }] };
     if (GAME && gameDown(q)) { if (GAME && GAME.kind === 'catch') { drag = { game: true, id: e.pointerId }; e.preventDefault(); } return; }
+    /* 躲貓貓沒點到箱子：照樣可以左右拖曳環顧（寵物躲著，不開始摸頭） */
+    if (GAME) { if (!AR) { drag = { x: e.clientX, id: e.pointerId }; dragged = false; } return; }
     if (gestureDown(f, e)) { fin = f; post({ type: 'grab', on: true }); try { SVG.setPointerCapture(e.pointerId); } catch (er) { /* 不支援就算了 */ } return; }
     if (!AR) { drag = { x: e.clientX, id: e.pointerId }; dragged = false; }
   });
@@ -66,7 +68,7 @@
     if (!dragged && Math.abs(dx) < 6) return;
     dragged = true; drag.x = e.clientX;
     const W = SVG.clientWidth || innerWidth || 400, Hh = SVG.clientHeight || innerHeight || 300;
-    camX -= dx * Math.min(400, 300 * W / Hh) / W; manualUntil = performance.now() + 6000;
+    camX -= dx * Math.min(400, 300 * W / Hh) / W; manualUntil = Math.max(manualUntil, performance.now() + 6000);
   });
   const end = (e) => { if (fin && fin.id === e.pointerId) { gestureUp(fin); fin = null; post({ type: 'grab', on: false }); return; } drag = null; };
   /* 碰到寵物或互動進行中：不讓頁面跟著上下捲動（其他位置照常捲動）；App 收到 grab 也會暫停外層捲動 */
@@ -495,7 +497,8 @@
     const el = document.createElementNS(NS, 'g'); $('pp').parentNode.insertBefore(el, $('pp').nextSibling);
     const v = viewX(), cx = v.x + v.w / 2;
     if (kind === 'seek') {
-      const xs = [cx - 120, cx, cx + 120], hide = Math.floor(Math.random() * 3);
+      /* 箱子間距依看得到的寬度縮小（手機直向舞台較窄），三個箱子（含露出的尾巴）都要在畫面內 */
+      const gap = Math.max(72, Math.min(120, v.w / 2 - 56)), xs = [cx - gap, cx, cx + gap], hide = Math.floor(Math.random() * 3);
       const pal = petPalette(P, C), fur = pal[0], furS = pal[3] || pal[1];
       el.innerHTML = xs.map((x, i) => `<g data-i="${i}" transform="translate(${r(x)},258)">${boxSvg(i === hide, fur, furS)}</g>`).join('') + '<g class="msg"></g>';
       for (let i = 0; i < 5; i++) spawn('dust', walkX + (Math.random() - 0.5) * 60, 245);
@@ -514,7 +517,7 @@
     if (g.kind === 'catch') { g.target = Math.max(g.x0, Math.min(g.x1, q.x)); return true; }
     if (g.done) return true;
     const i = g.xs.findIndex((x) => Math.abs(q.x - x) < 36 && q.y > 200 && q.y < 266);
-    if (i < 0) return true;
+    if (i < 0) return false;
     g.tries++;
     if (i === g.hide || g.tries >= 3) {
       g.done = true; const found = i === g.hide;

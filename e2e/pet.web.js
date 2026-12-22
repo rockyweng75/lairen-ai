@@ -103,9 +103,14 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check((await p.getByTestId('toast').count()) === 0, '照顧不跳提示列');
     check(await p.getByTestId('pet-timeline').textContent().then((x) => x.includes('你'), () => false), '照顧紀錄列出今天誰照顧了牠');
     // issue 208 小遊戲：躲貓貓時寵物躲進箱子（點錯的箱子會晃），可以中途結束
+    await p.getByTestId('pet-tab-game').click();
     await p.getByTestId('pet-game-seek').click();
     await p.waitForTimeout(500);
     check(await frame.locator('#pp').evaluate((el) => el.style.display === 'none') && await frame.locator('[data-i]').count() === 3, '躲貓貓：寵物躲進三個箱子之一');
+    // 手機直向舞台較窄：三個箱子都要完整在畫面內
+    check(await frame.locator('svg').first().evaluate((svg) => { const W = svg.getBoundingClientRect(); return [...svg.querySelectorAll('[data-i]')].every((g) => { const b = g.getBoundingClientRect(); return b.left >= W.left - 1 && b.right <= W.right + 1; }); }), '躲貓貓：三個箱子都在畫面內');
+    // 舞台固定在上方：操作列在第一個畫面內，不用往下捲
+    check(await p.getByTestId('pet-actions').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight), '操作列不用捲動就看得到');
     await p.getByTestId('pet-game-off').click();
     await p.waitForTimeout(300);
     check(await frame.locator('#pp').evaluate((el) => el.style.display !== 'none') && await p.getByTestId('pet-game-catch').isVisible(), '結束遊戲後寵物回來');
