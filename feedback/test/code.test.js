@@ -82,7 +82,7 @@ test('開 issue：標 bug、待確認，內容再遮罩一次，權杖只在標�
   const sent = JSON.parse(opts.payload);
   assert.deepEqual(sent.labels, ['bug', '待確認']);
   assert.ok(!sent.body.includes('token=abcdefghij') && !sent.body.includes('NT$ 500') && !sent.body.includes('sk-ant-'));
-  assert.match(sent.body, /\bx\.example\.com\b/);
+  assert.ok((sent.body.match(/[\w.-]+\.example\.com/g) ?? []).some((h) => h === 'x.example.com'));
   assert.ok(!JSON.stringify(sent).includes('github_pat_'));
   assert.equal(opts.headers.Authorization, 'Bearer github_pat_TESTTOKEN_0123456789abcdefghij');
 });
