@@ -46,7 +46,7 @@
 
 - **CI**（`.github/workflows/ci.yml`）：每個 PR 跑 `npm ci` → 機密檢查 → shared／relay／app 測試 → app 與 relay 型別檢查 → 網頁版建置 → `npm run audit`（high 以上擋下，例外清單 `scripts/audit-allow.json` 有理由與到期日，過期自動失敗）
 - **CodeQL**（GitHub Default setup，2026-12-22 repo 公開後啟用）：JavaScript／TypeScript 與 GitHub Actions，PR、main 與每週；查詢組建議設為 Extended
-- **間接相依套件強制升級**（根目錄 `package.json` 的 `overrides`）：上游還沒升級但修補版相容時使用；目前 `plist` 5.0.1（GHSA-rwwr-mcmf-whxp，Expo iOS prebuild 已驗證）、`css-what` 8.1.0（react-native-svg）。上游跟上後移除
+- **間接相依套件強制升級**（根目錄 `package.json` 的 `overrides`）：上游還沒升級但修補版相容時使用；目前 `plist` 5.0.1（GHSA-rwwr-mcmf-whxp，Expo iOS prebuild 已驗證）、`css-what` 8.1.0（react-native-svg）、`minimatch` 11.0.21 與 `glob` 14.0.6（只限 @expo/fingerprint、jest、test-exclude 7；glob 7、test-exclude 6 仍用 minimatch 3.x 舊 API，不動）。上游跟上後移除
 - **Dependabot**（`.github/dependabot.yml`）：npm 與 GitHub Actions 每週；Expo／React Native 套件成組升級，Expo 大版本手動升級
 - **提交前檢查**：`npm run hooks:install` 啟用 `.githooks/pre-commit` → `scripts/check-secrets.js` 擋下 `.env`、金鑰與簽署檔、服務帳號 JSON、PEM 私鑰、常見 API 金鑰樣式、家庭邀請碼、e2e 截圖；CI 以 `--all` 檢查全部已追蹤檔案。確定不是機密的行加上 `check-secrets: allow`
 - **e2e 截圖**一律寫到 repo 外（`E2E_SHOTS`／`SHOTS`，預設系統暫存資料夾）
