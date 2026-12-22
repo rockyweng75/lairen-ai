@@ -34,7 +34,7 @@
 | T4 | **惡意家庭成員或被移除的裝置** | 移除成員或裝置時換家庭金鑰、同步權杖、個人帳金鑰（#45、#52）；被移除裝置之後的紀錄不收 | 已在對方裝置上的資料收不回；紀錄沒有簽章，輪換前可預先登記假裝置（docs/sync-design.md §4.3）→ #59 硬體證明與裝置簽章 |
 | T5 | **中繼主機被入侵** | 中繼只存密文與權杖雜湊（SHA-256），不理解內容；換權杖 compare-and-swap；**基本限流**（每 IP 每分鐘請求上限、權杖錯誤上限，#58） | 入侵者可刪除或拒絕服務（家人裝置仍有完整資料，可換新中繼）；可看到流量與檔案大小等中繼資料 |
 | T6 | **惡意 App 網址**（邀請連結、分享進來的網址、線上模型網址） | 邀請碼有固定前綴與格式檢查、15 分鐘期限與一次性（#57）；自備金鑰綁定服務主機，網址一改就要重新輸入（#57） | 舊版 App 產生的邀請沒有期限（先接受） |
-| T7 | **相依套件被植入** | `package-lock.json` 必提交、CI 用 `npm ci`；`npm audit --audit-level=high` 失敗就擋；Dependabot 每週更新；CodeQL 掃描（#58） | 稽核只抓已知漏洞；新增原生套件需在 PR 說明來源與權限（見 §3） |
+| T7 | **相依套件被植入** | `package-lock.json` 必提交、CI 用 `npm ci`；`npm run audit`（high 以上失敗就擋；已評估的例外放 `scripts/audit-allow.json`，每筆寫理由與到期日）；Dependabot 每週更新；CodeQL 掃描（#58） | 稽核只抓已知漏洞；新增原生套件需在 PR 說明來源與權限（見 §3） |
 | T8 | **開發者帳號外洩**（GitHub、Google Play、Google Cloud） | 兩步驟驗證、最小權限權杖、到期與定期更換（§4）；secret scanning＋push protection；提交前檢查（`scripts/check-secrets.js`） | 需擁有者在帳號與 repo 設定開啟（見 §4） |
 | T9 | **機密寫進紀錄或錯誤訊息** | 規則：家庭金鑰、同步權杖、個人帳金鑰、自備金鑰只存在裝置加密區，不寫進變更紀錄、不傳給中繼明文；自備金鑰可選擇以逐裝置端對端加密分享給家人（CLAUDE.md、#93）；**不外洩測試**（§5）；#57：統一 `redact()` 套用 console、錯誤紀錄、推播 | — |
 | T11 | **被移除的成員或裝置保有家人分享的金鑰**（#93） | 逐裝置封裝：之後的版本只封給有效裝置（被移除的收不到）；收件端發現自己被移除或分享撤銷就刪除副本；移除畫面提醒到服務商後台換新金鑰（附連結）；AAD 綁收件裝置、紀錄 id、版本、服務別 | 已在對方裝置上的那一版收不回，只能到服務商換金鑰；被改造的 App 可以不刪副本 |
@@ -44,7 +44,7 @@
 
 ## 3. Repo 與相依套件
 
-- **CI**（`.github/workflows/ci.yml`）：每個 PR 跑 `npm ci` → 機密檢查 → shared／relay／app 測試 → app 與 relay 型別檢查 → 網頁版建置 → `npm audit --audit-level=high`
+- **CI**（`.github/workflows/ci.yml`）：每個 PR 跑 `npm ci` → 機密檢查 → shared／relay／app 測試 → app 與 relay 型別檢查 → 網頁版建置 → `npm run audit`（high 以上擋下，例外清單 `scripts/audit-allow.json` 有理由與到期日，過期自動失敗）
 - **CodeQL**（GitHub Default setup，2026-12-22 repo 公開後啟用）：JavaScript／TypeScript 與 GitHub Actions，PR、main 與每週；查詢組建議設為 Extended
 - **Dependabot**（`.github/dependabot.yml`）：npm 與 GitHub Actions 每週；Expo／React Native 套件成組升級，Expo 大版本手動升級
 - **提交前檢查**：`npm run hooks:install` 啟用 `.githooks/pre-commit` → `scripts/check-secrets.js` 擋下 `.env`、金鑰與簽署檔、服務帳號 JSON、PEM 私鑰、常見 API 金鑰樣式、家庭邀請碼、e2e 截圖；CI 以 `--all` 檢查全部已追蹤檔案。確定不是機密的行加上 `check-secrets: allow`

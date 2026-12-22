@@ -51,5 +51,5 @@ jobs:
         working-directory: app
         env:
           EXPO_OFFLINE: '1'
-      - name: 相依套件稽核（high 以上失敗）
-        run: npm audit --audit-level=high
+      - name: 相依套件稽核（high 以上失敗，例外見 scripts/audit-allow.json）
+        run: npm run audit

@@ -1,0 +1,17 @@
+{
+  "說明": "npm audit high 以上的例外：只放已評估、上游還沒有相容修補的漏洞；每筆要寫理由與到期日，過期就重新評估（見 docs/security.md）",
+  "allow": [
+    {
+      "id": "GHSA-rwwr-mcmf-whxp",
+      "package": "plist",
+      "reason": "只在 Expo 建置 iOS 時（@expo/config-plugins → xcode → simple-plist）解析專案自己的 plist；修補版 5.x 只支援 ESM，上游尚未升級；App 執行時不會用到",
+      "until": "2027-03-31"
+    },
+    {
+      "id": "GHSA-wp8c-jm64-5g84",
+      "package": "parse5",
+      "reason": "只在測試環境 jsdom（jest-expo、vitest）使用，解析的是測試自己的 HTML；修補版 8.1.1 需要 jsdom 大版本升級，等 jest-expo 跟上",
+      "until": "2027-03-31"
+    }
+  ]
+}
