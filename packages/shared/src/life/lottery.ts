@@ -1,7 +1,7 @@
 import type { LifeFetcher, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { taipeiDate, taipeiMs } from './time';
-import { tagBlocks, tagText } from './markup';
+import { decodeEntities, stripTags, tagBlocks, tagText } from './markup';
 
 /**
  * 統一發票對獎（#49）：只下載財政部公布的中獎號碼（invoice.etax.nat.gov.tw/invoice.xml，免申請），
@@ -115,7 +115,8 @@ export function drawFetchDue(nowMs: number, log: DrawFetchLog): boolean {
 
 // ── 解析 ─────────────────────────────
 
-const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, ' ');
+// CDATA 標記去掉 → 實體解碼一次 → 去標籤（解碼出來的 <br> 等也一併去掉，殘留的 < > 移除）
+const decode = (s: string) => stripTags(decodeEntities(s.replace(/<!\[CDATA\[|\]\]>/g, '')), ' ');
 
 /** 從文字取各獎號碼（RSS 描述或網頁表格的純文字都適用） */
 export function parseDrawText(text: string, period: string): InvoiceDraw {

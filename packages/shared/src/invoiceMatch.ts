@@ -19,7 +19,8 @@ export interface PackInfo {
 /** 視為「個數」的泛用單位：數量直接當基本單位 */
 const GENERIC_UNITS = new Set(['入', '個', '件', '顆', '粒', '只', 'pcs', 'pc', '片入']);
 const COUNT_UNITS = '包|入|瓶|罐|捲|卷|盒|條|支|顆|片|個|件|袋|串|組|排|抽|杯|粒|只|箱|張|雙|台|pcs|pc';
-const MEASURE_RE = /(\d+(?:\.\d+)?)\s*(kg|公斤|g|公克|克|ml|毫升|cc|l|公升)(?![a-z])/i;
+// 數字前不能是數字或小數點（不從數字中間開始比對），空白限制在 3 個以內，避免回溯（CodeQL js/polynomial-redos）
+const MEASURE_RE = /(?<![\d.])(\d+(?:\.\d+)?)\s{0,3}(kg|公斤|g|公克|克|ml|毫升|cc|l|公升)(?![a-z])/i;
 const MEASURE_UNIT: Record<string, string> = { 公斤: 'kg', 公克: 'g', 克: 'g', 毫升: 'ml', cc: 'ml', 公升: 'L', l: 'L' };
 
 function toHalf(s: string): string {

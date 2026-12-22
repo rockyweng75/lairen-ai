@@ -1,3 +1,4 @@
+import { stripHtmlComments } from '@home/shared';
 /**
  * 法律文件頁的版面整理：文件頁首已經顯示標題與版本，本文裡重複的「# 標題」「版本…生效日期」拿掉；
  * 開頭的「**1.2.7 更新**：…」段落收進更新紀錄（最新一筆另外顯示）；「## 」章節做成目錄。
@@ -14,7 +15,7 @@ export function splitLegalBody(src: string): LegalBody {
   /** 更新說明寫成多行時，緊接的續行併進同一筆 */
   let inUpdate = false;
   // HTML 註解是擁有者待辦，畫面不顯示
-  for (const line of src.replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
+  for (const line of stripHtmlComments(src.replace(/\r\n/g, '\n')).split('\n')) {
     const s = line.trim();
     if (inUpdate && s && !/^(#|[-*]\s|>|\||\*\*\d)/.test(s)) { updates[updates.length - 1].text += s; continue; }
     inUpdate = false;

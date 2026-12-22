@@ -213,7 +213,8 @@ export function futureDate(t: string, today: string): string | null {
   return null;
 }
 
-export const TIME_RE = /(早上|上午|中午|下午|晚上|傍晚|凌晨)?\s*(\d{1,2}|[一二兩三四五六七八九十]{1,3})\s*(?:點|:|時)\s*(半|\d{1,2}\s*分?)?/;
+// 空白限制在 3 個以內：大量空白時不會回溯成平方時間（CodeQL js/polynomial-redos）
+export const TIME_RE = /(早上|上午|中午|下午|晚上|傍晚|凌晨)?\s{0,3}(\d{1,2}|[一二兩三四五六七八九十]{1,3})\s{0,3}(?:點|:|時)\s{0,3}(半|\d{1,2}\s{0,3}分?)?/;
 
 /** 「10 點」「下午三點半」「19:30」→ HH:MM；沒有時間回傳 null */
 export function timeOf(t: string): string | null {

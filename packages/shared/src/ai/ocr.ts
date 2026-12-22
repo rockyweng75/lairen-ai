@@ -117,7 +117,8 @@ function isoMinusYear(today: string): string {
 export function looksLikeReceipt(text: string): boolean {
   const s = normalize(text ?? '');
   const keyword = /(合計|總計|小計|總額|應付|實付|找零|發票|收據|交易明細|統一編號|統編|TOTAL|SUBTOTAL)/.test(s);
-  const prices = (s.match(/(?:\$|NT\$?|元)?\s*\d{1,5}(?:\.\d{1,2})?\s*(?:元|TX|X)?\s*$/gm) ?? []).length;
+  // 逐行判斷「行尾是價錢」（先去掉行尾空白，不用多行 $ 搭配 \s*，避免回溯）
+  const prices = s.split('\n').filter((l) => /(?<![\d.])\d{1,5}(?:\.\d{1,2})?[ \t]{0,3}(?:元|TX|X)?$/.test(l.trimEnd())).length;
   return keyword && prices >= 2;
 }
 

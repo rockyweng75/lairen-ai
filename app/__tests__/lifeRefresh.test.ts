@@ -45,7 +45,7 @@ describe('#87 生活資訊更新排程（App）', () => {
     off();
     expect(waited).toBe(true);
     expect(lifeAuto.runs).toHaveLength(1);
-    expect(calls.some((u) => u.includes('api.open-meteo.com'))).toBe(true);
+    expect(calls.some((u) => new URL(u).hostname === 'api.open-meteo.com')).toBe(true);
     // 第一次通知：全部「更新中」；之後每個來源各通知一次
     expect(seen[0].every((x) => x.endsWith('=loading'))).toBe(true);
     expect(seen.length).toBe(seen[0].length + 1);
