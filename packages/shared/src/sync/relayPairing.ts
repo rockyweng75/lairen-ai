@@ -1,5 +1,6 @@
 import { compareVersion } from '../legal';
 import { isPrivateHost } from '../security';
+import { trimTrailing } from '../trim';
 
 /**
  * #105 NAS 中繼：配對 QR、版本、健康檢查、區網／外網位址切換。
@@ -30,7 +31,7 @@ const b64urlToUtf8 = (s: string) => {
 const utf8ToB64url = (s: string) => {
   let bin = '';
   for (const x of new TextEncoder().encode(s)) bin += String.fromCharCode(x);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return trimTrailing(btoa(bin).replace(/\+/g, '-').replace(/\//g, '_'), '=');
 };
 
 const cleanUrl = (u: unknown): string | null => {
@@ -38,7 +39,7 @@ const cleanUrl = (u: unknown): string | null => {
   try {
     const url = new URL(u.trim());
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    return url.toString().replace(/\/+$/, '');
+    return trimTrailing(url.toString(), '/');
   } catch {
     return null;
   }
@@ -99,7 +100,7 @@ export const relayDiskLow = (h: RelayHealth) => h.free !== null && (h.free < 102
 // 同步設定的 url 是家裡網路位址、alt 是外網位址；連不上時改用另一個並記住（只放記憶體）
 const alternates = new Map<string, string[]>();
 const active = new Map<string, string>();
-const norm = (u: string) => u.trim().replace(/\/+$/, '');
+const norm = (u: string) => trimTrailing(u.trim(), '/');
 
 /** 登記同一台中繼的其他位址（換設定時重新登記；alt 空＝只有一個位址） */
 export function setRelayAlternates(primary: string, alt?: string | null) {

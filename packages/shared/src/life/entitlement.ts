@@ -3,6 +3,7 @@ import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 import { fromBase64Url, toBase64Url } from '../sync/crypto';
 import type { MeteoAccess } from './openMeteo';
 import type { TdxKeys } from './tdx';
+import { trimTrailing } from '../trim';
 
 /**
  * 付費開放資料平台的共同規則（所有平台方會收費的資料來源都一樣）：
@@ -178,7 +179,7 @@ export function resolveAccess(opts: {
   if (opts.mode === 'byok') return opts.hasKey ? { access: { kind: 'byok' } } : { blocked: 'needKey' };
   if (!entitlementCovers(opts.entitlement, opts.today, opts.platform, opts.feature)) return { blocked: 'locked' };
   if (!opts.subscriptionUrl) return { blocked: 'subscriptionUnavailable' };
-  return { access: { kind: 'subscription', baseUrl: `${opts.subscriptionUrl.replace(/\/+$/, '')}/${opts.platform}`, code: opts.entitlement!.code } };
+  return { access: { kind: 'subscription', baseUrl: `${trimTrailing(opts.subscriptionUrl, '/')}/${opts.platform}`, code: opts.entitlement!.code } };
 }
 
 // ── TDX ──
@@ -226,7 +227,7 @@ export function usageCost(platform: PaidPlatform, m: UsageMonth | null | undefin
 /** 訂閱請求的網址屬於哪個平台（統計用量用） */
 export function platformOfUrl(url: string, subscriptionUrl: string | null | undefined): PaidPlatform | null {
   if (!subscriptionUrl) return null;
-  const base = subscriptionUrl.replace(/\/+$/, '');
+  const base = trimTrailing(subscriptionUrl, '/');
   for (const p of PAID_PLATFORM_IDS) if (url.startsWith(`${base}/${p}/`)) return p;
   return null;
 }

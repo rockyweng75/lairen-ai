@@ -1,3 +1,4 @@
+import { trimTrailing } from '../trim';
 /**
  * 線上模型（使用者自帶 API 金鑰；手機直接連到服務，不經開發者伺服器）。
  * 這裡只負責組請求與讀回應，送出由 App 端的 fetch 執行；金鑰只存在裝置上。
@@ -28,7 +29,7 @@ export interface OnlineImage { mimeType: string; base64: string }
 export interface OnlineRequest { system: string; text: string; image?: OnlineImage; json?: boolean; maxTokens?: number }
 export interface BuiltRequest { url: string; headers: Record<string, string>; body: string }
 
-const trimSlash = (s: string) => s.replace(/\/+$/, '');
+const trimSlash = (s: string) => trimTrailing(s, '/');
 
 export function validateOnlineConfig(c: OnlineConfig): string | null {
   if (c.provider !== 'compatible' && !c.apiKey.trim()) return '請輸入 API 金鑰';

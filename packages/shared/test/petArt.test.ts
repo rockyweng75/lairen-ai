@@ -121,7 +121,7 @@ describe('petArt', () => {
     for (const b of breeds) expect(bad(b)).toBe(false);
     const dal = dog({ pattern: 'spots' });
     expect(dal).toContain(`fill="${C.art.white}" opacity=".94"`); // 大麥町白底
-    expect(dal.match(/<ellipse [^>]*transform="rotate/g)!.length).toBeGreaterThan(20); // 大小不一的斑點
+    expect(dal.match(/<ellipse [^<>]*transform="rotate/g)!.length).toBeGreaterThan(20); // 大小不一的斑點
     const poodle = dog({ pattern: 'scales', ears: 'cat' });
     expect(poodle.match(/rx="12" ry="16"/g)?.length).toBe(2); // 泰迪熊剪：不論耳朵選項都是圓垂耳
     expect(poodle).toMatch(/<ellipse cx="0" cy="[-\d.]+" rx="[\d.]+" ry="[\d.]+" fill="url\(#gg\)"/); // 圓頭畫在身體前面
@@ -129,7 +129,7 @@ describe('petArt', () => {
     expect(DOG_PATTERN_BREED.solid).toBe('拉不拉多');
     expect(DOG_PATTERN_BREED.feather).toBe('黃金獵犬');
     expect(dog({ pattern: 'solid', ears: 'cat' })).toContain('M0,-10Q20,-12 31,-27'); // 拉不拉多：水獺尾，耳朵一律垂耳
-    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
+    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^<>]*><path d="([^"]+)"/)![1].length;
     expect(bodyLen(dog({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(dog({ pattern: 'belly' })) * 1.5); // 黃金獵犬：長毛長在外框上（不是外疊）
     expect(dog({ pattern: 'feather', mouth: 'smile' })).toContain(`fill="${C.art.pet15}"/><path d="M0,`); // 黃金獵犬招牌笑臉（吐舌）
     const legOf = (x: string) => Number(x.match(/translate\([-\d.]+,([-\d.]+)\)"><g id="gal"/)![1]);
@@ -152,7 +152,7 @@ describe('petArt', () => {
     expect(cat({ pattern: 'vmark' })).toContain(`fill="${dark}"`); // 暹羅：耳朵、臉、腳、尾巴深色
     expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="12.5" ry="7" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪（後腳）
     expect(cat({ pattern: 'belly' }).match(new RegExp(`rx="8.6" ry="5.4" fill="${C.art.white}"`, 'g'))?.length).toBe(2); // 賓士：白襪（前腳）
-    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
+    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^<>]*><path d="([^"]+)"/)![1].length;
     expect(bodyLen(cat({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(cat({ pattern: 'belly' })) * 1.5); // 布偶貓：長毛長在外框上
   });
   it('兔：花紋對應品種，每種外觀都不同', () => {
