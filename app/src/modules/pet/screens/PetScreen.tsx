@@ -338,14 +338,14 @@ function PetPage() {
     ...(!viewingOther && collection ? [{ key: 'collection', label: '收集冊', onPress: () => setCollecting(true) }] : []),
   ];
   /*
-   * 版面：直向時舞台約佔畫面高度 36%（不加外框），與操作列固定在上方，按了馬上看得到結果；
-   * 橫向時舞台在左（約 4:3、最寬六成），右邊捲動操作列與資訊。下方資訊預設收起（PetFold）。
+   * 版面：直向時舞台約佔畫面高度 48%（不加外框），與操作列固定在上方，按了馬上看得到結果；
+   * 橫向時舞台在左（高度撐滿，右邊至少留 360 給操作列），右邊捲動操作列與資訊。下方資訊預設收起（PetFold）。
    * 舞台在兩種版面都是同一個位置的子元素，轉向時不重新載入。
    */
   const landscape = live && winW > winH;
-  const stageW = Math.round(Math.min(winW * 0.6, (winH - t.space[3] * 2) * 4 / 3));
+  const stageW = Math.round(Math.max(240, Math.min(winW - 360, (winH - t.space[3] * 2) * 1.6)));
   const stageView = !live || !mine ? null : (
-                        <View style={[{ borderRadius: t.radius.lg, overflow: 'hidden', backgroundColor: petColors.art.stage }, landscape ? { flex: 1 } : { height: Math.round(Math.max(200, winH * 0.36)) }]}>
+                        <View style={[{ borderRadius: t.radius.lg, overflow: 'hidden', backgroundColor: petColors.art.stage }, landscape ? { flex: 1 } : { height: Math.round(Math.max(240, winH * 0.48)) }]}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent} accessibilityLabel={petStageLabel(mine.name, vitals)}
                   init={{ petId: mine.id, parts: shownParts!, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, festival, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
