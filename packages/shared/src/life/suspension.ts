@@ -1,5 +1,6 @@
 import type { LifeFetcher, LifeMode, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
+import { tagBlocks } from './markup';
 
 /**
  * 天然災害停止上班及上課情形（#49）：人事行政總處公告頁（www.dgpa.gov.tw/typh/daily/nds.html，免申請，只有網頁）。
@@ -35,8 +36,8 @@ export function parseSuspension(html: string): Suspension {
   if (!/<table|<tr/i.test(html) && !/無停班停課訊息/.test(html)) throw new Error('格式不符');
   const updated = strip(html).match(/更新時間[：:]\s*(\d{4}\/\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?)/)?.[1] ?? null;
   const entries: SuspensionEntry[] = [];
-  for (const row of html.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {
-    const cells = (row.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(strip).filter(Boolean);
+  for (const row of tagBlocks(html, ['tr'])) {
+    const cells = tagBlocks(row, ['td', 'th']).map(strip).filter(Boolean);
     if (cells.length < 2) continue;
     const county = countyOf(cells[0]);
     if (!county) continue;

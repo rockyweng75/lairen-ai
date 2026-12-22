@@ -1,6 +1,7 @@
 import type { LifeFetcher, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { taipeiDate, taipeiMs } from './time';
+import { tagBlocks, tagText } from './markup';
 
 /**
  * 統一發票對獎（#49）：只下載財政部公布的中獎號碼（invoice.etax.nat.gov.tw/invoice.xml，免申請），
@@ -144,13 +145,13 @@ export function periodFromTitle(title: string): string | null {
 
 /** invoice.xml（RSS）：每個 item 一期；回傳新到舊 */
 export function parseInvoiceRss(xml: string): InvoiceDraw[] {
-  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) ?? [];
+  const items = tagBlocks(xml, ['item'], false);
   const out: InvoiceDraw[] = [];
   for (const it of items) {
-    const title = it.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '';
+    const title = tagText(it, 'title') ?? '';
     const period = periodFromTitle(title);
     if (!period) continue;
-    const desc = it.match(/<description>([\s\S]*?)<\/description>/)?.[1] ?? '';
+    const desc = tagText(it, 'description') ?? '';
     try { out.push(parseDrawText(desc, period)); } catch { /* 略過格式不符的一期 */ }
   }
   if (!out.length) throw new Error('沒有中獎號碼');

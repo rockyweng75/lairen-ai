@@ -1,6 +1,7 @@
 import type { LifeFetcher, LifeResult } from './fetcher';
 import { LIFE_SOURCES, LIFE_TTL } from './sources';
 import { shiftDate, taipeiDate, taipeiMs, taipeiWeekday } from './time';
+import { tagBlocks, tagInner } from './markup';
 
 /**
  * 中油公開牌價（政府資料開放平臺 6339「中油主產品牌價」，OpenAPI：vipmbr.cpc.com.tw/openData）。
@@ -72,10 +73,10 @@ export const oilHistoryUrl = (fuel: FuelKey) => `https://vipmbr.cpc.com.tw/CPCST
 /** 歷史 XML → [{ effective, price }]（只取最近 keep 筆） */
 export function parseCpcHistory(xml: string, keep = OIL_HISTORY_KEEP): Array<{ effective: string; price: number }> {
   const out: Array<{ effective: string; price: number }> = [];
-  const re = /<tbTable[^>]*>([\s\S]*?)<\/tbTable>/g;
-  for (let m = re.exec(xml); m; m = re.exec(xml)) {
-    const at = /<牌價生效時間>(\d{4}-\d{2}-\d{2})/.exec(m[1])?.[1];
-    const price = Number(/<參考牌價>([\d.]+)<\/參考牌價>/.exec(m[1])?.[1]);
+  for (const block of tagBlocks(xml, ['tbTable'], false)) {
+    const body = tagInner(block);
+    const at = /<牌價生效時間>(\d{4}-\d{2}-\d{2})/.exec(body)?.[1];
+    const price = Number(/<參考牌價>([\d.]+)<\/參考牌價>/.exec(body)?.[1]);
     if (at && price > 0) out.push({ effective: at, price });
   }
   if (!out.length) throw new Error('沒有歷史牌價');
