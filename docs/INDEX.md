@@ -51,57 +51,57 @@
 - L929 支持開發、未來計畫、許願板（#55-A）
 - L940 使用聲明與法律文件（#90）
 
-## docs/security.md（65 KB，454 行）
+## docs/security.md（65 KB，455 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
 - L45 3. Repo 與相依套件
-- L55 4. 營運
-  - L57 帳號
-  - L61 權杖最小權限與更換
-  - L73 repo 設定（需擁有者在 GitHub 開啟）
-  - L78 漏洞回報
-- L81 5. 自動化安全測試
-- L93 6. 已知限制（彙整）
-- L102 7. 本機機密加密（#56）
-  - L104 7.1 金鑰階層
-  - L127 7.2 存放位置
-  - L153 7.3 遷移（交易式、可中斷、不遺失）
-  - L159 7.4 安全等級（#59）
-  - L165 7.5 備份排除
-  - L170 7.6 加密匯出家庭金鑰（換手機）
-  - L180 7.7 網頁版
-  - L186 7.8 已知限制
-- L195 8. App 鎖、畫面保護、自備金鑰防護、記錄遮罩、網路與邀請碼（#57，需統籌確認）
-  - L199 8.1 「加強」等級：DEK 綁生物辨識
-  - L207 8.2 App 鎖（`app/src/data/appLock.ts`、`app/src/features/AppLock.tsx`）
-  - L213 8.3 畫面保護（FLAG_SECURE）
-  - L217 8.4 自備金鑰主機白名單
-  - L225 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）
-  - L230 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
-  - L237 8.7 邀請碼與配對碼
-  - L244 8.7.1 NAS 中繼配對（#105）
-  - L256 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
-  - L263 8.9 語音喚醒（依 #57 補充）
-  - L268 8.10 新增的原生套件
-  - L278 8.11 Android 權限最小化（PR #78、#79）
-  - L283 8.12 模組上鎖（#94，`app/src/data/moduleLock.ts`、`app/src/data/pin.ts`、`@home/shared` `pinLock.ts`、`app/src/features/ModuleLock.tsx`）
-  - L301 8.13 位置（#92，天氣「目前位置」）
-- L311 9. 回報問題與診斷日誌（#86，需統籌確認）
-  - L315 9.1 資料流
-  - L326 9.2 不記與不送
-  - L333 9.3 已知限制
-- L340 10. 自備金鑰分享給家人（#93，需統籌確認）
-- L352 11. 親友圈（#95，需統籌確認）
-- L365 12. 線上模型送出範圍的最後過濾（#112）
-- L378 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
-- L394 14. 安全等級（#59，需統籌確認）
-  - L396 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
-  - L408 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
-  - L421 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
-  - L430 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
-- L438 15. 家庭訊息（issue 104-A）
-- L445 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
+- L56 4. 營運
+  - L58 帳號
+  - L62 權杖最小權限與更換
+  - L74 repo 設定（需擁有者在 GitHub 開啟）
+  - L79 漏洞回報
+- L82 5. 自動化安全測試
+- L94 6. 已知限制（彙整）
+- L103 7. 本機機密加密（#56）
+  - L105 7.1 金鑰階層
+  - L128 7.2 存放位置
+  - L154 7.3 遷移（交易式、可中斷、不遺失）
+  - L160 7.4 安全等級（#59）
+  - L166 7.5 備份排除
+  - L171 7.6 加密匯出家庭金鑰（換手機）
+  - L181 7.7 網頁版
+  - L187 7.8 已知限制
+- L196 8. App 鎖、畫面保護、自備金鑰防護、記錄遮罩、網路與邀請碼（#57，需統籌確認）
+  - L200 8.1 「加強」等級：DEK 綁生物辨識
+  - L208 8.2 App 鎖（`app/src/data/appLock.ts`、`app/src/features/AppLock.tsx`）
+  - L214 8.3 畫面保護（FLAG_SECURE）
+  - L218 8.4 自備金鑰主機白名單
+  - L226 8.5 私有網段判斷（`@home/shared` `isPrivateHost`）
+  - L231 8.6 Android `network_security_config`（`app/plugins/withNetworkSecurity.js`）
+  - L238 8.7 邀請碼與配對碼
+  - L245 8.7.1 NAS 中繼配對（#105）
+  - L257 8.8 記錄與錯誤遮罩（`@home/shared` `redact()`、`app/src/data/errorLog.ts`）
+  - L264 8.9 語音喚醒（依 #57 補充）
+  - L269 8.10 新增的原生套件
+  - L279 8.11 Android 權限最小化（PR #78、#79）
+  - L284 8.12 模組上鎖（#94，`app/src/data/moduleLock.ts`、`app/src/data/pin.ts`、`@home/shared` `pinLock.ts`、`app/src/features/ModuleLock.tsx`）
+  - L302 8.13 位置（#92，天氣「目前位置」）
+- L312 9. 回報問題與診斷日誌（#86，需統籌確認）
+  - L316 9.1 資料流
+  - L327 9.2 不記與不送
+  - L334 9.3 已知限制
+- L341 10. 自備金鑰分享給家人（#93，需統籌確認）
+- L353 11. 親友圈（#95，需統籌確認）
+- L366 12. 線上模型送出範圍的最後過濾（#112）
+- L379 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
+- L395 14. 安全等級（#59，需統籌確認）
+  - L397 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
+  - L409 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
+  - L422 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
+  - L431 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
+- L439 15. 家庭訊息（issue 104-A）
+- L446 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
 
 ## docs/sync-design.md（33 KB，262 行）
 
