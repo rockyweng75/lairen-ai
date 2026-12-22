@@ -185,7 +185,7 @@ describe('petArt', () => {
     expect(PET_PATTERN_BREED.hamster?.scales).toBe('熊貓鼠');
     expect(ham({ pattern: 'solid' })).toContain(`fill="${C.art.pet25}"`); // 粉紅腳掌
     expect(ham({ pattern: 'solid' })).toContain('H2.8V'); // 門牙
-    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^>]*><path d="([^"]+)"/)![1].length;
+    const bodyLen = (x: string) => x.match(/<g fill="url\(#gg\)"[^<>]*><path d="([^"]+)"/)![1].length;
     expect(bodyLen(ham({ pattern: 'feather' }))).toBeGreaterThan(bodyLen(ham({ pattern: 'solid' })) * 1.3); // 長毛鼠：長毛長在外框上
   });
   it('鳥：花紋對應品種，每種外觀都不同', () => {
