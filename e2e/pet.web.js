@@ -101,6 +101,8 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     }
     check((await p.getByTestId('pet-bar-full').count()) === 0 && (await p.getByTestId('pet-guess-full').count()) === 0, '狀態不顯示數值、也不用猜（由行為呈現）');
     check((await p.getByTestId('toast').count()) === 0, '照顧不跳提示列');
+    check(!(await p.getByTestId('pet-timeline').count()), '下方資訊預設收起');
+    await p.getByTestId('pet-fold-timeline').click();
     check(await p.getByTestId('pet-timeline').textContent().then((x) => x.includes('你'), () => false), '照顧紀錄列出今天誰照顧了牠');
     // issue 208 小遊戲：躲貓貓時寵物躲進箱子（點錯的箱子會晃），可以中途結束
     await p.getByTestId('pet-tab-game').click();
@@ -245,7 +247,17 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-ar-here').click();
     await p.getByText('已記下：高雄市新興區').first().waitFor({ timeout: 15000 });
     await p.goto(`${APP}/pet`);
+    await p.getByTestId('pet-fold-diary').click({ timeout: 10000 });
     await p.getByTestId('pet-diary').waitFor({ timeout: 10000 });
+    // 橫向：舞台在左、操作列在右，轉向時舞台不重新載入
+    await p.getByTestId('pet-stage').locator('iframe').evaluate((f) => { f.dataset.keep = '1'; });
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.waitForTimeout(500);
+    { const st = await p.getByTestId('pet-stage').boundingBox(), bar = await p.getByTestId('pet-actions').boundingBox();
+      check(st && bar && bar.x >= st.x + st.width - 1 && st.height > 300, '橫向：舞台在左、操作列在右'); }
+    check(await p.getByTestId('pet-stage').locator('iframe').evaluate((f) => f.dataset.keep === '1'), '轉向時舞台不重新載入');
+    await p.screenshot({ path: 'e2e/pet-landscape.png' });
+    await p.setViewportSize({ width: 390, height: 844 });
     check((await p.getByTestId('pet-diary').textContent()).includes('新興區'), '寵物頁散步日記列出鄉鎮區');
     // issue 200 通知設定的「電子寵物」：兩個開關預設開，關掉有提示列
     await p.goto(`${APP}/notification-settings`);

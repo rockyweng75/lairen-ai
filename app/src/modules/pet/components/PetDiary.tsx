@@ -51,27 +51,29 @@ export const PetDiaryCard = forwardRef<ComponentRef<typeof View>, { data: PetDia
 );
 
 /** 寵物頁的散步日記：依月份分組，同一天去過的地方合併 */
-export function PetDiaryList({ months }: { months: readonly PetDiaryMonth[] }) {
+export function PetDiaryList({ months, bare }: { months: readonly PetDiaryMonth[]; /** 放在收合區塊裡：不包卡片、不重複標題 */ bare?: boolean }) {
   const t = useTheme();
   if (!months.length) return null;
+  const body = months.map((m) => (
+    <View key={m.month} style={{ gap: t.space[2] }}>
+      <Text style={[t.type.caption, { color: t.c.muted }]}>{Number(m.month.slice(0, 4))} 年 {Number(m.month.slice(5, 7))} 月</Text>
+      {m.days.map((d: PetDiaryDay) => (
+        <View key={d.date} style={{ gap: t.space[1] }} testID={`pet-diary-${d.date}`}>
+          <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{Number(d.date.slice(5, 7))}/{Number(d.date.slice(8, 10))}</Text>
+            <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{d.places.join('、')}</Text>
+          </View>
+          {stats(d).length ? <Text style={[t.type.caption, { color: t.c.ink2 }]}>{stats(d).join('・')}</Text> : null}
+          <Stickers list={d.stickers} />
+        </View>
+      ))}
+    </View>
+  ));
+  if (bare) return <View style={{ gap: t.space[2] }} testID="pet-diary">{body}</View>;
   return (
     <Card testID="pet-diary">
       <Text style={[t.type.label, { color: t.c.ink2 }]}>散步日記</Text>
-      {months.map((m) => (
-        <View key={m.month} style={{ gap: t.space[2] }}>
-          <Text style={[t.type.caption, { color: t.c.muted }]}>{Number(m.month.slice(0, 4))} 年 {Number(m.month.slice(5, 7))} 月</Text>
-          {m.days.map((d: PetDiaryDay) => (
-            <View key={d.date} style={{ gap: t.space[1] }} testID={`pet-diary-${d.date}`}>
-              <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{Number(d.date.slice(5, 7))}/{Number(d.date.slice(8, 10))}</Text>
-                <Text style={[t.type.body, { color: t.c.ink, flex: 1 }]}>{d.places.join('、')}</Text>
-              </View>
-              {stats(d).length ? <Text style={[t.type.caption, { color: t.c.ink2 }]}>{stats(d).join('・')}</Text> : null}
-              <Stickers list={d.stickers} />
-            </View>
-          ))}
-        </View>
-      ))}
+      {body}
     </Card>
   );
 }
