@@ -56,6 +56,7 @@
 - 2026-12-22 repo 改公開：開啟 Secret scanning＋Push protection、Private vulnerability reporting、Dependabot alerts／security updates、CodeQL Default setup（刪除 codeql.yml）；合併 Actions 升級 #67 #68 #153 #154、關閉 #66；Dependabot 7 個漏洞（plist、css-what、minimatch、glob）上游鎖版無法自動修，皆為建置工具或不處理外部輸入，建議標記可容忍
 - PR #261 已合併（2026-12-22）：CodeQL 改用 Default setup（刪除 codeql.yml）、CI 相依套件稽核改 `npm run audit`（high 以上擋下，plist、parse5 列入 scripts/audit-allow.json，2027-03-31 到期重新評估）；repo 公開後 CI 首次全綠
 - PR #262 已合併（2026-12-22）：修正 CodeQL 警示 24 筆（同步紀錄 applyOp 擋原型鍵、寵物舞台只收外層視窗指令與只取自有鍵、trimTrailing 取代尾端正規式、JSON 擷取改 indexOf）；其餘 41 筆為測試、e2e、政府網站解析或誤判，建議在 GitHub Dismiss；待實機：寵物舞台動作與音效
+- PR #263 已合併（2026-12-22）：停班停課、發票 RSS、中油牌價解析改用 `life/markup.ts` 線性時間標籤擷取（CodeQL #46 等）；剩餘 ReDoS 警示（ocr、intentText、invoiceMatch、onlineScope）只處理使用者自己的短輸入，建議 Dismiss；待實機：生活資訊卡照常顯示
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
 - Dependabot 待處理：#66／#67／#68／#153／#154 Actions 大版更新（等 Actions 額度恢復能跑 CI 再合）
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
