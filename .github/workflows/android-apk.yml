@@ -68,7 +68,7 @@ jobs:
         with:
           packages: '' # 預設的 tools 套件已不存在；其餘由 Gradle 自動下載
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: 安裝（依 package-lock）
         run: npm ci
