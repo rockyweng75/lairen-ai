@@ -45,7 +45,7 @@
 ## 3. Repo 與相依套件
 
 - **CI**（`.github/workflows/ci.yml`）：每個 PR 跑 `npm ci` → 機密檢查 → shared／relay／app 測試 → app 與 relay 型別檢查 → 網頁版建置 → `npm audit --audit-level=high`
-- **CodeQL**（`.github/workflows/codeql.yml`）：JavaScript／TypeScript、`security-extended`，PR、main 與每週一
+- **CodeQL**（GitHub Default setup，2026-12-22 repo 公開後啟用）：JavaScript／TypeScript 與 GitHub Actions，PR、main 與每週；查詢組建議設為 Extended
 - **Dependabot**（`.github/dependabot.yml`）：npm 與 GitHub Actions 每週；Expo／React Native 套件成組升級，Expo 大版本手動升級
 - **提交前檢查**：`npm run hooks:install` 啟用 `.githooks/pre-commit` → `scripts/check-secrets.js` 擋下 `.env`、金鑰與簽署檔、服務帳號 JSON、PEM 私鑰、常見 API 金鑰樣式、家庭邀請碼、e2e 截圖；CI 以 `--all` 檢查全部已追蹤檔案。確定不是機密的行加上 `check-secrets: allow`
 - **e2e 截圖**一律寫到 repo 外（`E2E_SHOTS`／`SHOTS`，預設系統暫存資料夾）
@@ -72,7 +72,7 @@
 
 ### repo 設定（需擁有者在 GitHub 開啟）
 - Settings → Code security：**Dependabot alerts**、**Dependabot security updates**、**Secret scanning**、**Push protection**、**Private vulnerability reporting**
-- Code scanning：使用 repo 內的 `codeql.yml`（不要同時開「Default setup」，會重複）；私人 repo 需要 GitHub Advanced Security（公開 repo 免費）
+- Code scanning：使用「Default setup」（repo 內不再放 codeql.yml，避免重複）；私人 repo 需要 GitHub Advanced Security（公開 repo 免費）
 - Branch protection（main）：需要 PR、需要 CI 通過、禁止 force push
 
 ### 漏洞回報
