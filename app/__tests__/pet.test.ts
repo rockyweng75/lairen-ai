@@ -2,7 +2,7 @@ import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyMaterialized, HlcCl
 import { mutations, type Mutation } from '../src/data/mutations';
 import { petMutations } from '../src/modules/pet/mutations';
 import { familyPetStatus, petChores, petNagCandidates, petMemorials, petViews, petVitalsOf, petWalks, taipeiDate } from '../src/modules/pet/data';
-import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_PHOTO_EYES, arAnchor, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
+import { AR_DEPTH_MAX, AR_DEPTH_MIN, AR_GROUND_MIN, AR_PHOTO_EYES, arAnchor, arGroundAnchor, arLost, arPetWidth, arShadow, arUpright, arWanderDelay, arWanderTarget, arAngles, arDepthScale, arFocal, arFoot, arPhotoEye, arPhotoRect, arSmoother, oneEuro, wrapAngle } from '../src/modules/pet/components/ar';
 import { addPlace, normalizePlaces, placeCount, placeFromPoint, PET_PLACES_MAX } from '../src/modules/pet/components/places';
 import { areaModule, moduleRoute } from '../src/data/modules';
 import type { SyncState } from '../src/data/sync';
@@ -280,6 +280,80 @@ describe('帶寵物出門（issue 147）', () => {
     expect(arDepthScale({ yaw: 0, pitch: -0.8 })).toBeGreaterThan(1);
     expect(arDepthScale({ yaw: 0, pitch: 0.2 })).toBe(AR_DEPTH_MIN);
     expect(arDepthScale({ yaw: 0, pitch: -1.5 })).toBe(AR_DEPTH_MAX);
+  });
+
+  it('相機疊圖：只能站在地上、大小有上下限、腳底影子越遠越淡', () => {
+    const view = { w: 300, h: 600 }, f = arFocal(view);
+    const level = { yaw: 0, pitch: 0 };
+    // 手機水平朝前：點畫面下半部是地面，點上半部（天空）改放到地平線下一點
+    expect(arGroundAnchor({ x: 150, y: 500 }, level, view, f)).toMatchObject({ clamped: false });
+    const sky = arGroundAnchor({ x: 200, y: 100 }, level, view, f);
+    expect(sky.clamped).toBe(true);
+    expect(sky.world.pitch).toBe(-AR_GROUND_MIN);
+    expect(sky.world.yaw).toBeCloseTo(arAnchor({ x: 200, y: 100 }, level, view, f).yaw);
+    // 放在天空的點投影回畫面時，在畫面中線以下（地平線下）
+    expect(arFoot(sky.world, level, view, f).y).toBeGreaterThan(view.h / 2);
+    expect(arPetWidth(300, 1.05, 1.6)).toBeCloseTo(330);
+    expect(arPetWidth(300, 0.55, 0.2)).toBeCloseTo(54);
+    expect(arPetWidth(300, 0.8, 1)).toBeCloseTo(240);
+    const near = arShadow({ x: 100, y: 200 }, 200, AR_DEPTH_MAX), far = arShadow({ x: 100, y: 200 }, 200, AR_DEPTH_MIN);
+    expect(near).toMatchObject({ w: 90, x: 55, opacity: 0.3 });
+    expect(near.y + near.h / 2).toBeCloseTo(200);
+    expect(far.opacity).toBe(0.12);
+  });
+
+  it('相機疊圖：手機側傾時位置與寵物都對齊地平線', () => {
+    // 手機前傾一點、再繞螢幕法線轉 θ（R＝R0·Rz(θ)），換回 W3C 角度
+    const euler = (b0: number, th: number) => {
+      const c = Math.cos, s = Math.sin;
+      const R0 = [[1, 0, 0], [0, c(b0), -s(b0)], [0, s(b0), c(b0)]];
+      const Rz = [[c(th), -s(th), 0], [s(th), c(th), 0], [0, 0, 1]];
+      const R = R0.map((row) => [0, 1, 2].map((j) => row.reduce((n, v, k) => n + v * Rz[k][j], 0)));
+      return { alpha: Math.atan2(-R[0][1], R[1][1]), beta: Math.asin(R[2][1]), gamma: Math.atan2(-R[2][0], R[2][2]) };
+    };
+    const flat = arAngles(euler(1.3, 0)), tilted = arAngles(euler(1.3, 0.3));
+    expect(flat.roll).toBeCloseTo(0);
+    expect(tilted.roll).toBeCloseTo(0.3);
+    // 側傾不改鏡頭方向
+    expect(tilted.yaw).toBeCloseTo(flat.yaw);
+    expect(tilted.pitch).toBeCloseTo(flat.pitch);
+    // 放下後再側傾：寵物沿地平線方向移動，畫面點與世界方向可以互換
+    const view = { w: 300, h: 600 }, f = arFocal(view);
+    const now = { yaw: 0, pitch: 0, roll: 0.4 };
+    const w = arAnchor({ x: 220, y: 450 }, now, view, f);
+    const p = arFoot(w, now, view, f);
+    expect(p.x).toBeCloseTo(220);
+    expect(p.y).toBeCloseTo(450);
+    // 正前方偏下的點：世界的「上」偏向畫面右邊時，往下的方向偏到畫面左下
+    const down = arFoot({ yaw: 0, pitch: -0.3 }, now, view, f);
+    expect(down.x).toBeLessThan(150);
+    expect(down.y).toBeGreaterThan(300);
+    // 以腳底為軸轉正：轉完腳底仍在同一點
+    const box = { w: 200, h: 150 }, foot = { x: 100, y: 300 }, r = 0.5;
+    const up = arUpright(foot, box, r);
+    const cx = up.x + box.w / 2, cy = up.y + box.h / 2, oy = 0.35 * box.h;
+    expect(cx - oy * Math.sin(r)).toBeCloseTo(foot.x);
+    expect(cy + oy * Math.cos(r)).toBeCloseTo(foot.y);
+    expect(arUpright(foot, box, 0)).toMatchObject({ x: 0, y: 300 - 0.85 * 150, deg: 0 });
+    // 找不到寵物的箭頭方向也跟著側傾
+    const lost0 = arLost({ yaw: 1, pitch: 0 }, { yaw: 0, pitch: 0, roll: 0 }, view, f)!, lost1 = arLost({ yaw: 1, pitch: 0 }, { yaw: 0, pitch: 0, roll: 0.4 }, view, f)!;
+    expect(lost1.angle - lost0.angle).toBeCloseTo(0.4);
+  });
+
+  it('相機疊圖：閒著自己走動只走一小段、只在地面上', () => {
+    const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
+    const cur = { yaw: 3.1, pitch: -0.5 };
+    const right = arWanderTarget(cur, seq(1, 0.9, 1));
+    // 跨過 ±180° 走短的那一邊
+    expect(right.yaw).toBeCloseTo(3.1 + 0.25 - 2 * Math.PI);
+    expect(right.pitch).toBeCloseTo(-0.44);
+    const left = arWanderTarget(cur, seq(0, 0.1, 0));
+    expect(left.yaw).toBeCloseTo(3.1 - 0.08);
+    expect(left.pitch).toBeCloseTo(-0.56);
+    // 已經在地平線附近：不會走到天空
+    expect(arWanderTarget({ yaw: 0, pitch: -0.07 }, seq(0.5, 0.5, 1)).pitch).toBeCloseTo(-(AR_GROUND_MIN + 0.02));
+    expect(arWanderDelay(() => 0)).toBe(12);
+    expect(arWanderDelay(() => 1)).toBe(25);
   });
 
   it('合照表情：自動跟著目前狀態，也可以自選', () => {
