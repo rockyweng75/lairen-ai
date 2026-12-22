@@ -64,7 +64,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: '' # 預設的 tools 套件已不存在；其餘由 Gradle 自動下載
 
