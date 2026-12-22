@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackHeader, BottomSheet, Button, Card, EmptyState, Paper, PaperText, useToast } from '../../../components';
+import { BackHeader, BottomSheet, Button, Card, EmptyState, useToast } from '../../../components';
 import { Icon } from '../../../components/Icon';
 import { petMutations } from '../mutations';
 import { familyPetStatus, memberPetLevel, petCares, petNagCandidates, petMemorials, petViews, petVitalsOf } from '../data';
@@ -315,7 +315,8 @@ function PetPage() {
   const draft: PetDraft = own && !adopting ? { name: own.name, parts: own.parts, scene: own.scene } : { name: '', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE };
   const leftHours = down && vitals?.downAt ? Math.max(1, Math.ceil(PET_RESCUE_HOURS - (Date.parse(nowIso) - Date.parse(vitals.downAt)) / 3600000)) : 0;
   const live = !!mine && !dead;
-  const header = <BackHeader title={mine ? (viewingOther ? `${mine.memberName}的${mine.name}` : mine.name) : '電子寵物'} actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />;
+  const header = <BackHeader title={mine ? (viewingOther ? `${mine.memberName}的${mine.name}` : mine.name) : '電子寵物'}
+    subtitle={live && persona ? `個性：${persona[1]}${closeName ? `・最常陪牠的是${closeName}` : ''}` : undefined} subtitleTestID="pet-persona" actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />;
   // 遊戲分頁：小遊戲（睡覺、病倒、減少動態時不能玩）、找朋友、收集冊
   const friendName = others.find((p) => p.id === friendId)?.name ?? '朋友';
   const extras: PetExtra[] = [
@@ -329,10 +330,8 @@ function PetPage() {
   ];
   const liveTop = !live || !mine ? null : (
           <>
-            {/* issue 226：寵物的主紙是拍立得；舞台可以摸、拖，所以平放不歪斜 */}
-            <Paper variant="polaroid" tilt={0} testID="pet-polaroid">
-            {/* 舞台約佔畫面高度 36%（固定在上方，下面留給操作列與捲動內容；比 4:3 高時左右裁切） */}
-            <View style={{ borderRadius: 2, overflow: 'hidden', height: Math.round(Math.max(200, winH * 0.36)), backgroundColor: petColors.art.stage }}>
+            {/* 舞台約佔畫面高度 36%，不加外框（固定在上方，下面留給操作列與捲動內容；比 4:3 高時左右裁切） */}
+            <View style={{ borderRadius: t.radius.lg, overflow: 'hidden', height: Math.round(Math.max(200, winH * 0.36)), backgroundColor: petColors.art.stage }}>
               {prefsLoaded ? (
                 <PetStage ref={stage} testID="pet-stage" onEvent={onEvent} accessibilityLabel={petStageLabel(mine.name, vitals)}
                   init={{ petId: mine.id, parts: shownParts!, scene: view.scene, weatherMoods: view.moods, anniv: !!milestone, routine, festival, look: petLookNow, stage: mine.level.stage, sound: prefs.sound, skin: prefs.skin, reduced }} />
@@ -353,12 +352,6 @@ function PetPage() {
                 </View>
               ) : null}
             </View>
-            {persona ? (
-              <PaperText kind="body" style={{ textAlign: 'center' }} testID="pet-persona">
-                個性：{persona[1]}{closeName ? `・最常陪牠的是${closeName}` : ''}
-              </PaperText>
-            ) : null}
-            </Paper>
             {down ? (
               <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.dangerTint }} testID="pet-down">
                 <Text style={[t.type.bodyStrong, { color: t.c.danger, flex: 1 }]}>病倒了・還剩 {leftHours} 小時</Text>
