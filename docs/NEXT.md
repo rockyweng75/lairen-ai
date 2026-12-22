@@ -52,6 +52,8 @@
 - PR #257 已合併（2026-12-21）：AI 助手新意圖加入採購 `shopping_add`、待辦 `todo`、存錢目標 `goal`（存入／新增／問進度），開畫面多 10 個畫面，內建規則看得懂中文金額與更多日期口語；待實機：Gemini PoC「批次」24 題、確認卡在手機上的外觀；DCO Signed-off-by 未補
 - PR #258 已合併（2026-12-21）：沒有 AI 模型時的助手：物品同義說法約 170 組、動詞同義說法、商店與帳單統一名稱、家計簿分類詞、通訊錄稱謂，看不懂時回覆驗證過的建議說法（快速回覆）；待實機：無；DCO Signed-off-by 未補
 - PR #259 已合併（2026-12-21）：AI 助手追問（缺欄位或只說片段先問一句，下一句補上）、查詢問句改開畫面不出卡、「那牛奶呢」接續、「改成 150」改卡片、一句多筆拆卡、花費與快過期／位置清單直接回答；待實機：追問快速回覆與多張卡片的外觀；DCO Signed-off-by 未補
+- PR #260 已合併（2026-12-22）：寵物 AR 只站地面、大小上下限、腳底影子、側傾對齊地平線、閒著自己走動與跑遠自動回來、合照可選 7 種動作；待實機：側傾、走動、各品種合照姿勢；DCO Signed-off-by 未補
+- 2026-12-22 repo 改公開：開啟 Secret scanning＋Push protection、Private vulnerability reporting、Dependabot alerts／security updates、CodeQL Default setup（刪除 codeql.yml）；合併 Actions 升級 #67 #68 #153 #154、關閉 #66；Dependabot 7 個漏洞（plist、css-what、minimatch、glob）上游鎖版無法自動修，皆為建置工具或不處理外部輸入，建議標記可容忍
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
 - Dependabot 待處理：#66／#67／#68／#153／#154 Actions 大版更新（等 Actions 額度恢復能跑 CI 再合）
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
