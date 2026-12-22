@@ -60,6 +60,7 @@
 - PR #264 已合併（2026-12-22）：CodeQL 預設規則剩餘 26 筆修到 0（e2e/static.js 路徑限制、stripHtmlComments／stripTags／decodeEntities、TIME_RE 等 ReDoS、new-module 字串比對、測試網址比對）；security-extended 剩 9 筆（測試、開發腳本、中繼已防護）；待實機：法律文件頁、停班停課與發票卡
 - PR #265 已合併（2026-12-22）：overrides 升級 plist 5.0.1、css-what 8.1.0（Dependabot #5–#8），稽核例外只剩 parse5；minimatch、glob 3 筆因有 3.x 舊 API 使用者暫不升級，建議標記可容忍；待實機：Android APK 建置與 SVG 顯示
 - PR #266 已合併（2026-12-22）：overrides 升級 minimatch 11.0.21、glob 14.0.6（Dependabot #1、#3、#4），Dependabot 全部清空，npm audit 只剩已放行的 parse5；已觸發 release APK 打包；待實機：APK 安裝、SVG 顯示
+- PR #277 已合併（2026-12-22）：寵物頁舞台放大（直向約 48%）並與操作列固定在上方、移除拍立得外框、個性移到標題副標、下方資訊預設收起（PetFold）、操作列新增「遊戲」分頁、躲貓貓箱子依舞台寬度排列且可拖曳、寵物頁支援橫向（expo-screen-orientation，需重新打包 APK）；待實機：Android 轉向與離開後鎖回直向、小螢幕舞台高度、躲貓貓拖曳
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
 - Dependabot 待處理：#66／#67／#68／#153／#154 Actions 大版更新（等 Actions 額度恢復能跑 CI 再合）
 - CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
