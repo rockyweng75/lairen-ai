@@ -40,7 +40,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: 建置（PR 只建置不發布）
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: relay
           platforms: linux/amd64,linux/arm64
