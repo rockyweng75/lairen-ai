@@ -33,3 +33,28 @@ describe('CodeQL 修正', () => {
     expect(shortTrainType('(測試)')).toBe('台鐵');
   });
 });
+
+import { tagBlocks, tagInner, tagText } from '../src/life/markup';
+
+describe('標籤區塊擷取（取代回溯正規式）', () => {
+  it('和原本正規式結果一樣：不分大小寫、td／th 混用、不會把 <track> 當 <tr>', () => {
+    const html = '<TABLE><tr class="a"><td>臺北市</td><TH>停班停課</th></tr><track></track><tr><td>新北市</td><td>照常</TD></TR></table>';
+    const rows = tagBlocks(html, ['tr']);
+    expect(rows).toHaveLength(2);
+    expect(tagBlocks(rows[0], ['td', 'th']).map(tagInner)).toEqual(['臺北市', '停班停課']);
+    expect(tagBlocks(rows[1], ['td', 'th']).map(tagInner)).toEqual(['新北市', '照常']);
+  });
+  it('XML 區分大小寫；取第一個標籤內容', () => {
+    const xml = '<item><title>115年01-02月</title><description>特別獎 1</description></item><Item><title>x</title></Item>';
+    expect(tagBlocks(xml, ['item'], false)).toHaveLength(1);
+    expect(tagText(xml, 'title')).toBe('115年01-02月');
+    expect(tagText(xml, 'link')).toBeUndefined();
+  });
+  it('大量沒有結尾的開頭標籤也很快', () => {
+    const evil = '<tr'.repeat(200000);
+    const t0 = Date.now();
+    expect(tagBlocks(evil, ['tr'])).toEqual([]);
+    expect(tagBlocks('<td>'.repeat(100000) + '</td>', ['td', 'th'])).toHaveLength(1);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
