@@ -449,10 +449,23 @@
   /** 走到傢俱旁邊再使用 */
   function goFurn(k) {
     if (!FUSE[k] || !hasProp(k)) return;
-    const to = Math.max(30, Math.min(370, petPropX(B, k)));
+    const to = Math.max(30, Math.min(370, furnSpot(k)));
     /* 跑向遠景：走過去的路上慢慢變小（傢俱在後面一點），到了剛好跟傢俱相稱 */
     if (Math.abs(to - walkX) > 8) { play('goto', Math.min(2.6, 0.8 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; act.furn = k; act.zoom = [1, petFurnScale(S.stage, ZM)]; }
     else useFurn(k);
+  }
+  /** 傢俱的使用位置：站旁邊的依傢俱實際寬度（不含地面陰影）站到靠近寵物那一側；隧道從入口、翹翹板坐靠近的一端 */
+  function furnSpot(k) {
+    const PX = petPropX(B, k), fu = FUSE[k] || {}, near = walkX < PX ? -1 : 1;
+    if (k === 'tunnel') return PX - 74;
+    if (k === 'seesaw') return PX + near * 38;
+    if (fu.spot !== 'side') return PX;
+    let hw = 18;
+    const el = $('props').querySelector(`[data-k="${k}"]`);
+    if (el) try { let a = 0, b = 0; for (const c of el.children) { if (c.tagName === 'ellipse' && +c.getAttribute('opacity') < 0.3) continue; const bb = c.getBBox(); a = Math.min(a, bb.x); b = Math.max(b, bb.x + bb.width); } if (b > a) hw = Math.max(-a, b); } catch (e) { /* 量不到就用預設寬度 */ }
+    const ph = META.hw * (META.k || 1) * PS * petFurnScale(S.stage, ZM) * 0.75;
+    let sd = near; if (PX + sd * (hw + ph) < 30 || PX + sd * (hw + ph) > 370) sd = -sd;
+    return PX + sd * (hw + ph);
   }
   /** 使用傢俱：播專屬動作（滑梯往右溜，靠右邊時往左） */
   /* 傢俱跟著動：找到擺設圖層裡的那件傢俱（data-k），套額外的變形；用完還原 */
@@ -471,11 +484,17 @@
     if (!furnAnim) return;
     if (furnAnim.base != null && furnAnim.el) furnAnim.el.setAttribute('transform', furnAnim.base);
     if (furnAnim.child) { furnAnim.child.style.animation = ''; furnAnim.child.style.transform = ''; }
+    if (furnAnim.attr) furnAnim.attr[0].setAttribute('transform', furnAnim.attr[1]);
     furnAnim = null;
   }
   function useFurn(k) {
     const fu = FUSE[k]; if (!fu || !hasProp(k)) return;
-    play(fu.motion, fu.sec); act.fu = fu; act.fk = k; act.dir0 = walkX > 300 ? -1 : 1;
+    const PX = petPropX(B, k);
+    if (fu.fx === 'tunnel') { /* 鑽隧道：從入口走進去、從另一頭走出來（側面走路） */ play('goto', fu.sec); act.to = PX + 76; act.face = 1; }
+    else play(fu.motion, fu.sec);
+    act.fu = fu; act.fk = k; act.dir0 = walkX > 300 ? -1 : 1;
+    /* 站旁邊的面向傢俱 */
+    if (fu.spot === 'side') act.face = PX >= walkX ? 1 : -1;
     if (fu.line && Math.random() < 0.6) say(fu.line);
   }
   const playFace = (F) => { const list = FMOT[F] || []; if (!list.length) return false; const m = list[Math.floor(Math.random() * list.length)]; play(m[0], m[2]); if (m[3]) say(m[3]); return true; };
@@ -1026,8 +1045,12 @@
         furnK = petFurnScale(S.stage, ZM) + (1 - petFurnScale(S.stage, ZM)) * (act.zoomed ? 0 : 1 - Math.min(1, p * 6));
         /* 浴缸、搖籃等的前緣蓋在寵物前面（淡入淡出） */
         if (!act.front) { act.front = 1; $('furnF').innerHTML = petFurnFrontSvg(act.fk, petPropX(B, act.fk), C); }
-        $('furnF').setAttribute('opacity', r(q * 100) / 100);
+        $('furnF').setAttribute('opacity', fu.fx === 'tunnel' ? 1 : r(q * 100) / 100);
         const PX = petPropX(B, act.fk), fa = furnEl(act.fk);
+        /* 基礎動作的跳躍、壓扁是原寸寫的：有專屬編排（滑梯、彈跳床、鞦韆、翹翹板…）時拿掉，其他跟著縮小，免得飛出傢俱 */
+        if (fu.fx && fu.fx !== 'tunnel') { y = 0; sx = 1; sy = 1; } else y *= furnK;
+        /* 站旁邊的：頭和眼睛轉向傢俱 */
+        if (fu.spot === 'side') { const sd = PX >= act.from ? 1 : -1; look = look * 0.4 + sd * 4; rot += sd * 2 * q; }
         if (fu.fx === 'slide') {
           /* 溜滑梯：先爬梯子到頂，再沿著滑道溜下來（滑梯固定往右） */
           act.face = 1;
@@ -1052,10 +1075,25 @@
             }
           } else { const c = (p - 0.88) / 0.12; y += MAT * (1 - ease(c)) - Math.sin(Math.PI * c) * 12; walkX = PX + (PX > 300 ? -36 : 36) * ease(c); }
           furnFx(fa, 'mat', `translateY(${r(dip * 0.8)}px) scaleX(${r((1 - dip * 0.006) * 1000) / 1000})`);
+        } else if (act.fk === 'seesaw') {
+          /* 翹翹板：坐在靠近的那一端，板子真的翹起來，寵物跟著上下；落到底時壓扁、揚塵 */
+          const sd = act.from < PX ? -1 : 1, tau = t - act.t0, sw = RM ? 0 : -Math.cos(tau * 2.6), ang = -10 + (sw * 10 * sd * -1 + 10) * q;
+          const rad = (ang * Math.PI) / 180, dx = sd * 38, dy = -4;
+          const sx2 = Math.cos(rad) * dx - Math.sin(rad) * dy, sy2 = -16 + Math.sin(rad) * dx + Math.cos(rad) * dy;
+          const hop = p < 1 / 6 ? Math.sin(p * 6 * Math.PI) * 10 : p > 5 / 6 ? Math.sin((1 - p) * 6 * Math.PI) * 8 : 0;
+          walkX = PX + sx2 * Math.min(1, q * 1.5) + (act.from - PX) * (1 - Math.min(1, q * 1.5)); y += (1 + sy2) * q - hop; rot += ang * 0.5 * q;
+          const low = sy2 > -12;
+          if (!RM && low && q > 0.9) { sy *= 0.92; sx *= 1.05; if (!act.sl) { act.sl = 1; spawn('dust', walkX, 252); SND.hop(); } } else act.sl = 0;
+          if (fa && fa.el) { const bd = fa.el.querySelector('.board'); if (bd) { if (!fa.attr) fa.attr = [bd, bd.getAttribute('transform')]; bd.setAttribute('transform', `rotate(${r(ang * 10) / 10} 0 -16)`); } }
+        } else if (fu.fx === 'tunnel') {
+          /* 鑽隧道：走路由 goto 負責，在隧道裡被前緣蓋住；出來時抖一抖 */
+          const inT = Math.max(0, Math.min(1, (walkX - (PX - 62)) / 18, (PX + 66 - walkX) / 18));
+          sy *= 1 - 0.38 * inT; sx *= 1 + 0.08 * inT; y *= 1 - inT;
+          if (p > 0.85 && !act.out) { act.out = 1; if (!RM) spawn('dust', walkX + 10, 252); }
         } else if (!RM && fu.fx === 'sway' && act.fk === 'swing') {
           /* 盪鞦韆：鞦韆座板真的擺動，寵物坐在座板上跟著畫弧線 */
           const a = Math.sin(t * 2.2) * 0.32 * q;
-          walkX = PX + Math.sin(a) * 75; y += (146 + 75 * Math.cos(a) - 255) * q; rot += (a * 180) / Math.PI;
+          walkX = PX - Math.sin(a) * 75; y += (146 + 75 * Math.cos(a) - 255) * q; rot += (a * 180) / Math.PI;
           furnFx(fa, 'sway', `rotate(${r((a * 180) / Math.PI)}deg)`);
         } else {
           /* 坐上去：先輕輕一跳再落座 */
@@ -1078,7 +1116,7 @@
           const sq = Math.pow(1 - b, 6) * q; furnFx(fa, null, `scale(${r((1 + 0.05 * sq) * 100) / 100},${r((1 - 0.16 * sq) * 100) / 100})`);
           if (sq > 0.9 && t - (act.lastDust || 0) > 0.3) { act.lastDust = t; spawn('dust', walkX + 20, 250); spawn('dust', walkX - 20, 250); }
         }
-        if (!RM && fu.fx === 'bob') y += Math.sin(t * 4) * 9 * q;
+        if (!RM && fu.fx === 'bob' && act.fk !== 'seesaw') y += Math.sin(t * 4) * 9 * q;
         /* 沙發、坐墊、懶骨頭這類坐上去會微微凹陷 */
         if (!RM && !fu.fx && fu.dy <= -6) furnFx(fa, null, `scale(${r((1 + 0.03 * q) * 100) / 100},${r((1 - 0.06 * q) * 100) / 100})`);
         /* 進水：浴缸、戲水池濺起水花（只一次）；在水裡時藏起影子 */

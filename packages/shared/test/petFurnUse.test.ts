@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -68,5 +68,33 @@ describe('傢俱跟著動', () => {
   it('每件擺設的圖層都標上 data-k，舞台才找得到要動哪一件', () => {
     const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['swing', 'sofa', 'trampoline', 'hammock'] }, { full: 80, clean: 80 }, 'day', 200, 'tennis', C);
     for (const k of ['swing', 'sofa', 'trampoline', 'hammock']) expect(svg, k).toContain(`data-k="${k}"`);
+  });
+});
+
+describe('使用位置合理（不擋住傢俱、真的在裡面或上面）', () => {
+  it('看、聽、玩的傢俱站在旁邊：不坐上去、沒有前緣、沒有專屬編排', () => {
+    for (const k of PET_FURN_SIDE) {
+      const u = PET_FURN_USES[k]!;
+      expect(u.spot, k).toBe('side');
+      expect(u.dy, k).toBe(0);
+      expect(u.fx, k).toBeUndefined();
+      expect(PET_FURN_FRONT[k], k).toBeUndefined();
+    }
+    expect(PET_FURN_USES.sofa!.spot).toBeUndefined();
+    expect(PET_FURN_USES.tv!.spot).toBe('side');
+  });
+  it('躲進帳篷、鑽隧道有前緣蓋住寵物；帳篷前緣留門洞', () => {
+    expect(PET_FURN_FRONT.tent.draw(C.art)).toContain('fill-rule="evenodd"');
+    expect(PET_FURN_USES.tunnel!.fx).toBe('tunnel');
+    expect(petFurnFrontSvg('tunnel', 80, C)).not.toMatch(/^<g[^>]*><ellipse/); // 不重畫地面陰影
+  });
+  it('翹翹板的板子可以單獨翹（class board）', () => {
+    expect(petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['seesaw'] }, { full: 80, clean: 80 }, 'day', 200, 'tennis', C)).toContain('class="board"');
+  });
+  it('舞台：走到使用位置；有專屬編排時不疊基礎動作的跳躍；鞦韆寵物跟著座板同方向擺', () => {
+    const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+    expect(eng).toContain('furnSpot(k)');
+    expect(eng).toContain("if (fu.fx && fu.fx !== 'tunnel') { y = 0; sx = 1; sy = 1; } else y *= furnK;");
+    expect(eng).toContain('walkX = PX - Math.sin(a) * 75');
   });
 });
