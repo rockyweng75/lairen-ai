@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, PET_FURN_SIZE, PET_STAGE_K, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -32,14 +32,18 @@ describe('傢俱的專屬動作', () => {
 });
 
 describe('用傢俱時寵物大小跟傢俱相稱', () => {
-  it('成熟期縮到一半；越小的階段縮得越少、不會放大', () => {
-    expect(petFurnScale(2)).toBeCloseTo(PET_FURN_SIZE);
+  it('平常縮到跟傢俱相稱，用傢俱時再縮一點；越小的階段縮得越少、不會放大', () => {
+    // 平常已縮到 PET_HOME_ZOOM；用傢俱時再縮到成熟期原寸的 PET_FURN_SIZE
+    expect(PET_HOME_ZOOM).toBeLessThan(1);
+    expect(PET_FURN_SIZE).toBeLessThan(PET_HOME_ZOOM);
+    expect(petFurnScale(2) * PET_HOME_ZOOM).toBeCloseTo(PET_FURN_SIZE);
+    expect(petFurnScale(0)).toBeGreaterThanOrEqual(petFurnScale(1));
     expect(petFurnScale(1)).toBeGreaterThan(petFurnScale(2));
-    expect(petFurnScale(0)).toBeGreaterThan(petFurnScale(1));
-    for (const s of [0, 1, 2]) { expect(petFurnScale(s)).toBeLessThanOrEqual(1); expect(petFurnScale(s) * PET_STAGE_K[s]).toBeCloseTo(PET_FURN_SIZE); }
+    for (const s of [0, 1, 2]) expect(petFurnScale(s)).toBeLessThanOrEqual(1);
+    expect(petFurnScale(2, 1)).toBeCloseTo(PET_FURN_SIZE); // 不縮的舞台（AR）
   });
   it('舞台引擎套用縮放', () => {
-    expect(readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8')).toContain('petFurnScale(S.stage)');
+    expect(readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8')).toContain('petFurnScale(S.stage, ZM)');
   });
 });
 
@@ -55,7 +59,7 @@ describe('傢俱前緣蓋住寵物', () => {
   it('舞台在寵物上面一層畫前緣，走過去時跑向遠景變小', () => {
     const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
     expect(eng).toContain('petFurnFrontSvg(act.fk');
-    expect(eng).toContain('act.zoom = [1, petFurnScale(S.stage)]');
+    expect(eng).toContain('act.zoom = [1, petFurnScale(S.stage, ZM)]');
     expect(readFileSync(resolve(__dirname, '../../../app/scripts/gen-pet-stage.js'), 'utf8')).toMatch(/id="pp">.*<\/g><g id="furnF">/);
   });
 });

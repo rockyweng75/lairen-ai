@@ -26,7 +26,10 @@ export interface PetLookState { full: number; mood: number; clean: number; stage
 export const PET_STAGE_K: readonly number[] = [0.62, 0.82, 1];
 /** 用傢俱時寵物縮到跟傢俱相稱的大小（相對成熟期原寸，約坐在沙發上剛好到椅背）；幼體本來就小，縮得少 */
 export const PET_FURN_SIZE = 0.3;
-export const petFurnScale = (stage: number) => Math.min(1, PET_FURN_SIZE / (PET_STAGE_K[stage] ?? 1));
+/** 寵物在舞台上平常的大小（相對原寸）：跟傢俱相稱；帶出門（AR）不縮 */
+export const PET_HOME_ZOOM = 0.45;
+/** 用傢俱時再縮多少（相對平常大小）：跑向遠景，到成熟期原寸的 PET_FURN_SIZE */
+export const petFurnScale = (stage: number, zoom: number = PET_HOME_ZOOM) => Math.min(1, PET_FURN_SIZE / ((PET_STAGE_K[stage] ?? 1) * zoom));
 /** issue 198 成長比例：幼體頭大（頭身比高）、腿短；成長期介於中間；成熟期為原比例（正面、側面、轉身共用同一組，頭才接得起來） */
 export const PET_STAGE_HEAD: readonly number[] = [1.14, 1.06, 1];
 export const PET_STAGE_LEG: readonly number[] = [0.8, 0.9, 1];
