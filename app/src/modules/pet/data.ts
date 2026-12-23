@@ -1,4 +1,4 @@
-import { addDays, normalizePet, petFavoriteFood, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
+import { addDays, normalizePet, petFavoriteFood, petRhythm, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
 import { itemViews, remainingByBatch, type BatchRow } from '../inventory/data';
 import type { LockKey } from '../../data/moduleLock';
 import { enabledModuleKeys } from '../../data/modules';
@@ -27,7 +27,7 @@ export const petCares = (s: SyncState, petId: string): PetCareRow[] => liveRows<
 export function petVitalsOf(s: SyncState, petId: string, nowIso: string): ReturnType<typeof petVitals> | null {
   const p = getRow<PetRow>(s, 'pet', petId);
   if (!p || p.isDeleted) return null;
-  return petVitals(p.adoptedAt ?? null, petCares(s, petId), nowIso, petFavoriteFood(petId));
+  return petVitals(p.adoptedAt ?? null, petCares(s, petId), nowIso, petFavoriteFood(petId), petRhythm(petId));
 }
 
 /** 紀念冊：過世的寵物 */
