@@ -63,7 +63,7 @@ export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = {
   slide: u('hop', 3, '（咻～溜下滑梯）', -36, 'slide'),
   seesaw: u('hop', 3, '（在翹翹板上一上一下）', -10, 'bob'),
   tunnel: u('sniff', 2.4, '（鑽進寵物隧道又鑽出來）'),
-  trampoline: u('hop', 3, '（在彈跳床上跳好高）', -14, 'bounce'),
+  trampoline: u('hop', 4.2, '（在彈跳床上跳好高）', -14, 'bounce'),
 };
 
 /** 場景裡擺了、而且有專屬動作的傢俱 */

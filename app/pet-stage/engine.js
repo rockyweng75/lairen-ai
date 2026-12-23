@@ -1034,6 +1034,24 @@
           if (p < 0.3) { const c = ease(p / 0.3); walkX = act.from + (PX - 28 - act.from) * Math.min(1, c * 2); y += -68 * Math.max(0, c * 2 - 1); }
           else if (p < 0.75) { const c = (p - 0.3) / 0.45, e = c * c; walkX = PX - 18 + 62 * e; y += -68 + 66 * Math.pow(e, 1.5); rot += 22 * (1 - e); if (!RM && Math.random() < 0.15) spawn('sparkle', walkX - 10, 255 + y); }
           else walkX = PX + 44;
+        } else if (!RM && act.fk === 'trampoline') {
+          /* 彈跳床：跳上床 → 一下比一下高（落下時網面跟著下陷、身體壓扁，彈起時拉長），最高那下翻一圈 → 跳下床 */
+          const MAT = -14, H = [14, 26, 40, 22], CT = 0.24; let dip = 0;
+          if (p < 0.12) { const c = p / 0.12; y += MAT * ease(c) - Math.sin(Math.PI * c) * 14; }
+          else if (p < 0.88) {
+            const c = ((p - 0.12) / 0.76) * H.length, i = Math.min(H.length - 1, Math.floor(c)), f = c - i;
+            if (f < CT) {
+              const d = Math.sin((Math.PI * f) / CT); dip = d * (4 + H[i] / 8);
+              y += MAT + dip; sy *= 1 - 0.22 * d; sx *= 1 + 0.15 * d; em = 'closed';
+              if (d > 0.9 && !act['l' + i]) { act['l' + i] = 1; spawn('dust', walkX + 18, 250); spawn('dust', walkX - 18, 250); SND.hop(); }
+            } else {
+              const g = (f - CT) / (1 - CT), st = g < 0.3 ? 1 - g / 0.3 : g > 0.8 ? (g - 0.8) / 0.2 * 0.5 : 0;
+              y += MAT - H[i] * 4 * g * (1 - g); sy *= 1 + 0.14 * st; sx *= 1 - 0.08 * st;
+              em = g > 0.25 && g < 0.75 ? 'happy' : 'open'; mopen = H[i] > 30 && g > 0.2 && g < 0.8;
+              if (i === 2) { piv = true; rot += 360 * ease(Math.min(1, g / 0.85)) * (act.face || 1); }
+            }
+          } else { const c = (p - 0.88) / 0.12; y += MAT * (1 - ease(c)) - Math.sin(Math.PI * c) * 12; walkX = PX + (PX > 300 ? -36 : 36) * ease(c); }
+          furnFx(fa, 'mat', `translateY(${r(dip * 0.8)}px) scaleX(${r((1 - dip * 0.006) * 1000) / 1000})`);
         } else if (!RM && fu.fx === 'sway' && act.fk === 'swing') {
           /* 盪鞦韆：鞦韆座板真的擺動，寵物坐在座板上跟著畫弧線 */
           const a = Math.sin(t * 2.2) * 0.32 * q;
@@ -1054,7 +1072,7 @@
         }
         if (!RM && fu.fx === 'rock') { rot += Math.sin(t * 2.4) * 6 * q; furnFx(fa, null, `rotate(${r(Math.sin(t * 2.4) * 6 * q)}deg)`); }
         if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { walkX = act.from + Math.sin(t * 2.2) * 12 * q; rot += Math.sin(t * 2.2) * 5 * q; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * q)}deg)`); }
-        if (!RM && fu.fx === 'bounce') {
+        if (!RM && fu.fx === 'bounce' && act.fk !== 'trampoline') {
           const b = Math.abs(Math.sin(p * Math.PI * 5)); y -= b * 30 * q;
           /* 彈跳床：落下時網面往下陷 */
           const sq = Math.pow(1 - b, 6) * q; furnFx(fa, null, `scale(${r((1 + 0.05 * sq) * 100) / 100},${r((1 - 0.16 * sq) * 100) / 100})`);
@@ -1069,7 +1087,6 @@
         /* 魚缸：眼睛跟著魚游來游去 */
         if (act.fk === 'fishtank') look = Math.sin(t * 1.6) * 5;
         /* 彈跳床：第二、四下在最高點翻一圈 */
-        if (!RM && fu.fx === 'bounce') { const k = p * 5, i = Math.floor(k); if (i === 1 || i === 3) { piv = true; rot += 360 * ease(k - i); } }
         /* 滑梯：落地揚起一圈灰塵、壓扁一下 */
         if (fu.fx === 'slide' && p > 0.75 && !act.landed) { act.landed = 1; if (!RM) for (let i = 0; i < 5; i++) spawn('dust', walkX + (i - 2) * 8, 252); spawn('heart', walkX, 220); }
         if (fu.fx === 'slide' && p > 0.75 && p < 0.85) { const c = (p - 0.75) / 0.1; sy *= 1 - 0.18 * Math.sin(Math.PI * c); sx *= 1 + 0.1 * Math.sin(Math.PI * c); }
