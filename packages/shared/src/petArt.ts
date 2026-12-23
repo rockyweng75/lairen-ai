@@ -24,8 +24,8 @@ export const PET_FACES: readonly PetFace[] = ['happy', 'ok', 'bored', 'sleepy', 
 export interface PetLookState { full: number; mood: number; clean: number; stage: number; face?: PetFace }
 /** 成長階段（幼年、少年、成年）的身體大小比例 */
 export const PET_STAGE_K: readonly number[] = [0.62, 0.82, 1];
-/** 用傢俱時寵物縮到跟傢俱相稱的大小（相對成熟期原寸）；幼體本來就小，縮得少 */
-export const PET_FURN_SIZE = 0.5;
+/** 用傢俱時寵物縮到跟傢俱相稱的大小（相對成熟期原寸，約坐在沙發上剛好到椅背）；幼體本來就小，縮得少 */
+export const PET_FURN_SIZE = 0.3;
 export const petFurnScale = (stage: number) => Math.min(1, PET_FURN_SIZE / (PET_STAGE_K[stage] ?? 1));
 /** issue 198 成長比例：幼體頭大（頭身比高）、腿短；成長期介於中間；成熟期為原比例（正面、側面、轉身共用同一組，頭才接得起來） */
 export const PET_STAGE_HEAD: readonly number[] = [1.14, 1.06, 1];

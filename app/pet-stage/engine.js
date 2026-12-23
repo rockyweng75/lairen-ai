@@ -521,7 +521,8 @@
     }
     frDraw(mode);
     if (!FR.body) return;
-    FR.el.setAttribute('transform', `translate(${r(FR.x)},${r(255 + y)})`);
+    /* 自己的寵物跑向遠景用傢俱時，朋友也跟著縮小（兩隻大小一致） */
+    FR.el.setAttribute('transform', `translate(${r(FR.x)},${r(255 + y)})${furnK < 0.999 ? ` scale(${r(furnK * 100) / 100})` : ''}`);
     if (mode === 'side') {
       FR.body.setAttribute('transform', `scale(${r(dir * FR.sk * sx * 100) / 100},${r(FR.sk * sy * 100) / 100})`);
       FR.legs.forEach((el, i) => { if (el) el.setAttribute('transform', `rotate(${walking && !RM ? r(Math.sin(t * 14 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 24) : 0})`); });
@@ -994,7 +995,7 @@
         if (!RM && fu.fx === 'sway') { walkX = act.from + Math.sin(t * 2.2) * 12 * q; rot += Math.sin(t * 2.2) * 5 * q; }
         if (!RM && fu.fx === 'bounce') y -= Math.abs(Math.sin(p * Math.PI * 5)) * 30 * q;
         if (!RM && fu.fx === 'bob') y += Math.sin(t * 4) * 9 * q;
-        if (fu.spawn && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40, 205 + fu.dy); }
+        if (fu.spawn && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40 * furnK, r(255 + fu.dy - 110 * furnK)); }
       }
       if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn, zoomed = !!act.zoom, usedFu = act.fu && furnK < 0.999; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk) { useFurn(fk); if (act && act.fu) act.zoomed = zoomed; } else if (usedFu) { /* 用完走回前景、變回原本大小 */ const to = Math.max(60, Math.min(340, walkX + (walkX > 200 ? -50 : 50))); play('goto', 0.9); act.to = to; act.face = to < walkX ? -1 : 1; act.zoom = [furnK, 1]; } else if (nx) play(nx[0], nx[1]); }
     }
