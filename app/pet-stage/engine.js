@@ -1187,7 +1187,7 @@
           if (act.fk === 'fishtank' && act.peek && t - (act.lastSp || 0) > 0.5) { act.lastSp = t; spawn('drop', walkX + act.face * 8, r(255 + y + 4 + FD)); }
         } else if (TK && ph === 'mid' && !RM) {
           /* 往傢俱靠過去，前腳才搭得到 */
-          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? 18 : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
+          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? (act.fk === 'fishtank' ? 30 : 18) : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
           /* 站起來探頭、伸前腳：鳥籠的小鳥嚇得掉羽毛、鋼琴冒音符、鐘擺被撥得晃更快 */
           if (TK.keys && t - (act.lastKey || 0) > 0.32) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 30, r(255 - 70 * furnK + FD)); }
           if (act.fk === 'birdcage' && t - (act.lastFx || 0) > 0.6) { act.lastFx = t; spawn('feather', PX + (Math.random() - 0.5) * 20, r(255 - 50 * furnK + FD)); }
@@ -1394,7 +1394,8 @@
             const tap = act.fk === 'tv' || act.fk === 'fridge' || act.fk === 'shelf';
             L[0] = tap ? [-74 + Math.sin(t * 9) * 14 * w, 18] : [-60 + Math.sin(t * 3) * 4 * w, 30]; L[1] = [-54, 36];
             hr = 20 * q2; ears = 8; tail = Math.sin(t * 5) * 16 * w; eye = p > 0.25 && p < 0.75 && (act.fk === 'fishtank' || act.fk === 'birdcage') ? 'wow' : 'open';
-            if (act.fk === 'fishtank') hx = 3 * q2;
+            /* 魚缸：整隻貼在缸壁上，兩隻前腳平貼玻璃、鼻子壓上去，眼睛跟著魚轉 */
+            if (act.fk === 'fishtank') { hx = 5 * q2; hr = 10 * q2; L[0] = [-84 + Math.sin(t * 2) * 3 * w, 6]; L[1] = [-78 - Math.sin(t * 2) * 3 * w, 8]; }
           } else {
             const s1 = Math.sin(t * (act.trick.keys ? 11 : 7)) * w;
             L[0] = [-50 + s1 * 18, 36 + s1 * 14]; if (act.trick.keys) L[1] = [-50 - s1 * 18, 36 - s1 * 14];

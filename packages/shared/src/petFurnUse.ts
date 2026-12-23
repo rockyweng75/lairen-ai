@@ -118,8 +118,9 @@ const JUMPERS: readonly PetMountStyle[] = ['leap', 'bound', 'hop', 'fly', 'climb
 const HIGH: readonly PetMountStyle[] = ['leap', 'fly', 'climb'];
 export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnTrick[]>>> = {
   fishtank: [
-    { kind: 'rear', line: '（站起來探頭看魚缸，鼻子貼在玻璃上）' },
-    { kind: 'top', dy: -62, dx: 10, line: '（跳上魚缸蓋往下看，伸爪想撈魚）', who: HIGH },
+    { kind: 'rear', line: '（站起來貼在魚缸上，鼻子和前腳都壓在玻璃上）' },
+    /* 只有鳥會停到魚缸蓋上 */
+    { kind: 'top', dy: -62, dx: 10, line: '（停在魚缸蓋上往下看，想啄魚）', who: ['fly'] },
   ],
   piano: [
     { kind: 'paw', line: '（伸出前腳按琴鍵，叮—咚—）', keys: true },

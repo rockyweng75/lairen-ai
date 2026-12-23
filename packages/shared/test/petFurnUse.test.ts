@@ -197,6 +197,8 @@ describe('傢俱的小把戲', () => {
     expect(petFurnTricks('rabbit', 'shelf').map((t) => t.kind)).toEqual(['rear']);
     expect(petFurnTricks('twbear', 'desk')).toEqual([]);
     expect(petFurnTricks('bird', 'fishtank').map((t) => t.kind)).toContain('top');
+    expect(petFurnTricks('cat', 'fishtank').map((t) => t.kind)).toEqual(['rear']);
+    expect(petFurnTricks('macaque', 'fishtank').map((t) => t.kind)).toEqual(['rear']);
     expect(petFurnTricks('cat', 'sofa')).toEqual([]);
   });
   it('弄掉的東西都有圖', () => {
