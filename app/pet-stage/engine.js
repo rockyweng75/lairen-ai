@@ -533,6 +533,11 @@
     if (!el) return;
     if (child) { el.style.animation = 'none'; el.style.transform = tf; fa.child = el; }
     else { if (fa.base == null) fa.base = fa.el.getAttribute('transform') || ''; fa.el.setAttribute('transform', `${fa.base} ${tf.replace(/deg\)/g, ')')}`); }
+    /* 前緣（搖籃、搖椅、吊床）跟著傢俱一起動 */
+    const F = $('furnF').firstElementChild;
+    if (!F) return;
+    if (child) { const fe = F.querySelector('.' + child); if (fe) fe.style.transform = tf; }
+    else { if (F.dataset.b == null) F.dataset.b = F.getAttribute('transform') || ''; F.setAttribute('transform', `${F.dataset.b} ${tf.replace(/deg\)/g, ')')}`); }
   }
   function furnReset() {
     if (!furnAnim) return;
@@ -1198,7 +1203,7 @@
           if (!RM && LIEON[act.fk] && ph === 'mid' && pm < 0.22) act.face = Math.floor(pm / 0.055) % 2 ? -1 : 1;
         }
         if (!RM && fu.fx === 'rock') { rot += Math.sin(t * 2.4) * 6 * qA; furnFx(fa, null, `rotate(${r(Math.sin(t * 2.4) * 6 * qA)}deg)`); }
-        if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { const sa = FHB.mount === 'lumber' ? 1.6 : 1; walkX = act.from + Math.sin(t * 2.2) * 12 * sa * qA + (TR ? PX - act.from : 0); rot += Math.sin(t * 2.2) * 5 * sa * qA; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * sa * qA)}deg)`); }
+        if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { const sa = FHB.mount === 'lumber' ? 1.6 : 1; walkX = act.from + Math.sin(t * 2.2) * 3 * sa * qA + (TR ? PX - act.from : 0); rot += Math.sin(t * 2.2) * 8 * sa * qA; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * sa * qA)}deg)`); }
         if (TR && !(fu.fx === 'sway' || act.fk === 'seesaw' || act.fk === 'swing')) walkX = PX;
         const TK = act.trick;
         act.peek = 0;

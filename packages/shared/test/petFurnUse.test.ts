@@ -288,3 +288,14 @@ describe('會飛的直接停上去', () => {
     }
   });
 });
+
+describe('搖椅、吊床的前緣', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('座板扶手、吊床布兜蓋在寵物前面，前緣跟著傢俱一起晃', () => {
+    expect(petFurnFrontSvg('rocker', 90, C)).toContain('M14,-28V-40H20');
+    expect(petFurnFrontSvg('hammock', 90, C)).toContain('class="sway"');
+    expect(PET_FURN_USES.rocker!.dy).toBe(-26);
+    expect(PET_FURN_USES.hammock!.dy).toBe(-30);
+    expect(js).toContain("const F = $('furnF').firstElementChild;");
+  });
+});
