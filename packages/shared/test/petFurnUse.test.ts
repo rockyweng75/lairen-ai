@@ -299,3 +299,9 @@ describe('搖椅、吊床的前緣', () => {
     expect(js).toContain("const F = $('furnF').firstElementChild;");
   });
 });
+
+describe('椅子', () => {
+  it('椅背加高到 −80（比坐著的寵物高），坐上去還看得到椅背頂', () => {
+    expect(petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['chair'] }, { full: 90, clean: 90 }, 'day', 262, 'tennis', C)).toContain('M-16,-78Q0,-88 16,-78');
+  });
+});
