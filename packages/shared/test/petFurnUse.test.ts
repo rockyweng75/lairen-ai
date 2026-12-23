@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petPropX, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petPropX, PET_FURN_SIZE, PET_STAGE_K, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -27,5 +27,17 @@ describe('傢俱的專屬動作', () => {
   it('只挑場景裡擺了而且有動作的', () => {
     expect(petFurnUsable(['bed', 'bowl', 'sofa', 'ball', 'trampoline', 'windmill'])).toEqual(['sofa', 'trampoline']);
     expect(petFurnUsable([])).toEqual([]);
+  });
+});
+
+describe('用傢俱時寵物大小跟傢俱相稱', () => {
+  it('成熟期縮到一半；越小的階段縮得越少、不會放大', () => {
+    expect(petFurnScale(2)).toBeCloseTo(PET_FURN_SIZE);
+    expect(petFurnScale(1)).toBeGreaterThan(petFurnScale(2));
+    expect(petFurnScale(0)).toBeGreaterThan(petFurnScale(1));
+    for (const s of [0, 1, 2]) { expect(petFurnScale(s)).toBeLessThanOrEqual(1); expect(petFurnScale(s) * PET_STAGE_K[s]).toBeCloseTo(PET_FURN_SIZE); }
+  });
+  it('舞台引擎套用縮放', () => {
+    expect(readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8')).toContain('petFurnScale(S.stage)');
   });
 });

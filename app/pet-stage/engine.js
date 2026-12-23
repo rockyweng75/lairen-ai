@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES, PET_STAGE_K, petEvolveShape */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES, PET_STAGE_K, petEvolveShape, petFurnScale */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -316,6 +316,8 @@
   /* 側面圖的縮放：讓站著的高度和正面坐著差不多（依實測的正側高度比），切換時不會忽大忽小 */
   const SIDE_K = { cat: 0.93, dog: 0.88, rabbit: 0.86, hamster: 0.81, bird: 0.95, raptor: 0.81, twbear: 0.89, leopardcat: 0.98, pangolin: 1.08, magpie: 1.08, macaque: 0.93, deer: 1.01 };
   let SK = 1.08;
+  /* 用傢俱時的縮放（每個畫格重算） */
+  let furnK = 1;
   function drawPet() {
     const out = petSvg(P, S, 'p', 'anim', C);
     META = out.meta;
@@ -615,7 +617,7 @@
     const sleeping = manualSleep || (!AR && (night || ROUT === 'quiet') && !act);
     /* 走出去途中被互動打斷：直接換場景 */
     if (GO && !(act && act.goOut)) { snapBg(); B = GO.scene; GO = null; drawBg(); }
-    handOn = false; heldOn = false;
+    handOn = false; heldOn = false; furnK = 1;
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     /* 落地前腳（貓、狗、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
@@ -977,6 +979,8 @@
       const fu = act.fu;
       if (fu) {
         const q = Math.min(1, p * 6) * Math.min(1, (1 - p) * 6);
+        /* 寵物比傢俱大很多：用傢俱時縮到相稱的大小，用完再變回來 */
+        furnK = 1 - (1 - petFurnScale(S.stage)) * q;
         if (fu.fx === 'slide') { y += fu.dy * (1 - p); walkX = act.from + act.dir0 * 60 * ease(p); rot += act.dir0 * 18 * (1 - p); }
         else y += fu.dy * q;
         if (!RM && fu.fx === 'rock') rot += Math.sin(t * 2.4) * 6 * q;
@@ -1117,7 +1121,7 @@
         if (!RM && s1 > 0.97 && Math.random() < 0.5) spawn('dust', walkX + dir * 30, 250);
       }
     }
-    $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})`);
+    $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})${furnK < 0.999 ? ` scale(${r(furnK * 100) / 100})` : ''}`);
     // 鏡頭跟著寵物平移（viewBox 寬＝依畫面比例）；拖曳環顧時暫停跟隨
     if (!AR) {
       const W = SVG.clientWidth || innerWidth || 400, Hh = SVG.clientHeight || innerHeight || 300, vw = Math.min(400, 300 * W / Hh);

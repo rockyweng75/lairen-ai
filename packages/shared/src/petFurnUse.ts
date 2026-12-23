@@ -23,7 +23,7 @@ export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = {
   cattree: u('look', 3, '（爬上貓跳台東張西望）', -40),
   toybox: u('hop', 2.2, '（在玩具箱裡翻找玩具）', 0, undefined, 'sparkle'),
   fishtank: u('gazeout', 3, '（盯著魚缸裡游來游去的魚）'),
-  swing: u('wag', 3.6, '（盪鞦韆，好開心）', -18, 'sway'),
+  swing: u('wag', 3.6, '（盪鞦韆，好開心）', -30, 'sway'),
   shelf: u('sniff', 2.4, '（翻翻小書櫃的書）'),
   balloons: u('hop', 2, '（跳起來想抓氣球）'),
   tent: u('slowblink', 3, '（躲進帳篷，探出頭來）'),
