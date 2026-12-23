@@ -166,3 +166,12 @@ describe('每種動物用傢俱的差異', () => {
     expect(js).toContain("ph = 'in'");
   });
 });
+
+describe('過場的例外', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('帳篷、狗屋低頭鑽進去；討厭水的慢慢踩進水裡；鳥飛上滑梯', () => {
+    expect(js).toContain("const CRAWL = { tent: 1, doghouse: 1 }");
+    expect(js).toContain("WET[k] && H.water === 'hate' ? 'tiptoe'");
+    expect(js).toContain("FHB.mount === 'fly' && !RM) { /* 鳥：直接飛到滑梯頂端 */");
+  });
+});
