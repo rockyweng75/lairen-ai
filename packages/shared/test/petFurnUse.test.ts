@@ -267,3 +267,15 @@ describe('立燈、電風扇、暖爐、沙發', () => {
     expect(js).toContain('sofa: 1 };');
   });
 });
+
+describe('坐的高度與小動作', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('長椅、椅子坐在座面上（長椅座面 -10、椅子座面 -25，畫在 y=254）', () => {
+    expect(254 - 10 - 255).toBeGreaterThanOrEqual(PET_FURN_USES.bench!.dy - 1);
+    expect(PET_FURN_USES.bench!.dy).toBe(-12);
+    expect(PET_FURN_USES.chair!.dy).toBe(-25);
+  });
+  it('懶骨頭越陷越深、收音機跟著節拍彈、長椅晃腳張望、海灘傘被風吹、地墊翻身打滾', () => {
+    for (const k of ['beanbag', 'radio', 'bench', 'parasol', 'rug']) expect(js).toContain(`if (act.fk === '${k}'`);
+  });
+});

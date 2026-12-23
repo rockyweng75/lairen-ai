@@ -1322,6 +1322,16 @@
           if (act.fk === 'telescope') { const nd = Math.max(0, Math.min(1, (p - 0.2) * 4)) * Math.max(0, Math.min(1, (1 - p) * 4)); furnFx(fa, null, `rotate(${r(-sd * 6 * nd)}deg)`); if (p > 0.35 && t - (act.lastSt || 0) > 0.5) { act.lastSt = t; spawnAt('sparkle', PX + 24 + (Math.random() - 0.5) * 10, r(190 + FD + (Math.random() - 0.5) * 10)); } }
           /* 仙人掌：被扎到往後彈開，身上冒「！」 */
           if (act.fk === 'cactus' && p > 0.35) { const c = Math.min(1, (p - 0.35) / 0.14); walkX = act.from - sd * 18 * furnK * ease(c); y -= Math.sin(Math.PI * c) * 12 * furnK; if (!act.ouch) { act.ouch = 1; spawnAt('text', walkX, r(255 - 70 * furnK + FD), '！'); SND.thump ? SND.thump() : SND.hop(); } }
+          /* 懶骨頭：慢慢陷進去，越坐越深（懶骨頭跟著攤開） */
+          if (act.fk === 'beanbag') { const k2 = ease(Math.min(1, pm / 0.6)) * qA; y += 6 * k2; furnFx(fa, null, `scale(${r((1 + 0.08 * k2) * 100) / 100},${r((1 - 0.14 * k2) * 100) / 100})`); }
+          /* 收音機：跟著節拍一下一下彈、天線晃；寵物點頭 */
+          if (act.fk === 'radio') { const bt = Math.abs(Math.sin(t * 6.3)); furnFx(fa, null, `translate(0,${r(-bt * 1.6)}) scale(${r((1 + 0.03 * (1 - bt)) * 100) / 100},${r((1 - 0.04 * (1 - bt)) * 100) / 100})`); }
+          /* 長椅：坐著晃腳，左右張望看風景 */
+          if (act.fk === 'bench' && pm > 0.1) { const c = Math.sin(t * 5); if (LEG) { lL = Math.max(0, c) * 0.35; lR = Math.max(0, -c) * 0.35; } look = Math.sin(t * 0.9) * 5; act.face = Math.sin(t * 0.9) > 0 ? 1 : -1; }
+          /* 海灘傘：被風吹得輕輕晃 */
+          if (act.fk === 'parasol') furnFx(fa, null, `rotate(${r(Math.sin(t * 1.7) * 2.2 * qA)}deg)`);
+          /* 地墊：躺平後左右翻身打滾（翻過去時身體扁一下） */
+          if (act.fk === 'rug' && pm > 0.3 && pm < 0.75) { const c = Math.sin((pm - 0.3) / 0.45 * Math.PI * 3); act.face = c >= 0 ? 1 : -1; sy *= 1 - 0.08 * Math.abs(Math.cos((pm - 0.3) / 0.45 * Math.PI * 3)); em = 'happy'; mopen = true; }
           /* 坐墊：貓科轉完圈後先踩踩（前腳輪流往下壓，坐墊跟著凹），再坐下 */
           if (act.fk === 'cushion' && pm > 0.22 && pm < 0.55 && (P.habit === 'cat' || P.habit === 'leopardcat')) {
             const c = Math.sin(t * 11); if (LEG) { lL = Math.max(0, c) * 0.7; lR = Math.max(0, -c) * 0.7; } else { aL = 20 + Math.max(0, c) * 30; aR = -20 - Math.max(0, -c) * 30; }
