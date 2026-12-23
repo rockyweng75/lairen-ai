@@ -55,7 +55,7 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
   cactus: u('freeze', 1.6, '（聞仙人掌，被扎了一下！）'),
   globe: u('look', 2.4, '（轉轉地球儀）'),
   easel: u('wave', 2.4, '（在畫架前揮揮手，像在畫畫）', 0, undefined, 'sparkle'),
-  guitar: u('hum', 3, '（撥撥吉他弦）', 0, undefined, 'note'),
+  guitar: u('wag', 3, '（跳上吉他亂踩，叮叮噹噹）'),
   drum: u('wag', 3, '（跳上小鼓，咚咚咚踩出聲音）', -25),
   radio: u('dance', 3, '（跟著收音機跳舞）', 0, undefined, 'note'),
   fan: u('slowblink', 3, '（對著電風扇吹涼風）'),
@@ -69,10 +69,10 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
 };
 
 /** 站在旁邊用的傢俱：看、聽、玩、取暖（站到中間會把傢俱整個擋住） */
-export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'radio', 'fan', 'heater'];
+export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'cactus', 'globe', 'easel', 'radio', 'fan', 'heater'];
 
 /** 用側面圖做的傢俱：要面對傢俱做事的（正面朝鏡頭看起來像背對傢俱）；氣球、衣櫃、收音機、立燈是跳、轉圈、跳舞、瞇眼，維持正面 */
-export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'fan', 'heater', 'slide'];
+export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'birdcage', 'cactus', 'globe', 'easel', 'fan', 'heater', 'slide'];
 
 export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = Object.fromEntries(
   Object.entries(USES).map(([k, v]) => [k, { ...v, ...(PET_FURN_SIDE.includes(k as PetProp) ? { spot: 'side' as const } : {}), ...(PET_FURN_PROFILE.includes(k as PetProp) ? { profile: true as const } : {}) }]),
@@ -110,10 +110,10 @@ export const petFurnLine = (habit: PetParts['habit'], k: PetProp): string | unde
 /**
  * 傢俱的小把戲（只在這台裝置播放；用傢俱時依機率挑一種，沒挑中就照原本的用法）：
  * rear 站起來探頭（前腳搭在傢俱上）；paw 伸前腳去按、去撥；top 跳到傢俱上面走來走去（dy＝落腳高度、dx＝來回走的範圍），
- * drop＝走著走著不小心弄掉的東西（書、杯子、筆，從傢俱邊緣掉到地上）；who＝只有這些上下方式的動物會做（跳不上去的就不做）
+ * always＝每次都這樣用（例如平放的吉他一定跳上去踩）；drop＝走著走著不小心弄掉的東西（書、杯子、筆，從傢俱邊緣掉到地上）；who＝只有這些上下方式的動物會做（跳不上去的就不做）
  */
 export type PetFurnTrickKind = 'rear' | 'paw' | 'top';
-export interface PetFurnTrick { kind: PetFurnTrickKind; line: string; dy?: number; dx?: number; drop?: 'book' | 'cup' | 'pen'; who?: readonly PetMountStyle[]; keys?: true }
+export interface PetFurnTrick { kind: PetFurnTrickKind; line: string; dy?: number; dx?: number; drop?: 'book' | 'cup' | 'pen'; who?: readonly PetMountStyle[]; keys?: true; always?: true }
 const JUMPERS: readonly PetMountStyle[] = ['leap', 'bound', 'hop', 'fly', 'climb'];
 const HIGH: readonly PetMountStyle[] = ['leap', 'fly', 'climb'];
 export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnTrick[]>>> = {
@@ -140,6 +140,8 @@ export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnT
   birdcage: [{ kind: 'rear', line: '（站起來湊近鳥籠，小鳥嚇得飛來飛去）' }],
   clock: [{ kind: 'paw', line: '（伸爪撥落地鐘的鐘擺）' }],
   globe: [{ kind: 'paw', line: '（用前腳把地球儀轉得飛快）' }],
+  /* 吉他平放在地上：每隻動物都跳上去來回亂踩，每一步都叮噹響 */
+  guitar: [{ kind: 'top', dy: -11, dx: 26, keys: true, always: true, line: '（跳上吉他亂踩，叮叮噹噹）' }],
 };
 /** 這種動物能做的小把戲 */
 export const petFurnTricks = (habit: PetParts['habit'], k: PetProp): readonly PetFurnTrick[] => (PET_FURN_TRICKS[k] || []).filter((tr) => !tr.who || tr.who.includes(PET_FURN_HABITS[habit]?.mount ?? 'bound'));

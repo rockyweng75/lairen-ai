@@ -40,7 +40,7 @@
     crawl: { ent: 0.95, ext: 0.75, h: 1, crouch: 0, walk: 1, low: 0.22 }, tiptoe: { ent: 1.1, ext: 0.55, h: 3, crouch: 0, walk: 1, low: 0 } };
   const CRAWL = { tent: 1, doghouse: 1 };
   /* 樂器與畫架：站的那一側、往前靠多少（站起來前腳才碰得到）；dabs＝畫布上依序點上的顏料 */
-  const INSTR = { guitar: { side: 1, lean: 11 }, easel: { side: -1, lean: 10 } };
+  const INSTR = { easel: { side: -1, lean: 10 } };
   const DABS = [[-12, -46, 'bgSign1'], [-6, -34, 'bgSign3'], [-14, -32, 'props3'], [-2, -44, 'bgSign2'], [-9, -52, 'pet15'], [-4, -28, 'bgSign5']];
   /* 傢俱的小把戲（站起來探頭、伸前腳、跳上去走來走去弄掉東西）：走過去前先挑好（跳上去的要站到旁邊準備起跳） */
   const TRICKS = INIT.furnTricks || {};
@@ -49,6 +49,7 @@
     const L = (TRICKS[k] || []).filter((tr) => !tr.who || tr.who.includes(FHab().mount));
     if (RM || !L.length || want === 'none') return null;
     if (want) return L.find((tr) => tr.kind === want) || null;
+    const al = L.find((tr) => tr.always); if (al) return al;
     return Math.random() < 0.6 ? L[Math.floor(Math.random() * L.length)] : null;
   };
   const topTrick = (k) => !!(nextTrick && nextTrick.k === k && nextTrick.tr && nextTrick.tr.kind === 'top');
@@ -1197,7 +1198,9 @@
           walkX = PX + Math.sin(a) * TK.dx;
           const moving = Math.abs(vel) > 0.3 && TK.dx > 5 && !(act.oops && t - act.oops < 0.9);
           if (moving) { act.face = vel > 0 ? 1 : -1; act.jump = { jp: 'walk', f: m, face: act.face }; } else act.peek = 1;
-          if (TK.keys && moving && t - (act.lastKey || 0) > 0.2) { act.lastKey = t; spawn('note', walkX + (Math.random() - 0.5) * 16, r(255 + y - 30 * furnK + FD)); SND.chirp(); }
+          if (TK.keys && moving && t - (act.lastKey || 0) > 0.2) { act.lastKey = t; spawnAt('note', walkX + (Math.random() - 0.5) * 24, r(255 + y - 52 * furnK + FD)); SND.chirp(); }
+          /* 吉他：踩到哪裡，那裡的弦就震（整把吉他輕輕顫） */
+          if (act.fk === 'guitar') furnFx(fa, null, `translate(0,${r(Math.abs(Math.sin(t * 24)) * 0.6 * (moving ? 1 : 0.3))})`);
           if (TK.drop && !act.dropped && m > 0.15 && Math.abs(Math.sin(a)) > 0.97) {
             const sd = Math.sin(a) > 0 ? 1 : -1; act.dropped = 1; act.oops = t;
             spawnFall(TK.drop, PX + sd * (TK.dx + 10), r(255 + TK.dy - 4 + FD), r(252 + FD), sd);
@@ -1210,12 +1213,7 @@
           /* 彈吉他、敲鼓、畫畫：往傢俱靠過去，前腳碰到的時候才有反應 */
           const I = INSTR[act.fk], qq = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), sd = PX >= act.from ? 1 : -1;
           walkX = act.from + sd * I.lean * furnK * qq;
-          if (act.fk === 'guitar') {
-            /* 撥一下弦，吉他跟著震一下、冒音符 */
-            const st = Math.sin(t * 9);
-            furnFx(fa, null, `rotate(${r(Math.max(0, st) * 1.6 * qq)}deg)`);
-            if (st > 0.95 && t - (act.lastKey || 0) > 0.4 && qq > 0.8) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 16, r(255 - 50 * furnK + FD)); }
-          } else if (act.fk === 'easel' && fa && fa.el) {
+          if (act.fk === 'easel' && fa && fa.el) {
             /* 畫畫：前腳在畫布上點一下就留下一點顏料（用完收起來） */
             if (!fa.paint) { fa.paint = document.createElementNS('http://www.w3.org/2000/svg', 'g'); fa.el.appendChild(fa.paint); }
             const n = Math.min(DABS.length, Math.floor(Math.max(0, p - 0.18) / 0.1));
@@ -1443,8 +1441,7 @@
           /* 敲鼓：身體微微站起，兩隻前腳輪流往下敲鼓面；彈吉他：近側前腳在琴身上下撥；畫畫：站起來、前腳伸到畫布上點 */
           const q2 = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), sg = tk >= 0 ? 1 : -1; let up = 0;
           L[2] = L[3] = [-8 * q2, 10 * q2];
-          if (act.fk === 'guitar') { const st = Math.sin(t * 9); up = 14 * q2; L[0] = [-62 + st * 20, 30 + st * 10]; L[1] = [-30, 40]; hr = 8 + Math.sin(t * 4.5) * 6; eye = 'happy'; tail = Math.sin(t * 9) * 18; }
-          else { const d = Math.sin(t * 5); up = 32 * q2; L[0] = [-92 + d * 12, 8 + Math.max(0, d) * 16]; L[1] = [-50, 34]; hr = -4 * q2; eye = d > 0.8 ? 'happy' : 'open'; ears = 6; tail = Math.sin(t * 3) * 14; }
+          { const d = Math.sin(t * 5); up = 32 * q2; L[0] = [-92 + d * 12, 8 + Math.max(0, d) * 16]; L[1] = [-50, 34]; hr = -4 * q2; eye = d > 0.8 ? 'happy' : 'open'; ears = 6; tail = Math.sin(t * 3) * 14; }
           $('ps').setAttribute('transform', `rotate(${r(-up * sg)},${r(-0.55 * (SMETA.hw || 40) * sg * SK)},0) scale(${r(tk * sx * SK * 100) / 100},${r(sy * SK * 100) / 100})`);
         } else if (act.trick && act.peek) {
           /* 在傢俱上面走到邊邊：低頭往下看（弄掉東西時嚇一跳） */

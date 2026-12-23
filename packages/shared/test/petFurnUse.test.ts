@@ -179,7 +179,7 @@ describe('過場的例外', () => {
 describe('傢俱的小把戲', () => {
   it('每個把戲都對應到側面用的傢俱，跳上去的有高度與範圍，弄掉東西只發生在上面', () => {
     for (const [k, list] of Object.entries(PET_FURN_TRICKS)) {
-      expect(PET_FURN_PROFILE, k).toContain(k);
+      if (!list!.every((tr) => tr.always)) expect(PET_FURN_PROFILE, k).toContain(k);
       for (const tr of list!) {
         expect(tr.line).toMatch(/^（.+）$/);
         if (tr.kind === 'top') { expect(tr.dy!, k).toBeLessThan(-15); expect(tr.dx!, k).toBeGreaterThanOrEqual(0); }
@@ -215,8 +215,10 @@ describe('傢俱的小把戲', () => {
 
 describe('樂器與畫架', () => {
   const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
-  it('吉他站琴身那側、畫架避開調色盤，站起來前腳碰得到', () => {
-    expect(js).toMatch(/const INSTR = \{ guitar: \{ side: 1, lean: \d+ \}, easel: \{ side: -1, lean: \d+ \} \}/);
+  it('畫架避開調色盤，站起來前腳碰得到；吉他平放，每隻動物都跳上去亂踩', () => {
+    expect(petFurnTricks('twbear', 'guitar')).toEqual([expect.objectContaining({ kind: 'top', always: true, keys: true })]);
+    expect(js).toContain('const al = L.find((tr) => tr.always); if (al) return al;');
+    expect(js).toMatch(/const INSTR = \{ easel: \{ side: -1, lean: \d+ \} \}/);
     expect(js).toContain('let sd = INSTR[k] ? INSTR[k].side : near;');
   });
   it('畫畫在畫布上留下顏料（用完收起來）；跳上小鼓踩出聲音，鼓棒放在地上不浮空', () => {
