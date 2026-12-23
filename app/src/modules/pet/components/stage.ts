@@ -1,4 +1,4 @@
-import { PET_FURN_USES, PET_FURN_HABITS, PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, PET_PERSONA_MOTIONS, PET_PERSONA_FAVORITES, PET_PART_OPTIONS, PET_PROPS, petPersonaLikeAcc, petPersonaLikeProp, petFavoriteFood, petPersona, type PetPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
+import { PET_FURN_USES, PET_FURN_HABITS, PET_FURN_TRICKS, PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, PET_PERSONA_MOTIONS, PET_PERSONA_FAVORITES, PET_PART_OPTIONS, PET_PROPS, petPersonaLikeAcc, petPersonaLikeProp, petFavoriteFood, petPersona, type PetPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
 import { petColors } from '../../../theme/tokens';
 import { PET_STAGE_HTML } from './stageHtml';
 
@@ -88,7 +88,7 @@ export function personaFavLines(p: PetPersona): { acc: Record<string, string>; p
 /** 注入顏色（tokens）與初始資料後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {
   const persona = petPersona(init.petId);
-  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS, personaIdle: PET_PERSONA_IDLE[persona], personaMotions: PET_PERSONA_MOTIONS[persona], personaFav: personaFavLines(persona), furnUses: PET_FURN_USES, furnHabits: PET_FURN_HABITS };
+  const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS, personaIdle: PET_PERSONA_IDLE[persona], personaMotions: PET_PERSONA_MOTIONS[persona], personaFav: personaFavLines(persona), furnUses: PET_FURN_USES, furnHabits: PET_FURN_HABITS, furnTricks: PET_FURN_TRICKS };
   // </script> 不可能出現在資料裡（都是選項值），仍保險起見跳脫 <
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
   return PET_STAGE_HTML.replace('__PET_COLORS__', json(petColors)).replace('__PET_INIT__', json(data));

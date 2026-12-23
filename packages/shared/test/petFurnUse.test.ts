@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_PROFILE, PET_FAR_DY, PET_FAR_EDGE, PET_NEAR_PROPS, petSceneLayers, PET_FURN_SIZE, PET_HOME_ZOOM, PET_FURN_HABITS, petFurnLine, PET_HABITS, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_PROFILE, PET_FAR_DY, PET_FAR_EDGE, PET_NEAR_PROPS, petSceneLayers, PET_FURN_SIZE, PET_HOME_ZOOM, PET_FURN_HABITS, petFurnLine, PET_FURN_TRICKS, petFurnTricks, petFxSvg, PET_HABITS, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -173,5 +173,40 @@ describe('過場的例外', () => {
     expect(js).toContain("const CRAWL = { tent: 1, doghouse: 1 }");
     expect(js).toContain("WET[k] && H.water === 'hate' ? 'tiptoe'");
     expect(js).toContain("FHB.mount === 'fly' && !RM) { /* 鳥：直接飛到滑梯頂端 */");
+  });
+});
+
+describe('傢俱的小把戲', () => {
+  it('每個把戲都對應到側面用的傢俱，跳上去的有高度與範圍，弄掉東西只發生在上面', () => {
+    for (const [k, list] of Object.entries(PET_FURN_TRICKS)) {
+      expect(PET_FURN_PROFILE, k).toContain(k);
+      for (const tr of list!) {
+        expect(tr.line).toMatch(/^（.+）$/);
+        if (tr.kind === 'top') { expect(tr.dy!, k).toBeLessThan(-15); expect(tr.dx!, k).toBeGreaterThanOrEqual(0); }
+        else { expect(tr.dy, k).toBeUndefined(); expect(tr.drop, k).toBeUndefined(); }
+      }
+    }
+  });
+  it('魚缸會探頭、鋼琴會伸手或跳上去亂踩、書櫃跳上去會弄掉書', () => {
+    expect(PET_FURN_TRICKS.fishtank!.map((t) => t.kind)).toEqual(['rear', 'top']);
+    expect(PET_FURN_TRICKS.piano!.map((t) => t.kind)).toEqual(['paw', 'top']);
+    expect(PET_FURN_TRICKS.shelf!.find((t) => t.kind === 'top')!.drop).toBe('book');
+  });
+  it('跳不上去的動物不會挑到跳上去的把戲', () => {
+    expect(petFurnTricks('cat', 'shelf').map((t) => t.kind)).toEqual(['rear', 'top']);
+    expect(petFurnTricks('rabbit', 'shelf').map((t) => t.kind)).toEqual(['rear']);
+    expect(petFurnTricks('twbear', 'desk')).toEqual([]);
+    expect(petFurnTricks('bird', 'fishtank').map((t) => t.kind)).toContain('top');
+    expect(petFurnTricks('cat', 'sofa')).toEqual([]);
+  });
+  it('弄掉的東西都有圖', () => {
+    for (const k of ['book', 'cup', 'pen']) expect(petFxSvg(k, C), k).toMatch(/^<(rect|path)/);
+  });
+  it('舞台：把戲資料接上、走過去前先挑好、遠景位置在 farK 更新後才算', () => {
+    const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+    expect(js).toContain('INIT.furnTricks');
+    expect(js).toContain('nextTrick = { k, tr: pickTrick(k, want) }');
+    expect(js).toContain('function spawnFall(');
+    expect(js.indexOf('const FD = PET_FAR_DY * farK;')).toBeGreaterThan(js.indexOf('farK = act.zoomed ? 1 : Math.min(1, p * 6);'));
   });
 });

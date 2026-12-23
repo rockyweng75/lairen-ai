@@ -106,3 +106,39 @@ export const PET_FURN_HABITS: Readonly<Record<PetParts['habit'], PetFurnHabit>> 
 };
 /** 這種動物用這件傢俱時說的話（有專屬台詞用專屬的） */
 export const petFurnLine = (habit: PetParts['habit'], k: PetProp): string | undefined => PET_FURN_HABITS[habit]?.lines[k] ?? PET_FURN_USES[k]?.line;
+
+/**
+ * 傢俱的小把戲（只在這台裝置播放；用傢俱時依機率挑一種，沒挑中就照原本的用法）：
+ * rear 站起來探頭（前腳搭在傢俱上）；paw 伸前腳去按、去撥；top 跳到傢俱上面走來走去（dy＝落腳高度、dx＝來回走的範圍），
+ * drop＝走著走著不小心弄掉的東西（書、杯子、筆，從傢俱邊緣掉到地上）；who＝只有這些上下方式的動物會做（跳不上去的就不做）
+ */
+export type PetFurnTrickKind = 'rear' | 'paw' | 'top';
+export interface PetFurnTrick { kind: PetFurnTrickKind; line: string; dy?: number; dx?: number; drop?: 'book' | 'cup' | 'pen'; who?: readonly PetMountStyle[]; keys?: true }
+const JUMPERS: readonly PetMountStyle[] = ['leap', 'bound', 'hop', 'fly', 'climb'];
+const HIGH: readonly PetMountStyle[] = ['leap', 'fly', 'climb'];
+export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnTrick[]>>> = {
+  fishtank: [
+    { kind: 'rear', line: '（站起來探頭看魚缸，鼻子貼在玻璃上）' },
+    { kind: 'top', dy: -62, dx: 10, line: '（跳上魚缸蓋往下看，伸爪想撈魚）', who: HIGH },
+  ],
+  piano: [
+    { kind: 'paw', line: '（伸出前腳按琴鍵，叮—咚—）', keys: true },
+    { kind: 'top', dy: -21, dx: 22, line: '（跳上琴鍵亂踩，叮叮咚咚咚！）', who: JUMPERS, keys: true },
+  ],
+  shelf: [
+    { kind: 'rear', line: '（站起來翻翻書櫃上的書）' },
+    { kind: 'top', dy: -65, dx: 12, drop: 'book', line: '（跳上書櫃頂，不小心把書弄掉了！）', who: HIGH },
+  ],
+  desk: [{ kind: 'top', dy: -43, dx: 24, drop: 'pen', line: '（跳上書桌，把筆撥到地上）', who: JUMPERS }],
+  table: [{ kind: 'top', dy: -37, dx: 12, drop: 'cup', line: '（跳上小圓桌，杯子掉下去了！）', who: JUMPERS }],
+  fridge: [
+    { kind: 'rear', line: '（站起來扒冰箱門，想要點心）' },
+    { kind: 'top', dy: -65, dx: 4, line: '（爬上冰箱頂，居高臨下）', who: HIGH },
+  ],
+  tv: [{ kind: 'rear', line: '（站起來伸爪摸電視螢幕）' }],
+  birdcage: [{ kind: 'rear', line: '（站起來湊近鳥籠，小鳥嚇得飛來飛去）' }],
+  clock: [{ kind: 'paw', line: '（伸爪撥落地鐘的鐘擺）' }],
+  globe: [{ kind: 'paw', line: '（用前腳把地球儀轉得飛快）' }],
+};
+/** 這種動物能做的小把戲 */
+export const petFurnTricks = (habit: PetParts['habit'], k: PetProp): readonly PetFurnTrick[] => (PET_FURN_TRICKS[k] || []).filter((tr) => !tr.who || tr.who.includes(PET_FURN_HABITS[habit]?.mount ?? 'bound'));

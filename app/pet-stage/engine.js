@@ -39,8 +39,18 @@
     /* 帳篷、狗屋：低頭鑽進去；討厭水的：小心翼翼踩進水裡 */
     crawl: { ent: 0.95, ext: 0.75, h: 1, crouch: 0, walk: 1, low: 0.22 }, tiptoe: { ent: 1.1, ext: 0.55, h: 3, crouch: 0, walk: 1, low: 0 } };
   const CRAWL = { tent: 1, doghouse: 1 };
+  /* 傢俱的小把戲（站起來探頭、伸前腳、跳上去走來走去弄掉東西）：走過去前先挑好（跳上去的要站到旁邊準備起跳） */
+  const TRICKS = INIT.furnTricks || {};
+  let nextTrick = null;
+  const pickTrick = (k, want) => {
+    const L = (TRICKS[k] || []).filter((tr) => !tr.who || tr.who.includes(FHab().mount));
+    if (RM || !L.length || want === 'none') return null;
+    if (want) return L.find((tr) => tr.kind === want) || null;
+    return Math.random() < 0.6 ? L[Math.floor(Math.random() * L.length)] : null;
+  };
+  const topTrick = (k) => !!(nextTrick && nextTrick.k === k && nextTrick.tr && nextTrick.tr.kind === 'top');
   /* 要跳上去或跳進去的傢俱（坐在上面、在裡面、彈跳床、戲水池）；滑梯、隧道有自己的過場 */
-  const mountable = (k) => { const fu = FUSE[k]; return !!fu && fu.fx !== 'slide' && fu.fx !== 'tunnel' && (fu.dy !== 0 || !!PET_FURN_FRONT[k] || k === 'trampoline'); };
+  const mountable = (k) => { const fu = FUSE[k]; return !!fu && fu.fx !== 'slide' && fu.fx !== 'tunnel' && (fu.dy !== 0 || !!PET_FURN_FRONT[k] || k === 'trampoline' || topTrick(k)); };
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
@@ -453,14 +463,23 @@
     const vy = { tongue: 0, drop: -70, crumb: -40, dust: -30, bubble: -35, note: -28, text: -18, flake: -40, print: 0, dream: -6, bag: 0 }[type] ?? -30;
     fx.push({ el, type, x, y, vx, vy, t0: performance.now() / 1000, life, ph: Math.random() * 6 });
   }
+  /** 寵物弄掉的東西：從傢俱邊緣掉到地上，翻倒、揚塵 */
+  function spawnFall(type, x, y, floor, sd) {
+    if (RM) return;
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    el.innerHTML = petFxSvg(type, C);
+    $('fx').appendChild(el);
+    fx.push({ el, type, x, y, vx: sd * 24, vy: -30, t0: performance.now() / 1000, life: 3, ph: 0, fall: floor, sd });
+  }
   let handOn = false, heldOn = false, handKey = '', heldKey = '';
   function hand(tp, x, y, rt, fl, op) { handOn = true; const far = Math.max(0, Math.abs(x - walkX) - 120) / 50; $('hand').setAttribute('opacity', r(Math.max(0, Math.min(1, (op ?? 1) - far)) * 100) / 100); const k = tp + skin; if (k !== handKey) { $('hand').innerHTML = petHandSvg(tp, skin, C); handKey = k; } $('hand').setAttribute('transform', `translate(${r(x)},${r(y)}) rotate(${r(rt || 0)}) scale(${fl || 1},1)`); }
   function held(f, b, x, y) { heldOn = true; const k = f + b; if (k !== heldKey) { $('held').innerHTML = petFoodSvg(f, b, 'fm' + b, C); heldKey = k; } $('held').setAttribute('transform', `translate(${r(x)},${r(y)}) scale(1.15)`); }
   const motOf = (n) => MOT.find((x) => x[0] === n) || HAB.find((x) => x[0] === n) || Object.values(FMOT).flat().find((x) => x[0] === n) || Object.values(WMOT).flat().find((x) => x[0] === n);
   /* 狀態的對應動作：播一個（有台詞就說） */
   /** 走到傢俱旁邊再使用 */
-  function goFurn(k) {
+  function goFurn(k, want) {
     if (!FUSE[k] || !hasProp(k)) return;
+    nextTrick = { k, tr: pickTrick(k, want) };
     const to = Math.max(30, Math.min(370, furnSpot(k)));
     /* 跑向遠景：走過去的路上慢慢變小（傢俱在後面一點），到了剛好跟傢俱相稱 */
     if (Math.abs(to - walkX) > 8) { play('goto', Math.min(2.6, 0.8 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; act.furn = k; act.zoom = [1, petFurnScale(S.stage, ZM)]; act.far = [0, 1]; }
@@ -505,9 +524,11 @@
   function useFurn(k) {
     const fu = FUSE[k]; if (!fu || !hasProp(k)) return;
     const PX = petPropX(B, k);
-    const H = FHab(), mt = mountable(k) && !RM, st = CRAWL[k] ? 'crawl' : WET[k] && H.water === 'hate' ? 'tiptoe' : H.mount, M = MOUNT[st] || MOUNT.bound, tall = fu.dy < -8 || k === 'cattree';
+    const TRK = nextTrick && nextTrick.k === k ? nextTrick.tr : null, top = !!TRK && TRK.kind === 'top';
+    const H = FHab(), mt = mountable(k) && !RM, st = CRAWL[k] ? 'crawl' : WET[k] && H.water === 'hate' ? 'tiptoe' : H.mount, M = MOUNT[st] || MOUNT.bound, tall = fu.dy < -8 || k === 'cattree' || top;
     /* 水：不喜歡的待得短、喜歡的待得久 */
-    const sec = fu.sec * (WET[k] ? ({ hate: 0.65, love: 1.25 }[H.water] || 1) : 1);
+    const sec = fu.sec * (WET[k] ? ({ hate: 0.65, love: 1.25 }[H.water] || 1) : 1) + (top ? 1.8 : TRK ? 0.6 : 0);
+    nextTrick = null;
     const ent = mt ? M.ent * (tall ? 1 : 0.8) : 0, ext = mt ? M.ext * (tall ? 1 : 0.8) : 0;
     if (fu.fx === 'tunnel') { /* 鑽隧道：從入口走進去、從另一頭走出來（側面走路） */ play('goto', fu.sec); act.to = PX + 76; act.face = 1; }
     else play(fu.motion, sec + ent + ext);
@@ -517,9 +538,10 @@
     /* 站旁邊的面向傢俱 */
     if (fu.spot === 'side') act.face = PX >= walkX ? 1 : -1;
     /* 側面做的傢俱：維持側面圖（走過來的側面直接接上，不轉回正面） */
-    if (fu.profile) act.fside = 1;
-    const line = (FHab().lines || {})[k] || fu.line;
-    if (line && Math.random() < 0.6) say(line);
+    if (fu.profile || top) act.fside = 1;
+    act.trick = TRK;
+    const line = TRK ? TRK.line : (FHab().lines || {})[k] || fu.line;
+    if (line && Math.random() < (TRK ? 0.85 : 0.6)) say(line);
   }
   const playFace = (F) => { const list = FMOT[F] || []; if (!list.length) return false; const m = list[Math.floor(Math.random() * list.length)]; play(m[0], m[2]); if (m[3]) say(m[3]); return true; };
 
@@ -1065,11 +1087,11 @@
       }
       const fu = act.fu;
       if (fu) {
-        const FD = PET_FAR_DY * farK;
         const q = Math.min(1, p * 6) * Math.min(1, (1 - p) * 6);
         /* 用傢俱時維持跟傢俱相稱的大小（走過去時已經縮好；原地使用時才在這裡縮） */
         furnK = petFurnScale(S.stage, ZM) + (1 - petFurnScale(S.stage, ZM)) * (act.zoomed ? 0 : 1 - Math.min(1, p * 6));
         farK = act.zoomed ? 1 : Math.min(1, p * 6);
+        const FD = PET_FAR_DY * farK;
         /* 浴缸、搖籃等的前緣蓋在寵物前面 */
         if (!act.front) { act.front = 1; $('furnF').innerHTML = petFurnFrontSvg(act.fk, petPropX(B, act.fk), C); }
         const PX = petPropX(B, act.fk), fa = furnEl(act.fk), FHB = FHab();
@@ -1138,7 +1160,7 @@
             y += fu.dy * (h * 0.5 + 0.5 * ease(sub)) - Math.sin(Math.PI * sub) * 12;
           } else {
             const up = !TR && fu.dy < -8 && !RM && p < 1 / 6 ? Math.sin(p * 6 * Math.PI) * 10 : 0;
-            y += fu.dy * qS - up;
+            y += (act.trick && act.trick.kind === 'top' ? act.trick.dy : fu.dy) * qS - up;
           }
           /* 地墊、坐墊、懶骨頭：躺下前先原地轉兩圈 */
           if (!RM && LIEON[act.fk] && ph === 'mid' && pm < 0.22) act.face = Math.floor(pm / 0.055) % 2 ? -1 : 1;
@@ -1146,6 +1168,31 @@
         if (!RM && fu.fx === 'rock') { rot += Math.sin(t * 2.4) * 6 * qA; furnFx(fa, null, `rotate(${r(Math.sin(t * 2.4) * 6 * qA)}deg)`); }
         if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { const sa = FHB.mount === 'lumber' ? 1.6 : 1; walkX = act.from + Math.sin(t * 2.2) * 12 * sa * qA + (TR ? PX - act.from : 0); rot += Math.sin(t * 2.2) * 5 * sa * qA; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * sa * qA)}deg)`); }
         if (TR && !(fu.fx === 'sway' || act.fk === 'seesaw' || act.fk === 'swing')) walkX = PX;
+        const TK = act.trick;
+        act.peek = 0;
+        if (TK && TK.kind === 'top' && ph === 'mid' && !RM) {
+          /* 在傢俱上面走來走去：走到邊邊停下來往下看；書櫃、桌子走著走著把東西弄掉（掉到地上、揚塵、寵物嚇一跳）；鋼琴每一步都踩出音符 */
+          const m = Math.max(0, Math.min(1, (pm - 0.06) / 0.88)), a = m * 2 * Math.PI, vel = Math.cos(a);
+          walkX = PX + Math.sin(a) * TK.dx;
+          const moving = Math.abs(vel) > 0.3 && TK.dx > 5 && !(act.oops && t - act.oops < 0.9);
+          if (moving) { act.face = vel > 0 ? 1 : -1; act.jump = { jp: 'walk', f: m, face: act.face }; } else act.peek = 1;
+          if (TK.keys && moving && t - (act.lastKey || 0) > 0.2) { act.lastKey = t; spawn('note', walkX + (Math.random() - 0.5) * 16, r(255 + y - 30 * furnK + FD)); SND.chirp(); }
+          if (TK.drop && !act.dropped && m > 0.15 && Math.abs(Math.sin(a)) > 0.97) {
+            const sd = Math.sin(a) > 0 ? 1 : -1; act.dropped = 1; act.oops = t;
+            spawnFall(TK.drop, PX + sd * (TK.dx + 10), r(255 + TK.dy - 4 + FD), r(252 + FD), sd);
+            spawn('text', walkX, r(255 + y - 62 * furnK + FD), '！'); act.face = sd;
+          }
+          if (act.oops && t - act.oops < 0.9) { em = 'wow'; act.peek = 2; }
+          /* 魚缸頂：伸爪撥水 */
+          if (act.fk === 'fishtank' && act.peek && t - (act.lastSp || 0) > 0.5) { act.lastSp = t; spawn('drop', walkX + act.face * 8, r(255 + y + 4 + FD)); }
+        } else if (TK && ph === 'mid' && !RM) {
+          /* 往傢俱靠過去，前腳才搭得到 */
+          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? 18 : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
+          /* 站起來探頭、伸前腳：鳥籠的小鳥嚇得掉羽毛、鋼琴冒音符、鐘擺被撥得晃更快 */
+          if (TK.keys && t - (act.lastKey || 0) > 0.32) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 30, r(255 - 70 * furnK + FD)); }
+          if (act.fk === 'birdcage' && t - (act.lastFx || 0) > 0.6) { act.lastFx = t; spawn('feather', PX + (Math.random() - 0.5) * 20, r(255 - 50 * furnK + FD)); }
+          if (act.fk === 'clock' || act.fk === 'globe') furnFx(fa, null, `rotate(${r(Math.sin(t * 9) * 4 * qA)}deg)`);
+        }
         /* 沙發、坐墊、懶骨頭這類坐上去會微微凹陷（熊坐下去凹更多） */
         if (!RM && !fu.fx && fu.dy <= -6) { const dk = (FHB.mount === 'lumber' ? 2 : 1) * qA; furnFx(fa, null, `scale(${r((1 + 0.03 * dk) * 100) / 100},${r((1 - 0.06 * dk) * 100) / 100})`); }
         /* 進水：浴缸、戲水池濺起水花；依動物對水的態度 */
@@ -1339,6 +1386,26 @@
           else if (J.fly) { L[0] = L[1] = L[2] = L[3] = [-30, 60]; hr = -6; tail = 16; }
           else { L[0] = L[1] = [-58, 14]; L[2] = L[3] = [48, 12]; hr = -6; ears = -22; tail = 22; eye = 'happy'; }
           if (RS.wg) setT(RS.wg, `rotate(${J.fly && J.jp !== 'crouch' ? r(Math.sin(t * 42) * 40 * w) : 0})`);
+        } else if (act.trick && act.trick.kind !== 'top' && act.fu) {
+          /* 站起來探頭（前腳搭在傢俱上、整隻以後腳為軸往上轉）或伸前腳去按、去撥 */
+          const q2 = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), K = act.trick.kind, up = (K === 'rear' ? 38 : 16) * q2 * w;
+          L[2] = L[3] = [-10 * q2, 12 * q2];
+          if (K === 'rear') {
+            const tap = act.fk === 'tv' || act.fk === 'fridge' || act.fk === 'shelf';
+            L[0] = tap ? [-74 + Math.sin(t * 9) * 14 * w, 18] : [-60 + Math.sin(t * 3) * 4 * w, 30]; L[1] = [-54, 36];
+            hr = 20 * q2; ears = 8; tail = Math.sin(t * 5) * 16 * w; eye = p > 0.25 && p < 0.75 && (act.fk === 'fishtank' || act.fk === 'birdcage') ? 'wow' : 'open';
+            if (act.fk === 'fishtank') hx = 3 * q2;
+          } else {
+            const s1 = Math.sin(t * (act.trick.keys ? 11 : 7)) * w;
+            L[0] = [-50 + s1 * 18, 36 + s1 * 14]; if (act.trick.keys) L[1] = [-50 - s1 * 18, 36 - s1 * 14];
+            hr = 10 * q2; eye = 'happy'; tail = Math.sin(t * 10) * 18 * w;
+          }
+          const sg = tk >= 0 ? 1 : -1;
+          $('ps').setAttribute('transform', `rotate(${r(-up * sg)},${r(-0.55 * (SMETA.hw || 40) * sg * SK)},0) scale(${r(tk * sx * SK * 100) / 100},${r(sy * SK * 100) / 100})`);
+        } else if (act.trick && act.peek) {
+          /* 在傢俱上面走到邊邊：低頭往下看（弄掉東西時嚇一跳） */
+          hx = 4; hy = 4; hr = act.peek === 2 ? 30 : 22 + Math.sin(t * 3) * 4 * w; eye = act.peek === 2 ? 'wow' : 'open'; ears = act.peek === 2 ? -24 : 6; tail = act.peek === 2 ? 26 : Math.sin(t * 4) * 12 * w;
+          if (act.fk === 'fishtank') L[0] = [-40 + Math.sin(t * 8) * 20 * w, 50];
         } else if (act.fk === 'slide' && act.fu) {
           /* 溜滑梯：爬梯子時四腳交替，溜下來時前腳往前伸、身體沿滑道傾斜 */
           if (p < 0.3) { const c = Math.sin(t * 14) * 28 * w; L[0] = [c, Math.max(0, -c)]; L[1] = [-c, Math.max(0, c)]; L[2] = [-c, Math.max(0, c)]; L[3] = [c, Math.max(0, -c)]; }
@@ -1426,6 +1493,15 @@
       const f = fx[i], a = (t - f.t0) / f.life;
       if (a >= 1) { f.el.remove(); fx.splice(i, 1); continue; }
       const dt = t - f.t0; let X = f.x + f.vx * dt, sc = 1;
+      if (f.fall != null) {
+        /* 掉落：重力落到地上停住、轉成躺平；落地揚塵一次 */
+        const tl = (-f.vy + Math.sqrt(f.vy * f.vy + 1200 * Math.max(0, f.fall - f.y))) / 600, d2 = Math.min(dt, tl);
+        X = f.x + f.vx * d2; const Y2 = Math.min(f.fall, f.y + f.vy * d2 + 300 * d2 * d2);
+        if (dt >= tl && !f.landed) { f.landed = 1; spawn('dust', X - 6, f.fall); spawn('dust', X + 6, f.fall); SND.thump ? SND.thump() : SND.hop(); }
+        f.el.setAttribute('transform', `translate(${r(X)},${r(Y2)}) rotate(${r(f.sd * 90 * Math.min(1, d2 / tl))})`);
+        f.el.setAttribute('opacity', r(Math.min(1, (1 - a) * 4) * 100) / 100);
+        continue;
+      }
       const Y = f.y + f.vy * dt + (f.type === 'crumb' || f.type === 'dust' || f.type === 'drop' || f.type === 'flake' ? 140 * dt * dt : 0);
       if (f.type === 'dream') sc = 0.5 + 0.8 * Math.min(1, a * 5);
       if (f.type === 'z') { X += Math.sin(dt * 3) * 6; sc = 0.7 + a * 0.8; }
@@ -1517,7 +1593,7 @@
       }
       case 'carry': carryOn = !!m.on; if (!carryOn && !(act && act.n === 'ball')) $('ballfx').style.display = 'none'; break;
       case 'walkTo': { if (busy()) break; wake(); play(m.run ? 'gorun' : 'goto', Math.max(0.3, Number(m.sec) || 1)); act.to = 200; act.face = m.dir < 0 ? -1 : 1; break; }
-      case 'furn': { if (busy() || GO) break; wake(); goFurn(m.k); break; }
+      case 'furn': { if (busy() || GO) break; wake(); goFurn(m.k, m.trick); break; }
       case 'motion': { const mm = motOf(m.name); if (!mm || busy()) break; wake(); play(mm[0], mm[2]); if (mm[3]) say(mm[3]); break; }
       case 'interact': {
         if (m.food) food = m.food;
