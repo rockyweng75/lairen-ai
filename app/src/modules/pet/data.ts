@@ -1,4 +1,4 @@
-import { addDays, normalizePet, petFavoriteFood, petRhythm, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
+import { addDays, normalizePet, normalizePetOwned, petPoints, type PetOwned, petFavoriteFood, petRhythm, petVitals, petWalkExp, petExp, petLevel, petStatus, weekStartOf, type PetCare, type PetChore, type PetExp, type PetNag, PET_NAG_EXPIRY_DAYS, type PetParts, type PetScene, type PetStatus, type PetWeek } from '@home/shared';
 import { itemViews, remainingByBatch, type BatchRow } from '../inventory/data';
 import type { LockKey } from '../../data/moduleLock';
 import { enabledModuleKeys } from '../../data/modules';
@@ -17,6 +17,8 @@ export interface PetRow {
   adoptedAt?: string | null;
   /** 經驗值從這天起算（寵物過世後重新領養才有：等級從頭） */
   expSince?: string | null;
+  /** 用小窩點數兌換的擺設（擺設 → 花的點數；重新領養時清空） */
+  owned?: PetOwned | null;
 }
 
 /** 照顧紀錄（只新增；任何家人都可以照顧任何一隻） */
@@ -132,6 +134,9 @@ export interface PetView {
   level: ReturnType<typeof petLevel>;
   createdAt: string;
   adoptedAt: string | null;
+  /** 兌換過的擺設與剩下的小窩點數（經驗值減掉花掉的） */
+  owned: PetOwned;
+  points: number;
 }
 
 /** 全家的寵物（每位成員一隻，id＝成員 id）；成員已移除的不列 */
@@ -145,7 +150,8 @@ export function petViews(s: SyncState, today: string): PetView[] {
       const { parts, scene } = normalizePet(p.parts, p.scene);
       const since = p.expSince ? taipeiDate(p.expSince) : null;
       const exp = petExp(since ? chores.filter((c) => c.date >= since) : chores, p.id, since ? weeks.filter((w) => w.start >= since) : weeks, today);
-      return { id: p.id, memberName: members.get(p.id) ?? '', name: p.name, parts, scene, exp, level: petLevel(exp.total), createdAt: p.createdAt, adoptedAt: p.adoptedAt ?? null };
+      const owned = normalizePetOwned(p.owned);
+      return { id: p.id, memberName: members.get(p.id) ?? '', name: p.name, parts, scene, exp, level: petLevel(exp.total), createdAt: p.createdAt, adoptedAt: p.adoptedAt ?? null, owned, points: petPoints(exp.total, owned) };
     })
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
 }

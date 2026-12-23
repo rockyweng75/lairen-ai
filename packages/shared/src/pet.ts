@@ -181,13 +181,14 @@ export const isPetSceneUnlocked = (key: PetSceneKey, v: string, level: number) =
   const need = petSceneLevel(key, v);
   return need != null && level >= need;
 };
-export const isPetPropUnlocked = (p: string, level: number) => {
+/** 擺設能不能用：等級到了，或用小窩點數兌換過（owned，petShop.ts） */
+export const isPetPropUnlocked = (p: string, level: number, owned?: Partial<Record<string, number>>) => {
   const o = optionOf(PET_PROPS, p);
-  return !!o && level >= o[2];
+  return !!o && (level >= o[2] || owned?.[p] != null);
 };
 
 /** 驗證寵物資料；回傳錯誤訊息，沒問題時 null。level＝目前推算的等級（未解鎖的選項不能選） */
-export function checkPet(input: { name: string; parts: PetParts; scene: PetScene }, level: number): string | null {
+export function checkPet(input: { name: string; parts: PetParts; scene: PetScene }, level: number, owned?: Partial<Record<string, number>>): string | null {
   const name = input.name.trim();
   if (!name) return '請幫寵物取名字';
   if ([...name].length > 12) return '名字最多 12 個字';
@@ -211,7 +212,7 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
   for (const p of input.scene.props) {
     const o = optionOf(PET_PROPS, p);
     if (!o) return '擺設不正確';
-    if (level < o[2]) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
+    if (level < o[2] && owned?.[p] == null) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
   }
   const lay = input.scene.layout;
   if (lay != null) {
@@ -232,7 +233,7 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
     for (const p of rm.props) {
       const o = optionOf(PET_PROPS, p);
       if (!o) return '室內擺設不正確';
-      if (level < o[2]) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
+      if (level < o[2] && owned?.[p] == null) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
     }
     if (rm.layout != null) {
       if (typeof rm.layout !== 'object' || Array.isArray(rm.layout)) return '擺設位置不正確';

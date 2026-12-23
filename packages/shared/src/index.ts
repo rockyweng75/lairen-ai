@@ -56,6 +56,7 @@ export * from './petVitals';
 export * from './petWeather';
 export * from './petHome';
 export * from './petFurnUse';
+export * from './petShop';
 export * from './petReact';
 export * from './petPush';
 export * from './petPersona';

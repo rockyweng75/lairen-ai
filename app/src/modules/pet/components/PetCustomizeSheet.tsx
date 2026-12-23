@@ -2,7 +2,7 @@ import {
   applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, isPetSceneUnlocked, PET_FAR_GROUND, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
   PET_LOCKED_PARTS, PET_ACC_COLOR_NAMES, PET_ACC_TINTABLE, PET_MOVABLE_PROPS, movePetProp, PET_PERSONA_FAVORITES, type PetPersona, PET_BG_PROPS, PET_BG_DECOR, petBgDecorShown,
-  DEFAULT_PET_ROOM, PET_ROOM_GROUNDS, PET_ROOM_WALLS, PET_STAY_OPTIONS, PET_YARD_FARS, petSpaceScene, type PetRoom, type PetSpace,
+  petPropPrice, type PetOwned, DEFAULT_PET_ROOM, PET_ROOM_GROUNDS, PET_ROOM_WALLS, PET_STAY_OPTIONS, PET_YARD_FARS, petSpaceScene, type PetRoom, type PetSpace,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -23,13 +23,15 @@ export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
  * 領養與自訂（issue 147）：寵物部位、顏色、背景；未解鎖的選項標示所需等級。
  * 預覽即時更新，按「儲存」才寫入（可復原）。
  */
-export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage, persona, festival }: {
+export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, onSave, look, stage, persona, festival, shop }: {
   visible: boolean; onClose: () => void; initial: PetDraft; level: number; adopting: boolean;
   onSave: (d: PetDraft) => string | null; look: PetLook; stage: number;
   /** issue 201 個性：[代號, 名稱, 說明]（由寵物 id 固定） */
   persona?: readonly [string, string, string];
   /** issue 207 節日裝扮開關（只存在裝置，立即生效） */
   festival?: { on: boolean; onChange: (v: boolean) => void };
+  /** 小窩點數：兌換過的擺設、剩下的點數、兌換（回傳錯誤訊息）；領養中沒有 */
+  shop?: { owned: PetOwned; points: number; onBuy: (prop: string) => string | null };
 }) {
   const t = useTheme();
   const { width: winW } = useWindowDimensions();
@@ -39,7 +41,17 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const [step, setStep] = useState<'type' | 'custom'>(adopting ? 'type' : 'custom');
   const [sec, setSec] = useState<Section>('name');
   const [error, setError] = useState<string>();
-  useEffect(() => { if (visible) { setD(initial); setError(undefined); setStep(adopting ? 'type' : 'custom'); setTab('pet'); setSec(adopting ? 'name' : 'acc'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 正在確認兌換的擺設（與要放進哪個空間） */
+  const [buying, setBuying] = useState<{ p: PetProp; space: PetSpace } | null>(null);
+  const confirmBuy = () => {
+    if (!buying || !shop) return;
+    const b = buying; setBuying(null);
+    const err = shop.onBuy(b.p);
+    if (err) { setError(err); return; }
+    if (b.space === 'in') setD((x) => { const r = x.scene.room ?? DEFAULT_PET_ROOM; return r.props.includes(b.p) ? x : { ...x, scene: { ...x.scene, room: { ...r, props: [...r.props, b.p] } } }; });
+    else setD((x) => (x.scene.props.includes(b.p) ? x : { ...x, scene: { ...x.scene, props: [...x.scene.props, b.p] } }));
+  };
+  useEffect(() => { if (visible) { setD(initial); setError(undefined); setBuying(null); setStep(adopting ? 'type' : 'custom'); setTab('pet'); setSec(adopting ? 'name' : 'acc'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const setPart = (k: PetPartKey, v: string) => setD((x) => ({ ...x, parts: fixPetPattern({ ...x.parts, [k]: v } as PetParts) }));
   /** 換遠景時一併帶入相配的地面（之後仍可改） */
   const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v, ...(k === 'far' ? { ground: PET_FAR_GROUND[v as PetScene['far']] } : {}) } as PetScene }));
@@ -147,13 +159,17 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       const fits = (p: string) => (indoor ? !OUTDOOR_PROPS.includes(p) : true) && (!PET_BG_DECOR[p] || petBgDecorShown(p, indoor));
       return (
         <>
+          {shop ? <Text style={[t.type.label, { color: t.c.ink }]} testID="pet-points">小窩點數 {shop.points} 點</Text> : null}
+          {shop ? hint('做家事、散步累積；可以提早兌換還沒解鎖的擺設（兌換不會降等級，兌換後一直都能用）', 'pet-points-hint') : null}
           {([['furniture', '傢俱與玩具', PET_PROPS.filter(([p]) => !PET_BG_PROPS.includes(p) && fits(p))], ['background', '背景裝置', PET_PROPS.filter(([p]) => PET_BG_PROPS.includes(p) && fits(p))]] as const).map(([g, title, list]) => (
             <View key={g} style={{ gap: t.space[2] }} testID={`${pre}-props-${g}`}>
               <Text style={[t.type.label, { color: t.c.ink2 }]}>{title}</Text>
               <View style={row}>
                 {list.map(([p, name, need], i) => {
-                  const open = isPetPropUnlocked(p, level);
-                  return sceneCard(p, loved('props', p) ? `${name}（最愛）` : name, { ...base, props: [p] }, have.includes(p), open ? null : need, () => (open ? toggle(p) : locked(need)), `${pre}-prop-${p}`, i, 'button');
+                  const open = isPetPropUnlocked(p, level, shop?.owned);
+                  const price = petPropPrice(p), label = loved('props', p) ? `${name}（最愛）` : name;
+                  /* 還沒解鎖：可以用小窩點數兌換（標價格） */
+                  return sceneCard(p, !open && shop && price ? `${label}\n${price} 點` : label, { ...base, props: [p] }, have.includes(p), open ? null : need, () => (open ? toggle(p) : shop && price ? (setError(undefined), setBuying({ p, space })) : locked(need)), `${pre}-prop-${p}`, i, 'button');
                 })}
               </View>
             </View>
@@ -249,6 +265,16 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         </ScrollView>
         </>}
         {error ? <Text style={[t.type.caption, { color: t.c.danger }]} accessibilityLiveRegion="polite" testID="pet-error">{error}</Text> : null}
+        {buying && shop ? (
+          <View style={{ gap: t.space[2], padding: t.space[3], borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.accent, backgroundColor: t.accentTint }} testID="pet-buy" accessibilityLiveRegion="polite">
+            <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>兌換「{PET_PROPS.find((o) => o[0] === buying.p)?.[1] ?? buying.p}」？</Text>
+            <Text style={[t.type.caption, { color: t.c.ink2 }]}>用 {petPropPrice(buying.p)} 點兌換（目前 {shop.points} 點）。兌換後一直都能用，會直接擺進{buying.space === 'in' ? '室內' : '戶外'}，記得按「儲存」。</Text>
+            <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+              <Button label="兌換" size="sm" onPress={confirmBuy} testID="pet-buy-confirm" />
+              <Button label="取消" variant="secondary" size="sm" onPress={() => setBuying(null)} testID="pet-buy-cancel" />
+            </View>
+          </View>
+        ) : null}
       </>}>
       <View style={{ gap: t.space[2], minHeight: 180 }}>{body()}</View>
       {festival && step === 'custom' && tab === 'weather' ? (

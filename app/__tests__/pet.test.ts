@@ -475,3 +475,33 @@ describe('AR 丟球：丟到任一點、跑去叼回（issue 174-C）', () => {
     expect(wrap.dur).toBeLessThan(1);
   });
 });
+
+describe('擺設的取得途徑：小窩點數兌換', () => {
+  it('點數夠才能兌換未解鎖的擺設；兌換後可以擺、可復原', () => {
+    const d = home();
+    expect(petMutations.buyPetProp(d.s, 'mom', 'sofa', 1, TODAY)).toBe('先領養寵物');
+    d.run(petMutations.savePet(d.s, 'mom', pet, 1));
+    const me = () => petViews(d.s, TODAY).find((p) => p.id === 'mom')!;
+    expect(petMutations.buyPetProp(d.s, 'mom', 'sofa', 1, TODAY)).toMatch(/點數不夠/);
+    // 散步 5 天累積經驗值（＝小窩點數）
+    for (let i = 0; i < 5; i++) d.run(petMutations.recordPetWalk(d.s, 'mom', { steps: 3000, minutes: 20, date: `2026-12-0${i + 1}` }, TODAY));
+    const pts = me().points;
+    expect(pts).toBe(me().exp.total);
+    expect(pts).toBeGreaterThanOrEqual(120);
+    expect(petMutations.savePet(d.s, 'mom', { ...pet, scene: { ...DEFAULT_PET_SCENE, props: ['sofa'] } }, 1)).toMatch(/Lv.3/);
+    const b = d.run(petMutations.buyPetProp(d.s, 'mom', 'sofa', 1, TODAY));
+    expect(b.label).toBe('兌換「沙發」');
+    expect(me().owned).toEqual({ sofa: 120 });
+    expect(me().points).toBe(pts - 120);
+    expect(me().level.level).toBeGreaterThanOrEqual(1);
+    expect(petMutations.buyPetProp(d.s, 'mom', 'sofa', 1, TODAY)).toBe('已經有「沙發」了');
+    expect(petMutations.buyPetProp(d.s, 'dad', 'sofa', 1, TODAY)).toBe('先領養寵物');
+    // 兌換過：等級不到也能擺
+    d.run(petMutations.savePet(d.s, 'mom', { ...pet, scene: { ...DEFAULT_PET_SCENE, props: ['sofa'] } }, 1));
+    expect(me().scene.props).toContain('sofa');
+    // 復原兌換
+    d.run(petMutations.undoBuy('mom', {}));
+    expect(me().owned).toEqual({});
+    expect(me().points).toBe(pts);
+  });
+});

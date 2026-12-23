@@ -191,6 +191,14 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await p.getByTestId('pet-acc-collartag').isVisible().catch(() => false) && (await p.getByTestId('pet-acc-mask').count()) === 1, '第二批配件出現在選單（名牌項圈、舞會面具）');
     check(/的寵物最愛：.+換上會很開心/.test(await p.getByTestId('pet-fav-acc').innerText().catch(() => '')), '配件顯示個性的最愛');
     check((await p.getByText(/（最愛）$/).count()) >= 1, '最愛的配件標「最愛」');
+    // 擺設的取得途徑：小窩點數兌換未解鎖的擺設（新家庭點數 0 → 點數不夠）
+    await p.getByTestId('pet-tab-room').click();
+    await p.getByTestId('pet-sec-roomProps').click();
+    check((await p.getByTestId('pet-points').textContent()).includes('小窩點數'), '擺設頁顯示小窩點數');
+    check((await p.getByTestId('pet-room-prop-sofa').textContent()).includes('120 點'), '未解鎖的擺設標兌換價格');
+    await p.getByTestId('pet-room-prop-sofa').click();
+    await p.getByTestId('pet-buy-confirm').click();
+    check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('點數不夠'), () => false), '點數不夠時不能兌換');
     await p.getByTestId('pet-tab-weather').click();
     await p.getByTestId('pet-sec-weather').click();
     // issue 197：天氣可選「跟著現在」（沒有天氣快取時畫成晴天）；新增起霧、雷雨

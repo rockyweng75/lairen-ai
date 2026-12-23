@@ -314,9 +314,19 @@ function PetPage() {
     return () => clearTimeout(id);
   }, [ready, prefsLoaded, mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** 用小窩點數兌換擺設（可復原） */
+  const buy = (prop: string): string | null => {
+    if (!me || !own) return '先領養寵物';
+    const prevOwned = { ...own.owned } as Record<string, number>;
+    const m = petMutations.buyPetProp(sync, me.id, prop, myLevel, today);
+    if (typeof m === 'string') return m;
+    mutate(m);
+    toast.show({ message: `已${m.label}`, onUndo: async () => mutate(petMutations.undoBuy(me.id, prevOwned)) });
+    return null;
+  };
   const save = (d: PetDraft): string | null => {
     if (!me) return '請先加入家庭';
-    const prev = own ? { name: own.name, parts: own.parts, scene: own.scene, adoptedAt: own.adoptedAt } : null;
+    const prev = own ? { name: own.name, parts: own.parts, scene: own.scene, adoptedAt: own.adoptedAt, owned: Object.keys(own.owned).length ? (own.owned as Record<string, number>) : null } : null;
     const m = petMutations.savePet(sync, me.id, d, myLevel);
     if (typeof m === 'string') return m === '沒有變更' ? (setEditing(false), null) : m;
     mutate(m);
@@ -505,7 +515,7 @@ function PetPage() {
         </View>
       </BottomSheet>
       {collection ? <PetCollectionSheet visible={collecting} onClose={() => setCollecting(false)} data={collection} /> : null}
-      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
+      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} shop={own && !adopting && !dead ? { owned: own.owned, points: own.points, onBuy: buy } : undefined} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
     </SafeAreaView>
   );
 }
