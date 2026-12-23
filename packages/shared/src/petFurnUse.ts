@@ -141,8 +141,15 @@ export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnT
   clock: [{ kind: 'paw', line: '（伸爪撥落地鐘的鐘擺）' }],
   globe: [{ kind: 'paw', line: '（用前腳把地球儀轉得飛快）' }],
   /* 信箱在柱子上、衣櫃門要扒開：每次都站起來 */
-  floorlamp: [{ kind: 'rear', always: true, line: '（站起來撥立燈的拉繩，燈一亮一暗）' }],
-  mailbox: [{ kind: 'rear', always: true, line: '（站起來湊到信箱前聞聞有沒有信）' }],
+  /* 鳥會飛：直接停到燈罩、信箱頂上（排在前面，先被挑到）；其他動物站起來搆 */
+  floorlamp: [
+    { kind: 'top', dy: -87, dx: 0, always: true, who: ['fly'], line: '（停在燈罩上啄一啄，燈一亮一暗）' },
+    { kind: 'rear', always: true, line: '（站起來撥立燈的拉繩，燈一亮一暗）' },
+  ],
+  mailbox: [
+    { kind: 'top', dy: -63, dx: 0, always: true, who: ['fly'], line: '（停在信箱頂上，歪頭往投信口裡看）' },
+    { kind: 'rear', always: true, line: '（站起來湊到信箱前聞聞有沒有信）' },
+  ],
   wardrobe: [{ kind: 'rear', always: true, line: '（扒開衣櫃門，探頭進去翻衣服）' }],
   /* 吉他平放在地上：每隻動物都跳上去來回亂踩，每一步都叮噹響 */
   guitar: [{ kind: 'top', dy: -11, dx: 26, keys: true, always: true, line: '（跳上吉他亂踩，叮叮噹噹）' }],

@@ -1239,13 +1239,6 @@
           if (TK.keys && t - (act.lastKey || 0) > 0.32) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 30, r(255 - 70 * furnK + FD)); }
           /* 衣櫃：左門往鉸鏈收（打開），探頭翻衣服時偶爾丟出一件 */
           if (act.fk === 'wardrobe') furnFx(fa, 'door', `scaleX(${r(1 - 0.82 * Math.max(0, Math.min(1, p * 4, (1 - p) * 4)))})`);
-          /* 立燈：撥一下拉繩（晃動），燈就切換亮暗 */
-          if (act.fk === 'floorlamp' && fa && fa.el) {
-            if (Math.sin(t * 9) > 0.95 && t - (act.lastFx || 0) > 0.45) { act.lastFx = t; act.lampOn = !act.lampOn; SND.pat && SND.pat(); }
-            const cd = fa.el.querySelector('.cord'), gl = fa.el.querySelector('.glow'), bt = t - (act.lastFx || -9);
-            if (cd) { cd.style.transform = `rotate(${r(Math.sin(bt * 12) * 18 * Math.max(0, 1 - bt))}deg)`; fa.cordEl = cd; }
-            if (gl) { gl.setAttribute('opacity', act.lampOn ? '0.45' : '0'); fa.glowEl = gl; }
-          }
           if (act.fk === 'birdcage' && t - (act.lastFx || 0) > 0.6) { act.lastFx = t; spawn('feather', PX + (Math.random() - 0.5) * 20, r(255 - 50 * furnK + FD)); }
           if (act.fk === 'clock' || act.fk === 'globe') furnFx(fa, null, `rotate(${r(Math.sin(t * 9) * 4 * qA)}deg)`);
         }
@@ -1309,6 +1302,13 @@
         if (fu.spawn && ph === 'mid' && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40 * furnK, r(255 + fu.dy - 110 * furnK + FD)); }
         if (!RM && ph === 'mid') {
           const sd = PX >= act.from ? 1 : -1;
+          /* 立燈：撥一下拉繩（晃動）或鳥在燈罩上啄一下，燈就切換亮暗 */
+          if (act.fk === 'floorlamp' && fa && fa.el && act.trick) {
+            if (Math.sin(t * 9) > 0.95 && t - (act.lastFx || 0) > 0.45) { act.lastFx = t; act.lampOn = !act.lampOn; SND.pat && SND.pat(); }
+            const cd = fa.el.querySelector('.cord'), gl = fa.el.querySelector('.glow'), bt = t - (act.lastFx || -9);
+            if (cd) { cd.style.transform = `rotate(${r(Math.sin(bt * 12) * 18 * Math.max(0, 1 - bt))}deg)`; fa.cordEl = cd; }
+            if (gl) { gl.setAttribute('opacity', act.lampOn ? '0.45' : '0'); fa.glowEl = gl; }
+          }
           /* 電風扇：風一陣一陣往寵物吹 */
           if (act.fk === 'fan' && t - (act.lastWd || 0) > 0.3) { act.lastWd = t; spawnWind(PX - sd * 14, r(204 + FD + (Math.random() - 0.5) * 16), -sd); }
           /* 飲水機：舔水時嘴邊濺小水滴 */

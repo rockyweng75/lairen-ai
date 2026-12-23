@@ -279,3 +279,12 @@ describe('坐的高度與小動作', () => {
     for (const k of ['beanbag', 'radio', 'bench', 'parasol', 'rug']) expect(js).toContain(`if (act.fk === '${k}'`);
   });
 });
+
+describe('會飛的直接停上去', () => {
+  it('鳥停在燈罩、信箱頂上；其他動物站起來搆', () => {
+    for (const k of ['floorlamp', 'mailbox'] as const) {
+      expect(petFurnTricks('bird', k)[0]).toEqual(expect.objectContaining({ kind: 'top', always: true }));
+      expect(petFurnTricks('cat', k)).toEqual([expect.objectContaining({ kind: 'rear', always: true })]);
+    }
+  });
+});
