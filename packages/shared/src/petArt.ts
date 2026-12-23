@@ -1297,6 +1297,10 @@ export function petFxSvg(type: string, C: PetArtColors, txt = ''): string {
     note: `<g stroke="${C.art.white}" stroke-width="2.5" paint-order="stroke"><path d="M1,-12V3" stroke-width="5"/><path d="M1,-12V3" stroke="${C.art.fx6}" stroke-width="2.2"/><ellipse cx="-2.5" cy="4" rx="4.2" ry="3.2" fill="${C.art.fx6}" transform="rotate(-20 -2.5 4)"/><path d="M1,-12q6,2 7,8" fill="none" stroke="${C.art.fx6}" stroke-width="2.2" stroke-linecap="round"/></g>`,
     dust: `<circle r="3" fill="${C.art.fx7}" opacity=".7"/>`,
     drop: `<path d="M0,-5q-4,6 0,8q4,-2 0,-8Z" fill="${C.art.fx5}"/>`,
+    /* 玩具箱翻出來的玩具：球、骨頭、星星 */
+    toyball: `<circle r="6" fill="${C.art.pet20}"/><path d="M-6,-1q6,3 12,0" fill="none" stroke="${C.art.white}" stroke-width="1.4"/>`,
+    bone: `<path d="M-7,-2.4q-3,-3 -0.4,-4.4q2.4,-0.6 2.6,2h9.6q0.2,-2.6 2.6,-2q2.6,1.4 -0.4,4.4q3,3 0.4,4.4q-2.4,0.6 -2.6,-2h-9.6q-0.2,2.6 -2.6,2q-2.6,-1.4 0.4,-4.4Z" fill="${C.art.white}" stroke="${C.art.props9}" stroke-width=".9"/>`,
+    toystar: `<path d="M0,-6.5l1.9,4h4.3l-3.5,2.7 1.4,4.3 -4.1,-2.6 -4.1,2.6 1.4,-4.3 -3.5,-2.7h4.3Z" fill="${C.art.props3}" stroke="${C.art.props5}" stroke-width=".7"/>`,
     /* 寵物跳上傢俱時弄掉的東西：書、杯子、筆 */
     book: `<rect x="-6" y="-8" width="12" height="16" rx="1.2" fill="${C.art.pet20}" stroke="${C.art.props9}" stroke-width="1"/><path d="M-3.6,-8V8" stroke="${C.art.white}" stroke-width="1.2" opacity=".6"/><path d="M-1,-3h5" stroke="${C.art.white}" stroke-width="1" opacity=".7"/>`,
     cup: `<path d="M-4.5,-5h9l-1.2,9.5h-6.6Z" fill="${C.art.white}" stroke="${C.art.props1}" stroke-width="1"/><path d="M4.4,-3q3.4,0 3.2,2.6t-3.8,2.4" fill="none" stroke="${C.art.props1}" stroke-width="1.2"/>`,

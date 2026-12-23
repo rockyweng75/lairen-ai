@@ -473,12 +473,12 @@
     spawn(type, x, y, txt);
   }
   /** 寵物弄掉的東西：從傢俱邊緣掉到地上，翻倒、揚塵 */
-  function spawnFall(type, x, y, floor, sd) {
+  function spawnFall(type, x, y, floor, sd, vx = 24, vy = -30) {
     if (RM) return;
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     el.innerHTML = petFxSvg(type, C);
     $('fx').appendChild(el);
-    fx.push({ el, type, x, y, vx: sd * 24, vy: -30, t0: performance.now() / 1000, life: 3, ph: 0, fall: floor, sd });
+    fx.push({ el, type, x, y, vx: sd * vx, vy, t0: performance.now() / 1000, life: 3, ph: 0, fall: floor, sd });
   }
   let handOn = false, heldOn = false, handKey = '', heldKey = '';
   function hand(tp, x, y, rt, fl, op) { handOn = true; const far = Math.max(0, Math.abs(x - walkX) - 120) / 50; $('hand').setAttribute('opacity', r(Math.max(0, Math.min(1, (op ?? 1) - far)) * 100) / 100); const k = tp + skin; if (k !== handKey) { $('hand').innerHTML = petHandSvg(tp, skin, C); handKey = k; } $('hand').setAttribute('transform', `translate(${r(x)},${r(y)}) rotate(${r(rt || 0)}) scale(${fl || 1},1)`); }
@@ -1290,6 +1290,25 @@
         if (fu.fx === 'slide' && p > 0.75 && !act.landed) { act.landed = 1; if (!RM) for (let i = 0; i < 5; i++) spawn('dust', walkX + (i - 2) * 8, 252 + FD); spawn('heart', walkX, 220 + FD); }
         if (fu.fx === 'slide' && p > 0.75 && p < 0.85) { const c = (p - 0.75) / 0.1; sy *= 1 - 0.18 * Math.sin(Math.PI * c); sx *= 1 + 0.1 * Math.sin(Math.PI * c); }
         if (fu.spawn && ph === 'mid' && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40 * furnK, r(255 + fu.dy - 110 * furnK + FD)); }
+        if (!RM && ph === 'mid') {
+          const sd = PX >= act.from ? 1 : -1;
+          /* 飲水機：舔水時嘴邊濺小水滴 */
+          if (act.fk === 'waterer' && t - (act.lastSp || 0) > 0.45) { act.lastSp = t; spawnAt('drop', walkX + sd * 22 * furnK, r(255 - 14 * furnK + FD)); }
+          /* 自動餵食器：一開始飼料從出口掉進碗裡；吃的時候嘴邊掉碎屑。野餐墊吃點心也掉碎屑 */
+          if (act.fk === 'feeder' && !act.kib) { act.kib = 1; for (let i = 0; i < 5; i++) spawnAt('crumb', PX - 4 + Math.random() * 8, r(255 - 26 * furnK + FD)); SND.chew && SND.chew(); }
+          if ((act.fk === 'feeder' || act.fk === 'picnic') && p > 0.2 && t - (act.lastCr || 0) > 0.5) { act.lastCr = t; spawnAt('crumb', walkX + (act.fk === 'picnic' ? (Math.random() - 0.5) * 10 : sd * 20 * furnK), r(255 - 10 * furnK + FD)); }
+          /* 玩具箱：翻找時把玩具一個個往外丟（落在箱子兩旁） */
+          if (act.fk === 'toybox') { const i = [0.3, 0.55, 0.78].findIndex((v, n) => p > v && !act['ty' + n]); if (i >= 0) { act['ty' + i] = 1; const d = i % 2 ? 1 : -1; spawnFall(['toyball', 'bone', 'toystar'][i], PX + d * 6, r(255 - 34 * furnK + FD), r(254 + FD), d, 40 + Math.random() * 20, -110); SND.hop(); } }
+          /* 望遠鏡：被寵物湊上去碰一下會轉，鏡頭前端閃閃發亮（看到星星了） */
+          if (act.fk === 'telescope') { const nd = Math.max(0, Math.min(1, (p - 0.2) * 4)) * Math.max(0, Math.min(1, (1 - p) * 4)); furnFx(fa, null, `rotate(${r(-sd * 6 * nd)}deg)`); if (p > 0.35 && t - (act.lastSt || 0) > 0.5) { act.lastSt = t; spawnAt('sparkle', PX + 24 + (Math.random() - 0.5) * 10, r(190 + FD + (Math.random() - 0.5) * 10)); } }
+          /* 仙人掌：被扎到往後彈開，身上冒「！」 */
+          if (act.fk === 'cactus' && p > 0.35) { const c = Math.min(1, (p - 0.35) / 0.14); walkX = act.from - sd * 18 * furnK * ease(c); y -= Math.sin(Math.PI * c) * 12 * furnK; if (!act.ouch) { act.ouch = 1; spawnAt('text', walkX, r(255 - 70 * furnK + FD), '！'); SND.thump ? SND.thump() : SND.hop(); } }
+          /* 坐墊：貓科轉完圈後先踩踩（前腳輪流往下壓，坐墊跟著凹），再坐下 */
+          if (act.fk === 'cushion' && pm > 0.22 && pm < 0.55 && (P.habit === 'cat' || P.habit === 'leopardcat')) {
+            const c = Math.sin(t * 11); if (LEG) { lL = Math.max(0, c) * 0.7; lR = Math.max(0, -c) * 0.7; } else { aL = 20 + Math.max(0, c) * 30; aR = -20 - Math.max(0, -c) * 30; }
+            em = 'closed'; furnFx(fa, null, `scale(${r((1 + 0.02 * Math.abs(c)) * 100) / 100},${r((1 - 0.05 * Math.abs(c)) * 100) / 100})`);
+          }
+        }
       }
       if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn, zoomed = !!act.zoom, usedFu = act.fu && furnK < 0.999, wasWet = act.fu && WET[act.fk], pre = act.pre, usedK = act.fu && act.fk; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk && !pre && !RM && Math.random() < 0.4) { /* 到了先聞一聞 */ play('sniff', 0.9); act.furn = fk; act.pre = true; act.zoom = [furnK, furnK]; act.far = [farK, farK]; if (FUSE[fk] && (FUSE[fk].profile || CRAWL[fk] || (mountable(fk) && !RM))) { act.fside = 1; act.face = petPropX(B, fk) >= walkX ? 1 : -1; } } else if (fk) { useFurn(fk); if (act && act.fu) act.zoomed = zoomed || pre; } else if (usedFu) { /* 用完走回前景、變回原本大小：往離開傢俱的方向走（不停在傢俱正前方），靠邊時往另一邊 */ const UX = usedK ? petPropX(B, usedK) : 200; let aw = walkX < UX ? -1 : 1; if (walkX + aw * 60 < 60 || walkX + aw * 60 > 340) aw = -aw; const to = Math.max(60, Math.min(340, Math.abs(walkX + aw * 60 - UX) < 45 ? UX - aw * 70 : walkX + aw * 60)); play('goto', 0.9); act.to = to; act.face = to < walkX ? -1 : 1; act.zoom = [furnK, 1]; act.far = [farK, 0]; if (wasWet) { act.next = ['shake', 1.2]; wetUntil = t + 4; } else if (Math.random() < 0.5) act.next = ['stretch', 1.4]; } else if (nx) play(nx[0], nx[1]); }
     }

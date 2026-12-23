@@ -247,3 +247,11 @@ describe('氣球、衣櫃、信箱、貓抓板', () => {
     expect(js).toContain("spawnAt('crumb'");
   });
 });
+
+describe('傢俱的小細節', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('玩具箱丟出玩具、仙人掌扎到往後彈、飲水機嘴邊濺水、餵食器掉飼料、望遠鏡會轉、坐墊先踩踩', () => {
+    for (const k of ['toyball', 'bone', 'toystar']) { expect(petFxSvg(k, C), k).toMatch(/^<(circle|path)/); expect(js).toContain(`'${k}'`); }
+    for (const s of ["act.fk === 'cactus' && p > 0.35", "act.fk === 'waterer' && t - (act.lastSp", "act.fk === 'feeder' && !act.kib", "act.fk === 'telescope'", "act.fk === 'cushion' && pm > 0.22"]) expect(js).toContain(s);
+  });
+});
