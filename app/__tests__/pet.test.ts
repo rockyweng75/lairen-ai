@@ -79,7 +79,7 @@ describe('電子寵物（issue 147）', () => {
     const bg = d.run(petMutations.savePet(d.s, 'mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' }, scene: { ...DEFAULT_PET_SCENE, weather: 'rain' } }, 1));
     expect(bg.label).toBe('更換背景');
     d.run(petMutations.undoPet('mom', { ...pet, parts: { ...DEFAULT_PET_PARTS, acc: 'none' } }));
-    expect(petViews(d.s, TODAY)[0].scene.weather).toBe('sunny');
+    expect(petViews(d.s, TODAY)[0].scene.weather).toBe('auto');
     d.run(petMutations.undoPet('mom', null));
     expect(petViews(d.s, TODAY)).toHaveLength(0);
   });

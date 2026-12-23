@@ -166,7 +166,7 @@ const BG: Record<string, BgDef> = {
     for (let i = 0; i < 24; i++) { const x = -195 + i * 17, f = ((x + 200) % 200) / 200, y = Math.sin(f * Math.PI) * 12 * (x < 0 ? 1 : -1); h += `<circle${P.night ? ` class="tw" style="animation-delay:${r((i % 5) * 0.4)}s"` : ''} cx="${x}" cy="${r(y + 4)}" r="${P.night ? 3 : 2.4}" fill="${P.night ? cs[i % 4] : g(P, mix(cs[i % 4], P.A.white, 0.3))}"/>${P.night ? `<circle cx="${x}" cy="${r(y + 4)}" r="7" fill="${cs[i % 4]}" opacity=".2"/>` : ''}`; }
     return h;
   } },
-  painting: { name: '掛畫', level: 2, where: 'in', layer: 'mid', x: 62, y: 130, draw: (P) => {
+  painting: { name: '掛畫', level: 2, where: 'in', layer: 'mid', x: 72, y: 130, draw: (P) => {
     const fr = g(P, P.A.bgShelf), fo = dk(P, P.A.bgShelf, 0.3), sky = g(P, P.A.bgDaySky1), hill = g(P, P.A.season8), sun = g(P, P.A.pet23);
     return `<path d="M0,-58L-14,-44M0,-58L14,-44" stroke="${fo}" stroke-width="1"/><rect x="-28" y="-44" width="56" height="40" fill="${fr}" stroke="${fo}" stroke-width="1.2"/><rect x="-23" y="-39" width="46" height="30" fill="${sky}"/><path d="M-23,-9V-20Q-10,-30 0,-20T23,-22V-9Z" fill="${hill}"/><circle cx="12" cy="-31" r="4" fill="${sun}"/><path d="M-14,-30q4,-3 8,0" stroke="${P.A.white}" stroke-width="2" fill="none"/>`;
   } },

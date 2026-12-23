@@ -314,7 +314,7 @@ describe('petArt', () => {
       const all = s.sky + PET_LAYERS.map((k) => s.layers[k]).join('') + s.night + s.fx;
       expect(bad(all)).toBe(false);
       expect(s.indoor).toBe(far === 'window');
-      expect(s.refl).toBe(weather === 'rain' && far !== 'window');
+      expect(s.refl).toBe((weather === 'rain' || weather === 'storm') && far !== 'window');
       for (const k of ['far', 'mid', 'ground'] as const) if (s.layers[k]) expect(s.layers[k]).toMatch(/<\w/);
     }
     for (const [ground] of PET_SCENE_OPTIONS.ground) expect(bad(petSceneLayers({ ...DEFAULT_PET_SCENE, ground }, 'day', C).layers.ground)).toBe(false);

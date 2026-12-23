@@ -91,12 +91,12 @@ describe('checkPet', () => {
     expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, ground: 'sand' } }, 1)).toBeNull();
     expect(isPetSceneUnlocked('far', 'sea', 3)).toBe(true);
     expect(isPetSceneUnlocked('far', 'sea', 2)).toBe(false);
-    expect(normalizePet(undefined, { far: 'window' } as never).scene.far).toBe('window');
+    expect(normalizePet(undefined, { far: 'window' } as never).scene.room?.ground).toBe('wood');
   });
   it('不存在的選項', () => {
     expect(checkPet({ ...ok, parts: { ...DEFAULT_PET_PARTS, ears: 'x' as never } }, 9)).toBe('耳朵的選項不正確');
     expect(checkPet({ ...ok, parts: { ...DEFAULT_PET_PARTS, color: 99 } }, 9)).toBe('顏色不正確');
-    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, weather: 'storm' as never } }, 9)).toBe('天氣的選項不正確');
+    expect(checkPet({ ...ok, scene: { ...DEFAULT_PET_SCENE, weather: 'hail' as never } }, 9)).toBe('天氣的選項不正確');
   });
 });
 

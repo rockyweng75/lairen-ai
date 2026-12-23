@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petRhythm, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_STAY_LINES, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petRhythm, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -89,8 +89,6 @@ function PetPage() {
   const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const favorite = mine ? petFavoriteFood(mine.id) : 'fish';
-  // issue 197 背景天氣「跟著現在」換成實際天氣；天氣動作情境（躲雨、撲雪花、喘氣、縮成一團）
-  const view = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE);
   // issue 198 領養紀念日（滿月、每 100 天、每週年）；過世的不慶祝
   const milestone = mine && !dead ? petMilestoneOn(mine.adoptedAt, today) : null;
   // issue 201 個性（由寵物 id 固定）與最近 14 天最常照顧的家人
@@ -115,6 +113,11 @@ function PetPage() {
   const announce = (text: string) => { if (reader) AccessibilityInfo.announceForAccessibility?.(text); };
   // issue 208 小遊戲（睡覺、病倒、減少動態時不能玩）
   const [game, setGame] = useState<PetGameKind | null>(null);
+  const [friendId, setFriendId] = useState<string | null>(null);
+  // issue 197 背景天氣「跟著現在」換成實際天氣、季節跟著月份；寵物自己決定待在室內或戶外（睡覺、雨雪、太熱太冷進屋）
+  // 玩遊戲、朋友來玩時先不換空間
+  const view = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE, { petId: mine?.id, sleeping: quiet || sleeping, freeze: !!game || !!friendId });
+  const lastSpace = useRef<string | null>(null);
   const startGame = (k: PetGameKind) => { setSleeping(false); setGame(k); stage.current?.send({ type: 'game', kind: k }); };
   // issue 204 寵物提醒家事：快過期、該補貨；同一件事一天只提一次（點了或關掉就不再提）
   const [nagSeen, setNagSeen] = useState<PetNagSeen | null | undefined>(undefined);
@@ -163,7 +166,10 @@ function PetPage() {
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
     if (!ready || !mine) return;
-    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival });
+    // 換了室內／戶外：舞台播走出去、走進來（同一隻寵物才播；換看別人的寵物直接換）
+    const key = `${mine.id}:${view.space}`, moved = lastSpace.current != null && lastSpace.current !== key && lastSpace.current.startsWith(`${mine.id}:`);
+    lastSpace.current = key;
+    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival, ...(moved ? { go: true, goLine: PET_STAY_LINES[view.why][view.space] } : {}) });
   }, [ready, shownParts, festival, view.scene, view.moods.join(), !!milestone, routine, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次
@@ -201,7 +207,6 @@ function PetPage() {
   }, [ready, mine?.id, viewingOther, dead, down, routine, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // issue 200 串門子：選一隻家人的寵物來玩（過世、病倒的不能；只在這台裝置播放，不算照顧）
-  const [friendId, setFriendId] = useState<string | null>(null);
   const [friendPick, setFriendPick] = useState(false);
   const friendable = useMemo(() => others.filter((p) => { const v = petVitalsOf(sync, p.id, nowIso); return v?.phase !== 'dead' && v?.phase !== 'down'; }), [others.map((p) => p.id).join(), sync, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
   const callFriend = (id: string) => {

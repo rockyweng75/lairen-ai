@@ -2,6 +2,7 @@ import {
   applyPetPreset, fixPetPattern, isPetPatternHidden, PET_PATTERN_BREED, isPetOptionUnlocked, isPetPropUnlocked, isPetSceneUnlocked, PET_FAR_GROUND, petTimeOfDay, PET_COLOR_NAMES, PET_PART_LABEL, PET_PART_OPTIONS, PET_PRESETS, PET_PROPS, PET_SCENE_LABEL, PET_SCENE_OPTIONS,
   type PetParts, type PetPartKey, type PetProp, type PetScene, type PetSceneKey,
   PET_LOCKED_PARTS, PET_ACC_COLOR_NAMES, PET_ACC_TINTABLE, PET_MOVABLE_PROPS, movePetProp, PET_PERSONA_FAVORITES, type PetPersona, PET_BG_PROPS, PET_BG_DECOR, petBgDecorShown,
+  DEFAULT_PET_ROOM, PET_ROOM_GROUNDS, PET_ROOM_WALLS, PET_STAY_OPTIONS, PET_YARD_FARS, petSpaceScene, type PetRoom, type PetSpace,
 } from '@home/shared';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -10,7 +11,11 @@ import { Icon } from '../../../components/Icon';
 import { useTheme } from '../../../theme';
 import { PetSceneImage, PetThumb, type PetLook } from './PetCard';
 
-type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props' | 'accColor';
+type Section = PetPartKey | PetSceneKey | 'name' | 'color' | 'props' | 'accColor' | 'stay' | 'wall' | 'roomGround' | 'roomProps';
+type Tab = 'pet' | 'weather' | 'yard' | 'room';
+/** 戶外才擺得出來的舊擺設（花圃、樹、圍籬、路燈）；室內清單不列 */
+const OUTDOOR_PROPS: readonly string[] = ['flowers', 'tree', 'fence', 'lamp'];
+const TAB_FIRST: Record<Tab, Section> = { pet: 'acc', weather: 'time', yard: 'far', room: 'wall' };
 
 export interface PetDraft { name: string; parts: PetParts; scene: PetScene }
 
@@ -30,7 +35,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, 640);
   const [d, setD] = useState<PetDraft>(initial);
-  const [tab, setTab] = useState<'pet' | 'scene'>('pet');
+  const [tab, setTab] = useState<Tab>('pet');
   const [step, setStep] = useState<'type' | 'custom'>(adopting ? 'type' : 'custom');
   const [sec, setSec] = useState<Section>('name');
   const [error, setError] = useState<string>();
@@ -39,6 +44,15 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
   /** 換遠景時一併帶入相配的地面（之後仍可改） */
   const setScene = (k: PetSceneKey, v: string) => setD((x) => ({ ...x, scene: { ...x.scene, [k]: v, ...(k === 'far' ? { ground: PET_FAR_GROUND[v as PetScene['far']] } : {}) } as PetScene }));
   const toggleProp = (p: PetProp) => setD((x) => ({ ...x, scene: { ...x.scene, props: x.scene.props.includes(p) ? x.scene.props.filter((y) => y !== p) : [...x.scene.props, p] } }));
+  /** 室內（牆面、地板、擺設、位置） */
+  const room = d.scene.room ?? DEFAULT_PET_ROOM;
+  const setRoom = (f: (r: PetRoom) => PetRoom) => setD((x) => ({ ...x, scene: { ...x.scene, room: f(x.scene.room ?? DEFAULT_PET_ROOM) } }));
+  const roomScene = petSpaceScene({ ...d.scene, room }, 'in');
+  const toggleRoomProp = (p: PetProp) => setRoom((r) => ({ ...r, props: r.props.includes(p) ? r.props.filter((y) => y !== p) : [...r.props, p] }));
+  const moveRoom = (p: PetProp, dir: -1 | 1) => setRoom((r) => ({ ...r, layout: movePetProp(petSpaceScene({ ...d.scene, room: r }, 'in'), p, dir).layout }));
+  const resetRoomPos = (p: PetProp) => setRoom((r) => { const { [p]: _drop, ...rest } = r.layout ?? {}; return { ...r, layout: rest }; });
+  /** 天氣分頁的預覽：固定室內時畫室內，其他畫戶外 */
+  const stayScene = d.scene.stay === 'in' ? roomScene : d.scene;
   const locked = (need: number) => setError(need > 0 ? '還沒解鎖；一起做家事可以讓寵物長大' : '還沒解鎖');
   const habitName = PET_PART_OPTIONS.habit.find((o) => o[0] === d.parts.habit)?.[1] ?? '';
   /** 選類型時直接套用該動物的預設外型；之後再到「自訂」細調 */
@@ -59,7 +73,9 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
       ? [{ key: 'name', label: '名字' }, ...partKeys.filter((k) => k !== 'habit').map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })), { key: 'color', label: '顏色' }]
       // 領養後只能換配件與特徵（種類、名字、天生外型鎖定）
       : partKeys.filter((k) => !PET_LOCKED_PARTS.includes(k)).map((k) => ({ key: k as Section, label: PET_PART_LABEL[k] })))
-    : [...(Object.keys(PET_SCENE_OPTIONS) as PetSceneKey[]).map((k) => ({ key: k as Section, label: PET_SCENE_LABEL[k] })), { key: 'props', label: '擺設' }];
+    : tab === 'weather' ? [{ key: 'time', label: PET_SCENE_LABEL.time }, { key: 'season', label: PET_SCENE_LABEL.season }, { key: 'weather', label: PET_SCENE_LABEL.weather }, { key: 'stay', label: '待在哪' }]
+      : tab === 'yard' ? [{ key: 'far', label: PET_SCENE_LABEL.far }, { key: 'ground', label: PET_SCENE_LABEL.ground }, { key: 'props', label: '擺設' }]
+        : [{ key: 'wall', label: '牆面' }, { key: 'roomGround', label: '地板' }, { key: 'roomProps', label: '擺設' }];
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] } as const;
   const thumbW = Math.floor((width - t.space[5] * 2 - t.space[2] * 2) / 3) - 1;
   const sceneW = Math.floor((width - t.space[5] * 2 - t.space[2]) / 2) - 1;
@@ -121,38 +137,43 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         </View>
       )
       : hint(d.parts.acc === 'none' ? '先在「配件」選一個配件，再來換顏色' : '這個配件維持原本的顏色', 'pet-acc-color-fixed');
-    if (sec === 'props') {
-      const placed = PET_MOVABLE_PROPS.filter((p) => d.scene.props.includes(p));
+    if (sec === 'props' || sec === 'roomProps') {
+      const space: PetSpace = sec === 'roomProps' ? 'in' : 'out', indoor = space === 'in';
+      const base = indoor ? roomScene : d.scene, have = base.props;
+      const toggle = indoor ? toggleRoomProp : toggleProp, mv = indoor ? moveRoom : move, reset = indoor ? resetRoomPos : resetPos;
+      const pre = indoor ? 'pet-room' : 'pet';
+      const placed = PET_MOVABLE_PROPS.filter((p) => have.includes(p));
+      /* 只列這個空間擺得出來的：室內不列花圃、樹等戶外擺設；背景裝置依室內／室外限定 */
+      const fits = (p: string) => (indoor ? !OUTDOOR_PROPS.includes(p) : true) && (!PET_BG_DECOR[p] || petBgDecorShown(p, indoor));
       return (
         <>
-          {([['furniture', '傢俱與玩具', PET_PROPS.filter(([p]) => !PET_BG_PROPS.includes(p))], ['background', '背景裝置', PET_PROPS.filter(([p]) => PET_BG_PROPS.includes(p))]] as const).map(([g, title, list]) => (
-            <View key={g} style={{ gap: t.space[2] }} testID={`pet-props-${g}`}>
+          {([['furniture', '傢俱與玩具', PET_PROPS.filter(([p]) => !PET_BG_PROPS.includes(p) && fits(p))], ['background', '背景裝置', PET_PROPS.filter(([p]) => PET_BG_PROPS.includes(p) && fits(p))]] as const).map(([g, title, list]) => (
+            <View key={g} style={{ gap: t.space[2] }} testID={`${pre}-props-${g}`}>
               <Text style={[t.type.label, { color: t.c.ink2 }]}>{title}</Text>
               <View style={row}>
                 {list.map(([p, name, need], i) => {
                   const open = isPetPropUnlocked(p, level);
-                  /* 室外（或室內）限定的背景裝置：預覽換成看得到的場景 */
-                  const indoor = d.scene.far === 'window', dec = PET_BG_DECOR[p];
-                  const far = dec && !petBgDecorShown(p, indoor) ? (indoor ? 'hill' : 'window') : d.scene.far;
-                  return sceneCard(p, loved('props', p) ? `${name}（最愛）` : name, { ...d.scene, far, ground: far === d.scene.far ? d.scene.ground : PET_FAR_GROUND[far], props: [p] }, d.scene.props.includes(p), open ? null : need, () => (open ? toggleProp(p) : locked(need)), `pet-prop-${p}`, i, 'button');
+                  return sceneCard(p, loved('props', p) ? `${name}（最愛）` : name, { ...base, props: [p] }, have.includes(p), open ? null : need, () => (open ? toggle(p) : locked(need)), `${pre}-prop-${p}`, i, 'button');
                 })}
               </View>
             </View>
           ))}
-          {hint('可複選。碗反映飽足、窩反映乾淨；夜晚會回窩睡覺、路燈會亮。室內場景的天氣只出現在窗外。背景裝置位置固定；掛畫、掛鐘、相框牆只在室內出現，其他大多只在室外出現。')}
-          {fav && persona ? hint(`${persona[1]}的寵物最愛：${favNames('props')}；擺出來牠常會走過去。`, 'pet-fav-props') : null}
+          {hint(indoor
+            ? '可複選。碗反映飽足、窩反映乾淨；晚上、下雨、太熱太冷時寵物會待在室內。掛畫、掛鐘、相框牆只在室內出現；室內的天氣只出現在窗外。'
+            : '可複選。天氣好的時候寵物會跑到戶外玩；夜晚路燈會亮。背景裝置位置固定，大多只在戶外出現。')}
+          {fav && persona ? hint(`${persona[1]}的寵物最愛：${favNames('props')}；擺出來牠常會走過去。`, `${pre}-fav-props`) : null}
           {placed.length ? (
-            <View style={{ gap: t.space[2], paddingTop: t.space[2] }} testID="pet-layout">
+            <View style={{ gap: t.space[2], paddingTop: t.space[2] }} testID={`${pre}-layout`}>
               <Text style={[t.type.label, { color: t.c.ink2 }]}>擺放位置</Text>
-              {hint('自己佈置小窩：左右移動擺設，上方預覽會跟著變。寵物睡覺會走到窩的位置。')}
+              {hint(indoor ? '自己佈置房間：左右移動擺設，上方預覽會跟著變。寵物睡覺會走到窩的位置。' : '自己佈置院子：左右移動擺設，上方預覽會跟著變。')}
               {placed.map((p) => {
                 const name = PET_PROPS.find((o) => o[0] === p)?.[1] ?? p;
                 return (
                   <View key={p} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] }}>
                     <Text style={[t.type.body, { color: t.c.ink, flexGrow: 1, minWidth: 64 }]}>{name}</Text>
-                    <Button label="左移" variant="outline" size="sm" onPress={() => move(p, -1)} accessibilityLabel={`${name}左移`} testID={`pet-move-${p}-left`} />
-                    <Button label="右移" variant="outline" size="sm" onPress={() => move(p, 1)} accessibilityLabel={`${name}右移`} testID={`pet-move-${p}-right`} />
-                    {d.scene.layout?.[p] != null ? <Button label="放回原位" variant="secondary" size="sm" onPress={() => resetPos(p)} accessibilityLabel={`${name}放回原位`} testID={`pet-move-${p}-reset`} /> : null}
+                    <Button label="左移" variant="outline" size="sm" onPress={() => mv(p, -1)} accessibilityLabel={`${name}左移`} testID={`${pre}-move-${p}-left`} />
+                    <Button label="右移" variant="outline" size="sm" onPress={() => mv(p, 1)} accessibilityLabel={`${name}右移`} testID={`${pre}-move-${p}-right`} />
+                    {base.layout?.[p] != null ? <Button label="放回原位" variant="secondary" size="sm" onPress={() => reset(p)} accessibilityLabel={`${name}放回原位`} testID={`${pre}-move-${p}-reset`} /> : null}
                   </View>
                 );
               })}
@@ -161,11 +182,31 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         </>
       );
     }
-    if (tab === 'scene') {
+    if (sec === 'stay') return (
+      <>
+        <View style={row}>
+          {PET_STAY_OPTIONS.map(([v, name], i) => sceneCard(v, name, v === 'in' ? roomScene : d.scene, (d.scene.stay ?? 'auto') === v, null, () => setD((x) => ({ ...x, scene: { ...x.scene, stay: v } })), `pet-stay-${v}`, i))}
+        </View>
+        {hint('自己決定：天氣好會跑到戶外玩，晚上、睡覺、下雨、打雷、下雪、太熱或太冷時回到屋裡；好動、獨立的比較常往外跑。', 'pet-stay-hint')}
+      </>
+    );
+    if (sec === 'wall') return (
+      <View style={row}>
+        {PET_ROOM_WALLS.map(([v, name, need], i) => { const open = level >= need; return sceneCard(v, name, petSpaceScene({ ...d.scene, room: { ...room, wall: v } }, 'in'), room.wall === v, open ? null : need, () => (open ? setRoom((r) => ({ ...r, wall: v })) : locked(need)), `pet-wall-${v}`, i); })}
+      </View>
+    );
+    if (sec === 'roomGround') return (
+      <View style={row}>
+        {PET_ROOM_GROUNDS.map(([v, name, need], i) => { const open = level >= need; return sceneCard(v, name, petSpaceScene({ ...d.scene, room: { ...room, ground: v } }, 'in'), room.ground === v, open ? null : need, () => (open ? setRoom((r) => ({ ...r, ground: v })) : locked(need)), `pet-roomGround-${v}`, i); })}
+      </View>
+    );
+    if (tab !== 'pet') {
       const k = sec as PetSceneKey;
+      /* 時段、季節、天氣兩個空間共用（固定室內時預覽室內）；遠景、地面是戶外 */
+      const list = k === 'far' ? PET_YARD_FARS : PET_SCENE_OPTIONS[k];
       return (
         <View style={row}>
-          {PET_SCENE_OPTIONS[k].map(([v, name, need], i) => { const open = isPetSceneUnlocked(k, v, level); return sceneCard(v, name, { ...d.scene, [k]: v, ...(k === 'far' ? { ground: PET_FAR_GROUND[v as PetScene['far']] } : {}) } as PetScene, (d.scene as Record<string, unknown>)[k] === v, open ? null : need, () => (open ? setScene(k, v) : locked(need)), `pet-${k}-${v}`, i); })}
+          {list.map(([v, name, need], i) => { const open = isPetSceneUnlocked(k, v, level); const next = { ...d.scene, [k]: v, ...(k === 'far' ? { ground: PET_FAR_GROUND[v as PetScene['far']] } : {}) } as PetScene; return sceneCard(v, name, tab === 'weather' && d.scene.stay === 'in' ? petSpaceScene(next, 'in') : next, (d.scene as Record<string, unknown>)[k] === v, open ? null : need, () => (open ? setScene(k, v) : locked(need)), `pet-${k}-${v}`, i); })}
         </View>
       );
     }
@@ -184,8 +225,8 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         : <Button label={adopting ? '領養' : '儲存'} onPress={save} block testID="pet-save" />}
       header={<>
         <View style={{ alignItems: 'center' }} testID="pet-preview">
-          {step === 'custom' && tab === 'scene'
-            ? <PetSceneImage id="preview" parts={d.parts} scene={d.scene} look={look} stage={stage} time={now} height={120} emote={false} />
+          {step === 'custom' && tab !== 'pet'
+            ? <PetSceneImage id="preview" parts={d.parts} scene={tab === 'room' ? roomScene : tab === 'weather' ? stayScene : d.scene} look={look} stage={stage} time={now} height={120} emote={false} />
             : <PetThumb id="preview" parts={d.parts} look={look} stage={stage} size={120} />}
         </View>
         {persona ? <Text style={[t.type.caption, { color: t.c.muted, textAlign: 'center' }]} testID="pet-persona-info">個性：{persona[1]}・{persona[2]}</Text> : null}
@@ -194,7 +235,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
           <Text style={[t.type.label, { color: t.c.ink2 }]}>{adopting ? `第 2 步：自訂${habitName}（領養後只能換配件）` : `${habitName}・換配件`}</Text>
           <Button label="換類型" variant="outline" size="sm" onPress={() => { setError(undefined); setStep('type'); }} testID="pet-change-type" />
         </View>
-        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'scene', label: '背景' }]} onChange={(v) => { setTab(v); setSec(v === 'pet' ? (adopting ? 'name' : 'acc') : 'time'); }} testID="pet-tab" />
+        <SegmentedControl value={tab} options={[{ value: 'pet', label: '寵物' }, { value: 'weather', label: '天氣' }, { value: 'yard', label: '戶外' }, { value: 'room', label: '室內' }]} onChange={(v) => { setTab(v); setSec(v === 'pet' && adopting ? 'name' : TAB_FIRST[v]); }} testID="pet-tab" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={{ borderBottomWidth: 1, borderColor: t.c.border }} contentContainerStyle={{ gap: t.space[1] }}>
           {sections.map((x) => {
             const on = x.key === sec;
@@ -210,7 +251,7 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
         {error ? <Text style={[t.type.caption, { color: t.c.danger }]} accessibilityLiveRegion="polite" testID="pet-error">{error}</Text> : null}
       </>}>
       <View style={{ gap: t.space[2], minHeight: 180 }}>{body()}</View>
-      {festival && step === 'custom' && tab === 'scene' ? (
+      {festival && step === 'custom' && tab === 'weather' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingTop: t.space[2] }}>
           <View style={{ flex: 1 }}>
             <Text style={[t.type.body, { color: t.c.ink }]}>節日裝扮</Text>

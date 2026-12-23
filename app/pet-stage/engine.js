@@ -207,7 +207,7 @@
   /** 窩的位置（玩家可自己擺） */
   const BEDX = () => Math.max(40, Math.min(360, petPropX(B, 'bed')));
   const tod = () => { if (B.time !== 'auto') return B.time; const h = new Date(Date.now() + 8 * 3600000).getUTCHours(); /* 台北時間，與 App 的 petTimeOfDay 一致 */ return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night'; };
-  const gloomy = () => B.weather === 'rain' || B.weather === 'snow';
+  const gloomy = () => B.weather === 'rain' || B.weather === 'storm' || B.weather === 'snow' || B.weather === 'fog';
   const say = (t) => post({ type: 'say', text: t });
 
   /* 背景（issue 158）：天空固定在畫面上，其餘各層依視差係數位移，每層 800 一圈（三份接起來） */
@@ -266,12 +266,17 @@
     const indoor = !!(SL && SL.indoor);
     let g = indoor ? back : front;
     const add = (html, upd) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'); el.innerHTML = html; g.appendChild(el); amb.push({ el, upd }); upd(el, 0); };
-    if (wt === 'rain') for (let i = 0; i < 55; i++) { const x0 = rr() * 440, y0 = rr() * 300, v = 260 + rr() * 80; add(`<path d="M0,0l-3,10" stroke="${C.art.stage3}" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 - y * 0.3)},${r(y)})`); }); }
+    const wet = wt === 'rain' || wt === 'storm', storm = wt === 'storm';
+    if (wet) for (let i = 0; i < (storm ? 85 : 55); i++) { const x0 = rr() * 440, y0 = rr() * 300, v = (storm ? 340 : 260) + rr() * 80, k = storm ? 0.45 : 0.3; add(`<path d="M0,0l${storm ? -4.5 : -3},10" stroke="${C.art.stage3}" stroke-width="${storm ? 1.8 : 1.5}" stroke-linecap="round" opacity=".8"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 - y * k)},${r(y)})`); }); }
+    /* 雷雨：偶爾閃電（減少動態效果時不閃，避免刺激） */
+    if (storm && !RM) add(`<rect x="-20" y="-20" width="440" height="340" fill="${C.art.white}" opacity="0"/>`, (el, tt) => { const c = tt % 7.3, o = c < 0.08 ? 0.5 : c > 0.18 && c < 0.25 ? 0.3 : 0; el.firstChild.setAttribute('opacity', o); });
     if (wt === 'snow') for (let i = 0; i < 45; i++) { const x0 = rr() * 400, y0 = rr() * 300, v = 18 + rr() * 20, ph = rr() * 6, s = 1.5 + rr() * 2; add(`<circle r="${r(s)}" fill="${C.art.white}"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r(x0 + Math.sin(tt + ph) * 10)},${r(y)})`); }); }
     /* 雨滴打在地上的漣漪（近大遠小） */
-    if (wt === 'rain' && !indoor) for (let i = 0; i < 14; i++) { const ph = rr(), sp = 1.4 + rr() * 0.6; let x = rr() * 400, y = 240 + rr() * 58, last = 0; add(`<ellipse fill="none" stroke="${C.art.stage3}" stroke-width=".8"/>`, (el, tt) => { const p = (tt * sp + ph) % 1; if (p < last) { x = Math.random() * 400; y = 240 + Math.random() * 58; } last = p; const s = (y - 228) / 60, e = el.firstChild; e.setAttribute('cx', r(x)); e.setAttribute('cy', r(y)); e.setAttribute('rx', r(2 + p * 9 * s)); e.setAttribute('ry', r(0.6 + p * 2.2 * s)); e.setAttribute('opacity', r(0.6 * (1 - p))); }); }
+    if (wet && !indoor) for (let i = 0; i < 14; i++) { const ph = rr(), sp = 1.4 + rr() * 0.6; let x = rr() * 400, y = 240 + rr() * 58, last = 0; add(`<ellipse fill="none" stroke="${C.art.stage3}" stroke-width=".8"/>`, (el, tt) => { const p = (tt * sp + ph) % 1; if (p < last) { x = Math.random() * 400; y = 240 + Math.random() * 58; } last = p; const s = (y - 228) / 60, e = el.firstChild; e.setAttribute('cx', r(x)); e.setAttribute('cy', r(y)); e.setAttribute('rx', r(2 + p * 9 * s)); e.setAttribute('ry', r(0.6 + p * 2.2 * s)); e.setAttribute('opacity', r(0.6 * (1 - p))); }); }
     if (indoor) return;
     g = front;
+    /* 起霧：幾團淡淡的霧慢慢飄過 */
+    if (wt === 'fog') for (let i = 0; i < 5; i++) { const x0 = rr() * 400, y0 = 150 + rr() * 110, v = 4 + rr() * 5, w = 120 + rr() * 90; add(`<ellipse rx="${r(w)}" ry="${r(w * 0.22)}" fill="${C.art.white}" opacity=".28"/>`, (el, tt) => { el.setAttribute('transform', `translate(${r(((x0 + tt * v) % 640) - 120)},${r(y0)})`); }); }
     if (!gloomy() && (B.season === 'spring' || B.season === 'autumn')) for (let i = 0; i < 9; i++) {
       const x0 = rr() * 400, y0 = rr() * 300, v = 14 + rr() * 14, ph = rr() * 6, col = B.season === 'spring' ? C.art.stage4 : [C.art.season17, C.art.stage5, C.art.season18][i % 3];
       add(B.season === 'spring' ? `<ellipse rx="3.5" ry="2.2" fill="${col}"/>` : `<path d="M0,-5C4,-2 4,3 0,5C-4,3 -4,-2 0,-5Z" fill="${col}"/>`, (el, tt) => { const y = (y0 + tt * v) % 300; el.setAttribute('transform', `translate(${r((x0 + Math.sin(tt * 0.8 + ph) * 20 + tt * 8) % 400)},${r(y)}) rotate(${r((tt * 60 + ph * 50) % 360)})`); });
@@ -423,6 +428,13 @@
 
   /* issue 200 串門子：家人的寵物從畫面邊走進來，坐在旁邊；一起聞一聞、跳一跳、追著跑、玩累了趴著。只在這台裝置播放 */
   let FR = null;
+  /* 進出屋（App 送 update 時帶 go）：先走出畫面左邊，換場景，再從左邊走進來 */
+  let GO = null;
+  const isIn = (b) => b.far === 'window';
+  function enterGo() {
+    if (GO) { snapBg(); B = GO.scene; GO = null; drawBg(); }
+    walkX = -70; play('goto', 1.6); act.to = 150 + Math.random() * 60; act.face = 1;
+  }
   function frDraw(mode) {
     if (!FR || FR.mode === mode) return;
     FR.mode = mode;
@@ -562,6 +574,8 @@
     /* 主要表情（一次一個，由 App 依生理需求算好傳進來）；分級給待機動作與姿勢用 */
     const t = now / 1000, F = petFaceOf(S), g = petFaceGrade(F), night = tod() === 'night';
     const sleeping = manualSleep || (!AR && (night || ROUT === 'quiet') && !act);
+    /* 走出去途中被互動打斷：直接換場景 */
+    if (GO && !(act && act.goOut)) { snapBg(); B = GO.scene; GO = null; drawBg(); }
     handOn = false; heldOn = false;
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
@@ -915,7 +929,7 @@
       /* issue 197 撲雪花落地揚起雪；雪地走路留腳印（幾秒後淡出） */
       if (n === 'snowpounce' && p > 0.9 && !act.once) { act.once = 1; for (let i = 0; i < 7; i++) spawn('flake', walkX + (Math.random() - 0.5) * 40, 248); }
       if (!AR && B.weather === 'snow' && !(SL && SL.indoor) && act.to != null && SIDE_GAIT[n] && t - lastPrint > 0.32) { lastPrint = t; spawn('print', walkX, 256); }
-      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next; act = null; idleNext = t + 3; if (nx) play(nx[0], nx[1]); }
+      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (nx) play(nx[0], nx[1]); }
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */
@@ -1161,9 +1175,16 @@
         const favAcc = m.parts && m.parts.acc !== P.acc && PFAV.acc[m.parts.acc];
         if (m.parts) P = m.parts;
         if (favAcc && !RM) { say(favAcc); for (let i = 0; i < 4; i++) spawn('heart', walkX + (Math.random() - 0.5) * 60, 185 + Math.random() * 20); }
-        const sceneChanged = !!m.scene && JSON.stringify(m.scene) !== JSON.stringify(B);
-        if (sceneChanged) snapBg();
-        if (m.scene) B = m.scene;
+        let sc = m.scene;
+        /* 正在走出去：新場景先記著，走出畫面再換；又換回原本的空間就取消 */
+        if (sc && GO) { if (isIn(sc) === isIn(B)) GO = null; else { GO.scene = sc; sc = null; } }
+        const sceneChanged = !!sc && JSON.stringify(sc) !== JSON.stringify(B);
+        if (sceneChanged && m.go && isIn(sc) !== isIn(B) && !AR && !RM && !GAME && !FR && !busy() && !manualSleep) {
+          GO = { scene: sc }; sc = null;
+          const fx0 = walkX; play('goto', Math.max(0.8, (fx0 + 70) / 110)); act.to = -70; act.face = -1; act.goOut = true;
+          if (m.goLine) say(m.goLine);
+        } else if (sceneChanged) snapBg();
+        if (sc) B = sc;
         const prevFace = petFaceOf(S);
         if (m.look) Object.assign(S, m.look);
         /* 表情一變（例如剛變餓）先做一次對應動作 */

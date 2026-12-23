@@ -893,6 +893,14 @@ export interface PetSceneLayers {
 }
 
 const LW = 800;
+export type PetSeason = Exclude<PetScene['season'], 'auto'>;
+/** 台北時間的季節：3–5 月春、6–8 月夏、9–11 月秋、12–2 月冬（寫在這裡，舞台 HTML 才包得進去） */
+export function petSeasonNow(nowMs: number): PetSeason {
+  const m = new Date(nowMs + 8 * 3600000).getUTCMonth() + 1;
+  return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+}
+/** 季節「依現在月份」換成實際季節 */
+export const petSeasonOf = (scene: Pick<PetScene, 'season'>, nowMs: number): PetSeason => (scene.season === 'auto' ? petSeasonNow(nowMs) : scene.season);
 const mixC = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => { const x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, '0'); }).join('');
 const ridgeAt = (y0: number, harm: number[][], x: number) => y0 + harm.reduce((s, [a, k, ph]) => s + a * Math.sin((2 * Math.PI * k * x) / LW + ph), 0);
 /** 週期山稜線（整數頻率，x=0 與 x=800 相接） */
@@ -905,9 +913,12 @@ const capOf = (p: number[][], th: number, fill: string, op: number) => `<path d=
 export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's'): PetSceneLayers {
   const A = C.art, has = (k: string) => (B.props as readonly string[]).includes(k);
   const T = t.charAt(0).toUpperCase() + t.slice(1), tc = (k: string) => A['bg' + T + k];
-  const wt = B.weather === 'auto' ? 'sunny' : B.weather /* 「跟著現在」應先由 resolvePetScene 換成實際天氣 */, se = season(C, B.season), gloom = wt !== 'sunny', snow = wt === 'snow', rain = wt === 'rain', night = t === 'night';
-  const indoor = B.far === 'window', winter = B.season === 'winter';
-  const g0 = rain ? 0.5 : wt === 'cloudy' ? 0.32 : snow ? 0.4 : 0, gray = night ? A.bgGloomNight : A.bgGloomDay;
+  /* 季節「依現在月份」、天氣「跟著現在」應先由 resolvePetScene 換成實際值；沒換時季節用現在月份、天氣當晴 */
+  const ssn = petSeasonOf(B, Date.now());
+  B = ssn === B.season ? B : { ...B, season: ssn };
+  const wt = B.weather === 'auto' ? 'sunny' : B.weather, se = season(C, ssn), gloom = wt !== 'sunny', snow = wt === 'snow', storm = wt === 'storm', rain = wt === 'rain' || storm, fog = wt === 'fog', night = t === 'night';
+  const indoor = B.far === 'window', winter = ssn === 'winter';
+  const g0 = storm ? 0.62 : rain ? 0.5 : fog ? 0.45 : wt === 'cloudy' ? 0.32 : snow ? 0.4 : 0, gray = night ? A.bgGloomNight : A.bgGloomDay;
   const sky = [tc('Sky0'), tc('Sky1'), tc('Sky2')].map((c) => mixC(c, gray, g0));
   const ta = ({ dawn: 0.12, day: 0, dusk: 0.18, night: 0.5 } as Record<PetTime, number>)[t];
   /** 大氣透視：d 0＝近、1＝遠，越遠越接近天色；再套時段色與陰天灰 */
@@ -937,7 +948,7 @@ export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's
   const nc = gloom ? 11 : 5, cc = night ? mixC(A.bgCloudNight, gray, g0) : mixC(t === 'day' ? A.white : mixC(A.white, tc('Glow'), 0.5), gray, Math.min(1, g0 * 1.1));
   for (let i = 0; i < nc; i++) { const w = 22 + rnd() * (gloom ? 40 : 24); L.clouds += `<g transform="translate(${r(rnd() * LW)},${r(30 + rnd() * (gloom ? 70 : 90))})" opacity="${gloom ? 0.85 : 0.75}">${cloud(r(w), cc)}</g>`; }
 
-  const farC = A['bgFar' + B.season.charAt(0).toUpperCase() + B.season.slice(1)];
+  const farC = A['bgFar' + ssn.charAt(0).toUpperCase() + ssn.slice(1)];
   if (B.far === 'hill' || B.far === 'forest') {
     const p1 = ridgePts(150, [[20, 2, 0.4], [12, 5, 1.3], [5, 13, 2.1]]);
     L.far += area(p1, 240, sh(farC, 1));
@@ -982,7 +993,9 @@ export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's
     L.far += skyline(seed(41), 35, 80, sh(A.bgCityFar, 0.85), night, 0.25, snow, false, A);
     L.mid += shophouses(seed(7), night, snow, sh, t, A);
   }
-  if (indoor) L.mid += room(night, sh, snow, A, id);
+  if (indoor) L.mid += room(night, sh, snow, A, id, B.room?.wall ?? 'cream');
+  /* 起霧：遠景、中景蓋一層白霧（越遠越濃） */
+  if (fog && !indoor) { const fc = night ? mixC(A.bgGloomNight, A.white, 0.25) : mixC(A.white, gray, 0.25); L.far += `<rect x="-16" y="-20" width="${LW + 32}" height="260" fill="${fc}" opacity=".55"/>`; L.mid += `<rect x="-16" y="120" width="${LW + 32}" height="120" fill="${fc}" opacity=".35"/>`; }
 
   /* 地面 */
   L.ground += groundSvg(B, se, sh, night, rain, snow, indoor, A, id);
@@ -1000,7 +1013,7 @@ export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's
   }
   if (has('fence')) for (let x = 8; x < 400; x += 22) L.ground += `<path d="M${x},232v-26l5,-6l5,6v26Z" fill="${sh(A.white, 0)}" stroke="${A.scene30}" stroke-width="1.2"/>` + (x < 390 ? `<path d="M${x + 8},212h22M${x + 8},224h22" stroke="${sh(A.white, 0)}" stroke-width="3"/>` : '') + (snow ? `<path d="M${x},206l5,-6l5,6Z" fill="${A.white}"/>` : '');
   /* 第二批背景裝置（petPropArt.ts）：室外、室內限定的不在另一種場景出現 */
-  const deco = petBgDecorLayers(B.props, { A, sh, night, snow, winter, rain, indoor, season: B.season, leaf: [se.leaf[0], se.leaf[1]] });
+  const deco = petBgDecorLayers(B.props, { A, sh, night, snow, winter, rain, indoor, season: ssn, leaf: [se.leaf[0], se.leaf[1]] });
   for (const k of Object.keys(deco) as (keyof typeof deco)[]) L[k] += deco[k];
   if (has('lamp') && night) glowW += `<circle cx="${r(petPropX(B, 'lamp'))}" cy="168" r="60" fill="url(#${id}lamp)"/>`;
 
@@ -1081,8 +1094,14 @@ function shophouses(rr: () => number, night: boolean, snow: boolean, sh: (c: str
   return h;
 }
 /** 室內：牆面挖兩扇窗看到外面的天空與天氣；窗簾、書櫃、相框、時鐘、立燈 */
-function room(night: boolean, sh: (c: string, d: number) => string, snow: boolean, A: PetArtColors['art'], id: string) {
-  const wall = night ? A.bgRoomWallNight : sh(A.bgRoomWall, 0.05), wd = mixC(wall, A.black, 0.08), fr = night ? A.bgFrameNight : A.white;
+/** 室內牆面顏色：由 tokens 混色（不寫死色碼） */
+export function petRoomWallColor(wall: string, A: PetArtColors['art']): string {
+  const base = A.bgRoomWall;
+  return wall === 'mint' ? mixC(base, A.bgPine, 0.22) : wall === 'peach' ? mixC(base, A.bgPetal, 0.45) : wall === 'sky' ? mixC(base, A.bgGlassTint, 0.7) : wall === 'stone' ? mixC(A.bgWall3, base, 0.3) : base;
+}
+function room(night: boolean, sh: (c: string, d: number) => string, snow: boolean, A: PetArtColors['art'], id: string, wallK: string) {
+  const day = petRoomWallColor(wallK, A);
+  const wall = night ? mixC(A.bgRoomWallNight, day, 0.18) : sh(day, 0.05), wd = mixC(wall, A.black, 0.08), fr = night ? A.bgFrameNight : A.white;
   let h = `<path d="M-16,-20H${LW + 16}V232H-16Z M130,50H290V170H130Z M560,40H640V180H560Z" fill="${wall}" fill-rule="evenodd"/>`;
   for (let x = 0; x < LW; x += 24) { const wy = x >= 130 && x < 290 ? [50, 170] : x >= 560 && x < 640 ? [40, 180] : null; h += `<path d="${wy ? `M${x},-20h10V${wy[0]}H${x}ZM${x},${wy[1]}h10V232H${x}Z` : `M${x},-20h10V232H${x}Z`}" fill="${wd}" opacity=".35"/>`; }
   for (const [x, y, w, hh] of [[130, 50, 160, 120], [560, 40, 80, 140]]) {
@@ -1098,6 +1117,9 @@ function room(night: boolean, sh: (c: string, d: number) => string, snow: boolea
   h += `</g>`;
   h += `<g transform="translate(470,90)"><rect x="-20" y="-16" width="40" height="32" fill="${A.white}" stroke="${A.bgWoodDark}" stroke-width="3"/><path d="M-16,10L-4,-4L4,4L10,-2L16,10Z" fill="${A.season11}"/><circle cx="10" cy="-8" r="3" fill="${A.bgSign3}"/></g>`;
   h += `<g transform="translate(720,80)"><circle r="14" fill="${A.white}" stroke="${A.bgLampPole}" stroke-width="3"/><path d="M0,0V-9M0,0L6,3" stroke="${A.ink}" stroke-width="2" stroke-linecap="round"/></g>`;
+  /* 通往院子的門（寵物從這裡進出） */
+  const dr = night ? A.bgWoodNight : sh(A.bgWoodDark, 0.05), dl = mixC(dr, A.white, 0.18);
+  h += `<g transform="translate(0,232)"><rect x="0" y="-146" width="44" height="146" fill="${mixC(wall, A.black, 0.2)}"/><rect x="3" y="-142" width="38" height="142" rx="2" fill="${dr}"/><rect x="8" y="-132" width="28" height="54" rx="2" fill="${dl}"/><rect x="8" y="-70" width="28" height="56" rx="2" fill="${dl}"/><rect x="11" y="-128" width="22" height="20" fill="${A.bgGlassTint}" opacity=".5"/><circle cx="34" cy="-72" r="2.6" fill="${A.bgLampOn}"/><rect x="10" y="-20" width="24" height="20" rx="9" fill="${mixC(dr, A.black, 0.25)}"/></g>`;
   h += `<g transform="translate(690,232)"><path d="M-2,0V-110" stroke="${A.bgLampPole}" stroke-width="3"/><path d="M-16,-110H14L8,-134H-10Z" fill="${night ? A.bgLampOn : A.bgLampOff}"/><ellipse cx="0" cy="0" rx="12" ry="3" fill="${A.bgLampPole}"/>${night ? `<circle cx="-1" cy="-110" r="70" fill="url(#${id}lamp)"/>` : ''}</g>`;
   return h + `<rect x="-16" y="222" width="${LW + 32}" height="10" fill="${mixC(wall, A.black, 0.25)}"/>`;
 }
@@ -1110,8 +1132,8 @@ function groundSvg(B: PetScene, se: { g: string[]; leaf: string[] }, sh: (c: str
     h += `<rect ${full} fill="${c0}"/>`;
     for (let i = 0; i < 6; i++) h += `<rect x="${i * 140 - 16}" y="228" width="70" height="80" fill="${c1}" opacity=".18"/>`;
     for (let i = 0; i < 160; i++) { const x = g() * LW, y = 232 + Math.pow(g(), 0.8) * 66, s = 0.5 + (y - 228) / 50; h += `<path d="M${r(x)},${r(y)}l${r(1.5 * s)},${r(-6 * s)}l${r(1.2 * s)},${r(6 * s)}l${r(1.6 * s)},${r(-4.5 * s)}l${r(s)},${r(4.5 * s)}" fill="none" stroke="${i % 3 ? c1 : hi}" stroke-width="${r(1 + s * 0.4)}" stroke-linejoin="round"/>`; }
-    if (B.season === 'spring') for (let i = 0; i < 30; i++) h += `<circle cx="${r(g() * LW)}" cy="${r(236 + g() * 60)}" r="1.6" fill="${[A.white, A.bgPetal, A.bgPollen][i % 3]}"/>`;
-    if (B.season === 'autumn') for (let i = 0; i < 40; i++) h += `<ellipse rx="3" ry="1.6" transform="translate(${r(g() * LW)},${r(236 + g() * 60)}) rotate(${r(g() * 180)})" fill="${[A.season17, A.season18, A.stage5][i % 3]}"/>`;
+    if (petSeasonOf(B, Date.now()) === 'spring') for (let i = 0; i < 30; i++) h += `<circle cx="${r(g() * LW)}" cy="${r(236 + g() * 60)}" r="1.6" fill="${[A.white, A.bgPetal, A.bgPollen][i % 3]}"/>`;
+    if (petSeasonOf(B, Date.now()) === 'autumn') for (let i = 0; i < 40; i++) h += `<ellipse rx="3" ry="1.6" transform="translate(${r(g() * LW)},${r(236 + g() * 60)}) rotate(${r(g() * 180)})" fill="${[A.season17, A.season18, A.stage5][i % 3]}"/>`;
   } else if (gk === 'snow') {
     h += `<rect ${full} fill="${sh(A.bgSnow, 0.02)}"/><path d="M-16,232${Array.from({ length: 21 }, (_, i) => `Q${i * 40 + 4},${226 + (i % 2) * 3} ${i * 40 + 24},232`).join('')}V240H-16Z" fill="${A.white}"/>`;
     for (let i = 0; i < 40; i++) h += `<ellipse cx="${r(g() * LW)}" cy="${r(240 + g() * 56)}" rx="${r(8 + g() * 16)}" ry="2.5" fill="${sh(A.bgSnowShade, 0.05)}" opacity=".7"/>`;

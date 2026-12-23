@@ -57,7 +57,7 @@ export function PetTodayCard({ today }: { today: string }) {
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}，${note}`} onPress={() => router.push('/pet' as never)} testID="today-pet"
       style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.c.surface, borderRadius: t.radius.xl, borderWidth: 1, borderColor: t.c.border, overflow: 'hidden' }}>
       {locked ? null : (
-        <PetSceneImage id={mine?.id ?? 'new'} parts={mine?.parts ?? DEFAULT_PET_PARTS} scene={mine?.scene ?? DEFAULT_PET_SCENE} look={look} stage={mine?.level.stage ?? 0} time={petTimeOfDay(mine?.scene ?? DEFAULT_PET_SCENE)} height={84} dy={hop} />
+        <PetSceneImage id={mine?.id ?? 'new'} parts={mine?.parts ?? DEFAULT_PET_PARTS} scene={mine?.scene ?? DEFAULT_PET_SCENE} petId={mine?.id} look={look} stage={mine?.level.stage ?? 0} time={petTimeOfDay(mine?.scene ?? DEFAULT_PET_SCENE)} height={84} dy={hop} />
       )}
       <View style={{ flex: 1, gap: 2, paddingVertical: t.space[3], paddingRight: t.space[3], paddingLeft: locked ? t.space[3] : 0 }}>
         <Text style={[t.type.bodyStrong, { color: t.c.ink }]} numberOfLines={1}>{title}</Text>

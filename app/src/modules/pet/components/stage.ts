@@ -26,7 +26,8 @@ export interface PetStageInit {
 }
 
 export type PetStageCmd =
-  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean; routine?: PetRoutine; festival?: PetFestival | null }
+  /** go＝換了室內／戶外時播走出去、走進來（goLine＝邊走邊說的話） */
+  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean; routine?: PetRoutine; festival?: PetFestival | null; go?: boolean; goLine?: string }
   | { type: 'motion'; name: string }
   /** issue 199 家事的即時反應 */
   | { type: 'react'; kind: PetReactKind }
