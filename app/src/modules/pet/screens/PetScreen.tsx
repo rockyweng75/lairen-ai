@@ -176,8 +176,9 @@ function PetPage() {
     // 去朋友家或回家也播走出去、走進來
     const place = { pet: mine.id, where: atFriend && friendPet ? friendPet.id : 'home', space: view.space };
     const goLine = petStageMove(lastSpace.current, place, view.why, friendPet?.name);
+    const goHome = !!goLine && lastSpace.current?.where !== place.where;
     lastSpace.current = place;
-    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival, ...(goLine ? { go: true, goLine } : {}) });
+    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival, ...(goLine ? { go: true, goLine, goHome } : {}) });
   }, [ready, shownParts, festival, view.scene, atFriend, view.moods.join(), !!milestone, routine, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次

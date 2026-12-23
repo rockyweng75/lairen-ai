@@ -27,7 +27,7 @@ export interface PetStageInit {
 
 export type PetStageCmd =
   /** go＝換了室內／戶外時播走出去、走進來（goLine＝邊走邊說的話） */
-  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean; routine?: PetRoutine; festival?: PetFestival | null; go?: boolean; goLine?: string }
+  | { type: 'update'; parts?: PetParts; scene?: PetScene; look?: PetStageInit['look']; stage?: number; chirp?: boolean; habits?: unknown; favorite?: string; weatherMoods?: PetWeatherMood[]; anniv?: boolean; routine?: PetRoutine; festival?: PetFestival | null; go?: boolean; goLine?: string; /** 換了家（去朋友家、回家） */ goHome?: boolean }
   | { type: 'motion'; name: string }
   /** 走到傢俱旁邊使用（PET_FURN_USES） */
   | { type: 'furn'; k: string }

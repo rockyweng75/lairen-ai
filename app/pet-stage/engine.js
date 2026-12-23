@@ -1233,10 +1233,11 @@
         if (favAcc && !RM) { say(favAcc); for (let i = 0; i < 4; i++) spawn('heart', walkX + (Math.random() - 0.5) * 60, 185 + Math.random() * 20); }
         let sc = m.scene;
         /* 正在走出去：新場景先記著，走出畫面再換；又換回原本的空間就取消 */
-        if (sc && GO) { if (isIn(sc) === isIn(B)) GO = null; else { GO.scene = sc; sc = null; } }
+        if (sc && GO) { if (!m.goHome && !GO.home && isIn(sc) === isIn(B)) GO = null; else { GO.scene = sc; sc = null; } }
         const sceneChanged = !!sc && JSON.stringify(sc) !== JSON.stringify(B);
-        if (sceneChanged && m.go && isIn(sc) !== isIn(B) && !AR && !RM && !GAME && !FR && !busy() && !manualSleep) {
-          GO = { scene: sc }; sc = null;
+        /* goHome＝換了家（串門子去朋友家、回家）：室內戶外一樣也播；朋友在也一起走 */
+        if (sceneChanged && m.go && (m.goHome || isIn(sc) !== isIn(B)) && !AR && !RM && !GAME && (!FR || m.goHome) && !busy() && !manualSleep) {
+          GO = { scene: sc, home: !!m.goHome }; sc = null;
           const fx0 = walkX; play('goto', Math.max(0.8, (fx0 + 70) / 110)); act.to = -70; act.face = -1; act.goOut = true;
           if (FR && FR.ph !== 'out' && !RM) { FR.act = null; FR.ph = 'walk'; FR.t0 = performance.now() / 1000; FR.from = FR.x; FR.to = -150; FR.d = Math.max(0.8, (FR.x + 150) / 110); }
           if (m.goLine) say(m.goLine);
