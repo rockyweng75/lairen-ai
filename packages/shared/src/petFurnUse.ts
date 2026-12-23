@@ -27,17 +27,17 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
   fishtank: u('gazeout', 3, '（盯著魚缸裡游來游去的魚）'),
   swing: u('wag', 3.6, '（盪鞦韆，好開心）', -30, 'sway'),
   shelf: u('sniff', 2.4, '（翻翻小書櫃的書）'),
-  balloons: u('hop', 2, '（跳起來想抓氣球）'),
+  balloons: u('wag', 2.8, '（跳起來想抓氣球）'),
   tent: u('slowblink', 3, '（躲進帳篷，探出頭來）'),
   pool: u('shake', 2.4, '（在戲水池裡踩水）', 12, undefined, 'drop'),
   piano: u('hum', 3, '（踩著琴鍵叮叮咚咚）', 0, undefined, 'note'),
-  mailbox: u('sniff', 2.2, '（聞聞信箱有沒有信）'),
+  mailbox: u('sniff', 2.6, '（聞聞信箱有沒有信）'),
   bench: u('look', 3.2, '（坐在長椅上看風景）', -18),
   clock: u('headtilt', 2.4, '（聽落地鐘滴答滴答）'),
   hammock: u('doze', 4.5, '（躺在吊床上晃呀晃）', -26, 'sway', 'z'),
   telescope: u('headtilt', 2.6, '（湊到望遠鏡前看遠方）'),
   doghouse: u('doze', 3.6, '（趴在狗屋門口休息）', 0, undefined, 'z'),
-  scratcher: u('kick', 2.4, '（在貓抓板上磨爪子）'),
+  scratcher: u('kick', 2.8, '（在貓抓板上磨爪子）'),
   feeder: u('stuff', 2.2, '（從自動餵食器叼一口）', 0, undefined, 'heart'),
   waterer: u('lick', 2.2, '（在飲水機前喝幾口水）', 0, undefined, 'drop'),
   desk: u('scratchhead', 2.6, '（趴在書桌旁，好像在想事情）'),
@@ -47,7 +47,7 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
   tv: u('headtilt', 3.2, '（盯著電視看得入迷）'),
   fridge: u('sniff', 2.4, '（守在冰箱前面等點心）'),
   bathtub: u('slowblink', 4, '（泡在浴缸裡，好舒服）', -8, undefined, 'bubble'),
-  wardrobe: u('spin', 1.8, '（在衣櫃前轉一圈，挑衣服）'),
+  wardrobe: u('sniff', 2.8, '（扒開衣櫃門，探頭進去翻衣服）'),
   rocker: u('doze', 4, '（坐在搖椅上晃呀晃）', -20, 'rock', 'z'),
   beanbag: u('sprawl', 3.4, '（陷進懶骨頭裡）', -10),
   cradle: u('doze', 4, '（蜷在搖籃裡）', -14, 'rock', 'z'),
@@ -69,10 +69,10 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
 };
 
 /** 站在旁邊用的傢俱：看、聽、玩、取暖（站到中間會把傢俱整個擋住） */
-export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'cactus', 'globe', 'easel', 'radio', 'fan', 'heater'];
+export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'scratcher', 'cactus', 'globe', 'easel', 'radio', 'fan', 'heater'];
 
 /** 用側面圖做的傢俱：要面對傢俱做事的（正面朝鏡頭看起來像背對傢俱）；氣球、衣櫃、收音機、立燈是跳、轉圈、跳舞、瞇眼，維持正面 */
-export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'birdcage', 'cactus', 'globe', 'easel', 'fan', 'heater', 'slide'];
+export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'wardrobe', 'birdcage', 'scratcher', 'cactus', 'globe', 'easel', 'fan', 'heater', 'slide'];
 
 export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = Object.fromEntries(
   Object.entries(USES).map(([k, v]) => [k, { ...v, ...(PET_FURN_SIDE.includes(k as PetProp) ? { spot: 'side' as const } : {}), ...(PET_FURN_PROFILE.includes(k as PetProp) ? { profile: true as const } : {}) }]),
@@ -93,7 +93,7 @@ const fh = (mount: PetMountStyle, water: PetFurnHabit['water'], bounce: number, 
 export const PET_FURN_HABITS: Readonly<Record<PetParts['habit'], PetFurnHabit>> = {
   cat: fh('leap', 'hate', 1, { bathtub: '（不情願地泡進浴缸，耳朵都往後了）', pool: '（小心翼翼地踩水，一臉嫌棄）', scratcher: '（在貓抓板上用力磨爪子，好過癮）', cattree: '（輕輕一躍就上了貓跳台）', toybox: '（鑽進玩具箱裡只露出耳朵）', cushion: '（在坐墊上踩踩，再坐下來）' }),
   leopardcat: fh('leap', 'dip', 1.1, { cattree: '（三兩下就跳上貓跳台頂端）', pool: '（伸爪撥水，好像在抓魚）', scratcher: '（在貓抓板上磨爪子）' }),
-  dog: fh('bound', 'love', 1, { pool: '（衝進戲水池，水花四濺！）', bathtub: '（在浴缸裡開心地撲水）', scratcher: '（聞聞貓抓板，歪頭不懂怎麼用）', doghouse: '（鑽進狗屋，滿足地趴下）', sofa: '（跳上沙發翻肚子躺）' }),
+  dog: fh('bound', 'love', 1, { pool: '（衝進戲水池，水花四濺！）', bathtub: '（在浴缸裡開心地撲水）', scratcher: '（用前腳扒扒貓抓板，好像也挺好玩）', doghouse: '（鑽進狗屋，滿足地趴下）', sofa: '（跳上沙發翻肚子躺）' }),
   rabbit: fh('hop', 'hate', 1.25, { trampoline: '（在彈跳床上蹦蹦跳，扭腰飛跳）', tunnel: '（咻地鑽過隧道，兔子最愛）', pool: '（坐在池裡，耳朵垂下來，不太開心）', bathtub: '（縮在浴缸裡，好想出去）' }),
   hamster: fh('scramble', 'hate', 0.6, { toybox: '（在玩具箱裡挖呀挖）', tunnel: '（鑽隧道！倉鼠的最愛）', pool: '（在池子裡洗洗臉就想出來）', bathtub: '（扒著浴缸邊緣探頭）', cattree: '（手腳並用爬上貓跳台）' }),
   bird: fh('fly', 'bathe', 0.8, { pool: '（在水裡拍翅膀洗澡）', bathtub: '（站在浴缸裡拍翅膀洗澡）', swing: '（停在鞦韆上晃呀晃）', cattree: '（飛到貓跳台最上面）', birdcage: '（對著鳥籠裡的朋友唱歌）' }),
@@ -140,6 +140,9 @@ export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnT
   birdcage: [{ kind: 'rear', line: '（站起來湊近鳥籠，小鳥嚇得飛來飛去）' }],
   clock: [{ kind: 'paw', line: '（伸爪撥落地鐘的鐘擺）' }],
   globe: [{ kind: 'paw', line: '（用前腳把地球儀轉得飛快）' }],
+  /* 信箱在柱子上、衣櫃門要扒開：每次都站起來 */
+  mailbox: [{ kind: 'rear', always: true, line: '（站起來湊到信箱前聞聞有沒有信）' }],
+  wardrobe: [{ kind: 'rear', always: true, line: '（扒開衣櫃門，探頭進去翻衣服）' }],
   /* 吉他平放在地上：每隻動物都跳上去來回亂踩，每一步都叮噹響 */
   guitar: [{ kind: 'top', dy: -11, dx: 26, keys: true, always: true, line: '（跳上吉他亂踩，叮叮噹噹）' }],
 };

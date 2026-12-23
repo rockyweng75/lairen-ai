@@ -40,7 +40,7 @@
     crawl: { ent: 0.95, ext: 0.75, h: 1, crouch: 0, walk: 1, low: 0.22 }, tiptoe: { ent: 1.1, ext: 0.55, h: 3, crouch: 0, walk: 1, low: 0 } };
   const CRAWL = { tent: 1, doghouse: 1 };
   /* 樂器與畫架：站的那一側、往前靠多少（站起來前腳才碰得到）；dabs＝畫布上依序點上的顏料 */
-  const INSTR = { easel: { side: -1, lean: 10 } };
+  const INSTR = { easel: { side: -1, lean: 10 }, wardrobe: { side: -1, lean: 0 }, scratcher: { lean: 14 }, balloons: { lean: 0 } };
   const DABS = [[-12, -46, 'bgSign1'], [-6, -34, 'bgSign3'], [-14, -32, 'props3'], [-2, -44, 'bgSign2'], [-9, -52, 'pet15'], [-4, -28, 'bgSign5']];
   /* 傢俱的小把戲（站起來探頭、伸前腳、跳上去走來走去弄掉東西）：走過去前先挑好（跳上去的要站到旁邊準備起跳） */
   const TRICKS = INIT.furnTricks || {};
@@ -508,7 +508,7 @@
     /* 跳上去的傢俱：站在傢俱邊緣外面準備起跳 */
     if (mt) hw *= 0.85;
     /* 樂器、畫架固定站一側：吉他站琴身那側（琴頸斜向另一邊）、畫架避開調色盤、鼓避開鼓棒；其他依兩側各自的寬度 */
-    let sd = INSTR[k] ? INSTR[k].side : near;
+    let sd = INSTR[k] && INSTR[k].side ? INSTR[k].side : near;
     const ed = (d) => (mt ? hw : d < 0 ? hwL : hwR);
     if (PX + sd * (ed(sd) + ph) < 30 || PX + sd * (ed(sd) + ph) > 370) sd = -sd;
     return PX + sd * (ed(sd) + ph);
@@ -1213,7 +1213,10 @@
           /* 彈吉他、敲鼓、畫畫：往傢俱靠過去，前腳碰到的時候才有反應 */
           const I = INSTR[act.fk], qq = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), sd = PX >= act.from ? 1 : -1;
           walkX = act.from + sd * I.lean * furnK * qq;
-          if (act.fk === 'easel' && fa && fa.el) {
+          if (act.fk === 'scratcher') {
+            /* 磨爪子：每抓一下掉一點木屑 */
+            if (Math.sin(t * 12) > 0.9 && t - (act.lastFx || 0) > 0.2 && qq > 0.6) { act.lastFx = t; spawnAt('crumb', walkX + sd * 20 * furnK, r(252 + FD)); }
+          } else if (act.fk === 'easel' && fa && fa.el) {
             /* 畫畫：前腳在畫布上點一下就留下一點顏料（用完收起來） */
             if (!fa.paint) { fa.paint = document.createElementNS('http://www.w3.org/2000/svg', 'g'); fa.el.appendChild(fa.paint); }
             const n = Math.min(DABS.length, Math.floor(Math.max(0, p - 0.18) / 0.1));
@@ -1221,9 +1224,11 @@
           }
         } else if (TK && ph === 'mid' && !RM) {
           /* 往傢俱靠過去，前腳才搭得到 */
-          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? (act.fk === 'fishtank' ? 30 : 18) : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
+          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? ({ fishtank: 30, wardrobe: 26 }[act.fk] || 18) : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
           /* 站起來探頭、伸前腳：鳥籠的小鳥嚇得掉羽毛、鋼琴冒音符、鐘擺被撥得晃更快 */
           if (TK.keys && t - (act.lastKey || 0) > 0.32) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 30, r(255 - 70 * furnK + FD)); }
+          /* 衣櫃：左門往鉸鏈收（打開），探頭翻衣服時偶爾丟出一件 */
+          if (act.fk === 'wardrobe') furnFx(fa, 'door', `scaleX(${r(1 - 0.82 * Math.max(0, Math.min(1, p * 4, (1 - p) * 4)))})`);
           if (act.fk === 'birdcage' && t - (act.lastFx || 0) > 0.6) { act.lastFx = t; spawn('feather', PX + (Math.random() - 0.5) * 20, r(255 - 50 * furnK + FD)); }
           if (act.fk === 'clock' || act.fk === 'globe') furnFx(fa, null, `rotate(${r(Math.sin(t * 9) * 4 * qA)}deg)`);
         }
@@ -1265,6 +1270,15 @@
           if (ph === 'out' && !M.walk && u < Math.max(0.05, c0) && !act.ld2) { act.ld2 = 1; if (!RM) for (let i = 0; i < (M.heavy ? 4 : 2); i++) spawn('dust', walkX + (i - 0.5) * 12, 252 + FD); SND.hop(); }
           if (jp !== 'land') act.jump = { jp, fly: !!M.fly, f: u, face: ph === 'in' ? (PX >= gx ? 1 : -1) : (gx >= PX ? 1 : -1) };
           if (act.jump) act.face = act.jump.face;
+        }
+        /* 氣球：在旁邊連跳三下，前腳往上搆（靠氣球那隻舉高），最高點碰到繩子氣球晃一下；鳥飛起來拍翅 */
+        if (act.fk === 'balloons' && !RM) {
+          const j = jumpS(p, 24 * FHB.bounce * furnK + 6, 3), hi = Math.max(0, -j.y) / (24 * FHB.bounce * furnK + 6), sd = PX >= act.from ? 1 : -1;
+          y += j.y; sx *= j.sx; sy *= j.sy; walkX = act.from + sd * 14 * furnK * hi;
+          act.blHi = hi; act.blSq = j.sy < 0.97 ? 1 - j.sy : 0;
+          if (FHB.mount === 'fly') flap = Math.sin(t * 40) * 40 * Math.min(1, hi * 3);
+          if (hi > 0.9 && !act['bl' + Math.floor(p * 3)]) { act['bl' + Math.floor(p * 3)] = 1; act.blT = t; }
+          const bt = t - (act.blT || -9); furnFx(fa, 'bob', `rotate(${r(Math.sin(bt * 9) * 12 * Math.max(0, 1 - bt / 1.2))}deg)`);
         }
         /* 前緣：跳進去之後才蓋住寵物 */
         const fo = fu.fx === 'tunnel' ? 1 : TR ? (ph === 'mid' ? 1 : Math.max(0, Math.min(1, ((ph === 'in' ? pe : 1 - pe) - (CRAWL[act.fk] ? 0.3 : 0.55)) / 0.3))) : q;
@@ -1441,7 +1455,13 @@
           /* 敲鼓：身體微微站起，兩隻前腳輪流往下敲鼓面；彈吉他：近側前腳在琴身上下撥；畫畫：站起來、前腳伸到畫布上點 */
           const q2 = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), sg = tk >= 0 ? 1 : -1; let up = 0;
           L[2] = L[3] = [-8 * q2, 10 * q2];
-          { const d = Math.sin(t * 5); up = 32 * q2; L[0] = [-92 + d * 12, 8 + Math.max(0, d) * 16]; L[1] = [-50, 34]; hr = -4 * q2; eye = d > 0.8 ? 'happy' : 'open'; ears = 6; tail = Math.sin(t * 3) * 14; }
+          if (act.fk === 'balloons') {
+            /* 抓氣球：蹲低蓄力 → 起跳時身體往上仰、兩隻前腳朝氣球伸直、後腳蹬直 → 落地 */
+            const hi = act.blHi || 0, sq = Math.min(1, (act.blSq || 0) * 6); up = 55 * hi; L[0] = [-150 * hi - 10 * sq, 10 + 20 * sq]; L[1] = [-135 * hi - 10 * sq, 16 + 20 * sq]; L[2] = L[3] = [30 * hi - 30 * sq, 20 * hi + 60 * sq]; hr = -12 * hi; eye = hi > 0.6 ? 'wow' : 'open'; ears = -14 * hi; tail = 26 * hi;
+          } else if (act.fk === 'scratcher') {
+            /* 磨爪子：前低後高伸懶腰的姿勢，兩隻前腳輪流往後抓 */
+            const c = Math.sin(t * 12); up = -10 * q2; L[0] = [-52 + c * 26, 14]; L[1] = [-52 - c * 26, 14]; L[2] = L[3] = [6 * q2, 4]; hr = 10 * q2; eye = 'closed'; ears = -8; tail = 20 + Math.sin(t * 6) * 10;
+          } else { const d = Math.sin(t * 5); up = 32 * q2; L[0] = [-92 + d * 12, 8 + Math.max(0, d) * 16]; L[1] = [-50, 34]; hr = -4 * q2; eye = d > 0.8 ? 'happy' : 'open'; ears = 6; tail = Math.sin(t * 3) * 14; }
           $('ps').setAttribute('transform', `rotate(${r(-up * sg)},${r(-0.55 * (SMETA.hw || 40) * sg * SK)},0) scale(${r(tk * sx * SK * 100) / 100},${r(sy * SK * 100) / 100})`);
         } else if (act.trick && act.peek) {
           /* 在傢俱上面走到邊邊：低頭往下看（弄掉東西時嚇一跳） */

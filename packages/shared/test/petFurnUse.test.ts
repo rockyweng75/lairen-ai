@@ -100,18 +100,20 @@ describe('使用位置合理（不擋住傢俱、真的在裡面或上面）', (
 });
 
 describe('側面用傢俱', () => {
-  it('要面對傢俱做事的用側面圖：都站在旁邊（滑梯除外），氣球、衣櫃、收音機、立燈維持正面', () => {
+  it('要面對傢俱做事的用側面圖：都站在旁邊（滑梯除外），收音機、立燈、沙發、鞦韆維持正面', () => {
     for (const k of PET_FURN_PROFILE) {
       expect(PET_FURN_USES[k]!.profile, k).toBe(true);
       if (k !== 'slide') expect(PET_FURN_SIDE, k).toContain(k);
     }
-    for (const k of ['balloons', 'wardrobe', 'radio', 'floorlamp', 'sofa', 'swing'] as const) expect(PET_FURN_USES[k]!.profile, k).toBeUndefined();
+    for (const k of ['radio', 'floorlamp', 'sofa', 'swing'] as const) expect(PET_FURN_USES[k]!.profile, k).toBeUndefined();
   });
   it('舞台：側面傢俱維持側面圖，每個用到的動作都有側面版本', () => {
     const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
     expect(eng).toContain('(act && (act.fside || act.jump) && [0, 0])');
     const side = eng.slice(eng.indexOf('} else if (act && (act.fside || act.jump)) {'));
-    for (const k of PET_FURN_PROFILE) if (k !== 'slide') expect(side, k).toContain(`case '${PET_FURN_USES[k]!.motion}'`);
+    /* 滑梯、氣球、貓抓板有專屬側面姿勢（不靠基礎動作） */
+    for (const k of PET_FURN_PROFILE) if (!['slide', 'balloons', 'scratcher'].includes(k)) expect(side, k).toContain(`case '${PET_FURN_USES[k]!.motion}'`);
+    for (const k of ['balloons', 'scratcher']) expect(side, k).toContain(`act.fk === '${k}'`);
   });
 });
 
@@ -218,8 +220,8 @@ describe('樂器與畫架', () => {
   it('畫架避開調色盤，站起來前腳碰得到；吉他平放，每隻動物都跳上去亂踩', () => {
     expect(petFurnTricks('twbear', 'guitar')).toEqual([expect.objectContaining({ kind: 'top', always: true, keys: true })]);
     expect(js).toContain('const al = L.find((tr) => tr.always); if (al) return al;');
-    expect(js).toMatch(/const INSTR = \{ easel: \{ side: -1, lean: \d+ \} \}/);
-    expect(js).toContain('let sd = INSTR[k] ? INSTR[k].side : near;');
+    expect(js).toMatch(/const INSTR = \{ easel: \{ side: -1, lean: \d+ \}, wardrobe: \{ side: -1, lean: \d+ \}/);
+    expect(js).toContain('let sd = INSTR[k] && INSTR[k].side ? INSTR[k].side : near;');
   });
   it('畫畫在畫布上留下顏料（用完收起來）；跳上小鼓踩出聲音，鼓棒放在地上不浮空', () => {
     expect(PET_FURN_USES.drum!.dy).toBeLessThan(-20);
@@ -228,5 +230,20 @@ describe('樂器與畫架', () => {
     expect(js).toContain('fa.paint = document.createElementNS');
     expect(js).toContain('if (furnAnim.paint) furnAnim.paint.remove();');
     for (const c of ['bgSign1', 'bgSign2', 'bgSign3', 'bgSign5', 'props3', 'pet15']) expect(js).toContain(`'${c}'`);
+  });
+});
+
+describe('氣球、衣櫃、信箱、貓抓板', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('信箱、衣櫃每次都站起來（衣櫃門會打開）', () => {
+    expect(petFurnTricks('dog', 'mailbox')).toEqual([expect.objectContaining({ kind: 'rear', always: true })]);
+    expect(petFurnTricks('cat', 'wardrobe')).toEqual([expect.objectContaining({ kind: 'rear', always: true })]);
+    expect(js).toContain("if (act.fk === 'wardrobe') furnFx(fa, 'door'");
+  });
+  it('氣球跳起來往上搆、碰到會晃；貓抓板前腳輪流抓、掉木屑', () => {
+    expect(PET_FURN_PROFILE).toContain('balloons');
+    expect(PET_FURN_PROFILE).toContain('scratcher');
+    expect(js).toContain("furnFx(fa, 'bob', `rotate(");
+    expect(js).toContain("spawnAt('crumb'");
   });
 });
