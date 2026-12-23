@@ -26,6 +26,12 @@ export interface PetLookState { full: number; mood: number; clean: number; stage
 export const PET_STAGE_K: readonly number[] = [0.62, 0.82, 1];
 /** 用傢俱時寵物縮到跟傢俱相稱的大小（相對成熟期原寸，約坐在沙發上剛好到椅背）；幼體本來就小，縮得少 */
 export const PET_FURN_SIZE = 0.3;
+/** 遠景：傢俱擺在後面一排（往上移），寵物平常站在前景；去用傢俱時邊縮小邊走進遠景（PET_FAR_DY 為往上移的距離） */
+export const PET_FAR_DY = -14;
+/** 地面前景與遠景的分界（y） */
+export const PET_FAR_EDGE = 246;
+/** 留在前景的擺設（睡覺、吃飯用原本大小）；其餘傢俱、玩具、盆栽、路燈都在遠景 */
+export const PET_NEAR_PROPS: readonly string[] = ['bed', 'bowl'];
 /** 寵物在舞台上平常的大小（相對原寸）：跟傢俱相稱；帶出門（AR）不縮 */
 export const PET_HOME_ZOOM = 0.45;
 /** 用傢俱時再縮多少（相對平常大小）：跑向遠景，到成熟期原寸的 PET_FURN_SIZE */
@@ -1006,6 +1012,14 @@ export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's
   /* 地面 */
   L.ground += groundSvg(B, se, sh, night, rain, snow, indoor, A, id);
   L.ground += `<rect x="-16" y="228" width="${LW + 32}" height="80" fill="url(#${id}gnd)"/>`;
+  /* 前景與遠景：分界以上的遠景（擺傢俱）比較淡、偏天色；分界畫一道柔和的高光與陰影（草地是一排草叢，室內是地板接縫） */
+  {
+    const E = PET_FAR_EDGE, edge = sh(indoor ? A.bgWood : se.g[1], 0.05), dk = mixC(edge, A.black, indoor ? 0.22 : 0.18);
+    L.ground += indoor ? `<rect x="-16" y="228" width="${LW + 32}" height="${E - 228}" fill="${A.black}" opacity="${night ? 0.1 : 0.07}"/>` : `<rect x="-16" y="228" width="${LW + 32}" height="${E - 228}" fill="${sky[2]}" opacity=".16"/>`;
+    L.ground += `<rect x="-16" y="${E}" width="${LW + 32}" height="6" fill="${A.black}" opacity=".05"/><path d="M-16,${E}H${LW + 16}" stroke="${A.white}" stroke-width="1" opacity=".22"/>`;
+    if (!indoor && (B.ground === 'grass') && !snow) { const gg = seed(29); let d = ''; for (let x = -16; x < LW + 16; x += 7) { const hh = 3 + gg() * 4; d += `M${r(x)},${E + 1}l2,${r(-hh)}l2,${r(hh)}`; } L.ground += `<path d="${d}" fill="none" stroke="${dk}" stroke-width="1.2" stroke-linejoin="round" opacity=".5"/>`; }
+    else L.ground += `<path d="M-16,${E + 1}H${LW + 16}" stroke="${dk}" stroke-width="1.6" opacity="${indoor ? 0.6 : 0.35}"/>`;
+  }
   if (night && B.far === 'street') for (let x = 40; x < LW; x += 120) L.ground += `<ellipse cx="${x + 30}" cy="236" rx="46" ry="9" fill="${A.bgLampGlow}" opacity=".22"/>`;
   if (night && indoor) L.ground += `<ellipse cx="560" cy="250" rx="90" ry="22" fill="${A.bgLampGlow}" opacity=".18"/>`;
   if (!night && indoor && !gloom) L.ground += `<path d="M150,232H310L360,300H170Z" fill="${A.bgSunPatch}" opacity=".22"/>`;
@@ -1194,7 +1208,7 @@ export const PET_FURN_FRONT: Readonly<Record<string, { y: number; draw: (A: PetA
 /** 擺設 k 在 x 的前緣；沒有前緣的回空字串 */
 export function petFurnFrontSvg(k: string, x: number, C: PetArtColors): string {
   const f = PET_FURN_FRONT[k];
-  return f ? `<g transform="translate(${r(x)},${f.y})">${f.draw(C.art)}</g>` : '';
+  return f ? `<g transform="translate(${r(x)},${f.y + PET_FAR_DY})">${f.draw(C.art)}</g>` : '';
 }
 
 export function petPropsSvg(B: PetScene, look: { full: number; clean: number }, t: PetTime, ballX: number, ballK: string, C: PetArtColors): string {
@@ -1227,7 +1241,8 @@ export function petPropsSvg(B: PetScene, look: { full: number; clean: number }, 
   if (has('plant')) h += `<g data-k=\"plant\" transform=\"translate(${X('plant')},246)">${shd(12, 6)}<path d="M0,-18C-18,-40 -14,-56 0,-40C14,-58 20,-38 0,-18Z" fill="${A.season11}"/><path d="M0,-20C-22,-26 -24,-14 -2,-14Z" fill="${A.pet18}"/><path d="M-12,-16H12L9,6H-9Z" fill="${A.props16}"/><path d="M-12,-16H12" stroke="${A.props17}" stroke-width="3"/><path d="M0,-20Q-3,-32 0,-44M0,-22Q-10,-20 -18,-20" fill="none" stroke="${A.pet17}" stroke-width="1" opacity=".55"/><path d="M-8,-12l1.5,14" stroke="${A.white}" stroke-width="1.6" stroke-linecap="round" opacity=".35"/></g>`;
   if (has('ball')) h += `<g id="ballg" transform="translate(${r(ballX)},250)"><g id="ballr">${petBallSvg(ballK, C)}</g></g>`;
   if (look.clean < 30) for (const [x, y] of [[140, 280], [230, 290], [300, 276], [180, 268]]) h += `<circle cx="${x}" cy="${y}" r="3" fill="${A.pet7}" opacity=".45"/>`;
-  return h;
+  /* 遠景：傢俱整排往後（往上）移，前景留給寵物與窩、碗 */
+  return h.replace(/data-k="(\w+)" transform="translate\(([-\d.]+),([-\d.]+)\)/g, (m, k: string, x: string, y: string) => (PET_NEAR_PROPS.includes(k) ? m : `data-k="${k}" transform="translate(${x},${r(+y + PET_FAR_DY)})`));
 }
 
 /** 五種球 */

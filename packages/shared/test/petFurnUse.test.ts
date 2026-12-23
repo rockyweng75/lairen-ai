@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_PROFILE, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_PROFILE, PET_FAR_DY, PET_FAR_EDGE, PET_NEAR_PROPS, petSceneLayers, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -52,7 +52,7 @@ describe('傢俱前緣蓋住寵物', () => {
   it('有前緣的都是有專屬動作的擺設，畫在擺設的位置', () => {
     for (const k of Object.keys(PET_FURN_FRONT)) {
       expect(PET_FURN_USES[k as PetProp], k).toBeDefined();
-      expect(petFurnFrontSvg(k, 123, C)).toContain(`translate(123,${PET_FURN_FRONT[k].y})`);
+      expect(petFurnFrontSvg(k, 123, C)).toContain(`translate(123,${PET_FURN_FRONT[k].y + PET_FAR_DY})`); // 前緣跟著傢俱在遠景
     }
     expect(petFurnFrontSvg('sofa', 100, C)).toBe('');
   });
@@ -112,5 +112,26 @@ describe('側面用傢俱', () => {
     expect(eng).toContain('(act && act.fside && [0, 0])');
     const side = eng.slice(eng.indexOf('} else if (act && act.fside) {'));
     for (const k of PET_FURN_PROFILE) if (k !== 'slide') expect(side, k).toContain(`case '${PET_FURN_USES[k]!.motion}'`);
+  });
+});
+
+describe('前景與遠景', () => {
+  const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['sofa', 'tv', 'bed', 'bowl', 'plant'], layout: { sofa: 100, tv: 250 } }, { full: 80, clean: 80 }, 'day', 200, 'tennis', C);
+  const yOf = (k: string) => Number(new RegExp(`data-k="${k}" transform="translate\\([-\\d.]+,([-\\d.]+)\\)`).exec(svg)![1]);
+  it('傢俱在遠景（往上移、在分界以上），窩和碗留在前景', () => {
+    expect(PET_FAR_DY).toBeLessThan(0);
+    expect(yOf('sofa')).toBe(250 + PET_FAR_DY);
+    expect(yOf('tv')).toBeLessThanOrEqual(PET_FAR_EDGE);
+    expect(yOf('plant')).toBeLessThanOrEqual(PET_FAR_EDGE);
+    for (const k of PET_NEAR_PROPS) expect(yOf(k), k).toBeGreaterThan(PET_FAR_EDGE);
+  });
+  it('地面畫出前景與遠景的分界', () => {
+    for (const far of ['hill', 'window'] as const) expect(petSceneLayers({ ...DEFAULT_PET_SCENE, far, time: 'day', season: 'spring', weather: 'sunny' }, 'day', C).layers.ground, far).toContain(`M-16,${PET_FAR_EDGE}H`);
+  });
+  it('舞台：去用傢俱時邊縮小邊走進遠景，用完走回前景', () => {
+    const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+    expect(eng).toContain('act.far = [0, 1]');
+    expect(eng).toContain('act.far = [farK, 0]');
+    expect(eng).toContain('y += PET_FAR_DY * farK;');
   });
 });
