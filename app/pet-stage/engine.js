@@ -3,7 +3,7 @@
  * 顏色 C 與初始資料 INIT 由 App 在執行時注入（app/src/features/pet/PetStage.tsx）。
  * 互動與動作只在這台裝置播放：不影響狀態、不同步。
  */
-/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES, PET_STAGE_K, petEvolveShape, petFurnScale */
+/* global C, INIT, PET_BALL_R, PET_BALL_PHY, PET_GROUND_PHY, petBallStep, petThrowVelocity, petBallPickUp, petBallIdleEnd, petBallFirstCatch, petSvg, petSideSvg, petTurnSvg, PET_TURN_FRAMES, PET_TURN_SEC, petSceneSvg, petPropsSvg, petBallSvg, petFoodSvg, petHandSvg, petFxSvg, petSceneLayers, petParallax, PET_LAYERS, petEmoteSvg, petFaceOf, petFaceGrade, PET_EYE_MODES, PET_STAGE_K, petEvolveShape, petFurnScale, petFurnFrontSvg */
 (function () {
   const $ = (id) => document.getElementById(id);
   const r = (n) => Math.round(n * 10) / 10;
@@ -436,13 +436,14 @@
   function goFurn(k) {
     if (!FUSE[k] || !hasProp(k)) return;
     const to = Math.max(30, Math.min(370, petPropX(B, k)));
-    if (Math.abs(to - walkX) > 8) { play('goto', Math.min(2.6, 0.6 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; act.furn = k; }
+    /* 跑向遠景：走過去的路上慢慢變小（傢俱在後面一點），到了剛好跟傢俱相稱 */
+    if (Math.abs(to - walkX) > 8) { play('goto', Math.min(2.6, 0.8 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; act.furn = k; act.zoom = [1, petFurnScale(S.stage)]; }
     else useFurn(k);
   }
   /** 使用傢俱：播專屬動作（滑梯往右溜，靠右邊時往左） */
   function useFurn(k) {
     const fu = FUSE[k]; if (!fu || !hasProp(k)) return;
-    play(fu.motion, fu.sec); act.fu = fu; act.dir0 = walkX > 300 ? -1 : 1;
+    play(fu.motion, fu.sec); act.fu = fu; act.fk = k; act.dir0 = walkX > 300 ? -1 : 1;
     if (fu.line && Math.random() < 0.6) say(fu.line);
   }
   const playFace = (F) => { const list = FMOT[F] || []; if (!list.length) return false; const m = list[Math.floor(Math.random() * list.length)]; play(m[0], m[2]); if (m[3]) say(m[3]); return true; };
@@ -618,6 +619,7 @@
     /* 走出去途中被互動打斷：直接換場景 */
     if (GO && !(act && act.goOut)) { snapBg(); B = GO.scene; GO = null; drawBg(); }
     handOn = false; heldOn = false; furnK = 1;
+    if (!(act && act.fu) && $('furnF').firstChild) $('furnF').innerHTML = '';
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     /* 落地前腳（貓、狗、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
@@ -976,11 +978,16 @@
       if (n === 'snowpounce' && p > 0.9 && !act.once) { act.once = 1; for (let i = 0; i < 7; i++) spawn('flake', walkX + (Math.random() - 0.5) * 40, 248); }
       if (!AR && B.weather === 'snow' && !(SL && SL.indoor) && act.to != null && SIDE_GAIT[n] && t - lastPrint > 0.32) { lastPrint = t; spawn('print', walkX, 256); }
       /* 使用傢俱：坐上去的高度與額外動態、飄出小特效 */
+      /* 跑向遠景（變小）或走回前景（變大） */
+      if (act.zoom) { const e = ease(Math.min(1, p)); furnK = act.zoom[0] + (act.zoom[1] - act.zoom[0]) * e; }
       const fu = act.fu;
       if (fu) {
         const q = Math.min(1, p * 6) * Math.min(1, (1 - p) * 6);
-        /* 寵物比傢俱大很多：用傢俱時縮到相稱的大小，用完再變回來 */
-        furnK = 1 - (1 - petFurnScale(S.stage)) * q;
+        /* 用傢俱時維持跟傢俱相稱的大小（走過去時已經縮好；原地使用時才在這裡縮） */
+        furnK = petFurnScale(S.stage) + (1 - petFurnScale(S.stage)) * (act.zoomed ? 0 : 1 - Math.min(1, p * 6));
+        /* 浴缸、搖籃等的前緣蓋在寵物前面（淡入淡出） */
+        if (!act.front) { act.front = 1; $('furnF').innerHTML = petFurnFrontSvg(act.fk, petPropX(B, act.fk), C); }
+        $('furnF').setAttribute('opacity', r(q * 100) / 100);
         if (fu.fx === 'slide') { y += fu.dy * (1 - p); walkX = act.from + act.dir0 * 60 * ease(p); rot += act.dir0 * 18 * (1 - p); }
         else y += fu.dy * q;
         if (!RM && fu.fx === 'rock') rot += Math.sin(t * 2.4) * 6 * q;
@@ -989,7 +996,7 @@
         if (!RM && fu.fx === 'bob') y += Math.sin(t * 4) * 9 * q;
         if (fu.spawn && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40, 205 + fu.dy); }
       }
-      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk) useFurn(fk); else if (nx) play(nx[0], nx[1]); }
+      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn, zoomed = !!act.zoom, usedFu = act.fu && furnK < 0.999; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk) { useFurn(fk); if (act && act.fu) act.zoomed = zoomed; } else if (usedFu) { /* 用完走回前景、變回原本大小 */ const to = Math.max(60, Math.min(340, walkX + (walkX > 200 ? -50 : 50))); play('goto', 0.9); act.to = to; act.face = to < walkX ? -1 : 1; act.zoom = [furnK, 1]; } else if (nx) play(nx[0], nx[1]); }
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */

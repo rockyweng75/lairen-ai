@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petPropX, PET_FURN_SIZE, PET_STAGE_K, type PetProp } from '../src';
+const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, PET_FURN_SIZE, PET_STAGE_K, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -15,7 +16,7 @@ describe('傢俱的專屬動作', () => {
       expect(PET_FURN_MOTIONS as readonly string[], k).toContain(u.motion);
       expect(u.line, k).toMatch(/^（.+）$/);
       expect(u.sec, k).toBeGreaterThan(1);
-      expect(u.dy, k).toBeLessThanOrEqual(0);
+      expect(u.dy, k).toBeLessThanOrEqual(Math.max(0, (PET_FURN_FRONT[k]?.y ?? 255) - 255)); // 戲水池在前面一點：走進池裡
       expect(u.dy, k).toBeGreaterThanOrEqual(-45);
       expect(petPropX({}, k), k).toBeGreaterThanOrEqual(20);
     }
@@ -39,5 +40,22 @@ describe('用傢俱時寵物大小跟傢俱相稱', () => {
   });
   it('舞台引擎套用縮放', () => {
     expect(readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8')).toContain('petFurnScale(S.stage)');
+  });
+});
+
+const C = { palettes: tokens.pet.palettes.map((p: { value: string[] }) => p.value), art: tokens.pet.art } as unknown as PetArtColors;
+describe('傢俱前緣蓋住寵物', () => {
+  it('有前緣的都是有專屬動作的擺設，畫在擺設的位置', () => {
+    for (const k of Object.keys(PET_FURN_FRONT)) {
+      expect(PET_FURN_USES[k as PetProp], k).toBeDefined();
+      expect(petFurnFrontSvg(k, 123, C)).toContain(`translate(123,${PET_FURN_FRONT[k].y})`);
+    }
+    expect(petFurnFrontSvg('sofa', 100, C)).toBe('');
+  });
+  it('舞台在寵物上面一層畫前緣，走過去時跑向遠景變小', () => {
+    const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+    expect(eng).toContain('petFurnFrontSvg(act.fk');
+    expect(eng).toContain('act.zoom = [1, petFurnScale(S.stage)]');
+    expect(readFileSync(resolve(__dirname, '../../../app/scripts/gen-pet-stage.js'), 'utf8')).toMatch(/id="pp">.*<\/g><g id="furnF">/);
   });
 });

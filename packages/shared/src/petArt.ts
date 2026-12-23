@@ -1172,6 +1172,22 @@ export const PET_PROP_X: Readonly<Record<string, number>> = { bed: 78, bowl: 330
 export const petPropX = (B: { layout?: Partial<Record<string, number>> }, k: string): number => B.layout?.[k] ?? PET_PROP_X[k] ?? 200;
 
 /** 擺設：碗反映飽足、窩反映乾淨、夜晚路燈會亮；球在 ballX；位置依 petPropX（地墊最先畫，壓在其他擺設下面） */
+/**
+ * 用傢俱時蓋在寵物前面的前緣（浴缸、搖籃、玩具箱、戲水池）：寵物看起來在裡面，而不是坐在外面。
+ * 座標以擺設的錨點為原點（與 petPropsSvg／petFurnitureSvg 畫的位置對齊）。
+ */
+export const PET_FURN_FRONT: Readonly<Record<string, { y: number; draw: (A: PetArtColors['art']) => string }>> = {
+  bathtub: { y: 256, draw: (A) => `<path d="M-40,-26H40Q40,0 24,0H-24Q-40,0 -40,-26Z" fill="${A.white}" stroke="${petDarken(A.props2, 0.35)}" stroke-width="1.3"/><path d="M-34,-2l-4,6M34,-2l4,6" stroke="${A.props3}" stroke-width="3" stroke-linecap="round"/><path d="M-42,-26H42" stroke="${A.props2}" stroke-width="3" stroke-linecap="round"/>${[[-26, -28, 6], [-14, -30, 7], [16, -30, 7], [28, -28, 5]].map(([x, y, rr]) => `<circle cx="${x}" cy="${y}" r="${rr}" fill="${A.fx4}" stroke="${A.fx5}" stroke-width=".8"/>`).join('')}` },
+  cradle: { y: 256, draw: (A) => `<path d="M-30,-34Q-30,-8 0,-8Q30,-8 30,-34Z" fill="${A.props7}" stroke="${petDarken(A.props7, 0.35)}" stroke-width="1.3"/>${[-20, -10, 0, 10, 20].map((x) => `<path d="M${x},-10V-34" stroke="${petDarken(A.props7, 0.2)}" stroke-width="1"/>`).join('')}<path d="M-30,-34H30" stroke="${A.props9}" stroke-width="2.6" stroke-linecap="round"/>` },
+  toybox: { y: 258, draw: (A) => `<rect x="-22" y="-28" width="44" height="28" rx="3" fill="${A.props16}" stroke="${A.props17}" stroke-width="1.4"/><path d="M-20,-19h40M-20,-10h40" stroke="${A.props17}" stroke-width=".9" opacity=".5"/>` },
+  pool: { y: 270, draw: (A) => `<path d="M-48,0A48,12 0 0 0 48,0L42,-1A42,8.5 0 0 1 -42,-1Z" fill="${A.props10}"/><path d="M-42,-1A42,8.5 0 0 0 42,-1A42,4 0 0 0 -42,-1Z" fill="${A.props15}" opacity=".75"/><path d="M-30,3q6,-2 12,0t12,0M8,4q6,-2 12,0" fill="none" stroke="${A.white}" stroke-width="1.2" opacity=".7"/>` },
+};
+/** 擺設 k 在 x 的前緣；沒有前緣的回空字串 */
+export function petFurnFrontSvg(k: string, x: number, C: PetArtColors): string {
+  const f = PET_FURN_FRONT[k];
+  return f ? `<g transform="translate(${r(x)},${f.y})">${f.draw(C.art)}</g>` : '';
+}
+
 export function petPropsSvg(B: PetScene, look: { full: number; clean: number }, t: PetTime, ballX: number, ballK: string, C: PetArtColors): string {
   const has = (k: string) => (B.props as readonly string[]).includes(k), X = (k: string) => r(petPropX(B, k)), A = C.art;
   let h = '';

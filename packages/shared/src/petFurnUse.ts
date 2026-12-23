@@ -27,7 +27,7 @@ export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = {
   shelf: u('sniff', 2.4, '（翻翻小書櫃的書）'),
   balloons: u('hop', 2, '（跳起來想抓氣球）'),
   tent: u('slowblink', 3, '（躲進帳篷，探出頭來）'),
-  pool: u('shake', 2.4, '（在戲水池裡踩水）', -2, undefined, 'drop'),
+  pool: u('shake', 2.4, '（在戲水池裡踩水）', 12, undefined, 'drop'),
   piano: u('hum', 3, '（踩著琴鍵叮叮咚咚）', 0, undefined, 'note'),
   mailbox: u('sniff', 2.2, '（聞聞信箱有沒有信）'),
   bench: u('look', 3.2, '（坐在長椅上看風景）', -18),
