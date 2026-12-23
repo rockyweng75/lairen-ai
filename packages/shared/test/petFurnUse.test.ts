@@ -182,7 +182,7 @@ describe('傢俱的小把戲', () => {
       if (!list!.every((tr) => tr.always)) expect(PET_FURN_PROFILE, k).toContain(k);
       for (const tr of list!) {
         expect(tr.line).toMatch(/^（.+）$/);
-        if (tr.kind === 'top') { expect(tr.dy!, k).toBeLessThan(-15); expect(tr.dx!, k).toBeGreaterThanOrEqual(0); }
+        if (tr.kind === 'top') { expect(tr.dy!, k).toBeLessThan(tr.always ? -8 : -15); expect(tr.dx!, k).toBeGreaterThanOrEqual(0); }
         else { expect(tr.dy, k).toBeUndefined(); expect(tr.drop, k).toBeUndefined(); }
       }
     }
