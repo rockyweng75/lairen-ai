@@ -472,6 +472,14 @@
     if (ZM < 1 && y < 250 && Math.abs(x - walkX) < 90 * ZM) { x = walkX + (x - walkX) / ZM; y = 255 + (y - 255) / ZM; }
     spawn(type, x, y, txt);
   }
+  /** 電風扇的風：往 dir 方向飄，邊飄邊淡出 */
+  function spawnWind(x, y, dir) {
+    if (RM) return;
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    el.innerHTML = `<g transform="scale(${dir},1)">${petFxSvg('wind', C)}</g>`;
+    $('fx').appendChild(el);
+    fx.push({ el, type: 'wind', x, y, vx: dir * 70, vy: 0, t0: performance.now() / 1000, life: 0.7, ph: Math.random() * 6 });
+  }
   /** 寵物弄掉的東西：從傢俱邊緣掉到地上，翻倒、揚塵 */
   function spawnFall(type, x, y, floor, sd, vx = 24, vy = -30) {
     if (RM) return;
@@ -516,7 +524,7 @@
   /** 使用傢俱：播專屬動作（滑梯往右溜，靠右邊時往左） */
   /* 傢俱跟著動：找到擺設圖層裡的那件傢俱（data-k），套額外的變形；用完還原 */
   let furnAnim = null;
-  const WET = { bathtub: 1, pool: 1 }, LIEON = { rug: 1, cushion: 1, beanbag: 1 };
+  const WET = { bathtub: 1, pool: 1 }, LIEON = { rug: 1, cushion: 1, beanbag: 1, sofa: 1 };
   let hideShadow = false, wetUntil = 0;
   const furnEl = (k) => (furnAnim && furnAnim.k === k ? furnAnim : (furnReset(), (furnAnim = { k, el: $('props').querySelector(`[data-k="${k}"]`) })));
   function furnFx(fa, child, tf) {
@@ -532,6 +540,8 @@
     if (furnAnim.child) { furnAnim.child.style.animation = ''; furnAnim.child.style.transform = ''; }
     if (furnAnim.attr) furnAnim.attr[0].setAttribute('transform', furnAnim.attr[1]);
     if (furnAnim.paint) furnAnim.paint.remove();
+    if (furnAnim.cordEl) furnAnim.cordEl.style.transform = '';
+    if (furnAnim.glowEl) furnAnim.glowEl.setAttribute('opacity', '0');
     furnAnim = null;
   }
   function useFurn(k) {
@@ -1224,11 +1234,18 @@
           }
         } else if (TK && ph === 'mid' && !RM) {
           /* 往傢俱靠過去，前腳才搭得到 */
-          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? ({ fishtank: 30, wardrobe: 26 }[act.fk] || 18) : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
+          walkX = act.from + (PX >= act.from ? 1 : -1) * (TK.kind === 'rear' ? ({ fishtank: 30, wardrobe: 26, floorlamp: 28 }[act.fk] || 18) : 8) * furnK * Math.max(0, Math.min(1, p * 5, (1 - p) * 5));
           /* 站起來探頭、伸前腳：鳥籠的小鳥嚇得掉羽毛、鋼琴冒音符、鐘擺被撥得晃更快 */
           if (TK.keys && t - (act.lastKey || 0) > 0.32) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 30, r(255 - 70 * furnK + FD)); }
           /* 衣櫃：左門往鉸鏈收（打開），探頭翻衣服時偶爾丟出一件 */
           if (act.fk === 'wardrobe') furnFx(fa, 'door', `scaleX(${r(1 - 0.82 * Math.max(0, Math.min(1, p * 4, (1 - p) * 4)))})`);
+          /* 立燈：撥一下拉繩（晃動），燈就切換亮暗 */
+          if (act.fk === 'floorlamp' && fa && fa.el) {
+            if (Math.sin(t * 9) > 0.95 && t - (act.lastFx || 0) > 0.45) { act.lastFx = t; act.lampOn = !act.lampOn; SND.pat && SND.pat(); }
+            const cd = fa.el.querySelector('.cord'), gl = fa.el.querySelector('.glow'), bt = t - (act.lastFx || -9);
+            if (cd) { cd.style.transform = `rotate(${r(Math.sin(bt * 12) * 18 * Math.max(0, 1 - bt))}deg)`; fa.cordEl = cd; }
+            if (gl) { gl.setAttribute('opacity', act.lampOn ? '0.45' : '0'); fa.glowEl = gl; }
+          }
           if (act.fk === 'birdcage' && t - (act.lastFx || 0) > 0.6) { act.lastFx = t; spawn('feather', PX + (Math.random() - 0.5) * 20, r(255 - 50 * furnK + FD)); }
           if (act.fk === 'clock' || act.fk === 'globe') furnFx(fa, null, `rotate(${r(Math.sin(t * 9) * 4 * qA)}deg)`);
         }
@@ -1292,6 +1309,8 @@
         if (fu.spawn && ph === 'mid' && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40 * furnK, r(255 + fu.dy - 110 * furnK + FD)); }
         if (!RM && ph === 'mid') {
           const sd = PX >= act.from ? 1 : -1;
+          /* 電風扇：風一陣一陣往寵物吹 */
+          if (act.fk === 'fan' && t - (act.lastWd || 0) > 0.3) { act.lastWd = t; spawnWind(PX - sd * 14, r(204 + FD + (Math.random() - 0.5) * 16), -sd); }
           /* 飲水機：舔水時嘴邊濺小水滴 */
           if (act.fk === 'waterer' && t - (act.lastSp || 0) > 0.45) { act.lastSp = t; spawnAt('drop', walkX + sd * 22 * furnK, r(255 - 14 * furnK + FD)); }
           /* 自動餵食器：一開始飼料從出口掉進碗裡；吃的時候嘴邊掉碎屑。野餐墊吃點心也掉碎屑 */
@@ -1458,7 +1477,7 @@
           const q2 = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), K = act.trick.kind, up = (K === 'rear' ? 38 : 16) * q2 * w;
           L[2] = L[3] = [-10 * q2, 12 * q2];
           if (K === 'rear') {
-            const tap = act.fk === 'tv' || act.fk === 'fridge' || act.fk === 'shelf';
+            const tap = act.fk === 'tv' || act.fk === 'fridge' || act.fk === 'shelf' || act.fk === 'floorlamp';
             L[0] = tap ? [-74 + Math.sin(t * 9) * 14 * w, 18] : [-60 + Math.sin(t * 3) * 4 * w, 30]; L[1] = [-54, 36];
             hr = 20 * q2; ears = 8; tail = Math.sin(t * 5) * 16 * w; eye = p > 0.25 && p < 0.75 && (act.fk === 'fishtank' || act.fk === 'birdcage') ? 'wow' : 'open';
             /* 魚缸：整隻貼在缸壁上，兩隻前腳平貼玻璃、鼻子壓上去，眼睛跟著魚轉 */

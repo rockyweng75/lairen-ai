@@ -100,12 +100,12 @@ describe('使用位置合理（不擋住傢俱、真的在裡面或上面）', (
 });
 
 describe('側面用傢俱', () => {
-  it('要面對傢俱做事的用側面圖：都站在旁邊（滑梯除外），收音機、立燈、沙發、鞦韆維持正面', () => {
+  it('要面對傢俱做事的用側面圖：都站在旁邊（滑梯除外），收音機、暖爐、沙發、鞦韆維持正面', () => {
     for (const k of PET_FURN_PROFILE) {
       expect(PET_FURN_USES[k]!.profile, k).toBe(true);
       if (k !== 'slide') expect(PET_FURN_SIDE, k).toContain(k);
     }
-    for (const k of ['radio', 'floorlamp', 'sofa', 'swing'] as const) expect(PET_FURN_USES[k]!.profile, k).toBeUndefined();
+    for (const k of ['radio', 'heater', 'sofa', 'swing'] as const) expect(PET_FURN_USES[k]!.profile, k).toBeUndefined();
   });
   it('舞台：側面傢俱維持側面圖，每個用到的動作都有側面版本', () => {
     const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
@@ -253,5 +253,17 @@ describe('傢俱的小細節', () => {
   it('玩具箱丟出玩具、仙人掌扎到往後彈、飲水機嘴邊濺水、餵食器掉飼料、望遠鏡會轉、坐墊先踩踩', () => {
     for (const k of ['toyball', 'bone', 'toystar']) { expect(petFxSvg(k, C), k).toMatch(/^<(circle|path)/); expect(js).toContain(`'${k}'`); }
     for (const s of ["act.fk === 'cactus' && p > 0.35", "act.fk === 'waterer' && t - (act.lastSp", "act.fk === 'feeder' && !act.kib", "act.fk === 'telescope'", "act.fk === 'cushion' && pm > 0.22"]) expect(js).toContain(s);
+  });
+});
+
+describe('立燈、電風扇、暖爐、沙發', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('立燈站起來撥拉繩、燈一亮一暗（用完熄掉）；電風扇吹風；暖爐趴著睡；沙發先轉圈', () => {
+    expect(petFurnTricks('cat', 'floorlamp')).toEqual([expect.objectContaining({ kind: 'rear', always: true })]);
+    expect(js).toContain("if (furnAnim.glowEl) furnAnim.glowEl.setAttribute('opacity', '0');");
+    expect(petFxSvg('wind', C)).toMatch(/^<path/);
+    expect(js).toContain('function spawnWind(');
+    expect(PET_FURN_USES.heater!.motion).toBe('doze');
+    expect(js).toContain('sofa: 1 };');
   });
 });

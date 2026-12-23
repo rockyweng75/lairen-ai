@@ -43,7 +43,7 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
   desk: u('scratchhead', 2.6, '（趴在書桌旁，好像在想事情）'),
   chair: u('look', 3, '（跳上椅子坐好）', -22),
   table: u('sniff', 2.2, '（聞聞小圓桌上有什麼）'),
-  floorlamp: u('slowblink', 2.6, '（在立燈下瞇著眼）'),
+  floorlamp: u('slowblink', 3, '（伸爪撥立燈的拉繩，燈一亮一暗）'),
   tv: u('headtilt', 3.2, '（盯著電視看得入迷）'),
   fridge: u('sniff', 2.4, '（守在冰箱前面等點心）'),
   bathtub: u('slowblink', 4, '（泡在浴缸裡，好舒服）', -8, undefined, 'bubble'),
@@ -59,7 +59,7 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
   drum: u('wag', 3, '（跳上小鼓，咚咚咚踩出聲音）', -25),
   radio: u('dance', 3, '（跟著收音機跳舞）', 0, undefined, 'note'),
   fan: u('slowblink', 3, '（對著電風扇吹涼風）'),
-  heater: u('slowblink', 3.2, '（靠在暖爐旁取暖）'),
+  heater: u('doze', 4, '（趴在暖爐旁取暖，舒服得睡著了）', 0, undefined, 'z'),
   parasol: u('sprawl', 3.2, '（躲在海灘傘下乘涼）'),
   picnic: u('stuff', 2.6, '（在野餐墊上吃點心）', 0, undefined, 'heart'),
   slide: u('hop', 3, '（咻～溜下滑梯）', -36, 'slide'),
@@ -72,7 +72,7 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
 export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'scratcher', 'cactus', 'globe', 'easel', 'radio', 'fan', 'heater'];
 
 /** 用側面圖做的傢俱：要面對傢俱做事的（正面朝鏡頭看起來像背對傢俱）；氣球、衣櫃、收音機、立燈是跳、轉圈、跳舞、瞇眼，維持正面 */
-export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'wardrobe', 'birdcage', 'scratcher', 'cactus', 'globe', 'easel', 'fan', 'heater', 'slide'];
+export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'floorlamp', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'wardrobe', 'birdcage', 'scratcher', 'cactus', 'globe', 'easel', 'fan', 'slide'];
 
 export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = Object.fromEntries(
   Object.entries(USES).map(([k, v]) => [k, { ...v, ...(PET_FURN_SIDE.includes(k as PetProp) ? { spot: 'side' as const } : {}), ...(PET_FURN_PROFILE.includes(k as PetProp) ? { profile: true as const } : {}) }]),
@@ -141,6 +141,7 @@ export const PET_FURN_TRICKS: Readonly<Partial<Record<PetProp, readonly PetFurnT
   clock: [{ kind: 'paw', line: '（伸爪撥落地鐘的鐘擺）' }],
   globe: [{ kind: 'paw', line: '（用前腳把地球儀轉得飛快）' }],
   /* 信箱在柱子上、衣櫃門要扒開：每次都站起來 */
+  floorlamp: [{ kind: 'rear', always: true, line: '（站起來撥立燈的拉繩，燈一亮一暗）' }],
   mailbox: [{ kind: 'rear', always: true, line: '（站起來湊到信箱前聞聞有沒有信）' }],
   wardrobe: [{ kind: 'rear', always: true, line: '（扒開衣櫃門，探頭進去翻衣服）' }],
   /* 吉他平放在地上：每隻動物都跳上去來回亂踩，每一步都叮噹響 */
