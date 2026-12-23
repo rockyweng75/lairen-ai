@@ -65,6 +65,8 @@ export type PetStageEvent =
   | { type: 'interacted'; kind: PetInteractKind }
   | { type: 'busy'; kind: PetInteractKind | null }
   | { type: 'grab'; on: boolean }
+  /** 點了傢俱，寵物走過去使用 */
+  | { type: 'furn'; k: string }
   | { type: 'haptic'; kind: PetHapticKind };
 export type PetGameKind = 'seek' | 'catch';
 export type PetHapticKind = 'light' | 'medium' | 'heavy' | 'success';

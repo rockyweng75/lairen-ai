@@ -159,8 +159,8 @@ export function PetCustomizeSheet({ visible, onClose, initial, level, adopting, 
             </View>
           ))}
           {hint(indoor
-            ? '可複選。碗反映飽足、窩反映乾淨；晚上、下雨、太熱太冷時寵物會待在室內。掛畫、掛鐘、相框牆只在室內出現；室內的天氣只出現在窗外。'
-            : '可複選。天氣好的時候寵物會跑到戶外玩；夜晚路燈會亮。背景裝置位置固定，大多只在戶外出現。')}
+            ? '可複選。在舞台上點傢俱，寵物會走過去用（坐沙發、泡浴缸…）。碗反映飽足、窩反映乾淨；晚上、下雨、太熱太冷時寵物會待在室內。掛畫、掛鐘、相框牆只在室內出現；室內的天氣只出現在窗外。'
+            : '可複選。在舞台上點鞦韆、彈跳床等，寵物會走過去玩。天氣好的時候寵物會跑到戶外玩；夜晚路燈會亮。背景裝置位置固定，大多只在戶外出現。')}
           {fav && persona ? hint(`${persona[1]}的寵物最愛：${favNames('props')}；擺出來牠常會走過去。`, `${pre}-fav-props`) : null}
           {placed.length ? (
             <View style={{ gap: t.space[2], paddingTop: t.space[2] }} testID={`${pre}-layout`}>

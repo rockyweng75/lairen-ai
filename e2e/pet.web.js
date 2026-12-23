@@ -220,8 +220,13 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByText('復原').click();
     await p.waitForTimeout(500);
     // 換成待在戶外：寵物先走出去，再換成戶外場景
-    // 傢俱專屬動作：叫寵物去坐椅子（坐上去會變高）
-    await p.evaluate(() => document.querySelector('[data-testid="pet-stage"] iframe').contentWindow.postMessage({ petCmd: { type: 'furn', k: 'chair' } }, '*'));
+    // 傢俱專屬動作：在舞台上點椅子，寵物走過去坐上去（坐上去會變高）
+    {
+      const stageFrame = p.frames().find((f) => f !== p.mainFrame() && f.parentFrame() === p.mainFrame());
+      const ifr = await p.getByTestId('pet-stage').locator('iframe').boundingBox();
+      const pt = await stageFrame.evaluate(() => { const svg = document.querySelector('svg'), m = svg.getScreenCTM(), q = svg.createSVGPoint(); q.x = 72 /* 椅子預設在 110，點左邊一點避開寵物 */; q.y = 240; const c = q.matrixTransform(m); return { x: c.x, y: c.y }; });
+      await p.mouse.click(ifr.x + pt.x, ifr.y + pt.y);
+    }
     let sat = false;
     for (let i = 0; i < 30 && !sat; i++) { await p.waitForTimeout(200); const tr = await frame.locator('#pp').getAttribute('transform'); sat = Number((/translate\([^,]+,([\d.]+)\)/.exec(tr) || [])[1]) < 240; }
     check(sat, '傢俱專屬動作：寵物走到椅子坐上去');

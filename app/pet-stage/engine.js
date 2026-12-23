@@ -55,7 +55,7 @@
     /* 躲貓貓沒點到箱子：照樣可以左右拖曳環顧（寵物躲著，不開始摸頭） */
     if (GAME) { if (!AR) { drag = { x: e.clientX, id: e.pointerId }; dragged = false; } return; }
     if (gestureDown(f, e)) { fin = f; post({ type: 'grab', on: true }); try { SVG.setPointerCapture(e.pointerId); } catch (er) { /* 不支援就算了 */ } return; }
-    if (!AR) { drag = { x: e.clientX, id: e.pointerId }; dragged = false; }
+    if (!AR) { drag = { x: e.clientX, id: e.pointerId, cx: e.clientX, cy: e.clientY }; dragged = false; }
   });
   SVG.addEventListener('pointermove', (e) => {
     if (fin && fin.id === e.pointerId) {
@@ -72,7 +72,29 @@
     const W = SVG.clientWidth || innerWidth || 400, Hh = SVG.clientHeight || innerHeight || 300;
     camX -= dx * Math.min(400, 300 * W / Hh) / W; manualUntil = Math.max(manualUntil, performance.now() + 6000);
   });
-  const end = (e) => { if (fin && fin.id === e.pointerId) { gestureUp(fin); fin = null; post({ type: 'grab', on: false }); return; } drag = null; };
+  const end = (e) => {
+    if (fin && fin.id === e.pointerId) { gestureUp(fin); fin = null; post({ type: 'grab', on: false }); return; }
+    /* 輕點傢俱（沒有拖曳）：寵物走過去使用 */
+    if (e.type === 'pointerup' && drag && drag.id === e.pointerId && drag.cx != null && !dragged && !GAME) tapFurn(drag.cx, drag.cy);
+    drag = null;
+  };
+  /** 點到哪個有專屬動作的傢俱（舞台座標；橫向 ±46 內取最近的，高度 130～290） */
+  function furnAt(cx, cy) {
+    const q = clientToStage(cx, cy);
+    if (q.y < 130 || q.y > 290) return null;
+    let best = null, bd = 47;
+    for (const k of Object.keys(FUSE)) { if (!hasProp(k)) continue; const d = Math.abs(wrapD(q.x - petPropX(B, k))); if (d < bd) { bd = d; best = k; } }
+    return best ? { k: best, q } : null;
+  }
+  function tapFurn(cx, cy) {
+    if (AR || busy() || GO || FR) return;
+    const hit = furnAt(cx, cy);
+    if (!hit) return;
+    spawn('sparkle', hit.q.x, hit.q.y); buzz('light');
+    if (act && (act.furn === hit.k || act.fu === FUSE[hit.k])) return;
+    wake(); act = null; goFurn(hit.k);
+    post({ type: 'furn', k: hit.k });
+  }
   /* 碰到寵物或互動進行中：不讓頁面跟著上下捲動（其他位置照常捲動）；App 收到 grab 也會暫停外層捲動 */
   /* 寵物的範圍（舞台座標）：坐姿用 META、側面用 SMETA；回傳 null＝沒碰到，否則 0（頭頂）～1（腳底） */
   const petHit = (cx, cy) => {
