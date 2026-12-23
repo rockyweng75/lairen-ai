@@ -212,3 +212,16 @@ describe('傢俱的小把戲', () => {
     expect(js.indexOf('const FD = PET_FAR_DY * farK;')).toBeGreaterThan(js.indexOf('farK = act.zoomed ? 1 : Math.min(1, p * 6);'));
   });
 });
+
+describe('樂器與畫架', () => {
+  const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+  it('吉他站琴身那側、畫架避開調色盤、鼓避開鼓棒，站起來前腳碰得到', () => {
+    expect(js).toMatch(/const INSTR = \{ guitar: \{ side: 1, lean: \d+ \}, easel: \{ side: -1, lean: \d+ \}, drum: \{ side: -1, lean: \d+ \} \}/);
+    expect(js).toContain('let sd = INSTR[k] ? INSTR[k].side : near;');
+  });
+  it('畫畫在畫布上留下顏料（用完收起來）、敲鼓鼓面會壓下去', () => {
+    expect(js).toContain('fa.paint = document.createElementNS');
+    expect(js).toContain('if (furnAnim.paint) furnAnim.paint.remove();');
+    for (const c of ['bgSign1', 'bgSign2', 'bgSign3', 'bgSign5', 'props3', 'pet15']) expect(js).toContain(`'${c}'`);
+  });
+});
