@@ -40,7 +40,7 @@
     crawl: { ent: 0.95, ext: 0.75, h: 1, crouch: 0, walk: 1, low: 0.22 }, tiptoe: { ent: 1.1, ext: 0.55, h: 3, crouch: 0, walk: 1, low: 0 } };
   const CRAWL = { tent: 1, doghouse: 1 };
   /* 樂器與畫架：站的那一側、往前靠多少（站起來前腳才碰得到）；dabs＝畫布上依序點上的顏料 */
-  const INSTR = { guitar: { side: 1, lean: 11 }, easel: { side: -1, lean: 10 }, drum: { side: -1, lean: 8 } };
+  const INSTR = { guitar: { side: 1, lean: 11 }, easel: { side: -1, lean: 10 } };
   const DABS = [[-12, -46, 'bgSign1'], [-6, -34, 'bgSign3'], [-14, -32, 'props3'], [-2, -44, 'bgSign2'], [-9, -52, 'pet15'], [-4, -28, 'bgSign5']];
   /* 傢俱的小把戲（站起來探頭、伸前腳、跳上去走來走去弄掉東西）：走過去前先挑好（跳上去的要站到旁邊準備起跳） */
   const TRICKS = INIT.furnTricks || {};
@@ -465,6 +465,11 @@
     const vx = type === 'tongue' || type === 'print' || type === 'dream' || type === 'bag' ? 0 : (Math.random() - 0.5) * (type === 'crumb' || type === 'dust' || type === 'flake' ? 70 : type === 'drop' ? 160 : 20);
     const vy = { tongue: 0, drop: -70, crumb: -40, dust: -30, bubble: -35, note: -28, text: -18, flake: -40, print: 0, dream: -6, bag: 0 }[type] ?? -30;
     fx.push({ el, type, x, y, vx, vy, t0: performance.now() / 1000, life, ph: Math.random() * 6 });
+  }
+  /** 在畫面上指定位置放特效（spawn 會把寵物頭部附近的特效往腳底收；傢俱特效先反算回去，落點才準） */
+  function spawnAt(type, x, y, txt) {
+    if (ZM < 1 && y < 250 && Math.abs(x - walkX) < 90 * ZM) { x = walkX + (x - walkX) / ZM; y = 255 + (y - 255) / ZM; }
+    spawn(type, x, y, txt);
   }
   /** 寵物弄掉的東西：從傢俱邊緣掉到地上，翻倒、揚塵 */
   function spawnFall(type, x, y, floor, sd) {
@@ -1169,6 +1174,15 @@
             const up = !TR && fu.dy < -8 && !RM && p < 1 / 6 ? Math.sin(p * 6 * Math.PI) * 10 : 0;
             y += (act.trick && act.trick.kind === 'top' ? act.trick.dy : fu.dy) * qS - up;
           }
+          /* 小鼓：站在鼓面上一下一下跳，每次落下鼓面往下壓、「咚」一聲冒音符（熊踩得最用力） */
+          if (act.fk === 'drum' && ph === 'mid' && !RM) {
+            const N = 5, j = jumpS(pm, 10 * FHB.bounce, N), w2 = (Math.min(0.9999, pm) * N) % 1, idx = Math.floor(Math.min(0.9999, pm) * N);
+            y += j.y; sx *= j.sx; sy *= j.sy; em = j.y < -3 ? 'happy' : 'open';
+            const dip = w2 > 0.82 ? Math.sin((Math.PI * (w2 - 0.82)) / 0.18) * (FHB.mount === 'lumber' ? 1.6 : 1) : 0;
+            y += dip * 2;
+            furnFx(fa, null, `translate(0,${r(dip * 1.5)}) scale(${r((1 + 0.04 * dip) * 100) / 100},${r((1 - 0.07 * dip) * 100) / 100})`);
+            if (w2 > 0.82 && act.boom !== idx) { act.boom = idx; spawnAt('note', PX + (idx % 2 ? -1 : 1) * (26 + Math.random() * 6), r(255 - 64 * furnK + FD)); spawnAt('text', PX + (idx % 2 ? 1 : -1) * 30, r(255 - 74 * furnK + FD), '咚'); SND.thump ? SND.thump() : SND.hop(); }
+          }
           /* 地墊、坐墊、懶骨頭：躺下前先原地轉兩圈 */
           if (!RM && LIEON[act.fk] && ph === 'mid' && pm < 0.22) act.face = Math.floor(pm / 0.055) % 2 ? -1 : 1;
         }
@@ -1196,12 +1210,7 @@
           /* 彈吉他、敲鼓、畫畫：往傢俱靠過去，前腳碰到的時候才有反應 */
           const I = INSTR[act.fk], qq = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), sd = PX >= act.from ? 1 : -1;
           walkX = act.from + sd * I.lean * furnK * qq;
-          if (act.fk === 'drum') {
-            /* 兩隻前腳輪流敲：敲下去那一下鼓面往下壓、冒音符 */
-            const b = Math.sin(t * 14), hit = Math.max(0, Math.abs(b) - 0.75) / 0.25;
-            furnFx(fa, null, `translate(0,${r(hit * 1.6 * qq)}) scale(${r((1 + 0.03 * hit * qq) * 100) / 100},${r((1 - 0.05 * hit * qq) * 100) / 100})`);
-            if (hit > 0.9 && t - (act.lastKey || 0) > 0.18 && qq > 0.8) { act.lastKey = t; spawn('note', PX + (Math.random() - 0.5) * 20, r(255 - 40 * furnK + FD)); SND.hop(); }
-          } else if (act.fk === 'guitar') {
+          if (act.fk === 'guitar') {
             /* 撥一下弦，吉他跟著震一下、冒音符 */
             const st = Math.sin(t * 9);
             furnFx(fa, null, `rotate(${r(Math.max(0, st) * 1.6 * qq)}deg)`);
@@ -1434,8 +1443,7 @@
           /* 敲鼓：身體微微站起，兩隻前腳輪流往下敲鼓面；彈吉他：近側前腳在琴身上下撥；畫畫：站起來、前腳伸到畫布上點 */
           const q2 = Math.max(0, Math.min(1, p * 5, (1 - p) * 5)), sg = tk >= 0 ? 1 : -1; let up = 0;
           L[2] = L[3] = [-8 * q2, 10 * q2];
-          if (act.fk === 'drum') { const b = Math.sin(t * 14); up = 20 * q2; L[0] = [-74 + Math.max(0, b) * 34, 18 + Math.max(0, b) * 20]; L[1] = [-74 + Math.max(0, -b) * 34, 18 + Math.max(0, -b) * 20]; hr = 16 * q2; eye = 'happy'; tail = Math.sin(t * 14) * 22; }
-          else if (act.fk === 'guitar') { const st = Math.sin(t * 9); up = 14 * q2; L[0] = [-62 + st * 20, 30 + st * 10]; L[1] = [-30, 40]; hr = 8 + Math.sin(t * 4.5) * 6; eye = 'happy'; tail = Math.sin(t * 9) * 18; }
+          if (act.fk === 'guitar') { const st = Math.sin(t * 9); up = 14 * q2; L[0] = [-62 + st * 20, 30 + st * 10]; L[1] = [-30, 40]; hr = 8 + Math.sin(t * 4.5) * 6; eye = 'happy'; tail = Math.sin(t * 9) * 18; }
           else { const d = Math.sin(t * 5); up = 32 * q2; L[0] = [-92 + d * 12, 8 + Math.max(0, d) * 16]; L[1] = [-50, 34]; hr = -4 * q2; eye = d > 0.8 ? 'happy' : 'open'; ears = 6; tail = Math.sin(t * 3) * 14; }
           $('ps').setAttribute('transform', `rotate(${r(-up * sg)},${r(-0.55 * (SMETA.hw || 40) * sg * SK)},0) scale(${r(tk * sx * SK * 100) / 100},${r(sy * SK * 100) / 100})`);
         } else if (act.trick && act.peek) {

@@ -56,7 +56,7 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
   globe: u('look', 2.4, '（轉轉地球儀）'),
   easel: u('wave', 2.4, '（在畫架前揮揮手，像在畫畫）', 0, undefined, 'sparkle'),
   guitar: u('hum', 3, '（撥撥吉他弦）', 0, undefined, 'note'),
-  drum: u('bounce', 2.4, '（咚咚咚敲小鼓）', 0, undefined, 'note'),
+  drum: u('wag', 3, '（跳上小鼓，咚咚咚踩出聲音）', -25),
   radio: u('dance', 3, '（跟著收音機跳舞）', 0, undefined, 'note'),
   fan: u('slowblink', 3, '（對著電風扇吹涼風）'),
   heater: u('slowblink', 3.2, '（靠在暖爐旁取暖）'),
@@ -69,10 +69,10 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
 };
 
 /** 站在旁邊用的傢俱：看、聽、玩、取暖（站到中間會把傢俱整個擋住） */
-export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'drum', 'radio', 'fan', 'heater'];
+export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'radio', 'fan', 'heater'];
 
 /** 用側面圖做的傢俱：要面對傢俱做事的（正面朝鏡頭看起來像背對傢俱）；氣球、衣櫃、收音機、立燈是跳、轉圈、跳舞、瞇眼，維持正面 */
-export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'drum', 'fan', 'heater', 'slide'];
+export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'fan', 'heater', 'slide'];
 
 export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = Object.fromEntries(
   Object.entries(USES).map(([k, v]) => [k, { ...v, ...(PET_FURN_SIDE.includes(k as PetProp) ? { spot: 'side' as const } : {}), ...(PET_FURN_PROFILE.includes(k as PetProp) ? { profile: true as const } : {}) }]),

@@ -215,11 +215,14 @@ describe('傢俱的小把戲', () => {
 
 describe('樂器與畫架', () => {
   const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
-  it('吉他站琴身那側、畫架避開調色盤、鼓避開鼓棒，站起來前腳碰得到', () => {
-    expect(js).toMatch(/const INSTR = \{ guitar: \{ side: 1, lean: \d+ \}, easel: \{ side: -1, lean: \d+ \}, drum: \{ side: -1, lean: \d+ \} \}/);
+  it('吉他站琴身那側、畫架避開調色盤，站起來前腳碰得到', () => {
+    expect(js).toMatch(/const INSTR = \{ guitar: \{ side: 1, lean: \d+ \}, easel: \{ side: -1, lean: \d+ \} \}/);
     expect(js).toContain('let sd = INSTR[k] ? INSTR[k].side : near;');
   });
-  it('畫畫在畫布上留下顏料（用完收起來）、敲鼓鼓面會壓下去', () => {
+  it('畫畫在畫布上留下顏料（用完收起來）；跳上小鼓踩出聲音，鼓棒放在地上不浮空', () => {
+    expect(PET_FURN_USES.drum!.dy).toBeLessThan(-20);
+    expect(PET_FURN_SIDE).not.toContain('drum');
+    expect(js).toContain("act.fk === 'drum' && ph === 'mid'");
     expect(js).toContain('fa.paint = document.createElementNS');
     expect(js).toContain('if (furnAnim.paint) furnAnim.paint.remove();');
     for (const c of ['bgSign1', 'bgSign2', 'bgSign3', 'bgSign5', 'props3', 'pet15']) expect(js).toContain(`'${c}'`);
