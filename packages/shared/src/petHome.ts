@@ -70,3 +70,17 @@ export const PET_STAY_LINES: Record<PetStayWhy, Record<PetSpace, string>> = {
   play: { in: '（回到屋裡）', out: '天氣不錯，出去玩！' },
   rest: { in: '（回屋裡休息一下）', out: '（跑到外面）' },
 };
+
+/** 舞台目前顯示哪裡：哪隻寵物、在誰家（'home'＝自己家，否則是朋友寵物 id）、室內或戶外 */
+export interface PetStagePlace { pet: string; where: string; space: PetSpace }
+
+/**
+ * 舞台要不要播走出去、走進來，以及寵物說的話：
+ * 同一隻寵物換了家（去朋友家、回家）或換了室內戶外才播；第一次或換看別隻寵物直接換、不播。
+ */
+export function petStageMove(prev: PetStagePlace | null, next: PetStagePlace, why: PetStayWhy, friendName?: string): string | null {
+  if (!prev || prev.pet !== next.pet) return null;
+  if (prev.where !== next.where) return next.where === 'home' ? '回家囉' : `去${friendName ?? '朋友'}家玩！`;
+  if (prev.space !== next.space) return PET_STAY_LINES[why][next.space];
+  return null;
+}

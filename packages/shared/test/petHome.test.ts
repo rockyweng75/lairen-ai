@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_ROOM, DEFAULT_PET_SCENE, normalizePet, PET_OUT_CHANCE, PET_ROOM_WALLS, PET_STAY_SLOT_MIN, PET_YARD_FARS,
+import { petStageMove,
+  checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_ROOM, DEFAULT_PET_SCENE, normalizePet, PET_OUT_CHANCE, PET_ROOM_WALLS, PET_STAY_LINES, PET_STAY_SLOT_MIN, PET_YARD_FARS,
   petPersona, petSceneLayers, petSeasonNow, petSpaceScene, petStayNow, type PetArtColors, type PetScene, type PetStayInput,
 } from '../src';
 
@@ -104,5 +104,19 @@ describe('寵物的家：自己決定待在哪', () => {
     expect(Math.abs(sleepy - PET_OUT_CHANCE.sleepy)).toBeLessThan(0.08);
     const day = Array.from({ length: 8 }, (_, i) => at('pet-7', i).space);
     expect(new Set(day).size).toBe(2);
+  });
+});
+
+describe('串門子：去朋友家', () => {
+  const at = (where: string, space: 'in' | 'out' = 'out', pet = 'mom') => ({ pet, where, space });
+  it('去朋友家、回家都播走出去走進來，說對應的話', () => {
+    expect(petStageMove(at('home'), at('dad'), 'play', '阿福')).toBe('去阿福家玩！');
+    expect(petStageMove(at('dad', 'in'), at('home'), 'play')).toBe('回家囉');
+  });
+  it('同一個家換室內戶外說天氣的話；沒變、第一次、換看別隻不播', () => {
+    expect(petStageMove(at('dad', 'out'), at('dad', 'in'), 'rain')).toBe(PET_STAY_LINES.rain.in);
+    expect(petStageMove(at('home'), at('home'), 'play')).toBeNull();
+    expect(petStageMove(null, at('home'), 'play')).toBeNull();
+    expect(petStageMove(at('home', 'out', 'dad'), at('home', 'in'), 'rain')).toBeNull();
   });
 });

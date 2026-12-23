@@ -471,6 +471,8 @@
   function enterGo() {
     if (GO) { snapBg(); B = GO.scene; GO = null; drawBg(); }
     walkX = -70; play('goto', 1.6); act.to = 150 + Math.random() * 60; act.face = 1;
+    /* 朋友一起走進來（串門子去朋友家、回家時也跟著） */
+    if (FR && FR.ph !== 'out') { const now = performance.now() / 1000; FR.act = null; FR.home = 290; FR.ph = RM ? 'idle' : 'in'; FR.t0 = now; FR.from = -150; FR.x = RM ? FR.home : -150; FR.to = FR.home; FR.d = (FR.home + 150) / 110; }
   }
   function frDraw(mode) {
     if (!FR || FR.mode === mode) return;
@@ -493,9 +495,9 @@
   function friendFrame(t, sleeping) {
     if (!FR) return;
     let y = 0, sx = 1, sy = 1, dir = FR.to >= FR.from ? 1 : -1, mode = 'front', walking = false;
-    if (FR.ph === 'in' || FR.ph === 'out') {
-      const p = Math.min(1, (t - FR.t0) / FR.d); FR.x = FR.from + (FR.to - FR.from) * p; walking = true; mode = 'side';
-      if (p >= 1) { if (FR.ph === 'out') { FR.el.remove(); FR = null; return; } FR.ph = 'idle'; FR.next = t + 2; }
+    if (FR.ph === 'in' || FR.ph === 'out' || FR.ph === 'walk') {
+      const p = Math.min(1, (t - FR.t0) / FR.d); FR.x = FR.from + (FR.to - FR.from) * p; walking = p < 1; mode = 'side';
+      if (p >= 1) { if (FR.ph === 'out') { FR.el.remove(); FR = null; return; } if (FR.ph === 'in') { FR.ph = 'idle'; FR.next = t + 2; } }
     } else if (FR.act) {
       const a = FR.act, p = Math.min(1, (t - a.t0) / a.d), toMe = walkX > FR.x ? 1 : -1;
       if (a.n === 'sniff') { mode = 'side'; dir = toMe; sx = 1 + 0.04 * Math.sin(Math.PI * p); if (Math.random() < 0.05) spawn('heart', (walkX + FR.x) / 2, 200); }
@@ -1236,6 +1238,7 @@
         if (sceneChanged && m.go && isIn(sc) !== isIn(B) && !AR && !RM && !GAME && !FR && !busy() && !manualSleep) {
           GO = { scene: sc }; sc = null;
           const fx0 = walkX; play('goto', Math.max(0.8, (fx0 + 70) / 110)); act.to = -70; act.face = -1; act.goOut = true;
+          if (FR && FR.ph !== 'out' && !RM) { FR.act = null; FR.ph = 'walk'; FR.t0 = performance.now() / 1000; FR.from = FR.x; FR.to = -150; FR.d = Math.max(0.8, (FR.x + 150) / 110); }
           if (m.goLine) say(m.goLine);
         } else if (sceneChanged) snapBg();
         if (sc) B = sc;
