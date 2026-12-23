@@ -262,7 +262,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     // issue 200 通知設定的「電子寵物」：兩個開關預設開，關掉有提示列
     await p.goto(`${APP}/notification-settings`);
     await p.getByTestId('ns-pet').waitFor({ timeout: 10000 });
-    check(await p.getByTestId('ns-pet-mine').locator('input').isChecked() && await p.getByTestId('ns-pet-family').locator('input').isChecked(), '寵物推播預設開');
+    check(await p.getByTestId('ns-pet-mine').locator('input').isChecked() && await p.getByTestId('ns-pet-need').locator('input').isChecked() && await p.getByTestId('ns-pet-family').locator('input').isChecked(), '寵物推播預設開（含需要照顧）');
     await p.getByTestId('ns-pet-family').click();
     check(await p.getByText('已關閉家人的寵物提醒').isVisible().catch(() => false), '關掉家人的寵物提醒');
   } catch (e) {

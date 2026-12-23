@@ -30,11 +30,11 @@ export const petUi: ModuleUi = {
   HomeCard: PetTodayCard,
   NotificationSettings: PetPushSettings,
   push: {
-    // issue 200：預測沒人照顧時何時生病、病倒，預排推播（自己的生病、病倒；家人的病倒；病倒滿 18 小時再一次）
+    // issue 200：預測沒人照顧時何時生病、病倒，預排推播（自己的生病、病倒；家人的病倒；病倒滿 18 小時再一次）；自己的寵物餓、髒、想睡、無聊也推
     plan: async ({ sync, meId, now, sent, afterQuiet }) => {
       const pp = await loadPetPrefs();
       const pets = petViews(sync, todayTaipei(new Date(now))).map((p) => ({ id: p.id, name: p.name, mine: p.id === meId, adoptedAt: p.adoptedAt, cares: petCares(sync, p.id), favorite: petFavoriteFood(p.id) }));
-      return petPushes(pets, { mine: pp.pushMine !== false, family: pp.pushFamily !== false }, now, sent, afterQuiet);
+      return petPushes(pets, { mine: pp.pushMine !== false, family: pp.pushFamily !== false, need: pp.pushNeed !== false }, now, sent, afterQuiet);
     },
     subscribe: onPetPrefs,
   },

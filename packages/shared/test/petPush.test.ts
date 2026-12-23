@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { petForecast, petPushes, petVitals, DEFAULT_PET_PUSH, PET_LAST_CALL_H, type PetPushPet } from '../src';
+import { petForecast, petNeedForecast, petPushes, petVitals, DEFAULT_PET_PUSH, PET_FACE_LOW, PET_LAST_CALL_H, type PetPushPet } from '../src';
 
 const H = 3600000;
 const T0 = Date.parse('2026-12-01T00:00:00Z');
@@ -60,5 +60,50 @@ describe('issue 200 寵物狀態推播', () => {
     const later = petPushes([pet()], DEFAULT_PET_PUSH, T0, {}, (ms) => ms + 5 * H);
     const base = petPushes([pet()], DEFAULT_PET_PUSH, T0, {});
     expect(later[0].at).toBe(base[0].at + 5 * H);
+  });
+});
+
+describe('寵物缺需求推播', () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const NEED = { ...DEFAULT_PET_PUSH, need: true };
+
+  it('沒人照顧：算出各需求第一次低於門檻的整點，且在生病之前', () => {
+    const nf = petNeedForecast(pet().adoptedAt, [], T0, 'fish')!;
+    const f = petForecast(pet().adoptedAt, [], T0, 'fish')!;
+    expect(nf.hungry).toBeDefined();
+    const v = petVitals(pet().adoptedAt, [], iso(nf.hungry!), 'fish'), v0 = petVitals(pet().adoptedAt, [], iso(nf.hungry! - H), 'fish');
+    expect(v.hunger).toBeLessThan(PET_FACE_LOW);
+    expect(v0.hunger).toBeGreaterThanOrEqual(PET_FACE_LOW);
+    for (const at of Object.values(nf)) expect(at!).toBeLessThan(f.sickAt!);
+  });
+
+  it('預設不推；開啟後推「肚子餓了」，只推自己的，連到寵物頁', () => {
+    expect(petPushes([pet()], DEFAULT_PET_PUSH, T0, {}).some((p) => p.id.includes(':need-'))).toBe(false);
+    const plan = petPushes([pet()], NEED, T0, {}).filter((p) => p.id.includes(':need-'));
+    expect(plan.length).toBeGreaterThan(0);
+    expect(plan.some((p) => p.body.startsWith('小米肚子餓了'))).toBe(true);
+    expect(plan.every((p) => p.url === '/pet')).toBe(true);
+    expect(petPushes([pet({ mine: false })], NEED, T0, {}).some((p) => p.id.includes(':need-'))).toBe(false);
+  });
+
+  it('同一時間的需求合成一則；已送過不重送；勿擾往後延', () => {
+    const plan = petPushes([pet()], NEED, T0, {}).filter((p) => p.id.includes(':need-'));
+    for (const p of plan) if (p.keys.length > 1) expect(p.body).toContain('，也');
+    const first = plan[0];
+    const again = petPushes([pet()], NEED, T0, Object.fromEntries(first.keys.map((k) => [k, first.at])));
+    expect(again.some((p) => first.keys.includes(p.id))).toBe(false);
+    const later = petPushes([pet()], NEED, T0, {}, (ms) => ms + 5 * H).filter((p) => p.id.includes(':need-'));
+    expect(later[0].at).toBe(first.at + 5 * H);
+  });
+
+  it('剛餵過就不會馬上推餓', () => {
+    const fed = [{ at: iso(T0 + 10 * H), kind: 'feed' as const, food: 'fish' }];
+    const a = petNeedForecast(pet().adoptedAt, [], T0 + 10 * H, 'fish')!, b = petNeedForecast(pet().adoptedAt, fed, T0 + 10 * H, 'fish')!;
+    expect(b.hungry ?? Infinity).toBeGreaterThan(a.hungry ?? T0 + 10 * H);
+  });
+
+  it('病倒、過世不推需求', () => {
+    const f = petForecast(pet().adoptedAt, [], T0, 'fish')!;
+    expect(petNeedForecast(pet().adoptedAt, [], f.downAt! + H, 'fish')).toBeNull();
   });
 });
