@@ -60,7 +60,7 @@ export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = {
   heater: u('slowblink', 3.2, '（靠在暖爐旁取暖）'),
   parasol: u('sprawl', 3.2, '（躲在海灘傘下乘涼）'),
   picnic: u('stuff', 2.6, '（在野餐墊上吃點心）', 0, undefined, 'heart'),
-  slide: u('hop', 2, '（咻～溜下滑梯）', -36, 'slide'),
+  slide: u('hop', 3, '（咻～溜下滑梯）', -36, 'slide'),
   seesaw: u('hop', 3, '（在翹翹板上一上一下）', -10, 'bob'),
   tunnel: u('sniff', 2.4, '（鑽進寵物隧道又鑽出來）'),
   trampoline: u('hop', 3, '（在彈跳床上跳好高）', -14, 'bounce'),

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -61,5 +61,12 @@ describe('傢俱前緣蓋住寵物', () => {
     expect(eng).toContain('petFurnFrontSvg(act.fk');
     expect(eng).toContain('act.zoom = [1, petFurnScale(S.stage, ZM)]');
     expect(readFileSync(resolve(__dirname, '../../../app/scripts/gen-pet-stage.js'), 'utf8')).toMatch(/id="pp">.*<\/g><g id="furnF">/);
+  });
+});
+
+describe('傢俱跟著動', () => {
+  it('每件擺設的圖層都標上 data-k，舞台才找得到要動哪一件', () => {
+    const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['swing', 'sofa', 'trampoline', 'hammock'] }, { full: 80, clean: 80 }, 'day', 200, 'tennis', C);
+    for (const k of ['swing', 'sofa', 'trampoline', 'hammock']) expect(svg, k).toContain(`data-k="${k}"`);
   });
 });

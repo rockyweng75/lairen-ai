@@ -263,6 +263,6 @@ export const PET_FURNITURE_X: Readonly<Record<string, number>> = Object.fromEntr
 /** 畫場景裡選到的傢俱；X＝橫向位置（玩家擺的或預設） */
 export function petFurnitureSvg(props: readonly string[], X: (k: string) => number, P: PetFurnCtx): string {
   let h = '';
-  for (const [k] of PET_FURNITURE_OPTIONS) if (props.includes(k)) h += `<g transform="translate(${r(X(k))},${FURN[k].y})">${FURN[k].draw(P)}</g>`;
+  for (const [k] of PET_FURNITURE_OPTIONS) if (props.includes(k)) h += `<g data-k="${k}" transform="translate(${r(X(k))},${FURN[k].y})">${FURN[k].draw(P)}</g>`;
   return h;
 }
