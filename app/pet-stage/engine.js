@@ -457,6 +457,8 @@
   /** 使用傢俱：播專屬動作（滑梯往右溜，靠右邊時往左） */
   /* 傢俱跟著動：找到擺設圖層裡的那件傢俱（data-k），套額外的變形；用完還原 */
   let furnAnim = null;
+  const WET = { bathtub: 1, pool: 1 }, LIEON = { rug: 1, cushion: 1, beanbag: 1 };
+  let hideShadow = false, wetUntil = 0;
   const furnEl = (k) => (furnAnim && furnAnim.k === k ? furnAnim : (furnReset(), (furnAnim = { k, el: $('props').querySelector(`[data-k="${k}"]`) })));
   function furnFx(fa, child, tf) {
     if (!fa || !fa.el) return;
@@ -652,6 +654,7 @@
     handOn = false; heldOn = false; furnK = 1;
     if (!(act && act.fu) && $('furnF').firstChild) $('furnF').innerHTML = '';
     if (furnAnim && !(act && act.fu)) furnReset();
+    hideShadow = false;
     evoGlow = 0;
     let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     /* 落地前腳（貓、狗、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
@@ -755,7 +758,7 @@
         case 'wave': aR = -120 + Math.sin(t * 14) * 25; mopen = p > 0.2 && p < 0.8; em = p > 0.3 ? 'happy' : 'open'; rot = -3; break;
         case 'dance': walkX = act.from + Math.sin(p * Math.PI * 4) * 18; y = -Math.abs(Math.sin(p * Math.PI * 8)) * 8; aL = 70 + Math.sin(t * 10) * 40; aR = -70 - Math.sin(t * 10) * 40; em = 'happy'; mopen = true; wag = true; rot = Math.sin(p * Math.PI * 8) * 6; flap = Math.sin(t * 25) * 20; if (Math.random() < 0.05) spawn('note', walkX + (Math.random() - 0.5) * 60, 195); break;
         case 'rumble': sy *= 1 - 0.05 * Math.abs(Math.sin(p * Math.PI * 6)); em = 'open'; rot = Math.sin(p * Math.PI * 6) * 2; if (Math.random() < 0.03) spawn('sweat', walkX + 26, 205); break;
-        case 'shake': rot = Math.sin(t * 40) * 8; em = 'closed'; if (Math.random() < 0.3) spawn('dust', walkX + (Math.random() - 0.5) * 50, 225); break;
+        case 'shake': rot = Math.sin(t * 40) * 8; em = 'closed'; if (Math.random() < 0.3) spawn(t < wetUntil ? 'drop' : 'dust', walkX + (Math.random() - 0.5) * 50, 225); break;
         /* 手指互動：摸頭、搔癢、擊掌、餵食用正面坐姿；洗澡、玩球用側面圖（act.pose、act.face、act.gait）；結束時設 act.done */
         case 'pat': {
           // 摸頭：手指在頭頂來回撫摸，摸著時瞇眼、身體放鬆往手的方向靠、耳朵往兩邊貼；放開就坐正
@@ -1038,8 +1041,16 @@
           furnFx(fa, 'sway', `rotate(${r((a * 180) / Math.PI)}deg)`);
         } else {
           /* 坐上去：先輕輕一跳再落座 */
-          const up = fu.dy < -8 && !RM && p < 1 / 6 ? Math.sin(p * 6 * Math.PI) * 10 : 0;
-          y += fu.dy * q - up;
+          if (act.fk === 'cattree' && !RM && p < 0.3) {
+            /* 貓跳台：一層一層跳上去 */
+            const c = p / 0.3, h = c < 0.5 ? 0 : 1, sub = (c - h * 0.5) * 2;
+            y += fu.dy * (h * 0.5 + 0.5 * ease(sub)) - Math.sin(Math.PI * sub) * 12;
+          } else {
+            const up = fu.dy < -8 && !RM && p < 1 / 6 ? Math.sin(p * 6 * Math.PI) * 10 : 0;
+            y += fu.dy * q - up;
+          }
+          /* 地墊、坐墊、懶骨頭：躺下前先原地轉兩圈 */
+          if (!RM && LIEON[act.fk] && p < 0.22) act.face = Math.floor(p / 0.055) % 2 ? -1 : 1;
         }
         if (!RM && fu.fx === 'rock') { rot += Math.sin(t * 2.4) * 6 * q; furnFx(fa, null, `rotate(${r(Math.sin(t * 2.4) * 6 * q)}deg)`); }
         if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { walkX = act.from + Math.sin(t * 2.2) * 12 * q; rot += Math.sin(t * 2.2) * 5 * q; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * q)}deg)`); }
@@ -1052,9 +1063,19 @@
         if (!RM && fu.fx === 'bob') y += Math.sin(t * 4) * 9 * q;
         /* 沙發、坐墊、懶骨頭這類坐上去會微微凹陷 */
         if (!RM && !fu.fx && fu.dy <= -6) furnFx(fa, null, `scale(${r((1 + 0.03 * q) * 100) / 100},${r((1 - 0.06 * q) * 100) / 100})`);
+        /* 進水：浴缸、戲水池濺起水花（只一次）；在水裡時藏起影子 */
+        if (WET[act.fk] && !act.splash && p > 0.08) { act.splash = 1; if (!RM) for (let i = 0; i < 7; i++) spawn('drop', walkX + (Math.random() - 0.5) * 50, 236 + Math.random() * 10); SND.hop(); }
+        if (act.front) hideShadow = true;
+        /* 魚缸：眼睛跟著魚游來游去 */
+        if (act.fk === 'fishtank') look = Math.sin(t * 1.6) * 5;
+        /* 彈跳床：第二、四下在最高點翻一圈 */
+        if (!RM && fu.fx === 'bounce') { const k = p * 5, i = Math.floor(k); if (i === 1 || i === 3) { piv = true; rot += 360 * ease(k - i); } }
+        /* 滑梯：落地揚起一圈灰塵、壓扁一下 */
+        if (fu.fx === 'slide' && p > 0.75 && !act.landed) { act.landed = 1; if (!RM) for (let i = 0; i < 5; i++) spawn('dust', walkX + (i - 2) * 8, 252); spawn('heart', walkX, 220); }
+        if (fu.fx === 'slide' && p > 0.75 && p < 0.85) { const c = (p - 0.75) / 0.1; sy *= 1 - 0.18 * Math.sin(Math.PI * c); sx *= 1 + 0.1 * Math.sin(Math.PI * c); }
         if (fu.spawn && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40 * furnK, r(255 + fu.dy - 110 * furnK)); }
       }
-      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn, zoomed = !!act.zoom, usedFu = act.fu && furnK < 0.999; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk) { useFurn(fk); if (act && act.fu) act.zoomed = zoomed; } else if (usedFu) { /* 用完走回前景、變回原本大小 */ const to = Math.max(60, Math.min(340, walkX + (walkX > 200 ? -50 : 50))); play('goto', 0.9); act.to = to; act.face = to < walkX ? -1 : 1; act.zoom = [furnK, 1]; if (Math.random() < 0.5) act.next = ['stretch', 1.4]; } else if (nx) play(nx[0], nx[1]); }
+      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn, zoomed = !!act.zoom, usedFu = act.fu && furnK < 0.999, wasWet = act.fu && WET[act.fk], pre = act.pre; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk && !pre && !RM && Math.random() < 0.4) { /* 到了先聞一聞 */ play('sniff', 0.9); act.furn = fk; act.pre = true; act.zoom = [furnK, furnK]; } else if (fk) { useFurn(fk); if (act && act.fu) act.zoomed = zoomed || pre; } else if (usedFu) { /* 用完走回前景、變回原本大小 */ const to = Math.max(60, Math.min(340, walkX + (walkX > 200 ? -50 : 50))); play('goto', 0.9); act.to = to; act.face = to < walkX ? -1 : 1; act.zoom = [furnK, 1]; if (wasWet) { act.next = ['shake', 1.2]; wetUntil = t + 4; } else if (Math.random() < 0.5) act.next = ['stretch', 1.4]; } else if (nx) play(nx[0], nx[1]); }
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */
@@ -1206,7 +1227,7 @@
     else if (evoOn) { $('pa').removeAttribute('filter'); evoOn = false; }
     if (RM) { handOn = false; heldOn = false; }
     $('hand').style.display = handOn ? '' : 'none'; $('held').style.display = heldOn ? '' : 'none';
-    $('shadow').setAttribute('opacity', r(Math.max(0.05, 0.16 * (1 + y / 60)) * 100) / 100);
+    $('shadow').setAttribute('opacity', hideShadow ? 0 : r(Math.max(0.05, 0.16 * (1 + y / 60)) * 100) / 100);
     /* 地面影子：側面時跟著身體長度拉長、往頭的方向偏一點 */
     $('shadow').setAttribute('rx', r((viewSide && SMETA ? SMETA.hw * 1.3 : 56 * META.k) * ZM));
     $('shadow').setAttribute('cx', r(viewSide && SMETA ? faceCur * SMETA.hw * 0.15 : 0));
