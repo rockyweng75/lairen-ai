@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 const tokens = JSON.parse(readFileSync(resolve(__dirname, '../../../design/tokens.json'), 'utf8'));
-import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_PROFILE, PET_FAR_DY, PET_FAR_EDGE, PET_NEAR_PROPS, petSceneLayers, PET_FURN_SIZE, PET_HOME_ZOOM, type PetProp } from '../src';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petFurnScale, petFurnFrontSvg, PET_FURN_FRONT, type PetArtColors, petPropX, petPropsSvg, DEFAULT_PET_SCENE, PET_FURN_SIDE, PET_FURN_PROFILE, PET_FAR_DY, PET_FAR_EDGE, PET_NEAR_PROPS, petSceneLayers, PET_FURN_SIZE, PET_HOME_ZOOM, PET_FURN_HABITS, petFurnLine, PET_HABITS, type PetProp } from '../src';
 
 describe('傢俱的專屬動作', () => {
   const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
@@ -109,8 +109,8 @@ describe('側面用傢俱', () => {
   });
   it('舞台：側面傢俱維持側面圖，每個用到的動作都有側面版本', () => {
     const eng = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
-    expect(eng).toContain('(act && act.fside && [0, 0])');
-    const side = eng.slice(eng.indexOf('} else if (act && act.fside) {'));
+    expect(eng).toContain('(act && (act.fside || act.jump) && [0, 0])');
+    const side = eng.slice(eng.indexOf('} else if (act && (act.fside || act.jump)) {'));
     for (const k of PET_FURN_PROFILE) if (k !== 'slide') expect(side, k).toContain(`case '${PET_FURN_USES[k]!.motion}'`);
   });
 });
@@ -133,5 +133,36 @@ describe('前景與遠景', () => {
     expect(eng).toContain('act.far = [0, 1]');
     expect(eng).toContain('act.far = [farK, 0]');
     expect(eng).toContain('y += PET_FAR_DY * farK;');
+  });
+});
+
+describe('每種動物用傢俱的差異', () => {
+  it('每種動物都有上下傢俱的方式、對水的態度與彈跳幅度', () => {
+    for (const [h] of PET_HABITS) {
+      const fh = PET_FURN_HABITS[h];
+      expect(fh, h).toBeTruthy();
+      expect(['leap', 'bound', 'hop', 'scramble', 'fly', 'climb', 'waddle', 'lumber']).toContain(fh.mount);
+      expect(['hate', 'love', 'bathe', 'dip']).toContain(fh.water);
+      expect(fh.bounce).toBeGreaterThan(0.4);
+      expect(fh.bounce).toBeLessThan(1.5);
+      for (const k of Object.keys(fh.lines)) expect(PET_FURN_USES[k as keyof typeof PET_FURN_USES], `${h}.${k}`).toBeTruthy();
+    }
+  });
+  it('會飛的用飛的，貓討厭洗澡、狗喜歡玩水', () => {
+    expect(PET_FURN_HABITS.bird.mount).toBe('fly');
+    expect(PET_FURN_HABITS.magpie.mount).toBe('fly');
+    expect(PET_FURN_HABITS.cat.water).toBe('hate');
+    expect(PET_FURN_HABITS.dog.water).toBe('love');
+    expect(PET_FURN_HABITS.rabbit.bounce).toBeGreaterThan(PET_FURN_HABITS.twbear.bounce);
+  });
+  it('台詞：有專屬的用專屬的，沒有就用傢俱預設', () => {
+    expect(petFurnLine('dog', 'pool')).toBe(PET_FURN_HABITS.dog.lines.pool);
+    expect(petFurnLine('deer', 'sofa')).toBe(PET_FURN_USES.sofa?.line);
+  });
+  it('舞台：跳上傢俱的過場與物種資料都有接上', () => {
+    const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+    expect(js).toContain('INIT.furnHabits');
+    expect(js).toContain('act.tr = mt ?');
+    expect(js).toContain("ph = 'in'");
   });
 });

@@ -7,7 +7,7 @@
  * spot：side＝站在傢俱旁邊、面向它（看電視、彈琴、吹電風扇…不會擋住傢俱）；沒有＝坐上去或待在裡面
  * profile：用側面圖做（臉朝向傢俱：低頭吃、抬腳彈琴、敲鼓、歪頭看電視；溜滑梯沿滑道往下溜）
  */
-import type { PetProp } from './pet';
+import type { PetParts, PetProp } from './pet';
 
 export type PetFurnFx = 'rock' | 'sway' | 'bounce' | 'bob' | 'slide' | 'tunnel';
 export type PetFurnSpawn = 'note' | 'bubble' | 'z' | 'heart' | 'sparkle' | 'drop';
@@ -80,3 +80,29 @@ export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = Object.fromEn
 
 /** 場景裡擺了、而且有專屬動作的傢俱 */
 export const petFurnUsable = (props: readonly string[]): PetProp[] => props.filter((p) => !!PET_FURN_USES[p as PetProp]) as PetProp[];
+
+/**
+ * 每種動物用傢俱的差異（只在這台裝置播放）。
+ * mount：上下傢俱的方式（leap 貓科蓄力一躍、bound 狗與鹿助跑跳、hop 兔子連跳兩下、scramble 倉鼠手腳並用爬、fly 鳥飛上去、climb 獼猴攀上去、waddle 穿山甲慢慢爬、lumber 熊笨重地爬）；
+ * water：戲水池、浴缸的態度（hate 不情願：待得短、耳朵往後、出來猛甩；love 喜歡：待得久、狂濺水；bathe 鳥拍翅膀洗澡；dip 普通）；
+ * bounce：彈跳床、鞦韆的幅度倍數；lines：這種動物用某件傢俱時改說的話
+ */
+export type PetMountStyle = 'leap' | 'bound' | 'hop' | 'scramble' | 'fly' | 'climb' | 'waddle' | 'lumber';
+export interface PetFurnHabit { mount: PetMountStyle; water: 'hate' | 'love' | 'bathe' | 'dip'; bounce: number; lines: Partial<Record<PetProp, string>> }
+const fh = (mount: PetMountStyle, water: PetFurnHabit['water'], bounce: number, lines: PetFurnHabit['lines'] = {}): PetFurnHabit => ({ mount, water, bounce, lines });
+export const PET_FURN_HABITS: Readonly<Record<PetParts['habit'], PetFurnHabit>> = {
+  cat: fh('leap', 'hate', 1, { bathtub: '（不情願地泡進浴缸，耳朵都往後了）', pool: '（小心翼翼地踩水，一臉嫌棄）', scratcher: '（在貓抓板上用力磨爪子，好過癮）', cattree: '（輕輕一躍就上了貓跳台）', toybox: '（鑽進玩具箱裡只露出耳朵）', cushion: '（在坐墊上踩踩，再坐下來）' }),
+  leopardcat: fh('leap', 'dip', 1.1, { cattree: '（三兩下就跳上貓跳台頂端）', pool: '（伸爪撥水，好像在抓魚）', scratcher: '（在貓抓板上磨爪子）' }),
+  dog: fh('bound', 'love', 1, { pool: '（衝進戲水池，水花四濺！）', bathtub: '（在浴缸裡開心地撲水）', scratcher: '（聞聞貓抓板，歪頭不懂怎麼用）', doghouse: '（鑽進狗屋，滿足地趴下）', sofa: '（跳上沙發翻肚子躺）' }),
+  rabbit: fh('hop', 'hate', 1.25, { trampoline: '（在彈跳床上蹦蹦跳，扭腰飛跳）', tunnel: '（咻地鑽過隧道，兔子最愛）', pool: '（坐在池裡，耳朵垂下來，不太開心）', bathtub: '（縮在浴缸裡，好想出去）' }),
+  hamster: fh('scramble', 'hate', 0.6, { toybox: '（在玩具箱裡挖呀挖）', tunnel: '（鑽隧道！倉鼠的最愛）', pool: '（在池子裡洗洗臉就想出來）', bathtub: '（扒著浴缸邊緣探頭）', cattree: '（手腳並用爬上貓跳台）' }),
+  bird: fh('fly', 'bathe', 0.8, { pool: '（在水裡拍翅膀洗澡）', bathtub: '（站在浴缸裡拍翅膀洗澡）', swing: '（停在鞦韆上晃呀晃）', cattree: '（飛到貓跳台最上面）', birdcage: '（對著鳥籠裡的朋友唱歌）' }),
+  magpie: fh('fly', 'bathe', 0.9, { pool: '（在水裡拍翅膀洗澡）', swing: '（停在鞦韆上，尾巴一翹一翹）', cattree: '（飛上貓跳台頂端張望）', mailbox: '（好奇地啄啄信箱）' }),
+  raptor: fh('fly', 'bathe', 0.8, { cattree: '（展翅飛上貓跳台，居高臨下）', telescope: '（眼力好，不用望遠鏡也看得到）', pool: '（在水裡展翅洗澡）' }),
+  twbear: fh('lumber', 'love', 0.7, { hammock: '（重重地躺上吊床，晃得好大）', pool: '（坐進戲水池，水都溢出來了）', fridge: '（守在冰箱前面聞蜂蜜的味道）', trampoline: '（在彈跳床上咚咚跳，床都凹下去了）' }),
+  pangolin: fh('waddle', 'dip', 0.6, { tunnel: '（慢慢鑽進隧道，像回到洞裡）', toybox: '（捲成一球窩在玩具箱裡）', trampoline: '（小小地跳，鱗片沙沙響）' }),
+  macaque: fh('climb', 'love', 1.3, { swing: '（抓著繩子盪得好高）', cattree: '（手腳並用爬上貓跳台）', fridge: '（試著打開冰箱找吃的）', tv: '（盯著電視，還伸手去摸）' }),
+  deer: fh('bound', 'dip', 1.15, { trampoline: '（輕盈地跳得好高）', pool: '（低頭喝戲水池的水）' }),
+};
+/** 這種動物用這件傢俱時說的話（有專屬台詞用專屬的） */
+export const petFurnLine = (habit: PetParts['habit'], k: PetProp): string | undefined => PET_FURN_HABITS[habit]?.lines[k] ?? PET_FURN_USES[k]?.line;
