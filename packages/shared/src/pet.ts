@@ -3,7 +3,7 @@
  * 全部是純函式；狀態、經驗值、等級都不存，一律由家裡現有的資料推算（避免同步衝突）。
  * 只存 Pet（id＝成員 id）：名字、部位、背景（docs/data-model.md §12）。
  */
-import { PET_BG_DECOR_OPTIONS, PET_FURNITURE_OPTIONS } from './petPropArt';
+import { PET_BG_DECOR_OPTIONS, PET_FURNITURE_OPTIONS, PET_WALL_DECOR } from './petPropArt';
 import { addDays } from './stock';
 import type { PetFace, PetTime } from './petArt';
 import { petPropX } from './petArt';
@@ -126,8 +126,8 @@ export type PetStay = (typeof PET_STAY_OPTIONS)[number][0];
 export const PET_YARD_FARS = PET_SCENE_OPTIONS.far.filter((o) => o[0] !== 'window');
 export const DEFAULT_PET_ROOM: PetRoom = { wall: 'cream', ground: 'wood', props: ['bed', 'bowl', 'rug'] };
 
-/** 可以自己移動位置的擺設（花圃、樹、圍籬是背景，球會被玩，位置固定） */
-export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope', ...PET_FURNITURE_OPTIONS.map((o) => o[0])];
+/** 可以自己移動位置的擺設（花圃、樹、圍籬等背景裝置與球位置固定；牆上的掛畫、掛鐘、相框牆可以移） */
+export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope', ...PET_FURNITURE_OPTIONS.map((o) => o[0]), ...PET_WALL_DECOR];
 /** 背景裝置（位置固定，畫在場景圖層）：舊的花圃、樹、圍籬＋第二批 30 種 */
 export const PET_BG_PROPS: readonly PetProp[] = ['flowers', 'tree', 'fence', ...PET_BG_DECOR_OPTIONS.map((o) => o[0])];
 export const PET_PROP_X_MIN = 20;

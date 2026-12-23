@@ -192,13 +192,16 @@ export type PetBgDecor = (typeof PET_BG_DECOR_OPTIONS)[number][0];
 export const PET_BG_DECOR: Readonly<Record<string, Readonly<BgDef>>> = BG;
 /** 背景裝置在這個場景會不會出現（室外限定、室內限定） */
 export const petBgDecorShown = (k: string, indoor: boolean) => { const d = BG[k]; return !!d && (d.where === 'any' || (d.where === 'in') === indoor); };
-/** 把場景裡選到的背景裝置畫進各層 */
-export function petBgDecorLayers(props: readonly string[], P: PetBgCtx): Partial<Record<PetBgLayer, string>> {
+/** 掛在牆上的裝飾（室內限定）：可以左右移動（其他背景裝置位置固定） */
+export const PET_WALL_DECOR = ['painting', 'wallclock', 'photos'] as const;
+export const PET_WALL_DECOR_X: Readonly<Record<string, number>> = Object.fromEntries(PET_WALL_DECOR.map((k) => [k, BG[k].x]));
+/** 把場景裡選到的背景裝置畫進各層；X＝牆上裝飾玩家擺的位置（沒擺用預設） */
+export function petBgDecorLayers(props: readonly string[], P: PetBgCtx, X?: (k: string) => number | undefined): Partial<Record<PetBgLayer, string>> {
   const out: Partial<Record<PetBgLayer, string>> = {};
   for (const [k] of PET_BG_DECOR_OPTIONS) {
     if (!props.includes(k) || !petBgDecorShown(k, P.indoor)) continue;
-    const d = BG[k];
-    out[d.layer] = (out[d.layer] ?? '') + `<g transform="translate(${d.x},${d.y})">${d.draw(P)}</g>`;
+    const d = BG[k], x = (PET_WALL_DECOR as readonly string[]).includes(k) ? X?.(k) ?? d.x : d.x;
+    out[d.layer] = (out[d.layer] ?? '') + `<g transform="translate(${x},${d.y})">${d.draw(P)}</g>`;
   }
   return out;
 }

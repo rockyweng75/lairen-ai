@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, normalizePet, PET_BG_PROPS, PET_MOVABLE_PROPS, PET_PROPS, type PetScene } from '../src/pet';
-import { PET_BG_DECOR, PET_BG_DECOR_OPTIONS, PET_FURNITURE, PET_FURNITURE_OPTIONS, petBgDecorShown } from '../src/petPropArt';
-import { PET_PROP_X, petPropsSvg, petSceneSvg, type PetArtColors } from '../src/petArt';
+import { PET_BG_DECOR, PET_BG_DECOR_OPTIONS, PET_FURNITURE, PET_FURNITURE_OPTIONS, petBgDecorShown, PET_WALL_DECOR } from '../src/petPropArt';
+import { PET_PROP_X, petPropsSvg, petSceneLayers, petSceneSvg, type PetArtColors } from '../src/petArt';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const C: PetArtColors = {
@@ -22,9 +22,17 @@ describe('背景裝置 30 種、傢俱 30 種', () => {
     for (const [k, n] of PET_BG_DECOR_OPTIONS) expect(PET_BG_DECOR[k]?.name).toBe(n);
     for (const [k, n] of PET_FURNITURE_OPTIONS) expect(PET_FURNITURE[k]?.name).toBe(n);
   });
-  it('傢俱可以左右移動、有預設位置；背景裝置位置固定', () => {
+  it('傢俱可以左右移動、有預設位置；背景裝置位置固定（牆上裝飾例外）', () => {
     for (const [k] of PET_FURNITURE_OPTIONS) { expect(PET_MOVABLE_PROPS).toContain(k); expect(PET_PROP_X[k]).toBeGreaterThan(0); }
-    for (const [k] of PET_BG_DECOR_OPTIONS) { expect(PET_MOVABLE_PROPS).not.toContain(k); expect(PET_BG_PROPS).toContain(k); }
+    for (const [k] of PET_BG_DECOR_OPTIONS) { expect(PET_BG_PROPS).toContain(k); expect(PET_MOVABLE_PROPS.includes(k), k).toBe((PET_WALL_DECOR as readonly string[]).includes(k)); }
+  });
+  it('牆上裝飾（掛畫、掛鐘、相框牆）可以移到玩家擺的位置', () => {
+    for (const k of PET_WALL_DECOR) {
+      expect(PET_PROP_X[k]).toBeGreaterThan(0);
+      const at = (layout?: Record<string, number>) => { const s = petSceneLayers({ ...scene([k], 'window'), layout } as PetScene, 'day', C); return s.layers.mid; };
+      expect(at({ [k]: 260 }), k).toContain(`translate(260,`);
+      expect(at(), k).toContain(`translate(${PET_PROP_X[k]},`);
+    }
   });
   it('依等級解鎖；正規化保留新擺設', () => {
     expect(checkPet({ name: '糰子', parts: DEFAULT_PET_PARTS, scene: scene(['trampoline']) }, 6)).toMatch(/Lv.7/);

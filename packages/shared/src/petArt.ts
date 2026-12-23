@@ -6,7 +6,7 @@
  */
 import { isPetNeckAcc, petAccBaseColor, petAccDef, petAccFrontMidSvg, petAccFrontSvg, petAccSideHeadSvg, petAccSideNeckSvg } from './petAccArt';
 import type { PetParts, PetScene } from './pet';
-import { petBgDecorLayers, petFurnitureSvg, PET_FURNITURE_X } from './petPropArt';
+import { petBgDecorLayers, petFurnitureSvg, PET_FURNITURE_X, PET_WALL_DECOR_X } from './petPropArt';
 
 export interface PetArtColors {
   /** 10 組身體配色：[底色, 深色, 亮色, 腮紅]（順序同 PET_COLOR_NAMES） */
@@ -1013,7 +1013,7 @@ export function petSceneLayers(B: PetScene, t: PetTime, C: PetArtColors, id = 's
   }
   if (has('fence')) for (let x = 8; x < 400; x += 22) L.ground += `<path d="M${x},232v-26l5,-6l5,6v26Z" fill="${sh(A.white, 0)}" stroke="${A.scene30}" stroke-width="1.2"/>` + (x < 390 ? `<path d="M${x + 8},212h22M${x + 8},224h22" stroke="${sh(A.white, 0)}" stroke-width="3"/>` : '') + (snow ? `<path d="M${x},206l5,-6l5,6Z" fill="${A.white}"/>` : '');
   /* 第二批背景裝置（petPropArt.ts）：室外、室內限定的不在另一種場景出現 */
-  const deco = petBgDecorLayers(B.props, { A, sh, night, snow, winter, rain, indoor, season: ssn, leaf: [se.leaf[0], se.leaf[1]] });
+  const deco = petBgDecorLayers(B.props, { A, sh, night, snow, winter, rain, indoor, season: ssn, leaf: [se.leaf[0], se.leaf[1]] }, (k) => (B.layout as Record<string, number> | undefined)?.[k]);
   for (const k of Object.keys(deco) as (keyof typeof deco)[]) L[k] += deco[k];
   if (has('lamp') && night) glowW += `<circle cx="${r(petPropX(B, 'lamp'))}" cy="168" r="60" fill="url(#${id}lamp)"/>`;
 
@@ -1164,7 +1164,7 @@ function groundSvg(B: PetScene, se: { g: string[]; leaf: string[] }, sh: (c: str
 }
 
 /** 擺設的預設位置（橫向 x，畫面寬 400）；玩家可在自訂畫面左右移動（scene.layout） */
-export const PET_PROP_X: Readonly<Record<string, number>> = { bed: 78, bowl: 330, plant: 374, lamp: 128, rug: 200, toybox: 290, cushion: 300, sofa: 92, cattree: 32, fishtank: 356, swing: 312, shelf: 50, balloons: 286, tent: 330, pool: 122, piano: 66, mailbox: 22, bench: 252, clock: 112, hammock: 300, telescope: 364, ...PET_FURNITURE_X };
+export const PET_PROP_X: Readonly<Record<string, number>> = { bed: 78, bowl: 330, plant: 374, lamp: 128, rug: 200, toybox: 290, cushion: 300, sofa: 92, cattree: 32, fishtank: 356, swing: 312, shelf: 50, balloons: 286, tent: 330, pool: 122, piano: 66, mailbox: 22, bench: 252, clock: 112, hammock: 300, telescope: 364, ...PET_FURNITURE_X, ...PET_WALL_DECOR_X };
 /** 擺設目前的位置（自訂位置優先） */
 export const petPropX = (B: { layout?: Partial<Record<string, number>> }, k: string): number => B.layout?.[k] ?? PET_PROP_X[k] ?? 200;
 

@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_STAY_LINES, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petRhythm, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_STAY_LINES, PET_FURN_USES, PET_PROPS, petFurnUsable, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petRhythm, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -148,6 +148,7 @@ function PetPage() {
   const diary = useMemo(() => petDiary(places), [places]);
   // issue 209 收集冊（自己的寵物；全部由現有資料推算）
   const [collecting, setCollecting] = useState(false);
+  const [furnPick, setFurnPick] = useState(false);
   const collection = useMemo(() => (own && !dead ? petCollection({ habit: own.parts.habit, level: own.level.level, adoptedAt: own.adoptedAt, today, districts: placeCount(places), bestDaySteps: Math.max(0, ...diary.flatMap((m) => m.days.map((d) => d.steps))) }) : null), [own, dead, today, places, diary]);
   const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -333,6 +334,8 @@ function PetPage() {
     subtitle={live && persona ? `個性：${persona[1]}${closeName ? `・最常陪牠的是${closeName}` : ''}` : undefined} subtitleTestID="pet-persona" actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />;
   // 遊戲分頁：小遊戲（睡覺、病倒、減少動態時不能玩）、找朋友、收集冊
   const friendName = others.find((p) => p.id === friendId)?.name ?? '朋友';
+  const furnHere = petFurnUsable(view.scene.props);
+  const useFurn = (k: string) => { setFurnPick(false); setSleeping(false); stage.current?.send({ type: 'furn', k }); };
   const extras: PetExtra[] = [
     ...(!reduced && !down ? (game
       ? [{ key: 'game-off', label: '結束遊戲', active: true, onPress: () => stage.current?.send({ type: 'game', off: true }) }]
@@ -340,6 +343,8 @@ function PetPage() {
     ...(!viewingOther && !dead && !down && friendable.length ? [friendId
       ? { key: 'friend-off', label: `送${friendName}回家`, active: true, onPress: sendFriendHome }
       : { key: 'friend', label: '找朋友來玩', onPress: () => setFriendPick(true) }] : []),
+    // 傢俱專屬動作：點舞台上的傢俱以外，也可以從清單選（螢幕閱讀器可用）
+    ...(!viewingOther && !dead && !down && !game && furnHere.length ? [{ key: 'furn', label: '玩傢俱', disabled: !!busy, onPress: () => setFurnPick(true) }] : []),
     ...(!viewingOther && collection ? [{ key: 'collection', label: '收集冊', onPress: () => setCollecting(true) }] : []),
   ];
   /*
@@ -483,6 +488,18 @@ function PetPage() {
                 <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{p.name}</Text>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>{p.memberName}</Text>
               </View>
+            </Pressable>
+          ))}
+        </View>
+      </BottomSheet>
+      <BottomSheet visible={furnPick} onClose={() => setFurnPick(false)} title="玩傢俱" testID="pet-furn-sheet">
+        <View style={{ gap: t.space[2] }}>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>{view.space === 'in' ? '屋裡' : '院子'}的傢俱；選一個，寵物會走過去用（也可以直接點舞台上的傢俱）</Text>
+          {furnHere.map((k) => (
+            <Pressable key={k} onPress={() => useFurn(k)} accessibilityRole="button" accessibilityLabel={`請${mine?.name ?? '寵物'}去${PET_PROPS.find((o) => o[0] === k)?.[1] ?? k}`} testID={`pet-furn-${k}`}
+              style={{ minHeight: t.size.touch, justifyContent: 'center', gap: 2, backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{PET_PROPS.find((o) => o[0] === k)?.[1] ?? k}</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>{PET_FURN_USES[k]?.line.replace(/^（|）$/g, '')}</Text>
             </Pressable>
           ))}
         </View>

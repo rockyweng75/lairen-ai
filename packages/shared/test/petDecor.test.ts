@@ -1,3 +1,4 @@
+import { PET_WALL_DECOR } from '../src';
 import { describe, expect, it } from 'vitest';
 import { checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, movePetProp, normalizePet, PET_ACC_COLOR_NAMES, PET_MOVABLE_PROPS, PET_PART_OPTIONS, PET_PROP_X_MAX, PET_PROP_X_MIN, PET_PROPS, type PetParts, type PetScene } from '../src/pet';
 import { PET_ACC_ART, PET_ACC_ART_KEYS } from '../src/petAccArt';
@@ -117,6 +118,7 @@ describe('傢俱細節', () => {
   });
   it('每個傢俱都畫得出來，且畫在自己的位置', () => {
     for (const p of PET_MOVABLE_PROPS) {
+      if ((PET_WALL_DECOR as readonly string[]).includes(p)) continue; // 牆上裝飾畫在場景圖層（petPropArt.test）
       const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: [p], layout: { [p]: 140 } } as PetScene, look, 'day', 200, 'tennis', C);
       expect(svg, p).toMatch(/translate\(140,\d+\)/);
     }

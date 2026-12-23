@@ -65,6 +65,8 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await p.getByTestId('pet-room-props-furniture').isVisible() && await p.getByTestId('pet-room-prop-flowers').count() === 0, '室內擺設不列花圃等戶外擺設');
     await p.getByTestId('pet-room-prop-chair').click();
     check(await p.getByTestId('pet-room-move-chair-right').isVisible(), '室內傢俱可以移動');
+    // 椅子移到最右邊（之後點椅子時避開寵物）
+    for (let i = 0; i < 10; i++) await p.getByTestId('pet-room-move-chair-right').click();
     await p.getByTestId('pet-room-move-bed-right').click();
     await p.getByTestId('pet-room-move-bed-right').click();
     check(await p.getByTestId('pet-room-move-bed-reset').isVisible(), '室內擺設移過可以放回原位');
@@ -224,7 +226,10 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     {
       const stageFrame = p.frames().find((f) => f !== p.mainFrame() && f.parentFrame() === p.mainFrame());
       const ifr = await p.getByTestId('pet-stage').locator('iframe').boundingBox();
-      const pt = await stageFrame.evaluate(() => { const svg = document.querySelector('svg'), m = svg.getScreenCTM(), q = svg.createSVGPoint(); q.x = 72 /* 椅子預設在 110，點左邊一點避開寵物 */; q.y = 240; const c = q.matrixTransform(m); return { x: c.x, y: c.y }; });
+      const at = () => stageFrame.evaluate(() => { const svg = document.querySelector('svg'), m = svg.getScreenCTM(), q = svg.createSVGPoint(); q.x = 384 /* 椅子移到最右邊（380），寵物走不到 */; q.y = 240; const c = q.matrixTransform(m); return { x: c.x, y: c.y }; });
+      let pt = await at();
+      // 椅子在畫面外：往左拖動場景把右邊帶進來
+      for (let i = 0; i < 3 && pt.x > ifr.width - 10; i++) { await p.mouse.move(ifr.x + ifr.width * 0.8, ifr.y + 30); await p.mouse.down(); await p.mouse.move(ifr.x + ifr.width * 0.1, ifr.y + 30, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(150); pt = await at(); }
       await p.mouse.click(ifr.x + pt.x, ifr.y + pt.y);
     }
     let sat = false;
@@ -232,6 +237,14 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(sat, '傢俱專屬動作：寵物走到椅子坐上去');
     await p.getByTestId('pet-stage').screenshot({ path: 'e2e/pet-furn.png' });
     await p.waitForTimeout(3500);
+    // 也可以從清單選傢俱（螢幕閱讀器可用）
+    await p.getByTestId('pet-tab-game').click();
+    await p.getByTestId('pet-furn').click();
+    check(await p.getByTestId('pet-furn-chair').waitFor({ timeout: 5000 }).then(() => true, () => false) && await p.getByTestId('pet-furn-bed').count() === 0, '玩傢俱清單列出有動作的傢俱');
+    await p.getByTestId('pet-furn-rug').click();
+    await p.waitForTimeout(800);
+    check(await p.getByTestId('pet-furn-sheet').isVisible().catch(() => false) === false, '選了傢俱就關閉清單');
+    await p.waitForTimeout(3000);
     const roomGround = await frame.locator('#c_ground').innerHTML();
     await p.getByLabel('換配件').click();
     await p.getByTestId('pet-tab-weather').click();
