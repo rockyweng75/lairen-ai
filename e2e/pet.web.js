@@ -220,6 +220,13 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByText('復原').click();
     await p.waitForTimeout(500);
     // 換成待在戶外：寵物先走出去，再換成戶外場景
+    // 傢俱專屬動作：叫寵物去坐椅子（坐上去會變高）
+    await p.evaluate(() => document.querySelector('[data-testid="pet-stage"] iframe').contentWindow.postMessage({ petCmd: { type: 'furn', k: 'chair' } }, '*'));
+    let sat = false;
+    for (let i = 0; i < 30 && !sat; i++) { await p.waitForTimeout(200); const tr = await frame.locator('#pp').getAttribute('transform'); sat = Number((/translate\([^,]+,([\d.]+)\)/.exec(tr) || [])[1]) < 240; }
+    check(sat, '傢俱專屬動作：寵物走到椅子坐上去');
+    await p.getByTestId('pet-stage').screenshot({ path: 'e2e/pet-furn.png' });
+    await p.waitForTimeout(3500);
     const roomGround = await frame.locator('#c_ground').innerHTML();
     await p.getByLabel('換配件').click();
     await p.getByTestId('pet-tab-weather').click();

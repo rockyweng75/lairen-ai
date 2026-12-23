@@ -29,6 +29,8 @@
   /* 八種個性：動作細節（[動作, 名稱, 秒數, 台詞]）與喜愛的項目（配件、擺設與各自的台詞） */
   const PMOT = INIT.personaMotions || [];
   const PFAV = INIT.personaFav || { acc: {}, props: {} };
+  /* 傢俱的專屬動作（PET_FURN_USES）：走過去、坐上去或使用，說一句動作細節 */
+  const FUSE = INIT.furnUses || {};
   let MOT = INIT.motions, FMOT = INIT.faceMotions || {}, HAB = INIT.habits, FAV = INIT.favorite, BALLS = INIT.balls;
   let muted = !INIT.sound, skin = INIT.skin || 0, ballK = 'tennis', food = FAV, manualSleep = false, META = { k: 1, fy: -50, top: -88, hw: 50 }, ballX = 262, pendingStage = null;
   /* 帶寵物出門（AR）：只畫寵物，背景透明疊在相機畫面上；不會自己睡著 */
@@ -406,6 +408,19 @@
   function held(f, b, x, y) { heldOn = true; const k = f + b; if (k !== heldKey) { $('held').innerHTML = petFoodSvg(f, b, 'fm' + b, C); heldKey = k; } $('held').setAttribute('transform', `translate(${r(x)},${r(y)}) scale(1.15)`); }
   const motOf = (n) => MOT.find((x) => x[0] === n) || HAB.find((x) => x[0] === n) || Object.values(FMOT).flat().find((x) => x[0] === n) || Object.values(WMOT).flat().find((x) => x[0] === n);
   /* 狀態的對應動作：播一個（有台詞就說） */
+  /** 走到傢俱旁邊再使用 */
+  function goFurn(k) {
+    if (!FUSE[k] || !hasProp(k)) return;
+    const to = Math.max(30, Math.min(370, petPropX(B, k)));
+    if (Math.abs(to - walkX) > 8) { play('goto', Math.min(2.6, 0.6 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; act.furn = k; }
+    else useFurn(k);
+  }
+  /** 使用傢俱：播專屬動作（滑梯往右溜，靠右邊時往左） */
+  function useFurn(k) {
+    const fu = FUSE[k]; if (!fu || !hasProp(k)) return;
+    play(fu.motion, fu.sec); act.fu = fu; act.dir0 = walkX > 300 ? -1 : 1;
+    if (fu.line && Math.random() < 0.6) say(fu.line);
+  }
   const playFace = (F) => { const list = FMOT[F] || []; if (!list.length) return false; const m = list[Math.floor(Math.random() * list.length)]; play(m[0], m[2]); if (m[3]) say(m[3]); return true; };
 
   function play(n, d) {
@@ -598,6 +613,11 @@
       if (favP.length && Math.random() < 0.15) {
         const k = favP[Math.floor(Math.random() * favP.length)], to = Math.max(110, Math.min(270, petPropX(B, k)));
         if (Math.abs(to - walkX) > 12) { say(PFAV.props[k]); play('goto', Math.min(2.6, 0.6 + Math.abs(to - walkX) / 80)); act.to = to; act.face = to < walkX ? -1 : 1; }
+      }
+      /* 傢俱的專屬動作：心情不差時偶爾走過去用一下 */
+      const furn = !act && !AR && g > 0 ? Object.keys(FUSE).filter((k) => hasProp(k)) : [];
+      if (furn.length && Math.random() < 0.22) {
+        goFurn(furn[Math.floor(Math.random() * furn.length)]);
       }
       if (!act) {
         const n = pool[Math.floor(Math.random() * pool.length)], m = motOf(n), pm = PMOT.find((x) => x[0] === n);
@@ -929,7 +949,19 @@
       /* issue 197 撲雪花落地揚起雪；雪地走路留腳印（幾秒後淡出） */
       if (n === 'snowpounce' && p > 0.9 && !act.once) { act.once = 1; for (let i = 0; i < 7; i++) spawn('flake', walkX + (Math.random() - 0.5) * 40, 248); }
       if (!AR && B.weather === 'snow' && !(SL && SL.indoor) && act.to != null && SIDE_GAIT[n] && t - lastPrint > 0.32) { lastPrint = t; spawn('print', walkX, 256); }
-      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (nx) play(nx[0], nx[1]); }
+      /* 使用傢俱：坐上去的高度與額外動態、飄出小特效 */
+      const fu = act.fu;
+      if (fu) {
+        const q = Math.min(1, p * 6) * Math.min(1, (1 - p) * 6);
+        if (fu.fx === 'slide') { y += fu.dy * (1 - p); walkX = act.from + act.dir0 * 60 * ease(p); rot += act.dir0 * 18 * (1 - p); }
+        else y += fu.dy * q;
+        if (!RM && fu.fx === 'rock') rot += Math.sin(t * 2.4) * 6 * q;
+        if (!RM && fu.fx === 'sway') { walkX = act.from + Math.sin(t * 2.2) * 12 * q; rot += Math.sin(t * 2.2) * 5 * q; }
+        if (!RM && fu.fx === 'bounce') y -= Math.abs(Math.sin(p * Math.PI * 5)) * 30 * q;
+        if (!RM && fu.fx === 'bob') y += Math.sin(t * 4) * 9 * q;
+        if (fu.spawn && t - (act.lastFx || 0) > 0.8) { act.lastFx = t; spawn(fu.spawn, walkX + (Math.random() - 0.5) * 40, 205 + fu.dy); }
+      }
+      if (p >= 1 || act.done) { if (p >= 1 && n === 'ball') { $('ballfx').style.display = 'none'; drawProps(); } const nx = !act.done && act.next, wasGo = act.goOut, fk = !act.done && act.furn; act = null; idleNext = t + 3; if (wasGo) enterGo(); else if (fk) useFurn(fk); else if (nx) play(nx[0], nx[1]); }
     }
     if (foamOn && !(act && act.n === 'bath')) { foamEl.innerHTML = ''; foamOn = false; }
     /* 病倒：躺著、眼睛轉圈圈（不打呼） */
@@ -1206,6 +1238,7 @@
       }
       case 'carry': carryOn = !!m.on; if (!carryOn && !(act && act.n === 'ball')) $('ballfx').style.display = 'none'; break;
       case 'walkTo': { if (busy()) break; wake(); play(m.run ? 'gorun' : 'goto', Math.max(0.3, Number(m.sec) || 1)); act.to = 200; act.face = m.dir < 0 ? -1 : 1; break; }
+      case 'furn': { if (busy() || GO) break; wake(); goFurn(m.k); break; }
       case 'motion': { const mm = motOf(m.name); if (!mm || busy()) break; wake(); play(mm[0], mm[2]); if (mm[3]) say(mm[3]); break; }
       case 'interact': {
         if (m.food) food = m.food;

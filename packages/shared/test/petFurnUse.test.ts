@@ -1,0 +1,31 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { PET_FURN_MOTIONS, PET_FURN_USES, PET_FURNITURE_OPTIONS, PET_MOVABLE_PROPS, petFurnUsable, petPropX, type PetProp } from '../src';
+
+describe('傢俱的專屬動作', () => {
+  const uses = Object.entries(PET_FURN_USES) as [PetProp, NonNullable<(typeof PET_FURN_USES)[PetProp]>][];
+  it('30 種新傢俱都有專屬動作；舊傢俱（沙發、鞦韆、吊床…）也有', () => {
+    for (const [k] of PET_FURNITURE_OPTIONS) expect(PET_FURN_USES[k], k).toBeTruthy();
+    for (const k of ['sofa', 'cushion', 'swing', 'hammock', 'pool', 'piano', 'cattree', 'bench'] as const) expect(PET_FURN_USES[k], k).toBeTruthy();
+  });
+  it('都是可以移動的傢俱、所有物種都能做的動作；台詞只描述樣子；坐上去的高度合理', () => {
+    for (const [k, u] of uses) {
+      expect(PET_MOVABLE_PROPS, k).toContain(k);
+      expect(PET_FURN_MOTIONS as readonly string[], k).toContain(u.motion);
+      expect(u.line, k).toMatch(/^（.+）$/);
+      expect(u.sec, k).toBeGreaterThan(1);
+      expect(u.dy, k).toBeLessThanOrEqual(0);
+      expect(u.dy, k).toBeGreaterThanOrEqual(-45);
+      expect(petPropX({}, k), k).toBeGreaterThanOrEqual(20);
+    }
+  });
+  it('舞台引擎每個動作都做得出來', () => {
+    const engine = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
+    for (const m of PET_FURN_MOTIONS) expect(engine, m).toContain(`case '${m}'`);
+  });
+  it('只挑場景裡擺了而且有動作的', () => {
+    expect(petFurnUsable(['bed', 'bowl', 'sofa', 'ball', 'trampoline', 'windmill'])).toEqual(['sofa', 'trampoline']);
+    expect(petFurnUsable([])).toEqual([]);
+  });
+});
