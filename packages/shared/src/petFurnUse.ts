@@ -5,12 +5,13 @@
  * motion：所有物種都能做的待機動作；dy：坐上去的高度（負數＝往上）；
  * fx：額外的動態（rock 搖、sway 盪、bounce 彈跳、bob 一上一下、slide 溜下來、tunnel 鑽過去）；spawn：飄出的小特效
  * spot：side＝站在傢俱旁邊、面向它（看電視、彈琴、吹電風扇…不會擋住傢俱）；沒有＝坐上去或待在裡面
+ * profile：用側面圖做（臉朝向傢俱：低頭吃、抬腳彈琴、敲鼓、歪頭看電視；溜滑梯沿滑道往下溜）
  */
 import type { PetProp } from './pet';
 
 export type PetFurnFx = 'rock' | 'sway' | 'bounce' | 'bob' | 'slide' | 'tunnel';
 export type PetFurnSpawn = 'note' | 'bubble' | 'z' | 'heart' | 'sparkle' | 'drop';
-export interface PetFurnUse { motion: string; sec: number; line: string; dy: number; fx?: PetFurnFx; spawn?: PetFurnSpawn; spot?: 'side' }
+export interface PetFurnUse { motion: string; sec: number; line: string; dy: number; fx?: PetFurnFx; spawn?: PetFurnSpawn; spot?: 'side'; profile?: true }
 
 /** 所有物種都能做的待機動作（給測試檢查用） */
 export const PET_FURN_MOTIONS = ['look', 'wag', 'hop', 'wave', 'dance', 'stretch', 'spin', 'yawn', 'shake', 'bounce', 'doze', 'hum', 'kick', 'lick', 'sigh', 'sniff', 'headtilt', 'slowblink', 'sprawl', 'gazeout', 'scratchhead', 'freeze', 'stuff'] as const;
@@ -70,8 +71,11 @@ const USES: Partial<Record<PetProp, PetFurnUse>> = {
 /** 站在旁邊用的傢俱：看、聽、玩、取暖（站到中間會把傢俱整個擋住） */
 export const PET_FURN_SIDE: readonly PetProp[] = ['fishtank', 'shelf', 'balloons', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'floorlamp', 'tv', 'fridge', 'wardrobe', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'drum', 'radio', 'fan', 'heater'];
 
+/** 用側面圖做的傢俱：要面對傢俱做事的（正面朝鏡頭看起來像背對傢俱）；氣球、衣櫃、收音機、立燈是跳、轉圈、跳舞、瞇眼，維持正面 */
+export const PET_FURN_PROFILE: readonly PetProp[] = ['fishtank', 'shelf', 'piano', 'mailbox', 'clock', 'telescope', 'feeder', 'waterer', 'desk', 'table', 'tv', 'fridge', 'birdcage', 'cactus', 'globe', 'easel', 'guitar', 'drum', 'fan', 'heater', 'slide'];
+
 export const PET_FURN_USES: Partial<Record<PetProp, PetFurnUse>> = Object.fromEntries(
-  Object.entries(USES).map(([k, v]) => [k, PET_FURN_SIDE.includes(k as PetProp) ? { ...v, spot: 'side' as const } : v]),
+  Object.entries(USES).map(([k, v]) => [k, { ...v, ...(PET_FURN_SIDE.includes(k as PetProp) ? { spot: 'side' as const } : {}), ...(PET_FURN_PROFILE.includes(k as PetProp) ? { profile: true as const } : {}) }]),
 );
 
 /** 場景裡擺了、而且有專屬動作的傢俱 */
