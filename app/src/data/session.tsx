@@ -37,8 +37,12 @@ import { useKeyShares } from './useKeyShares';
 import { directRecipients, dmMembers, openDirect, sealDirect, trustedMessageSender, type DirectPayload, type MessageLike, type MessageSeal } from '@home/shared';
 import { resetCirclesCache } from '../modules/inventory/circles';
 import { appModules } from '../modules/registry';
+import { forgetPhotos } from './photos';
 import { suggestMemoryKey } from './suggest';
 import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
+
+/** 這個家庭引用的照片雜湊（各模組的 `photos` 掛勾；模組停用也照樣同步與清除） */
+const photoHashesOf = (s: SyncState): string[] => Array.from(new Set(appModules().flatMap((m) => m.photos?.(s) ?? []).filter(Boolean)));
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 export type { MemberView, RotationResult } from './sessionTypes';
@@ -179,8 +183,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const leaveHousehold = useCallback(async () => {
     const p = profileRef.current!;
     if (p.householdId) {
+      // 這個家庭引用的照片（保固憑證、車輛收據與保單）先記下，清完資料後一起刪
+      const photos = photoHashesOf({ entities: mat.current.entities });
       // 刪掉這個家庭的機密、快照與變更紀錄（#56：不留明文殘留）
       await clearHouseholdLocal(p.householdId);
+      await forgetPhotos(photos);
       // 模組自己存在這台的家庭資料（例：寫入手機月曆的行程）；失敗不擋離開
       for (const m of appModules()) await m.onLeaveHousehold?.(p.householdId).catch(() => undefined);
       // ＃109 主動建議的「已處理／稍後」紀錄只屬於這個家庭
@@ -319,7 +326,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             relaySignRef.current = cur.sync?.kind === 'relay' ? await relaySignForSync({ url: cur.sync.url, token: cur.sync.token, householdId: hid }, p.deviceId) : null;
             await runSync({
               hid, secret: cur, device: p.deviceId, sign: relaySignRef.current, localOps: () => opStore.load(hid), receive: receiveOps,
-              photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+              photoHashes: () => photoHashesOf({ entities: mat.current.entities }),
               materialized: () => mat.current, loadSnapshot,
             });
           } catch (e) {
@@ -492,7 +499,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await opStore.append(inv.householdId, fresh);
         return fresh.length;
       },
-      photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+      photoHashes: () => photoHashesOf({ entities: mat.current.entities }),
       materialized: () => mat.current,
       loadSnapshot: async (snap) => {
         mat.current = materialize(await opStore.load(inv.householdId), JSON.parse(JSON.stringify(snap.data)) as Materialized);

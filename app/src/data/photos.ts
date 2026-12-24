@@ -19,6 +19,14 @@ export async function savePhoto(uri: string): Promise<{ hash: string; mimeType: 
 }
 
 const cache = new Map<string, string>();
+
+/** 離開家庭：刪掉這個家庭引用的照片（只刪裝置上的快取；家人的裝置與同步位置不受影響） */
+export async function forgetPhotos(hashes: readonly string[]): Promise<void> {
+  for (const h of new Set(hashes)) {
+    cache.delete(h);
+    await persist.write(`photo.${h}`, null).catch(() => undefined);
+  }
+}
 export async function loadPhoto(hash: string): Promise<string | null> {
   if (cache.has(hash)) return cache.get(hash)!;
   const v = await persist.read<string>(`photo.${hash}`);

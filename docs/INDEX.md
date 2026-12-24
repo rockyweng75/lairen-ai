@@ -103,7 +103,7 @@
 - L440 15. 家庭訊息（issue 104-A）
 - L447 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
 
-## docs/sync-design.md（33 KB，262 行）
+## docs/sync-design.md（34 KB，262 行）
 
 - L6 1. 核心原則
 - L13 2. 變更紀錄（Op）
@@ -174,7 +174,7 @@
   - L128 公開 JSON
   - L137 擁有者操作
 
-## docs/progress.md（175 KB，1186 行）
+## docs/progress.md（176 KB，1191 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -298,3 +298,4 @@
 - L1169 2026-12-24 落後檢視（第十五輪）
 - L1174 2026-12-24 落後檢視（第十六輪）
 - L1181 2026-12-24 落後檢視（第十七輪）
+- L1187 2026-12-24 落後檢視（第十八輪）

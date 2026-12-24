@@ -3,6 +3,7 @@ import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 import { recordsOf, vehicleById, type VehicleRow } from '../src/modules/vehicle/data';
+import { appModules } from '../src/modules/registry';
 
 jest.mock('expo-crypto', () => {
   let n = 0;
@@ -32,6 +33,16 @@ const setup = () => {
 const fuel = { type: 'Fuel' as const, date: '2026-11-02', odometer: 50300, amount: 1200, liters: 40, fullTank: true, note: '', isRegularService: false };
 
 describe('車輛', () => {
+  it('收據照片列入模組照片清單（同步給家人、離開家庭時刪除）；加油不帶照片，刪除的不列', () => {
+    const { d, v } = setup();
+    const photos = () => appModules().flatMap((m) => m.photos?.(d.s) ?? []);
+    const r = d.run(mutations.addRecord(v(), { type: 'Repair', date: '2026-11-03', odometer: 50400, amount: 3000, liters: null, fullTank: false, note: '換煞車皮', isRegularService: false, photo: 'hash-receipt' }, 'm'));
+    d.run(mutations.addRecord(v(), fuel, 'm'));
+    expect(photos()).toEqual(['hash-receipt']);
+    d.run(mutations.deleteRecord(recordsOf(d.s, v().id).find((x) => x.type === 'Repair')!));
+    expect(photos()).toEqual([]);
+    expect(r).toBeDefined();
+  });
   it('里程不可倒退；超過 5,000 km 需確認後才寫入', () => {
     const { d, v } = setup();
     expect(v().plate).toBe('ABC-1234');
