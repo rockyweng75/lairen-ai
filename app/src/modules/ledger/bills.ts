@@ -1,8 +1,8 @@
 import {
-  billPeriodLabel, dateAt, estimateAmount, formatNtd, fuelFeeFor, licenseTaxPlan, monthBills, openDues, remindDates, remindStage, billDueText,
+  billPeriodLabel, dateAt, RETIRED_LABEL, estimateAmount, formatNtd, fuelFeeFor, licenseTaxPlan, monthBills, openDues, remindDates, remindStage, billDueText,
   type BillDue, type BillLike, type BillPaymentLike, type NotifyCandidate, type NotifySettings, type OfficeCalendar, type PlanReminder, type VehicleUse,
 } from '@home/shared';
-import { liveRows, type SyncState } from '../../data/sync';
+import { getRow, liveRows, type SyncState } from '../../data/sync';
 import { vehicles, type VehicleRow } from '../vehicle/data';
 
 /**
@@ -26,9 +26,22 @@ export function pickBillFields(f: BillFields): BillFields {
   return out as unknown as BillFields;
 }
 
+/**
+ * issue 165-B：帳單綁的車已出售、不再使用或已刪除時不提醒（回傳原因；null＝照常）。
+ * 只影響提醒與待繳，帳單自己的「暫停」不動，車恢復使用就照常提醒。
+ */
+export function billVehicleOff(s: SyncState, vehicleId: string | null | undefined): string | null {
+  if (!vehicleId) return null;
+  const v = getRow<VehicleRow>(s, 'vehicle', vehicleId);
+  if (!v || v.isDeleted) return '車輛已刪除';
+  return v.retired ? `車輛${RETIRED_LABEL[v.retired]}` : null;
+}
+
+export type BillView = BillLike & { vehicleOff?: string | null };
+
 /** 看得到的帳單：共用全部；個人帳只有本人且解得開的 */
-export function billViews(s: SyncState, me: string | null, open: PrivateOpener | null): BillLike[] {
-  const out: BillLike[] = [];
+export function billViews(s: SyncState, me: string | null, open: PrivateOpener | null): BillView[] {
+  const out: BillView[] = [];
   for (const r of liveRows<BillRow>(s, 'recurringBill')) {
     let f: BillFields | null;
     if (r.ownerUserId) {
@@ -36,7 +49,7 @@ export function billViews(s: SyncState, me: string | null, open: PrivateOpener |
       f = open<BillFields>(r.sealed);
       if (!f) continue;
     } else f = r as BillFields;
-    out.push({ ...pickBillFields(f), remindDays: f.remindDays ?? [7, 1], months: f.months ?? [], active: f.active !== false, id: r.id, ownerUserId: r.ownerUserId });
+    out.push({ ...pickBillFields(f), remindDays: f.remindDays ?? [7, 1], months: f.months ?? [], active: f.active !== false, id: r.id, ownerUserId: r.ownerUserId, vehicleOff: billVehicleOff(s, f.vehicleId) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -73,15 +86,17 @@ export function setBillCalendar(c: OfficeCalendar | null) {
 export const onBillCalendar = (cb: () => void) => { calListeners.add(cb); return () => { calListeners.delete(cb); }; };
 // ── 待繳 ──
 
-export function allOpenDues(bills: readonly BillLike[], payments: readonly BillPaymentLike[], today: string, cal: OfficeCalendar | null = calendar): BillDue[] {
-  return bills.flatMap((b) => openDues(b, payments, today, cal)).sort((a, b) => a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));
+export function allOpenDues(bills: readonly BillView[], payments: readonly BillPaymentLike[], today: string, cal: OfficeCalendar | null = calendar): BillDue[] {
+  // 綁的車停用或刪除的帳單不列（issue 165-B）
+  return bills.filter((b) => !b.vehicleOff).flatMap((b) => openDues(b, payments, today, cal)).sort((a, b) => a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));
 }
 
 /** 今天頁與固定支出頁「快到期」：逾期、今天、進入提醒天數的 */
 export const urgentDues = (list: readonly BillDue[]) => list.filter((d) => d.status === 'overdue' || d.status === 'today' || d.status === 'soon');
 
-export function billMonth(bills: readonly BillLike[], payments: readonly BillPaymentLike[], month: string, today: string, cal: OfficeCalendar | null = calendar) {
-  return monthBills(bills, payments, month, today, cal);
+export function billMonth(bills: readonly BillView[], payments: readonly BillPaymentLike[], month: string, today: string, cal: OfficeCalendar | null = calendar) {
+  // 綁的車停用或刪除：已繳、略過的照樣算進這個月，待繳的不列（issue 165-B）
+  return monthBills(bills, payments, month, today, cal).filter((d) => !(d.bill as BillView).vehicleOff || d.status === 'paid' || d.status === 'skipped');
 }
 
 /** 依車輛排氣量估算牌照稅、燃料費（車輛加填「排氣量 cc」與用途）；不知道時 null */

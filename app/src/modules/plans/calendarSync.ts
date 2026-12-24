@@ -5,7 +5,7 @@ import { isModuleOn } from '../../data/modules';
 import { persist } from '../../data/persist';
 import { planSets, tripViews, type PlanRow } from './data';
 import { liveRows, type SyncState } from '../../data/sync';
-import { allBookings, vehicles } from '../vehicle/data';
+import { activeBookings, vehicles } from '../vehicle/data';
 
 /**
  * 同步到手機月曆（#80 ④）App 端：設定 `calsync.prefs` 與對照表 `calsync.map.<家庭>` 只存在這台手機，
@@ -36,7 +36,7 @@ export function calSource(s: SyncState, me: string, today = todayTaipei()): CalS
     exceptions: plansOn ? planSets(s).exceptions : new Map(),
     trips: plansOn ? tripViews(s) : [],
     anniversaries: plansOn ? anniversaries(s) : [],
-    bookings: isModuleOn(s, 'vehicle') ? allBookings(s).map((b) => ({ id: b.id, memberId: b.memberId, start: b.start, end: b.end, cancelled: b.cancelled, title: `用車：${cars.get(b.vehicleId) ?? '車'}` })) : [],
+    bookings: isModuleOn(s, 'vehicle') ? activeBookings(s).map((b) => ({ id: b.id, memberId: b.memberId, start: b.start, end: b.end, cancelled: b.cancelled, title: `用車：${cars.get(b.vehicleId) ?? '車'}` })) : [],
   };
 }
 

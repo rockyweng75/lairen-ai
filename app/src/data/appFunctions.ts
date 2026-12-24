@@ -89,6 +89,7 @@ export function appFnSource(s: SyncState, today: string, me: string | null): Omi
     upcoming.push({ m: d.kind === 'vehicle' ? 'vehicle' : 'inventory', date: d.date, title: d.kind === 'expiry' ? `${d.title}到期` : d.title });
   }
   for (const b of billViews(s, null, null)) {
+    if (b.vehicleOff) continue;
     const n = nextOccurrence(b, today, null);
     if (n && n.date <= to) upcoming.push({ m: 'ledger', date: n.date, title: `繳${b.name}` });
   }

@@ -6,7 +6,7 @@ import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from '.
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from '../modules/inventory/data';
 import { planSets, todoViews, tripShoppingList, type PlanRow } from '../modules/plans/data';
 import { getRow, liveRows, type SyncState } from './sync';
-import { activeVehicles, allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from '../modules/vehicle/data';
+import { activeBookings, activeVehicles, kmPerDay, policiesOf, serviceItemsOf, vehicles } from '../modules/vehicle/data';
 import { usageViews } from '../modules/inventory/usage';
 import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from '../modules/ledger/bills';
 import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices, roundNotices } from '@home/shared';
@@ -199,11 +199,11 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   // 共用車：超過結束時間未還車，提醒下一位預約者
   const names = new Map(liveRows<{ id: string; displayName: string }>(s, 'member').map((m) => [m.id, m.displayName]));
   const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
-  for (const { overdue, next } of overdueForNext(allBookings(s), now)) {
+  for (const { overdue, next } of overdueForNext(activeBookings(s), now)) {
     out.push({ key: `veh:overdue:${overdue.id}`, category: 'Vehicle', title: `${cars.get(overdue.vehicleId) ?? '車'}可能還沒還`, body: `${names.get(overdue.memberId) ?? '家人'}的預約 ${overdue.end.slice(11, 16)} 已結束，還沒按「已還車」；你的預約 ${next.start.slice(11, 16)} 開始`, action: 'openVehicle', actionLabel: '查看調配', date: today, owners: [next.memberId], ref: { vehicleId: overdue.vehicleId }, at: Date.parse(`${overdue.end}:00+08:00`), url: '/vehicle/booking' });
   }
   // 車輛預約：開始前 30 分鐘提醒預約人，開始後消失
-  for (const r of bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車', 0)) {
+  for (const r of bookingReminders(activeBookings(s), nowMs, (id) => cars.get(id) ?? '車', 0)) {
     if (r.at > nowMs) continue;
     out.push(fromReminder(r, 'openVehicle', '查看預約'));
   }
@@ -243,7 +243,7 @@ export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }
   const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
   const list = [
     ...(on('plans') ? planReminders(liveRows<PlanRow>(s, 'planEvent'), planSets(s), settings, nowMs, { tripCount: (e) => tripShoppingList(s, e, today).length }) : []),
-    ...(on('vehicle') ? bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
+    ...(on('vehicle') ? bookingReminders(activeBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
     ...(on('ledger') ? billReminders(billViews(s, me.id, open), paymentViews(s, me.id, open), nowMs, settings) : []),
     ...(on('plans') ? mealReminderList(s, today, nowMs) : []),
     ...(on('plans') ? anniversaryReminders(anniversaries(s), settings, nowMs) : []),

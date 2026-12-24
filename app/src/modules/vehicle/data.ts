@@ -31,6 +31,11 @@ export const serviceItemsOf = (s: SyncState, vehicleId: string) => liveRows<Serv
 export const bookingsOfRemovedMember = (s: SyncState, memberId: string, now: string) =>
   allBookings(s).filter((b) => b.memberId === memberId && !b.cancelled && !b.returnedAt && b.end > now);
 export const allBookings = (s: SyncState) => liveRows<BookingRow>(s, 'vehicleBooking').sort((a, b) => a.start.localeCompare(b.start));
+/** issue 165-B：使用中的車的預約（車已刪除、出售、不再使用的不提醒、不進行事曆）；紀錄與衝突檢查仍用 allBookings */
+export function activeBookings(s: SyncState) {
+  const ok = new Set(activeVehicles(s).map((v) => v.id));
+  return allBookings(s).filter((b) => ok.has(b.vehicleId));
+}
 export const sharedVehicles = (s: SyncState) => activeVehicles(s).filter((v) => v.shared);
 /** issue 165-B 強制險已過期的使用中車輛（過期最久的在前） */
 export function compulsoryLapses(s: SyncState, today: string): Array<{ vehicle: VehicleRow; lapse: CompulsoryLapse }> {

@@ -5,7 +5,7 @@ import { petModule } from '../src/modules/pet/module';
 import { petMutations } from '../src/modules/pet/mutations';
 import { vehicleModule } from '../src/modules/vehicle/module';
 import { plansModule } from '../src/modules/plans/module';
-import { bookingsOfRemovedMember } from '../src/modules/vehicle/data';
+import { activeBookings, bookingsOfRemovedMember } from '../src/modules/vehicle/data';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('../src/data/persist', () => ({ persist: { read: async () => null, write: async () => {} } }));
@@ -58,6 +58,18 @@ describe('模組掛勾（issue 249）', () => {
     d.run({ label: '更遠', ops: [b('far', 'mom', '2099-01-01T09:00', '2099-01-01T12:00')] });
     expect(vehicleModule.onMemberRemoved!(d.s, 'mom')).toContainEqual({ entity: 'vehicleBooking', entityId: 'far', kind: 'patch', fields: { cancelled: true } });
     expect(vehicleModule.onMemberRemoved!(d.s, 'dad').map((o) => o.entityId)).not.toContain('far');
+  });
+
+  it('issue 165-B：車已出售、不再使用或刪除時，它的預約不提醒、不進行事曆（紀錄保留）', () => {
+    const d = home(['vehicle']);
+    d.run({ label: '預約', ops: [{ entity: 'vehicleBooking', entityId: 'b1', kind: 'create', fields: { vehicleId: 'v1', memberId: 'mom', kind: 'Use', start: '2099-01-01T09:00', end: '2099-01-01T12:00', cancelled: false } }] });
+    expect(activeBookings(d.s).map((b) => b.id)).toEqual(['b1']);
+    d.run({ label: '出售', ops: [{ entity: 'vehicle', entityId: 'v1', kind: 'patch', fields: { retired: 'sold' } }] });
+    expect(activeBookings(d.s)).toEqual([]);
+    d.run({ label: '恢復', ops: [{ entity: 'vehicle', entityId: 'v1', kind: 'patch', fields: { retired: null } }] });
+    expect(activeBookings(d.s)).toHaveLength(1);
+    d.run({ label: '刪除', ops: [{ entity: 'vehicle', entityId: 'v1', kind: 'delete', fields: {} }] });
+    expect(activeBookings(d.s)).toEqual([]);
   });
 
   it('成員移除：行程負責人與掌廚名單拿掉他；只指派給他的改成全家', () => {

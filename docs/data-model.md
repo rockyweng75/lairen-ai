@@ -306,7 +306,7 @@
   - 設定固定週期需先選驗車月份；畫面顯示「YYYY 年 M 月底前」
 - 保單一鍵續保（`quickRenewPolicy`）：「接下來」保單到期左滑「已續保」或完成續保待辦，沿用 `renewalDraft` 順延一期（保單號碼清空、保費沿用上一期；待辦填金額就當新保費，不另記支出），舊保單標記已續保；新一期到期前依提醒天數再通知；可復原（`undoRenewPolicy`）
 - 電動機車（#165，`isElectric`、`isMotorcycle`、`inspectionExempt`）：能源記充電／度；智慧判讀不排驗車（免排氣定檢；使用者選了固定週期才排）；保養清單用電動機車版本（齒輪油、輪胎、煞車皮、煞車油、小電瓶）；不繳公路養管費、免牌照稅（同電動車，使用牌照稅法第 5 條至 2030-12-31）；舊的機車維持燃油機車
-- 停用（#165-B，`isActiveVehicle`、`mutations.retireVehicle`／`reactivateVehicle`，可復原）：停用的車不提醒（通知、首頁、行事曆以外的到期項目都不列）、不出現在調配與助手的車輛選擇、總覽「接下來」不列；紀錄保留，車輛清單排在後面並標示，總覽可「恢復使用」。從車輛編輯「標記已出售／不再使用」或首頁強制險過期卡左滑停用
+- 停用（#165-B，`isActiveVehicle`、`mutations.retireVehicle`／`reactivateVehicle`，可復原）：停用的車不提醒（通知、首頁、行事曆以外的到期項目都不列）、不出現在調配與助手的車輛選擇、總覽「接下來」不列；綁這台車的固定支出（牌照稅、燃料費、保費）不提醒、不列待繳，固定支出頁標示「車輛已出售，不提醒」（`billVehicleOff`，車刪除時同樣處理；帳單自己的暫停不動）；它的預約不提醒、不寫入手機行事曆（`activeBookings`，紀錄與衝突檢查仍看全部）；紀錄保留，車輛清單排在後面並標示，總覽可「恢復使用」。從車輛編輯「標記已出售／不再使用」或首頁強制險過期卡左滑停用
 - 新車建議（#165，`newVehicleSuggestion`）：選出廠月份時，若還沒選驗車月份就建議為出廠月（畫面標示、可改；已經選了不覆蓋），智慧判讀從滿 5 年那年開始排；新增車輛後總覽顯示「要新增強制險嗎？」，按「新增強制險」開保單表單（強制險、生效日今天、1 年期），按儲存才寫入；「之後再說」關閉
 - 保固：WarrantyUntil?／WarrantyKm?（原廠）、ExtWarrantyUntil?／ExtWarrantyKm?（延長），到期日與里程上限先到為準
 - 舊欄位（ServiceEveryKm、ServiceEveryMonths、LastServiceKm、LastServiceDate、InsuranceExpiry）保留不刪，新車不再使用
