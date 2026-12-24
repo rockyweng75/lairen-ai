@@ -26,7 +26,7 @@ const amountOf = (t: string): number | null => {
   return all.length ? all[all.length - 1] : null;
 };
 const hasQuantityUnit = (t: string) => new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})(?!費)`).test(t.replace(/\d+(\.\d+)?\s*公升/g, ''));
-const isQuestion = (t: string) => /[?嗎呢]|了沒|如何|怎樣|怎麼樣|多少|多久|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
+const isQuestion = (t: string) => /[?嗎呢]|了沒|好不好|如何|怎樣|怎麼樣|多少|多久|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
 
 // ── 開畫面 ──
 const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|顯示|查看|叫出|發起)\s*/;
@@ -58,7 +58,8 @@ const QUERY_RULES: Array<[NavTarget, RegExp]> = [
   ['items', new RegExp(`${WHEN_Q}.{0,2}買的|(該|要)(洗|清洗|保養|換濾網|換濾心)了?(嗎|沒)|(下次|什麼時候|何時|多久沒?).{0,3}(洗|清洗|清|保養|換濾網|換濾心)|${WHEN_Q}.{0,2}(要)?(洗|清洗|保養).{0,4}(冷氣|洗衣機|濾網|除濕機|空氣清淨機|抽油煙機)`)],
   ['plans', /(今天|明天|後天|今晚|這週|本週|下週|週.|星期.|禮拜.|這個?禮拜|下禮拜|週末).{0,3}(有什麼|有哪些|要做什麼|要幹嘛|忙什麼|有沒有)(行程|事|安排|活動|計劃)?\??$|(行程|安排|計劃)(有|是)(什麼|哪些)|^(今天|明天|後天|這週|本週|下週|週末)的?(行程|安排)\??$/],
 ];
-function queryRule(t: string): Intent | null {
+function queryRule(raw: string): Intent | null {
+  const t = raw.replace(/\s+/g, ''); // 「待辦 有哪些」
   if (!/什麼|哪些|哪天|幾號|何時|多少|多久|有沒有|沒\??$|嗎|\?$|下一筆|保固$|下次(保養|驗車|換機油|定保)$|(支出|收入|收支|開銷)$|^(今天|明天|後天|這週|本週|下週|週末)的?(行程|安排)$/.test(t)) return null;
   const hit = QUERY_RULES.find(([, re]) => re.test(t));
   return hit ? { ...emptyIntent('navigate'), target: hit[0] } : null;
@@ -88,7 +89,7 @@ function toolRule(t: string): Intent | null {
 
 // ── 生活資訊 ──
 const LIFE: Array<[LifeTopic, RegExp]> = [
-  ['suspension', /停班|停課|颱風假|要上班嗎|要上課嗎/],
+  ['suspension', /停班|停課|颱風假|(要)?上班嗎|(要)?上課嗎/],
   ['invoice', /發票.*(中|對獎|兌獎|開獎)|對發票|中獎號碼|統一發票/],
   ['alert', /特報|警報|颱風(?!假)/],
   ['rain', /下雨|帶傘|降雨|雨傘/],
@@ -248,7 +249,7 @@ function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
 
 // ── 待辦（沒有幾點；有幾點交給行程） ──
 function todoRule(t: string, today: string): Intent | null {
-  if (/[?嗎]/.test(t) || timeOf(t)) return null;
+  if (/[?嗎]|有哪些|有什麼|還有幾/.test(t) || timeOf(t)) return null;
   const m = t.match(/^(?:幫我)?(?:加|新增|建立)?(?:個|一個|一筆)?待辦(?:事項)?[:：\s]*(.+)$/)
     ?? t.match(/^(.*?)(?:請)?(?:提醒我|記得|別忘了|不要忘了|不要忘記|幫我記得)(?:要)?(.+)$/);
   if (!m) return null;
@@ -361,6 +362,7 @@ export function planRule(t: string, today: string): Intent | null {
   // 「今天天氣不錯」不是行程；農曆、節日字眼不擋（「媽生日農曆 3/5」是紀念日）
   if (LIFE.some(([k, re]) => k !== 'almanac' && k !== 'festival' && re.test(t)) && !timeOf(t)) return null;
   if (/\d{3,}/.test(t.replace(/\d{1,2}[/:]\d{1,2}/g, ''))) return null;
+  if (/[?？嗎]\s*$/.test(t)) return null; // 問句不建行程（「明天要開會嗎」）
   const yearly = /生日|紀念日|週年|忌日/.test(t);
   const weekly = /每(週|周|禮拜|星期)[一二三四五六日天]/.test(t);
   const monthly = /每個?月\s*\d{1,2}\s*[號日]/.test(t);

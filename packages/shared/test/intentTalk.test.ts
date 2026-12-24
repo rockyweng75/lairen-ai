@@ -97,6 +97,12 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('下一個連假')).toMatchObject({ intent: 'life_query', topic: 'holiday' });
     expect(p('冰箱的保固')).toMatchObject({ intent: 'navigate', target: 'due' });
   });
+  it('第三十二輪：問句不建行程或待辦', () => {
+    expect(p('明天上班嗎')).toMatchObject({ intent: 'life_query', topic: 'suspension', date: '2026-12-22' });
+    expect(p('明天要開會嗎').intent).not.toBe('plan_event');
+    expect(p('待辦 有哪些')).toMatchObject({ intent: 'navigate', target: 'todos' });
+    expect(p('空氣好不好')).toMatchObject({ intent: 'life_query', topic: 'air' });
+  });
 });
 
 describe('對話輔助', () => {
