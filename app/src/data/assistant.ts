@@ -6,7 +6,7 @@ import { appModules } from '../modules/registry';
 import type { EntryFields, ShoppingRow } from '../modules/ledger/data';
 import { activeVehicles } from '../modules/vehicle/data';
 import { goalViews, type GoalView } from '../modules/plans/data';
-import { actionFor, contactActions, fillFollowUp, followUpFor, fragmentIntent, matchContactName, type ContactAction, type ContactActionKind, type FollowUp } from '@home/shared';
+import { actionFor, contactActions, dmThread, fillFollowUp, followUpFor, fragmentIntent, matchContactName, type ContactAction, type ContactActionKind, type FollowUp } from '@home/shared';
 import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
@@ -234,6 +234,8 @@ export interface RespondOpts {
   enabled?: (m: IntentModule) => boolean;
   /** issue 106 這台看得到的聯絡人（含本人的私人聯絡人） */
   contacts?: ContactView[];
+  /** 我的成員 id（家人沒有聯絡方式時改連家庭訊息私訊，issue 104-A） */
+  me?: string | null;
   /** 隨機來源（今天吃什麼；測試用固定值） */
   random?: () => number;
   now?: number;
@@ -319,7 +321,11 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       if (!c) return { text: `通訊錄裡沒有「${intent.contact}」。可以先到通訊錄新增，之後說「${verb === '打電話' ? '打給' : `${verb}給`}${intent.contact}」就能直接聯絡。`, link: { label: '前往通訊錄', href: '/contacts' } };
       const actions = contactActions(c);
       const want = actionFor(actions, intent.channel);
-      if (!actions.length) return { text: `「${c.name}」還沒有填聯絡方式${c.memberId && !c.mine ? '，或本人還沒分享給家人' : ''}。`, link: { label: '前往通訊錄', href: '/contacts' } };
+      if (!actions.length) {
+        // 家人：沒有電話或 LINE 也能用家庭訊息私訊（端對端加密）
+        if (c.memberId && !c.mine && opts.me) return { text: `「${c.name}」還沒有分享電話或 LINE，可以先用家庭訊息私訊。`, link: { label: `私訊${c.name}`, href: `/messages?thread=${encodeURIComponent(dmThread(opts.me, c.memberId))}` } };
+        return { text: `「${c.name}」還沒有填聯絡方式${c.memberId && !c.mine ? '，或本人還沒分享給家人' : ''}。`, link: { label: '前往通訊錄', href: '/contacts' } };
+      }
       return {
         text: want ? `要${verb}給「${c.name}」嗎？點下方按鈕開啟${want.kind === 'call' ? '撥號畫面（不會直接撥出）' : want.label}。` : `「${c.name}」沒有填${verb === '傳 LINE' ? ' LINE' : verb === '傳簡訊' ? '手機' : '電話'}，可以改用下面的方式聯絡。`,
         contact: { name: c.name, actions, primary: want?.kind ?? null },
