@@ -3,6 +3,7 @@ import { mutations, type Mutation } from '../src/data/mutations';
 import { exportIcsText, loadCalMap, runCalendarSync, stopCalendarSync } from '../src/modules/plans/calendarSync';
 import { DEFAULT_CAL_SYNC } from '@home/shared';
 import type { SyncState } from '../src/data/sync';
+import { plansModule } from '../src/modules/plans/module';
 
 const mockStore = new Map<string, unknown>();
 jest.mock('../src/data/persist', () => ({ persist: { read: async (k: string) => mockStore.get(k) ?? null, write: async (k: string, v: unknown) => { mockStore.set(k, v); } } }));
@@ -88,6 +89,19 @@ describe('同步到手機月曆（#80 ④）', () => {
     await runCalendarSync(d.s, 'dad', 'h1', PREFS);
     expect(await stopCalendarSync('h1', true)).toBe(1);
     expect(await loadCalMap('h1')).toEqual({});
+  });
+
+  it('離開家庭（模組掛勾）：刪掉寫入手機月曆的事件與對照表，其他家庭的不動', async () => {
+    const d = home();
+    d.run(mutations.savePlan(null, { ...ev, title: '家族旅遊', startDate: '2099-03-01' }));
+    await runCalendarSync(d.s, 'dad', 'h2', PREFS);
+    await runCalendarSync(d.s, 'dad', 'h3', PREFS);
+    const ids = (h: string) => Object.values(mockStore.get(`calsync.map.${h}`) as Record<string, { eventId: string }>).map((m) => m.eventId);
+    const gone = ids('h2'), kept = ids('h3');
+    await plansModule.onLeaveHousehold!('h2');
+    expect(gone.some((id) => mockCal.events.has(id))).toBe(false);
+    expect(kept.every((id) => mockCal.events.has(id))).toBe(true);
+    expect(mockStore.get('calsync.map.h2')).toBeNull();
   });
 
   it('匯出 .ics：重複行程用 RRULE', () => {

@@ -108,9 +108,13 @@ describe('收集名稱', () => {
       planEvent: { e: { title: '牙醫回診' } },
       keyring: { k: { name: 'should-skip' } },
       shopping: { s: { freeText: 'A' } },
+      recurringBill: { b: { name: '大樓管理費' } },
+      anniversary: { a: { name: '結婚紀念日' } },
+      message: { g: { text: '晚上吃火鍋' } },
+      pet: { p: { name: '糰子' } },
     }, [{ name: '咖啡', kind: '帳目' }]);
     const map = Object.fromEntries(names.map((n) => [n.name, n.kind]));
-    expect(map).toMatchObject({ 甜蜜的家: '家庭', 爸爸: '成員', 黑松沙士: '物品', 冰箱第二層: '物品', 儲藏室: '位置', 全聯採買: '帳目', 好市多: '商店', 小白: '車輛', 'ABC-1234': '車輛', 牙醫回診: '計劃', 咖啡: '帳目' });
+    expect(map).toMatchObject({ 甜蜜的家: '家庭', 爸爸: '成員', 黑松沙士: '物品', 冰箱第二層: '物品', 儲藏室: '位置', 全聯採買: '帳目', 好市多: '商店', 小白: '車輛', 'ABC-1234': '車輛', 牙醫回診: '計劃', 咖啡: '帳目', 大樓管理費: '帳目', 結婚紀念日: '計劃', 晚上吃火鍋: '名稱', 糰子: '名稱' });
     expect(map['should-skip']).toBeUndefined();
     expect(map.A).toBeUndefined();
   });

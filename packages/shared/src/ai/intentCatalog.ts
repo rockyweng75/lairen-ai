@@ -166,7 +166,8 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
 /** unknown 時列出能做的事（只列模組有開的）；moduleLines＝各模組的說明（預設內建模組） */
 export function helpText(enabled?: (m: IntentModule) => boolean, moduleLines: ReadonlyArray<{ module: IntentModule; line: string }> = DEFAULT_HELP_LINES): string {
   const on = (m: IntentModule) => !enabled || enabled(m);
-  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
+  // 全家共用（不屬於模組）：通訊錄聯絡（#106）、開畫面與小工具
+  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人（「打給陳師傅」「傳 LINE 給媽媽」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
   return `我可以幫你：\n${lines.map((l) => `・${l}`).join('\n')}\n寫入前都會先讓你確認。`;
 }
 

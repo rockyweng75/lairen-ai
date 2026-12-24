@@ -54,7 +54,7 @@
 - 寫入彙整（issue 250）：`data/mutations.ts` 轉出 `modules/mutations.ts` 的 `mutations`（Proxy 依序查 core 與各模組，方法名稱不可重複）；核心寫入在 `data/coreMutations.ts`
 - 開發用模組與腳手架（issue 251）：清單的 `devOnly` 模組只在開發版出現（`setDevModules`，App 依 `__DEV__` 或 `EXPO_PUBLIC_DEV_MODULES=1` 打開；`isModuleOpen` 取代 `!comingSoon` 判斷可開啟）；範例模組 `sample`（資料表 `sampleNote`：text、createdAt）由 `npm run new-module` 產生，規則見 docs/module-guide.md
 - 寫入（issue 249）：共用零件在 `app/src/data/mutationKit.ts`（Mutation、create／patch／del／restore、withOperation）；已搬遷模組的寫入在 `modules/<key>/mutations.ts`（例 `petMutations`），只寫自己宣告的資料表、核心不寫模組資料表（規則測試）；成員移除時模組用 `onMemberRemoved` 回傳要一起軟刪除的紀錄，併進同一個 Mutation
-- 助手（issue 249）：意圖所屬模組停用時回覆「X 模組沒有開啟」（`disabledModuleReply`；開畫面另有說明、生活資訊的節日／放假等本機主題照常）；「我可以幫你」的各行來自模組的 `assistHelp`；線上模型附帶的名稱來自模組的 `onlineNames`（見 §8）
+- 助手（issue 249）：意圖所屬模組停用時回覆「X 模組沒有開啟」（`disabledModuleReply`；開畫面另有說明、生活資訊的節日／放假等本機主題照常）；「我可以幫你」的各行來自模組的 `assistHelp`，另加全家共用的通訊錄聯絡與開畫面／小工具；線上模型附帶的名稱來自模組的 `onlineNames`（見 §8）
 - 所有模組都可停用（含居家倉管），但家庭**至少保留一個模組**（`@home/shared` `checkModuleToggle`；首次設定至少選一個，都沒選時開居家倉管）
 - 開 App 進入跨模組的「今天」（`/home`，#63；模組都停用時到家庭與設定）；停在已停用模組的畫面時導回今天
 - 各模組共用：家庭成員、AI 助手；模組產生的費用在資料層寫入 LedgerEntry
@@ -958,7 +958,7 @@
 
 - **DiagEntry**（加密區 `diag.log`）：`at`（ISO 到秒）、`level`（error／warn／info）、`cat`（error／nav／sync／fetch／app）、`msg`（≤500 字，已模糊化）；最近 300 筆且 2 天內
 - **代號對照表**（加密區 `diag.aliases`）：`{ v:1, salt, map: { 加鹽雜湊: 代號 }, next: { 種類: 最後編號 } }`；不存名稱本身。種類：家庭、成員、物品、待買、明細、位置、帳目、商店、車輛、計劃、地點、名稱
-- 名稱來源（`@home/shared` `collectNames`）：各資料表的 name、displayName、title、description、note、freeText、store、plate、label 等文字欄位（含已刪除的資料）＋自己解得開的個人帳說明＋生活資訊地點；金鑰與系統表不收；2 字以上
+- 名稱來源（`@home/shared` `collectNames`）：各資料表的 name、displayName、title、description、note、freeText、text（全家訊息）、store、plate、label 等文字欄位（固定支出歸帳目；紀念日、出席調查、家常菜、用餐歸計劃；其他表歸名稱）（含已刪除的資料）＋自己解得開的個人帳說明＋生活資訊地點；金鑰與系統表不收；2 字以上
 - 模糊化（`obfuscate`）：網址只留主機 → `redact()` → 名稱換代號 → UUID 前 4 碼 → IP（私有網段＝家用網路）／座標 → 檔案路徑去使用者目錄。寫入時一次、組裝回報時再一次
 - 回報（`reportSections`／`renderReport`）：描述（必填）、重現步驟、環境（App 版本、系統、機型、目前畫面路徑）、日誌依類別；每段可刪；20 KB 上限從最舊的日誌截掉
 - 裝置設定（一般快取，不同步）：`feedback.reportId`（隨機，只用在回報）、`feedback.sent`（送出時間，24 小時最多 5 次）、`feedback.mine`（issue 編號、時間、標題，最多 50 筆）

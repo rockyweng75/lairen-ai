@@ -335,6 +335,8 @@ describe('#108 模組、說明與快速指令', () => {
   it('unknown 列出能做的事，只列開啟的模組', () => {
     expect(helpText()).toContain('記一筆');
     expect(helpText((m) => m !== 'vehicle')).not.toContain('加油');
+    // #106 通訊錄聯絡不屬於模組：模組都關了也列
+    expect(helpText(() => false)).toContain('打給陳師傅');
   });
   it('快速指令依情境排序、上鎖模組不列', () => {
     const list = quickCommandsFor('vehicle', (m) => m !== 'ledger');

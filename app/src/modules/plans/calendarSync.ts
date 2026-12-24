@@ -88,6 +88,13 @@ export async function stopCalendarSync(household: string, removeEvents: boolean)
   return n;
 }
 
+/** 離開家庭：刪掉已寫入手機月曆的事件與對照表（離開後不會再更新，留著只會變成過時的行程） */
+export async function forgetCalendarSync(household: string): Promise<number> {
+  const n = await stopCalendarSync(household, true);
+  await persist.write(calMapKey(household), null);
+  return n;
+}
+
 /** 網頁版：匯出 .ics（重複行程用 RRULE＋EXDATE） */
 export function exportIcsText(s: SyncState, me: string, prefs: CalSyncPrefs, nowMs = Date.now()): { text: string; count: number } {
   const items = icsItems(calSource(s, me, todayTaipei(new Date(nowMs))), prefs);

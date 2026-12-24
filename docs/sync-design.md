@@ -121,7 +121,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 - **邀請（#57）**：邀請 QR 帶 `exp`（15 分鐘）與一次性 `nonce`，新成員資料寫 `inviteNonce`；配對碼 QR 也帶 `exp`（docs/security.md §8.7）
 - **備份**：`allowBackup=false`＋`dataExtractionRules`／`fullBackupContent` 排除全部網域（含 Android 12+ 裝置對裝置轉移）
 - **換手機**：「安全性 → 加密匯出家庭金鑰」產生備份碼（`homeinvbak1:`，scrypt N=2^15 r=8 p=3 → AES-256-GCM），內容是家庭金鑰環、同步設定、成員 id、個人帳金鑰環；**不含裝置私鑰**。新手機在「加入家庭」貼上備份碼與通關密語，以同一位成員加入並登記新的裝置公鑰
-- **離開家庭**：刪除該家庭的機密、快照、變更紀錄（密文一起刪）
+- **離開家庭**：刪除該家庭的機密、快照、變更紀錄（密文一起刪）；模組掛勾 `onLeaveHousehold` 清掉模組存在裝置的家庭資料（家庭計劃：寫入手機月曆的事件與對照表 `calsync.map.<家庭>`）；主動建議紀錄 `suggest.memory.<家庭>.<成員>` 一起刪
 
 ### 4.5 自備金鑰分享給家人（#93，逐裝置點對點封裝，需統籌確認）
 

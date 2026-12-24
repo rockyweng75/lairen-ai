@@ -36,6 +36,8 @@ import { loadKeyShare, saveKeyShare } from './keyShare';
 import { useKeyShares } from './useKeyShares';
 import { directRecipients, dmMembers, openDirect, sealDirect, trustedMessageSender, type DirectPayload, type MessageLike, type MessageSeal } from '@home/shared';
 import { resetCirclesCache } from '../modules/inventory/circles';
+import { appModules } from '../modules/registry';
+import { suggestMemoryKey } from './suggest';
 import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
@@ -179,6 +181,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (p.householdId) {
       // 刪掉這個家庭的機密、快照與變更紀錄（#56：不留明文殘留）
       await clearHouseholdLocal(p.householdId);
+      // 模組自己存在這台的家庭資料（例：寫入手機月曆的行程）；失敗不擋離開
+      for (const m of appModules()) await m.onLeaveHousehold?.(p.householdId).catch(() => undefined);
+      // ＃109 主動建議的「已處理／稍後」紀錄只屬於這個家庭
+      await persist.write(suggestMemoryKey(p.householdId, p.memberId), null).catch(() => undefined);
       const ks = await loadKeyShare().catch(() => null);
       if (ks) await saveKeyShare({ ...ks, householdId: null, in: [], waiting: [], out: {} }).catch(() => null);
       resetCirclesCache();
