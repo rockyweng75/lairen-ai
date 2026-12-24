@@ -20,6 +20,11 @@ const SHOTS = process.argv[2];
 
     // A：全家訊息
     await A.goto(`${APP}/home`);
+    // 助手「跟全家說…」的連結：開全家對話並帶入草稿（還沒送出）
+    await A.goto(`${APP}/messages?thread=family&text=${encodeURIComponent('今晚吃火鍋')}`);
+    await A.getByTestId('msg-input').waitFor();
+    check((await A.getByTestId('msg-input').inputValue()) === '今晚吃火鍋', '助手連結帶入草稿，按送出才傳');
+    await A.goto(`${APP}/home`);
     await A.getByTestId('msg-open').click();
     await A.getByTestId('msg-thread-全家').click();
     await A.getByTestId('msg-input').fill('晚上我去接小孩');

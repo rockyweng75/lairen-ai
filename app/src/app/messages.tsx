@@ -22,8 +22,8 @@ const when = (ms: number, now: number) => (dayLabel(ms) === dayLabel(now) ? hhmm
  * 私訊逐裝置加密，只有對話雙方的裝置解得開；長按自己的訊息可收回（可復原）。
  */
 export default function Messages() {
-  const params = useLocalSearchParams<{ thread?: string }>();
-  return params.thread ? <Thread thread={params.thread} /> : <Threads />;
+  const params = useLocalSearchParams<{ thread?: string; text?: string }>();
+  return params.thread ? <Thread thread={params.thread} draft={params.text} /> : <Threads />;
 }
 
 function useNames() {
@@ -77,7 +77,8 @@ function Threads() {
   );
 }
 
-function Thread({ thread }: { thread: string }) {
+/** draft：助手「跟全家說…」帶入的草稿（只填進輸入框，按送出才傳） */
+function Thread({ thread, draft }: { thread: string; draft?: string }) {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
@@ -89,7 +90,7 @@ function Thread({ thread }: { thread: string }) {
   const rows = useMemo(() => threadMessages(sync, thread), [sync, thread]);
   const reads = useMemo(() => messageReads(sync), [sync]);
   const members = useMemo(() => memberList(sync).map((m) => m.id), [sync]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (draft ?? '').slice(0, 500));
   const [link, setLink] = useState<MessageLink | null>(null);
   const [error, setError] = useState<string>();
   const [attach, setAttach] = useState(false);

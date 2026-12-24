@@ -18,10 +18,15 @@ export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventor
 
 /** 紀念日卡（#80）：標題含這些字且每年重複的行程，改記到紀念日 */
 const ANNIV_WORD = /生日|紀念日|週年|忌日/;
+/** 傳給全家的說法（家庭訊息 issue 104-A） */
+const FAMILY_SAY = /^\s*(跟|和|告訴|通知)(全家|大家|家人|家裡)(人)?(說|講)?[，,：:\s]*/;
 /** 出席調查（#80 ②）：問大家能不能來的說法 */
 const POLL_WORD = /(大家|有)?誰(能|會|要|可以)?(來|參加|有空)|哪(一)?天(比較)?(方便|可以|有空)|大家(方便|有空)(嗎)?/;
 /** 去掉口語的動詞（「新增紀念日 爸爸生日」→「爸爸生日」） */
-const annivName = (t: string) => t.replace(/^(新增|加(一個|個)?|記(一下)?|建立)?\s*紀念日\s+/, '').replace(/^(新增|加(一個|個)?|建立)\s*/, '').trim() || t.trim();
+/** 卡片上的標題：去掉口語動詞，保留「農曆」（確認時據此標成農曆） */
+const annivTitle = (t: string) => t.replace(/^(新增|加(一個|個)?|記(一下)?|建立)?\s*紀念日\s+/, '').replace(/^(新增|加(一個|個)?|建立)\s*/, '').trim() || t.trim();
+/** 寫入的名稱：再拿掉「農曆」 */
+const annivName = (t: string) => annivTitle(t).replace(/\s*農曆\s*/g, ' ').replace(/\s+/g, ' ').trim();
 const annivKind = (name: string): AnniversaryKind => (/生日/.test(name) ? 'Birthday' : /結婚|婚/.test(name) ? 'Wedding' : /忌日|紀念日|週年/.test(name) ? 'Memorial' : 'Other');
 
 export interface CardFields {
@@ -273,6 +278,11 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
     }
     case 'plan_event':
       // 生日、紀念日（每年重複）改記到「紀念日」：算幾歲／第幾年、可改農曆、送禮預算（#80）
+      // 「跟全家說今晚吃火鍋」：是要傳家庭訊息，不是行程（issue 104-A）；帶入草稿，按送出才傳
+      if (FAMILY_SAY.test(opts.question ?? '')) {
+        const body = (opts.question ?? '').replace(FAMILY_SAY, '').trim();
+        return { text: '幫你打開全家對話，訊息已填好，按送出才會傳：', link: { label: '前往全家對話', href: `/messages?thread=family${body ? `&text=${encodeURIComponent(body)}` : ''}` } };
+      }
       // 「週六聚餐誰能來」：要問大家，改建議發起出席調查（#80 ②）
       if (POLL_WORD.test(intent.title ?? '')) {
         const title = (intent.title ?? '').replace(POLL_WORD, '').replace(/[？?，,\s]+$/, '').trim();
@@ -280,7 +290,7 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
         return { text: '要先問家人能不能來，可以發起出席調查，大家回覆後再決定：', link: { label: '發起出席調查', href: `/polls?${q.toString()}` } };
       }
       if (intent.repeat === 'Yearly' && ANNIV_WORD.test(intent.title ?? '')) {
-        return { text: '幫你記成紀念日，每年會提前提醒；確認後才會加入：', card: { kind: 'anniversary', state: 'pending', fields: { ...blank, title: annivName(intent.title ?? ''), date: intent.date ?? today } } };
+        return { text: '幫你記成紀念日，每年會提前提醒；確認後才會加入：', card: { kind: 'anniversary', state: 'pending', fields: { ...blank, title: annivTitle(intent.title ?? ''), date: intent.date ?? today } } };
       }
       return { text: '幫你整理成家庭計劃的行程，確認後才會加入：', card: { kind: 'plan', state: 'pending', fields: { ...blank, title: intent.title ?? '', date: intent.date ?? today, time: intent.time ?? '', repeat: intent.repeat ?? 'None' } } };
     case 'meal_rsvp': {
@@ -404,7 +414,7 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     case 'todo': return [`加入待辦，${f.date.replace(/-/g, '/')} 到期${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'anniversary': {
       const k = annivKind(f.title ?? '');
-      return [`新增${ANNIVERSARY_KIND_LABEL[k]}，每年 ${Number(f.date.slice(5, 7))}/${Number(f.date.slice(8, 10))}`, '提前 7 天與當天提醒；要改農曆、送禮預算到紀念日頁編輯'];
+      return [`新增${ANNIVERSARY_KIND_LABEL[k]}，每年${/農曆/.test(f.title ?? '') ? '農曆' : ''} ${Number(f.date.slice(5, 7))}/${Number(f.date.slice(8, 10))}`, '提前 7 天與當天提醒；要改農曆、送禮預算到紀念日頁編輯'];
     }
     case 'goalDeposit': {
       const n = num(f.amount ?? '');
@@ -499,7 +509,8 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     const name = annivName(f.title ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '請輸入日期，例如 2027-06-12' };
     const today = ctx.today ?? new Date().toISOString().slice(0, 10);
-    const m = mutations.saveAnniversary(null, { name, kind: annivKind(name), month: Number(f.date.slice(5, 7)), day: Number(f.date.slice(8, 10)), year: null, lunar: false, remindDays: [...DEFAULT_REMIND_DAYS] }, Number(today.slice(0, 4)));
+    // 「奶奶生日農曆 3/5」：月日照說的數字，標成農曆
+    const m = mutations.saveAnniversary(null, { name, kind: annivKind(name), month: Number(f.date.slice(5, 7)), day: Number(f.date.slice(8, 10)), year: null, lunar: /農曆/.test(f.title ?? ''), remindDays: [...DEFAULT_REMIND_DAYS] }, Number(today.slice(0, 4)));
     if (typeof m === 'string') return { field: m.includes('名稱') ? 'title' : 'date', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已新增紀念日「${name}」`, href: m.ids?.id ? `/anniversaries?open=${m.ids.id}` : '/anniversaries' } };
   }

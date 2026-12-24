@@ -160,6 +160,27 @@ describe('生日、紀念日 → 紀念日確認卡（#80）', () => {
     expect(respond(d.s, parse('新增紀念日 爸爸生日 8/8', d), today).card).toMatchObject({ kind: 'anniversary', fields: { title: '爸爸生日' } });
     expect(respond(d.s, parse('下週六家庭聚餐', d), today).card?.kind).toBe('plan');
   });
+  it('農曆：「奶奶生日農曆 3/5」記成農曆 3 月 5 日，名稱拿掉農曆', () => {
+    const d = device();
+    const r = respond(d.s, parse('奶奶生日農曆 3/5', d), today);
+    expect(r.card).toMatchObject({ kind: 'anniversary', fields: { title: '奶奶生日農曆' } });
+    expect(cardEffects(d.s, r.card!)[0]).toBe('新增生日，每年農曆 3/5');
+    const ok = confirmCard(d.s, r.card!, 'msg-l', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'anniversary')).toMatchObject([{ name: '奶奶生日', kind: 'Birthday', month: 3, day: 5, lunar: true }]);
+  });
+});
+
+describe('跟全家說 → 家庭訊息（issue 104-A）', () => {
+  it('「跟全家說今晚吃火鍋」不建行程，開全家對話並帶入草稿（按送出才傳）', () => {
+    const d = device();
+    const q = '跟全家說今晚吃火鍋';
+    const r = respond(d.s, parse(q, d), today, { question: q });
+    expect(r.card).toBeUndefined();
+    expect(r.link?.href).toBe(`/messages?thread=family&text=${encodeURIComponent('今晚吃火鍋')}`);
+    expect(liveRows(d.s, 'message')).toHaveLength(0);
+  });
 });
 
 describe('問大家能不能來 → 建議出席調查（#80 ②）', () => {
