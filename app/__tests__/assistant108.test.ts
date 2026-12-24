@@ -162,6 +162,16 @@ describe('生日、紀念日 → 紀念日確認卡（#80）', () => {
   });
 });
 
+describe('問大家能不能來 → 建議出席調查（#80 ②）', () => {
+  it('「週六家庭聚餐誰能來」不直接建行程，連到發起調查並帶入標題與日期', () => {
+    const d = device();
+    const r = respond(d.s, parse('週六家庭聚餐誰能來', d), today);
+    expect(r.card).toBeUndefined();
+    expect(r.link?.href).toBe('/polls?new=1&title=%E5%AE%B6%E5%BA%AD%E8%81%9A%E9%A4%90&date=2026-11-28');
+    expect(liveRows(d.s, 'planEvent')).toHaveLength(0);
+  });
+});
+
 describe('存錢目標 → 確認卡 → 確認後才寫入', () => {
   const gp = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, goals: liveRows<{ name: string }>(d.s, 'savingsGoal').map((g) => g.name) });
   it('新增目標：確認後才新增，沒說目標日預設一年後', () => {

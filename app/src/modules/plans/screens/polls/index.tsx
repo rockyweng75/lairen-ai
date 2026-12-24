@@ -1,6 +1,6 @@
 import { addDays, POLL_MAX_OPTIONS, POLL_STATUS_LABEL } from '@home/shared';
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, EmptyState, Fab, fabClearance, FormField, SwipeGroup, SwipeRow, useToast, Toggle } from '../../../../components';
@@ -34,6 +34,16 @@ function PollList() {
   const list = useMemo(() => pollViews(sync, Date.now()), [sync]);
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string>();
+  // 助手「週六聚餐誰能來」帶入：?new=1&title=家庭聚餐&date=2026-12-26（第一個選項帶日期）
+  const params = useLocalSearchParams<{ new?: string; title?: string; date?: string }>();
+  useEffect(() => {
+    if (params.new !== '1') return;
+    const b = blank(today);
+    const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : '';
+    setForm({ ...b, title: (params.title ?? '').slice(0, 40), options: [{ label: '', date, time: '' }, ...b.options.slice(1)] });
+    router.setParams({ new: undefined, title: undefined, date: undefined } as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.new]);
 
   const save = () => {
     if (!form) return;

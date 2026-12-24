@@ -18,6 +18,8 @@ export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventor
 
 /** 紀念日卡（#80）：標題含這些字且每年重複的行程，改記到紀念日 */
 const ANNIV_WORD = /生日|紀念日|週年|忌日/;
+/** 出席調查（#80 ②）：問大家能不能來的說法 */
+const POLL_WORD = /(大家|有)?誰(能|會|要|可以)?(來|參加|有空)|哪(一)?天(比較)?(方便|可以|有空)|大家(方便|有空)(嗎)?/;
 /** 去掉口語的動詞（「新增紀念日 爸爸生日」→「爸爸生日」） */
 const annivName = (t: string) => t.replace(/^(新增|加(一個|個)?|記(一下)?|建立)?\s*紀念日\s+/, '').replace(/^(新增|加(一個|個)?|建立)\s*/, '').trim() || t.trim();
 const annivKind = (name: string): AnniversaryKind => (/生日/.test(name) ? 'Birthday' : /結婚|婚/.test(name) ? 'Wedding' : /忌日|紀念日|週年/.test(name) ? 'Memorial' : 'Other');
@@ -269,6 +271,12 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
     }
     case 'plan_event':
       // 生日、紀念日（每年重複）改記到「紀念日」：算幾歲／第幾年、可改農曆、送禮預算（#80）
+      // 「週六聚餐誰能來」：要問大家，改建議發起出席調查（#80 ②）
+      if (POLL_WORD.test(intent.title ?? '')) {
+        const title = (intent.title ?? '').replace(POLL_WORD, '').replace(/[？?，,\s]+$/, '').trim();
+        const q = new URLSearchParams({ new: '1', ...(title ? { title } : {}), ...(intent.date ? { date: intent.date } : {}) });
+        return { text: '要先問家人能不能來，可以發起出席調查，大家回覆後再決定：', link: { label: '發起出席調查', href: `/polls?${q.toString()}` } };
+      }
       if (intent.repeat === 'Yearly' && ANNIV_WORD.test(intent.title ?? '')) {
         return { text: '幫你記成紀念日，每年會提前提醒；確認後才會加入：', card: { kind: 'anniversary', state: 'pending', fields: { ...blank, title: annivName(intent.title ?? ''), date: intent.date ?? today } } };
       }
