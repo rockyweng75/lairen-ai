@@ -224,11 +224,11 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     r.amount = null;
     return r;
   }
-  if (/還有|還剩|剩下?|夠(不夠|用)?|在哪|(放|收)(在)?哪|多少|幾[包瓶串箱盒罐支個條顆袋卷]|庫存/.test(t)) {
+  if (/還有|還剩|剩下?|夠(不夠|用)?|在哪|(放|收)(在)?哪|(還)?(能|可以)用多久|撐多久|多少|幾[包瓶串箱盒罐支個條顆袋卷]|庫存/.test(t)) {
     r.intent = 'query_stock';
     const body = t.replace(/^(冰箱|家裡|櫃子|倉庫)(裡)?/, '');
     // 「衛生紙還剩幾包」取前段；「還有幾瓶鮮奶」取後段
-    r.item = item ?? clean(body.split(/還有|還剩|剩|夠|在哪|(?:放|收)(?:在)?哪|多少|幾|庫存/)[0]) ?? clean(body.replace(new RegExp(`^.*?(還有|還剩|剩下?)(幾|多少)?(${UNITS})?`), '').replace(/[?嗎呢]+$/, ''));
+    r.item = item ?? clean(body.split(/還有|還剩|剩|夠|在哪|(?:放|收)(?:在)?哪|還?(?:能|可以)用多久|撐多久|多少|幾|庫存/)[0]) ?? clean(body.replace(new RegExp(`^.*?(還有|還剩|剩下?)(幾|多少)?(${UNITS})?`), '').replace(/[?嗎呢]+$/, ''));
     r.quantity = null; r.unit = null; r.amount = null;
     return r;
   }

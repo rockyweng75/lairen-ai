@@ -75,6 +75,18 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(ruleParse('王大哥把電鑽還回來了', c)).toMatchObject({ intent: 'circle_lend', item: '電鑽', circle: '王大哥', direction: 'return' });
     expect(ruleParse('錢還給媽媽了', c).intent).not.toBe('circle_lend');
   });
+  it('第三十輪：天氣、交通、設備問句與標題', () => {
+    expect(p('明天會冷嗎')).toMatchObject({ intent: 'life_query', topic: 'weather' });
+    expect(p('高鐵時刻')).toMatchObject({ intent: 'life_query', topic: 'rail' });
+    expect(p('公車還有多久')).toMatchObject({ intent: 'life_query', topic: 'bus' });
+    expect(p('冰箱什麼時候買的')).toMatchObject({ intent: 'navigate', target: 'items' });
+    expect(p('冷氣該洗了嗎')).toMatchObject({ intent: 'navigate', target: 'items' });
+    expect(p('衛生紙還能用多久')).toMatchObject({ intent: 'query_stock', item: '衛生紙' });
+    expect(p('發起調查')).toMatchObject({ intent: 'navigate', target: 'polls' });
+    expect(p('驗車 450')).toMatchObject({ intent: 'ledger_entry', category: 'transport' });
+    expect(p('我們的結婚紀念日是 11/11')).toMatchObject({ intent: 'plan_event', title: '結婚紀念日', repeat: 'Yearly' });
+    expect(p('我的生日 3/3').title).toBe('我的生日');
+  });
 });
 
 describe('對話輔助', () => {

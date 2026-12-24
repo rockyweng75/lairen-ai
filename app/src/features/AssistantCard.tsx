@@ -137,7 +137,10 @@ export function AssistantCard({ card, sync, error, onChange, onConfirm, onCancel
         {goals.map((g) => <Chip key={g.id} label={g.name} selected={f.title === g.name} role="radio" onPress={() => set({ title: g.name }, 'title')} testID={`ai-card-goal-${g.name}`} />)}
       </View>
     ) : null;
-  } else if (card.kind === 'plan' || card.kind === 'billRemind' || card.kind === 'todo') {
+  } else if (card.kind === 'billRemind') {
+    // 每月／每兩個月／每年＝固定支出（#81）；不重複＝待辦
+    extra = <View style={{ paddingTop: t.space[2] }}><SegmentedControl value={f.repeat ?? 'Monthly'} onChange={(v) => set({ repeat: v })} options={[{ value: 'None', label: '一次' }, { value: 'Monthly', label: '每月' }, { value: 'BiMonthly', label: '每兩個月' }, { value: 'Yearly', label: '每年' }]} testID="ai-card-repeat" /></View>;
+  } else if (card.kind === 'plan' || card.kind === 'todo') {
     extra = <View style={{ paddingTop: t.space[2] }}><SegmentedControl value={f.repeat ?? 'None'} onChange={(v) => set({ repeat: v })} options={[{ value: 'None', label: '不重複' }, { value: 'Weekly', label: '每週' }, { value: 'Monthly', label: '每月' }, { value: 'Yearly', label: '每年' }]} testID="ai-card-repeat" /></View>;
   }
   return (

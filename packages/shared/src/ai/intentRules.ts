@@ -26,10 +26,10 @@ const amountOf = (t: string): number | null => {
   return all.length ? all[all.length - 1] : null;
 };
 const hasQuantityUnit = (t: string) => new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十半]{1,3})\\s*(${UNITS})(?!費)`).test(t.replace(/\d+(\.\d+)?\s*公升/g, ''));
-const isQuestion = (t: string) => /[?嗎呢]|如何|怎樣|怎麼樣|多少|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
+const isQuestion = (t: string) => /[?嗎呢]|如何|怎樣|怎麼樣|多少|多久|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
 
 // ── 開畫面 ──
-const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|顯示|查看|叫出)\s*/;
+const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|顯示|查看|叫出|發起)\s*/;
 function navigateRule(t: string): Intent | null {
   if (!NAV_VERB.test(t)) return null;
   const rest = t.replace(NAV_VERB, '').replace(/(頁面?|畫面|看看|吧|一下|好了)$/g, '').replace(/[?!。\s]/g, '');
@@ -55,7 +55,7 @@ const QUERY_RULES: Array<[NavTarget, RegExp]> = [
   ['shopping', /(採購|購物|待買)(清單)?(裡)?(有|還有)?(什麼|哪些)|(還要|要|該|還有什麼要)買(什麼|哪些)(東西)?\??$/],
   ['bills', new RegExp(`(帳單|[\\p{Script=Han}]{1,4}費).{0,3}${WHEN_Q}.{0,3}(繳|到期|扣款)|(繳了沒|繳了嗎|有沒有繳|繳過了嗎|繳了沒有)|下一筆(帳單|要繳)|(有|還有)(哪些|什麼)(帳單|費用)(要繳|沒繳)?|(有|還有)?(什麼|哪些)(要|該|還沒)繳|要繳(什麼|哪些)|繳什麼`, 'u')],
   ['vehicle', new RegExp(`(上次|上一次|最近一次).{0,2}(加油|保養|驗車|換機油|定保).{0,3}(是)?(什麼時候|何時|哪天|幾號)|(車|車子|愛車|機車|汽車|家用車).{0,3}${WHEN_Q}.{0,4}(保養|驗車|換機油|換胎|定保)|(下次|什麼時候|何時).{0,2}(保養|驗車|換機油|定保)`)],
-  ['items', new RegExp(`(下次|什麼時候|何時|多久沒?).{0,3}(洗|清洗|清|保養|換濾網|換濾心)|${WHEN_Q}.{0,2}(要)?(洗|清洗|保養).{0,4}(冷氣|洗衣機|濾網|除濕機|空氣清淨機|抽油煙機)`)],
+  ['items', new RegExp(`${WHEN_Q}.{0,2}買的|(該|要)(洗|清洗|保養|換濾網|換濾心)了?(嗎|沒)|(下次|什麼時候|何時|多久沒?).{0,3}(洗|清洗|清|保養|換濾網|換濾心)|${WHEN_Q}.{0,2}(要)?(洗|清洗|保養).{0,4}(冷氣|洗衣機|濾網|除濕機|空氣清淨機|抽油煙機)`)],
   ['plans', /(今天|明天|後天|今晚|這週|本週|下週|週.|星期.|禮拜.|這個?禮拜|下禮拜|週末).{0,3}(有什麼|有哪些|要做什麼|要幹嘛|忙什麼|有沒有)(行程|事|安排|活動|計劃)?\??$|(行程|安排|計劃)(有|是)(什麼|哪些)|^(今天|明天|後天|這週|本週|下週|週末)的?(行程|安排)\??$/],
 ];
 function queryRule(t: string): Intent | null {
@@ -95,7 +95,7 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['uv', /紫外線|防曬|曬不曬/],
   ['air', /空氣(品質)?|空品|AQI|PM2\.?5/i],
   ['sun', /日出|日落|天亮|天黑|太陽.*(出來|下山)/],
-  ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度/],
+  ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度|會(很)?(冷|熱)嗎|要穿外套/],
   ['oil', /油價|(?:汽油|柴油|92|95|98).*(多少|漲|降|價)/],
   ['rail', /火車|台鐵|高鐵|班車|車次/],
   ['bus', /公車|客運/],
@@ -108,7 +108,7 @@ function lifeRule(t: string, today: string): Intent | null {
   for (const [topic, re] of LIFE) {
     if (!re.test(t)) continue;
     // 敘述句（「今天天氣不錯」）不算；問句或只有主題（「今天天氣」「油價」）才算
-    const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查)/g, '').replace(/[,?!。\s]/g, '');
+    const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查|時刻表?|班次|動態)/g, '').replace(/[,?!。\s]/g, '');
     if (!isQuestion(t) && rest.length > 1) continue;
     return { ...emptyIntent('life_query'), topic, date: futureDate(t, today) };
   }
@@ -198,7 +198,7 @@ export const LEDGER_WORDS: Array<[string, 'Income' | 'Expense', RegExp]> = [
   ['sell', 'Income', /賣了|賣掉|轉賣|二手賣/],
   ['otherInc', 'Income', /收入|紅包收|收到|[^給]{1,4}給我?紅包|給我\s*\d|還我|還錢給我|退款|退稅|利息|股利|入帳|中獎|零用錢收/],
   ['dining', 'Expense', /早餐|午餐|晚餐|宵夜|消夜|早午餐|早點|午飯|晚飯|點心|零食|飲料|咖啡|便當|吃飯|聚餐|外送|外帶|下午茶|餐廳|手搖|火鍋|燒肉|吃到飽|麥當勞|肯德基|摩斯|Uber Eats|foodpanda|麵|飯/],
-  ['transport', 'Expense', /交通|計程車|小黃|taxi|Taxi|捷運|公車|高鐵|台鐵|火車票|車票|機票|悠遊卡|一卡通|儲值|Uber|uber|客運|YouBike|youbike|微笑單車|共享機車|WeMo|GoShare|過路費|ETC|eTag/],
+  ['transport', 'Expense', /交通|驗車|計程車|小黃|taxi|Taxi|捷運|公車|高鐵|台鐵|火車票|車票|機票|悠遊卡|一卡通|儲值|Uber|uber|客運|YouBike|youbike|微笑單車|共享機車|WeMo|GoShare|過路費|ETC|eTag/],
   ['utility', 'Expense', /電費|水費|瓦斯|天然氣|台電|自來水|網路費|寬頻|電話費|手機費|電信費|月租費|第四台|有線電視/],
   ['fun', 'Expense', /電影|KTV|門票|遊戲|電玩|旅遊|旅行|住宿|訂房|訂閱|Netflix|Disney|Spotify|YouTube|唱歌|展覽|演唱會|健身房|健身|按摩/],
   ['home', 'Expense', /家具|家電|五金|裝潢|修繕|搬家/],
@@ -372,6 +372,7 @@ export function planRule(t: string, today: string): Intent | null {
     .replace(FUTURE_DATE_RE, ' ')
     .replace(TIME_RE, ' ')
     .replace(/每(週|周|禮拜|星期)|每個?月|下下|下午|上午|早上|晚上|中午|傍晚|凌晨|要|記得|提醒我|幫我|加(個|一個)?行程|排(個)?/g, ' ')
+    .replace(/^\s*(我們|我家)的?/, ' ').replace(/(是|在)\s*$/, ' ')
     .replace(/[,\s]+/g, ' '));
   if (!title || title.length < 2) return null;
   return { ...emptyIntent('plan_event'), title, date, time, repeat: yearly ? 'Yearly' : weekly ? 'Weekly' : monthly ? 'Monthly' : 'None' };
