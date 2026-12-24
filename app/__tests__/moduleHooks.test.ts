@@ -1,5 +1,5 @@
 import { applyOp, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, emptyIntent, emptyMaterialized, HlcClock, type Op } from '@home/shared';
-import type { Mutation } from '../src/data/mutations';
+import { mutations, type Mutation } from '../src/data/mutations';
 import { disabledModuleReply, onlineContext, respond } from '../src/data/assistant';
 import { petModule } from '../src/modules/pet/module';
 import { petMutations } from '../src/modules/pet/mutations';
@@ -70,6 +70,16 @@ describe('模組掛勾（issue 249）', () => {
     expect(activeBookings(d.s)).toHaveLength(1);
     d.run({ label: '刪除', ops: [{ entity: 'vehicle', entityId: 'v1', kind: 'delete', fields: {} }] });
     expect(activeBookings(d.s)).toEqual([]);
+  });
+
+  it('沒設定同步時移除成員也會跑模組掛勾（寵物、待辦負責人一起處理）', () => {
+    const d = home(['pet', 'plans']);
+    d.run({ label: '準備', ops: [
+      { entity: 'pet', entityId: 'mom', kind: 'create', fields: { name: '糰子' } },
+      { entity: 'planEvent', entityId: 't1', kind: 'create', fields: { kind: 'Todo', title: '倒垃圾', startDate: '2026-12-30', assignees: ['mom'] } },
+    ] });
+    const m = mutations.removeMember(d.s, 'mom');
+    expect(m.ops.map((o) => `${o.entity}:${o.entityId}:${o.kind}`)).toEqual(expect.arrayContaining(['member:mom:delete', 'pet:mom:delete', 'planEvent:t1:patch']));
   });
 
   it('成員移除：行程負責人與掌廚名單拿掉他；只指派給他的改成全家', () => {

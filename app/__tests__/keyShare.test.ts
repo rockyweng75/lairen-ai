@@ -128,7 +128,7 @@ describe('#93 金鑰分享給家人（App 端）', () => {
     const dad = share(h);
     const mom0 = reconcileKeyShares({ householdId: H, s: h.l.s, me: meOf(h, 'mom'), local: local(), own: none }).local;
     expect(mom0.in).toHaveLength(1);
-    h.l.run(mutations.removeMember('mom'), 'dad-phone', 'dad');
+    h.l.run(mutations.removeMember(h.l.s, 'mom'), 'dad-phone', 'dad');
     const mom = reconcileKeyShares({ householdId: H, s: h.l.s, me: meOf(h, 'mom'), local: mom0, own: none }).local;
     expect(mom.in).toEqual([]);
     const fill = reconcileKeyShares({ householdId: H, s: h.l.s, me: meOf(h, 'dad'), local: dad, own: dadOwn() });

@@ -53,7 +53,7 @@
 - 擴充點（issue 250）：ModuleUi 另有 `Background`（根畫面背景元件）、`onAppReady`、`HomeAlert`（首頁置頂警示）、`useSections`（動態分段）；AppModule 另有 `sectionPages`、`sectionChips`、`onHouseholdCreated`（建立家庭時的初始資料）
 - 寫入彙整（issue 250）：`data/mutations.ts` 轉出 `modules/mutations.ts` 的 `mutations`（Proxy 依序查 core 與各模組，方法名稱不可重複）；核心寫入在 `data/coreMutations.ts`
 - 開發用模組與腳手架（issue 251）：清單的 `devOnly` 模組只在開發版出現（`setDevModules`，App 依 `__DEV__` 或 `EXPO_PUBLIC_DEV_MODULES=1` 打開；`isModuleOpen` 取代 `!comingSoon` 判斷可開啟）；範例模組 `sample`（資料表 `sampleNote`：text、createdAt）由 `npm run new-module` 產生，規則見 docs/module-guide.md
-- 寫入（issue 249）：共用零件在 `app/src/data/mutationKit.ts`（Mutation、create／patch／del／restore、withOperation）；已搬遷模組的寫入在 `modules/<key>/mutations.ts`（例 `petMutations`），只寫自己宣告的資料表、核心不寫模組資料表（規則測試）；成員移除時模組用 `onMemberRemoved` 回傳要一起處理的紀錄，併進同一個 Mutation（電子寵物：軟刪除他的寵物；車輛：取消他還沒結束的共用車預約；家庭計劃：行程與待辦的負責人拿掉他、只指派給他的改成全家，掌廚名單拿掉他）
+- 寫入（issue 249）：共用零件在 `app/src/data/mutationKit.ts`（Mutation、create／patch／del／restore、withOperation）；已搬遷模組的寫入在 `modules/<key>/mutations.ts`（例 `petMutations`），只寫自己宣告的資料表、核心不寫模組資料表（規則測試）；成員移除時模組用 `onMemberRemoved` 回傳要一起處理的紀錄，併進同一個 Mutation（電子寵物：軟刪除他的寵物；車輛：取消他還沒結束的共用車預約；家庭計劃：行程與待辦的負責人拿掉他、只指派給他的改成全家，掌廚名單拿掉他）；沒設定同步（`mutations.removeMember`）與有同步（換金鑰）兩條路都會跑
 - 助手（issue 249）：意圖所屬模組停用時回覆「X 模組沒有開啟」（`disabledModuleReply`；開畫面另有說明、生活資訊的節日／放假等本機主題照常）；「我可以幫你」的各行來自模組的 `assistHelp`，另加全家共用的通訊錄聯絡與開畫面／小工具；線上模型附帶的名稱來自模組的 `onlineNames`（見 §8）
 - 所有模組都可停用（含居家倉管），但家庭**至少保留一個模組**（`@home/shared` `checkModuleToggle`；首次設定至少選一個，都沒選時開居家倉管）
 - 開 App 進入跨模組的「今天」（`/home`，#63；模組都停用時到家庭與設定）；停在已停用模組的畫面時導回今天
@@ -591,7 +591,7 @@
 **MessageRead**（`messageRead`，id＝`<對話>:<成員>`）：Thread、Member、ReadAt
 - `mutations.sendMessage`：只能用自己的身分、只能傳到看得到的對話；文字或連結至少一項；私訊一定要有封裝（`session.sealDirect`），紀錄不寫明文。對方沒有任何有公鑰的裝置時擋下（「請對方更新 App」）
 - `retractMessage`：只能收回自己的，軟刪除＋Toast 復原；`markThreadRead`：打開對話記到最新一則別人傳的時間，只往後推
-- 對話清單（`threadList`）：全家固定第一，其他家人都列（沒聊過也可以開始），依最後訊息排序；私訊只有雙方看得到
+- 對話清單（`threadList`）：全家固定第一，其他家人都列（沒聊過也可以開始），依最後訊息排序；私訊只有雙方看得到。對方已被移出時（`dmPeerGone`）舊私訊留著、名字加註「（已移出）」（`memberNames`），輸入列換成「對方已不在這個家庭，只能看過去的訊息」，`sealDirect` 也擋下
 - 已讀：自己最後一則顯示「已讀 N」（全家）或「已讀」（私訊）
 - 推播（`messagePushes`）：別人傳、未讀、2 天內、沒送過；勿擾時段後才送；私訊不顯示內容；通知設定「家庭訊息」可分別關閉全家對話與私訊推播（`MessagePushPrefs`，裝置 `message.prefs`，不同步，沒設定＝開）
 - 入口：首頁頁首訊息圖示（未讀數）→ `/messages`

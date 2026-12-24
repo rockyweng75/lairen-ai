@@ -752,7 +752,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const reason = checkAdminRetention(members.map((m) => ({ userId: m.id, role: m.role })), { kind: 'remove', userId: memberId });
     if (reason) throw new Error(reason);
     if (!sec?.sync || !p.keys || !p.householdId) {
-      commit(mutations.removeMember(memberId));
+      commit(mutations.removeMember(s, memberId));
       return { rotated: false, missingDevices: [], ...NO_ROTATION };
     }
     if (sec.pendingRotation) throw new Error('上一次換金鑰還沒完成，請連上網路同步後再試');
@@ -940,6 +940,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const pair = dmMembers(payload.thread);
         if (!p || !pair || !pair.includes(p.memberId)) return '只能傳私訊給家人';
         if (!p.householdId || !p.keys) return '這台裝置還沒有加密金鑰';
+        const peer = pair.find((x) => x !== p.memberId);
+        if (peer && (!mat.current.entities.member?.[peer] || mat.current.entities.member[peer].isDeleted)) return '對方已不在這個家庭，不能再傳私訊';
         const tr = trustState({ entities: mat.current.entities });
         const recips = directRecipients(tr.members, tr.revokes, pair);
         if (!recips.some((r) => r.member !== p.memberId)) return '對方的裝置還沒有加密金鑰，請對方更新 App 後再試';

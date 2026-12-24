@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, EmptyState, FormField, Notice, SegmentedControl, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { itemViews } from '../modules/inventory/data';
-import { memberList, messageReads, threadMessages, threadsOf, type MessageRow } from '../data/messages';
+import { dmPeerGone, memberList, memberNames, messageReads, threadMessages, threadsOf, type MessageRow } from '../data/messages';
 import { mutations } from '../data/mutations';
 import { liveRows } from '../data/sync';
 import { useSession } from '../data/session';
@@ -28,7 +28,7 @@ export default function Messages() {
 
 function useNames() {
   const { sync } = useSession();
-  return useMemo(() => new Map(memberList(sync).map((m) => [m.id, m.displayName])), [sync]);
+  return useMemo(() => memberNames(sync), [sync]);
 }
 
 function SyncLine() {
@@ -84,6 +84,7 @@ function Thread({ thread }: { thread: string }) {
   const { sync, me, deviceId, mutate, sealDirect, openDirect } = useSession();
   const names = useNames();
   const direct = isDirect(thread);
+  const gone = dmPeerGone(sync, thread, me?.id ?? null);
   const title = thread === FAMILY_THREAD ? '全家' : names.get(dmPeer(thread, me?.id ?? '') ?? '') ?? '家人';
   const rows = useMemo(() => threadMessages(sync, thread), [sync, thread]);
   const reads = useMemo(() => messageReads(sync), [sync]);
@@ -184,6 +185,7 @@ function Thread({ thread }: { thread: string }) {
             <Icon name="clear" size={14} color={t.c.muted} />
           </Pressable>
         ) : null}
+        {gone ? <Notice text="對方已不在這個家庭，只能看過去的訊息" testID="msg-gone" /> : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
           <Pressable accessibilityRole="button" accessibilityLabel="附上物品或行程" onPress={() => setAttach(true)} hitSlop={8} testID="msg-attach" style={{ width: t.size.touch, height: t.size.touch, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="link" size={22} color={t.c.ink2} />
@@ -192,6 +194,7 @@ function Thread({ thread }: { thread: string }) {
             style={[t.type.body, { flex: 1, minHeight: t.size.touch, maxHeight: 120, paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderRadius: t.radius.md, borderWidth: 1, borderColor: t.c.fieldBorder, color: t.c.ink, backgroundColor: t.c.bg }]} />
           <Button label="送出" onPress={send} disabled={!text.trim() && !link} testID="msg-send" />
         </View>
+        )}
       </View>
       </KeyboardAvoidingView>
       <AttachSheet visible={attach} onClose={() => setAttach(false)} onPick={(l) => { setLink(l); setAttach(false); }} />

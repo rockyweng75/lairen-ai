@@ -20,6 +20,9 @@ const patch_ = patch;
 // #59：p256 封裝（收件裝置有硬體身分金鑰）另加 :p256，不蓋掉同一台的 X25519 封裝
 const grantOp = (g: PersonalKeyGrant): OpDraft => create('personalKeyGrant', `${g.version && g.version > 1 ? `${g.member}:${g.recipient}:v${g.version}` : `${g.member}:${g.recipient}`}${g.alg === 'p256' ? ':p256' : ''}`, { member: g.member, recipient: g.recipient, publicKey: g.publicKey, sealed: g.sealed, ...(g.version && g.version > 1 ? { version: g.version } : {}), ...(g.alg === 'p256' ? { alg: g.alg, agree: g.agree } : {}) });
 
+/** 成員移除時各模組要一起處理的紀錄（issue 248／249；例：issue 147 寵物一起軟刪除） */
+const memberRemovedOps = (s: SyncState, memberId: string): OpDraft[] => appModules().flatMap((m) => m.onMemberRemoved?.(s, memberId) ?? []);
+
 export const coreMutations = {
   // ── 家庭 ──
   createHousehold(input: { name: string; memberId: string; displayName: string; modules: ModuleKey[]; spaces: string[]; items: string[]; devices: Record<string, string> }): Mutation & { householdId: string } {
@@ -130,8 +133,9 @@ export const coreMutations = {
   updateMember(id: string, fields: { displayName?: string; role?: 'Admin' | 'Member' }): Mutation {
     return { label: '更新成員', ops: [patch('member', id, fields)] };
   },
-  removeMember(id: string): Mutation {
-    return { label: '移除成員', ops: [del('member', id)] };
+  /** 沒設定同步時移除成員（有同步時走 rotateHouseholdKey）；模組一樣一起處理自己的資料 */
+  removeMember(s: SyncState, id: string): Mutation {
+    return { label: '移除成員', ops: [del('member', id), ...memberRemovedOps(s, id)] };
   },
   /** 發布這台裝置的公鑰（換金鑰時用來包裝新金鑰） */
   publishDevice(memberId: string, devices: Record<string, string>): Mutation {
@@ -311,7 +315,7 @@ export const coreMutations = {
       if (input.removeMember!.memberId === input.memberId) return '不能移除自己';
       ops.push(del('member', input.removeMember!.memberId));
       // 成員移除時，模組一起處理自己的資料（issue 248／249；例：issue 147 寵物一起軟刪除）
-      for (const m of appModules()) ops.push(...(m.onMemberRemoved?.(s, input.removeMember!.memberId) ?? []));
+      ops.push(...memberRemovedOps(s, input.removeMember!.memberId));
       for (const [deviceId, publicKey] of Object.entries(target.devices ?? {})) {
         excluded.add(deviceId);
         const upToSeq = input.removeMember!.upToSeq[deviceId] ?? 0;
