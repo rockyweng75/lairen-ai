@@ -159,7 +159,7 @@ export default function AssetDetail() {
         <View style={{ backgroundColor: t.c.infoTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[2] }}>
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', alignItems: 'center' }}>
             <ItemIcon item={item} size={40} />
-            <Badge label={ASSET_STATUS_LABEL[asset.status]} tone={retired ? 'neutral' : 'ok'} />
+            <Badge label={ASSET_STATUS_LABEL[asset.status]} tone={retired ? 'neutral' : asset.status === 'Repairing' ? 'warning' : 'ok'} />
             {ws === 'expiring' ? <Badge label={`保固剩 ${daysLeft} 天`} tone="warning" /> : ws === 'expired' ? <Badge label="保固已過期" tone="danger" /> : ws === 'active' ? <Badge label="保固中" tone="info" /> : null}
             {missing.length ? <Badge label={`憑證缺 ${missing.length} 項`} tone="pending" /> : null}
           </View>
@@ -177,12 +177,23 @@ export default function AssetDetail() {
             <Button label={`完成${schedules[0].title}並記錄`} onPress={() => openEvent('Maintenance', schedules[0].id)} testID="maintenance-done" />
           ) : null}
           {!retired ? <Button label="新增紀錄" variant="outline" onPress={() => openEvent('Repair')} testID="event-add" /> : null}
+          {!retired ? (
+            <Pressable accessibilityRole="button" hitSlop={8} testID="asset-repairing" style={{ alignSelf: 'flex-start', minHeight: t.size.touch, justifyContent: 'center' }} onPress={() => {
+              const on = asset.status !== 'Repairing';
+              const m = mutations.setRepairing(asset, on);
+              if (typeof m === 'string') return toast.show({ message: m });
+              mutate(m);
+              toast.show({ message: on ? `已標記「${item.name}」維修中，修好後記一筆維修就會改回使用中` : `已將「${item.name}」改回使用中`, onUndo: async () => mutate(m.undo) });
+            }}>
+              <Text style={[t.type.control, { color: t.accent }]}>{asset.status === 'Repairing' ? '改回使用中' : '標記維修中'}</Text>
+            </Pressable>
+          ) : null}
           {retired ? (
             <Button label="恢復使用" variant="outline" icon="undo" testID="asset-reinstate" onPress={() => {
               const m = mutations.reinstateAsset(sync, asset);
               if (typeof m === 'string') return toast.show({ message: m });
               mutate(m);
-              toast.show({ message: `「${item.name}」已恢復使用` });
+              toast.show({ message: `「${item.name}」已恢復使用`, onUndo: async () => mutate(m.undo) });
             }} />
           ) : null}
         </View>

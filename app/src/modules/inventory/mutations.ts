@@ -260,10 +260,20 @@ export const inventoryMutations = {
     return { label: '新增設備紀錄', ops, ids: entryId ? { id, entryId } : { id }, undo: { label: '復原設備紀錄', ops: undoOps } };
   },
   /** 丟棄或轉賣後恢復使用：狀態改回使用中，最近一筆丟棄／轉賣紀錄隱藏 */
-  reinstateAsset(s: SyncState, asset: AssetRow): Mutation | string {
+  reinstateAsset(s: SyncState, asset: AssetRow): (Mutation & { undo: Mutation }) | string {
     if (asset.status !== 'Disposed' && asset.status !== 'Sold') return '這個設備還在使用中';
     const last = liveRows<AssetEventRow>(s, 'assetEvent').filter((e) => e.assetId === asset.id && (e.type === 'Dispose' || e.type === 'Sell')).sort((a, b) => (a.eventDate === b.eventDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.eventDate < b.eventDate ? 1 : -1))[0];
-    return { label: '恢復使用', ops: [patch('asset', asset.id, { status: 'InUse' }), ...(last ? [del('assetEvent', last.id)] : [])] };
+    return {
+      label: '恢復使用', ops: [patch('asset', asset.id, { status: 'InUse' }), ...(last ? [del('assetEvent', last.id)] : [])],
+      undo: { label: '復原恢復使用', ops: [patch('asset', asset.id, { status: asset.status }), ...(last ? [restore('assetEvent', last.id)] : [])] },
+    };
+  },
+  /** 維修中（data-model Asset.Status Repairing）：之後記一筆「維修」會自動改回使用中 */
+  setRepairing(asset: AssetRow, on: boolean): (Mutation & { undo: Mutation }) | string {
+    if (asset.status === 'Disposed' || asset.status === 'Sold') return '這個設備已經不在使用';
+    const to = on ? 'Repairing' : 'InUse';
+    if (asset.status === to) return on ? '已經是維修中' : '已經是使用中';
+    return { label: on ? '標記維修中' : '改回使用中', ops: [patch('asset', asset.id, { status: to })], undo: { label: '復原', ops: [patch('asset', asset.id, { status: asset.status })] } };
   },
   addSchedule(assetId: string, input: { title: string; intervalDays: number; startFrom: string; type?: 'Maintenance' | 'ConsumableReplace' }): Mutation {
     const id = uuid();

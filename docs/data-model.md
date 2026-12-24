@@ -93,6 +93,7 @@
 **Asset**（設備單件）
 - ItemId、LocationId、SerialNumber?、PurchaseDate、PurchaseLineId?
 - WarrantyUntil?、Status（InUse / Repairing / Disposed / Sold）、WarrantyReminderOff?（到期總覽左滑「不再提醒」）
+- Repairing 由設備頁「標記維修中」設定（可復原），之後記一筆維修自動改回 InUse；Disposed／Sold 由丟棄、轉賣紀錄設定，「恢復使用」改回 InUse 並隱藏該筆紀錄（皆可復原）
 
 **AssetDocument**（保固憑證照片）
 - AssetId、Type（WarrantyCard 保固卡 / Receipt 購買憑證 / SerialLabel 機身序號 / RepairOrder 維修單 / Manual 說明書 / Other）

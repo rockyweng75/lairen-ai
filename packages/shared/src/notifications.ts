@@ -8,7 +8,7 @@ export type Delivery = 'Push' | 'Digest' | 'Off';
 export type NotifyState = 'Open' | 'Done' | 'Snoozed' | 'Dismissed';
 
 export const NOTIFY_CATEGORIES: readonly NotifyCategory[] = ['Stock', 'Expiry', 'Maintenance', 'Todo', 'Budget', 'Vehicle', 'Loan', 'Bill'];
-export const CATEGORY_LABEL: Record<NotifyCategory, string> = { Stock: '庫存不足', Expiry: '即將到期', Maintenance: '設備保養', Todo: '待辦', Budget: '預算', Vehicle: '車輛', Loan: '親友借用', Bill: '繳費' };
+export const CATEGORY_LABEL: Record<NotifyCategory, string> = { Stock: '庫存不足', Expiry: '即將到期', Maintenance: '設備保養與保固', Todo: '待辦', Budget: '預算', Vehicle: '車輛', Loan: '親友借用', Bill: '繳費' };
 /** 親友圈借用（#112）歸在倉管：倉管上鎖時一起遮蔽 */
 export const CATEGORY_MODULE: Record<NotifyCategory, ModuleKey> = { Stock: 'inventory', Expiry: 'inventory', Maintenance: 'inventory', Todo: 'plans', Budget: 'ledger', Vehicle: 'vehicle', Loan: 'inventory', Bill: 'ledger' };
 export const AUDIENCE_LABEL: Record<Audience, string> = { All: '全家', Owner: '負責人', Admin: '管理者' };

@@ -113,7 +113,7 @@ export default function Notifications() {
             <Text style={[t.type.caption, { color: t.c.muted }]}>已上鎖</Text>
           </View>
         )) : null}
-        {!shown.length && !masked.locked.length ? <EmptyState icon="bell" text="目前沒有通知。庫存不足、即將到期、該保養、待辦到期時會出現在這裡。" testID="nf-empty" /> : null}
+        {!shown.length && !masked.locked.length ? <EmptyState icon="bell" text="目前沒有通知。庫存不足、效期、保養與保固、待辦、繳費、車輛與借用快到期時，會出現在這裡。" testID="nf-empty" /> : null}
         {shown.map((n) => {
           const accent = t.c[accentOf(n.module)];
           return (

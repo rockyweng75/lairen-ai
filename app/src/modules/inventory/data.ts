@@ -142,7 +142,7 @@ export function homeSummary(s: SyncState, today = todayTaipei()): HomeSummary {
       .filter((b) => b.expiryDate && b.expiryDate <= soonLimit)
       .map((batch) => ({ batch, item: byId.get(batch.itemId)!, days: Math.round((Date.parse(batch.expiryDate!) - Date.parse(today)) / 86400000) }))
       .sort((a, b) => a.days - b.days),
-    // 送修中也要提醒（送修正需要保固卡、購買憑證）；丟棄、轉賣的不提醒
+    // 維修中也要提醒（送修正需要保固卡、購買憑證）；丟棄、轉賣的不提醒
     missingDocs: items.filter((i) => i.trackingType === 'Asset' && i.missingDocs.length > 0 && !!i.asset && i.asset.status !== 'Disposed' && i.asset.status !== 'Sold'),
   };
 }

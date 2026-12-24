@@ -216,7 +216,7 @@ lairen-ai/
 - [x] 建立路徑 5 步（名稱、模組、權限、空間、物品）、加入路徑 2 步（邀請碼、名字）；物品可略過，邀請改在家庭與設定（e2e onboarding）
 - [x] 範本建立第一層位置與數量 0 的物品；食品預設追蹤效期（inventory、access 測試）
 - [x] 首頁「開始使用」依完成狀態顯示，全部完成或隱藏後不再出現（全部完成時記成隱藏，之後家人被移出也不會再出現；e2e onboarding）
-- [ ] 每個空狀態說明「為什麼空」與「怎麼會有資料」
+- [x] 每個空狀態說明「為什麼空」與「怎麼會有資料」（第十七輪逐一檢查，補通知中心、我的裝置、未來計畫、家計簿分類）
 
 ### 居家倉管
 
@@ -239,7 +239,7 @@ lairen-ai/
 
 **設備詳情**（AssetDetail）→ assets、events、schedules、documents → Asset、AssetEvent、MaintenanceSchedule、AssetDocument
 - [x] 「完成保養並記錄」新增事件並推算下次日期，可復原（notifications 測試、e2e local）
-- [x] 必要憑證缺漏時顯示「缺 N 項」（送修中也提醒）；照片只存裝置，同步時以家庭金鑰加密（e2e local）
+- [x] 必要憑證缺漏時顯示「缺 N 項」（維修中也提醒）；照片只存裝置，同步時以家庭金鑰加密（e2e local）
 - [x] 保固到期前 30 天通知並附憑證狀況，點開設備頁（notifications 測試）
 
 **位置**（Locations）→ locations → Location；#63 起在物品頁「依位置」檢視（`features/LocationTree.tsx`），`/locations` 導到該檢視
