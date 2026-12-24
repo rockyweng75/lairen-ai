@@ -69,7 +69,7 @@ const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:0
 export function appFnSource(s: SyncState, today: string, me: string | null): Omit<AppFnSource, 'life'> {
   const nodes = locationNodes(s);
   const stock = itemViews(s).filter((i) => i.trackingType !== 'Asset').map((i) => ({ name: i.name, qty: i.stock, unit: i.baseUnit, place: locationPath(nodes, i.defaultLocationId) || null, tags: i.tags }));
-  // 搜尋列：與萬用輸入列的本機搜尋同範圍（物品、設備、共用帳、共用固定支出、行程、紀念日、車輛、共用聯絡人；電子寵物不提供）；查詢由原生殼做
+  // 搜尋列：本機搜尋的主要範圍（物品、設備、共用帳、共用固定支出、行程、紀念日、車輛、共用聯絡人；電子寵物、出席調查、存錢目標不提供）；查詢由原生殼做
   const search: AppFnSearchRow[] = [];
   for (const i of itemViews(s)) search.push({ m: 'inventory', kind: i.trackingType === 'Asset' ? '設備' : '物品', title: i.name, sub: i.trackingType === 'Asset' ? '' : `還有 ${Math.round(i.stock * 100) / 100} ${i.baseUnit}` });
   for (const e of entryViews(s, null, () => null)) {

@@ -378,7 +378,7 @@
 - **通訊錄一律不送（#106）**：聯絡人名稱從 App 附加的內容移除（自家物品同名時保留）；電話（各種寫法）、通訊軟體帳號、Email 不管出現在使用者的話或附加內容都遮成 `[已移除:聯絡人]`（`@home/shared` `scrubOnlineRequest` 的 `contacts`／`contactInfo`，App `data/contacts.ts` `contactForbidden`，含本人的私人聯絡人）
 
 **「來人」統一入口（#107）**：所有入口開同一個半頁面板（`features/Lairen.tsx`），對話與 /assistant 全頁共用（`features/useAssistantChat.ts`）
-- 萬用輸入列：快速指令、搜尋結果、問來人、最近；分流與搜尋為純函式（`app/src/data/lairen.ts` `routeInput`、`searchAll`、`contextFromPath`、`visibleRecent`）
+- 萬用輸入列：快速指令、搜尋結果、問來人、最近；分流與搜尋為純函式（`app/src/data/lairen.ts` `routeInput`、`searchAll`、`contextFromPath`、`visibleRecent`）；搜尋範圍：物品與設備、共用帳與共用固定支出、行程（跳到那一天）與待辦（直接打開）、紀念日、出席調查、存錢目標（不顯示金額）、車輛（停用的標示）、電子寵物、通訊錄，依模組開關與上鎖排除
 - 搜尋只在裝置上的資料：物品（名稱、標籤）、設備、共用帳目（說明、分類）、共用固定支出名稱、行程標題、紀念日名稱、車輛（名稱、車牌）、寵物名字、聯絡人（#106：名稱、分類、電話各種寫法、帳號；含本人的私人聯絡人，通訊錄上鎖時不搜）；上鎖或停用模組不出現；個人帳不解密、不搜尋
 - 最近與釘選指令只存在裝置（`lairen.recent`，最近 8 筆、釘選 6 筆），不同步、不寫變更紀錄；用到上鎖模組的指令不列
 - 面板是 Modal：確認後的提示列在面板內顯示（完成式＋復原）；採購確認仍開「這次採購」
