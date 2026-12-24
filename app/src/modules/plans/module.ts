@@ -32,5 +32,5 @@ export const plansModule: AppModule = {
   },
   // #80 ④ 離開家庭時刪掉寫入手機月曆的行程
   onLeaveHousehold: async (hid) => { await forgetCalendarSync(hid); },
-  assistHelp: '加行程、待辦、用餐確認、存錢目標（「週六 10 點打疫苗」「提醒我倒垃圾」「存 500 到旅遊基金」）',
+  assistHelp: '加行程、待辦、紀念日、出席調查、用餐確認、存錢目標（「週六 10 點打疫苗」「媽媽生日 5/20」「週六聚餐誰能來」「存 500 到旅遊基金」）',
 };

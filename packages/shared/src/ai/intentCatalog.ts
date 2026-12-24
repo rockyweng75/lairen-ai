@@ -159,7 +159,7 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
   { module: 'inventory', line: '查庫存、記採購使用丟棄、加入採購清單（「用了 2 包衛生紙」「記得買牛奶」）' },
   { module: 'ledger', line: '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）' },
   { module: 'vehicle', line: '記加油保養（「加油 1200 里程 35210」）' },
-  { module: 'plans', line: '加行程、待辦、用餐確認、存錢目標（「週六 10 點打疫苗」「提醒我倒垃圾」「存 500 到旅遊基金」）' },
+  { module: 'plans', line: '加行程、待辦、紀念日、出席調查、用餐確認、存錢目標（「週六 10 點打疫苗」「媽媽生日 5/20」「週六聚餐誰能來」「存 500 到旅遊基金」）' },
   { module: 'life', line: '問天氣、油價、停班停課、發票（「明天會下雨嗎」）' },
 ];
 
@@ -167,7 +167,7 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
 export function helpText(enabled?: (m: IntentModule) => boolean, moduleLines: ReadonlyArray<{ module: IntentModule; line: string }> = DEFAULT_HELP_LINES): string {
   const on = (m: IntentModule) => !enabled || enabled(m);
   // 全家共用（不屬於模組）：通訊錄聯絡（#106）、開畫面與小工具
-  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人（「打給陳師傅」「傳 LINE 給媽媽」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
+  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人、留言給全家（「打給陳師傅」「傳 LINE 給媽媽」「跟全家說今晚吃火鍋」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
   return `我可以幫你：\n${lines.map((l) => `・${l}`).join('\n')}\n寫入前都會先讓你確認。`;
 }
 
