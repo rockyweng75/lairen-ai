@@ -103,6 +103,12 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('待辦 有哪些')).toMatchObject({ intent: 'navigate', target: 'todos' });
     expect(p('空氣好不好')).toMatchObject({ intent: 'life_query', topic: 'air' });
   });
+  it('第三十三輪：公升寫在後面、外面冷嗎、吃啥', () => {
+    expect(p('加油 1100 公升 35')).toMatchObject({ intent: 'vehicle_event', recordType: 'Fuel', amount: 1100, liters: 35 });
+    expect(p('加了 30 公升 900')).toMatchObject({ amount: 900, liters: 30 });
+    expect(p('外面冷嗎')).toMatchObject({ intent: 'life_query', topic: 'weather' });
+    expect(p('晚餐吃啥')).toMatchObject({ intent: 'tool', tool: 'dinner' });
+  });
 });
 
 describe('對話輔助', () => {

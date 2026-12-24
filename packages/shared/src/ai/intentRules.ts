@@ -83,7 +83,7 @@ function toolRule(t: string): Intent | null {
     const minutes = timer[2].startsWith('秒') ? n / 60 : timer[2] === '小時' ? n * 60 : n;
     if (minutes > 0 && minutes <= 24 * 60) return { ...emptyIntent('tool'), tool: 'timer', minutes };
   }
-  if (/(今天|今晚|晚餐|午餐|中午|晚上|早餐|宵夜|明天)?(要)?吃什麼/.test(t) && !/\d/.test(t)) return { ...emptyIntent('tool'), tool: 'dinner' };
+  if (/(今天|今晚|晚餐|午餐|中午|晚上|早餐|宵夜|明天)?(要)?吃(什麼|啥)/.test(t) && !/\d/.test(t)) return { ...emptyIntent('tool'), tool: 'dinner' };
   return null;
 }
 
@@ -96,7 +96,7 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['uv', /紫外線|防曬|曬不曬/],
   ['air', /空氣(品質)?|空品|AQI|PM2\.?5/i],
   ['sun', /日出|日落|天亮|天黑|太陽.*(出來|下山)/],
-  ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度|會(很)?(冷|熱)嗎|要穿外套/],
+  ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度|(會|外面|今天|明天|今晚|晚上)(很)?(冷|熱)嗎|要穿外套/],
   ['oil', /油價|(?:汽油|柴油|92|95|98).*(多少|漲|降|價)/],
   ['rail', /火車|台鐵|高鐵|班車|車次/],
   ['bus', /公車|客運/],
@@ -152,7 +152,7 @@ function circleRule(t: string, ctx: ExtraContext): Intent | null {
 
 // ── 用餐確認 ──
 function mealRule(t: string, today: string): Intent | null {
-  if (/吃什麼|\d{2,}/.test(t)) return null;
+  if (/吃(什麼|啥)|\d{2,}/.test(t)) return null;
   const m = /(回家|回來)吃|吃(晚|午|早)?飯|煮我的|留(晚)?飯|(晚餐|午餐|早餐|晚飯|午飯).*(回家|回來|吃|不吃|不用)/.test(t) && /不|會|要|沒辦法|來不及|可以|回家|回來|留/.test(t);
   if (!m) return null;
   if (/吃了|吃掉|吃完/.test(t)) return null;
@@ -189,8 +189,16 @@ function vehicleRule(t: string, ctx: ExtraContext): Intent | null {
   else if (/停車(費)?/.test(t) && /\d/.test(t)) recordType = 'Parking';
   if (!recordType) return null;
   const odo = t.match(/(?:里程(?:數)?|odo)\s*(\d+)|(\d{3,})\s*(?:公里|km|KM)/);
-  const liters = t.match(/(\d+(?:\.\d+)?)\s*(?:公升|L\b)/);
-  return { ...emptyIntent('vehicle_event'), recordType, vehicle, amount: amountOf(t), odometer: odo ? Number(odo[1] ?? odo[2]) : null, liters: liters ? Number(liters[1]) : null, date: relDate(t, ctx.today) ?? ctx.today };
+  let liters: number | null = Number(t.match(/(\d+(?:\.\d+)?)\s*(?:公升|L\b)/)?.[1] ?? NaN);
+  let amount = amountOf(t);
+  // 「加油 1100 公升 35」：數字寫在「公升」後面（前面那個大數字是金額）
+  const after = t.match(/(?:公升|L)\s*(\d+(?:\.\d+)?)/);
+  if (after && Number(after[1]) <= 200 && (Number.isNaN(liters) || liters > 200)) {
+    if (!Number.isNaN(liters)) amount = liters;
+    liters = Number(after[1]);
+  }
+  if (Number.isNaN(liters)) liters = null;
+  return { ...emptyIntent('vehicle_event'), recordType, vehicle, amount, odometer: odo ? Number(odo[1] ?? odo[2]) : null, liters, date: relDate(t, ctx.today) ?? ctx.today };
 }
 
 // ── 記一筆 ──
