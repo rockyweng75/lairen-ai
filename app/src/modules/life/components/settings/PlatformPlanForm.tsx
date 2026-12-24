@@ -13,7 +13,7 @@ const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 
  * 付費開放資料平台的共同設定（每個付費平台都一樣），由使用者選擇：
  * 0. 免費方案（平台有免費方案時，例：Open-Meteo 非商業）
  * 1. 自己的金鑰：顯示該平台的金鑰表單（children）
- * 2. 訂閱線上平台：解鎖狀態與到期日、輸入解鎖碼、購買（即將推出）、本月用量估算、移除解鎖
+ * 2. 訂閱線上平台：解鎖狀態與到期日、輸入解鎖碼、購買（集資達標後開放，見未來計畫「代理資料伺服器」）、本月用量估算、移除解鎖
  */
 export function PlatformPlanForm({ platform, life, settings, onSaveSettings, children }: {
   platform: PaidPlatform; life: LifeData; settings: LifeSettings; onSaveSettings: (s: LifeSettings) => Promise<void>; children: ReactNode;
@@ -77,7 +77,7 @@ export function PlatformPlanForm({ platform, life, settings, onSaveSettings, chi
             <>
               <FormField label="解鎖碼" value={code} onChangeText={setCode} placeholder="TDX1-…" autoCapitalize="none" autoCorrect={false} multiline testID="plan-code" />
               <Button label="解鎖" size="md" block loading={busy} onPress={() => void redeem()} testID="plan-redeem" />
-              <Button label="購買訂閱（即將推出）" size="md" variant="outline" block disabled testID="plan-buy" />
+              <Button label="購買訂閱（集資達標後開放）" size="md" variant="outline" block disabled testID="plan-buy" />
             </>
           ) : null}
           <Text style={[t.type.caption, { color: t.c.muted }]} testID={`plan-usage-${platform}`}>
