@@ -15,7 +15,7 @@ import { petHaptic } from '../components/haptics';
 import { useSession } from '../../../data/session';
 import { useToday } from '../../../data/today';
 import { useModuleLocks } from '../../../features/AppLock';
-import { AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, AR_LOST_RETURN, AR_WANDER_QUIET, arAnchor, arGroundAnchor, arPetWidth, arShadow, arUpright, arWanderDelay, arWanderTarget, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../components/ar';
+import { AR_FETCH_DONE, AR_FETCH_IDLE, AR_PHOTO_EYES, AR_THROW_SEC, AR_LOST_RETURN, AR_WANDER_QUIET, arAnchor, arGroundAnchor, arPetWidth, arShadow, arUpright, arWanderDelay, arWanderTarget, arAngles, arDepthScale, arFetchLeg, arFocal, arFoot, arLost, arOnScreen, arPhotoEye, arRecallFrom, arPhotoRect, arSmoother, arThrowAt, arWalkAt, arWalkPlan, wrapAngle, type ArAngles, type ArLost, type ArPhotoEye } from '../components/ar';
 import type { PetLook } from '../components/PetCard';
 import { PetStage } from '../components/PetStage';
 import { addPlace, loadPlaces, petDiaryDay, placeFromPoint, savePlaces, type PetPlace } from '../components/places';
@@ -264,7 +264,7 @@ export default function PetArScreen() {
     stage.current?.send(cmd);
   };
 
-  // issue 174-C：AR 丟球。點畫面任一處把球丟過去 → 寵物跑去叼起來 → 跑回你面前放下 → 可以再丟；20 秒沒丟就結束；一輪只記一次照顧
+  // issue 174-C：AR 丟球。點畫面任一處把球丟過去 → 寵物跑去叼起來 → 跑回你面前放下就結束並記照顧；20 秒沒丟也結束
   const ballXml = useMemo(() => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13 -13 26 26">${petBallSvg('tennis', petColors)}</svg>`, []);
   const fetchRef = useRef<{ phase: 'aim' | 'fly' | 'go' | 'back' | 'rest'; ball: ArAngles | null; recorded: boolean; raf: number; idle: ReturnType<typeof setTimeout> | null } | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -340,7 +340,7 @@ export default function PetArScreen() {
     const end = { x: cam.w / 2, y: cam.h * 0.82 }, home = toWorld(end);
     walkBetween(f.ball, home, arFetchLeg(f.ball, home), end, () => dropBall(home));
   };
-  /** 放下球（在牠右前方一點）；第一次叼回才記照顧 */
+  /** 放下球（在牠右前方一點）並記照顧，一下子後結束這輪丟球 */
   const dropBall = (at: ArAngles) => {
     const f = fetchRef.current;
     if (!f) return;
@@ -351,8 +351,10 @@ export default function PetArScreen() {
     walkBalls.current++;
     if (!f.recorded) { f.recorded = true; record('ball'); petHaptic('success'); }
     stage.current?.send({ type: 'motion', name: 'wag' });
-    setLine('叼回來了！再點畫面任一處，可以再丟一次');
-    armIdle();
+    // 做完（叼回來）就自己結束，不用再按「結束」
+    setLine('叼回來了！');
+    if (f.idle) clearTimeout(f.idle);
+    f.idle = setTimeout(() => endFetch(), AR_FETCH_DONE * 1000);
   };
 
   // 外型、狀態變了 → 更新舞台（不重新載入）；病倒時躺著

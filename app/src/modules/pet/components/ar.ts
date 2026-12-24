@@ -183,6 +183,8 @@ export function arWalkAt(from: ArAngles, to: ArAngles, u: number): ArAngles {
  */
 export const AR_THROW_SEC = 0.7;
 export const AR_FETCH_IDLE = 20;
+/** 叼回球放下（照顧做完）後幾秒自己結束丟球 */
+export const AR_FETCH_DONE = 1.5;
 /** 球在畫面上的拋物線（u＝0～1）：越遠拋越高，最後落在 to */
 export function arThrowAt(from: { x: number; y: number }, to: { x: number; y: number }, u: number): { x: number; y: number } {
   const q = Math.max(0, Math.min(1, u)), h = Math.max(40, Math.hypot(to.x - from.x, to.y - from.y) * 0.45);

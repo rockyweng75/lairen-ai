@@ -154,21 +154,8 @@ const APP = process.env.APP ?? 'http://localhost:8081';
       await p.mouse.move(bx, by); await p.mouse.down();
       for (let i = 1; i <= 6; i++) { await p.mouse.move(bx + away * i * 12, by - i * 10); await p.waitForTimeout(16); }
       await p.mouse.up();
-      // issue 174：玩完球留在地上 → 撿起來再丟 → 按「結束」
-      check(await p.getByTestId('pet-hint').getByText('撿起球再丟一次').waitFor({ timeout: 20000 }).then(() => true, () => false), '甩出去的球被追回，提示撿起來再丟');
-      const throwBall = async () => {
-        const b2 = await rect('#bfb');
-        const x = box.x + b2.x + b2.w / 2, y = box.y + b2.y + b2.h / 2, d = x > box.x + box.width / 2 ? -1 : 1;
-        await p.mouse.move(x, y); await p.mouse.down();
-        for (let i = 1; i <= 6; i++) { await p.mouse.move(x + d * i * 12, y - i * 10); await p.waitForTimeout(16); }
-        await p.mouse.up();
-      };
-      await throwBall();
-      await p.waitForTimeout(600);
-      const flying = await frame.locator('#bfb').evaluate((el) => el.getAttribute('transform') || '');
-      check(/translate\(/.test(flying) && await p.getByTestId('pet-ball-soccer').getByText('結束').isVisible().catch(() => false), '撿起球再丟一次（互動沒有結束）');
-      await p.getByTestId('pet-ball-soccer').click();
-      check(await p.getByTestId('pet-ball-soccer').getByText('足球').waitFor({ timeout: 5000 }).then(() => true, () => false), '按「結束」收球');
+      // 做完就自動結束：寵物追到球叼回來放下後，不用按「結束」
+      check(await p.getByTestId('pet-ball-soccer').getByText('足球').waitFor({ timeout: 20000 }).then(() => true, () => false), '球被追回後自己結束（按鈕恢復）');
       // 點場景上的球擺設：撿起來開始玩
       await p.waitForTimeout(3500);
       if (await frame.locator('#ballg').count()) {

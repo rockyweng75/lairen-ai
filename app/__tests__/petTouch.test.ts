@@ -111,6 +111,7 @@ describe('球撿起來再丟（issue 174）', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const b = require('../pet-stage/physics.js') as {
     PET_BALL_IDLE_SEC: number;
+    PET_BALL_DONE_SEC: number;
     petBallCanPick(g: object, x: number, y: number, habit: string): boolean;
     petBallPickUp(g: object, x: number, y: number, habit: string): boolean;
     petBallIdleEnd(g: object, t: number): boolean;
@@ -142,6 +143,14 @@ describe('球撿起來再丟（issue 174）', () => {
     expect(b.petBallIdleEnd(g, 30)).toBe(true);
     expect(b.petBallIdleEnd({ ...g, touch: true }, 40)).toBe(false);
     expect(b.petBallIdleEnd({ ...g, ph: 'hold' }, 40)).toBe(false);
+  });
+
+  it('接到過球（做完）：叼回來放下 1.5 秒沒碰就結束', () => {
+    expect(b.PET_BALL_DONE_SEC).toBe(1.5);
+    const g: Record<string, unknown> = { ...rest(), caught: true };
+    expect(b.petBallIdleEnd(g, (g.tr as number) + 1.4)).toBe(false);
+    expect(b.petBallIdleEnd(g, (g.tr as number) + 1.5)).toBe(true);
+    expect(b.petBallIdleEnd({ ...g, touch: true }, (g.tr as number) + 5)).toBe(false);
   });
 
   it('一次玩球不管丟幾次只回報一次（照顧紀錄只記一次）', () => {
