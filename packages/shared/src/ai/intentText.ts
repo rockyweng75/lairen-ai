@@ -152,7 +152,7 @@ export function relDate(t: string, today: string): string | null {
     const mondayBased = (d: number) => (d + 6) % 7;
     return addDays(today, mondayBased(target) - mondayBased(dow));
   }
-  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
+  const md = t.match(/(\d{1,2})\s*[月/]\s*(\d{1,2})(?!\d)\s*[日號]?/);
   if (md) {
     const y = Number(today.slice(0, 4));
     let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
@@ -163,7 +163,7 @@ export function relDate(t: string, today: string): string | null {
 }
 
 /** 日期詞（排除後剩下的才是標題） */
-export const FUTURE_DATE_RE = /(明年|(?:下|這|本)?(?:週|周)末|下(?:週|周|禮拜|星期)(?![一二三四五六日天末])|下個?月\s*\d{1,2}\s*[號日]|下個?月底|這個?月底|月底(前)?|今天|今晚|今早|明天|明晚|明早|後天|大後天|(每個?|下下|下|這|本)?(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}[月/]\d{1,2}[日號]?|(每個?月|每月)?\s*\d{1,2}\s*[號日])/g;
+export const FUTURE_DATE_RE = /(明年|(?:下|這|本)?(?:週|周)末|下(?:週|周|禮拜|星期)(?![一二三四五六日天末])|下個?月\s*\d{1,2}\s*[號日]|下個?月底|這個?月底|月底(前)?|今天|今晚|今早|明天|明晚|明早|後天|大後天|(每個?|下下|下|這|本)?(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}\s*[月/]\s*\d{1,2}(?!\d)\s*[日號]?|(每個?月|每月)?\s*\d{1,2}\s*[號日])/g;
 
 /** 未來的日期（行程、提醒）：明天、週六、下週三、3/5（比今天早就算明年）、10 號 */
 export function futureDate(t: string, today: string): string | null {
@@ -201,7 +201,7 @@ export function futureDate(t: string, today: string): string | null {
   }
   // 只說「下週」：下週一
   if (/下(週|周|禮拜|星期)(?![一二三四五六日天])/.test(t)) return addDays(today, 7 - ((dowOf(today) + 6) % 7));
-  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
+  const md = t.match(/(\d{1,2})\s*[月/]\s*(\d{1,2})(?!\d)\s*[日號]?/);
   if (md) {
     const y = Number(today.slice(0, 4));
     let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;

@@ -87,6 +87,16 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('我們的結婚紀念日是 11/11')).toMatchObject({ intent: 'plan_event', title: '結婚紀念日', repeat: 'Yearly' });
     expect(p('我的生日 3/3').title).toBe('我的生日');
   });
+  it('第三十一輪：車輛保養里程、月日有空格、發票連假保固問句', () => {
+    expect(p('保養 3500 里程 50000')).toMatchObject({ intent: 'vehicle_event', recordType: 'Service', amount: 3500, odometer: 50000 });
+    expect(p('保費每年 3 月 15 號')).toMatchObject({ intent: 'bill', date: '2027-03-15', repeat: 'Yearly' });
+    expect(p('12 / 31 跨年')).toMatchObject({ intent: 'plan_event', date: '2026-12-31', title: '跨年' });
+    expect(p('計程車 230 12/3')).toMatchObject({ intent: 'ledger_entry', title: '計程車', amount: 230, date: '2026-12-03' });
+    expect(p('車子下次保養')).toMatchObject({ intent: 'navigate', target: 'vehicle' });
+    expect(p('統一發票中了沒')).toMatchObject({ intent: 'life_query', topic: 'invoice' });
+    expect(p('下一個連假')).toMatchObject({ intent: 'life_query', topic: 'holiday' });
+    expect(p('冰箱的保固')).toMatchObject({ intent: 'navigate', target: 'due' });
+  });
 });
 
 describe('對話輔助', () => {
