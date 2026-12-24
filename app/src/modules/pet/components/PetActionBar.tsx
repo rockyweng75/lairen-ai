@@ -54,12 +54,13 @@ export function PetActionBar({ favorite, skin, sleeping, sound, motions, busyKey
     ['ball', '玩球', petBallSvg('tennis', petColors)],
   ];
   const tile = (key: string, label: string, art: React.ReactNode, onPress: () => void, badge?: IconName, selected?: boolean) => {
-    const active = busyKey === key, paused = !!busyKey && !active;
+    // 互動中：同一格變「結束」；按別格直接換成那個互動
+    const active = busyKey === key;
     if (active) { label = '結束'; onPress = onCancel; selected = true; }
     return (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={active ? `結束${key.startsWith('food') ? '餵食' : key.startsWith('ball') ? '玩球' : HAND[key as PetAction]?.[1] ?? ''}` : label}
-      accessibilityState={{ disabled: paused }} disabled={paused} onPress={onPress} testID={`pet-${key}`}
-      style={({ pressed }) => ({ width: 60, alignItems: 'center', gap: 2, opacity: paused ? 0.4 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+      onPress={onPress} testID={`pet-${key}`}
+      style={({ pressed }) => ({ width: 60, alignItems: 'center', gap: 2, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <View style={{ width: 54, height: 54, borderRadius: t.radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? t.accentTint : t.c.surface, borderWidth: 2, borderColor: selected ? t.accent : t.c.border }}>
         {art}
         {badge ? <View style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.warning }}><Icon name={badge} size={13} color={t.c.onAccent} /></View> : null}
@@ -69,8 +70,8 @@ export function PetActionBar({ favorite, skin, sleeping, sound, motions, busyKey
     );
   };
   const pill = (key: string, label: string, onPress: () => void) => (
-    <Pressable key={key} accessibilityRole="button" accessibilityState={{ disabled: !!busyKey }} disabled={!!busyKey} onPress={onPress} testID={`pet-${key}`}
-      style={({ pressed }) => ({ paddingHorizontal: t.space[3], height: 40, borderRadius: t.radius.pill, justifyContent: 'center', alignSelf: 'center', backgroundColor: t.c.surface, borderWidth: 2, borderColor: t.c.border, opacity: busyKey ? 0.4 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+    <Pressable key={key} accessibilityRole="button" onPress={onPress} testID={`pet-${key}`}
+      style={({ pressed }) => ({ paddingHorizontal: t.space[3], height: 40, borderRadius: t.radius.pill, justifyContent: 'center', alignSelf: 'center', backgroundColor: t.c.surface, borderWidth: 2, borderColor: t.c.border, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
       <Text style={[t.type.control, { color: t.c.ink }]}>{label}</Text>
     </Pressable>
   );

@@ -1043,9 +1043,11 @@
         case 'bath': {
           // 洗澡：拿海綿在身上搓，搓過的地方長出泡沫；全身都是泡沫就甩水 → 香香亮晶晶（貓不喜歡水：耳朵往後貼）
           const G = SG(), dir = faceOf(act), g = act.g, catL = P.habit === 'cat' || P.habit === 'leopardcat';
-          if (!g.cells) { g.cells = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) g.cells.push({ x: (-0.72 + i * 0.36) * G.hw, y: G.bt + (j ? 0.78 : 0.22) * (G.bb - G.bt), c: 0 }); g.sx = walkX + dir * 110; g.sy = 255 + G.bt - 40; g.ph = 'scrub'; }
+          if (!g.cells) { g.cells = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) g.cells.push({ x: (-0.72 + i * 0.36) * G.hw, y: G.bt + (j ? 0.78 : 0.22) * (G.bb - G.bt), c: 0 }); g.sx = walkX + dir * 110; g.sy = 255 + G.bt - 40; g.ph = 'scrub'; g.last = t; }
           const cov = g.cells.reduce((s, c) => s + c.c, 0) / g.cells.length;
           if (g.ph === 'scrub') {
+            /* 12 秒沒碰海綿就自己結束（不用再按一次按鈕） */
+            if (g.touch) g.last = t; else if (t - g.last > 12) { act.done = true; break; }
             if (g.touch && fin) {
               const nx = g.sx + (fin.x - g.sx) * 0.5, ny = g.sy + (fin.y - g.sy) * 0.5, mv = Math.hypot(nx - g.sx, ny - g.sy); g.sx = nx; g.sy = ny;
               let on = false;
@@ -1741,6 +1743,8 @@
       case 'snuggle': if (busy() || manualSleep) break; play('rollover', 1.4); for (let i = 0; i < 6; i++) spawn('heart', walkX + (Math.random() - 0.5) * 80, 195 + Math.random() * 30); break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'cancel': {
+        /* now：改按別的互動，立刻結束目前這個（不播收尾），接著開始新的 */
+        if (m.now) { if (busy()) { if (act.n === 'ball') { $('ballfx').style.display = 'none'; if (act.g && act.g.bx != null) ballX = Math.max(30, Math.min(370, act.g.bx)); drawProps(); } act = null; } break; }
         /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */
         if (!act || !act.g) break;
         const g = act.g, now = performance.now() / 1000;

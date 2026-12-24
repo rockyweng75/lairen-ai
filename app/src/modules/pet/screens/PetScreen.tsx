@@ -296,10 +296,11 @@ function PetPage() {
   };
   /** 照顧：先算效果；有效就進入手指互動（完成才記），沒效果、過量或睡覺直接播反應並記一筆 */
   const care = (kind: PetCareKind, o: { food?: PetFood; ball?: PetBall } = {}) => {
-    if (busy) return;
     const f = o.food ?? food, b = o.ball ?? ball;
     const r = outcome(kind, f);
     if (!r || !mine) return;
+    // 互動中改按別的：直接結束目前的（沒完成不記），換成新的
+    if (busy) { pending.current = null; stage.current?.send({ type: 'cancel', now: true }); }
     const { cmd, pending: p } = careStart(kind, r.effect, mine.parts.habit, f, b);
     if (reader && p) {
       // 螢幕閱讀器開著：不用手勢，按一下就完成
@@ -406,7 +407,7 @@ function PetPage() {
             <PetActionBar favorite={favorite} skin={prefs.skin} sleeping={sleeping} sound={prefs.sound}
               motions={[...PET_HABIT_MOTIONS[mine.parts.habit], ...PET_MOTIONS]}
               busyKey={busyKey} onCancel={() => stage.current?.send({ type: 'cancel' })}
-              onDemo={(k) => { setSleeping(false); stage.current?.send({ type: 'tutorial', kind: k }); showHint(k === 'pat' ? '跟著白點：在頭上來回摸' : '跟著白點：在肚子上快速搓'); }}
+              onDemo={(k) => { setSleeping(false); if (busy) stage.current?.send({ type: 'cancel', now: true }); stage.current?.send({ type: 'tutorial', kind: k }); showHint(k === 'pat' ? '跟著白點：在頭上來回摸' : '跟著白點：在肚子上快速搓'); }}
               onAction={(a) => care(a)}
               onFeed={(f) => { setFood(f); care('feed', { food: f }); }}
               onBall={(b) => { setBall(b); care('ball', { ball: b }); }}

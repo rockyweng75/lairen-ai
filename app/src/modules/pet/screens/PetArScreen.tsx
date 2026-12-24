@@ -253,9 +253,11 @@ export default function PetArScreen() {
   const interact = (kind: 'pat' | 'five' | 'feed' | 'ball') => {
     lastTouch.current = Date.now();
     if (busy === kind) { stage.current?.send({ type: 'cancel' }); return; }
-    if (busy) return;
+    if (fetching && kind !== 'ball') endFetch();
     const r = outcome(kind);
     if (!r || !mine) return;
+    // 互動中改按別的：直接結束目前的（沒完成不記），換成新的
+    if (busy) { pending.current = null; stage.current?.send({ type: 'cancel', now: true }); }
     const { cmd, pending: p } = careStart(kind, r.effect, mine.parts.habit, r.food, 'tennis');
     pending.current = p;
     if (!p) record(kind);
@@ -296,6 +298,7 @@ export default function PetArScreen() {
     const r = outcome('ball');
     if (!r || !cam.w) return;
     if (r.effect === 'none' || r.effect === 'overdo') { interact('ball'); return; }
+    if (busy) { pending.current = null; stage.current?.send({ type: 'cancel', now: true }); }
     stopWalk();
     fetchRef.current = { phase: 'aim', ball: null, recorded: false, raf: 0, idle: null };
     setFetching(true);
@@ -639,10 +642,10 @@ export default function PetArScreen() {
 
       <View style={{ padding: t.space[3], gap: t.space[2] }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], alignItems: 'center' }}>
-          <Button label={busy === 'pat' ? '結束' : '摸頭'} size="sm" variant="secondary" disabled={fetching || (!!busy && busy !== 'pat')} onPress={() => interact('pat')} testID="pet-ar-pat" />
-          <Button label={busy === 'five' ? '結束' : '擊掌'} size="sm" variant="secondary" disabled={fetching || (!!busy && busy !== 'five')} onPress={() => interact('five')} testID="pet-ar-five" />
-          <Button label={busy === 'feed' ? '結束' : '餵食'} size="sm" variant="secondary" icon="dining" disabled={fetching || (!!busy && busy !== 'feed')} onPress={() => interact('feed')} testID="pet-ar-feed" />
-          <Button label={busy === 'ball' || fetching ? '結束' : '丟球'} size="sm" variant="secondary" disabled={!fetching && !!busy && busy !== 'ball'} onPress={() => (fetching ? endFetch() : busy === 'ball' ? interact('ball') : startFetch())} testID="pet-ar-ball" />
+          <Button label={busy === 'pat' ? '結束' : '摸頭'} size="sm" variant="secondary" onPress={() => interact('pat')} testID="pet-ar-pat" />
+          <Button label={busy === 'five' ? '結束' : '擊掌'} size="sm" variant="secondary" onPress={() => interact('five')} testID="pet-ar-five" />
+          <Button label={busy === 'feed' ? '結束' : '餵食'} size="sm" variant="secondary" icon="dining" onPress={() => interact('feed')} testID="pet-ar-feed" />
+          <Button label={busy === 'ball' || fetching ? '結束' : '丟球'} size="sm" variant="secondary" onPress={() => (fetching ? endFetch() : busy === 'ball' ? interact('ball') : startFetch())} testID="pet-ar-ball" />
           {SIZES.map(([n], i) => <Chip key={n} role="radio" label={n} selected={size === i} onPress={() => setSize(i)} testID={`pet-ar-size-${i}`} />)}
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2], alignItems: 'center' }} accessibilityRole="radiogroup" accessibilityLabel="合照動作" testID="pet-ar-poses">

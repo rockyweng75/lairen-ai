@@ -1,4 +1,4 @@
-// 電子寵物（issue 147、156、197、200）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
+// 電子寵物（issue 147、156、197、200）：建立家庭時開啟「電子寵物」→ 今天頁寵物卡 → 領養（台灣藍鵲＋套用外型）→ 手指互動（示範、摸頭、互動中直接換、餵食結束、甩球）、自訂背景、復原 → 帶寵物出門（相機疊圖）
 // 用法：網頁版（8081）啟動後執行 node e2e/pet.web.js
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
@@ -89,11 +89,15 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     // 手指互動：在舞台座標換算成頁面座標
     const box = await p.locator('[data-testid="pet-stage"] iframe').boundingBox();
     const rect = (sel) => frame.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-    // 摸頭：按鈕開始 → 該格變「結束」、其他格暫停 → 在頭上來回摸 → 完成後恢復
+    // 摸頭：按鈕開始 → 該格變「結束」；改按別格直接換過去 → 換回摸頭 → 在頭上來回摸 → 完成後恢復
     await p.getByTestId('pet-pat').click();
     await p.waitForTimeout(300);
     check(await p.getByTestId('pet-pat').getByText('結束').isVisible().catch(() => false), '摸頭進行中：按鈕變「結束」');
-    check(await p.getByTestId('pet-tickle').isDisabled(), '進行中其他互動暫停');
+    await p.getByTestId('pet-tickle').click();
+    await p.waitForTimeout(300);
+    check(await p.getByTestId('pet-tickle').getByText('結束').isVisible().catch(() => false) && await p.getByTestId('pet-pat').getByText('摸頭').isVisible().catch(() => false), '進行中改按搔癢：直接換過去，不用先按結束');
+    await p.getByTestId('pet-pat').click();
+    await p.waitForTimeout(300);
     check(await p.getByTestId('pet-hint').textContent().then((x) => x.includes('摸'), () => false), '提示怎麼摸');
     // 頭的位置：地上影子的正上方約舞台高度 1/4
     const sh = await rect('#shadow');
