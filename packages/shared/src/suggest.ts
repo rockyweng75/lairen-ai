@@ -158,6 +158,8 @@ function fromNotice(n: NotifyCandidate, snap: SuggestSnapshot): Suggestion | nul
       actions = [{ type: 'useUp', label: '標記用掉' }, { type: 'discard', label: '丟棄' }];
       break;
     case 'Maintenance':
+      // 設備保固（同類別）：和 App 的保固建議同一個來源，只留一張；沒有一鍵動作，開設備頁看憑證
+      if (n.action === 'openAsset') { source = `wty:${n.ref.assetId}`; actions = [{ type: 'open', label: '查看設備', href: n.url ?? '/items' }]; break; }
       source = `schedule:${n.ref.scheduleId}`;
       actions = [{ type: 'logMaintenance', label: '記保養' }];
       break;
