@@ -103,7 +103,7 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
   goals: { label: '目標', href: '/plans/goals', module: 'plans', words: ['家庭目標', '存錢目標', '目標'] },
   polls: { label: '出席調查', href: '/polls', module: 'plans', words: ['出席調查', '投票', '調查'] },
   anniversaries: { label: '紀念日', href: '/anniversaries', module: 'plans', words: ['紀念日', '生日清單'] },
-  bills: { label: '固定支出', href: '/ledger/bills', module: 'ledger', words: ['固定支出', '帳單'] },
+  bills: { label: '固定支出', href: '/ledger/bills', module: 'ledger', words: ['固定支出', '帳單', '繳費'] },
   insurance: { label: '車輛保險', href: '/vehicle/insurance', module: 'vehicle', words: ['車輛保險', '車險', '強制險'] },
   tools: { label: '小工具', href: '/tools', module: null, words: ['小工具', '工具'] },
   scan: { label: '掃描', href: '/scan', module: 'inventory', words: ['掃描', '掃條碼', '掃發票', '掃收據'] },

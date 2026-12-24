@@ -16,6 +16,11 @@ describe('查詢問句不產生確認卡', () => {
     expect(nav('電費繳了沒')).toBe('bills');
     expect(nav('帳單什麼時候繳')).toBe('bills');
     expect(nav('下一筆帳單')).toBe('bills');
+    // 固定支出（#81）與保固後來才有：問「要繳什麼」「保固什麼時候到期」也開對應畫面
+    expect(nav('這週有什麼要繳的')).toBe('bills');
+    expect(nav('這個月要繳什麼')).toBe('bills');
+    expect(nav('看繳費')).toBe('bills');
+    expect(nav('冷氣保固什麼時候到期')).toBe('due');
     expect(nav('車子什麼時候保養')).toBe('vehicle');
     expect(nav('冷氣多久沒洗了')).toBe('items');
     expect(nav('家裡有什麼快過期')).toBe('due');
