@@ -1,6 +1,6 @@
 // 模組上鎖 e2e（#94，網頁版用 App 內 PIN 驗證）：
 // 設定 PIN → 鎖家計簿 → 模組選單摘要顯示「已上鎖」、倉管首頁只寫「家計簿有 N 筆待處理」→ 進家計簿要求驗證（PIN 錯誤提示）
-// → 解鎖後可用 → 短暫切到背景仍可用 → 背景超過 5 分鐘重新上鎖；設定與 PIN 只在裝置（不進變更紀錄、加密區只有雜湊）。
+// → 解鎖後可用 → 短暫切到背景仍可用 → 背景超過 5 分鐘重新上鎖；家庭訊息獨立上鎖；設定與 PIN 只在裝置（不進變更紀錄、加密區只有雜湊）。
 // 執行：
 //   cd app && EXPO_OFFLINE=1 npx expo export --platform web
 //   node e2e/module-lock.web.js
@@ -155,6 +155,20 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await A.getByTestId('module-locked').waitFor({ state: 'detached' });
     await A.getByTestId('circles-list').waitFor();
     check(true, '輸入 PIN 後看得到親友圈');
+
+    // ── issue 104-A：家庭訊息獨立上鎖（不屬於模組） ──
+    await A.goto('http://localhost:8081/security');
+    await A.getByTestId('module-lock-messages').click();
+    await A.getByText('已將「家庭訊息」上鎖').waitFor();
+    await A.goto('http://localhost:8081/messages');
+    await A.getByTestId('module-locked').waitFor({ timeout: 10000 });
+    check((await A.getByTestId('module-locked-title').textContent()).includes('家庭訊息已上鎖'), '家庭訊息上鎖時進訊息顯示「家庭訊息已上鎖」');
+    check(await coveredByLock(), '還沒解鎖時對話清單被解鎖面板蓋住');
+    await A.getByTestId('module-pin').fill(PIN);
+    await A.getByTestId('module-pin-submit').click();
+    await A.getByTestId('module-locked').waitFor({ state: 'detached' });
+    await A.getByTestId('msg-thread-全家').waitFor();
+    check(true, '輸入 PIN 後看得到家庭訊息');
   } catch (e) {
     await A.screenshot({ path: path.join(SHOTS, 'm94-fail.png') }).catch(() => 0);
     throw e;

@@ -9,7 +9,7 @@ import { myNotifications, myUpcomingReminders, prefsOf } from '../data/notificat
 import { onPushOpen, pushSupported, schedulePushes } from '../data/notifyPush';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
-import { maskPush, type LockKey } from '../data/moduleLock';
+import { coreLockOfPushKey, maskPush, type LockKey } from '../data/moduleLock';
 import { keepPushRecord, moduleOfPushKey } from '../modules/registry';
 import { MODULE_UI } from '../modules/ui';
 import { useModuleLocks } from './AppLock';
@@ -79,7 +79,7 @@ export function PushScheduler() {
       const life = [...(await lifePushes(sync, lifeOn, settings, now, delivered)), ...(lifeOn ? (await lifePushes49(sync, me.id, now, delivered)).map((p) => ({ ...p, at: afterQuiet(p.at, settings) })) : [])];
       const reminders = myUpcomingReminders(sync, me, now, openPrivate);
       const moduleByKey = new Map<string, LockKey>([...list.map((n) => [n.key, n.module] as const), ...reminders.map((r) => [r.key, CATEGORY_MODULE[r.category]] as const)]);
-      const moduleOf = (k: string) => moduleByKey.get(k) ?? moduleOfPushKey(k);
+      const moduleOf = (k: string) => moduleByKey.get(k) ?? moduleOfPushKey(k) ?? coreLockOfPushKey(k);
       const locked = new Set((lockSettings?.modules ?? []) as LockKey[]);
       // ＃109 主動建議（選用，預設關）：通知中心已排或已送的不重複；每類開關、每日上限、勿擾時段在 shared 計算
       const sPrefs = await loadSuggestPrefs();

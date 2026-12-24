@@ -1,7 +1,7 @@
 import type { NotifyView, PlannedPush } from '@home/shared';
 import { LOCKED_WIDGET_TEXT } from '../src/data/widgets';
 import {
-  areaLockKey, filterByModule, hiddenModules, intentModule, isLockOn, lockableModules, lockMethodProblem, LOCKED_TEXT, maskNotices, maskPush, maskSummaries, moduleNeedsUnlock,
+  areaLockKey, coreLockOfPushKey, filterByModule, hiddenModules, intentModule, isLockOn, lockableModules, lockMethodProblem, LOCKED_TEXT, maskNotices, maskPush, maskSummaries, moduleNeedsUnlock,
   MODULES_LOCKED, onModulesBackground, onModulesForeground, toggleModuleLock, unlockModuleState, visibleByCategory, effectiveTimeout, type LockKey,
 } from '../src/data/moduleLock';
 import { normalizeMeta, normalizeModuleLock } from '../src/data/vaultCore';
@@ -11,9 +11,11 @@ const MIN = 60_000;
 const ledgerOnly = { modules: ['ledger'], timeoutMin: 5 as const };
 
 describe('模組上鎖（#94）：每個模組各自的鎖狀態', () => {
-  it('可上鎖的模組：已開放的模組＋通訊錄（issue 106）＋助手（不含尚未開放）', () => {
+  it('可上鎖的模組：已開放的模組＋家庭訊息（issue 104-A）＋通訊錄（issue 106）＋助手（不含尚未開放）', () => {
     const keys = lockableModules().map((m) => m.key);
-    expect(keys).toEqual(['inventory', 'ledger', 'plans', 'vehicle', 'life', 'pet', 'contacts', 'assistant']);
+    expect(keys).toEqual(['inventory', 'ledger', 'plans', 'vehicle', 'life', 'pet', 'messages', 'contacts', 'assistant']);
+    expect(areaLockKey('messages')).toBe('messages');
+    expect(areaLockKey('contacts')).toBe('contacts');
     expect(areaLockKey('ledger')).toBe('ledger');
     expect(areaLockKey('items')).toBe('inventory');
     expect(areaLockKey('home')).toBeNull();
@@ -120,6 +122,15 @@ describe('模組上鎖：資訊不外露', () => {
     expect(m.title).toBe('來人 AI 有新的提醒');
     expect(m.body).not.toMatch(/倒垃圾|預算/);
     expect(maskPush({ id: 'l', at: 0, title: '明天降雨 80%', body: '帶傘', keys: ['life.rain:2026-11-27'] }, moduleOf, new Set<LockKey>(['life'])).title).toBe('生活資訊有新的提醒');
+  });
+
+  it('家庭訊息上鎖（issue 104-A）：推播改通用文字、開訊息要先解鎖', () => {
+    expect(coreLockOfPushKey('msg:abc')).toBe('messages');
+    expect(coreLockOfPushKey('todo:1')).toBeNull();
+    const p: PlannedPush = { id: 'msg:1', at: 0, title: '家庭訊息・媽媽', body: '晚上吃火鍋', keys: ['msg:1'], url: '/messages?thread=family' };
+    expect(maskPush(p, coreLockOfPushKey, new Set<LockKey>(['messages']))).toEqual({ ...p, title: '家庭訊息有新的提醒', body: '解鎖後查看內容', url: '/notifications' });
+    expect(maskPush(p, coreLockOfPushKey, new Set<LockKey>(['contacts']))).toBe(p);
+    expect(intentModule({ intent: 'navigate', target: 'messages' } as never)).toBe('messages');
   });
 
   it('桌面小工具文字', () => {
