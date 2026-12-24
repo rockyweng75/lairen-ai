@@ -24,7 +24,7 @@ export const INTENTS: readonly IntentKind[] = [
 export type VehicleRecordKind = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Parking';
 export type LifeTopic = 'weather' | 'rain' | 'air' | 'oil' | 'suspension' | 'invoice' | 'rail' | 'bus' | 'holiday' | 'alert' | 'uv' | 'sun' | 'almanac' | 'festival';
 export type NavTarget = 'ledger' | 'budget' | 'report' | 'items' | 'shopping' | 'locations' | 'plans' | 'todos' | 'vehicle' | 'life' | 'due' | 'notifications' | 'settings' | 'circles' | 'contacts' | 'history'
-  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices';
+  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices' | 'messages';
 export type ToolKind = 'timer' | 'dinner';
 export type MealKind = 'breakfast' | 'lunch' | 'dinner';
 export type PlanRepeat = 'None' | 'Weekly' | 'Monthly' | 'Yearly';
@@ -68,7 +68,7 @@ export interface Intent {
   target?: NavTarget | null;
   /** 親友圈對象（家庭或朋友稱呼） */
   circle?: string | null;
-  direction?: 'lend' | 'borrow' | null;
+  direction?: 'lend' | 'borrow' | 'return' | null;
   tool?: ToolKind | null;
   minutes?: number | null;
   /** 存錢目標：存入（deposit）、新增（create）、問進度（query）；目標名稱放 title、目標日放 date */
@@ -103,11 +103,13 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
   goals: { label: '目標', href: '/plans/goals', module: 'plans', words: ['家庭目標', '存錢目標', '目標'] },
   polls: { label: '出席調查', href: '/polls', module: 'plans', words: ['出席調查', '投票', '調查'] },
   anniversaries: { label: '紀念日', href: '/anniversaries', module: 'plans', words: ['紀念日', '生日清單'] },
-  bills: { label: '固定支出', href: '/ledger/bills', module: 'ledger', words: ['固定支出', '帳單'] },
+  bills: { label: '固定支出', href: '/ledger/bills', module: 'ledger', words: ['固定支出', '帳單', '繳費'] },
   insurance: { label: '車輛保險', href: '/vehicle/insurance', module: 'vehicle', words: ['車輛保險', '車險', '強制險'] },
   tools: { label: '小工具', href: '/tools', module: null, words: ['小工具', '工具'] },
   scan: { label: '掃描', href: '/scan', module: 'inventory', words: ['掃描', '掃條碼', '掃發票', '掃收據'] },
   devices: { label: '我的裝置', href: '/devices', module: null, words: ['我的裝置', '裝置'] },
+  // issue 104-A 家庭訊息；「傳訊息給媽媽」沒有開畫面的動詞，仍是聯絡
+  messages: { label: '家庭訊息', href: '/messages', module: null, words: ['家庭訊息', '家人訊息', '訊息', '聊天室'] },
 };
 
 export const LIFE_TOPIC_LABEL: Record<LifeTopic, string> = {
@@ -157,14 +159,15 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
   { module: 'inventory', line: '查庫存、記採購使用丟棄、加入採購清單（「用了 2 包衛生紙」「記得買牛奶」）' },
   { module: 'ledger', line: '記一筆或繳費（「午餐 120」「管理費 2000 每月 10 號」）' },
   { module: 'vehicle', line: '記加油保養（「加油 1200 里程 35210」）' },
-  { module: 'plans', line: '加行程、待辦、用餐確認、存錢目標（「週六 10 點打疫苗」「提醒我倒垃圾」「存 500 到旅遊基金」）' },
+  { module: 'plans', line: '加行程、待辦、紀念日、出席調查、用餐確認、存錢目標（「週六 10 點打疫苗」「媽媽生日 5/20」「週六聚餐誰能來」「存 500 到旅遊基金」）' },
   { module: 'life', line: '問天氣、油價、停班停課、發票（「明天會下雨嗎」）' },
 ];
 
 /** unknown 時列出能做的事（只列模組有開的）；moduleLines＝各模組的說明（預設內建模組） */
 export function helpText(enabled?: (m: IntentModule) => boolean, moduleLines: ReadonlyArray<{ module: IntentModule; line: string }> = DEFAULT_HELP_LINES): string {
   const on = (m: IntentModule) => !enabled || enabled(m);
-  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
+  // 全家共用（不屬於模組）：通訊錄聯絡（#106）、開畫面與小工具
+  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人、留言給全家（「打給陳師傅」「傳 LINE 給媽媽」「跟全家說今晚吃火鍋」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
   return `我可以幫你：\n${lines.map((l) => `・${l}`).join('\n')}\n寫入前都會先讓你確認。`;
 }
 

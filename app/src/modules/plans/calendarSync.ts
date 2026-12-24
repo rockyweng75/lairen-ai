@@ -5,7 +5,7 @@ import { isModuleOn } from '../../data/modules';
 import { persist } from '../../data/persist';
 import { planSets, tripViews, type PlanRow } from './data';
 import { liveRows, type SyncState } from '../../data/sync';
-import { allBookings, vehicles } from '../vehicle/data';
+import { activeBookings, vehicles } from '../vehicle/data';
 
 /**
  * 同步到手機月曆（#80 ④）App 端：設定 `calsync.prefs` 與對照表 `calsync.map.<家庭>` 只存在這台手機，
@@ -36,7 +36,7 @@ export function calSource(s: SyncState, me: string, today = todayTaipei()): CalS
     exceptions: plansOn ? planSets(s).exceptions : new Map(),
     trips: plansOn ? tripViews(s) : [],
     anniversaries: plansOn ? anniversaries(s) : [],
-    bookings: isModuleOn(s, 'vehicle') ? allBookings(s).map((b) => ({ id: b.id, memberId: b.memberId, start: b.start, end: b.end, cancelled: b.cancelled, title: `用車：${cars.get(b.vehicleId) ?? '車'}` })) : [],
+    bookings: isModuleOn(s, 'vehicle') ? activeBookings(s).map((b) => ({ id: b.id, memberId: b.memberId, start: b.start, end: b.end, cancelled: b.cancelled, title: `用車：${cars.get(b.vehicleId) ?? '車'}` })) : [],
   };
 }
 
@@ -85,6 +85,13 @@ export async function stopCalendarSync(household: string, removeEvents: boolean)
   let n = 0;
   if (removeEvents) for (const m of Object.values(map)) { try { await deleteCalEvent(m.eventId); n++; } catch { /* 已不存在 */ } }
   await saveCalMap(household, {});
+  return n;
+}
+
+/** 離開家庭：刪掉已寫入手機月曆的事件與對照表（離開後不會再更新，留著只會變成過時的行程） */
+export async function forgetCalendarSync(household: string): Promise<number> {
+  const n = await stopCalendarSync(household, true);
+  await persist.write(calMapKey(household), null);
   return n;
 }
 

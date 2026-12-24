@@ -114,6 +114,21 @@ describe('通知中心', () => {
     expect(myNotifications(d.s, dad, today, now).some((x) => x.key === n.key)).toBe(true);
   });
 
+  it('設備保固：到期前 30 天提醒並附上憑證狀況；不再提醒、已丟棄、超過 30 天的不提醒；點開設備頁', () => {
+    const d = home();
+    const a = d.run(mutations.createAsset({ name: '洗衣機', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: addDays(today, 20) }));
+    d.run(mutations.createAsset({ name: '電視', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: addDays(today, 45) }));
+    const wty = () => myNotifications(d.s, dad, today, now).filter((x) => x.key.startsWith('wty:'));
+    expect(wty().map((n) => n.title)).toEqual(['洗衣機：保固 20 天後到期']);
+    expect(wty()[0].body).toContain('憑證缺 3 項');
+    const push = jest.fn();
+    runNotifyAction(d.s, wty()[0], 'dad', (m) => d.run(m), { push });
+    expect(push).toHaveBeenCalledWith(`/asset/${a.itemId}`);
+    const asset = itemViews(d.s).find((i) => i.name === '洗衣機')!.asset!;
+    d.run(mutations.assetEvent(d.s, asset, { type: 'Dispose', eventDate: today, description: '' }));
+    expect(wty()).toEqual([]);
+  });
+
   it('導頁類動作不寫資料', () => {
     const d = home();
     const push = jest.fn();

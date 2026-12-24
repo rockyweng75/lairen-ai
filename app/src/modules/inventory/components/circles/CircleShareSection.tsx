@@ -65,7 +65,6 @@ export function CircleShareSection({ itemId, itemName }: { itemId: string; itemN
         <Text style={[t.type.label, { color: t.c.ink2 }]}>分享方式</Text>
         <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
           <Chip role="radio" label="可借" selected onPress={() => {}} testID="item-circle-mode-lend" />
-          <Text style={[t.type.caption, { color: t.c.muted, alignSelf: 'center' }]}>可送、徵求、合購之後開放</Text>
         </View>
         <Text style={[t.type.label, { color: t.c.ink2 }]}>分享到</Text>
         <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>

@@ -109,6 +109,50 @@ describe('到期總覽', () => {
   });
 });
 
+describe('設備紀錄復原', () => {
+  it('丟棄後復原：狀態改回原本的值、回到清單；保養後復原：排程日期與家計簿一起還原', () => {
+    const d = device();
+    const ac = d.run(mutations.createAsset({ name: '冷氣', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: null }));
+    d.run(mutations.addSchedule(ac.assetId, { title: '清濾網', intervalDays: 90, startFrom: '2026-08-23' }));
+    const before = dueViews(d.s, today).filter((x) => x.kind === 'maintenance').map((x) => x.date);
+    const fix = d.run(mutations.assetEvent(d.s, d.item('冷氣').asset!, { type: 'Maintenance', eventDate: today, description: '', cost: 500, scheduleId: d.s.entities.schedule && Object.keys(d.s.entities.schedule)[0] }));
+    expect(dueViews(d.s, today).filter((x) => x.kind === 'maintenance').map((x) => x.date)).not.toEqual(before);
+    d.run(fix.undo);
+    expect(dueViews(d.s, today).filter((x) => x.kind === 'maintenance').map((x) => x.date)).toEqual(before);
+    expect(Object.values(d.s.entities.entry ?? {}).filter((e) => !(e as { isDeleted?: boolean }).isDeleted)).toHaveLength(0);
+
+    const gone = d.run(mutations.assetEvent(d.s, d.item('冷氣').asset!, { type: 'Dispose', eventDate: today, description: '' }));
+    expect(d.item('冷氣').asset!.status).toBe('Disposed');
+    d.run(gone.undo);
+    expect(d.item('冷氣').asset!.status).toBe('InUse');
+    expect(disposalViews(d.s, name)).toHaveLength(0);
+  });
+});
+
+describe('設備狀態', () => {
+  it('標記維修中 → 記一筆維修自動改回使用中；恢復使用與維修中都可復原', () => {
+    const d = device();
+    d.run(mutations.createAsset({ name: '洗衣機', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: null }));
+    const st = () => d.item('洗衣機').asset!.status;
+    const r = d.run(mutations.setRepairing(d.item('洗衣機').asset!, true));
+    expect(st()).toBe('Repairing');
+    expect(mutations.setRepairing(d.item('洗衣機').asset!, true)).toBe('已經是維修中');
+    d.run(r.undo);
+    expect(st()).toBe('InUse');
+    d.run(mutations.setRepairing(d.item('洗衣機').asset!, true));
+    d.run(mutations.assetEvent(d.s, d.item('洗衣機').asset!, { type: 'Repair', eventDate: today, description: '換皮帶', cost: 800 }));
+    expect(st()).toBe('InUse');
+
+    d.run(mutations.assetEvent(d.s, d.item('洗衣機').asset!, { type: 'Sell', eventDate: today, description: '' }));
+    expect(mutations.setRepairing(d.item('洗衣機').asset!, true)).toBe('這個設備已經不在使用');
+    const back = d.run(mutations.reinstateAsset(d.s, d.item('洗衣機').asset!));
+    expect(st()).toBe('InUse');
+    d.run(back.undo);
+    expect(st()).toBe('Sold');
+    expect(disposalViews(d.s, name)).toHaveLength(1);
+  });
+});
+
 describe('到期總覽左滑', () => {
   const setup = () => {
     const d = device();

@@ -205,15 +205,17 @@ export function obfuscate(input: unknown, ctx: { names?: SensitiveName[]; aliase
 // ── 4. 要換代號的名稱（從本機資料收集） ─────────────────────
 
 /** 各資料表要換代號的文字欄位與代號種類 */
-const NAME_FIELDS = ['name', 'displayName', 'title', 'description', 'note', 'notes', 'freeText', 'store', 'storeName', 'merchant', 'plate', 'address', 'rawName', 'originalName', 'nickname', 'memo', 'label', 'model', 'brand', 'serialNumber'];
+// text：家庭訊息（issue 104-A）全家對話的文字；私訊只有封裝，本來就沒有明文
+const NAME_FIELDS = ['name', 'displayName', 'title', 'description', 'note', 'notes', 'freeText', 'text', 'store', 'storeName', 'merchant', 'plate', 'address', 'rawName', 'originalName', 'nickname', 'memo', 'label', 'model', 'brand', 'serialNumber'];
 const KIND_OF: Record<string, AliasKind> = {
   household: '家庭', member: '成員',
   item: '物品', batch: '物品', asset: '物品', assetEvent: '物品', productAlias: '物品', itemBarcode: '物品', document: '物品', schedule: '物品', serviceItem: '物品',
   shopping: '待買', purchaseLine: '明細', purchase: '商店', invoice: '商店',
   location: '位置',
-  transaction: '物品', ledgerEntry: '帳目', budget: '帳目', savingsGoal: '帳目', savingsDeposit: '帳目',
+  transaction: '物品', ledgerEntry: '帳目', budget: '帳目', savingsGoal: '帳目', savingsDeposit: '帳目', recurringBill: '帳目', billPayment: '帳目',
   vehicle: '車輛', vehicleRecord: '車輛', vehicleBooking: '車輛', bookingNote: '車輛', vehiclePolicy: '車輛',
-  planEvent: '計劃', planException: '計劃',
+  planEvent: '計劃', planException: '計劃', anniversary: '計劃', poll: '計劃', dish: '計劃', mealRound: '計劃',
+  circleListing: '物品',
 };
 /** 只有 id、金鑰或系統資料的表不收（金鑰另由 redact 處理） */
 const SKIP_ENTITIES = new Set(['keyring', 'householdKeyGrant', 'householdRotation', 'personalKeyGrant', 'personalKeyProof', 'keyShare', 'keyShareGrant', 'deviceClaim', 'deviceRevoke', 'module', 'notificationState', 'planCompletion', 'vehicleClaim']);

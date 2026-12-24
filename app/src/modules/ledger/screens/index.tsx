@@ -136,7 +136,7 @@ export default function LedgerOverview() {
 
         <View style={{ gap: t.space[2] }}>
           <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>分類與預算</Text>
-          {!catRows.length ? <EmptyState icon="budget" text="這個月還沒有支出。" /> : null}
+          {!catRows.length ? <EmptyState icon="budget" text="這個月還沒有支出。記帳或完成採購後，會依分類列在這裡。" /> : null}
           {catRows.map((c) => {
             const budget = budgets[c.key];
             const st = budgetState(c.amount, budget);

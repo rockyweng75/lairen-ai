@@ -9,12 +9,12 @@ import { myNotifications, myUpcomingReminders, prefsOf } from '../data/notificat
 import { onPushOpen, pushSupported, schedulePushes } from '../data/notifyPush';
 import { persist } from '../data/persist';
 import { useSession } from '../data/session';
-import { maskPush, type LockKey } from '../data/moduleLock';
+import { coreLockOfPushKey, maskPush, type LockKey } from '../data/moduleLock';
 import { keepPushRecord, moduleOfPushKey } from '../modules/registry';
 import { MODULE_UI } from '../modules/ui';
 import { useModuleLocks } from './AppLock';
 import { loanSources } from '../modules/inventory/circles';
-import { memberList, messageReads, messageRows } from '../data/messages';
+import { loadMessagePushPrefs, memberList, messageReads, messageRows, onMessagePushPrefs } from '../data/messages';
 import { loadBillCalendar } from '../modules/ledger/billCalendar';
 import { useCircles } from '../modules/inventory/components/circles/useCircles';
 import { loadLifeSuggestInput, loadSuggestMemory, loadSuggestPrefs, onSuggestPrefs, saveSuggestMemory, suggestionsFor } from '../data/suggest';
@@ -55,6 +55,8 @@ export function PushScheduler() {
   useEffect(() => onLifeChange(() => setLifeTick((n) => n + 1)), []);
   // ＃109 建議設定改變（開關推播、類別）後重排
   useEffect(() => onSuggestPrefs(() => setLifeTick((n) => n + 1)), []);
+  // 家庭訊息推播開關改變後重排
+  useEffect(() => onMessagePushPrefs(() => setLifeTick((n) => n + 1)), []);
   // 模組的推播偏好改變後重排（例：issue 200 寵物推播開關）
   useEffect(() => {
     const offs = MODULE_UI.map((m) => m.push?.subscribe?.(() => setLifeTick((n) => n + 1)));
@@ -77,7 +79,7 @@ export function PushScheduler() {
       const life = [...(await lifePushes(sync, lifeOn, settings, now, delivered)), ...(lifeOn ? (await lifePushes49(sync, me.id, now, delivered)).map((p) => ({ ...p, at: afterQuiet(p.at, settings) })) : [])];
       const reminders = myUpcomingReminders(sync, me, now, openPrivate);
       const moduleByKey = new Map<string, LockKey>([...list.map((n) => [n.key, n.module] as const), ...reminders.map((r) => [r.key, CATEGORY_MODULE[r.category]] as const)]);
-      const moduleOf = (k: string) => moduleByKey.get(k) ?? moduleOfPushKey(k);
+      const moduleOf = (k: string) => moduleByKey.get(k) ?? moduleOfPushKey(k) ?? coreLockOfPushKey(k);
       const locked = new Set((lockSettings?.modules ?? []) as LockKey[]);
       // ＃109 主動建議（選用，預設關）：通知中心已排或已送的不重複；每類開關、每日上限、勿擾時段在 shared 計算
       const sPrefs = await loadSuggestPrefs();
@@ -87,7 +89,7 @@ export function PushScheduler() {
       for (const sg of sAll) moduleByKey.set(suggestPushId(sg.key), sg.module);
       // issue 104-A 新訊息：別人傳的、未讀、還沒送過（勿擾時段後才送；私訊不顯示內容）
       const msgNames = new Map(memberList(sync).map((m) => [m.id, m.displayName]));
-      const msgs = messagePushes(messageRows(sync), messageReads(sync), me.id, now, delivered, (id) => msgNames.get(id) ?? '家人').map((p) => ({ ...p, at: afterQuiet(p.at, settings) }));
+      const msgs = messagePushes(messageRows(sync), messageReads(sync), me.id, now, delivered, (id) => msgNames.get(id) ?? '家人', await loadMessagePushPrefs()).map((p) => ({ ...p, at: afterQuiet(p.at, settings) }));
       // 模組自己的推播（issue 248；例：issue 200 寵物生病、病倒的預排推播），模組停用時不排
       const sentDone = Object.fromEntries(Object.entries(sent).filter(([, at]) => at <= now));
       const modulePlan = (await Promise.all(MODULE_UI.filter((m) => m.push && isModuleOn(sync, m.key)).map((m) => m.push!.plan({ sync, meId: me.id, now, sent: sentDone, afterQuiet: (ms) => afterQuiet(ms, settings) }).catch(() => [])))).flat();

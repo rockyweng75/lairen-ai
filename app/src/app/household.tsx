@@ -241,7 +241,7 @@ export default function HouseholdSettings() {
           <SettingsGroup footer="資料會用家庭金鑰加密後再傳出去，保管的地方看不到內容。">
             <SettingsRow icon="cloud" label="Google 雲端硬碟" detail="共用資料夾，用 Google 帳號登入" onPress={() => setDriveOpen(true)} testID="setup-drive" />
             <SettingsRow icon="server" label="家裡的伺服器" detail="自架同步中繼（電腦或 NAS）" onPress={() => { setRelayError(null); setRelaySheet(true); }} testID="setup-relay" />
-            <SettingsRow icon="wifi" label="同一個 Wi-Fi" value="即將推出" disabled />
+            <SettingsRow icon="wifi" label="同一個 Wi-Fi" value="考慮中" disabled />
           </SettingsGroup>
         )}
       </Section>

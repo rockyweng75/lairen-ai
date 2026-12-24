@@ -99,7 +99,7 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
     set('channel', oneOf(o.channel, ['call', 'line', 'sms'] as const));
     set('target', oneOf(o.target, NAV_KEYS));
     set('circle', str(o.circle));
-    set('direction', oneOf(o.direction, ['lend', 'borrow'] as const));
+    set('direction', oneOf(o.direction, ['lend', 'borrow', 'return'] as const));
     set('tool', oneOf(o.tool, ['timer', 'dinner'] as const));
     set('goalAction', oneOf(o.goal_action ?? o.goalAction, ['deposit', 'create', 'query'] as const));
     const min = num(o.minutes);
@@ -129,14 +129,14 @@ JSON 欄位（沒提到的填 null，不要猜）：
  "meal":"breakfast|lunch|dinner","attend":布林,"bill_action":"remind|paid","due_day",
  "topic":"${LIFE_TOPICS.join('|')}",
  "contact","channel":"call|line|sms","target":"${NAV_KEYS.join('|')}",
- "circle","direction":"lend|borrow","tool":"timer|dinner","minutes","goal_action":"deposit|create|query"}
+ "circle","direction":"lend|borrow|return","tool":"timer|dinner","minutes","goal_action":"deposit|create|query"}
 
 規則：
 - query_stock：問物品還有多少、在哪、夠不夠。
 - purchase：買了東西（item、amount 元、quantity/unit、store）。
 - consume：用掉、拿走、吃掉物品；discard：丟掉、過期、壞掉的耗材。
 - asset_event：家電設備保養清洗（maintenance）或維修（repair），asset 填設備。
-- ledger_entry：記一筆收支，沒有買物品（「午餐 120」「薪水入帳 52000」「電費 1350」）。category：dining/daily/home/transport/utility/fun/other/salary/sell/otherInc；說「個人帳」personal=true。
+- ledger_entry：記一筆收支，沒有買物品（「午餐 120」「薪水入帳 52000」「電費 1350」）。category：dining/daily/home/transport/utility/housing/telecom/insurance/tax/education/fun/other/salary/sell/otherInc；說「個人帳」personal=true。
 - vehicle_event：加油（Fuel）、充電、保養換機油（Service）、維修、停車費；里程填 odometer。
 - plan_event：未來的行程或紀念日（title、date、time；生日紀念日 repeat=Yearly）。
 - meal_rsvp：今天或明天回不回家吃飯（attend）。
@@ -144,7 +144,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
 - life_query：問天氣、下雨、空氣、油價、停班停課、發票對獎、火車、公車、放假、紫外線、日出日落、農曆節氣宜忌、節日哪天。
 - contact_action：打電話或傳訊息給某人（contact）。
 - navigate：打開某個畫面（target）。
-- circle_lend：把物品借給親友（direction=lend）或向親友借（borrow）。
+- circle_lend：把物品借給親友（direction=lend）、向親友借（borrow）或歸還（return）。
 - tool：計時（timer、minutes）或今天吃什麼（dinner）。
 - shopping_add：還沒買、要記得買或快沒了，加入採購清單（item、quantity/unit）；已經買了是 purchase。
 - todo：待辦或提醒做某件事，沒有幾點（title、date 沒說填 null）；有幾點是 plan_event。
@@ -182,8 +182,11 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   }
 
   const assetWord = /清洗|保養|換濾|濾心|濾網|維修|修好|修理|送修|師傅|壞了|故障|除垢|檢查/;
-  const knownAsset = pick(t, assets);
-  if (assetWord.test(t) && (knownAsset || /清洗|保養|濾|維修|修好|修理|師傅/.test(t))) {
+  // 「冷氣洗好了」：已登錄的設備（登錄名「客廳冷氣」也算）＋洗好／洗完也算保養
+  const washSubject = /洗(好|完|過)/.test(t) ? t.split(/洗/)[0].replace(/[\s的]/g, '') : '';
+  const knownAsset = pick(t, assets) ?? (washSubject.length >= 2 ? assets.find((a) => a.includes(washSubject)) ?? null : null);
+  const washed = !!knownAsset && !!washSubject;
+  if ((assetWord.test(t) || washed) && (knownAsset || /清洗|保養|濾|維修|修好|修理|師傅/.test(t))) {
     r.intent = 'asset_event';
     r.eventType = /維修|修好|修理|送修|壞了|故障|師傅/.test(t) ? 'repair' : 'maintenance';
     r.asset = knownAsset ?? clean(t.split(/今天|昨天|前天|剛剛|已經|清洗|保養|換|壞了|故障|送修|找|維修|修/)[0]);
@@ -205,9 +208,9 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   if (/(快|要|就要|即將)(過期|到期|壞)/.test(t) && !/丟/.test(t)) {
     return { ...emptyIntent('query_stock'), item: item ?? strip(t.replace(/^(冰箱|家裡|櫃子)(裡)?的?/, '').split(/快|要|就要|即將/)[0]) };
   }
-  if (/丟掉|丟了|丟棄|過期|壞掉|發霉|臭掉/.test(t)) {
+  if (/丟掉|丟了|丟棄|過期|壞掉|發霉|臭掉|爛(掉|了)|(?<!遺)丟[一二兩三四五六七八九十\d]/.test(t)) {
     r.intent = 'discard';
-    r.item = item ?? strip(t.split(/過期|壞掉|發霉|臭掉|,|丟掉|丟了|丟棄/)[0]) ;
+    r.item = item ?? strip(t.split(/過期|壞掉|發霉|臭掉|爛掉|爛了|,|丟掉|丟了|丟棄|丟/)[0]) ;
     if (r.quantity == null) r.quantity = 1;
     r.amount = null;
     return r;
@@ -222,11 +225,11 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     r.amount = null;
     return r;
   }
-  if (/還有|還剩|剩下?|夠(不夠|用)?|在哪|多少|幾[包瓶串箱盒罐支個條顆袋卷]|庫存/.test(t)) {
+  if (/還有|還剩|剩下?|夠(不夠|用)?|在哪|(放|收)(在)?哪|(還)?(能|可以)用多久|撐多久|多少|幾[包瓶串箱盒罐支個條顆袋卷]|庫存/.test(t)) {
     r.intent = 'query_stock';
     const body = t.replace(/^(冰箱|家裡|櫃子|倉庫)(裡)?/, '');
     // 「衛生紙還剩幾包」取前段；「還有幾瓶鮮奶」取後段
-    r.item = item ?? clean(body.split(/還有|還剩|剩|夠|在哪|多少|幾|庫存/)[0]) ?? clean(body.replace(new RegExp(`^.*?(還有|還剩|剩下?)(幾|多少)?(${UNITS})?`), '').replace(/[?嗎呢]+$/, ''));
+    r.item = item ?? clean(body.split(/還有|還剩|剩|夠|在哪|(?:放|收)(?:在)?哪|還?(?:能|可以)用多久|撐多久|多少|幾|庫存/)[0]) ?? clean(body.replace(new RegExp(`^.*?(還有|還剩|剩下?)(幾|多少)?(${UNITS})?`), '').replace(/[?嗎呢]+$/, ''));
     r.quantity = null; r.unit = null; r.amount = null;
     return r;
   }

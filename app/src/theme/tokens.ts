@@ -497,6 +497,8 @@ export const petColors = {
     "hand6": "#5e3a24",
     "hand7": "#d9a820",
     "hand8": "#e8b828",
+    "hand9": "#9cc3e6",
+    "hand10": "#6a96c2",
     "fx1": "#5b4636",
     "fx2": "#ff6b81",
     "fx3": "#e8a920",

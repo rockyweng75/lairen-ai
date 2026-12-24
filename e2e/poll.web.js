@@ -25,8 +25,10 @@ const iso = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
     await A.goto(`${APP}/plans`);
     await A.getByTestId('plans-polls').click();
     await A.getByTestId('polls').waitFor();
-    await A.getByTestId('poll-add').click();
-    await A.getByTestId('poll-title').fill('過年聚餐');
+    // 助手「過年聚餐誰能來」帶入的網址：直接開發起表單，標題與第一個選項日期已填好
+    await A.goto(`${APP}/polls?new=1&title=${encodeURIComponent('過年聚餐')}&date=${d1}`);
+    await A.getByTestId('poll-sheet').waitFor();
+    check((await A.getByTestId('poll-title').inputValue()) === '過年聚餐' && (await A.getByTestId('poll-opt-0-date').inputValue()) === d1, '從助手連結開啟時帶入標題與日期');
     await A.getByTestId('poll-opt-0').fill('晚上');
     await A.getByTestId('poll-opt-0-date').fill(d1);
     await A.getByTestId('poll-opt-0-time').fill('18:00');

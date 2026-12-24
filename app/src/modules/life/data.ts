@@ -13,7 +13,7 @@ import { readSecret, writeSecret } from '../../data/secrets';
 import { emitOwnKeyChange, loadKeyShare, mergeLifeKeys, onKeyShareChange, usableShares } from '../../data/keyShare';
 import { itemsInRange } from '../plans/data';
 import { liveRows, type SyncState } from '../../data/sync';
-import { allBookings, vehicles } from '../vehicle/data';
+import { activeBookings, vehicles } from '../vehicle/data';
 
 /**
  * 生活資訊（#46）App 端：設定、選用金鑰、快取都只存在這台裝置（不寫進變更紀錄、不同步、預設不分享給家人）。
@@ -39,7 +39,6 @@ export const isLifeEnabled = () => moduleOn;
  */
 let networkReady = false;
 export const setLifeNetworkReady = (v: boolean) => { networkReady = v; };
-export const isLifeNetworkReady = () => networkReady;
 
 const isOnline = () => {
   if (Platform.OS !== 'web') return true; // 手機版沒有連線狀態套件：失敗時由 lifeFetcher 退避
@@ -147,7 +146,7 @@ export function lifeEvents(s: SyncState, today = todayTaipei()): Array<LifeEvent
     out.push({ id: x.event.id, kind: shopping ? 'shopping' : 'plan', title: x.event.title, date: x.date, time: x.event.allDay ? null : x.event.startTime, occurrence: x.occurrence });
   }
   const names = new Map(vehicles(s).map((v) => [v.id, v.name]));
-  for (const b of allBookings(s)) {
+  for (const b of activeBookings(s)) {
     const date = b.start.slice(0, 10);
     if (b.cancelled || b.kind !== 'Use' || date < today || date > to) continue;
     out.push({ id: b.id, kind: 'booking', title: `用車・${names.get(b.vehicleId) ?? '車輛'}`, date, time: b.start.slice(11, 16) });

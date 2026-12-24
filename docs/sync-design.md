@@ -38,7 +38,7 @@ interface Op {
 | 同時用掉造成庫存變負數 | 保留兩筆，首頁顯示「庫存差異」 | 沒有伺服器可以擋，改成事後提示，一鍵盤點調整 |
 | 刪除 vs 修改 | 刪除勝；10 分鐘內可復原 | 復原也是一筆變更紀錄 |
 | 位置搬移造成循環或超過 4 層 | 較晚的搬移不套用，並提示 | 依 HLC 決定，每台裝置判斷結果一致 |
-| 照片 | 依內容雜湊命名，只增不改 | 同一張照片不會重複上傳 |
+| 照片 | 依內容雜湊命名，只增不改；要搬運哪些照片由模組掛勾 `photos` 列出（保固憑證、車輛收據與保單） | 同一張照片不會重複上傳 |
 
 FEFO 在建立「用掉」時就決定扣哪些批次，並寫進紀錄，其他裝置照紀錄套用，不會重新分配。
 
@@ -121,7 +121,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 - **邀請（#57）**：邀請 QR 帶 `exp`（15 分鐘）與一次性 `nonce`，新成員資料寫 `inviteNonce`；配對碼 QR 也帶 `exp`（docs/security.md §8.7）
 - **備份**：`allowBackup=false`＋`dataExtractionRules`／`fullBackupContent` 排除全部網域（含 Android 12+ 裝置對裝置轉移）
 - **換手機**：「安全性 → 加密匯出家庭金鑰」產生備份碼（`homeinvbak1:`，scrypt N=2^15 r=8 p=3 → AES-256-GCM），內容是家庭金鑰環、同步設定、成員 id、個人帳金鑰環；**不含裝置私鑰**。新手機在「加入家庭」貼上備份碼與通關密語，以同一位成員加入並登記新的裝置公鑰
-- **離開家庭**：刪除該家庭的機密、快照、變更紀錄（密文一起刪）
+- **離開家庭**：刪除該家庭的機密、快照、變更紀錄（密文一起刪）與引用的照片（模組掛勾 `photos`）；模組掛勾 `onLeaveHousehold` 清掉模組存在裝置的家庭資料（家庭計劃：寫入手機月曆的事件與對照表 `calsync.map.<家庭>`）；主動建議紀錄 `suggest.memory.<家庭>.<成員>` 一起刪
 
 ### 4.5 自備金鑰分享給家人（#93，逐裝置點對點封裝，需統籌確認）
 
@@ -202,7 +202,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 3. 憑證 → 建立 OAuth 用戶端 ID：
    - Android：套件名稱 `tw.lairen.app`、填入簽署憑證的 SHA-1
    - 網頁（選用）：已授權的 JavaScript 來源與重新導向 URI 填網頁版網址
-4. 把用戶端 ID 填到 `app/app.json` → `expo.extra.google`（`androidClientId`、`webClientId`），重新建置；開發時改完要用 `npx expo start -c` 清快取
+4. 把用戶端 ID 填到 `app/app.json` → `expo.extra.google`（`androidClientId`、`webClientId`），重新建置；開發時改完要用 `npx expo start -c` 清快取。網頁版也可以在建置時用環境變數 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` 提供（app.json 有填時以 app.json 為準；e2e `drive.web.js` 用這個）
 
 ### B. 家裡自架（同步中繼）
 

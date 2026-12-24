@@ -19,7 +19,7 @@ export const LIFE_LINK_SOURCES: Record<LifeLinkSource, { label: string; href: st
 };
 
 /** 外部可以直接開的畫面（家計簿只開共用帳；個人帳內容不能由外部開啟） */
-export const LINK_SCREENS = ['ledger', 'items', 'shopping', 'plans', 'vehicle', 'life', 'contacts'] as const;
+export const LINK_SCREENS = ['ledger', 'items', 'shopping', 'plans', 'vehicle', 'life', 'contacts', 'pet', 'tools', 'messages', 'due', 'notifications'] as const;
 export type LinkScreen = (typeof LINK_SCREENS)[number];
 
 export type LinkCommand =
@@ -151,6 +151,8 @@ export function parseLairenLink(raw: string): LinkResult {
 
 /** 畫面對應的路由（家計簿只開共用帳） */
 export const linkScreenHref = (s: LinkScreen): string => NAV_TARGETS[s as NavTarget].href;
+/** 畫面所屬模組（模組沒開啟時不開；null＝核心畫面） */
+export const linkScreenModule = (s: LinkScreen) => NAV_TARGETS[s as NavTarget].module;
 
 /** 回報日誌只記指令類型，不記參數內容 */
 export const linkLogLabel = (r: LinkResult): string => (r.ok ? `link:${r.command.kind}` : 'link:rejected');

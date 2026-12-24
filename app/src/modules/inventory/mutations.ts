@@ -75,7 +75,9 @@ export const inventoryMutations = {
   },
   /** 類型建立後不可更改（不接受 trackingType） */
   updateItem(item: ItemRow, fields: Partial<Pick<ItemRow, 'name' | 'baseUnit' | 'conversions' | 'safetyStock' | 'trackExpiry' | 'defaultLocationId' | 'tags' | 'note' | 'icon'>>, s?: SyncState): Mutation {
-    const ops: OpDraft[] = [patch('item', item.id, fields)];
+    // 型別之外也在執行時擋：傳進 trackingType（例如舊版或外部資料）一律不寫
+    const { trackingType: _ignored, ...safe } = fields as typeof fields & { trackingType?: unknown };
+    const ops: OpDraft[] = [patch('item', item.id, safe)];
     // 調高安全存量後低於標準：自動加入採購清單
     if (s && fields.safetyStock !== undefined && item.trackingType === 'Consumable') {
       const stock = batchViews(s, item.id).reduce((n, b) => n + b.remaining, 0);
@@ -221,18 +223,25 @@ export const inventoryMutations = {
     s: SyncState,
     asset: AssetRow,
     input: { type: 'Repair' | 'Maintenance' | 'ConsumableReplace' | 'Dispose' | 'Sell' | 'Use'; eventDate: string; description: string; cost?: number | null; scheduleId?: string; consumableItem?: ItemRow; consumableQuantity?: number; replacedByItemId?: string | null },
-  ): Mutation | string {
+  ): (Mutation & { undo: Mutation }) | string {
     const id = uuid();
     if (input.replacedByItemId && input.replacedByItemId === asset.itemId) return '不能替換成自己';
+    const undo: OpDraft[] = [];
     const ops: OpDraft[] = [create('assetEvent', id, {
       assetId: asset.id, type: input.type, eventDate: input.eventDate, description: input.description, cost: input.cost ?? null, income: null, sourceMessageId: null,
       ...((input.type === 'Dispose' || input.type === 'Sell') && input.replacedByItemId ? { replacedByItemId: input.replacedByItemId } : {}),
     })];
-    if (input.type === 'Dispose' || input.type === 'Sell') ops.push(patch('asset', asset.id, { status: input.type === 'Dispose' ? 'Disposed' : 'Sold' }));
-    if (input.type === 'Repair' && asset.status === 'Repairing') ops.push(patch('asset', asset.id, { status: 'InUse' }));
+    const statusTo = input.type === 'Dispose' ? 'Disposed' : input.type === 'Sell' ? 'Sold' : input.type === 'Repair' && asset.status === 'Repairing' ? 'InUse' : null;
+    if (statusTo) {
+      ops.push(patch('asset', asset.id, { status: statusTo }));
+      undo.push(patch('asset', asset.id, { status: asset.status }));
+    }
     if (input.scheduleId) {
       const sch = getRow<ScheduleRow>(s, 'schedule', input.scheduleId);
-      if (sch) ops.push(patch('schedule', sch.id, { lastDoneAt: input.eventDate, nextDueAt: addDays(input.eventDate, sch.intervalDays) }));
+      if (sch) {
+        ops.push(patch('schedule', sch.id, { lastDoneAt: input.eventDate, nextDueAt: addDays(input.eventDate, sch.intervalDays) }));
+        undo.push(patch('schedule', sch.id, { lastDoneAt: sch.lastDoneAt, nextDueAt: sch.nextDueAt }));
+      }
     }
     if (input.type === 'ConsumableReplace' && input.consumableItem) {
       const m = inventoryMutations.transaction(s, input.consumableItem, { type: 'Use', quantity: input.consumableQuantity ?? 1, unit: input.consumableItem.baseUnit, reason: '設備更換耗材', assetEventId: id });
@@ -246,13 +255,25 @@ export const inventoryMutations = {
       const name = getRow<ItemRow>(s, 'item', asset.itemId)?.name ?? '設備';
       ops.push(entryOp(entryId, { type: 'Expense', amount: input.cost, date: input.eventDate, category: 'home', paymentMethod: 'Cash', note: `${name} ${input.type === 'Repair' ? '維修' : '保養'}${input.description ? `・${input.description}` : ''}`, source: 'Repair', sourceRefId: id }, null, undefined, id));
     }
-    return { label: '新增設備紀錄', ops, ids: entryId ? { id, entryId } : { id } };
+    // 復原：新增的紀錄（含家計簿、耗材扣庫存）隱藏，狀態與排程改回原本的值
+    const undoOps = [...ops.filter((o) => o.kind === 'create').map((o) => del(o.entity, o.entityId)), ...undo];
+    return { label: '新增設備紀錄', ops, ids: entryId ? { id, entryId } : { id }, undo: { label: '復原設備紀錄', ops: undoOps } };
   },
   /** 丟棄或轉賣後恢復使用：狀態改回使用中，最近一筆丟棄／轉賣紀錄隱藏 */
-  reinstateAsset(s: SyncState, asset: AssetRow): Mutation | string {
+  reinstateAsset(s: SyncState, asset: AssetRow): (Mutation & { undo: Mutation }) | string {
     if (asset.status !== 'Disposed' && asset.status !== 'Sold') return '這個設備還在使用中';
     const last = liveRows<AssetEventRow>(s, 'assetEvent').filter((e) => e.assetId === asset.id && (e.type === 'Dispose' || e.type === 'Sell')).sort((a, b) => (a.eventDate === b.eventDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.eventDate < b.eventDate ? 1 : -1))[0];
-    return { label: '恢復使用', ops: [patch('asset', asset.id, { status: 'InUse' }), ...(last ? [del('assetEvent', last.id)] : [])] };
+    return {
+      label: '恢復使用', ops: [patch('asset', asset.id, { status: 'InUse' }), ...(last ? [del('assetEvent', last.id)] : [])],
+      undo: { label: '復原恢復使用', ops: [patch('asset', asset.id, { status: asset.status }), ...(last ? [restore('assetEvent', last.id)] : [])] },
+    };
+  },
+  /** 維修中（data-model Asset.Status Repairing）：之後記一筆「維修」會自動改回使用中 */
+  setRepairing(asset: AssetRow, on: boolean): (Mutation & { undo: Mutation }) | string {
+    if (asset.status === 'Disposed' || asset.status === 'Sold') return '這個設備已經不在使用';
+    const to = on ? 'Repairing' : 'InUse';
+    if (asset.status === to) return on ? '已經是維修中' : '已經是使用中';
+    return { label: on ? '標記維修中' : '改回使用中', ops: [patch('asset', asset.id, { status: to })], undo: { label: '復原', ops: [patch('asset', asset.id, { status: asset.status })] } };
   },
   addSchedule(assetId: string, input: { title: string; intervalDays: number; startFrom: string; type?: 'Maintenance' | 'ConsumableReplace' }): Mutation {
     const id = uuid();

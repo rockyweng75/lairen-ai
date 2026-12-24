@@ -5,7 +5,8 @@
 import { addDays } from '../stock';
 
 export const CN: Record<string, number> = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
-export const UNITS = '包|瓶|串|箱|盒|罐|支|個|條|顆|袋|卷|捲|片|組|台|件|打|公斤|公升|斤';
+/** 數量單位（正規式片段；「個人帳」的個不算） */
+export const UNITS = '包|瓶|串|箱|盒|罐|支|個(?!人)|條|顆|根|粒|雙|袋|卷|捲|片|組|台|件|打|公斤|公升|斤';
 
 export function cnNumber(s: string): number | null {
   if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
@@ -152,7 +153,7 @@ export function relDate(t: string, today: string): string | null {
     const mondayBased = (d: number) => (d + 6) % 7;
     return addDays(today, mondayBased(target) - mondayBased(dow));
   }
-  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
+  const md = t.match(/(\d{1,2})\s*[月/]\s*(\d{1,2})(?!\d)\s*[日號]?/);
   if (md) {
     const y = Number(today.slice(0, 4));
     let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
@@ -163,7 +164,7 @@ export function relDate(t: string, today: string): string | null {
 }
 
 /** 日期詞（排除後剩下的才是標題） */
-export const FUTURE_DATE_RE = /(下(?:週|周|禮拜|星期)(?![一二三四五六日天])|下個?月\s*\d{1,2}\s*[號日]|下個?月底|這個?月底|月底(前)?|今天|今晚|今早|明天|明晚|明早|後天|大後天|(每個?|下下|下|這|本)?(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}[月/]\d{1,2}[日號]?|(每個?月|每月)?\s*\d{1,2}\s*[號日])/g;
+export const FUTURE_DATE_RE = /(明年|(?:下|這|本)?(?:週|周)末|下(?:週|周|禮拜|星期)(?![一二三四五六日天末])|下個?月\s*\d{1,2}\s*[號日]|下個?月底|這個?月底|月底(前)?|今天|今晚|今早|明天|明晚|明早|後天|大後天|(每個?|下下|下|這|本)?(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}\s*[月/]\s*\d{1,2}(?!\d)\s*[日號]?|(每個?月|每月)?\s*\d{1,2}\s*[號日])/g;
 
 /** 未來的日期（行程、提醒）：明天、週六、下週三、3/5（比今天早就算明年）、10 號 */
 export function futureDate(t: string, today: string): string | null {
@@ -179,6 +180,13 @@ export function futureDate(t: string, today: string): string | null {
   const nextM = t.match(/下個?月\s*(\d{1,2})\s*[號日]/);
   if (nextM) { const d = Number(nextM[1]); return d >= 1 && d <= lastDay(ny, nm) ? ymd(ny, nm, d) : null; }
   if (/今天|今晚|今早|晚上|中午|傍晚/.test(t) && !/(週|周|禮拜|星期)[一二三四五六日天]|\d{1,2}[月/]\d/.test(t)) return today;
+  // 週末＝這週六（今天已是週末就是今天）；下週末＝下週一開始那一週的週六
+  const we = t.match(/(下|這|本)?(?:週|周)末/);
+  if (we && !/\d{1,2}[月/]\d/.test(t)) {
+    const dow = dowOf(today);
+    if (we[1] === '下') return addDays(today, 7 - ((dow + 6) % 7) + 5);
+    return dow === 0 || dow === 6 ? today : addDays(today, 6 - dow);
+  }
   const w = t.match(/(下下|下|這|本)?(?:週|周|禮拜|星期)([一二三四五六日天])/);
   if (w) {
     const target = WD.indexOf(w[2] === '天' ? '日' : w[2]);
@@ -194,11 +202,11 @@ export function futureDate(t: string, today: string): string | null {
   }
   // 只說「下週」：下週一
   if (/下(週|周|禮拜|星期)(?![一二三四五六日天])/.test(t)) return addDays(today, 7 - ((dowOf(today) + 6) % 7));
-  const md = t.match(/(\d{1,2})[月/](\d{1,2})[日號]?/);
+  const md = t.match(/(\d{1,2})\s*[月/]\s*(\d{1,2})(?!\d)\s*[日號]?/);
   if (md) {
     const y = Number(today.slice(0, 4));
     let iso = `${y}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`;
-    if (iso < today) iso = `${y + 1}${iso.slice(4)}`;
+    if (iso < today || /明年/.test(t)) iso = `${y + 1}${iso.slice(4)}`;
     return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(iso) ? iso : null;
   }
   const d = t.match(/(\d{1,2})\s*[號日]/);

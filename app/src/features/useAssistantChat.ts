@@ -184,7 +184,7 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
       append({ role: 'assistant', engine: u.engine, note: u.note, provider: u.provider, ...a });
       return;
     }
-    const res = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined });
+    const res = respond(sync, u.intent, today, { onlineProvider: mode === 'rules' ? null : providerName, question: q, summary: u.intent.intent === 'needs_cloud' && onlineModel ? analysisSummary(sync, today) : undefined, enabled: (m) => isModuleOn(sync, m), contacts: u.intent.intent === 'contact_action' ? contactViews(sync, me?.id ?? null, openPrivate) : undefined, me: me?.id ?? null });
     const it = u.intent.intent === 'query_stock' ? matchItem(sync, u.intent.item, 'Consumable') : null;
     const lowStock = it?.low ? { name: it.name, left: `${Math.round(it.stock * 100) / 100} ${it.baseUnit}` } : undefined;
     const text = withPersona(u.intent, { ...res, external: extra.external, lowStock });

@@ -1,3 +1,8 @@
+// Google 雲端硬碟同步 e2e：A 登入 Google（攔截登入視窗、回傳模擬權杖）→ 建立共用資料夾並同步（只有密文）→ 邀請
+// → B 用邀請加入時登入 Google → 雙方同步 → 權杖失效時顯示「重新登入 Google」
+// 建置（要有網頁版 Google 用戶端 ID，任意值即可，請求都被攔截）：
+//   cd app && EXPO_OFFLINE=1 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=e2e.apps.googleusercontent.com npx expo export --platform web --output-dir /tmp/dist-drive
+// 執行：網頁版在 8082 提供該建置後 node e2e/drive.web.js <截圖資料夾>
 const { chromium } = require('playwright');
 const { acceptConsent } = require('./lib/consent');
 const { hh } = require('./lib/household');
@@ -50,16 +55,21 @@ async function driveRoute(route) {
   }
   return route.fulfill({ status: 400, body: '' });
 }
-const seed = () => {
-  localStorage.setItem('gdrive.auth', JSON.stringify({ accessToken: 'tok', expiresAt: Date.now() + 3600e3, refreshToken: null, clientId: 'e2e', email: 'family@example.com' }));
-};
+/** Google 登入視窗：直接導回 App 的 redirect_uri，帶模擬權杖（網頁版是 implicit 流程，權杖在 # 後面） */
+async function oauthRoute(route) {
+  const url = new URL(route.request().url());
+  const redirect = url.searchParams.get('redirect_uri');
+  const state = url.searchParams.get('state');
+  if (!redirect) return route.fulfill({ status: 400, body: '' });
+  return route.fulfill({ status: 302, headers: { location: `${redirect}#access_token=tok&token_type=Bearer&expires_in=3600&state=${encodeURIComponent(state ?? '')}` }, body: '' });
+}
 
 (async () => {
   const browser = await chromium.launch();
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 };
   const ctxA = await browser.newContext(phone);
   const ctxB = await browser.newContext(phone);
-  for (const c of [ctxA, ctxB]) { await c.route('https://www.googleapis.com/**', driveRoute); await c.addInitScript(seed); }
+  for (const c of [ctxA, ctxB]) { await c.route('https://www.googleapis.com/**', driveRoute); await c.route('https://accounts.google.com/**', oauthRoute); }
   const A = await ctxA.newPage();
   const B = await ctxB.newPage();
   const errs = [];
@@ -77,32 +87,35 @@ const seed = () => {
   await A.getByTestId('items-next').click();
   await A.getByTestId('onboarding-card').waitFor();
 
-  // A 連結雲端硬碟（建立新資料夾）
-  await A.getByTestId('module-switch').click();
-  await A.getByTestId('household-open').click();
+  // A 連結雲端硬碟（建立新資料夾）：先登入 Google（登入資料存在加密區，不能預先寫入）
+  await A.goto(`${BASE}/household`);
   await (await hh(A, 'sync')).getByTestId('setup-drive').click();
-
-  await A.getByTestId('drive-account').waitFor();
+  await A.getByTestId('drive-signin').click();
+  await A.getByTestId('drive-account').waitFor({ timeout: 15000 });
   console.log('account:', await A.getByTestId('drive-account').textContent());
   await A.screenshot({ path: `${SHOTS}/g1-sheet.png` });
   await A.getByTestId('drive-save').click();
-  await A.getByText(/已建立「居家倉管-甜蜜的家」/).waitFor();
+  await A.getByText(/已建立「.+-甜蜜的家」/).waitFor();
   await (await hh(A, 'sync')).getByTestId('last-sync').getByText(/上次同步/).waitFor({ timeout: 15000 });
   const names = [...files.values()].map((f) => f.name);
   console.log('drive files:', names.filter((x) => x.startsWith('b.')).length, 'batches;', names.includes('household.json') ? 'marker ok' : 'no marker');
-  console.log('plaintext leaked:', [...files.values()].some((f) => f.data.toString('utf8').includes('甜蜜的家') && f.name !== '居家倉管-甜蜜的家'));
+  const leaked = [...files.values()].some((f) => f.data.toString('utf8').includes('甜蜜的家') && !f.name.endsWith('-甜蜜的家'));
+  console.log('plaintext leaked:', leaked);
+  if (leaked) throw new Error('雲端硬碟出現明文');
   await (await hh(A, 'family')).getByTestId('invite-open').click();
   await A.getByTestId('invite-qr').waitFor();
   const code = (await A.getByTestId('invite-text').textContent()).trim();
   await A.mouse.click(195, 40);
   await A.screenshot({ path: `${SHOTS}/g2-family.png` });
 
-  // B 加入（已登入 Google）
+  // B 加入：先登入 Google
   await B.goto(`${BASE}/`);
   await acceptConsent(B);
   await B.getByTestId('go-join').click();
   await B.getByTestId('join-code').fill(code);
   await B.getByText('加入「甜蜜的家」').waitFor();
+  await B.getByTestId('join-google').click();
+  await B.getByText('已登入 family@example.com').waitFor({ timeout: 15000 });
   console.log('join hint:', await B.getByTestId('join-google-hint').textContent());
   await B.getByTestId('join-name').fill('媽媽');
   await B.getByTestId('join-submit').click();
@@ -121,5 +134,7 @@ const seed = () => {
   console.log('expired status:', await (await hh(A, 'sync')).getByTestId('last-sync').textContent());
   await A.screenshot({ path: `${SHOTS}/g3-expired.png` });
   console.log('page errors:', errs.length);
+  if (errs.length) throw new Error('頁面錯誤');
+  console.log('drive e2e OK');
   await browser.close();
 })().catch((e) => { console.error('FAIL', e.message.slice(0, 1500)); process.exit(1); });

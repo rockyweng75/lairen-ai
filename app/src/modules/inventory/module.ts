@@ -10,6 +10,8 @@ export const inventoryModule: AppModule = {
   key: 'inventory',
   // #63：倉管入口改為物品頁，首頁是跨模組的「今天」
   route: '/items',
+  // 保固憑證照片（同步給家人、離開家庭時刪除）
+  photos: (s) => liveRows<{ photo: string }>(s, 'document').map((d) => d.photo),
   // 親友圈（#95）分享的是倉管物品與借用狀態，歸在倉管（issue 112）：倉管上鎖時親友圈也要驗證、倉管停用時不能進
   areas: ['items', 'shopping', 'locations', 'item', 'asset', 'quantities', 'purchase-add', 'scan', 'purchase', 'used-up', 'circles'],
   accent: 'inventory',

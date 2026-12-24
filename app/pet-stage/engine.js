@@ -953,11 +953,9 @@
             else { g.walking = false; act.gait = null; }
             if (g.ct && t - g.ct < 0.25) { const q = (t - g.ct) / 0.25; sy *= 1 - 0.06 * Math.sin(Math.PI * q); sx *= 1 + 0.04 * Math.sin(Math.PI * q); mopen = q < 0.5; eye = 'happy'; }
             if (g.b < 3 || t - g.ct < 0.1) held(act.food, g.b, g.fx, g.fy);
-            hand('hold', g.fx, g.fy, 0, g.fx >= walkX ? 1 : -1);
             if (!g.touch && t - g.last > 15) { g.tEnd = t; g.b = 3; g.skip = 1; }
           } else {
-            const T2 = t - g.tEnd, dir = g.fx >= walkX ? 1 : -1; act.gait = null;
-            if (T2 < 0.6) { const q = ease(T2 / 0.6); hand('open', g.fx + dir * 220 * q, g.fy - 20 * q); }
+            const T2 = t - g.tEnd; act.gait = null;
             eye = g.skip ? 'open' : 'happy'; wag = !g.skip; if (!g.skip) mopen = T2 < 1 && Math.floor(t * 8) % 2 === 0;
             if (!g.skip && act.fav && Math.random() < 0.08) spawn('heart', walkX + (Math.random() - 0.5) * 40, 200);
             if (T2 > 1.8) act.done = true;
@@ -974,7 +972,6 @@
           if (g.ph === 'hold') {
             if (g.touch && fin) { const nx = g.bx + (fin.x - g.bx) * 0.6; g.ang += (nx - g.bx) / BALL_R; g.bx = nx; g.by += (Math.min(Gr, fin.y) - g.by) * 0.6; }
             bx = g.bx; by = g.by + (g.touch || RM ? 0 : Math.sin(t * 5) * 5);
-            hand('hold', bx, by, 0, bx > walkX ? -1 : 1);
             if (Math.abs(bx - walkX) > 10) act.face = bx > walkX ? 1 : -1;
             act.pose = { hr: -18, eye: 'wow', tail: RM ? 0 : Math.sin(t * 16) * 22 }; wag = true;
           } else if (g.ph === 'fly' || g.ph === 'pounce') {

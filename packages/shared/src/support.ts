@@ -133,18 +133,17 @@ export type RoadmapState = 'doing' | 'next' | 'funding' | 'idea' | 'done';
 export const ROADMAP_STATE_LABEL: Record<RoadmapState, string> = { doing: '進行中', next: '規劃中', funding: '集資後進行', idea: '考慮中', done: '已完成' };
 export interface RoadmapItem { id: string; title: string; description: string; state: RoadmapState; wish?: number; goal?: GoalId; when?: string }
 
-export const ROADMAP_UPDATED = '2026-12-11';
+export const ROADMAP_UPDATED = '2026-12-24';
 export const ROADMAP: RoadmapItem[] = [
   { id: 'release', title: '實機測試與上架', description: '推播、拍照辨識、桌面小工具、寵物與 AR 在 Android 手機上逐項驗證，準備上 Google Play。', state: 'doing' },
   { id: 'support', title: '支持開發與許願板', description: '自由贊助、集資目標，贊助者可以在 App 裡許願、投票。', state: 'doing' },
-  { id: 'car', title: '車輛補強', description: '保費分期繳、電動機車免驗、強制險過期警示、新車驗車建議。', state: 'next' },
-  { id: 'circle', title: '親友圈：贈送、徵求、合購', description: '在親友圈裡送出用不到的東西、徵求想借的物品、一起合購。', state: 'next' },
-  { id: 'messages', title: '家庭訊息', description: '家人之間的留言與私訊，走現有同步、端對端加密。', state: 'next' },
-  { id: 'appfunctions', title: '手機助理快捷操作', description: '用 Android 系統的助理直接記帳、加待買，需要確認才寫入。', state: 'next' },
+  { id: 'appfunctions', title: '手機助理快捷操作', description: '用 Android 系統的助理直接記帳、加待買，需要確認才寫入；App 端已完成，等 Android 原生註冊與實機驗證。', state: 'doing' },
   { id: 'proxy', title: '代理資料伺服器', description: '不用自己申請金鑰也能查交通與天氣等資料。', state: 'funding', goal: 'relay' },
   { id: 'platforms', title: 'iPhone、桌機與網頁正式版', description: '家裡用不同裝置的人也能一起用。', state: 'funding', goal: 'platforms' },
   { id: 'features', title: '許願板票數最高的功能', description: '每月挑贊助者票最多的一項評估，結果寫在這裡。', state: 'funding', goal: 'features' },
   { id: 'lan', title: '區網直連同步', description: '在家連同一個 Wi-Fi 就能同步，不經任何伺服器；需要實機驗證。', state: 'idea' },
+  { id: 'messages', title: '家庭訊息', description: '全家對話與私訊，走現有同步、端對端加密，可以上鎖。', state: 'done', when: '2026-12' },
+  { id: 'car', title: '車輛補強', description: '保費分期繳、電動機車免驗、強制險過期警示、車輛停用與出售。', state: 'done', when: '2026-12' },
   { id: 'life-query', title: '助手生活查詢', description: '問助手紫外線、日出日落、農民曆、節日、放不放假。', state: 'done', when: '2026-12' },
   { id: 'nas', title: 'NAS 同步中繼', description: '在 Synology、QNAP 上用 Docker 架家裡的同步中繼，掃 QR Code 配對。', state: 'done', when: '2026-12' },
   { id: 'tools', title: '小工具', description: '賣場比價、分帳、耗電評估、計時器、晚餐轉盤、剩食料理。', state: 'done', when: '2026-12' },

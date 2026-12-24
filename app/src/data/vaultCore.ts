@@ -10,7 +10,7 @@ import { isByokKey } from './secretKeys';
  * - basic 基本：資料快取不加密（只限手機、自架中繼或未設定同步），金鑰類機密仍加密
  * - standard 標準（預設）：資料加密金鑰由 Keystore 包裝，資料與機密都加密
  * - enhanced 加強（#57）：標準＋資料加密金鑰綁生物辨識（SecureStore requireAuthentication），只限手機
- * - highest 最高：之後開放（#59）
+ * - highest 最高（#59）：加強＋安全晶片內的裝置身分金鑰（docs/security.md §14.1）
  */
 export type SecurityLevel = 'basic' | 'standard' | 'enhanced' | 'highest';
 

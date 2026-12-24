@@ -41,6 +41,16 @@ export interface AppModule {
    * 例：電子寵物每人一隻，成員移除時寵物一起軟刪除。
    */
   onMemberRemoved?: (s: SyncState, memberId: string) => OpDraft[];
+  /**
+   * 離開家庭時，清掉模組自己存在這台裝置、屬於這個家庭的東西（不寫變更紀錄）；失敗不擋離開。
+   * 例：家庭計劃把已寫入手機月曆的行程刪掉，避免離開後留下不再更新的事件。
+   */
+  onLeaveHousehold?: (householdId: string) => Promise<void>;
+  /**
+   * 模組資料引用的照片雜湊（照片存在裝置的照片快取）：同步管道照這份清單加密搬運給家人，離開家庭時照這份清單刪掉。
+   * 例：居家倉管的保固憑證、車輛的收據與保單照片。
+   */
+  photos?: (s: SyncState) => string[];
   /** 建立家庭時模組的初始資料（併進「建立家庭」的同一個 Mutation）；例：居家倉管依選的空間與常用物品建立位置與物品 */
   onHouseholdCreated?: (input: { memberId: string; spaces: readonly string[]; items: readonly string[] }) => OpDraft[];
   /**

@@ -50,13 +50,13 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('ai-card-open').last().waitFor();
   console.log('after confirm:', await A.getByTestId('ai-card-state').last().textContent());
 
-  // 採購缺金額 → 擋下並提示 → 補金額 → 寫入
+  // 採購缺金額 → 助手追問金額（followUp）→ 回答後出確認卡 → 寫入
   await say('好市多買了一箱衛生紙');
-  await A.getByTestId('ai-card-confirm').last().click();
-  await A.getByTestId('ai-card-error').waitFor();
-  console.log('missing amount:', await A.getByTestId('ai-card-error').textContent(), '| reply:', await last());
-  await A.getByTestId('ai-card-amount').last().fill('589');
-  await A.waitForTimeout(200);
+  const askAmount = await last();
+  console.log('missing amount:', askAmount);
+  if (!askAmount.includes('花了多少錢')) throw new Error(`沒有追問金額：${askAmount}`);
+  await say('589');
+  await A.getByTestId('ai-card-confirm').last().waitFor();
   console.log('effects:', (await A.getByTestId('ai-card').last().textContent()).match(/確認後會：.*/)?.[0]);
   await shot('a1-card');
   await A.getByTestId('ai-card-confirm').last().click();

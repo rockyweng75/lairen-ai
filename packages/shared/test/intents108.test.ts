@@ -62,6 +62,13 @@ describe('加入採購與待辦', () => {
     expect(p('去吃飯').intent).not.toBe('navigate');
     expect(intentModuleKey({ intent: 'navigate', target: 'pet' })).toBe('pet');
   });
+  it('開家庭訊息（issue 104-A）；「傳訊息給媽媽」仍是聯絡', () => {
+    expect(p('開家庭訊息')).toMatchObject({ intent: 'navigate', target: 'messages' });
+    expect(p('看訊息')).toMatchObject({ intent: 'navigate', target: 'messages' });
+    expect(p('傳訊息給媽媽').intent).toBe('contact_action');
+    expect(intentModuleKey({ intent: 'navigate', target: 'messages' })).toBeNull();
+    expect(parseIntentJson('{"intent":"navigate","target":"messages"}')).toMatchObject({ ok: true, intent: { target: 'messages' } });
+  });
   it('線上模型輸出：新意圖的必要欄位', () => {
     expect(parseIntentJson('{"intent":"shopping_add","item":"牛奶","quantity":2,"unit":"瓶"}')).toMatchObject({ ok: true, intent: { item: '牛奶', quantity: 2 } });
     expect(parseIntentJson('{"intent":"todo","title":"倒垃圾","date":null}')).toMatchObject({ ok: true, intent: { title: '倒垃圾' } });
@@ -328,6 +335,8 @@ describe('#108 模組、說明與快速指令', () => {
   it('unknown 列出能做的事，只列開啟的模組', () => {
     expect(helpText()).toContain('記一筆');
     expect(helpText((m) => m !== 'vehicle')).not.toContain('加油');
+    // #106 通訊錄聯絡不屬於模組：模組都關了也列
+    expect(helpText(() => false)).toContain('打給陳師傅');
   });
   it('快速指令依情境排序、上鎖模組不列', () => {
     const list = quickCommandsFor('vehicle', (m) => m !== 'ledger');
@@ -364,7 +373,7 @@ describe('沒有 AI 模型：名詞同義說法（商店、帳單、分類、稱
     expect(c('健身房 1200')).toBe('fun');
     expect(c('Spotify 149')).toBe('fun');
     expect(c('牙醫 500')).toBe('other');
-    expect(c('有線電視 600')).toBe('utility');
+    expect(c('有線電視 600')).toBe('telecom');
   });
   it('蔬果肉品的台灣說法', () => {
     expect(pickItem('土豆還剩多少', ['花生', '馬鈴薯'])).toBe('花生');

@@ -1,12 +1,12 @@
 import {
   addDays, bookingReminders, budgetState, DEFAULT_EVENING, isShoppingTrip, planReminders, remindAt, reminderBody, planUrl, type PlanReminder, DEFAULT_DELIVERY, DEFAULT_RULES, DEFAULT_SETTINGS, formatNtd, formatQuantity, ledgerCategory, NOTIFY_CATEGORIES, nowTaipei, overdueForNext, upcomingFor,
-  visibleNotifications, audienceIncludes, compulsoryLapse, lapseReminderDay, loanCandidates, NO_LOANS, type LoanSources, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
+  visibleNotifications, WARRANTY_REMIND_DAYS, audienceIncludes, compulsoryLapse, lapseReminderDay, loanCandidates, NO_LOANS, type LoanSources, type Delivery, type NotifyCandidate, type NotifyCategory, type NotifyRule, type NotifySettings, type NotifyStateRow, type Role,
 } from '@home/shared';
 import { budgetsFor, entryViews, expenseByCategory, hasPendingShopping } from '../modules/ledger/data';
 import { itemViews, remainingByBatch, type BatchRow, type ScheduleRow, type TxRow } from '../modules/inventory/data';
 import { planSets, todoViews, tripShoppingList, type PlanRow } from '../modules/plans/data';
 import { getRow, liveRows, type SyncState } from './sync';
-import { activeVehicles, allBookings, kmPerDay, policiesOf, serviceItemsOf, vehicles } from '../modules/vehicle/data';
+import { activeBookings, activeVehicles, kmPerDay, policiesOf, serviceItemsOf, vehicles } from '../modules/vehicle/data';
 import { usageViews } from '../modules/inventory/usage';
 import { billCandidates, billReminders, billTaxVehicles, billViews, paymentViews, type PrivateOpener } from '../modules/ledger/bills';
 import { anniversaryReminders, mealChangeNotices, mealReminders, pollNotices, roundNotices } from '@home/shared';
@@ -106,6 +106,16 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
     out.push({ key: `mnt:${sch.id}:${sch.nextDueAt}`, category: 'Maintenance', title: `${item.name}：${sch.title}`, body: d < 0 ? `已超過 ${-d} 天` : d === 0 ? '今天該保養' : `${d} 天後該保養`, action: 'logMaintenance', actionLabel: '完成保養', date: addDays(sch.nextDueAt, -mLead), due: sch.nextDueAt, owners: [], ref: { itemId: item.id, assetId: asset.id, scheduleId: sch.id } });
   }
 
+  // 設備保固（data-model AssetDocument）：到期前 30 天提醒並附上憑證狀況；「不再提醒」、丟棄或轉賣的不提醒
+  for (const a of liveRows<{ id: string; itemId: string; status: string; warrantyUntil: string | null; warrantyReminderOff?: boolean }>(s, 'asset')) {
+    const item = byId.get(a.itemId);
+    if (!item || !a.warrantyUntil || a.warrantyReminderOff || a.status === 'Disposed' || a.status === 'Sold') continue;
+    if (a.warrantyUntil < today || a.warrantyUntil > addDays(today, WARRANTY_REMIND_DAYS)) continue;
+    const d = days(today, a.warrantyUntil);
+    const docs = item.missingDocs.length ? `憑證缺 ${item.missingDocs.length} 項，先補拍再送修` : '保固卡、購買憑證、機身序號都在';
+    out.push({ key: `wty:${a.id}:${a.warrantyUntil}`, category: 'Maintenance', title: `${item.name}：保固${d === 0 ? '今天' : ` ${d} 天後`}到期`, body: `${a.warrantyUntil.replace(/-/g, '/')}・${docs}`, action: 'openAsset', actionLabel: '查看憑證', date: addDays(a.warrantyUntil, -WARRANTY_REMIND_DAYS), due: a.warrantyUntil, owners: [], ref: { itemId: item.id, assetId: a.id }, url: `/asset/${item.id}` });
+  }
+
   // 待辦（到期前 leadDays 天起，或到了提醒時間；指派對象＝負責人）
   // 有提醒設定的帶上提醒時刻（準時推播、點擊開待辦）；「不提醒」只在通知中心出現
   const tLead = rules.Todo.leadDays ?? 0;
@@ -199,11 +209,11 @@ export function candidates(s: SyncState, rules: Record<NotifyCategory, NotifyRul
   // 共用車：超過結束時間未還車，提醒下一位預約者
   const names = new Map(liveRows<{ id: string; displayName: string }>(s, 'member').map((m) => [m.id, m.displayName]));
   const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
-  for (const { overdue, next } of overdueForNext(allBookings(s), now)) {
+  for (const { overdue, next } of overdueForNext(activeBookings(s), now)) {
     out.push({ key: `veh:overdue:${overdue.id}`, category: 'Vehicle', title: `${cars.get(overdue.vehicleId) ?? '車'}可能還沒還`, body: `${names.get(overdue.memberId) ?? '家人'}的預約 ${overdue.end.slice(11, 16)} 已結束，還沒按「已還車」；你的預約 ${next.start.slice(11, 16)} 開始`, action: 'openVehicle', actionLabel: '查看調配', date: today, owners: [next.memberId], ref: { vehicleId: overdue.vehicleId }, at: Date.parse(`${overdue.end}:00+08:00`), url: '/vehicle/booking' });
   }
   // 車輛預約：開始前 30 分鐘提醒預約人，開始後消失
-  for (const r of bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車', 0)) {
+  for (const r of bookingReminders(activeBookings(s), nowMs, (id) => cars.get(id) ?? '車', 0)) {
     if (r.at > nowMs) continue;
     out.push(fromReminder(r, 'openVehicle', '查看預約'));
   }
@@ -243,7 +253,7 @@ export function myUpcomingReminders(s: SyncState, me: { id: string; role: Role }
   const cars = new Map(vehicles(s).map((v) => [v.id, v.name]));
   const list = [
     ...(on('plans') ? planReminders(liveRows<PlanRow>(s, 'planEvent'), planSets(s), settings, nowMs, { tripCount: (e) => tripShoppingList(s, e, today).length }) : []),
-    ...(on('vehicle') ? bookingReminders(allBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
+    ...(on('vehicle') ? bookingReminders(activeBookings(s), nowMs, (id) => cars.get(id) ?? '車') : []),
     ...(on('ledger') ? billReminders(billViews(s, me.id, open), paymentViews(s, me.id, open), nowMs, settings) : []),
     ...(on('plans') ? mealReminderList(s, today, nowMs) : []),
     ...(on('plans') ? anniversaryReminders(anniversaries(s), settings, nowMs) : []),

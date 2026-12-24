@@ -119,11 +119,11 @@ export default function Bills() {
                 const next = nextOccurrence(b, today, all.cal);
                 return (
                   <SwipeRow key={b.id} id={b.id} testID={`bill-${b.name}`} onPress={() => setSheet({ editing: b })} actions={[{ label: '編輯', icon: 'edit', onPress: () => setSheet({ editing: b }) }, { label: b.active ? '暫停' : '恢復', icon: 'postpone', onPress: () => pause(b) }, { label: '刪除', icon: 'delete', onPress: () => remove(b) }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], opacity: b.active ? 1 : 0.55 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], opacity: b.active && !b.vehicleOff ? 1 : 0.55 }}>
                       <IconTile name={LEDGER_ICON[b.category] ?? 'other'} tint={t.c[c.tint as keyof typeof t.c] as string} color={t.c[c.color as keyof typeof t.c] as string} />
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={[t.type.body, { color: t.c.ink }]} numberOfLines={1}>{b.name}</Text>
-                        <Text style={[t.type.caption, { color: t.c.muted }]}>{BILL_FREQUENCY_LABEL[b.frequency]}・{b.active ? (next ? `下次 ${billDueText({ ...next, due: next.date })}` : '') : '已暫停'}</Text>
+                        <Text style={[t.type.caption, { color: t.c.muted }]}>{BILL_FREQUENCY_LABEL[b.frequency]}・{!b.active ? '已暫停' : b.vehicleOff ? `${b.vehicleOff}，不提醒` : next ? `下次 ${billDueText({ ...next, due: next.date })}` : ''}</Text>
                       </View>
                       <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{b.estimate ? '依上期' : b.amount != null ? formatNtd(b.amount) : ''}</Text>
                     </View>

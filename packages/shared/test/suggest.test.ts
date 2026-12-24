@@ -35,6 +35,14 @@ describe('主動提醒：各來源規則（#109）', () => {
     expect(list.find((s) => s.kind === 'care')!.actions[0]).toEqual({ type: 'logMaintenance', label: '記保養' });
     expect(list.find((s) => s.kind === 'plan')).toMatchObject({ owners: ['dad'], actions: [{ type: 'completeTodo' }] });
   });
+  it('保固通知（保養類別）→ 查看設備，和 App 的保固建議合併成一張', () => {
+    const wty = n({ key: 'wty:a1:2027-01-03', category: 'Maintenance', title: '冷氣：保固 30 天後到期', due: '2027-01-03', action: 'openAsset', url: '/asset/i1', ref: { itemId: 'i1', assetId: 'a1' } });
+    const fact = { source: 'wty:a1', kind: 'care' as const, title: '冷氣保固快到期', body: '1/3 到期', due: '2027-01-03', href: '/asset/i1', actionLabel: '查看設備' };
+    const list = buildSuggestions(snap({ notices: [wty], facts: [fact] }));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ kind: 'care', source: 'wty:a1' });
+    expect(list[0].actions).toEqual([{ type: 'open', label: '查看設備', href: '/asset/i1' }]);
+  });
   it('預算 → 查看明細；車輛 → 新增保養行程（家庭計劃沒開只能查看）；借出 → 提醒歸還', () => {
     const list = buildSuggestions(snap({ notices: [budget, car, loan], plansOn: true }));
     expect(list.find((s) => s.kind === 'budget')).toMatchObject({ module: 'ledger', actions: [{ type: 'open', href: '/ledger/budget' }] });

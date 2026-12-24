@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLinkText, LINK_EXAMPLES, linkLogLabel, linkScreenHref, parseLairenLink } from '../src/deeplink';
+import { cleanLinkText, LINK_EXAMPLES, linkLogLabel, linkScreenHref, linkScreenModule, parseLairenLink } from '../src/deeplink';
 
 const ok = (url: string) => { const r = parseLairenLink(url); if (!r.ok) throw new Error(r.reason); return r.command; };
 const reason = (url: string) => { const r = parseLairenLink(url); return r.ok ? null : r.reason; };
@@ -19,6 +19,17 @@ describe('#110 連結指令解析', () => {
   it('App Links 與路由形式', () => {
     expect(ok('https://lairen.example/ask?text=hi')).toMatchObject({ kind: 'ask', text: 'hi' });
     expect(ok('/open/plans')).toEqual({ kind: 'open', screen: 'plans' });
+    // 後來加入的畫面：電子寵物、小工具、家庭訊息
+    expect(ok('lairen://open/pet')).toEqual({ kind: 'open', screen: 'pet' });
+    expect(ok('lairen://open/tools')).toEqual({ kind: 'open', screen: 'tools' });
+    expect(ok('lairen://open/messages')).toEqual({ kind: 'open', screen: 'messages' });
+    expect(linkScreenHref('messages')).toBe('/messages');
+    expect(ok('lairen://open/due')).toEqual({ kind: 'open', screen: 'due' });
+    expect(linkScreenHref('notifications')).toBe('/notifications');
+    // 畫面所屬模組：模組沒開啟時面板不開（核心畫面為 null）
+    expect(linkScreenModule('pet')).toBe('pet');
+    expect(linkScreenModule('due')).toBe('inventory');
+    expect(linkScreenModule('messages')).toBeNull();
     expect(ok('lairen:///search?q=米')).toEqual({ kind: 'search', q: '米' });
   });
   it('去除控制字元與方向控制字元', () => {

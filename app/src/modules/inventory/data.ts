@@ -123,7 +123,6 @@ export interface HomeSummary {
   low: ItemView[];
   expiryMissing: Array<{ batch: BatchView; item: ItemView }>;
   expiringSoon: Array<{ batch: BatchView; item: ItemView; days: number }>;
-  maintenanceDue: ItemView[];
   missingDocs: ItemView[];
 }
 
@@ -143,7 +142,7 @@ export function homeSummary(s: SyncState, today = todayTaipei()): HomeSummary {
       .filter((b) => b.expiryDate && b.expiryDate <= soonLimit)
       .map((batch) => ({ batch, item: byId.get(batch.itemId)!, days: Math.round((Date.parse(batch.expiryDate!) - Date.parse(today)) / 86400000) }))
       .sort((a, b) => a.days - b.days),
-    maintenanceDue: items.filter((i) => i.nextDueAt && i.nextDueAt <= addDays(today, 7) && i.asset?.status !== 'Disposed'),
-    missingDocs: items.filter((i) => i.trackingType === 'Asset' && i.missingDocs.length > 0 && i.asset?.status === 'InUse'),
+    // 維修中也要提醒（送修正需要保固卡、購買憑證）；丟棄、轉賣的不提醒
+    missingDocs: items.filter((i) => i.trackingType === 'Asset' && i.missingDocs.length > 0 && !!i.asset && i.asset.status !== 'Disposed' && i.asset.status !== 'Sold'),
   };
 }

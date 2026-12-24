@@ -63,9 +63,9 @@ data class Intent(
             "needs_cloud", "unknown",
         )
         val RECORD_TYPES = setOf("Fuel", "Charge", "Service", "Repair", "Parking")
-        val LIFE_TOPICS = setOf("weather", "rain", "air", "oil", "suspension", "invoice", "fx", "gold", "rail", "bus", "holiday", "alert")
+        val LIFE_TOPICS = setOf("weather", "rain", "air", "oil", "suspension", "invoice", "rail", "bus", "holiday", "alert", "uv", "sun", "almanac", "festival")
         val NAV_TARGETS = setOf("ledger", "budget", "report", "items", "shopping", "locations", "plans", "todos", "vehicle", "life", "due", "notifications", "settings", "circles", "contacts", "history",
-            "pet", "meals", "goals", "polls", "anniversaries", "bills", "insurance", "tools", "scan", "devices")
+            "pet", "meals", "goals", "polls", "anniversaries", "bills", "insurance", "tools", "scan", "devices", "messages")
         fun fmt(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
     }
 }

@@ -100,6 +100,19 @@ describe('桌面小工具：摘要數字', () => {
     expect(widgetData(home().s, { meId: ME, today, lockedModules: ['ledger'] }).locked).toBeUndefined();
   });
 
+  it('issue 165-B：只有已出售的車時不顯示「記里程」；車輛模組關閉時也不顯示', () => {
+    const d = home();
+    d.run({ label: '車', ops: [
+      { entity: 'module', entityId: 'vehicle', kind: 'create', fields: { key: 'vehicle', isEnabled: true } },
+      { entity: 'vehicle', entityId: 'v1', kind: 'create', fields: { name: '家用車', odometer: 0, retired: null } },
+    ] } as Mutation);
+    expect(widgetData(d.s, { meId: ME, today }).hasVehicle).toBe(true);
+    d.run({ label: '出售', ops: [{ entity: 'vehicle', entityId: 'v1', kind: 'patch', fields: { retired: 'sold' } }] } as Mutation);
+    expect(widgetData(d.s, { meId: ME, today }).hasVehicle).toBe(false);
+    d.run({ label: '恢復', ops: [{ entity: 'vehicle', entityId: 'v1', kind: 'patch', fields: { retired: null } }, { entity: 'module', entityId: 'vehicle', kind: 'patch', fields: { isEnabled: false } }] } as Mutation);
+    expect(widgetData(d.s, { meId: ME, today }).hasVehicle).toBe(false);
+  });
+
   it('桌面資料不含金額', () => {
     const w = widgetData(home().s, { meId: ME, today });
     const json = JSON.stringify(w);

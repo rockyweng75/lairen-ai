@@ -29,7 +29,7 @@ npm test -w app -- gardenModule moduleRegistry
 | 位置 | 內容 |
 | --- | --- |
 | `packages/shared/src/modules.ts` | `ModuleManifest`：key、名稱、預設啟用、排序、圖示、**擁有的資料表 `entities`**、依賴 `uses`、`devOnly` |
-| `app/src/modules/<key>/module.ts` | `AppModule`（純資料與函式，可在測試直接載入）：入口路由、路由區域 `areas`、模組色、子頁、摘要、推播前綴、桌面小工具資料、成員移除與建立家庭的掛勾、線上 AI 範圍、助手說明 |
+| `app/src/modules/<key>/module.ts` | `AppModule`（純資料與函式，可在測試直接載入）：入口路由、路由區域 `areas`、模組色、子頁、摘要、推播前綴、桌面小工具資料、成員移除、建立家庭與離開家庭（清掉裝置上的家庭資料）的掛勾、引用的照片（`photos`：同步與離開家庭時刪除）、線上 AI 範圍、助手說明 |
 | `app/src/modules/<key>/ui.tsx` | `ModuleUi`（畫面）：今天頁卡片 `HomeCard`、置頂警示 `HomeAlert`、背景元件 `Background`、通知設定區塊、推播排程、小工具畫面、動態分段 |
 | `app/src/modules/<key>/mutations.ts` | 寫入（產生 OpDraft 變更紀錄），驗證在這裡做 |
 | `app/src/modules/<key>/data.ts` | 只讀的查詢與推算 |

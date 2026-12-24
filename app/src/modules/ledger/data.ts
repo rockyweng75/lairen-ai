@@ -5,7 +5,7 @@ import { liveRows, type SyncState } from '../../data/sync';
 // ── 資料列型別 ───────────────────────────────────
 export interface ShoppingRow {
   id: string; itemId: string | null; name: string; quantity: number; unit: string; source: 'Auto' | 'Manual';
-  status: 'Pending' | 'Bought' | 'Cancelled'; checked?: boolean; createdBy: string | null; createdAt: string; isDeleted: boolean;
+  status: 'Pending' | 'Bought'; checked?: boolean; createdBy: string | null; createdAt: string; isDeleted: boolean;
 }
 export interface PurchaseRow { id: string; date: string; store: string; paymentMethod: string; total: number | null; ownerUserId: string | null; ledgerEntryId: string | null; operationId: string; isDeleted: boolean; createdAt: string }
 export interface PurchaseLineRow { id: string; purchaseId: string; itemId: string | null; freeText: string | null; quantity: number; unit: string; amount: number | null; shoppingListItemId: string | null; unplannedReason: string | null; operationId: string; isDeleted: boolean }

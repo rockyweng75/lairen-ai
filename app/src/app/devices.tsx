@@ -58,7 +58,7 @@ export default function MyDevices() {
       )}
       {notice ? <Notice text={notice} testID="devices-notice" /> : null}
       <Section title={`已配對・${list.length} 台`} testID="devices-section">
-        {!list.length ? <EmptyState icon="settings" text="還沒有登記裝置。" /> : null}
+        {!list.length ? <EmptyState icon="settings" text="還沒有配對其他裝置。用「加入我的另一台裝置」配對手機或平板後，會列在這裡。" /> : null}
         <SwipeGroup>
           {list.map((d) => {
             const body = (

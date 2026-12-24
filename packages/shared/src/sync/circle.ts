@@ -32,7 +32,7 @@ export interface CircleMemberInfo {
 
 export type CircleMode = 'lend' | 'give' | 'want' | 'groupbuy';
 export const CIRCLE_MODE_LABEL: Record<CircleMode, string> = { lend: '可借', give: '可送', want: '徵求', groupbuy: '合購' };
-/** 本次開放的種類（贈送、徵求、合購為後續） */
+/** 開放的種類：只有可借（贈送、徵求、合購擁有者 2026-12-13 決定不做；型別保留以相容舊資料） */
 export const CIRCLE_MODES_READY: CircleMode[] = ['lend'];
 
 export type LoanStatus = 'requested' | 'approved' | 'declined' | 'lent' | 'returned' | 'cancelled';

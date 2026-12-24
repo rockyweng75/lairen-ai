@@ -1,6 +1,7 @@
 import { applyOp, emptyMaterialized, HlcClock, quickCommandsFor, type Op } from '@home/shared';
 import { contextFromPath, EMPTY_RECENT, itemSuggestions, pushRecent, RECENT_MAX, routeInput, searchAll, togglePin, visibleRecent } from '../src/data/lairen';
 import type { LockKey } from '../src/data/moduleLock';
+import type { BillFields } from '../src/modules/ledger/bills';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 
@@ -50,6 +51,41 @@ describe('＃107 本機搜尋', () => {
     const { d } = home();
     expect(searchAll(d.s, '衛生紙', { hidden: new Set<LockKey>(['ledger']), enabled: all }).map((h) => h.kind)).toEqual(['item', 'plan']);
     expect(searchAll(d.s, '衛生紙', { hidden: none, enabled: (m) => m !== 'plans' }).map((h) => h.kind)).toEqual(['item', 'entry']);
+  });
+  it('後來加入的資料也搜得到：固定支出、紀念日、寵物；個人固定支出與已移除成員的寵物不出現', () => {
+    const d = device();
+    const bill = { name: '電費', kind: 'Utility', category: 'utility', frequency: 'BiMonthly', months: [1, 3, 5, 7, 9, 11], dueDay: 15, windowStart: null, dueOffset: 0, amount: 1200, estimate: false, remindDays: [7, 1], paymentMethod: null, vehicleId: null, policyId: null, taxKey: null, startDate: today, active: true } satisfies BillFields;
+    d.run(mutations.saveBill(null, bill, null));
+    d.run(mutations.saveBill(null, { ...bill, name: '電費私帳' }, 'me', () => 'sealed'));
+    d.run(mutations.saveAnniversary(null, { name: '奶奶生日', kind: 'Birthday', month: 8, day: 15, lunar: true, remindDays: [] }, 2026));
+    d.run({ label: '成員', ops: [{ entity: 'member', entityId: 'mom', kind: 'create', fields: { displayName: '媽媽' } }] } as Mutation);
+    d.run({ label: '寵物', ops: [{ entity: 'pet', entityId: 'mom', kind: 'create', fields: { name: '糰子' } }, { entity: 'pet', entityId: 'gone', kind: 'create', fields: { name: '糰子二號' } }] } as Mutation);
+    expect(searchAll(d.s, '電費', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'bill', title: '電費', sub: '每兩個月・15 日', href: '/ledger/bills' })]);
+    expect(searchAll(d.s, '奶奶', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'anniversary', sub: '農曆 8/15', href: '/anniversaries' })]);
+    expect(searchAll(d.s, '糰子', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'pet', title: '糰子', sub: '媽媽的寵物', href: '/pet' })]);
+    expect(searchAll(d.s, '糰子', { hidden: new Set<LockKey>(['pet']), enabled: all })).toEqual([]);
+    expect(searchAll(d.s, '電費', { hidden: none, enabled: (m) => m !== 'ledger' })).toEqual([]);
+  });
+
+  it('待辦直接打開那一筆、行程跳到那一天；出席調查與存錢目標搜得到（不顯示金額）；停用的車標示', () => {
+    const d = device();
+    d.run({ label: '計劃', ops: [
+      { entity: 'planEvent', entityId: 't1', kind: 'create', fields: { kind: 'Todo', title: '尾牙報名', startDate: '2026-12-28' } },
+      { entity: 'planEvent', entityId: 'e1', kind: 'create', fields: { kind: 'Event', title: '尾牙聚餐', startDate: '2027-01-15' } },
+      { entity: 'poll', entityId: 'p1', kind: 'create', fields: { title: '尾牙要不要去', options: [], deadline: '2027-01-05T20:00' } },
+      { entity: 'savingsGoal', entityId: 'g1', kind: 'create', fields: { name: '日本旅遊', targetAmount: 80000, targetDate: '2027-07-01' } },
+      { entity: 'vehicle', entityId: 'v1', kind: 'create', fields: { name: '舊車', plate: '', odometer: 120000, retired: 'sold' } },
+    ] } as Mutation);
+    const hits = searchAll(d.s, '尾牙', { hidden: none, enabled: all });
+    expect(hits).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'todo', href: '/plans/todos?open=t1' }),
+      expect.objectContaining({ kind: 'plan', href: '/plans?date=2027-01-15' }),
+      expect.objectContaining({ kind: 'poll', sub: '截止 1/5', href: '/polls/p1' }),
+    ]));
+    expect(searchAll(d.s, '日本', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'goal', sub: '目標日 2027/07/01', href: '/plans/goals' })]);
+    expect(JSON.stringify(searchAll(d.s, '日本', { hidden: none, enabled: all }))).not.toMatch(/80000|80,000/);
+    expect(searchAll(d.s, '舊車', { hidden: none, enabled: all })[0].sub).toBe('120,000 km・已出售');
+    expect(searchAll(d.s, '尾牙', { hidden: new Set<LockKey>(['plans']), enabled: all })).toEqual([]);
   });
 });
 

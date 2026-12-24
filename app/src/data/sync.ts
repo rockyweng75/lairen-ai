@@ -4,8 +4,6 @@ import type { Row as OpRow } from '@home/shared';
 export type Row = OpRow;
 export type SyncState = { entities: Record<string, Record<string, Row>> };
 
-export const emptySync: SyncState = { entities: {} };
-
 /** 取出未刪除的資料 */
 export function liveRows<T = Row>(state: SyncState, entity: string): T[] {
   return Object.values(state.entities[entity] ?? {}).filter((r) => !r.isDeleted) as T[];

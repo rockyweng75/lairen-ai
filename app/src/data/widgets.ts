@@ -6,6 +6,8 @@ import { shoppingViews } from '../modules/ledger/data';
 import { mutations, type Mutation } from './mutations';
 import { getRow, liveRows, type SyncState } from './sync';
 import { restockViews } from '../modules/inventory/usage';
+import { activeVehicles } from '../modules/vehicle/data';
+import { isModuleOn } from './modules';
 
 /**
  * Android 桌面小工具的資料組裝（純函式，可在 App 內或背景工作中由本機快照計算）。
@@ -116,7 +118,8 @@ export function widgetData(s: SyncState, opts: { meId: string | null; today: str
     shopping,
     checkedCount: shopping.filter((r) => r.checked).length,
     carriers: widgetCarriers(s, opts.meId),
-    hasVehicle: liveRows<{ key: string; isEnabled: boolean }>(s, 'module').some((m) => m.key === 'vehicle' && m.isEnabled) && liveRows(s, 'vehicle').length > 0,
+    // issue 165-B：只有已出售、不再使用的車時不顯示「記里程」
+    hasVehicle: isModuleOn(s, 'vehicle') && activeVehicles(s).length > 0,
     modules,
   };
 }

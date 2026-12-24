@@ -118,7 +118,7 @@ export default function AssetDetail() {
     const m = mutations.assetEvent(sync, asset, { type: eventSheet.type, eventDate: evDate, description: evDesc.trim(), cost: evCost ? Number(evCost) : null, scheduleId: schedule?.id, replacedByItemId: evReplace });
     if (typeof m === 'string') return;
     mutate(m);
-    toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : evReplace ? `已將「${item.name}」替換成「${others.find((o) => o.id === evReplace)?.name ?? ''}」` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}` });
+    toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : evReplace ? `已將「${item.name}」替換成「${others.find((o) => o.id === evReplace)?.name ?? ''}」` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}`, onUndo: async () => mutate(m.undo) });
     setEventSheet(null);
   };
 
@@ -159,7 +159,7 @@ export default function AssetDetail() {
         <View style={{ backgroundColor: t.c.infoTint, borderRadius: t.radius['2xl'], padding: t.space[5], gap: t.space[2] }}>
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', alignItems: 'center' }}>
             <ItemIcon item={item} size={40} />
-            <Badge label={ASSET_STATUS_LABEL[asset.status]} tone={retired ? 'neutral' : 'ok'} />
+            <Badge label={ASSET_STATUS_LABEL[asset.status]} tone={retired ? 'neutral' : asset.status === 'Repairing' ? 'warning' : 'ok'} />
             {ws === 'expiring' ? <Badge label={`保固剩 ${daysLeft} 天`} tone="warning" /> : ws === 'expired' ? <Badge label="保固已過期" tone="danger" /> : ws === 'active' ? <Badge label="保固中" tone="info" /> : null}
             {missing.length ? <Badge label={`憑證缺 ${missing.length} 項`} tone="pending" /> : null}
           </View>
@@ -177,12 +177,23 @@ export default function AssetDetail() {
             <Button label={`完成${schedules[0].title}並記錄`} onPress={() => openEvent('Maintenance', schedules[0].id)} testID="maintenance-done" />
           ) : null}
           {!retired ? <Button label="新增紀錄" variant="outline" onPress={() => openEvent('Repair')} testID="event-add" /> : null}
+          {!retired ? (
+            <Pressable accessibilityRole="button" hitSlop={8} testID="asset-repairing" style={{ alignSelf: 'flex-start', minHeight: t.size.touch, justifyContent: 'center' }} onPress={() => {
+              const on = asset.status !== 'Repairing';
+              const m = mutations.setRepairing(asset, on);
+              if (typeof m === 'string') return toast.show({ message: m });
+              mutate(m);
+              toast.show({ message: on ? `已標記「${item.name}」維修中，修好後記一筆維修就會改回使用中` : `已將「${item.name}」改回使用中`, onUndo: async () => mutate(m.undo) });
+            }}>
+              <Text style={[t.type.control, { color: t.accent }]}>{asset.status === 'Repairing' ? '改回使用中' : '標記維修中'}</Text>
+            </Pressable>
+          ) : null}
           {retired ? (
             <Button label="恢復使用" variant="outline" icon="undo" testID="asset-reinstate" onPress={() => {
               const m = mutations.reinstateAsset(sync, asset);
               if (typeof m === 'string') return toast.show({ message: m });
               mutate(m);
-              toast.show({ message: `「${item.name}」已恢復使用` });
+              toast.show({ message: `「${item.name}」已恢復使用`, onUndo: async () => mutate(m.undo) });
             }} />
           ) : null}
         </View>
@@ -292,7 +303,7 @@ export default function AssetDetail() {
         title={`刪除「${item.name}」？`}
         message="刪除會連同保養紀錄與憑證一起隱藏。如果設備壞了或送人，改用「丟棄」可以保留歷史紀錄。"
         confirmLabel="刪除"
-        alternative={retired ? undefined : { label: '改為丟棄並保留紀錄', onPress: () => { const m = mutations.assetEvent(sync, asset, { type: 'Dispose', eventDate: today, description: '' }); if (typeof m !== 'string') mutate(m); toast.show({ message: `已將「${item.name}」標記為丟棄` }); setConfirmDelete(false); } }}
+        alternative={retired ? undefined : { label: '改為丟棄並保留紀錄', onPress: () => { const m = mutations.assetEvent(sync, asset, { type: 'Dispose', eventDate: today, description: '' }); if (typeof m !== 'string') { mutate(m); toast.show({ message: `已將「${item.name}」標記為丟棄`, onUndo: async () => mutate(m.undo) }); } setConfirmDelete(false); } }}
         onConfirm={() => {
           mutate(mutations.deleteItem(item));
           toast.show({ message: `已刪除「${item.name}」`, onUndo: async () => mutate(mutations.restoreItem(item)) });

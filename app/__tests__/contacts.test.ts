@@ -149,6 +149,10 @@ describe('#106 家庭通訊錄', () => {
     const r4 = respond(f.s(), ruleParse('打給爸爸', { today }), today, { contacts: list });
     expect(r4.text).toContain('還沒有填聯絡方式');
     expect(r4.contact).toBeUndefined();
+    // 家人沒分享電話或 LINE：連到家庭訊息私訊（issue 104-A）
+    const r5 = respond(f.s(), ruleParse('打給爸爸', { today }), today, { contacts: contactViews(f.s(), 'mom', openFor('mom')), me: 'mom' });
+    expect(r5.text).toContain('可以先用家庭訊息私訊');
+    expect(r5.link?.href).toBe(`/messages?thread=${encodeURIComponent('dm:dad:mom')}`);
     // 打電話意圖屬於通訊錄的鎖
     expect(intentModule(ruleParse('打給陳師傅', { today }))).toBe('contacts');
   });

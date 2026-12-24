@@ -23,7 +23,7 @@ export default function RoadmapScreen() {
     <Screen>
       <BackHeader title="未來計畫" />
       <SegmentedControl value={tab} options={TABS} onChange={setTab} testID="roadmap-tabs" />
-      {!list.length ? <EmptyState icon="roadmap" text="目前沒有項目" /> : null}
+      {!list.length ? <EmptyState icon="roadmap" text="這一類目前沒有項目。計畫有更新時會列在這裡。" /> : null}
       <Card testID={`roadmap-list-${tab}`}>
         {list.map((i, idx) => (
           <View key={i.id} style={{ gap: t.space[1], paddingTop: idx ? t.space[3] : 0, borderTopWidth: idx ? 1 : 0, borderTopColor: t.c.divider }} testID={`roadmap-${i.id}`}>

@@ -1,5 +1,5 @@
 import { applyOp, directRecipients, dmThread, emptyMaterialized, FAMILY_THREAD, generateDeviceKeyPair, HlcClock, openDirect, sealDirect, type Op } from '@home/shared';
-import { messageRows, threadMessages, threadsOf, unreadTotal } from '../src/data/messages';
+import { dmPeerGone, memberNames, messageRows, threadMessages, threadsOf, unreadTotal } from '../src/data/messages';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 
@@ -70,5 +70,17 @@ describe('家庭訊息（issue 104-A）', () => {
     expect(messageRows(d.s)).toHaveLength(0);
     d.run(r.undo);
     expect(messageRows(d.s)).toHaveLength(1);
+  });
+
+  it('私訊對象被移出：名字加註「已移出」、不能再傳；全家對話不受影響', () => {
+    const d = home();
+    const dm = dmThread('mom', 'kid');
+    expect(dmPeerGone(d.s, dm, 'mom')).toBe(false);
+    d.run({ label: '移除', ops: [{ entity: 'member', entityId: 'kid', kind: 'delete', fields: {} }] } as Mutation);
+    expect(dmPeerGone(d.s, dm, 'mom')).toBe(true);
+    expect(dmPeerGone(d.s, FAMILY_THREAD, 'mom')).toBe(false);
+    expect(dmPeerGone(d.s, dmThread('mom', 'dad'), 'mom')).toBe(false);
+    expect(memberNames(d.s).get('kid')).toBe('kid（已移出）');
+    expect(memberNames(d.s).get('dad')).toBe('dad');
   });
 });

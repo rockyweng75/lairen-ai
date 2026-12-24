@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader, Badge, BottomSheet, Button, EmptyState, FormField, Notice, SegmentedControl, useToast } from '../components';
 import { Icon } from '../components/Icon';
 import { itemViews } from '../modules/inventory/data';
-import { memberList, messageReads, threadMessages, threadsOf, type MessageRow } from '../data/messages';
+import { dmPeerGone, memberList, memberNames, messageReads, threadMessages, threadsOf, type MessageRow } from '../data/messages';
 import { mutations } from '../data/mutations';
 import { liveRows } from '../data/sync';
 import { useSession } from '../data/session';
@@ -22,13 +22,13 @@ const when = (ms: number, now: number) => (dayLabel(ms) === dayLabel(now) ? hhmm
  * 私訊逐裝置加密，只有對話雙方的裝置解得開；長按自己的訊息可收回（可復原）。
  */
 export default function Messages() {
-  const params = useLocalSearchParams<{ thread?: string }>();
-  return params.thread ? <Thread thread={params.thread} /> : <Threads />;
+  const params = useLocalSearchParams<{ thread?: string; text?: string }>();
+  return params.thread ? <Thread thread={params.thread} draft={params.text} /> : <Threads />;
 }
 
 function useNames() {
   const { sync } = useSession();
-  return useMemo(() => new Map(memberList(sync).map((m) => [m.id, m.displayName])), [sync]);
+  return useMemo(() => memberNames(sync), [sync]);
 }
 
 function SyncLine() {
@@ -77,18 +77,20 @@ function Threads() {
   );
 }
 
-function Thread({ thread }: { thread: string }) {
+/** draft：助手「跟全家說…」帶入的草稿（只填進輸入框，按送出才傳） */
+function Thread({ thread, draft }: { thread: string; draft?: string }) {
   const t = useTheme();
   const router = useRouter();
   const toast = useToast();
   const { sync, me, deviceId, mutate, sealDirect, openDirect } = useSession();
   const names = useNames();
   const direct = isDirect(thread);
+  const gone = dmPeerGone(sync, thread, me?.id ?? null);
   const title = thread === FAMILY_THREAD ? '全家' : names.get(dmPeer(thread, me?.id ?? '') ?? '') ?? '家人';
   const rows = useMemo(() => threadMessages(sync, thread), [sync, thread]);
   const reads = useMemo(() => messageReads(sync), [sync]);
   const members = useMemo(() => memberList(sync).map((m) => m.id), [sync]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (draft ?? '').slice(0, 500));
   const [link, setLink] = useState<MessageLink | null>(null);
   const [error, setError] = useState<string>();
   const [attach, setAttach] = useState(false);
@@ -184,6 +186,7 @@ function Thread({ thread }: { thread: string }) {
             <Icon name="clear" size={14} color={t.c.muted} />
           </Pressable>
         ) : null}
+        {gone ? <Notice text="對方已不在這個家庭，只能看過去的訊息" testID="msg-gone" /> : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] }}>
           <Pressable accessibilityRole="button" accessibilityLabel="附上物品或行程" onPress={() => setAttach(true)} hitSlop={8} testID="msg-attach" style={{ width: t.size.touch, height: t.size.touch, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="link" size={22} color={t.c.ink2} />
@@ -192,6 +195,7 @@ function Thread({ thread }: { thread: string }) {
             style={[t.type.body, { flex: 1, minHeight: t.size.touch, maxHeight: 120, paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderRadius: t.radius.md, borderWidth: 1, borderColor: t.c.fieldBorder, color: t.c.ink, backgroundColor: t.c.bg }]} />
           <Button label="送出" onPress={send} disabled={!text.trim() && !link} testID="msg-send" />
         </View>
+        )}
       </View>
       </KeyboardAvoidingView>
       <AttachSheet visible={attach} onClose={() => setAttach(false)} onPick={(l) => { setLink(l); setAttach(false); }} />

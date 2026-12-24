@@ -144,6 +144,115 @@ describe('對話輔助：改卡片、花費、清單', () => {
   });
 });
 
+describe('生日、紀念日 → 紀念日確認卡（#80）', () => {
+  it('結婚紀念日記成紀念日（每年），確認後才寫入；口語的「新增紀念日」不進名稱；一般行程不受影響', () => {
+    const d = device();
+    const r = respond(d.s, parse('結婚紀念日 6/12', d), today);
+    expect(r.card).toMatchObject({ kind: 'anniversary', fields: { title: '結婚紀念日', date: '2027-06-12' } });
+    expect(cardEffects(d.s, r.card!)[0]).toBe('新增結婚紀念日，每年 6/12');
+    expect(liveRows(d.s, 'anniversary')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-a', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'anniversary')).toMatchObject([{ name: '結婚紀念日', kind: 'Wedding', month: 6, day: 12, lunar: false, remindDays: [7, 0] }]);
+    expect(ok.result.href).toMatch(/^\/anniversaries\?open=/);
+
+    expect(respond(d.s, parse('新增紀念日 爸爸生日 8/8', d), today).card).toMatchObject({ kind: 'anniversary', fields: { title: '爸爸生日' } });
+    expect(respond(d.s, parse('下週六家庭聚餐', d), today).card?.kind).toBe('plan');
+  });
+  it('農曆：「奶奶生日農曆 3/5」記成農曆 3 月 5 日，名稱拿掉農曆', () => {
+    const d = device();
+    const r = respond(d.s, parse('奶奶生日農曆 3/5', d), today);
+    expect(r.card).toMatchObject({ kind: 'anniversary', fields: { title: '奶奶生日農曆' } });
+    expect(cardEffects(d.s, r.card!)[0]).toBe('新增生日，每年農曆 3/5');
+    const ok = confirmCard(d.s, r.card!, 'msg-l', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'anniversary')).toMatchObject([{ name: '奶奶生日', kind: 'Birthday', month: 3, day: 5, lunar: true }]);
+  });
+});
+
+describe('跟全家說 → 家庭訊息（issue 104-A）', () => {
+  it('「跟全家說今晚吃火鍋」不建行程，開全家對話並帶入草稿（按送出才傳）', () => {
+    const d = device();
+    const q = '跟全家說今晚吃火鍋';
+    const r = respond(d.s, parse(q, d), today, { question: q });
+    expect(r.card).toBeUndefined();
+    expect(r.link?.href).toBe(`/messages?thread=family&text=${encodeURIComponent('今晚吃火鍋')}`);
+    expect(liveRows(d.s, 'message')).toHaveLength(0);
+    // 規則看不懂或猜成別的也一樣，且不追問
+    for (const q2 of ['跟大家說我晚點到', '告訴家人我到家了', '跟全家說記得買牛奶']) {
+      expect(planFollowUp(d.s, parse(q2, d), q2, today).ask).toBeNull();
+      expect(respond(d.s, parse(q2, d), today, { question: q2 }).link?.href).toMatch(/^\/messages\?thread=family&text=/);
+    }
+  });
+});
+
+describe('繳費 → 固定支出（#81）', () => {
+  it('每兩個月建成固定支出（單雙月依日期）；一次的仍是待辦；同名不重複建立', () => {
+    const d = device();
+    const q = '瓦斯費每兩個月 20 號';
+    const r = respond(d.s, parse(q, d), today, { question: q });
+    expect(r.card).toMatchObject({ kind: 'billRemind', fields: { title: '瓦斯費', repeat: 'BiMonthly', date: '2026-12-20' } });
+    expect(cardEffects(d.s, r.card!)[0]).toBe('新增固定支出「瓦斯費」，每兩個月（雙月）20 號截止');
+    const ok = confirmCard(d.s, r.card!, 'msg-b', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'recurringBill')).toMatchObject([{ name: '瓦斯費', kind: 'Utility', frequency: 'BiMonthly', months: [2, 4, 6, 8, 10, 12], dueDay: 20, amount: null, estimate: true }]);
+    expect(confirmCard(d.s, r.card!, 'msg-b2', { today })).toMatchObject({ field: 'title' });
+    const once = confirmCard(d.s, { ...r.card!, fields: { ...r.card!.fields, title: '罰單', repeat: 'None' } }, 'msg-c', { today });
+    if ('error' in once) throw new Error(once.error);
+    expect(once.result.href).toBe('/plans/todos');
+  });
+  it('「繳了管理費」對到固定支出：帶入這期金額，確認後標記這期已繳、記一筆', () => {
+    const d = device();
+    const add = confirmCard(d.s, respond(d.s, parse('管理費 2000 每月 10 號', d), today).card!, 'm1', { today });
+    if ('error' in add) throw new Error(add.error);
+    d.run(add.mutation);
+    const r = respond(d.s, parse('繳了管理費', d), today);
+    expect(r.text).toContain('固定支出「管理費」');
+    expect(r.card).toMatchObject({ kind: 'billPaid', fields: { title: '管理費', amount: '2000', billPeriod: '2026-12' } });
+    expect(cardEffects(d.s, r.card!)[0]).toContain('標記已繳');
+    const ok = confirmCard(d.s, r.card!, 'm2', { today, me: 'me' });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'billPayment')).toMatchObject([{ period: '2026-12', amount: 2000 }]);
+    expect(shared(d.s)).toMatchObject([{ amount: 2000, category: 'housing', source: 'Bill' }]);
+    // 這期已繳：再說一次對到下一期
+    expect(respond(d.s, parse('繳了管理費', d), today).card?.fields.billPeriod).toBe('2027-01');
+  });
+});
+
+describe('沒登記的物品', () => {
+  it('使用、丟棄卡先說明沒有登記（確認時擋下）', () => {
+    const d = device();
+    const r = respond(d.s, parse('用了 2 包衛生紙', d), today);
+    expect(r.card?.kind).toBe('consume');
+    expect(cardEffects(d.s, r.card!)).toEqual(['家裡沒有登記「衛生紙」，請改成已登記的物品名稱，或先到物品頁新增']);
+    expect(confirmCard(d.s, r.card!, 'm')).toMatchObject({ field: 'item' });
+  });
+});
+
+describe('親友圈歸還', () => {
+  it('「把梯子還給王大哥」說明由借出的一方確認，連到親友圈，不寫入', () => {
+    const d = device();
+    const r = respond(d.s, ruleParse('把梯子還給王大哥', { today, circles: ['王大哥'] }), today);
+    expect(r.text).toContain('確認已歸還');
+    expect(r.link?.href).toBe('/circles');
+    expect(r.card).toBeUndefined();
+  });
+});
+
+describe('問大家能不能來 → 建議出席調查（#80 ②）', () => {
+  it('「週六家庭聚餐誰能來」不直接建行程，連到發起調查並帶入標題與日期', () => {
+    const d = device();
+    const r = respond(d.s, parse('週六家庭聚餐誰能來', d), today);
+    expect(r.card).toBeUndefined();
+    expect(r.link?.href).toBe('/polls?new=1&title=%E5%AE%B6%E5%BA%AD%E8%81%9A%E9%A4%90&date=2026-11-28');
+    expect(liveRows(d.s, 'planEvent')).toHaveLength(0);
+  });
+});
+
 describe('存錢目標 → 確認卡 → 確認後才寫入', () => {
   const gp = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, goals: liveRows<{ name: string }>(d.s, 'savingsGoal').map((g) => g.name) });
   it('新增目標：確認後才新增，沒說目標日預設一年後', () => {
@@ -246,14 +355,15 @@ describe('#108 新意圖 → 確認卡 → 確認後才寫入', () => {
     expect(plans).toEqual(expect.arrayContaining([
       expect.objectContaining({ title: '帶小明打疫苗', startTime: '10:00' }),
       expect.objectContaining({ title: '媽媽 不回家吃晚餐', assignees: ['me'] }),
-      expect.objectContaining({ title: '繳管理費 NT$ 2,000', repeat: 'Monthly', kind: 'Todo' }),
     ]));
+    // 每月的帳單建成固定支出（#81），不是待辦
+    expect(liveRows(d.s, 'recurringBill')).toMatchObject([{ name: '管理費', kind: 'Management', category: 'housing', frequency: 'Monthly', dueDay: 10, amount: 2000, estimate: false, remindDays: [7, 1] }]);
     const paid = respond(d.s, parse('繳了電話費', d), today).card!;
     expect(confirmCard(d.s, paid, 'm')).toMatchObject({ field: 'amount' }); // 沒金額要補
     const ok = confirmCard(d.s, { ...paid, fields: { ...paid.fields, amount: '899' } }, 'm');
     if ('error' in ok) throw new Error(ok.error);
     d.run(ok.mutation);
-    expect(shared(d.s)).toMatchObject([{ amount: 899, category: 'utility', note: '繳電話費' }]);
+    expect(shared(d.s)).toMatchObject([{ amount: 899, category: 'telecom', note: '繳電話費' }]);
   });
   it('不寫入的意圖：開畫面、聯絡、親友圈、小工具、說明', () => {
     const d = device();

@@ -36,10 +36,16 @@ import { loadKeyShare, saveKeyShare } from './keyShare';
 import { useKeyShares } from './useKeyShares';
 import { directRecipients, dmMembers, openDirect, sealDirect, trustedMessageSender, type DirectPayload, type MessageLike, type MessageSeal } from '@home/shared';
 import { resetCirclesCache } from '../modules/inventory/circles';
+import { appModules } from '../modules/registry';
+import { forgetPhotos } from './photos';
+import { suggestMemoryKey } from './suggest';
 import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 export type { MemberView, RotationResult } from './sessionTypes';
+
+/** 這個家庭引用的照片雜湊（各模組的 `photos` 掛勾；模組停用也照樣同步與清除） */
+const photoHashesOf = (s: SyncState): string[] => Array.from(new Set(appModules().flatMap((m) => m.photos?.(s) ?? []).filter(Boolean)));
 
 const NO_ROTATION: RotationResult = { householdRotated: false, recipients: [], missingMembers: [], pending: false };
 
@@ -177,8 +183,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const leaveHousehold = useCallback(async () => {
     const p = profileRef.current!;
     if (p.householdId) {
+      // 這個家庭引用的照片（保固憑證、車輛收據與保單）先記下，清完資料後一起刪
+      const photos = photoHashesOf({ entities: mat.current.entities });
       // 刪掉這個家庭的機密、快照與變更紀錄（#56：不留明文殘留）
       await clearHouseholdLocal(p.householdId);
+      await forgetPhotos(photos);
+      // 模組自己存在這台的家庭資料（例：寫入手機月曆的行程）；失敗不擋離開
+      for (const m of appModules()) await m.onLeaveHousehold?.(p.householdId).catch(() => undefined);
+      // ＃109 主動建議的「已處理／稍後」紀錄只屬於這個家庭
+      await persist.write(suggestMemoryKey(p.householdId, p.memberId), null).catch(() => undefined);
       const ks = await loadKeyShare().catch(() => null);
       if (ks) await saveKeyShare({ ...ks, householdId: null, in: [], waiting: [], out: {} }).catch(() => null);
       resetCirclesCache();
@@ -313,7 +326,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             relaySignRef.current = cur.sync?.kind === 'relay' ? await relaySignForSync({ url: cur.sync.url, token: cur.sync.token, householdId: hid }, p.deviceId) : null;
             await runSync({
               hid, secret: cur, device: p.deviceId, sign: relaySignRef.current, localOps: () => opStore.load(hid), receive: receiveOps,
-              photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+              photoHashes: () => photoHashesOf({ entities: mat.current.entities }),
               materialized: () => mat.current, loadSnapshot,
             });
           } catch (e) {
@@ -486,7 +499,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await opStore.append(inv.householdId, fresh);
         return fresh.length;
       },
-      photoHashes: () => liveRows<{ photo: string }>({ entities: mat.current.entities }, 'document').map((d) => d.photo),
+      photoHashes: () => photoHashesOf({ entities: mat.current.entities }),
       materialized: () => mat.current,
       loadSnapshot: async (snap) => {
         mat.current = materialize(await opStore.load(inv.householdId), JSON.parse(JSON.stringify(snap.data)) as Materialized);
@@ -746,7 +759,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const reason = checkAdminRetention(members.map((m) => ({ userId: m.id, role: m.role })), { kind: 'remove', userId: memberId });
     if (reason) throw new Error(reason);
     if (!sec?.sync || !p.keys || !p.householdId) {
-      commit(mutations.removeMember(memberId));
+      commit(mutations.removeMember(s, memberId));
       return { rotated: false, missingDevices: [], ...NO_ROTATION };
     }
     if (sec.pendingRotation) throw new Error('上一次換金鑰還沒完成，請連上網路同步後再試');
@@ -934,6 +947,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const pair = dmMembers(payload.thread);
         if (!p || !pair || !pair.includes(p.memberId)) return '只能傳私訊給家人';
         if (!p.householdId || !p.keys) return '這台裝置還沒有加密金鑰';
+        const peer = pair.find((x) => x !== p.memberId);
+        if (peer && (!mat.current.entities.member?.[peer] || mat.current.entities.member[peer].isDeleted)) return '對方已不在這個家庭，不能再傳私訊';
         const tr = trustState({ entities: mat.current.entities });
         const recips = directRecipients(tr.members, tr.revokes, pair);
         if (!recips.some((r) => r.member !== p.memberId)) return '對方的裝置還沒有加密金鑰，請對方更新 App 後再試';

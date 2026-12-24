@@ -1,6 +1,9 @@
-import { contactCategoryLabel, normalizePhone, intentModuleKey, LEDGER_CATEGORIES, ruleConfident, ruleParse, type IntentModule, type QuickContext } from '@home/shared';
+import { BILL_FREQUENCY_LABEL, RETIRED_LABEL, contactCategoryLabel, normalizePhone, intentModuleKey, LEDGER_CATEGORIES, ruleConfident, ruleParse, type IntentModule, type QuickContext } from '@home/shared';
 import { itemViews } from '../modules/inventory/data';
 import { entryViews } from '../modules/ledger/data';
+import { billViews } from '../modules/ledger/bills';
+import { anniversaries } from '../modules/plans/anniversaries';
+import { polls } from '../modules/plans/polls';
 import type { LockKey } from './moduleLock';
 import { liveRows, getRow, type SyncState } from './sync';
 import { vehicles } from '../modules/vehicle/data';
@@ -11,10 +14,10 @@ import { searchContacts, type ContactView } from './contacts';
  * 搜尋只在這台裝置的資料上做；上鎖或停用模組的結果不出現；不搜個人帳。
  */
 
-export type HitKind = 'item' | 'asset' | 'entry' | 'plan' | 'vehicle' | 'contact';
+export type HitKind = 'item' | 'asset' | 'entry' | 'bill' | 'plan' | 'todo' | 'anniversary' | 'poll' | 'goal' | 'vehicle' | 'pet' | 'contact';
 export interface SearchHit { key: string; kind: HitKind; module: IntentModule | 'contacts'; title: string; sub: string; href: string }
 
-const KIND_LABEL: Record<HitKind, string> = { item: '物品', asset: '設備', entry: '帳目', plan: '行程', vehicle: '車輛', contact: '聯絡人' };
+const KIND_LABEL: Record<HitKind, string> = { item: '物品', asset: '設備', entry: '帳目', bill: '固定支出', plan: '行程', todo: '待辦', anniversary: '紀念日', poll: '調查', goal: '目標', vehicle: '車輛', pet: '寵物', contact: '聯絡人' };
 export const hitKindLabel = (k: HitKind) => KIND_LABEL[k];
 
 /**
@@ -41,17 +44,46 @@ export function searchAll(s: SyncState, query: string, opts: { hidden: ReadonlyS
       if (!has(e.note) && !has(cat)) continue;
       out.push({ key: `entry:${e.id}`, kind: 'entry', module: 'ledger', title: e.note || cat, sub: `${e.date.replace(/-/g, '/')}・${e.amount != null ? `NT$ ${e.amount.toLocaleString('en-US')}` : '金額待補'}`, href: '/ledger' });
     }
+    // 固定支出（issue 81）：同樣只搜共用的
+    for (const b of billViews(s, null, null)) {
+      if (!has(b.name)) continue;
+      out.push({ key: `bill:${b.id}`, kind: 'bill', module: 'ledger', title: b.name, sub: [BILL_FREQUENCY_LABEL[b.frequency], `${b.dueDay} 日`, b.active ? null : '已停用'].filter(Boolean).join('・'), href: '/ledger/bills' });
+    }
   }
   if (ok('plans')) {
-    for (const p of liveRows<{ id: string; title: string; startDate: string }>(s, 'planEvent')) {
+    // 待辦直接打開那一筆；行程跳到那一天
+    for (const p of liveRows<{ id: string; kind?: string; title: string; startDate: string }>(s, 'planEvent')) {
       if (!has(p.title)) continue;
-      out.push({ key: `plan:${p.id}`, kind: 'plan', module: 'plans', title: p.title, sub: p.startDate.replace(/-/g, '/'), href: '/plans' });
+      const todo = p.kind === 'Todo';
+      out.push({ key: `plan:${p.id}`, kind: todo ? 'todo' : 'plan', module: 'plans', title: p.title, sub: p.startDate.replace(/-/g, '/'), href: todo ? `/plans/todos?open=${p.id}` : `/plans?date=${p.startDate}` });
+    }
+    // 出席調查（issue 80）、存錢目標（不顯示金額）
+    for (const v of polls(s)) {
+      if (!has(v.title)) continue;
+      out.push({ key: `poll:${v.id}`, kind: 'poll', module: 'plans', title: v.title, sub: v.adoptedOption ? '已決定' : `截止 ${Number(v.deadline.slice(5, 7))}/${Number(v.deadline.slice(8, 10))}`, href: `/polls/${v.id}` });
+    }
+    for (const g of liveRows<{ id: string; name: string; targetDate: string }>(s, 'savingsGoal')) {
+      if (!has(g.name)) continue;
+      out.push({ key: `goal:${g.id}`, kind: 'goal', module: 'plans', title: g.name, sub: `目標日 ${g.targetDate.replace(/-/g, '/')}`, href: '/plans/goals' });
+    }
+    // 紀念日（issue 80 ③）
+    for (const a of anniversaries(s)) {
+      if (!has(a.name)) continue;
+      out.push({ key: `anniversary:${a.id}`, kind: 'anniversary', module: 'plans', title: a.name, sub: `${a.lunar ? '農曆 ' : ''}${a.month}/${a.day}`, href: '/anniversaries' });
     }
   }
   if (ok('vehicle')) {
     for (const v of vehicles(s)) {
       if (!has(v.name) && !has(v.plate)) continue;
-      out.push({ key: `vehicle:${v.id}`, kind: 'vehicle', module: 'vehicle', title: v.name, sub: `${v.odometer.toLocaleString('en-US')} km`, href: '/vehicle' });
+      out.push({ key: `vehicle:${v.id}`, kind: 'vehicle', module: 'vehicle', title: v.name, sub: [`${v.odometer.toLocaleString('en-US')} km`, v.retired ? RETIRED_LABEL[v.retired] : null].filter(Boolean).join('・'), href: '/vehicle' });
+    }
+  }
+  if (ok('pet')) {
+    // 電子寵物（issue 147）：每位成員一隻（id＝成員 id），成員已移除的不列
+    const members = new Map(liveRows<{ id: string; displayName: string }>(s, 'member').map((m) => [m.id, m.displayName]));
+    for (const p of liveRows<{ id: string; name: string }>(s, 'pet')) {
+      if (!members.has(p.id) || !has(p.name)) continue;
+      out.push({ key: `pet:${p.id}`, kind: 'pet', module: 'pet', title: p.name, sub: `${members.get(p.id)}的寵物`, href: '/pet' });
     }
   }
   if (opts.contacts && !opts.hidden.has('contacts')) {

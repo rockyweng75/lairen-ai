@@ -93,4 +93,11 @@ describe('家庭訊息：對話、未讀、已讀', () => {
     expect(messagePushes(list, reads, 'dad', now, new Set(['msg:2', 'msg:3']), () => '')).toEqual([]);
     expect(messagePushes(list, reads, 'dad', 3 * 86400000, new Set(), () => '')).toEqual([]);
   });
+  it('推播開關（只存在裝置）：關掉全家或私訊只擋那一種，沒設定＝開', () => {
+    const ids = (prefs: { family?: boolean; direct?: boolean }) => messagePushes(list, reads, 'dad', 1000, new Set(), () => '', prefs).map((x) => x.id);
+    expect(ids({})).toEqual(['msg:2', 'msg:3']);
+    expect(ids({ family: false })).toEqual(['msg:3']);
+    expect(ids({ direct: false })).toEqual(['msg:2']);
+    expect(ids({ family: false, direct: false })).toEqual([]);
+  });
 });

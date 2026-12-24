@@ -1,20 +1,63 @@
-import { formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
+import { ANNIVERSARY_KIND_LABEL, DEFAULT_REMIND_DAYS, type AnniversaryKind, formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat, monthsFrom, billPeriodLabel, type BillFrequency, type BillKind } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from '../modules/inventory/data';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
 import { appModules } from '../modules/registry';
 import type { EntryFields, ShoppingRow } from '../modules/ledger/data';
+import { allOpenDues, billViews, lastPaymentMethod, paymentViews } from '../modules/ledger/bills';
 import { activeVehicles } from '../modules/vehicle/data';
 import { goalViews, type GoalView } from '../modules/plans/data';
-import { actionFor, contactActions, fillFollowUp, followUpFor, fragmentIntent, matchContactName, type ContactAction, type ContactActionKind, type FollowUp } from '@home/shared';
+import { actionFor, contactActions, dmThread, fillFollowUp, followUpFor, fragmentIntent, matchContactName, type ContactAction, type ContactActionKind, type FollowUp } from '@home/shared';
 import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping' | 'todo' | 'goalDeposit' | 'goalCreate';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購', todo: '新增待辦', goalDeposit: '存入目標', goalCreate: '新增存錢目標' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping' | 'todo' | 'goalDeposit' | 'goalCreate' | 'anniversary';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購', todo: '新增待辦', goalDeposit: '存入目標', anniversary: '新增紀念日', goalCreate: '新增存錢目標' };
 /** ＃108：卡片所屬模組（上鎖時確認前要求解鎖） */
-export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory', todo: 'plans', goalDeposit: 'plans', goalCreate: 'plans' };
+export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory', todo: 'plans', goalDeposit: 'plans', goalCreate: 'plans', anniversary: 'plans' };
+
+/** 固定支出（#81）：依帳單名稱猜類型與家計簿分類 */
+const BILL_GUESS: Array<[RegExp, BillKind, string]> = [
+  [/電費|水費|瓦斯|天然氣/, 'Utility', 'utility'],
+  [/電話|手機|網路|電信|寬頻|第四台|有線電視/, 'Telecom', 'telecom'],
+  [/管理費/, 'Management', 'housing'],
+  [/房租|房貸|租金/, 'Rent', 'housing'],
+  [/健保/, 'HealthInsurance', 'insurance'],
+  [/國民年金/, 'NationalPension', 'insurance'],
+  [/保費|保險|壽險|醫療險/, 'Insurance', 'insurance'],
+  [/學費|補習|安親/, 'Tuition', 'education'],
+  [/訂閱|Netflix|Spotify|Disney|YouTube/i, 'Subscription', 'fun'],
+  [/稅/, 'Tax', 'tax'],
+];
+const billGuess = (name: string): { kind: BillKind; category: string } => {
+  const hit = BILL_GUESS.find(([re]) => re.test(name));
+  return hit ? { kind: hit[1], category: hit[2] } : { kind: 'Other', category: 'other' };
+};
+const billName = (t: string) => t.trim().replace(/^繳/, '').trim();
+/** 已繳：比對家庭共用的固定支出（名稱相同或互相包含），回傳最早一期還沒繳的 */
+function openBillDue(s: SyncState, title: string, today: string) {
+  const name = billName(title);
+  if (!name) return null;
+  const bills = billViews(s, null, null).filter((b) => b.active && (b.name === name || b.name.includes(name) || name.includes(b.name)));
+  if (!bills.length) return null;
+  const dues = allOpenDues(bills, paymentViews(s, null, null), addDaysIso(today, 31)).filter((d) => !d.payment);
+  return dues.sort((a, b) => a.due.localeCompare(b.due))[0] ?? null;
+}
+const addDaysIso = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** 紀念日卡（#80）：標題含這些字且每年重複的行程，改記到紀念日 */
+const ANNIV_WORD = /生日|紀念日|週年|忌日/;
+/** 傳給全家的說法（家庭訊息 issue 104-A） */
+const FAMILY_SAY = /^\s*(跟|和|告訴|通知)(全家|大家|家人|家裡)(人)?(說|講)?[，,：:\s]*/;
+/** 出席調查（#80 ②）：問大家能不能來的說法 */
+const POLL_WORD = /(大家|有)?誰(能|會|要|可以)?(來|參加|有空)|哪(一)?天(比較)?(方便|可以|有空)|大家(方便|有空)(嗎)?/;
+/** 去掉口語的動詞（「新增紀念日 爸爸生日」→「爸爸生日」） */
+/** 卡片上的標題：去掉口語動詞，保留「農曆」（確認時據此標成農曆） */
+const annivTitle = (t: string) => t.replace(/^(新增|加(一個|個)?|記(一下)?|建立)?\s*紀念日\s+/, '').replace(/^(新增|加(一個|個)?|建立)\s*/, '').trim() || t.trim();
+/** 寫入的名稱：再拿掉「農曆」 */
+const annivName = (t: string) => annivTitle(t).replace(/\s*農曆\s*/g, ' ').replace(/\s+/g, ' ').trim();
+const annivKind = (name: string): AnniversaryKind => (/生日/.test(name) ? 'Birthday' : /結婚|婚/.test(name) ? 'Wedding' : /忌日|紀念日|週年/.test(name) ? 'Memorial' : 'Other');
 
 export interface CardFields {
   item: string;
@@ -37,7 +80,11 @@ export interface CardFields {
   odometer?: string;
   liters?: string;
   time?: string;
-  repeat?: Repeat;
+  /** 已繳卡對到的固定支出與期別（YYYY-MM，#81） */
+  billId?: string;
+  billPeriod?: string;
+  /** 行程、待辦的重複；繳費提醒另可選每兩個月（固定支出 #81） */
+  repeat?: Repeat | 'BiMonthly';
   attend?: string;
 }
 export interface Card {
@@ -162,6 +209,7 @@ export interface FollowUpOpts { enabled?: (m: IntentModule) => boolean; contacts
 
 /** 要不要先追問：模組沒開時不問（交給 respond 說明）；看不懂的片段（「午餐」「繳費」）先猜意圖 */
 export function planFollowUp(s: SyncState, intent: Intent, input: string, today: string, opts: FollowUpOpts = {}): { intent: Intent; ask: FollowUp | null } {
+  if (FAMILY_SAY.test(input)) return { intent, ask: null }; // 跟全家說…：直接開家庭訊息，不追問
   const guess = intent.intent === 'unknown' ? fragmentIntent(input, today) : null;
   const it = guess ?? intent;
   if (disabledModuleReply(it, opts.enabled)) return { intent, ask: null };
@@ -226,6 +274,8 @@ export interface RespondOpts {
   enabled?: (m: IntentModule) => boolean;
   /** issue 106 這台看得到的聯絡人（含本人的私人聯絡人） */
   contacts?: ContactView[];
+  /** 我的成員 id（家人沒有聯絡方式時改連家庭訊息私訊，issue 104-A） */
+  me?: string | null;
   /** 隨機來源（今天吃什麼；測試用固定值） */
   random?: () => number;
   now?: number;
@@ -246,6 +296,11 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
   // issue 249：意圖所屬模組沒有開啟時不回應（開畫面另外處理，會說明是哪個畫面）
+  // 「跟全家說今晚吃火鍋」「跟大家說我晚點到」：是要傳家庭訊息（issue 104-A），不管規則猜成什麼；帶入草稿，按送出才傳
+  if (FAMILY_SAY.test(opts.question ?? '')) {
+    const body = (opts.question ?? '').replace(FAMILY_SAY, '').trim();
+    return { text: '幫你打開全家對話，訊息已填好，按送出才會傳：', link: { label: '前往全家對話', href: `/messages?thread=family${body ? `&text=${encodeURIComponent(body)}` : ''}` } };
+  }
   const off = disabledModuleReply(intent, opts.enabled);
   if (off) return off;
   switch (intent.intent) {
@@ -262,6 +317,16 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       return { text: `幫你整理成${RECORD_LABEL[type]}紀錄${v ? '' : `，家裡有 ${list.length} 台車，請選是哪一台`}，確認後才會寫入：`, card: { kind: 'vehicle', state: 'pending', fields: { ...blank, vehicle: v?.name ?? '', recordType: type, amount: amt(intent.amount), odometer: amt(intent.odometer), liters: amt(intent.liters), date: intent.date ?? today } } };
     }
     case 'plan_event':
+      // 生日、紀念日（每年重複）改記到「紀念日」：算幾歲／第幾年、可改農曆、送禮預算（#80）
+      // 「週六聚餐誰能來」：要問大家，改建議發起出席調查（#80 ②）
+      if (POLL_WORD.test(intent.title ?? '')) {
+        const title = (intent.title ?? '').replace(POLL_WORD, '').replace(/[？?，,\s]+$/, '').trim();
+        const q = new URLSearchParams({ new: '1', ...(title ? { title } : {}), ...(intent.date ? { date: intent.date } : {}) });
+        return { text: '要先問家人能不能來，可以發起出席調查，大家回覆後再決定：', link: { label: '發起出席調查', href: `/polls?${q.toString()}` } };
+      }
+      if (intent.repeat === 'Yearly' && ANNIV_WORD.test(intent.title ?? '')) {
+        return { text: '幫你記成紀念日，每年會提前提醒；確認後才會加入：', card: { kind: 'anniversary', state: 'pending', fields: { ...blank, title: annivTitle(intent.title ?? ''), date: intent.date ?? today } } };
+      }
       return { text: '幫你整理成家庭計劃的行程，確認後才會加入：', card: { kind: 'plan', state: 'pending', fields: { ...blank, title: intent.title ?? '', date: intent.date ?? today, time: intent.time ?? '', repeat: intent.repeat ?? 'None' } } };
     case 'meal_rsvp': {
       const meal = intent.meal === 'breakfast' ? '早餐' : intent.meal === 'lunch' ? '午餐' : '晚餐';
@@ -269,9 +334,17 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
     }
     case 'bill':
       if (intent.billAction === 'paid') {
-        return { text: '幫你記下這筆繳費，確認後會記進家計簿：', card: { kind: 'billPaid', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), category: /電|水|瓦斯|網路|電話|手機/.test(intent.title ?? '') ? 'utility' : 'other', entryType: 'Expense', date: intent.date ?? today } } };
+        // 有對應的固定支出：帶入這期金額，確認後標記這期已繳（不會再提醒）
+        const due = openBillDue(s, intent.title ?? '', today);
+        const amount = intent.amount ?? due?.amount ?? null;
+        return { text: due ? `幫你標記固定支出「${due.bill.name}」這期已繳，確認後會記進家計簿：` : '幫你記下這筆繳費，確認後會記進家計簿：', card: { kind: 'billPaid', state: 'pending', fields: { ...blank, title: due?.bill.name ?? intent.title ?? '', amount: amt(amount), category: due?.bill.category ?? billGuess(intent.title ?? '').category, entryType: 'Expense', date: intent.date ?? today, ...(due ? { billId: due.bill.id, billPeriod: due.period } : {}) } } };
       }
-      return { text: '幫你設定繳費提醒，確認後會加到家庭計劃的待辦：', card: { kind: 'billRemind', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), date: intent.date ?? today, repeat: intent.repeat ?? 'Monthly' } } };
+      {
+        // 固定支出（#81）：每月／每兩個月／每年的帳單建成固定支出（到期前 7 天與前 1 天提醒）；不重複的才是待辦
+        const repeat = /每(兩|2|二)個?月|隔月/.test(opts.question ?? '') ? 'BiMonthly' : intent.repeat ?? 'Monthly';
+        const recurring = repeat === 'Monthly' || repeat === 'BiMonthly' || repeat === 'Yearly';
+        return { text: recurring ? '幫你建成固定支出，到期前會提醒；確認後才會新增：' : '幫你設定繳費提醒，確認後會加到家庭計劃的待辦：', card: { kind: 'billRemind', state: 'pending', fields: { ...blank, title: intent.title ?? '', amount: amt(intent.amount), date: intent.date ?? today, repeat } } };
+      }
     case 'shopping_add': {
       const card = shoppingCard(s, intent.item ?? '', intent.quantity, intent.unit, today);
       return { text: '幫你加到採購清單，確認後才會加入：', card };
@@ -301,7 +374,11 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       if (!c) return { text: `通訊錄裡沒有「${intent.contact}」。可以先到通訊錄新增，之後說「${verb === '打電話' ? '打給' : `${verb}給`}${intent.contact}」就能直接聯絡。`, link: { label: '前往通訊錄', href: '/contacts' } };
       const actions = contactActions(c);
       const want = actionFor(actions, intent.channel);
-      if (!actions.length) return { text: `「${c.name}」還沒有填聯絡方式${c.memberId && !c.mine ? '，或本人還沒分享給家人' : ''}。`, link: { label: '前往通訊錄', href: '/contacts' } };
+      if (!actions.length) {
+        // 家人：沒有電話或 LINE 也能用家庭訊息私訊（端對端加密）
+        if (c.memberId && !c.mine && opts.me) return { text: `「${c.name}」還沒有分享電話或 LINE，可以先用家庭訊息私訊。`, link: { label: `私訊${c.name}`, href: `/messages?thread=${encodeURIComponent(dmThread(opts.me, c.memberId))}` } };
+        return { text: `「${c.name}」還沒有填聯絡方式${c.memberId && !c.mine ? '，或本人還沒分享給家人' : ''}。`, link: { label: '前往通訊錄', href: '/contacts' } };
+      }
       return {
         text: want ? `要${verb}給「${c.name}」嗎？點下方按鈕開啟${want.kind === 'call' ? '撥號畫面（不會直接撥出）' : want.label}。` : `「${c.name}」沒有填${verb === '傳 LINE' ? ' LINE' : verb === '傳簡訊' ? '手機' : '電話'}，可以改用下面的方式聯絡。`,
         contact: { name: c.name, actions, primary: want?.kind ?? null },
@@ -314,6 +391,7 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       return { text: `開啟「${nav.label}」。`, link: { label: `前往${nav.label}`, href: nav.href }, navigate: nav.href };
     }
     case 'circle_lend':
+      if (intent.direction === 'return') return { text: `「${intent.item}」歸還要由借出的一方在親友圈按「確認已歸還」，開啟親友圈：`, link: { label: '前往親友圈', href: '/circles' } };
       return { text: intent.direction === 'borrow' ? `向「${intent.circle}」借「${intent.item}」要在親友圈確認對方有登記可借，開啟親友圈：` : `借「${intent.item}」給「${intent.circle}」要在親友圈選擇借用請求後確認，開啟親友圈：`, link: { label: '前往親友圈', href: '/circles' } };
     case 'tool':
       if (intent.tool === 'timer' && intent.minutes) {
@@ -366,6 +444,8 @@ export function cardEffects(s: SyncState, c: Card): string[] {
   switch (c.kind) {
     case 'entry': case 'billPaid': {
       const n = num(f.amount ?? '');
+      const bill = c.kind === 'billPaid' && f.billId ? billViews(s, null, null).find((b) => b.id === f.billId) : null;
+      if (bill && f.billPeriod) return [`固定支出「${bill.name}」${billPeriodLabel(bill, f.billPeriod)}標記已繳，不會再提醒`, `共用帳記一筆支出${n ? ` ${formatNtd(n)}` : ''}（${ledgerCategory(bill.category, 'Expense').name}）`];
       return [`${f.personal ? '個人帳' : '共用帳'}記一筆${f.entryType === 'Income' ? '收入' : '支出'}${n ? ` ${formatNtd(n)}` : ''}（${ledgerCategory(f.category ?? 'other', f.entryType ?? 'Expense').name}）`];
     }
     case 'vehicle': {
@@ -378,6 +458,10 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     case 'plan': return [`加入家庭計劃 ${f.date.replace(/-/g, '/')}${f.time ? ` ${f.time}` : ''}${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'meal': return [`家庭計劃 ${f.date.replace(/-/g, '/')} 顯示「${f.title}」，家人都看得到`];
     case 'todo': return [`加入待辦，${f.date.replace(/-/g, '/')} 到期${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
+    case 'anniversary': {
+      const k = annivKind(f.title ?? '');
+      return [`新增${ANNIVERSARY_KIND_LABEL[k]}，每年${/農曆/.test(f.title ?? '') ? '農曆' : ''} ${Number(f.date.slice(5, 7))}/${Number(f.date.slice(8, 10))}`, '提前 7 天與當天提醒；要改農曆、送禮預算到紀念日頁編輯'];
+    }
     case 'goalDeposit': {
       const n = num(f.amount ?? '');
       return [`存入「${f.title || '未選'}」${n ? formatNtd(n) : ''}`, '家計簿記一筆儲蓄轉帳（不算支出）'];
@@ -390,7 +474,15 @@ export function cardEffects(s: SyncState, c: Card): string[] {
       const it = matchItem(s, f.item, 'Consumable');
       return [`加入採購清單「${it?.name ?? f.item}」${f.quantity} ${f.unit}${it ? '' : '（家裡沒有登記，先用文字記下）'}`];
     }
-    case 'billRemind': return [`加入待辦「繳${f.title}」，${f.repeat === 'Monthly' ? '每月' : f.repeat === 'Yearly' ? '每年' : ''} ${f.date.replace(/-/g, '/')} 前一天提醒`];
+    case 'billRemind': {
+      const name = billName(f.title ?? '');
+      if (f.repeat === 'Monthly' || f.repeat === 'BiMonthly' || f.repeat === 'Yearly') {
+        const d = Number(f.date.slice(8, 10)); const m = Number(f.date.slice(5, 7));
+        const when = f.repeat === 'Monthly' ? `每月 ${d} 號` : f.repeat === 'Yearly' ? `每年 ${m}/${d}` : `每兩個月（${monthsFrom('BiMonthly', m)[0] % 2 ? '單' : '雙'}月）${d} 號`;
+        return [`新增固定支出「${name}」，${when}截止`, `到期前 7 天與前 1 天提醒；繳了說「繳了${name}」就會標記這期已繳`];
+      }
+      return [`加入待辦「繳${name}」，${f.date.replace(/-/g, '/')} 前一天提醒`];
+    }
     default: break;
   }
   if (c.kind === 'asset_event') {
@@ -410,7 +502,8 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     if (num(f.amount)) out.push(`記帳 ${formatNtd(num(f.amount)!)}（日用品）`);
     return out;
   }
-  if (!it) return [];
+  // 沒登記的物品：確認時會擋下，先在卡上說明（可改成已登記的名稱）
+  if (!it) return [f.item.trim() ? `家裡沒有登記「${f.item.trim()}」，請改成已登記的物品名稱，或先到物品頁新增` : '請輸入物品名稱'];
   const all = c.kind === 'consume' && q >= it.stock;
   return [all ? `全部用完（${q} ${f.unit || it.baseUnit}），用完日 ${f.date.replace(/-/g, '/')}` : `扣除 ${q} ${f.unit || it.baseUnit}（先扣最早到期的批次）`, ...(all ? ['加入採購清單'] : [])];
 }
@@ -438,6 +531,16 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '日期格式應為 YYYY-MM-DD' };
   if (amount != null && !(amount > 0)) return { field: 'amount', error: '金額需大於 0' };
 
+  if (c.kind === 'billPaid' && f.billId && f.billPeriod) {
+    if (amount == null) return { field: 'amount', error: '請輸入金額' };
+    const bill = billViews(s, null, null).find((b) => b.id === f.billId);
+    if (!bill) return { field: 'title', error: '這筆固定支出已被刪除' };
+    const payments = paymentViews(s, null, null);
+    if (payments.some((p) => p.billId === bill.id && p.period === f.billPeriod)) return { field: 'title', error: `「${bill.name}」${billPeriodLabel(bill, f.billPeriod)}已經標記過` };
+    const m = mutations.payBill(bill, f.billPeriod, { amount, date: f.date, paymentMethod: lastPaymentMethod(bill, payments) }, ctx.me ?? null);
+    if (typeof m === 'string') return { field: 'amount', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已繳「${bill.name}」${formatNtd(amount)}`, href: '/ledger/bills' } };
+  }
   if (c.kind === 'entry' || c.kind === 'billPaid') {
     if (amount == null) return { field: 'amount', error: '請輸入金額' };
     const type = f.entryType ?? 'Expense';
@@ -467,6 +570,15 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     if (typeof m === 'string') return { field: 'amount', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已存入「${g.name}」${formatNtd(amount)}`, href: '/plans/goals' } };
   }
+  if (c.kind === 'anniversary') {
+    const name = annivName(f.title ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '請輸入日期，例如 2027-06-12' };
+    const today = ctx.today ?? new Date().toISOString().slice(0, 10);
+    // 「奶奶生日農曆 3/5」：月日照說的數字，標成農曆
+    const m = mutations.saveAnniversary(null, { name, kind: annivKind(name), month: Number(f.date.slice(5, 7)), day: Number(f.date.slice(8, 10)), year: null, lunar: /農曆/.test(f.title ?? ''), remindDays: [...DEFAULT_REMIND_DAYS] }, Number(today.slice(0, 4)));
+    if (typeof m === 'string') return { field: m.includes('名稱') ? 'title' : 'date', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已新增紀念日「${name}」`, href: m.ids?.id ? `/anniversaries?open=${m.ids.id}` : '/anniversaries' } };
+  }
   if (c.kind === 'goalCreate') {
     if (amount == null) return { field: 'amount', error: '請輸入目標金額' };
     const today = ctx.today ?? new Date().toISOString().slice(0, 10);
@@ -486,6 +598,22 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     if (typeof m === 'string') return { field: m.includes('里程') ? 'odometer' : m.includes('數量') ? 'liters' : 'amount', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已記錄${v.name}${RECORD_LABEL[type]} ${formatNtd(amount)}`, href: '/vehicle' } };
   }
+  if (c.kind === 'billRemind' && (f.repeat === 'Monthly' || f.repeat === 'BiMonthly' || f.repeat === 'Yearly')) {
+    const name = billName(f.title ?? '');
+    if (!name) return { field: 'title', error: '請輸入帳單名稱' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '請輸入下次繳費日，例如 2027-01-10' };
+    if (billViews(s, null, null).some((b) => b.name === name)) return { field: 'title', error: `已經有固定支出「${name}」，可以到固定支出修改` };
+    const today = ctx.today ?? new Date().toISOString().slice(0, 10);
+    const month = Number(f.date.slice(5, 7));
+    const frequency: BillFrequency = f.repeat;
+    const g = billGuess(name);
+    const m = mutations.saveBill(null, {
+      name, kind: g.kind, category: g.category, frequency, months: frequency === 'Monthly' ? [] : frequency === 'Yearly' ? [month] : monthsFrom('BiMonthly', month),
+      dueDay: Number(f.date.slice(8, 10)), windowStart: null, dueOffset: 0, amount, estimate: amount == null, remindDays: [7, 1], paymentMethod: null, vehicleId: null, policyId: null, taxKey: null, startDate: today, endDate: null, firstAmount: null, active: true,
+    }, null);
+    if (typeof m === 'string') return { field: m.includes('日') ? 'date' : m.includes('金額') ? 'amount' : 'title', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已新增固定支出「${name}」`, href: '/ledger/bills' } };
+  }
   if (c.kind === 'plan' || c.kind === 'meal' || c.kind === 'billRemind' || c.kind === 'todo') {
     const time = (f.time ?? '').trim();
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { field: 'time', error: '時間格式應為 HH:MM' };
@@ -495,7 +623,7 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     const m = mutations.savePlan(null, {
       kind: c.kind === 'billRemind' || c.kind === 'todo' ? 'Todo' : 'Event', title: fullTitle, startDate: f.date, endDate: null,
       allDay: c.kind !== 'plan' || !time, startTime: c.kind === 'plan' && time ? time : null,
-      repeat: c.kind === 'meal' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'todo' ? 'None' : c.kind === 'plan' && time ? 'Min30' : 'None',
+      repeat: c.kind === 'meal' || f.repeat === 'BiMonthly' ? 'None' : f.repeat ?? 'None', remind: c.kind === 'billRemind' ? 'Day1' : c.kind === 'todo' ? 'None' : c.kind === 'plan' && time ? 'Min30' : 'None',
       assignees: c.kind === 'meal' && ctx.me ? [ctx.me] : [],
     });
     if (typeof m === 'string') return { field: m.includes('時間') ? 'time' : m.includes('標題') ? 'title' : 'date', error: m };

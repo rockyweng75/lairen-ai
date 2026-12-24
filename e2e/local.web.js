@@ -81,6 +81,13 @@ const SHOTS = process.argv[2] ?? '.';
   await A.getByTestId('maintenance-done').click();
   await A.getByTestId('event-save').click();
   await A.getByText(/已記錄清洗濾網・下次/).waitFor();
+  // 標記維修中 → 標籤變成「維修中」；提示列復原改回使用中
+  await A.waitForTimeout(500);
+  await A.getByTestId('asset-repairing').click();
+  await A.getByText(/維修中，修好後記一筆維修/).waitFor();
+  await A.getByTestId('asset-repairing').getByText('改回使用中', { exact: true }).waitFor();
+  await A.getByTestId('toast-undo').click();
+  await A.getByTestId('asset-repairing').getByText('標記維修中', { exact: true }).waitFor();
   await A.waitForTimeout(500);
   await shot('l04-asset');
   console.log('asset ok');

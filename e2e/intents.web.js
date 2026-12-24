@@ -103,7 +103,11 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     // 繳費提醒
     await say('管理費 2000 每月 10 號');
     check((await cardTitle()).includes('繳費提醒') && (await cardTitle()).includes('每月'), '「管理費 2000 每月 10 號」→ 繳費提醒（每月）');
-    check((await confirmLast()).includes('繳管理費 NT$ 2,000'), '繳費提醒寫進家庭計劃待辦');
+    check((await confirmLast()).includes('已新增固定支出「管理費」'), '每月的繳費提醒建成固定支出（#81）');
+    // 繳了 → 對到固定支出，帶入這期金額
+    await say('繳了管理費');
+    check((await last()).includes('固定支出「管理費」'), '「繳了管理費」對到固定支出');
+    check((await confirmLast()).includes('已繳「管理費」NT$ 2,000'), '標記這期已繳');
 
     // 車輛：一台車自動帶入
     await say('加油 1200 里程 35210');

@@ -19,10 +19,10 @@ export type PetExtra = { key: string; label: string; onPress: () => void; disabl
 
 const HAND: Record<PetAction, [string, string, string]> = {
   // [手勢, 標籤, viewBox]
-  pat: ['pat', '摸頭', '-44 -42 100 60'],
-  tickle: ['poke', '搔癢', '-4 -22 66 44'],
-  five: ['open', '擊掌', '-30 -44 54 78'],
-  bath: ['sponge', '洗澡', '-20 -20 76 40'],
+  pat: ['pat', '摸頭', '-42 -58 116 70'],
+  tickle: ['poke', '搔癢', '-4 -18 80 38'],
+  five: ['open', '擊掌', '-30 -44 50 84'],
+  bath: ['sponge', '洗澡', '-21 -21 42 42'],
 };
 
 function Art({ xml, viewBox, size }: { xml: string; viewBox: string; size: number }) {
@@ -81,7 +81,7 @@ export function PetActionBar({ favorite, skin, sleeping, sound, motions, busyKey
         {tabs.map(([k, label, xml]) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: shown === k }} onPress={() => setTab(k)} testID={`pet-tab-${k}`}
             style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: shown === k ? t.c.surface : 'transparent', borderWidth: 2, borderColor: shown === k ? t.accent : 'transparent' }}>
-            <Art xml={xml} viewBox={k === 'play' ? '-30 -44 54 78' : '-16 -18 32 34'} size={24} />
+            <Art xml={xml} viewBox={k === 'play' ? '-30 -42 50 86' : '-16 -18 32 34'} size={24} />
           </Pressable>
         ))}
         <Pressable accessibilityRole="tab" accessibilityLabel="動作" accessibilityState={{ selected: shown === 'move' }} onPress={() => setTab('move')} testID="pet-tab-move"
