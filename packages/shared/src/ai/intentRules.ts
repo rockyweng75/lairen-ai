@@ -93,7 +93,7 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['alert', /特報|警報|颱風(?!假)/],
   ['rain', /下雨|帶傘|降雨|雨傘/],
   ['uv', /紫外線|防曬|曬不曬/],
-  ['air', /空氣|空品|AQI|PM2\.?5/i],
+  ['air', /空氣(品質)?|空品|AQI|PM2\.?5/i],
   ['sun', /日出|日落|天亮|天黑|太陽.*(出來|下山)/],
   ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度/],
   ['oil', /油價|(?:汽油|柴油|92|95|98).*(多少|漲|降|價)/],
@@ -118,6 +118,16 @@ function lifeRule(t: string, today: string): Intent | null {
 // ── 親友圈借用 ──
 function circleRule(t: string, ctx: ExtraContext): Intent | null {
   if (/\d{3,}/.test(t)) return null; // 借錢交給記帳
+  // 歸還：「把梯子還給王大哥」「王大哥把電鑽還回來了」（由借出的一方在親友圈確認）
+  const r1 = t.match(/^(?:把)?(.{1,10}?)還給(.{1,10}?)(?:了|啦)?$/);
+  const r2 = r1 ? null : t.match(/^(.{1,10}?)(?:把)(.{1,10}?)還(?:回來|我們|我)(?:了|啦)?$/);
+  if (r1 || r2) {
+    const [itemText, circleText] = r1 ? [r1[1], r1[2]] : [r2![2], r2![1]];
+    // 只認已加入的親友圈（「書還給圖書館」「錢還給媽媽」不算）
+    const item = pickItem(itemText, ctx.items) ?? clean(itemText);
+    const circle = pick(circleText, ctx.circles);
+    if (item && circle) return { ...emptyIntent('circle_lend'), item, circle, direction: 'return' };
+  }
   const m1 = t.match(/^(?:把)?(.{1,10}?)(?:借出去|借)給(.{1,10}?)(?:了|用|啦)?$/);
   if (m1) {
     const item = pickItem(m1[1], ctx.items) ?? clean(m1[1]);

@@ -183,6 +183,16 @@ describe('跟全家說 → 家庭訊息（issue 104-A）', () => {
   });
 });
 
+describe('親友圈歸還', () => {
+  it('「把梯子還給王大哥」說明由借出的一方確認，連到親友圈，不寫入', () => {
+    const d = device();
+    const r = respond(d.s, ruleParse('把梯子還給王大哥', { today, circles: ['王大哥'] }), today);
+    expect(r.text).toContain('確認已歸還');
+    expect(r.link?.href).toBe('/circles');
+    expect(r.card).toBeUndefined();
+  });
+});
+
 describe('問大家能不能來 → 建議出席調查（#80 ②）', () => {
   it('「週六家庭聚餐誰能來」不直接建行程，連到發起調查並帶入標題與日期', () => {
     const d = device();

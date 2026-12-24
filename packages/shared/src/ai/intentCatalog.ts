@@ -68,7 +68,7 @@ export interface Intent {
   target?: NavTarget | null;
   /** 親友圈對象（家庭或朋友稱呼） */
   circle?: string | null;
-  direction?: 'lend' | 'borrow' | null;
+  direction?: 'lend' | 'borrow' | 'return' | null;
   tool?: ToolKind | null;
   minutes?: number | null;
   /** 存錢目標：存入（deposit）、新增（create）、問進度（query）；目標名稱放 title、目標日放 date */

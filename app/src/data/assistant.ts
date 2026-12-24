@@ -348,6 +348,7 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       return { text: `開啟「${nav.label}」。`, link: { label: `前往${nav.label}`, href: nav.href }, navigate: nav.href };
     }
     case 'circle_lend':
+      if (intent.direction === 'return') return { text: `「${intent.item}」歸還要由借出的一方在親友圈按「確認已歸還」，開啟親友圈：`, link: { label: '前往親友圈', href: '/circles' } };
       return { text: intent.direction === 'borrow' ? `向「${intent.circle}」借「${intent.item}」要在親友圈確認對方有登記可借，開啟親友圈：` : `借「${intent.item}」給「${intent.circle}」要在親友圈選擇借用請求後確認，開啟親友圈：`, link: { label: '前往親友圈', href: '/circles' } };
     case 'tool':
       if (intent.tool === 'timer' && intent.minutes) {

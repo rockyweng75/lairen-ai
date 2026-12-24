@@ -99,7 +99,7 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
     set('channel', oneOf(o.channel, ['call', 'line', 'sms'] as const));
     set('target', oneOf(o.target, NAV_KEYS));
     set('circle', str(o.circle));
-    set('direction', oneOf(o.direction, ['lend', 'borrow'] as const));
+    set('direction', oneOf(o.direction, ['lend', 'borrow', 'return'] as const));
     set('tool', oneOf(o.tool, ['timer', 'dinner'] as const));
     set('goalAction', oneOf(o.goal_action ?? o.goalAction, ['deposit', 'create', 'query'] as const));
     const min = num(o.minutes);
@@ -129,7 +129,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
  "meal":"breakfast|lunch|dinner","attend":布林,"bill_action":"remind|paid","due_day",
  "topic":"${LIFE_TOPICS.join('|')}",
  "contact","channel":"call|line|sms","target":"${NAV_KEYS.join('|')}",
- "circle","direction":"lend|borrow","tool":"timer|dinner","minutes","goal_action":"deposit|create|query"}
+ "circle","direction":"lend|borrow|return","tool":"timer|dinner","minutes","goal_action":"deposit|create|query"}
 
 規則：
 - query_stock：問物品還有多少、在哪、夠不夠。
@@ -144,7 +144,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
 - life_query：問天氣、下雨、空氣、油價、停班停課、發票對獎、火車、公車、放假、紫外線、日出日落、農曆節氣宜忌、節日哪天。
 - contact_action：打電話或傳訊息給某人（contact）。
 - navigate：打開某個畫面（target）。
-- circle_lend：把物品借給親友（direction=lend）或向親友借（borrow）。
+- circle_lend：把物品借給親友（direction=lend）、向親友借（borrow）或歸還（return）。
 - tool：計時（timer、minutes）或今天吃什麼（dinner）。
 - shopping_add：還沒買、要記得買或快沒了，加入採購清單（item、quantity/unit）；已經買了是 purchase。
 - todo：待辦或提醒做某件事，沒有幾點（title、date 沒說填 null）；有幾點是 plan_event。
@@ -224,11 +224,11 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
     r.amount = null;
     return r;
   }
-  if (/還有|還剩|剩下?|夠(不夠|用)?|在哪|多少|幾[包瓶串箱盒罐支個條顆袋卷]|庫存/.test(t)) {
+  if (/還有|還剩|剩下?|夠(不夠|用)?|在哪|(放|收)(在)?哪|多少|幾[包瓶串箱盒罐支個條顆袋卷]|庫存/.test(t)) {
     r.intent = 'query_stock';
     const body = t.replace(/^(冰箱|家裡|櫃子|倉庫)(裡)?/, '');
     // 「衛生紙還剩幾包」取前段；「還有幾瓶鮮奶」取後段
-    r.item = item ?? clean(body.split(/還有|還剩|剩|夠|在哪|多少|幾|庫存/)[0]) ?? clean(body.replace(new RegExp(`^.*?(還有|還剩|剩下?)(幾|多少)?(${UNITS})?`), '').replace(/[?嗎呢]+$/, ''));
+    r.item = item ?? clean(body.split(/還有|還剩|剩|夠|在哪|(?:放|收)(?:在)?哪|多少|幾|庫存/)[0]) ?? clean(body.replace(new RegExp(`^.*?(還有|還剩|剩下?)(幾|多少)?(${UNITS})?`), '').replace(/[?嗎呢]+$/, ''));
     r.quantity = null; r.unit = null; r.amount = null;
     return r;
   }

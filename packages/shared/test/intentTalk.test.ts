@@ -67,6 +67,14 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('上次加油什麼時候')).toMatchObject({ intent: 'navigate', target: 'vehicle' });
     expect(p('上次保養是哪天')).toMatchObject({ intent: 'navigate', target: 'vehicle' });
   });
+  it('「空氣品質」「雞蛋放哪裡」；歸還只認已加入的親友圈', () => {
+    expect(p('空氣品質')).toMatchObject({ intent: 'life_query', topic: 'air' });
+    expect(p('雞蛋放哪裡')).toMatchObject({ intent: 'query_stock', item: '雞蛋' });
+    const c = { ...ctx, circles: ['王大哥'] };
+    expect(ruleParse('把梯子還給王大哥', c)).toMatchObject({ intent: 'circle_lend', item: '梯子', circle: '王大哥', direction: 'return' });
+    expect(ruleParse('王大哥把電鑽還回來了', c)).toMatchObject({ intent: 'circle_lend', item: '電鑽', circle: '王大哥', direction: 'return' });
+    expect(ruleParse('錢還給媽媽了', c).intent).not.toBe('circle_lend');
+  });
 });
 
 describe('對話輔助', () => {
