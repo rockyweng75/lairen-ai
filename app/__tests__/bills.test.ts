@@ -1,6 +1,7 @@
 import { addDays, applyOp, emptyMaterialized, HlcClock, todayTaipei, type BillLike, type Op } from '@home/shared';
 import { allOpenDues, billCandidates, billMonth, billReminders, billViews, estimateAmount, paymentViews, type BillFields } from '../src/modules/ledger/bills';
 import { getRow } from '../src/data/sync';
+import { dueViews } from '../src/data/history';
 import type { VehicleRow } from '../src/modules/vehicle/data';
 import { entryViews } from '../src/modules/ledger/data';
 import { mutations, type Mutation } from '../src/data/mutations';
@@ -144,6 +145,18 @@ describe('固定支出（#81）', () => {
     const rec = liveRows<{ type: string; amount: number; operationId: string; ledgerEntryId: string }>(d.s, 'vehicleRecord')[0];
     expect(rec).toMatchObject({ type: 'Tax', amount: 7120, operationId: m.ids!.operationId, ledgerEntryId: m.ids!.entryId });
     expect(mutations.saveVehicle(null, { name: 'x', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 0, inspectionDue: null, displacement: 0 }, today)).toMatch(/排氣量/);
+  });
+
+  it('到期頁：設了共用牌照稅帳單的車不重複列牌照稅（同通知中心）；帳單暫停時改回車輛提醒', () => {
+    const d = home();
+    const vid = d.run(mutations.saveVehicle(null, { name: '家用車', model: '', year: null, plate: '', kind: 'Gasoline', odometer: 1000, inspectionDue: null, displacement: 1798, use: 'private' }, today)).ids!.id as string;
+    const day = '2027-04-20';
+    const tax = () => dueViews(d.s, day).filter((x) => x.vehicle?.upcoming.kind === 'licenseTax').length;
+    expect(tax()).toBe(1);
+    d.run(mutations.saveBill(null, fields({ name: '家用車牌照稅', kind: 'Tax', category: 'tax', taxKey: 'licenseTax', vehicleId: vid, frequency: 'Yearly', months: [4], dueDay: 30, windowStart: 1, amount: 7120, startDate: '2000-01-01' }), null));
+    expect(tax()).toBe(0);
+    d.run(mutations.pauseBill(billOf(d)[0], false) as Mutation);
+    expect(tax()).toBe(1);
   });
 
   it('issue 165-B：綁的車已出售或刪除時，帳單不提醒、不列待繳；恢復使用照常；帳單的暫停不動', () => {

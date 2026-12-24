@@ -4,6 +4,7 @@
  */
 import { addDays, ASSET_EVENT_LABEL, formatQuantity, toBase, upcomingFor, warrantyState, type AssetEventType, type Upcoming } from '@home/shared';
 import { activeVehicles, kmPerDay, policiesOf, serviceItemsOf } from '../modules/vehicle/data';
+import { billTaxVehicles, billViews } from '../modules/ledger/bills';
 import { itemViews, remainingByBatch, type AssetEventRow, type AssetRow, type BatchRow, type ItemRow, type ScheduleRow, type TxRow } from '../modules/inventory/data';
 import type { DepositRow } from '../modules/plans/data';
 import type { AliasRow, BarcodeRow } from '../modules/inventory/scan';
@@ -217,8 +218,11 @@ export function dueViews(s: SyncState, today: string): DueView[] {
   }
   // 車輛（模組啟用時）：30 天內到期或已「快到了／已過期」的項目
   const vehicleOn = liveRows<{ key: string; isEnabled: boolean }>(s, 'module').some((m) => m.key === 'vehicle' && m.isEnabled);
+  // 設了共用固定支出（牌照稅、燃料費）的車改由繳費提醒，這裡不重複列（同通知中心，#81）
+  const byBill = vehicleOn ? billTaxVehicles(billViews(s, null, null)) : new Set<string>();
   for (const v of vehicleOn ? activeVehicles(s) : []) {
     for (const u of upcomingFor(v, policiesOf(s, v.id), serviceItemsOf(s, v.id), today, kmPerDay(s, v, today))) {
+      if ((u.kind === 'licenseTax' || u.kind === 'fuelFee') && byBill.has(`${v.id}:${u.kind}`)) continue;
       const date = u.date ?? today;
       if (date > limit && u.status === 'ok') continue;
       const d = dayDiff(today, date);
