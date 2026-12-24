@@ -40,12 +40,12 @@ import { appModules } from '../modules/registry';
 import { forgetPhotos } from './photos';
 import { suggestMemoryKey } from './suggest';
 import { abandonRotation, applyReceived, finishRotation, hardwareAgree, householdGrants, legacyGrants, opFilter, recipientLabels, removedHere, seenUpTo, trustState } from './householdRotation';
-
-/** 這個家庭引用的照片雜湊（各模組的 `photos` 掛勾；模組停用也照樣同步與清除） */
-const photoHashesOf = (s: SyncState): string[] => Array.from(new Set(appModules().flatMap((m) => m.photos?.(s) ?? []).filter(Boolean)));
 import { normalizeSecret, personalKeysToTry, personalRing, random, runSync, withRing, secretKey, snapshotKey, subscribe, type HouseholdSecret, type SnapshotStore, type SyncStatusInfo } from './syncManager';
 
 export type { MemberView, RotationResult } from './sessionTypes';
+
+/** 這個家庭引用的照片雜湊（各模組的 `photos` 掛勾；模組停用也照樣同步與清除） */
+const photoHashesOf = (s: SyncState): string[] => Array.from(new Set(appModules().flatMap((m) => m.photos?.(s) ?? []).filter(Boolean)));
 
 const NO_ROTATION: RotationResult = { householdRotated: false, recipients: [], missingMembers: [], pending: false };
 
