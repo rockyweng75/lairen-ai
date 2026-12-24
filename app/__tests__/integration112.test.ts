@@ -116,6 +116,11 @@ describe('#112 借用到期提醒與今天頁待處理', () => {
     const titles = candidates(d.s, rulesOf(d.s), today, undefined, undefined, src).filter((n) => n.category === 'Loan').map((n) => n.title);
     expect(titles).toEqual(['李家借的「電鑽」明天到期', '向陳家借的「露營帳篷」已逾期 2 天', '張家想借「梯子」']);
   });
+  it('借出中的物品被刪除：照樣提醒（東西還在對方那裡），名稱用刪除前的', () => {
+    const { d, circle, cache, drillId } = scenario();
+    d.run({ label: '刪除', ops: [{ entity: 'item', entityId: drillId, kind: 'delete', fields: {} }] } as Mutation);
+    expect(loanSources(d.s, [circle], cache).lent).toEqual([expect.objectContaining({ id: 'L1', itemName: '電鑽' })]);
+  });
   it('封鎖的家庭、已回覆的申請、歸還後都不再提醒', () => {
     const { d, circle, cache, ladderId } = scenario();
     expect(loanSources(d.s, [{ ...circle, blocked: ['zhang-home', 'chen-home'] }], cache)).toMatchObject({ borrowed: [], requests: [] });

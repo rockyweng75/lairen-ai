@@ -11,7 +11,8 @@ import { itemViews } from '../../modules/inventory/data';
 import { mutations } from '../../data/mutations';
 import { useSession } from '../../data/session';
 import { liveRows } from '../../data/sync';
-import { vehicles } from '../../modules/vehicle/data';
+import { activeVehicles, vehicles } from '../../modules/vehicle/data';
+import { isModuleOn } from '../../data/modules';
 import { ContactActions } from '../../features/contacts/ContactActions';
 import { useTheme } from '../../theme';
 
@@ -71,11 +72,14 @@ export default function Contacts() {
     for (const p of liveRows<{ id: string; title: string }>(sync, 'planEvent')) m.set(`plan:${p.id}`, p.title);
     return m;
   }, [sync]);
+  // 可連結的對象：只列模組有開的；車輛只列使用中的（issue 165-B，已連結的舊車仍顯示在聯絡人上）
   const linkChoices = useMemo(() => [
-    ...itemViews(sync).filter((i) => i.trackingType === 'Asset').slice(0, 30).map((i) => ({ type: 'item' as const, id: i.id, label: i.name })),
-    ...vehicles(sync).slice(0, 10).map((v) => ({ type: 'vehicle' as const, id: v.id, label: v.name })),
-    ...liveRows<{ id: string; title: string }>(sync, 'planEvent').slice(0, 30).map((p) => ({ type: 'plan' as const, id: p.id, label: p.title })),
+    ...(isModuleOn(sync, 'inventory') ? itemViews(sync).filter((i) => i.trackingType === 'Asset').slice(0, 30).map((i) => ({ type: 'item' as const, id: i.id, label: i.name })) : []),
+    ...(isModuleOn(sync, 'vehicle') ? activeVehicles(sync).slice(0, 10).map((v) => ({ type: 'vehicle' as const, id: v.id, label: v.name })) : []),
+    ...(isModuleOn(sync, 'plans') ? liveRows<{ id: string; title: string }>(sync, 'planEvent').slice(0, 30).map((p) => ({ type: 'plan' as const, id: p.id, label: p.title })) : []),
   ], [sync]);
+  // 已連結但不在選項裡的（停用的車、關閉模組的對象、已刪除）也列出，才取消得掉
+  const formChoices = form ? [...linkChoices, ...form.links.filter((x) => !linkChoices.some((l) => l.type === x.type && l.id === x.id)).map((x) => ({ ...x, label: names.get(`${x.type}:${x.id}`) ?? '（已刪除）' }))] : linkChoices;
 
   const edit = (c: ContactView) => {
     setError(undefined);
@@ -231,11 +235,11 @@ export default function Contacts() {
                   <Chip label="私人（只有我看得到）" icon={form.private ? 'check' : undefined} selected={form.private} onPress={() => set({ private: !form.private })} testID="contact-private" />
                 </View>
                 <Text style={[t.type.caption, { color: t.c.muted }]}>{form.private ? '私人聯絡人用你的個人金鑰加密，只在你自己的裝置之間同步，家人看不到。' : '會同步給家人。緊急聯絡人會出現在生活資訊今天頁，一鍵撥號。'}</Text>
-                {linkChoices.length ? (
+                {formChoices.length ? (
                   <View style={{ gap: t.space[1] }}>
                     <Text style={[t.type.label, { color: t.c.ink2 }]}>連結到設備、車輛或行程</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                      {linkChoices.map((l) => {
+                      {formChoices.map((l) => {
                         const on = form.links.some((x) => x.type === l.type && x.id === l.id);
                         return <Chip key={`${l.type}:${l.id}`} icon={l.type === 'item' ? 'asset' : l.type === 'vehicle' ? 'car' : 'calendar'} label={l.label} selected={on}
                           onPress={() => set({ links: on ? form.links.filter((x) => !(x.type === l.type && x.id === l.id)) : [...form.links, { type: l.type, id: l.id }] })} testID={`contact-link-${l.label}`} />;

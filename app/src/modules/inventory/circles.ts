@@ -359,9 +359,11 @@ export async function removeCircleLocal(cid: string, householdId: string): Promi
  */
 export function loanSources(s: SyncState, circles: CircleState[], c: CircleCache): LoanSources {
   const items = new Map(liveRows<{ id: string; name: string }>(s, 'item').map((i) => [i.id, i.name]));
+  // 借出中的物品被刪除：東西還在對方那裡，照樣提醒，名稱從刪除前的紀錄取
+  const anyName = (id: string) => items.get(id) ?? (s.entities.item?.[id] as { name?: string } | undefined)?.name ?? '物品';
   const loans = liveRows<LoanRow>(s, 'circleLoan');
   const nickOf = (cid: string, h: string) => c[cid]?.[h]?.feed.nick ?? circles.find((x) => x.id === cid)?.members.find((m) => m.household === h)?.nick ?? '親友';
-  const lent: LoanDue[] = loans.filter((l) => l.status === 'lent').map((l) => ({ id: l.id, circle: l.circle, itemId: l.itemId, itemName: items.get(l.itemId) ?? '物品', nick: l.borrowerNick || nickOf(l.circle, l.borrower), dueDate: l.dueDate ?? null }));
+  const lent: LoanDue[] = loans.filter((l) => l.status === 'lent').map((l) => ({ id: l.id, circle: l.circle, itemId: l.itemId, itemName: anyName(l.itemId), nick: l.borrowerNick || nickOf(l.circle, l.borrower), dueDate: l.dueDate ?? null }));
   const borrowed: LoanDue[] = [];
   const requests: LoanAsk[] = [];
   for (const st of circles) {
