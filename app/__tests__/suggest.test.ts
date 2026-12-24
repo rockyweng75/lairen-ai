@@ -73,7 +73,8 @@ describe('主動提醒 App 端（#109）', () => {
     expect(sugs(d, mom).find((s) => s.title === '繳電費')!.actions[0].type).toBe('completeTodo');
     expect(sugs(d, mom).find((s) => s.kind === 'budget')!.actions[0]).toMatchObject({ label: '查看明細', href: '/ledger/budget' });
     expect(warrantyFacts(d.s, today)[0]).toMatchObject({ source: `wty:${a.assetId}`, kind: 'care', href: `/asset/${a.itemId}` });
-    expect(sugs(d).some((s) => s.title === '冷氣保固快到期')).toBe(true);
+    // 保固通知與保固建議同一個來源，只留一張（第十九輪）
+    expect(sugs(d).filter((s) => s.source === `wty:${a.assetId}`).map((s) => s.kind)).toEqual(['care']);
   });
 
   it('不要再提醒這類、處理後隱藏', () => {
