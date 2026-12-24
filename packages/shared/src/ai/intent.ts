@@ -136,7 +136,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
 - purchase：買了東西（item、amount 元、quantity/unit、store）。
 - consume：用掉、拿走、吃掉物品；discard：丟掉、過期、壞掉的耗材。
 - asset_event：家電設備保養清洗（maintenance）或維修（repair），asset 填設備。
-- ledger_entry：記一筆收支，沒有買物品（「午餐 120」「薪水入帳 52000」「電費 1350」）。category：dining/daily/home/transport/utility/fun/other/salary/sell/otherInc；說「個人帳」personal=true。
+- ledger_entry：記一筆收支，沒有買物品（「午餐 120」「薪水入帳 52000」「電費 1350」）。category：dining/daily/home/transport/utility/housing/telecom/insurance/tax/education/fun/other/salary/sell/otherInc；說「個人帳」personal=true。
 - vehicle_event：加油（Fuel）、充電、保養換機油（Service）、維修、停車費；里程填 odometer。
 - plan_event：未來的行程或紀念日（title、date、time；生日紀念日 repeat=Yearly）。
 - meal_rsvp：今天或明天回不回家吃飯（attend）。

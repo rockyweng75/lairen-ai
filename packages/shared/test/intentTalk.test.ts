@@ -109,6 +109,17 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('外面冷嗎')).toMatchObject({ intent: 'life_query', topic: 'weather' });
     expect(p('晚餐吃啥')).toMatchObject({ intent: 'tool', tool: 'dinner' });
   });
+  it('第三十四輪：記帳分類跟上家計簿細分（居住、電信網路、保險、稅費、教育）；清單加', () => {
+    const c = (s: string) => p(s).category;
+    expect(c('房租 18000')).toBe('housing');
+    expect(c('電話費 899')).toBe('telecom');
+    expect(c('保費 12000')).toBe('insurance');
+    expect(c('房屋稅 3200')).toBe('tax');
+    expect(c('學費 30000')).toBe('education');
+    expect(c('中餐 150')).toBe('dining');
+    expect(c('退稅 5000')).toBe('otherInc');
+    expect(p('清單加牛奶')).toMatchObject({ intent: 'shopping_add', item: '牛奶' });
+  });
 });
 
 describe('對話輔助', () => {

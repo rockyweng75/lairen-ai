@@ -373,7 +373,7 @@ describe('沒有 AI 模型：名詞同義說法（商店、帳單、分類、稱
     expect(c('健身房 1200')).toBe('fun');
     expect(c('Spotify 149')).toBe('fun');
     expect(c('牙醫 500')).toBe('other');
-    expect(c('有線電視 600')).toBe('utility');
+    expect(c('有線電視 600')).toBe('telecom');
   });
   it('蔬果肉品的台灣說法', () => {
     expect(pickItem('土豆還剩多少', ['花生', '馬鈴薯'])).toBe('花生');

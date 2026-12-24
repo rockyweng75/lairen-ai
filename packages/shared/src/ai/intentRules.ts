@@ -206,13 +206,19 @@ export const LEDGER_WORDS: Array<[string, 'Income' | 'Expense', RegExp]> = [
   ['salary', 'Income', /薪水|薪資|月薪|年終|獎金|加班費/],
   ['sell', 'Income', /賣了|賣掉|轉賣|二手賣/],
   ['otherInc', 'Income', /收入|紅包收|收到|[^給]{1,4}給我?紅包|給我\s*\d|還我|還錢給我|退款|退稅|利息|股利|入帳|中獎|零用錢收/],
-  ['dining', 'Expense', /早餐|午餐|晚餐|宵夜|消夜|早午餐|早點|午飯|晚飯|點心|零食|飲料|咖啡|便當|吃飯|聚餐|外送|外帶|下午茶|餐廳|手搖|火鍋|燒肉|吃到飽|麥當勞|肯德基|摩斯|Uber Eats|foodpanda|麵|飯/],
+  ['dining', 'Expense', /早餐|午餐|中餐|晚餐|宵夜|消夜|早午餐|早點|午飯|晚飯|點心|零食|飲料|咖啡|便當|吃飯|聚餐|外送|外帶|下午茶|餐廳|手搖|火鍋|燒肉|吃到飽|麥當勞|肯德基|摩斯|Uber Eats|foodpanda|麵|飯/],
   ['transport', 'Expense', /交通|驗車|計程車|小黃|taxi|Taxi|捷運|公車|高鐵|台鐵|火車票|車票|機票|悠遊卡|一卡通|儲值|Uber|uber|客運|YouBike|youbike|微笑單車|共享機車|WeMo|GoShare|過路費|ETC|eTag/],
-  ['utility', 'Expense', /電費|水費|瓦斯|天然氣|台電|自來水|網路費|寬頻|電話費|手機費|電信費|月租費|第四台|有線電視/],
+  ['utility', 'Expense', /電費|水費|瓦斯|天然氣|台電|自來水/],
+  // 家計簿後來細分的分類（居住、電信網路、保險、稅費、教育）
+  ['telecom', 'Expense', /網路費|寬頻|電話費|手機費|電信費|月租費|第四台|有線電視/],
+  ['housing', 'Expense', /管理費|房租|房貸|租金/],
+  ['insurance', 'Expense', /保費|保險|健保|勞保|國民年金/],
+  ['tax', 'Expense', /稅/],
+  ['education', 'Expense', /學費|補習|安親|才藝|課本|教材/],
   ['fun', 'Expense', /電影|KTV|門票|遊戲|電玩|旅遊|旅行|住宿|訂房|訂閱|Netflix|Disney|Spotify|YouTube|唱歌|展覽|演唱會|健身房|健身|按摩/],
   ['home', 'Expense', /家具|家電|五金|裝潢|修繕|搬家/],
   ['daily', 'Expense', /日用品|雜貨|生活用品|衛生用品/],
-  ['other', 'Expense', /管理費|房租|租金|保費|保險|學費|補習|安親|醫藥|看診|掛號|診所|牙醫|藥|紅包|禮金|奠儀|捐款|借/],
+  ['other', 'Expense', /醫藥|看診|掛號|診所|牙醫|藥|紅包|禮金|奠儀|捐款|借/],
 ];
 function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   if (/買了|買到|購買|採購|買/.test(t) && !/買單/.test(t)) return null;
@@ -243,7 +249,7 @@ function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
   if (/買了|買到|已經買|剛買|買單|[?嗎]|什麼|哪/.test(t)) return null;
   if (/(?:NT\$|\$)\s*\d|\d\s*(?:元|塊)|花了?\s*\d/.test(t)) return null;
   const body = (t.match(new RegExp(`^(?:幫我)?(?:把)?(.+?)(?:加到|加入|加進|放進|放到|列入)${LIST_WORD}`))?.[1]
-    ?? t.match(new RegExp(`^${LIST_WORD}(?:加上?|加入|新增|要)(.+)$`))?.[1]
+    ?? t.match(new RegExp(`^(?:${LIST_WORD}|清單)(?:加上?|加入|新增|要)(.+)$`))?.[1]
     ?? t.match(/(?:記得|要|得|該|需要|幫我|順便|再)(?:去)?買(.+)$/)?.[1]
     ?? t.match(/(?:明天|後天|大後天|今晚|晚點|等一下|待會|下班|週末|(?:下|這)?(?:週|周|禮拜|星期)[一二三四五六日天])(?:要|會)?(?:去)?[^買]{0,6}?買(.+)$/)?.[1]
     ?? t.match(/^(.+?)(?:快沒了|快用完了?|快不夠了?|剩不多了?|快見底了?)$/)?.[1]) ?? null;
