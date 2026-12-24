@@ -749,7 +749,7 @@
     if (furnAnim && !(act && act.fu)) furnReset();
     hideShadow = false;
     evoGlow = 0;
-    let piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
+    let rockA = 0, rockX = 0, rockY = 0, piv = false, y = 0, sx = 1, sy = 1, rot = 0, earA = 0, em = 'open', wag = false, look = 0, mopen = false, aL = Math.sin(t * 2) * 4, aR = -Math.sin(t * 2) * 4, flap = Math.sin(t * 3) * 8, fL = 0, fR = 0;
     /* 落地前腳（貓、狗、貓科、獼猴、鹿；data-leg＝腳掌到肩膀的距離）：lL／lR＝原地抬起（踩踩）、cL／cR＝腳柱縮短（斜舉時往鏡頭前彎）、dL／dR＝左右移、tk＝收到胸下 */
     const LEG = !!(R.al && R.al.dataset.leg); let lL = 0, lR = 0, dL = 0, dR = 0, cL = 0, cR = 0, tk = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
@@ -1202,7 +1202,8 @@
           /* 地墊、坐墊、懶骨頭：躺下前先原地轉兩圈 */
           if (!RM && LIEON[act.fk] && ph === 'mid' && pm < 0.22) act.face = Math.floor(pm / 0.055) % 2 ? -1 : 1;
         }
-        if (!RM && fu.fx === 'rock') { rot += Math.sin(t * 2.4) * 6 * qA; furnFx(fa, null, `rotate(${r(Math.sin(t * 2.4) * 6 * qA)}deg)`); }
+        /* 搖椅、搖籃：寵物跟傢俱繞同一個支點（傢俱底部中心）一起搖，躺著的姿勢也一樣 */
+        if (!RM && fu.fx === 'rock') { rockA = Math.sin(t * 2.4) * 6 * qA; rockX = PX; rockY = 254 + FD; furnFx(fa, null, `rotate(${r(rockA)}deg)`); }
         if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { const sa = FHB.mount === 'lumber' ? 1.6 : 1; walkX = act.from + Math.sin(t * 2.2) * 3 * sa * qA + (TR ? PX - act.from : 0); rot += Math.sin(t * 2.2) * 8 * sa * qA; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * sa * qA)}deg)`); }
         if (TR && !(fu.fx === 'sway' || act.fk === 'seesaw' || act.fk === 'swing')) walkX = PX;
         const TK = act.trick;
@@ -1550,7 +1551,7 @@
       }
     }
     y += PET_FAR_DY * farK;
-    $('pp').setAttribute('transform', `translate(${r(walkX)},${r(255 + y)})${furnK < 0.999 ? ` scale(${r(furnK * 100) / 100})` : ''}`);
+    $('pp').setAttribute('transform', `${rockA ? `rotate(${r(rockA * 10) / 10},${r(rockX)},${r(rockY)}) ` : ''}translate(${r(walkX)},${r(255 + y)})${furnK < 0.999 ? ` scale(${r(furnK * 100) / 100})` : ''}`);
     // 鏡頭跟著寵物平移（viewBox 寬＝依畫面比例）；拖曳環顧時暫停跟隨
     if (!AR) {
       const W = SVG.clientWidth || innerWidth || 400, Hh = SVG.clientHeight || innerHeight || 300, vw = Math.min(400, 300 * W / Hh);
