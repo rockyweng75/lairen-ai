@@ -1,4 +1,4 @@
-import { LIFE_LINK_SOURCES, linkScreenHref, quickCommandsFor, todayTaipei, type IntentModule, type LinkResult, type QuickCommand } from '@home/shared';
+import { LIFE_LINK_SOURCES, linkScreenHref, linkScreenModule, quickCommandsFor, todayTaipei, type IntentModule, type LinkResult, type QuickCommand } from '@home/shared';
 import { usePathname, useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View, type TextInputInstance } from 'react-native';
@@ -9,7 +9,7 @@ import { shoppingCard } from '../data/assistant';
 import { contactViews } from '../data/contacts';
 import { contextFromPath, EMPTY_RECENT, hitKindLabel, itemSuggestions, pushRecent, RECENT_KEY, routeInput, searchAll, togglePin, visibleRecent, type RecentState } from '../data/lairen';
 import { isModuleOn } from '../data/modules';
-import type { LockKey } from '../data/moduleLock';
+import { lockName, type LockKey } from '../data/moduleLock';
 import { persist } from '../data/persist';
 import { pickPhoto } from '../data/pickPhoto';
 import { useSession } from '../data/session';
@@ -150,9 +150,13 @@ function LairenPanel({ request, onClose }: { request: LairenOpen & { at: number 
       case 'search':
         setText(c.q);
         return;
-      case 'open':
+      case 'open': {
+        // 和 life/ 一樣：模組沒開啟就不開（上鎖的由 ModuleGate 要求解鎖）
+        const mod = linkScreenModule(c.screen);
+        if (mod && !enabled(mod)) { setNotice(`${lockName(mod as LockKey)}模組沒有開啟`); return; }
         go(linkScreenHref(c.screen));
         return;
+      }
       case 'life':
         if (!enabled('life')) { setNotice('生活資訊模組沒有開啟'); return; }
         go(LIFE_LINK_SOURCES[c.source].href);

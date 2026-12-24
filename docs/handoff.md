@@ -144,7 +144,7 @@ lairen-ai/
 - 需實機：「Hey Google，打開來人啊」、語音招呼播放（系統文字轉語音、台灣中文語音）、念完自動聆聽
 
 **連結指令**（#110，`lairen://`；設定 → 進階 → 連結指令）
-- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts（#106 起開啟通訊錄）、電子寵物 pet、小工具 tools、家庭訊息 messages>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
+- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts（#106 起開啟通訊錄）、電子寵物 pet、小工具 tools、家庭訊息 messages、快到期 due、通知 notifications；所屬模組沒開啟時不開，提示「◯◯模組沒有開啟」>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
 - [x] 一律只帶入：寫入類產生確認卡並標示「來自其他 App 的指令」；惡意或不認得的參數整個拒絕，只顯示原因
 - [x] 長度上限、去除控制字元、不接受金鑰與同步設定類參數；上鎖模組先解鎖；個人帳不能由外部開啟
 - [x] 長按圖示捷徑：記一筆、加入採購、問來人、拍照記帳

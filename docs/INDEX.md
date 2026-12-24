@@ -51,7 +51,7 @@
 - L969 支持開發、未來計畫、許願板（#55-A）
 - L980 使用聲明與法律文件（#90）
 
-## docs/security.md（66 KB，455 行）
+## docs/security.md（66 KB，456 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -95,13 +95,13 @@
 - L353 11. 親友圈（#95，需統籌確認）
 - L366 12. 線上模型送出範圍的最後過濾（#112）
 - L379 13. 連結指令與外部輸入（#110，`@home/shared` `deeplink.ts`、`app/src/app/+native-intent.tsx`、`app/src/app/ask.tsx`）
-- L395 14. 安全等級（#59，需統籌確認）
-  - L397 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
-  - L409 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
-  - L422 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
-  - L431 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
-- L439 15. 家庭訊息（issue 104-A）
-- L446 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
+- L396 14. 安全等級（#59，需統籌確認）
+  - L398 14.1 「最高」：安全晶片內的裝置身分金鑰（`app/modules/expo-device-identity`、`app/src/data/identity.ts`、`@home/shared` `sync/identity.ts`）
+  - L410 14.2 同步中繼的裝置簽章請求（`@home/shared` `sync/relaySign.ts`、`relay/src/server.ts`、`app/src/data/relayAuth.ts`）
+  - L423 14.3 家庭規則「新裝置加入需要硬體證明」（`@home/shared` `sync/attestation.ts`、`sync/householdSecurity.ts`、`app/src/data/householdRules.ts`）
+  - L432 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
+- L440 15. 家庭訊息（issue 104-A）
+- L447 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
 
 ## docs/sync-design.md（33 KB，262 行）
 
@@ -126,7 +126,7 @@
 - L245 8. 實作狀態（2026-11-13）
 - L259 9. 待確認
 
-## docs/handoff.md（63 KB，573 行）
+## docs/handoff.md（64 KB，573 行）
 
 - L6 1. 範圍與里程碑
 - L20 2. 專案結構
@@ -174,7 +174,7 @@
   - L128 公開 JSON
   - L137 擁有者操作
 
-## docs/progress.md（169 KB，1134 行）
+## docs/progress.md（169 KB，1140 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -288,3 +288,4 @@
 - L1120 2026-12-24 落後檢視（第五輪）
 - L1125 2026-12-24 落後檢視（第六輪）
 - L1130 2026-12-24 落後檢視（第七輪）
+- L1135 2026-12-24 落後檢視（第八輪）
