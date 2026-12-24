@@ -19,6 +19,11 @@ describe('#110 連結指令解析', () => {
   it('App Links 與路由形式', () => {
     expect(ok('https://lairen.example/ask?text=hi')).toMatchObject({ kind: 'ask', text: 'hi' });
     expect(ok('/open/plans')).toEqual({ kind: 'open', screen: 'plans' });
+    // 後來加入的畫面：電子寵物、小工具、家庭訊息
+    expect(ok('lairen://open/pet')).toEqual({ kind: 'open', screen: 'pet' });
+    expect(ok('lairen://open/tools')).toEqual({ kind: 'open', screen: 'tools' });
+    expect(ok('lairen://open/messages')).toEqual({ kind: 'open', screen: 'messages' });
+    expect(linkScreenHref('messages')).toBe('/messages');
     expect(ok('lairen:///search?q=米')).toEqual({ kind: 'search', q: '米' });
   });
   it('去除控制字元與方向控制字元', () => {

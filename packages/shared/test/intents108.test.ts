@@ -62,6 +62,13 @@ describe('加入採購與待辦', () => {
     expect(p('去吃飯').intent).not.toBe('navigate');
     expect(intentModuleKey({ intent: 'navigate', target: 'pet' })).toBe('pet');
   });
+  it('開家庭訊息（issue 104-A）；「傳訊息給媽媽」仍是聯絡', () => {
+    expect(p('開家庭訊息')).toMatchObject({ intent: 'navigate', target: 'messages' });
+    expect(p('看訊息')).toMatchObject({ intent: 'navigate', target: 'messages' });
+    expect(p('傳訊息給媽媽').intent).toBe('contact_action');
+    expect(intentModuleKey({ intent: 'navigate', target: 'messages' })).toBeNull();
+    expect(parseIntentJson('{"intent":"navigate","target":"messages"}')).toMatchObject({ ok: true, intent: { target: 'messages' } });
+  });
   it('線上模型輸出：新意圖的必要欄位', () => {
     expect(parseIntentJson('{"intent":"shopping_add","item":"牛奶","quantity":2,"unit":"瓶"}')).toMatchObject({ ok: true, intent: { item: '牛奶', quantity: 2 } });
     expect(parseIntentJson('{"intent":"todo","title":"倒垃圾","date":null}')).toMatchObject({ ok: true, intent: { title: '倒垃圾' } });

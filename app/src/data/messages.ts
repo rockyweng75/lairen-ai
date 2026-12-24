@@ -1,4 +1,5 @@
-import { canSeeThread, threadList, unreadIn, type MessageLike, type MessageReadLike } from '@home/shared';
+import { canSeeThread, threadList, unreadIn, type MessageLike, type MessagePushPrefs, type MessageReadLike } from '@home/shared';
+import { persist } from './persist';
 import { liveRows, type SyncState } from './sync';
 
 /**
@@ -19,3 +20,14 @@ export function unreadTotal(s: SyncState, me: string): number {
   const reads = messageReads(s);
   return [...new Set(rows.map((m) => m.thread))].reduce((n, t) => n + unreadIn(rows, reads, t, me), 0);
 }
+
+// ── 訊息推播開關（只存在這台裝置、不同步；沒設定＝開） ──
+const PUSH_PREFS = 'message.prefs';
+const pushListeners = new Set<() => void>();
+export const loadMessagePushPrefs = async (): Promise<MessagePushPrefs> => (await persist.read<MessagePushPrefs>(PUSH_PREFS).catch(() => null)) ?? {};
+export async function saveMessagePushPrefs(p: MessagePushPrefs): Promise<void> {
+  await persist.write(PUSH_PREFS, p).catch(() => {});
+  pushListeners.forEach((cb) => cb());
+}
+/** 開關改變時通知推播排程重排 */
+export const onMessagePushPrefs = (cb: () => void) => { pushListeners.add(cb); return () => { pushListeners.delete(cb); }; };

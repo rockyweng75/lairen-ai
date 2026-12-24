@@ -144,7 +144,7 @@ lairen-ai/
 - 需實機：「Hey Google，打開來人啊」、語音招呼播放（系統文字轉語音、台灣中文語音）、念完自動聆聽
 
 **連結指令**（#110，`lairen://`；設定 → 進階 → 連結指令）
-- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts（#106 起開啟通訊錄）>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
+- [x] `ask?text=`（含 `voice=1` 直接聆聽、`photo=1` 開相機）、`record?text=`、`add-shopping?item=&qty=&unit=`、`search?q=`、`open/<家計簿 ledger、物品 items、採購 shopping、計劃 plans、車輛 vehicle、生活資訊 life、通訊錄 contacts（#106 起開啟通訊錄）、電子寵物 pet、小工具 tools、家庭訊息 messages>`、`life/<weather、air、oil、invoice、suspension、transit、holiday>`；App Links 形式（https 路徑）同一套解析
 - [x] 一律只帶入：寫入類產生確認卡並標示「來自其他 App 的指令」；惡意或不認得的參數整個拒絕，只顯示原因
 - [x] 長度上限、去除控制字元、不接受金鑰與同步設定類參數；上鎖模組先解鎖；個人帳不能由外部開啟
 - [x] 長按圖示捷徑：記一筆、加入採購、問來人、拍照記帳
@@ -162,7 +162,7 @@ lairen-ai/
 
 **「來人」統一入口**（#107，`features/Lairen.tsx`、`data/lairen.ts`；取代助手分頁與重複入口）
 - [x] 底部分頁（#63 全 App 統一）正中間「來人」按鈕：點一下開半頁面板、按住直接說話；物品頁與設備頁頁首「問來人」
-- [x] 萬用輸入列即時分區：快速指令（`QUICK_COMMANDS`，與 #108 共用）、搜尋結果（物品、設備、共用帳目、行程、車輛；本機搜尋）、問來人（本機 Gemini → 線上模型 → 內建規則）、最近（本機，長按釘選）
+- [x] 萬用輸入列即時分區：快速指令（`QUICK_COMMANDS`，與 #108 共用）、搜尋結果（物品、設備、共用帳目、共用固定支出、行程、紀念日、車輛、寵物、聯絡人；本機搜尋）、問來人（本機 Gemini → 線上模型 → 內建規則）、最近（本機，長按釘選）
 - [x] 輸入分流：看得懂的指令「問來人」排第一；有搜尋結果時搜尋排第一
 - [x] 情境感知：家計簿 → 記一筆、車輛 → 加油、物品頁 → 問這個物品；情境標籤可移除
 - [x] AI 確認卡在面板內確認寫入（mutations），面板內提示列完成式＋「復原」；「全頁對話」開 /assistant（同一份對話）
@@ -419,7 +419,8 @@ lairen-ai/
 - [x] 傳訊息、附上物品或行程（點了開物品頁／待辦／月曆）、長按收回（可復原）
 - [x] 已讀：全家「已讀 N」、私訊「已讀」；頁首顯示即時同步或上次同步時間
 - [x] 私訊逐裝置加密：第三位家人看不到對話、解不開；新裝置看不到加入前的私訊（顯示說明）
-- [x] 新訊息推播（私訊不顯示內容）
+- [x] 新訊息推播（私訊不顯示內容）；通知設定「家庭訊息」可分別關閉全家對話、私訊推播（只存在這台裝置，可復原）
+- [x] 助手「開訊息」、連結指令 `lairen://open/messages`
 - [x] 單元測試 shared `messages.test.ts`、app `messages.test.ts`；e2e `messages.web.js`
 - [ ] 實機：推播、鍵盤遮擋輸入框、只用雲端硬碟時的延遲
 - [ ] 104-B 區網直連／Nearby（原生模組，另開 PR）

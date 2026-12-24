@@ -24,7 +24,7 @@ export const INTENTS: readonly IntentKind[] = [
 export type VehicleRecordKind = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Parking';
 export type LifeTopic = 'weather' | 'rain' | 'air' | 'oil' | 'suspension' | 'invoice' | 'rail' | 'bus' | 'holiday' | 'alert' | 'uv' | 'sun' | 'almanac' | 'festival';
 export type NavTarget = 'ledger' | 'budget' | 'report' | 'items' | 'shopping' | 'locations' | 'plans' | 'todos' | 'vehicle' | 'life' | 'due' | 'notifications' | 'settings' | 'circles' | 'contacts' | 'history'
-  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices';
+  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices' | 'messages';
 export type ToolKind = 'timer' | 'dinner';
 export type MealKind = 'breakfast' | 'lunch' | 'dinner';
 export type PlanRepeat = 'None' | 'Weekly' | 'Monthly' | 'Yearly';
@@ -108,6 +108,8 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
   tools: { label: '小工具', href: '/tools', module: null, words: ['小工具', '工具'] },
   scan: { label: '掃描', href: '/scan', module: 'inventory', words: ['掃描', '掃條碼', '掃發票', '掃收據'] },
   devices: { label: '我的裝置', href: '/devices', module: null, words: ['我的裝置', '裝置'] },
+  // issue 104-A 家庭訊息；「傳訊息給媽媽」沒有開畫面的動詞，仍是聯絡
+  messages: { label: '家庭訊息', href: '/messages', module: null, words: ['家庭訊息', '家人訊息', '訊息', '聊天室'] },
 };
 
 export const LIFE_TOPIC_LABEL: Record<LifeTopic, string> = {

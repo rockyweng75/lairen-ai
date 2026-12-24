@@ -89,10 +89,14 @@ export function threadList(messages: MessageLike[], reads: MessageReadLike[], me
 
 /** 新訊息推播：別人傳的、還沒讀、最近 2 天內、還沒送過；私訊在鎖定畫面不顯示內容 */
 export interface MessagePush { id: string; at: number; title: string; body: string; keys: string[]; url: string }
-export function messagePushes(messages: MessageLike[], reads: MessageReadLike[], me: string, nowMs: number, delivered: ReadonlySet<string>, name: (id: string) => string): MessagePush[] {
+/** 這台裝置的訊息推播開關（只存在裝置、不同步）；沒設定＝開 */
+export interface MessagePushPrefs { family?: boolean; direct?: boolean }
+
+export function messagePushes(messages: MessageLike[], reads: MessageReadLike[], me: string, nowMs: number, delivered: ReadonlySet<string>, name: (id: string) => string, prefs: MessagePushPrefs = {}): MessagePush[] {
   const out: MessagePush[] = [];
   for (const m of messages) {
     if (m.from === me || !canSeeThread(m.thread, me) || m.sentAt <= readAtOf(reads, m.thread, me) || nowMs - m.sentAt > 2 * 86400000) continue;
+    if ((isDirect(m.thread) ? prefs.direct : prefs.family) === false) continue;
     const key = `msg:${m.id}`;
     if (delivered.has(key)) continue;
     const who = name(m.from);

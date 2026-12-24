@@ -19,8 +19,8 @@ JSON 欄位（沒提到的填 null，不要猜）：
  "vehicle","record_type":"Fuel|Charge|Service|Repair|Parking","odometer","liters",
  "time":"HH:MM","repeat":"None|Weekly|Monthly|Yearly",
  "meal":"breakfast|lunch|dinner","attend":布林,"bill_action":"remind|paid","due_day",
- "topic":"weather|rain|air|oil|suspension|invoice|fx|gold|rail|bus|holiday|alert",
- "contact","channel":"call|line|sms","target":"ledger|budget|report|items|shopping|locations|plans|todos|vehicle|life|due|notifications|settings|circles|contacts|history",
+ "topic":"weather|rain|air|oil|suspension|invoice|rail|bus|holiday|alert|uv|sun|almanac|festival",
+ "contact","channel":"call|line|sms","target":"ledger|budget|report|items|shopping|locations|plans|todos|vehicle|life|due|notifications|settings|circles|contacts|history|pet|meals|goals|polls|anniversaries|bills|insurance|tools|scan|devices|messages",
  "circle","direction":"lend|borrow","tool":"timer|dinner","minutes","goal_action":"deposit|create|query"}
 
 規則：
@@ -33,7 +33,7 @@ JSON 欄位（沒提到的填 null，不要猜）：
 - plan_event：未來的行程或紀念日（title、date、time；生日紀念日 repeat=Yearly）。
 - meal_rsvp：今天或明天回不回家吃飯（attend）。
 - bill：帳單提醒（「管理費 2000 每月 10 號」→remind、due_day）或已繳（「繳了電話費」→paid）。只說「電費 1350」是 ledger_entry。
-- life_query：問天氣、下雨、空氣、油價、停班停課、發票對獎、匯率、金價、火車、公車、放假。
+- life_query：問天氣、下雨、空氣、油價、停班停課、發票對獎、火車、公車、放假、紫外線、日出日落、農民曆、節日。
 - contact_action：打電話或傳訊息給某人（contact）。
 - navigate：打開某個畫面（target）。
 - circle_lend：把物品借給親友（direction=lend）或向親友借（borrow）。

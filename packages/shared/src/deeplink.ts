@@ -19,7 +19,7 @@ export const LIFE_LINK_SOURCES: Record<LifeLinkSource, { label: string; href: st
 };
 
 /** 外部可以直接開的畫面（家計簿只開共用帳；個人帳內容不能由外部開啟） */
-export const LINK_SCREENS = ['ledger', 'items', 'shopping', 'plans', 'vehicle', 'life', 'contacts'] as const;
+export const LINK_SCREENS = ['ledger', 'items', 'shopping', 'plans', 'vehicle', 'life', 'contacts', 'pet', 'tools', 'messages'] as const;
 export type LinkScreen = (typeof LINK_SCREENS)[number];
 
 export type LinkCommand =

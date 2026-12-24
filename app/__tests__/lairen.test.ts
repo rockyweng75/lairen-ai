@@ -1,6 +1,7 @@
 import { applyOp, emptyMaterialized, HlcClock, quickCommandsFor, type Op } from '@home/shared';
 import { contextFromPath, EMPTY_RECENT, itemSuggestions, pushRecent, RECENT_MAX, routeInput, searchAll, togglePin, visibleRecent } from '../src/data/lairen';
 import type { LockKey } from '../src/data/moduleLock';
+import type { BillFields } from '../src/modules/ledger/bills';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 
@@ -50,6 +51,20 @@ describe('＃107 本機搜尋', () => {
     const { d } = home();
     expect(searchAll(d.s, '衛生紙', { hidden: new Set<LockKey>(['ledger']), enabled: all }).map((h) => h.kind)).toEqual(['item', 'plan']);
     expect(searchAll(d.s, '衛生紙', { hidden: none, enabled: (m) => m !== 'plans' }).map((h) => h.kind)).toEqual(['item', 'entry']);
+  });
+  it('後來加入的資料也搜得到：固定支出、紀念日、寵物；個人固定支出與已移除成員的寵物不出現', () => {
+    const d = device();
+    const bill = { name: '電費', kind: 'Utility', category: 'utility', frequency: 'BiMonthly', months: [1, 3, 5, 7, 9, 11], dueDay: 15, windowStart: null, dueOffset: 0, amount: 1200, estimate: false, remindDays: [7, 1], paymentMethod: null, vehicleId: null, policyId: null, taxKey: null, startDate: today, active: true } satisfies BillFields;
+    d.run(mutations.saveBill(null, bill, null));
+    d.run(mutations.saveBill(null, { ...bill, name: '電費私帳' }, 'me', () => 'sealed'));
+    d.run(mutations.saveAnniversary(null, { name: '奶奶生日', kind: 'Birthday', month: 8, day: 15, lunar: true, remindDays: [] }, 2026));
+    d.run({ label: '成員', ops: [{ entity: 'member', entityId: 'mom', kind: 'create', fields: { displayName: '媽媽' } }] } as Mutation);
+    d.run({ label: '寵物', ops: [{ entity: 'pet', entityId: 'mom', kind: 'create', fields: { name: '糰子' } }, { entity: 'pet', entityId: 'gone', kind: 'create', fields: { name: '糰子二號' } }] } as Mutation);
+    expect(searchAll(d.s, '電費', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'bill', title: '電費', sub: '每兩個月・15 日', href: '/ledger/bills' })]);
+    expect(searchAll(d.s, '奶奶', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'anniversary', sub: '農曆 8/15', href: '/anniversaries' })]);
+    expect(searchAll(d.s, '糰子', { hidden: none, enabled: all })).toEqual([expect.objectContaining({ kind: 'pet', title: '糰子', sub: '媽媽的寵物', href: '/pet' })]);
+    expect(searchAll(d.s, '糰子', { hidden: new Set<LockKey>(['pet']), enabled: all })).toEqual([]);
+    expect(searchAll(d.s, '電費', { hidden: none, enabled: (m) => m !== 'ledger' })).toEqual([]);
   });
 });
 
