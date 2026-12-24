@@ -215,7 +215,7 @@ lairen-ai/
 **第一次使用**（Onboarding、EmptyHome）→ households、invitations、onboarding → Household、Location、Item、OnboardingTask
 - [x] 建立路徑 5 步（名稱、模組、權限、空間、物品）、加入路徑 2 步（邀請碼、名字）；物品可略過，邀請改在家庭與設定（e2e onboarding）
 - [x] 範本建立第一層位置與數量 0 的物品；食品預設追蹤效期（inventory、access 測試）
-- [ ] 首頁「開始使用」依完成狀態顯示，全部完成或隱藏後不再出現
+- [x] 首頁「開始使用」依完成狀態顯示，全部完成或隱藏後不再出現（全部完成時記成隱藏，之後家人被移出也不會再出現；e2e onboarding）
 - [ ] 每個空狀態說明「為什麼空」與「怎麼會有資料」
 
 ### 居家倉管
@@ -226,21 +226,21 @@ lairen-ai/
 - [x] 「庫存不足」列「加採購」一步寫入採購清單、Toast 可復原；「效期待補」2 件以上「一次補」：每列 +3／+7／+14 天／自訂、「全部」一次套用，補 3 件 4 步，同一 Mutation 可一次復原（#62）
 
 **物品清單**（Items）→ items → Item、Batch、Asset、AssetDocument
-- [ ] 搜尋名稱與標籤；耗材／設備分段切換
-- [ ] 左滑露出編輯／刪除；刪除需確認，設備可改為丟棄並保留紀錄，皆可復原
+- [x] 搜尋名稱與標籤；耗材／設備分段切換（`items.tsx`；e2e quick-record）
+- [x] 左滑露出編輯／刪除；刪除需確認，設備可改為丟棄並保留紀錄，皆可復原（丟棄的復原用 `assetEvent().undo`；inventory、history 測試）
 - [x] 耗材每列 −／＋：「−」一步用掉 1 個基本單位（FEFO）、「＋」入庫 1 個（列入效期待補）；3 秒內連按合併成一筆（同一 operationId），Toast「已用掉 N 瓶鮮奶，剩 M 瓶」＋復原；用到 0 時 Toast 加「加進採購清單」（需點）；設備不顯示（#62）
 - [x] 耗材左滑「加採購／編輯／刪除」；已在清單上提示「已在採購清單」（#62）
-- [ ] 新增耗材可設定單位換算與初始庫存（換算預覽正確）；新增設備可拍三種保固憑證
+- [x] 新增耗材可設定單位換算與初始庫存（換算預覽正確）；新增設備可拍三種保固憑證（e2e local、photo-library）
 - [x] 類型建立後不可更改（`updateItem` 執行時也略過 trackingType，inventory 測試）
 
 **耗材詳情**（ItemDetail）→ items/{id}、transactions → Item、Batch、StockTransaction
-- [ ] 單位切換（包／串／箱）顯示正確換算
+- [x] 單位切換（包／串／箱）顯示正確換算（e2e local）
 - [x] 使用時扣最早到期批次；異動紀錄標示來源（含助手，`activityViews`；inventory 測試 FEFO）
 
 **設備詳情**（AssetDetail）→ assets、events、schedules、documents → Asset、AssetEvent、MaintenanceSchedule、AssetDocument
-- [ ] 「完成保養並記錄」新增事件並推算下次日期
-- [ ] 必要憑證缺漏時顯示「缺 N 項」；照片僅家庭成員可存取
-- [ ] 保固到期前 30 天通知並附憑證
+- [x] 「完成保養並記錄」新增事件並推算下次日期，可復原（notifications 測試、e2e local）
+- [x] 必要憑證缺漏時顯示「缺 N 項」（送修中也提醒）；照片只存裝置，同步時以家庭金鑰加密（e2e local）
+- [x] 保固到期前 30 天通知並附憑證狀況，點開設備頁（notifications 測試）
 
 **位置**（Locations）→ locations → Location；#63 起在物品頁「依位置」檢視（`features/LocationTree.tsx`），`/locations` 導到該檢視
 - [x] 最多 4 層；搬移時排除自己與子孫；同層名稱不重複（shared inventory 測試）
@@ -249,16 +249,16 @@ lairen-ai/
 **採購清單**（Shopping）→ shopping-list、purchases → ShoppingListItem、Purchase、PurchaseLine、Batch、StockTransaction、LedgerEntry
 - [x] 低於安全存量自動加入且不重複（purchase 測試，含兩台裝置同時加入）
 - [x] 輸入框上方建議 chips：快用完（低於安全存量且不在清單）、常買（近 60 天 ≥ 2 次），點了就加入、可復原；最多 8 個，只在本機計算（#62）
-- [ ] 完成採購面板：只需確認數量；總額可留空（帳目標記待補）
-- [ ] 一次寫入入庫、清單、帳目，提示列「復原」可整筆撤銷
+- [x] 完成採購面板：只需確認數量；總額可留空（帳目標記待補）（e2e m2）
+- [x] 一次寫入入庫、清單、帳目，提示列「復原」可整筆撤銷（purchase 測試、e2e m2）
 
 **補登購買**（PurchaseAdd）→ purchases → 同上＋UnplannedReason
 - [x] 清單外品項必選非計畫原因；可加只記帳品項（purchase、purchases 測試）
-- [ ] 確認頁列出所有連動結果
+- [x] 確認頁列出所有連動結果（`purchase-add.tsx`；存好開「這次採購」詳情，e2e m3）
 
 **掃描**（Scan）→ barcodes、products、invoices → ItemBarcode、Invoice、InvoiceLine、ProductAlias
-- [ ] 已綁定條碼：入庫／用掉／加採購一次完成，支援連續掃描
-- [ ] 新條碼可併到既有物品或建立新物品
+- [x] 已綁定條碼：入庫／用掉／加採購一次完成，支援連續掃描（e2e m3）
+- [x] 新條碼可併到既有物品或建立新物品（e2e m3 測併入；建立新物品在 `scan.tsx` 掃描面板）
 - [x] 發票配對建議（確認才套用）、手動配對、記住對應；同發票號碼第二次登錄被擋下並說明誰登錄過（invoiceMatch 測試、e2e invoice-match）
 
 **AI 助手**（Assistant）→ ai/intent、ai/confirm → Conversation、Message（SourceMessageId）

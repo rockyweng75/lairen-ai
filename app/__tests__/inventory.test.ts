@@ -1,3 +1,4 @@
+import { dueViews } from '../src/data/history';
 import { applyOp, emptyMaterialized, HlcClock, itemIconOf, type Materialized } from '@home/shared';
 import { batchViews, homeSummary, itemViews, ItemRow, locationItemCounts, locationNodes } from '../src/modules/inventory/data';
 import { mutations, type Mutation } from '../src/data/mutations';
@@ -102,6 +103,21 @@ describe('品項圖示', () => {
     const m = mutations.createAsset({ name: '除濕機', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: null });
     a.run(m);
     expect(itemIconOf(itemViews(a.s).find((i) => i.name === '除濕機')!)).toBe('droplets');
+  });
+
+  it('刪除物品是軟刪除：清單與保養到期一起消失，復原後回來', () => {
+    const a = device('A');
+    const ac = mutations.createAsset({ name: '冷氣', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: null });
+    a.run(ac);
+    a.run(mutations.addSchedule(ac.assetId, { title: '清濾網', intervalDays: 30, startFrom: '2020-01-01' }));
+    const item = itemViews(a.s)[0] as ItemRow;
+    expect(dueViews(a.s, '2026-11-16').some((x) => x.kind === 'maintenance')).toBe(true);
+    a.run(mutations.deleteItem(item));
+    expect(itemViews(a.s)).toHaveLength(0);
+    expect(dueViews(a.s, '2026-11-16')).toEqual([]);
+    a.run(mutations.restoreItem(item));
+    expect(itemViews(a.s).map((i) => i.name)).toEqual(['冷氣']);
+    expect(dueViews(a.s, '2026-11-16').some((x) => x.kind === 'maintenance')).toBe(true);
   });
 
   it('類型建立後不可更改：updateItem 帶 trackingType 也不寫入', () => {

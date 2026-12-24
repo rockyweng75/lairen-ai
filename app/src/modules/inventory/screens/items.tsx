@@ -203,11 +203,11 @@ export default function Items() {
         alternative={{
           label: '改為丟棄並保留紀錄',
           onPress: () => {
-            if (confirm?.asset) {
-              const m = mutations.assetEvent(sync, confirm.asset, { type: 'Dispose', eventDate: today, description: '從物品清單丟棄' });
-              if (typeof m !== 'string') mutate(m);
+            const m = confirm?.asset ? mutations.assetEvent(sync, confirm.asset, { type: 'Dispose', eventDate: today, description: '從物品清單丟棄' }) : null;
+            if (m && typeof m !== 'string') {
+              mutate(m);
+              toast.show({ aboveNav: true, message: `已將「${confirm?.name}」標記為丟棄`, onUndo: async () => mutate(m.undo) });
             }
-            toast.show({ aboveNav: true, message: `已將「${confirm?.name}」標記為丟棄` });
             setConfirm(null);
           },
         }}

@@ -118,7 +118,7 @@ export default function AssetDetail() {
     const m = mutations.assetEvent(sync, asset, { type: eventSheet.type, eventDate: evDate, description: evDesc.trim(), cost: evCost ? Number(evCost) : null, scheduleId: schedule?.id, replacedByItemId: evReplace });
     if (typeof m === 'string') return;
     mutate(m);
-    toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : evReplace ? `已將「${item.name}」替換成「${others.find((o) => o.id === evReplace)?.name ?? ''}」` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}` });
+    toast.show({ message: schedule ? `已記錄${schedule.title}・下次 ${formatDate(nextDue(evDate, schedule.intervalDays))}` : evReplace ? `已將「${item.name}」替換成「${others.find((o) => o.id === evReplace)?.name ?? ''}」` : `已記錄${ASSET_EVENT_LABEL[eventSheet.type]}`, onUndo: async () => mutate(m.undo) });
     setEventSheet(null);
   };
 
@@ -292,7 +292,7 @@ export default function AssetDetail() {
         title={`刪除「${item.name}」？`}
         message="刪除會連同保養紀錄與憑證一起隱藏。如果設備壞了或送人，改用「丟棄」可以保留歷史紀錄。"
         confirmLabel="刪除"
-        alternative={retired ? undefined : { label: '改為丟棄並保留紀錄', onPress: () => { const m = mutations.assetEvent(sync, asset, { type: 'Dispose', eventDate: today, description: '' }); if (typeof m !== 'string') mutate(m); toast.show({ message: `已將「${item.name}」標記為丟棄` }); setConfirmDelete(false); } }}
+        alternative={retired ? undefined : { label: '改為丟棄並保留紀錄', onPress: () => { const m = mutations.assetEvent(sync, asset, { type: 'Dispose', eventDate: today, description: '' }); if (typeof m !== 'string') { mutate(m); toast.show({ message: `已將「${item.name}」標記為丟棄`, onUndo: async () => mutate(m.undo) }); } setConfirmDelete(false); } }}
         onConfirm={() => {
           mutate(mutations.deleteItem(item));
           toast.show({ message: `已刪除「${item.name}」`, onUndo: async () => mutate(mutations.restoreItem(item)) });

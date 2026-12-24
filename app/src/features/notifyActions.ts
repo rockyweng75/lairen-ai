@@ -26,11 +26,10 @@ export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | 
       if (!asset || !sch) return '找不到這個設備';
       const m = mutations.assetEvent(s, asset, { type: 'Maintenance', eventDate: today, description: sch.title, scheduleId: sch.id });
       if (typeof m === 'string') return m;
-      const before = { lastDoneAt: sch.lastDoneAt, nextDueAt: sch.nextDueAt }; // 資料列會被就地更新，先記下
       mutate(m);
       return {
         message: `已記錄「${sch.title}」，下次 ${m.ops.find((o) => o.entity === 'schedule')?.fields?.nextDueAt ?? ''}`.replace(/-/g, '/'),
-        undo: { label: '復原保養', ops: [{ entity: 'assetEvent', entityId: m.ids!.id, kind: 'delete' }, { entity: 'schedule', entityId: sch.id, kind: 'patch', fields: before }] },
+        undo: { ...m.undo, label: '復原保養' },
         done: true,
       };
     }
@@ -54,6 +53,9 @@ export function runNotifyAction(s: SyncState, n: NotifyView, memberId: string | 
       return { message: '', done: false };
     case 'openVehicle':
       router.push((n.url ?? '/vehicle') as never);
+      return { message: '', done: false };
+    case 'openAsset':
+      router.push((n.url ?? '/items') as never);
       return { message: '', done: false };
     case 'openCircle':
       router.push((n.url ?? '/circles') as never);

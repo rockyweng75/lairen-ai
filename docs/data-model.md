@@ -794,6 +794,7 @@
 **NotificationPreference**（個人）：Category、Delivery（Push / Digest / Off）、QuietFrom、QuietTo、DigestTime、EveningTime?（前一天晚上提醒，預設 20:00）
 **Notification**：UserId、Category、ModuleKey、Title、Body、SourceRef（物品／待辦／車輛…）、Action（主要動作代碼）、State（Open / Done / Snoozed / Dismissed）、ReadAt?、SnoozeUntil?
 - 完成或略過時記下 Title、Body、Category、HandledAt（通知條件消失後仍可在「已處理」看到，保留 30 天）；略過的可「移回待處理」
+- Maintenance 類別也含設備保固：到期前 30 天起提醒（固定 30 天，不用 LeadDays），內文附憑證是否齊全，主要動作「查看憑證」開設備頁；「不再提醒」、已丟棄或轉賣的不提醒
 - 每則通知最多一個主要動作（標記已用完、完成、記錄保養、查看清單），另有「明天再提醒」（延到下次摘要時間）與「略過」，皆可復原
 - 勿擾時段內只累積不推播；Digest 類別合併為每日一則摘要；有指定提醒時刻的（家庭計劃提醒、車輛預約、未還車）準時單獨推播，見「家庭計劃提醒」
 - 依模組篩選、全部已讀；入口為各模組首頁的鈴鐺（有未讀時顯示紅點）

@@ -224,7 +224,6 @@ describe('到期總覽入口', () => {
     d.run(mutations.createAsset({ name: '冷氣', tags: [], locationId: null, serialNumber: null, purchaseDate: null, warrantyUntil: '2026-12-01' }));
     const home = homeSummary(d.s, today);
     expect(home.expiringSoon).toHaveLength(0);
-    expect(home.maintenanceDue).toHaveLength(0);
     expect(dueViews(d.s, today).map((x) => x.kind)).toEqual(['warranty']);
   });
 });

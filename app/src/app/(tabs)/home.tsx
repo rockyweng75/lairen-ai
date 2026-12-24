@@ -1,6 +1,6 @@
 import { aiTaskLabel, aiTaskRoute, buildTodayPending, formatNtd, loanCandidates, maskTodayPending, ONBOARDING_TASK_KEYS, ONBOARDING_TASK_LABEL, pendingPage, quickActions, SUGGEST_MAX_CARDS, type ModuleKey, type QuickActionKey, type TodayPending } from '@home/shared';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { NotifyBell } from '../../features/NotifyBell';
 import { MessageButton } from '../../features/MessageButton';
@@ -166,6 +166,12 @@ export default function Today() {
   const taskTotal = TASKS.length + 1;
   const doneCount = TASKS.filter((k) => done.has(k)).length + (aiDone ? 1 : 0);
   const showTasks = on('inventory') && !task?.hidden && doneCount < taskTotal;
+  // 全部完成後記成隱藏：之後家人被移出（邀請變回未完成）或換掉 AI 金鑰，清單也不會再跑出來
+  const allDone = !!me && !!aiTask && on('inventory') && !task?.hidden && doneCount === taskTotal;
+  useEffect(() => {
+    if (allDone && me) mutate(mutations.onboarding(sync, me.id, { hidden: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allDone]);
 
   const saveExpiry = () => {
     if (!expiryFor) return;

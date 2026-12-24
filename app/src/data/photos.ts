@@ -2,7 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { persist } from './persist';
 
 /**
- * 照片本機儲存：依內容雜湊命名（同一張不重複），之後同步管道照雜湊搬運。
+ * 照片本機儲存：依內容雜湊命名（同一張不重複）；同步時照雜湊以家庭金鑰加密搬運（syncManager `photos`），只有家人解得開。
  * 目前以 data URL 存在本機資料庫；檔案大小靠拍照時的壓縮品質控制。
  */
 export async function savePhoto(uri: string): Promise<{ hash: string; mimeType: string }> {
