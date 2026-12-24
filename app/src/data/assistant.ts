@@ -502,7 +502,8 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     if (num(f.amount)) out.push(`記帳 ${formatNtd(num(f.amount)!)}（日用品）`);
     return out;
   }
-  if (!it) return [];
+  // 沒登記的物品：確認時會擋下，先在卡上說明（可改成已登記的名稱）
+  if (!it) return [f.item.trim() ? `家裡沒有登記「${f.item.trim()}」，請改成已登記的物品名稱，或先到物品頁新增` : '請輸入物品名稱'];
   const all = c.kind === 'consume' && q >= it.stock;
   return [all ? `全部用完（${q} ${f.unit || it.baseUnit}），用完日 ${f.date.replace(/-/g, '/')}` : `扣除 ${q} ${f.unit || it.baseUnit}（先扣最早到期的批次）`, ...(all ? ['加入採購清單'] : [])];
 }

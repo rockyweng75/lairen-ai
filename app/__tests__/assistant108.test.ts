@@ -223,6 +223,16 @@ describe('繳費 → 固定支出（#81）', () => {
   });
 });
 
+describe('沒登記的物品', () => {
+  it('使用、丟棄卡先說明沒有登記（確認時擋下）', () => {
+    const d = device();
+    const r = respond(d.s, parse('用了 2 包衛生紙', d), today);
+    expect(r.card?.kind).toBe('consume');
+    expect(cardEffects(d.s, r.card!)).toEqual(['家裡沒有登記「衛生紙」，請改成已登記的物品名稱，或先到物品頁新增']);
+    expect(confirmCard(d.s, r.card!, 'm')).toMatchObject({ field: 'item' });
+  });
+});
+
 describe('親友圈歸還', () => {
   it('「把梯子還給王大哥」說明由借出的一方確認，連到親友圈，不寫入', () => {
     const d = device();
