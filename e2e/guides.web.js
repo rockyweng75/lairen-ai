@@ -74,12 +74,13 @@ const APP = process.env.APP ?? 'http://localhost:8081';
 
   await A.getByTestId('guide-row-relay').click();
   await A.getByTestId('guide-steps').waitFor();
-  check((await A.getByTestId('guide-steps').textContent()).includes('docker run'), '中繼教學有 Docker 指令');
+  // #105 起改為 NAS 映像＋設定網頁 QR 配對（不再手動 docker run、RELAY_SECRET）
+  check((await A.getByTestId('guide-steps').textContent()).includes('ghcr.io/rockyweng75/lairen-relay'), '中繼教學有 Docker 映像');
   await A.getByTestId('guide-go-settings').click();
   await A.getByTestId('relay-sheet').waitFor();
   await A.getByTestId('guide-link-relay').click();
   await A.getByTestId('guide-sheet').waitFor();
-  check((await A.getByTestId('guide-sheet').textContent()).includes('RELAY_SECRET'), '中繼面板旁「怎麼架設？」');
+  check((await A.getByTestId('guide-sheet').textContent()).includes(':8787/setup'), '中繼面板旁「怎麼架設？」（設定網頁配對）');
   await shot('g5-relay');
 
   check(external.length === 0, `教學沒有送出網路請求${external.length ? `：${[...new Set(external)].join(', ')}` : ''}`);
