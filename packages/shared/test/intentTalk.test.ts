@@ -49,6 +49,26 @@ describe('更多說法', () => {
   });
 });
 
+describe('日期與紀念日說法（第二十八輪）', () => {
+  it('週末、下週末、明年', () => {
+    // 2026-12-21 是週一
+    expect(p('週末去露營')).toMatchObject({ intent: 'plan_event', date: '2026-12-26', title: '去露營' });
+    expect(p('下週末回娘家')).toMatchObject({ intent: 'plan_event', date: '2027-01-02', title: '回娘家' });
+    expect(p('哥哥下週末回來吃飯')).toMatchObject({ intent: 'meal_rsvp', date: '2027-01-02' });
+    expect(p('明年 1/1 跨年')).toMatchObject({ intent: 'plan_event', date: '2027-01-01', title: '跨年' });
+    expect(ruleParse('明年 3/14 回老家', { ...ctx, today: '2026-01-05' })).toMatchObject({ date: '2027-03-14', title: '回老家' });
+  });
+  it('「結婚 10 週年 3/14」是每年的紀念日，不是記帳 10 元', () => {
+    expect(p('結婚 10 週年 3/14')).toMatchObject({ intent: 'plan_event', repeat: 'Yearly', date: '2027-03-14', title: '結婚 10 週年' });
+  });
+  it('已登錄的設備「洗好了」記保養；「上次加油什麼時候」是查詢', () => {
+    expect(p('冷氣洗好了 1800')).toMatchObject({ intent: 'asset_event', asset: '冷氣', eventType: 'maintenance', amount: 1800 });
+    expect(p('洗好衣服了').intent).not.toBe('asset_event');
+    expect(p('上次加油什麼時候')).toMatchObject({ intent: 'navigate', target: 'vehicle' });
+    expect(p('上次保養是哪天')).toMatchObject({ intent: 'navigate', target: 'vehicle' });
+  });
+});
+
 describe('對話輔助', () => {
   it('閒聊', () => {
     expect(smallTalk('謝謝')).toBe('thanks');

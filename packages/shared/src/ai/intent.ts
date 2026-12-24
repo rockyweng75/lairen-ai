@@ -183,7 +183,9 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
 
   const assetWord = /清洗|保養|換濾|濾心|濾網|維修|修好|修理|送修|師傅|壞了|故障|除垢|檢查/;
   const knownAsset = pick(t, assets);
-  if (assetWord.test(t) && (knownAsset || /清洗|保養|濾|維修|修好|修理|師傅/.test(t))) {
+  // 「冷氣洗好了」：已登錄的設備＋洗好／洗完也算保養
+  const washed = !!knownAsset && /洗(好|完|過)/.test(t);
+  if ((assetWord.test(t) || washed) && (knownAsset || /清洗|保養|濾|維修|修好|修理|師傅/.test(t))) {
     r.intent = 'asset_event';
     r.eventType = /維修|修好|修理|送修|壞了|故障|師傅/.test(t) ? 'repair' : 'maintenance';
     r.asset = knownAsset ?? clean(t.split(/今天|昨天|前天|剛剛|已經|清洗|保養|換|壞了|故障|送修|找|維修|修/)[0]);
