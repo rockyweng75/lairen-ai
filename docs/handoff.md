@@ -114,9 +114,9 @@ lairen-ai/
 - 需實機：建議推播（每日上限、勿擾延後、稍後提醒到時間推播、上鎖模組通用文字）
 
 **家庭成員**（Members）→ members、invitations → Membership、Invitation
-- [ ] 邀請碼排除易混淆字元，重新產生後舊碼立即失效
-- [ ] 降級、移除、離開時，若會使管理者為 0 則阻擋並說明
-- [ ] 移除成員可在 10 分鐘內復原
+- [x] 邀請以 QR Code／文字碼傳遞（含家庭金鑰與同步設定，本機優先後取代舊的 6 碼邀請碼），15 分鐘後失效（信任的自架環境可延長到 24 小時）；只接受簽章的家庭（#253 新家庭預設）由家人在安全性頁核准新裝置（e2e onboarding、relay-sign）
+- [x] 降級、移除、離開時，若會使管理者為 0 則阻擋並說明（`checkAdminRetention`，shared rules 測試）
+- [x] 移除成員改為 ConfirmDialog 說明「不能復原，需要的話請重新邀請」（舊規格「10 分鐘內復原」已取消：有同步時一併換家庭金鑰與同步權杖，#52）；他的寵物、共用車預約、待辦負責人、掌廚由模組一起處理，沒設定同步時也一樣（e2e household-key-rotate）
 
 **家人共用金鑰**（KeyShare，`/key-share`，#93）→ 本機加密區 `keyshare`／`keyshare.in` → KeyShare、KeyShareGrant
 - [x] 每把自備金鑰（TDX、氣象署、Open-Meteo、線上模型、解鎖碼）有「分享給家人」開關（預設關），開啟前 ConfirmDialog 說明額度費用、移除後換金鑰、家人看不到內容；開關後提示列可復原
@@ -181,7 +181,7 @@ lairen-ai/
 - 需實機：Gemini Nano 對新意圖的判斷（新系統指令長度）、生活資訊快取回答
 
 **模組切換**（Modules）→ modules → HouseholdModule
-- [ ] 所有模組（含居家倉管）可停用，但至少保留一個模組；停用模組不刪資料，重新啟用資料仍在（#37）
+- [x] 所有模組（含居家倉管）可停用，但至少保留一個模組；停用模組不刪資料，重新啟用資料仍在（#37；停用只改模組開關紀錄，e2e modules）
 
 **模組上鎖**（Security → 模組上鎖，#94；設定只存在裝置）
 - [x] 每個模組（倉管、家計簿、家庭計劃、車輛、生活資訊）與助手各自開關「進入時需要驗證」；個人帳維持原有獨立鎖
@@ -243,17 +243,17 @@ lairen-ai/
 - [ ] 保固到期前 30 天通知並附憑證
 
 **位置**（Locations）→ locations → Location；#63 起在物品頁「依位置」檢視（`features/LocationTree.tsx`），`/locations` 導到該檢視
-- [ ] 最多 4 層；搬移時排除自己與子孫；同層名稱不重複
+- [x] 最多 4 層；搬移時排除自己與子孫；同層名稱不重複（shared inventory 測試）
 - [ ] 有子位置不能刪；有物品需選搬移目標；可復原
 
 **採購清單**（Shopping）→ shopping-list、purchases → ShoppingListItem、Purchase、PurchaseLine、Batch、StockTransaction、LedgerEntry
-- [ ] 低於安全存量自動加入且不重複
+- [x] 低於安全存量自動加入且不重複（purchase 測試，含兩台裝置同時加入）
 - [x] 輸入框上方建議 chips：快用完（低於安全存量且不在清單）、常買（近 60 天 ≥ 2 次），點了就加入、可復原；最多 8 個，只在本機計算（#62）
 - [ ] 完成採購面板：只需確認數量；總額可留空（帳目標記待補）
 - [ ] 一次寫入入庫、清單、帳目，提示列「復原」可整筆撤銷
 
 **補登購買**（PurchaseAdd）→ purchases → 同上＋UnplannedReason
-- [ ] 清單外品項必選非計畫原因；可加只記帳品項
+- [x] 清單外品項必選非計畫原因；可加只記帳品項（purchase、purchases 測試）
 - [ ] 確認頁列出所有連動結果
 
 **掃描**（Scan）→ barcodes、products、invoices → ItemBarcode、Invoice、InvoiceLine、ProductAlias
@@ -263,16 +263,16 @@ lairen-ai/
 
 **AI 助手**（Assistant）→ ai/intent、ai/confirm → Conversation、Message（SourceMessageId）
 - [ ] 查詢類直接回答；寫入類一律產生待確認卡片，可修改欄位
-- [ ] 缺必要欄位時阻擋並提示；取消不寫入任何資料
-- [ ] 每則回覆標示引擎（本機／雲端）；本機不可用時自動改雲端
+- [x] 缺必要欄位時助手追問（例「衛生紙花了多少錢？」，可略過的附「不用填」，`followUp`）；取消不寫入任何資料（e2e m5）
+- [x] 每則回覆標示引擎（本機 Gemini Nano／線上模型／內建規則）；順序為本機 → 使用者自選的線上模型（自備金鑰，送出範圍見 data-model §8）→ 內建規則，不再預設送雲端（e2e m5、persona）
 
 ### 家計簿
 
 **總覽**（Ledger）→ ledger、budgets → LedgerEntry、Budget
-- [ ] 共用／個人分開，個人帳只有本人看得到
-- [ ] 待補金額不計入合計，可直接補
+- [x] 共用／個人分開，個人帳只有本人看得到（個人金鑰加密，e2e personal-key）
+- [x] 待補金額不計入合計，可直接補（`monthSummary`；首頁待補資料）
 - [x] 分類預算 ≥ 80% 黃、> 100% 紅並顯示超出金額
-- [ ] 來自採購的帳目刪除時不影響庫存
+- [x] 來自採購的帳目刪除時不影響庫存（purchase 測試）
 - [x] 「＋」快速記帳（與倉管首頁「記帳」共用）：開啟即在金額、自訂數字鍵；分類、付款方式、共用／個人記住上次（只存在裝置，不同步、不寫變更紀錄）；最近 5 筆一鍵帶入可再改金額；日期預設今天、說明點「備註」才展開；儲存後可復原（#62）
 
 **固定支出**（LedgerBills，#81）→ recurringBill、billPayment
