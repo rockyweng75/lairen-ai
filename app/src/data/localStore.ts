@@ -43,10 +43,6 @@ export function setLiveSession(s: LiveSession | null) {
   live = s;
 }
 
-export function getLiveSession(): LiveSession | null {
-  return live;
-}
-
 /** 由快照＋本機紀錄算出目前資料 */
 export async function loadLocal(): Promise<{ profile: Profile | null; mat: Materialized }> {
   const profile = await loadProfile();

@@ -149,5 +149,5 @@ export function billReminders(bills: readonly BillLike[], payments: readonly Bil
   return out;
 }
 
-export { billPeriodLabel, estimateAmount, md as billMd };
+export { billPeriodLabel, estimateAmount };
 export const billVehicle = (s: SyncState, b: BillLike) => (b.vehicleId ? vehicles(s).find((v) => v.id === b.vehicleId) ?? null : null);

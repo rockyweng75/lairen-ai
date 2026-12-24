@@ -1,4 +1,4 @@
-import { addDays, currentTodoOccurrence, goalStatus, isShoppingTrip, occurrencesInRange, todoGroup, tripItems, visibleTo, type PlanEventLike, type TodoGroup } from '@home/shared';
+import { currentTodoOccurrence, goalStatus, isShoppingTrip, occurrencesInRange, todoGroup, tripItems, visibleTo, type PlanEventLike, type TodoGroup } from '@home/shared';
 import { homeSummary } from '../inventory/data';
 import { shoppingViews, type ShoppingView } from '../ledger/data';
 import { restockViews } from '../inventory/usage';
@@ -62,8 +62,6 @@ export function goalViews(s: SyncState, today: string): { goals: GoalView[]; una
     unassigned: deposits.filter((d) => !live.has(d.goalId)).reduce((n, d) => n + d.amount, 0),
   };
 }
-
-export const tomorrowOf = (d: string) => addDays(d, 1);
 
 // ── 預約採購（#37）──
 export interface TripView { event: PlanRow; due: string }

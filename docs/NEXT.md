@@ -43,7 +43,7 @@
 - #144 使用教學：官網步驟與費用待擁有者實機對照修正（`packages/shared/src/guides.ts`，改完更新 `verifiedAt`）
 - #59 硬體證明：部分手機的葉憑證有效期間異常，實機若驗證失敗先看「憑證已過期或尚未生效」
 - PR #179 已合併（2026-12-15）：Expo 58.1 小版更新（RN 0.88.2 等 14 項）與 lucide 1.88，取代並關閉 Dependabot #169、#71；待實機：Android 建置、寵物合照存相簿（view-shot 6.4）、圖示外觀
-- 依賴遷移 issue：~~#181 @noble 2~~（PR #188 已合併，#185／#187 已關閉）、#182 TypeScript 7 與開發工具（取代已關閉的 #150／#180）
+- 依賴遷移 issue：~~#181 @noble 2~~（PR #188 已合併，#185／#187 已關閉）、~~#182 TypeScript 7 與開發工具~~（已關閉，app／shared／relay 皆為 TS 7.0）
 - PR #183（Expo 群組：expo-camera、media-library、router 58.1、secure-store）已合併；待實機：相機掃描、相簿、加密區、路由返回鍵
 - react／react-dom 19.3.1 一起升（取代 #186：只升 react-dom 會出現兩份 React）
 - PR #190（@types/node 22.20.8）、#191（ws 8.23.2）、#193（lucide 1.91）已合併；待實機：圖示外觀、中繼 WebSocket；PR #195 @types/react 19.3.4 已合併（取代 #194）
@@ -63,9 +63,8 @@
 - PR #277 已合併（2026-12-22）：寵物頁舞台放大（直向約 48%）並與操作列固定在上方、移除拍立得外框、個性移到標題副標、下方資訊預設收起（PetFold）、操作列新增「遊戲」分頁、躲貓貓箱子依舞台寬度排列且可拖曳、寵物頁支援橫向（expo-screen-orientation，需重新打包 APK）；待實機：Android 轉向與離開後鎖回直向、小螢幕舞台高度、躲貓貓拖曳
 - PR #278 已合併（2026-12-24）：寵物缺需求推播與每隻不同的生活節奏（台北 12/24 起生效）、天氣系統與室內／戶外兩個空間、47 種傢俱專屬動作與點傢俱使用、前景／遠景、上下傢俱過場與 12 種動物差異、側面圖、小把戲（弄掉東西、魚缸鋼琴吉他鼓）、逐件細節、搖椅搖籃吊床前緣與一起搖、domutils 4.1.2 overrides；待實機：推播準時與勿擾、Android 傢俱動作效能、前緣與遠景縮放在不同螢幕比例下的位置
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
-- Dependabot 待處理：#66／#67／#68／#153／#154 Actions 大版更新（等 Actions 額度恢復能跑 CI 再合）
-- CodeQL 檢查在私人 repo 會失敗，可忽略（repo 公開後恢復）
-- 省 Actions 分鐘數（私人 repo 每月 2,000 分鐘，2026-12 用完過）：CI 只改文件不跑；CodeQL 只留手動執行（私人 repo 沒有 code scanning，自動跑一定失敗；公開或升級後恢復）；APK 只在擁有者要求時打包
+- Actions 大版更新 #67／#68／#153／#154 已合併、#66 已關閉（2026-12-22）；CodeQL 改用 Default setup（repo 已公開）
+- CI 只改文件不跑；APK 只在擁有者要求時打包（repo 公開後 Actions 分鐘數不再受私人 repo 2,000 分鐘限制）
 - 節省 token：docs/INDEX.md 章節索引，只讀相關章節；docs/progress.md 舊紀錄已封存
 
 ## 待排程 issue
@@ -82,7 +81,7 @@
 10. ~~#95 親友圈後續：贈送、徵求、合購~~（擁有者 2026-12-13 決定不做，issue 已關閉；借用維持）
 11. ~~#104-A 家庭訊息（走現有同步、端對端加密、已讀、私訊）~~（PR #175 已合併；待實機：推播、鍵盤、雲端硬碟延遲）；#104-B 區網直連／Nearby 需原生模組與實機，另開 PR
 12. #111-B Android AppFunctions 原生註冊（111-A 已完成；`appFnBridge` 接原生模組，實機驗證）
-13. ~~#181 @noble 2 遷移~~（PR #188 已合併；待實機：Hermes 載入、同步配對、備份還原、Key Attestation、PIN）；~~#182 TypeScript 7 遷移~~（PR 審查中）
+13. ~~#181 @noble 2 遷移~~（PR #188 已合併；待實機：Hermes 載入、同步配對、備份還原、Key Attestation、PIN）；~~#182 TypeScript 7 遷移~~（已關閉）
 
 - 用餐平日／假日設定與臨時統計（飲料、宵夜）已合併（PR #163）；待實機：假日早餐提醒、臨時統計推播與複製清單、補班／國定假日判斷
 
@@ -100,7 +99,7 @@
 - 已決定不做：#103 防詐（實用性不大）；#95 親友圈贈送、徵求、合購（2026-12-13）
 
 ## 擁有者待辦
-- repo 公開（之後用 GitHub Pages 發布 docs/legal/ 的隱私權政策網址）
+- ~~repo 公開~~（2026-12-22 已公開）；用 GitHub Pages 發布 docs/legal/ 的隱私權政策網址
 - Play Console：建立 App（tw.lairen.app）、資料安全、內容分級、封閉測試
 - Google Drive 同步（程式已完成，只差用戶端 ID）：
   1. Google Cloud Console 建專案 → 啟用 Google Drive API → OAuth 同意畫面（外部、範圍 `drive`、`openid`、`email`；未發布前把測試帳號加進「測試使用者」）

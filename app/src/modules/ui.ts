@@ -13,8 +13,6 @@ import type { ModuleUi } from './types';
  */
 export const MODULE_UI: readonly ModuleUi[] = [inventoryUi, plansUi, vehicleUi, lifeUi, petUi, sampleUi/* new-module: list */];
 
-export const moduleUi = (key: string): ModuleUi | undefined => MODULE_UI.find((m) => m.key === key);
-
 /** 各模組的動態頁首分段（ModuleUi.useSections）；MODULE_UI 固定不變，hook 呼叫順序穩定 */
 export function useModuleSections(): Record<string, ReadonlyArray<{ key: string; label: string; href: string }> | null> {
   const out: Record<string, ReadonlyArray<{ key: string; label: string; href: string }> | null> = {};

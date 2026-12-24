@@ -1076,3 +1076,9 @@
 - 吊床：躺著的寵物跟布兜繞吊點一起晃；蹺蹺板、鞦韆原本就有跟著動
 - 待實機：Android 上帳篷／隧道前緣、前景遠景分界、側面用傢俱、翹翹板、站旁邊的位置
 
+
+## 2026-12-24 代碼整理與缺漏補齊
+- 移除沒有任何地方使用的程式：`useForm.ts`、`resetKeyShareCache`、`getLiveSession`、`emptySync`、`billMd` 轉出、`isLifeNetworkReady`、`lifeCategoriesNow`、`tomorrowOf`、`moduleUi`（knip 掃描＋全 repo 搜尋確認）
+- 補 design/components/Toggle/preview.html（其他元件都有預覽，只缺 Toggle）
+- NEXT.md 更新過時項目：repo 已公開、#182 TS 7 已關閉、Actions 大版更新已合併
+- 待實機：無（不影響畫面行為）

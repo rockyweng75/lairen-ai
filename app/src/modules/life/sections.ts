@@ -14,7 +14,6 @@ export function setLifeCategories(cats: LifeCategoryState[]) {
   current = cats;
   for (const l of listeners) l();
 }
-export const lifeCategoriesNow = () => current;
 
 export function useLifeSections(): Array<{ key: string; label: string; href: string }> | null {
   const [cats, setCats] = useState(current);

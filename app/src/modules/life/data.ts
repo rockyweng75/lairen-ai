@@ -39,7 +39,6 @@ export const isLifeEnabled = () => moduleOn;
  */
 let networkReady = false;
 export const setLifeNetworkReady = (v: boolean) => { networkReady = v; };
-export const isLifeNetworkReady = () => networkReady;
 
 const isOnline = () => {
   if (Platform.OS !== 'web') return true; // 手機版沒有連線狀態套件：失敗時由 lifeFetcher 退避

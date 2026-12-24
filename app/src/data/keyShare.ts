@@ -56,8 +56,6 @@ export async function saveKeyShare(v: KeyShareLocal): Promise<void> {
   await writeSecret(KEYSHARE_IN_KEY, v.in.length || v.waiting.length ? { householdId: v.householdId, in: v.in, waiting: v.waiting } : null);
   listeners.forEach((cb) => { try { cb(); } catch { /* 單一畫面錯誤不影響其他 */ } });
 }
-/** 測試用 */
-export const resetKeyShareCache = () => { cache = null; };
 
 /** 這台目前能用的家人分享金鑰（關閉「使用家人分享的金鑰」時為空） */
 export function usableShares(local: KeyShareLocal, householdId: string | null | undefined): ReceivedShare[] {

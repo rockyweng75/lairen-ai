@@ -1,0 +1,34 @@
+<!-- @dsCard group="操作" height=200 subtitle="開關：開啟跟著模組主色、關閉為中性色" -->
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px}
+.col{display:flex;flex-direction:column;gap:var(--space-3)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--divider)}
+.cap{font-size:12px;color:var(--muted)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--inventory);outline-offset:2px}
+.tg{position:relative;width:44px;height:26px;border:0;border-radius:var(--radius-pill);background:var(--field-border);padding:0;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:var(--muted);transition:transform .15s}
+.tg[aria-checked="true"]{background:var(--accent,var(--inventory))}
+.tg[aria-checked="true"]::after{transform:translateX(18px);background:var(--on-accent)}
+.tg.plans{--accent:var(--plans)}
+@media (prefers-reduced-motion:reduce){.tg::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="col">
+  <div class="row"><span>快過期提醒</span><button class="tg" type="button" role="switch" aria-checked="true" aria-label="快過期提醒"></button></div>
+  <div class="row"><span>補貨提醒</span><button class="tg" type="button" role="switch" aria-checked="false" aria-label="補貨提醒"></button></div>
+  <div class="row"><span>家庭計劃推播</span><button class="tg plans" type="button" role="switch" aria-checked="true" aria-label="家庭計劃推播"></button></div>
+  <span class="cap">說明文字在左、開關在右；開啟：軌道 accent＋圓鈕 on-accent；關閉：軌道 field-border＋圓鈕 muted</span>
+</div>
+<script>
+document.querySelectorAll('.tg').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true')));
+</script>
+</body>
+</html>
