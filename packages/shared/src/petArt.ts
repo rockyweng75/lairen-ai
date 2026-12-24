@@ -1272,7 +1272,7 @@ export function petFoodSvg(f: string, b: number, id: string, C: PetArtColors): s
   return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="${C.art.white}"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`;
 }
 
-/** 手（手形＋手腕＋袖口，只留輪廓與拇指分隔，不畫掌紋、指節、指甲）：pat 摸頭、poke 搔癢、open 擊掌、hold 拿著（球）、sponge 洗澡海綿球（不畫手）；skin＝膚色 0–2
+/** 手（手形＋手腕＋袖口，只留輪廓與拇指分隔，不畫掌紋、指節、指甲）：pat 摸頭、poke 搔癢、open 擊掌、sponge 洗澡海綿球（不畫手）；食物與球直接畫物品、不畫手；skin＝膚色 0–2
  * 畫法：每一層先畫加粗的外框、再畫填色，同一層的形狀合成一個輪廓（沒有內部線條）；後面的層蓋在前面（拇指、伸出的食指）才有分隔線 */
 export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
   const SKIN = [[C.art.hand1, C.art.hand2], [C.art.hand3, C.art.hand4], [C.art.hand5, C.art.hand6]];
@@ -1311,10 +1311,7 @@ export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
     return `<path d="M${R},0${bump}Z" fill="${C.art.props3}" stroke="${C.art.hand7}" stroke-width="2" stroke-linejoin="round"/>`
       + [[-6, -4, 2.2], [3, -7, 1.6], [6, 2, 2], [-2, 6, 1.7], [-9, 4, 1.3], [1, -1, 1.2]].map(([x, y, rr]) => `<circle cx="${x}" cy="${y}" r="${rr}" fill="${C.art.hand8}" stroke="${C.art.hand7}" stroke-width=".8"/>`).join('');
   }
-  /* hold：從右邊握住物品（物品在原點），拳頭包在物品前面，拇指從上面扣住 */
-  return L([], [['M30,0L40,0', 17]]) + cuff(40, 0, 0)
-    + L(['M12,-13Q30,-17 35,-4Q37,10 26,15Q12,17 6,9Q3,-2 12,-13Z'])
-    + L([], [['M28,-12Q18,-19 8,-14', 7.5]]);
+  return '';
 }
 
 /** 特效粒子 */

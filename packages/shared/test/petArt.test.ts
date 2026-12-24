@@ -325,15 +325,16 @@ describe('petArt', () => {
     expect(petSceneSvg(DEFAULT_PET_SCENE, 'day', C, 'a').bg).toContain('id="asky"');
   });
   it('手、食物、球、特效、卡片', () => {
-    for (const tp of ['pat', 'poke', 'open', 'hold', 'sponge']) for (const s of [0, 1, 2]) expect(bad(petHandSvg(tp, s, C))).toBe(false);
+    for (const tp of ['pat', 'poke', 'open', 'sponge']) for (const s of [0, 1, 2]) expect(bad(petHandSvg(tp, s, C))).toBe(false);
     // 手：每種手勢都有袖口、依膚色填色與外框；洗澡只畫海綿球，沒有手
-    for (const tp of ['pat', 'poke', 'open', 'hold']) for (const [s, fill, line] of [[0, 'hand1', 'hand2'], [1, 'hand3', 'hand4'], [2, 'hand5', 'hand6']] as const) {
+    for (const tp of ['pat', 'poke', 'open']) for (const [s, fill, line] of [[0, 'hand1', 'hand2'], [1, 'hand3', 'hand4'], [2, 'hand5', 'hand6']] as const) {
       const h = petHandSvg(tp, s, C);
       expect(h).toContain(C.art.hand9);
       expect(h).toContain(`fill="${C.art[fill]}"`);
       expect(h).toContain(`stroke="${C.art[line]}"`);
       expect(h).not.toContain(C.art.props3);
     }
+    expect(petHandSvg('hold', 0, C)).toBe(''); // 食物、球不畫手
     for (const s of [0, 1, 2]) {
       const sp = petHandSvg('sponge', s, C);
       expect(sp).toContain(C.art.props3);

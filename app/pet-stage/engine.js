@@ -972,7 +972,6 @@
           if (g.ph === 'hold') {
             if (g.touch && fin) { const nx = g.bx + (fin.x - g.bx) * 0.6; g.ang += (nx - g.bx) / BALL_R; g.bx = nx; g.by += (Math.min(Gr, fin.y) - g.by) * 0.6; }
             bx = g.bx; by = g.by + (g.touch || RM ? 0 : Math.sin(t * 5) * 5);
-            hand('hold', bx, by, 0, bx > walkX ? -1 : 1);
             if (Math.abs(bx - walkX) > 10) act.face = bx > walkX ? 1 : -1;
             act.pose = { hr: -18, eye: 'wow', tail: RM ? 0 : Math.sin(t * 16) * 22 }; wag = true;
           } else if (g.ph === 'fly' || g.ph === 'pounce') {
