@@ -308,7 +308,8 @@ describe('椅子', () => {
 
 describe('搖椅、搖籃一起搖', () => {
   const js = readFileSync(resolve(__dirname, '../../../app/pet-stage/engine.js'), 'utf8');
-  it('寵物跟傢俱繞同一個支點轉（躺著的姿勢也跟著搖）', () => {
+  it('寵物跟傢俱繞同一個支點轉（躺著的姿勢也跟著搖；吊床繞吊點）', () => {
+    expect(js).toContain('rockY = 202 + FD;');
     expect(js).toContain("rockA = Math.sin(t * 2.4) * 6 * qA; rockX = PX; rockY = 254 + FD;");
     expect(js).toContain('rotate(${r(rockA * 10) / 10},${r(rockX)},${r(rockY)})');
   });

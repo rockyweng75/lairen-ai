@@ -1202,9 +1202,9 @@
           /* 地墊、坐墊、懶骨頭：躺下前先原地轉兩圈 */
           if (!RM && LIEON[act.fk] && ph === 'mid' && pm < 0.22) act.face = Math.floor(pm / 0.055) % 2 ? -1 : 1;
         }
-        /* 搖椅、搖籃：寵物跟傢俱繞同一個支點（傢俱底部中心）一起搖，躺著的姿勢也一樣 */
+        /* 搖椅、搖籃：寵物跟傢俱繞同一個支點（傢俱底部中心）一起搖，躺著的姿勢也一樣；吊床繞吊點（−52）晃 */
         if (!RM && fu.fx === 'rock') { rockA = Math.sin(t * 2.4) * 6 * qA; rockX = PX; rockY = 254 + FD; furnFx(fa, null, `rotate(${r(rockA)}deg)`); }
-        if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { const sa = FHB.mount === 'lumber' ? 1.6 : 1; walkX = act.from + Math.sin(t * 2.2) * 3 * sa * qA + (TR ? PX - act.from : 0); rot += Math.sin(t * 2.2) * 8 * sa * qA; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * sa * qA)}deg)`); }
+        if (!RM && fu.fx === 'sway' && act.fk !== 'swing') { const sa = FHB.mount === 'lumber' ? 1.6 : 1; rockA = Math.sin(t * 2.2) * 8 * sa * qA; rockX = PX; rockY = 202 + FD; if (TR) walkX = PX; furnFx(fa, 'sway', `rotate(${r(Math.sin(t * 2.2) * 8 * sa * qA)}deg)`); }
         if (TR && !(fu.fx === 'sway' || act.fk === 'seesaw' || act.fk === 'swing')) walkX = PX;
         const TK = act.trick;
         act.peek = 0;
