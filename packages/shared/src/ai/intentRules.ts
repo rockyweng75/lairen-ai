@@ -96,7 +96,7 @@ const LIFE: Array<[LifeTopic, RegExp]> = [
   ['uv', /紫外線|防曬|曬不曬/],
   ['air', /空氣(品質)?|空品|AQI|PM2\.?5/i],
   ['sun', /日出|日落|天亮|天黑|太陽.*(出來|下山)/],
-  ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度|(會|外面|今天|明天|今晚|晚上)(很)?(冷|熱)嗎|要穿外套/],
+  ['weather', /天氣|氣溫|幾度|冷不冷|熱不熱|溫度|寒流|冷氣團|(會|外面|今天|明天|今晚|晚上)(很)?(冷|熱)嗎|要穿外套/],
   ['oil', /油價|(?:汽油|柴油|92|95|98).*(多少|漲|降|價)/],
   ['rail', /火車|台鐵|高鐵|班車|車次/],
   ['bus', /公車|客運/],
@@ -109,7 +109,7 @@ function lifeRule(t: string, today: string): Intent | null {
   for (const [topic, re] of LIFE) {
     if (!re.test(t)) continue;
     // 敘述句（「今天天氣不錯」）不算；問句或只有主題（「今天天氣」「油價」）才算
-    const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查|時刻表?|班次|動態|下一個|下個|最近|指數)/g, '').replace(/[,?!。\s]/g, '');
+    const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查|時刻表?|班次|動態|下一個|下個|最近|指數|春節|過年|元旦|清明|端午|中秋|國慶|雙十|兒童節|勞動節)/g, '').replace(/[,?!。\s]/g, '');
     if (!isQuestion(t) && rest.length > 1) continue;
     return { ...emptyIntent('life_query'), topic, date: futureDate(t, today) };
   }

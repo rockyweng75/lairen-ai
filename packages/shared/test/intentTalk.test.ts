@@ -135,6 +135,10 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('回家路上買牛奶')).toMatchObject({ intent: 'shopping_add', item: '牛奶' });
     expect(p('紫外線指數')).toMatchObject({ intent: 'life_query', topic: 'uv' });
   });
+  it('第三十八輪：寒流、清明連假', () => {
+    expect(p('明天有寒流嗎')).toMatchObject({ intent: 'life_query', topic: 'weather' });
+    expect(p('清明連假')).toMatchObject({ intent: 'life_query', topic: 'holiday' });
+  });
 });
 
 describe('對話輔助', () => {
