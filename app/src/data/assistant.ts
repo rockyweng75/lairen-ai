@@ -1,4 +1,4 @@
-import { formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
+import { ANNIVERSARY_KIND_LABEL, DEFAULT_REMIND_DAYS, type AnniversaryKind, formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from '../modules/inventory/data';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
@@ -11,10 +11,16 @@ import type { ContactView } from './contacts';
 
 export type Engine = 'local' | 'online' | 'rules' | 'device';
 export const ENGINE_LABEL: Record<Engine, string> = { local: '本機 Gemini・離線處理', online: '線上模型・已傳送文字', rules: '內建規則・離線處理', device: '手機上辨識' };
-export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping' | 'todo' | 'goalDeposit' | 'goalCreate';
-export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購', todo: '新增待辦', goalDeposit: '存入目標', goalCreate: '新增存錢目標' };
+export type CardKind = 'purchase' | 'consume' | 'discard' | 'asset_event' | 'expiry' | 'entry' | 'vehicle' | 'plan' | 'meal' | 'billRemind' | 'billPaid' | 'shopping' | 'todo' | 'goalDeposit' | 'goalCreate' | 'anniversary';
+export const CARD_TITLE: Record<CardKind, string> = { purchase: '記採購', consume: '記使用', discard: '記丟棄', asset_event: '記設備', expiry: '補效期', entry: '記一筆', vehicle: '記車輛', plan: '新增行程', meal: '用餐確認', billRemind: '繳費提醒', billPaid: '記繳費', shopping: '加入採購', todo: '新增待辦', goalDeposit: '存入目標', anniversary: '新增紀念日', goalCreate: '新增存錢目標' };
 /** ＃108：卡片所屬模組（上鎖時確認前要求解鎖） */
-export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory', todo: 'plans', goalDeposit: 'plans', goalCreate: 'plans' };
+export const CARD_MODULE: Record<CardKind, IntentModule> = { purchase: 'inventory', consume: 'inventory', discard: 'inventory', asset_event: 'inventory', expiry: 'inventory', entry: 'ledger', vehicle: 'vehicle', plan: 'plans', meal: 'plans', billRemind: 'ledger', billPaid: 'ledger', shopping: 'inventory', todo: 'plans', goalDeposit: 'plans', goalCreate: 'plans', anniversary: 'plans' };
+
+/** 紀念日卡（#80）：標題含這些字且每年重複的行程，改記到紀念日 */
+const ANNIV_WORD = /生日|紀念日|週年|忌日/;
+/** 去掉口語的動詞（「新增紀念日 爸爸生日」→「爸爸生日」） */
+const annivName = (t: string) => t.replace(/^(新增|加(一個|個)?|記(一下)?|建立)?\s*紀念日\s+/, '').replace(/^(新增|加(一個|個)?|建立)\s*/, '').trim() || t.trim();
+const annivKind = (name: string): AnniversaryKind => (/生日/.test(name) ? 'Birthday' : /結婚|婚/.test(name) ? 'Wedding' : /忌日|紀念日|週年/.test(name) ? 'Memorial' : 'Other');
 
 export interface CardFields {
   item: string;
@@ -262,6 +268,10 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       return { text: `幫你整理成${RECORD_LABEL[type]}紀錄${v ? '' : `，家裡有 ${list.length} 台車，請選是哪一台`}，確認後才會寫入：`, card: { kind: 'vehicle', state: 'pending', fields: { ...blank, vehicle: v?.name ?? '', recordType: type, amount: amt(intent.amount), odometer: amt(intent.odometer), liters: amt(intent.liters), date: intent.date ?? today } } };
     }
     case 'plan_event':
+      // 生日、紀念日（每年重複）改記到「紀念日」：算幾歲／第幾年、可改農曆、送禮預算（#80）
+      if (intent.repeat === 'Yearly' && ANNIV_WORD.test(intent.title ?? '')) {
+        return { text: '幫你記成紀念日，每年會提前提醒；確認後才會加入：', card: { kind: 'anniversary', state: 'pending', fields: { ...blank, title: annivName(intent.title ?? ''), date: intent.date ?? today } } };
+      }
       return { text: '幫你整理成家庭計劃的行程，確認後才會加入：', card: { kind: 'plan', state: 'pending', fields: { ...blank, title: intent.title ?? '', date: intent.date ?? today, time: intent.time ?? '', repeat: intent.repeat ?? 'None' } } };
     case 'meal_rsvp': {
       const meal = intent.meal === 'breakfast' ? '早餐' : intent.meal === 'lunch' ? '午餐' : '晚餐';
@@ -378,6 +388,10 @@ export function cardEffects(s: SyncState, c: Card): string[] {
     case 'plan': return [`加入家庭計劃 ${f.date.replace(/-/g, '/')}${f.time ? ` ${f.time}` : ''}${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
     case 'meal': return [`家庭計劃 ${f.date.replace(/-/g, '/')} 顯示「${f.title}」，家人都看得到`];
     case 'todo': return [`加入待辦，${f.date.replace(/-/g, '/')} 到期${f.repeat === 'Yearly' ? '，每年重複' : f.repeat === 'Monthly' ? '，每月重複' : f.repeat === 'Weekly' ? '，每週重複' : ''}`];
+    case 'anniversary': {
+      const k = annivKind(f.title ?? '');
+      return [`新增${ANNIVERSARY_KIND_LABEL[k]}，每年 ${Number(f.date.slice(5, 7))}/${Number(f.date.slice(8, 10))}`, '提前 7 天與當天提醒；要改農曆、送禮預算到紀念日頁編輯'];
+    }
     case 'goalDeposit': {
       const n = num(f.amount ?? '');
       return [`存入「${f.title || '未選'}」${n ? formatNtd(n) : ''}`, '家計簿記一筆儲蓄轉帳（不算支出）'];
@@ -466,6 +480,14 @@ export function confirmCard(s: SyncState, c: Card, msgId: string, ctx: ConfirmCt
     const m = mutations.deposit(g, amount, f.date, ctx.me ?? null);
     if (typeof m === 'string') return { field: 'amount', error: m };
     return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已存入「${g.name}」${formatNtd(amount)}`, href: '/plans/goals' } };
+  }
+  if (c.kind === 'anniversary') {
+    const name = annivName(f.title ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return { field: 'date', error: '請輸入日期，例如 2027-06-12' };
+    const today = ctx.today ?? new Date().toISOString().slice(0, 10);
+    const m = mutations.saveAnniversary(null, { name, kind: annivKind(name), month: Number(f.date.slice(5, 7)), day: Number(f.date.slice(8, 10)), year: null, lunar: false, remindDays: [...DEFAULT_REMIND_DAYS] }, Number(today.slice(0, 4)));
+    if (typeof m === 'string') return { field: m.includes('名稱') ? 'title' : 'date', error: m };
+    return { mutation: { ...m, ops: tagSource(m.ops, msgId) }, result: { text: `已新增紀念日「${name}」`, href: m.ids?.id ? `/anniversaries?open=${m.ids.id}` : '/anniversaries' } };
   }
   if (c.kind === 'goalCreate') {
     if (amount == null) return { field: 'amount', error: '請輸入目標金額' };

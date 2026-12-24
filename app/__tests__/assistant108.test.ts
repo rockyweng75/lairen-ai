@@ -144,6 +144,24 @@ describe('對話輔助：改卡片、花費、清單', () => {
   });
 });
 
+describe('生日、紀念日 → 紀念日確認卡（#80）', () => {
+  it('結婚紀念日記成紀念日（每年），確認後才寫入；口語的「新增紀念日」不進名稱；一般行程不受影響', () => {
+    const d = device();
+    const r = respond(d.s, parse('結婚紀念日 6/12', d), today);
+    expect(r.card).toMatchObject({ kind: 'anniversary', fields: { title: '結婚紀念日', date: '2027-06-12' } });
+    expect(cardEffects(d.s, r.card!)[0]).toBe('新增結婚紀念日，每年 6/12');
+    expect(liveRows(d.s, 'anniversary')).toHaveLength(0);
+    const ok = confirmCard(d.s, r.card!, 'msg-a', { today });
+    if ('error' in ok) throw new Error(ok.error);
+    d.run(ok.mutation);
+    expect(liveRows(d.s, 'anniversary')).toMatchObject([{ name: '結婚紀念日', kind: 'Wedding', month: 6, day: 12, lunar: false, remindDays: [7, 0] }]);
+    expect(ok.result.href).toMatch(/^\/anniversaries\?open=/);
+
+    expect(respond(d.s, parse('新增紀念日 爸爸生日 8/8', d), today).card).toMatchObject({ kind: 'anniversary', fields: { title: '爸爸生日' } });
+    expect(respond(d.s, parse('下週六家庭聚餐', d), today).card?.kind).toBe('plan');
+  });
+});
+
 describe('存錢目標 → 確認卡 → 確認後才寫入', () => {
   const gp = (s: string, d: ReturnType<typeof device>) => ruleParse(s, { today, goals: liveRows<{ name: string }>(d.s, 'savingsGoal').map((g) => g.name) });
   it('新增目標：確認後才新增，沒說目標日預設一年後', () => {

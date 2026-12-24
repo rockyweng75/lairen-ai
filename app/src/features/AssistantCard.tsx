@@ -50,6 +50,8 @@ export function cardFields(card: Card, err?: { field: string; error: string }): 
         { key: 'quantity', label: '數量', value: f.quantity, keyboard: 'decimal-pad', error: e('quantity') },
         { key: 'unit', label: '單位', value: f.unit, error: e('unit') },
       ];
+    case 'anniversary':
+      return [{ key: 'title', label: '名稱', value: v('title'), error: e('title') }, { key: 'date', label: '日期（每年）', value: f.date, error: e('date') }];
     case 'todo':
       return [{ key: 'title', label: '待辦', value: v('title'), error: e('title') }, { key: 'date', label: '到期日', value: f.date, error: e('date') }];
     case 'goalDeposit':
@@ -84,7 +86,7 @@ export function cardFields(card: Card, err?: { field: string; error: string }): 
   }
 }
 
-const cardName = (c: Card) => (c.kind === 'vehicle' ? RECORD_LABEL[c.fields.recordType ?? 'Fuel'] : ['entry', 'billPaid', 'plan', 'meal', 'billRemind', 'todo', 'goalDeposit', 'goalCreate'].includes(c.kind) ? c.fields.title || '未填' : c.fields.item || '未填');
+const cardName = (c: Card) => (c.kind === 'vehicle' ? RECORD_LABEL[c.fields.recordType ?? 'Fuel'] : ['entry', 'billPaid', 'plan', 'meal', 'billRemind', 'todo', 'goalDeposit', 'goalCreate', 'anniversary'].includes(c.kind) ? c.fields.title || '未填' : c.fields.item || '未填');
 
 /** AI 確認卡（欄位、連動結果、類別切換）；寫入由呼叫端的 onConfirm 經 mutations 完成 */
 export function AssistantCard({ card, sync, error, onChange, onConfirm, onCancel, onOpen, testID = 'ai-card' }: {
