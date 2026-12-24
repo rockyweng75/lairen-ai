@@ -22,7 +22,9 @@ const discovery = { tokenEndpoint: 'https://oauth2.googleapis.com/token' };
 
 interface Stored { accessToken: string; expiresAt: number; refreshToken: string | null; clientId: string; email: string | null }
 
-const ids = (Constants.expoConfig?.extra?.google ?? {}) as { webClientId?: string; androidClientId?: string; iosClientId?: string };
+const fromConfig = (Constants.expoConfig?.extra?.google ?? {}) as { webClientId?: string; androidClientId?: string; iosClientId?: string };
+/** 網頁版用戶端 ID 也可在建置時以 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID 提供（e2e 與自行部署網頁版用；app.json 有填時以 app.json 為準） */
+const ids = { ...fromConfig, webClientId: fromConfig.webClientId || process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '' };
 const clientId = Platform.select({ android: ids.androidClientId, ios: ids.iosClientId, default: ids.webClientId }) ?? '';
 /** 是否已填 Google 用戶端 ID */
 export const googleConfigured = !!clientId;

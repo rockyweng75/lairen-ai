@@ -202,7 +202,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
 3. 憑證 → 建立 OAuth 用戶端 ID：
    - Android：套件名稱 `tw.lairen.app`、填入簽署憑證的 SHA-1
    - 網頁（選用）：已授權的 JavaScript 來源與重新導向 URI 填網頁版網址
-4. 把用戶端 ID 填到 `app/app.json` → `expo.extra.google`（`androidClientId`、`webClientId`），重新建置；開發時改完要用 `npx expo start -c` 清快取
+4. 把用戶端 ID 填到 `app/app.json` → `expo.extra.google`（`androidClientId`、`webClientId`），重新建置；開發時改完要用 `npx expo start -c` 清快取。網頁版也可以在建置時用環境變數 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` 提供（app.json 有填時以 app.json 為準；e2e `drive.web.js` 用這個）
 
 ### B. 家裡自架（同步中繼）
 

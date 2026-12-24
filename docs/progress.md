@@ -1157,3 +1157,7 @@
 - 刪除 `m0.web.js`：本機優先之前的帳號註冊＋API 伺服器＋6 碼邀請流程（同 m1），邀請加入由 onboarding、relay 涵蓋
 - 仍過時：`drive.web.js`（需要填 Google 用戶端 ID 的建置；登入資料已改存加密區，不能用 localStorage 預先寫入），待改寫；`sample.web.js` 需 `EXPO_PUBLIC_DEV_MODULES=1` 建置（設計如此）
 - 其餘通過：deeplink、due、feedback、gps-weather、intents、lairen、legal、module-lock、no-leak、persona、personal-key、phone-ai、anniversary、bills、calendar-sync、calendar、circle、contacts、guides、household-key-rotate、invoice-match、key-share、layout、life-icons、life-more、life-timeout、life、local、m2、m3、m4、m6、meal、messages、modules、nas-pair、nav、onboarding、personal-key-rotate、pet、photo-library、plan-push、poll、quick-record、records、relay-sign、relay、rotate、security57、security59、suggest、today、tools、usedup、vehicle、support（另外建置）
+
+## 2026-12-24 落後檢視（第十三輪）
+- 改寫 `e2e/drive.web.js`：原本用 localStorage 預先寫入 Google 登入資料（#57 後改存加密區，失效）、用舊導覽（module-switch／household-open）、資料夾名「居家倉管-」。改為攔截 accounts.google.com 登入視窗、導回帶模擬權杖（網頁版 implicit 流程），A 從設定頁登入並建立資料夾、B 加入時登入；檢查雲端只有密文（有明文就失敗）、權杖失效顯示「重新登入 Google」。通過
+- App：網頁版 Google 用戶端 ID 可在建置時用 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` 提供（app.json 有填時優先），e2e 不必改 app.json
