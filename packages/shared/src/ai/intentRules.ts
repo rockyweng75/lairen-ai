@@ -90,7 +90,7 @@ function toolRule(t: string): Intent | null {
 // ── 生活資訊 ──
 const LIFE: Array<[LifeTopic, RegExp]> = [
   ['suspension', /停班|停課|颱風假|(要)?上班嗎|(要)?上課嗎/],
-  ['invoice', /發票.*(中|對獎|兌獎|開獎)|對發票|中獎號碼|統一發票/],
+  ['invoice', /發票.*(中|對獎|兌獎|開獎|號碼)|對發票|中獎號碼|統一發票/],
   ['alert', /特報|警報|颱風(?!假)/],
   ['rain', /下雨|帶傘|降雨|雨傘/],
   ['uv', /紫外線|防曬|曬不曬/],

@@ -207,9 +207,9 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   if (/(快|要|就要|即將)(過期|到期|壞)/.test(t) && !/丟/.test(t)) {
     return { ...emptyIntent('query_stock'), item: item ?? strip(t.replace(/^(冰箱|家裡|櫃子)(裡)?的?/, '').split(/快|要|就要|即將/)[0]) };
   }
-  if (/丟掉|丟了|丟棄|過期|壞掉|發霉|臭掉/.test(t)) {
+  if (/丟掉|丟了|丟棄|過期|壞掉|發霉|臭掉|爛(掉|了)|(?<!遺)丟[一二兩三四五六七八九十\d]/.test(t)) {
     r.intent = 'discard';
-    r.item = item ?? strip(t.split(/過期|壞掉|發霉|臭掉|,|丟掉|丟了|丟棄/)[0]) ;
+    r.item = item ?? strip(t.split(/過期|壞掉|發霉|臭掉|爛掉|爛了|,|丟掉|丟了|丟棄|丟/)[0]) ;
     if (r.quantity == null) r.quantity = 1;
     r.amount = null;
     return r;

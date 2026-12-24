@@ -120,6 +120,13 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(c('退稅 5000')).toBe('otherInc');
     expect(p('清單加牛奶')).toMatchObject({ intent: 'shopping_add', item: '牛奶' });
   });
+  it('第三十六輪：根、粒、雙單位；爛了丟三根；發票號碼', () => {
+    const q = { ...ctx, items: ['香蕉', '蔥'] };
+    expect(ruleParse('香蕉爛了丟三根', q)).toMatchObject({ intent: 'discard', item: '香蕉', quantity: 3, unit: '根' });
+    expect(ruleParse('丟掉 2 根香蕉', q)).toMatchObject({ intent: 'discard', quantity: 2, unit: '根' });
+    expect(ruleParse('用了 2 根蔥', q)).toMatchObject({ intent: 'consume', item: '蔥', quantity: 2, unit: '根' });
+    expect(p('發票號碼')).toMatchObject({ intent: 'life_query', topic: 'invoice' });
+  });
 });
 
 describe('對話輔助', () => {

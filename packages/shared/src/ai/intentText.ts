@@ -5,7 +5,7 @@
 import { addDays } from '../stock';
 
 export const CN: Record<string, number> = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5 };
-export const UNITS = '包|瓶|串|箱|盒|罐|支|個|條|顆|袋|卷|捲|片|組|台|件|打|公斤|公升|斤';
+export const UNITS = '包|瓶|串|箱|盒|罐|支|個|條|顆|根|粒|雙|袋|卷|捲|片|組|台|件|打|公斤|公升|斤';
 
 export function cnNumber(s: string): number | null {
   if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
