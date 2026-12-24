@@ -75,7 +75,9 @@ export const inventoryMutations = {
   },
   /** 類型建立後不可更改（不接受 trackingType） */
   updateItem(item: ItemRow, fields: Partial<Pick<ItemRow, 'name' | 'baseUnit' | 'conversions' | 'safetyStock' | 'trackExpiry' | 'defaultLocationId' | 'tags' | 'note' | 'icon'>>, s?: SyncState): Mutation {
-    const ops: OpDraft[] = [patch('item', item.id, fields)];
+    // 型別之外也在執行時擋：傳進 trackingType（例如舊版或外部資料）一律不寫
+    const { trackingType: _ignored, ...safe } = fields as typeof fields & { trackingType?: unknown };
+    const ops: OpDraft[] = [patch('item', item.id, safe)];
     // 調高安全存量後低於標準：自動加入採購清單
     if (s && fields.safetyStock !== undefined && item.trackingType === 'Consumable') {
       const stock = batchViews(s, item.id).reduce((n, b) => n + b.remaining, 0);

@@ -213,8 +213,8 @@ lairen-ai/
 - 需實機：外部連結開瀏覽器、「前往設定」深層連結、深色模式、返回鍵、本機 Gemini 可用時 AI 任務自動完成；官網步驟與費用請擁有者對照修正
 
 **第一次使用**（Onboarding、EmptyHome）→ households、invitations、onboarding → Household、Location、Item、OnboardingTask
-- [ ] 建立路徑 5 步、加入路徑 2 步；物品與邀請可略過
-- [ ] 範本建立第一層位置與數量 0 的物品；食品預設追蹤效期
+- [x] 建立路徑 5 步（名稱、模組、權限、空間、物品）、加入路徑 2 步（邀請碼、名字）；物品可略過，邀請改在家庭與設定（e2e onboarding）
+- [x] 範本建立第一層位置與數量 0 的物品；食品預設追蹤效期（inventory、access 測試）
 - [ ] 首頁「開始使用」依完成狀態顯示，全部完成或隱藏後不再出現
 - [ ] 每個空狀態說明「為什麼空」與「怎麼會有資料」
 
@@ -231,11 +231,11 @@ lairen-ai/
 - [x] 耗材每列 −／＋：「−」一步用掉 1 個基本單位（FEFO）、「＋」入庫 1 個（列入效期待補）；3 秒內連按合併成一筆（同一 operationId），Toast「已用掉 N 瓶鮮奶，剩 M 瓶」＋復原；用到 0 時 Toast 加「加進採購清單」（需點）；設備不顯示（#62）
 - [x] 耗材左滑「加採購／編輯／刪除」；已在清單上提示「已在採購清單」（#62）
 - [ ] 新增耗材可設定單位換算與初始庫存（換算預覽正確）；新增設備可拍三種保固憑證
-- [ ] 類型建立後不可更改
+- [x] 類型建立後不可更改（`updateItem` 執行時也略過 trackingType，inventory 測試）
 
 **耗材詳情**（ItemDetail）→ items/{id}、transactions → Item、Batch、StockTransaction
 - [ ] 單位切換（包／串／箱）顯示正確換算
-- [ ] 使用時扣最早到期批次；異動紀錄標示來源（含 AI 對話）
+- [x] 使用時扣最早到期批次；異動紀錄標示來源（含助手，`activityViews`；inventory 測試 FEFO）
 
 **設備詳情**（AssetDetail）→ assets、events、schedules、documents → Asset、AssetEvent、MaintenanceSchedule、AssetDocument
 - [ ] 「完成保養並記錄」新增事件並推算下次日期
@@ -244,7 +244,7 @@ lairen-ai/
 
 **位置**（Locations）→ locations → Location；#63 起在物品頁「依位置」檢視（`features/LocationTree.tsx`），`/locations` 導到該檢視
 - [x] 最多 4 層；搬移時排除自己與子孫；同層名稱不重複（shared inventory 測試）
-- [ ] 有子位置不能刪；有物品需選搬移目標；可復原
+- [x] 有子位置不能刪；有物品需選搬移目標；可復原（`LocationTree`、inventory 測試）
 
 **採購清單**（Shopping）→ shopping-list、purchases → ShoppingListItem、Purchase、PurchaseLine、Batch、StockTransaction、LedgerEntry
 - [x] 低於安全存量自動加入且不重複（purchase 測試，含兩台裝置同時加入）
@@ -259,10 +259,10 @@ lairen-ai/
 **掃描**（Scan）→ barcodes、products、invoices → ItemBarcode、Invoice、InvoiceLine、ProductAlias
 - [ ] 已綁定條碼：入庫／用掉／加採購一次完成，支援連續掃描
 - [ ] 新條碼可併到既有物品或建立新物品
-- [ ] 發票自動配對、手動配對、記住對應；同發票號碼第二次掃描被擋下
+- [x] 發票配對建議（確認才套用）、手動配對、記住對應；同發票號碼第二次登錄被擋下並說明誰登錄過（invoiceMatch 測試、e2e invoice-match）
 
 **AI 助手**（Assistant）→ ai/intent、ai/confirm → Conversation、Message（SourceMessageId）
-- [ ] 查詢類直接回答；寫入類一律產生待確認卡片，可修改欄位
+- [x] 查詢類直接回答；寫入類一律產生待確認卡片，可修改欄位（e2e m5、quick-record）
 - [x] 缺必要欄位時助手追問（例「衛生紙花了多少錢？」，可略過的附「不用填」，`followUp`）；取消不寫入任何資料（e2e m5）
 - [x] 每則回覆標示引擎（本機 Gemini Nano／線上模型／內建規則）；順序為本機 → 使用者自選的線上模型（自備金鑰，送出範圍見 data-model §8）→ 內建規則，不再預設送雲端（e2e m5、persona）
 
@@ -395,7 +395,7 @@ lairen-ai/
 - [x] #102 等級顏色只用 danger／warning／caution／info（caution 文字用 `caution-strong`、淡底 `caution-tint`），淡底上文字對比兩種主題 ≥ 4.5:1
 - [x] #102 每個圖示都有 accessibilityLabel（例「紫外線指數 7，高」）或標記為裝飾；數值與小字不重複唸
 - [x] #102 e2e `life-icons.web.js`：無障礙標籤、淺色／深色截圖比對（可給基準資料夾逐像素比對，截圖不提交）
-- [ ] #102 實機：TalkBack 唸法、小螢幕（≤ 360dp）四格指標換行、深色模式圖示清晰度；匯率、國道卡片尚未推出（之後沿用同一組 TileHeader）
+- [ ] #102 實機：TalkBack 唸法、小螢幕（≤ 360dp）四格指標換行、深色模式圖示清晰度（匯率、國道卡片已於 #64 移除，不再推出）
 
 - [x] #64 分類列：今天＋開啟的分類＋設定＋自訂（橫向捲動 Chip）；「自訂」可開關、排序分類，關掉的不顯示也不請求；車班不在分類列（從今天頁車班卡進入），沒有 TDX 金鑰時在自訂面板鎖住
 - [x] #64 天氣區日出、日落、防曬時段；提醒：防曬用品、日落前收衣服（加待辦附時間）、節日採購（去年買過的）

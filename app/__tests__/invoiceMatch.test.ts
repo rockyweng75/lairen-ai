@@ -117,6 +117,19 @@ describe('登錄發票：建議與整批快捷', () => {
     expect(l).toMatchObject({ itemId: tissue.id, perUnit: 12, remember: true });
   });
 
+  it('同一張發票號碼第二次登錄被擋下（說明誰登錄過）；撤銷後可以重新登錄', () => {
+    const d = home();
+    const tissue = d.item('衛生紙')!;
+    const input = { invoice: invoice('AB00000009', [{ name: '五月花厚棉柔12包', quantity: 1, unitPrice: 199 }]), store: '家樂福', paymentMethod: 'Cash', ownerUserId: null,
+      lines: [{ name: '五月花厚棉柔12包', quantity: 1, unitPrice: 199, itemId: tissue.id, unit: '包', perUnit: 12, remember: false, shoppingListItemId: null }] };
+    const m = d.run(mutations.saveInvoice(d.s, input, () => '媽媽'));
+    const again = mutations.saveInvoice(d.s, input, () => '媽媽');
+    expect(typeof again).toBe('string');
+    expect(again).toMatch(/^這張發票已在 .+ 由媽媽登錄過$/);
+    d.run(mutations.undoCreates(m));
+    expect(typeof mutations.saveInvoice(d.s, input, () => '媽媽')).not.toBe('string');
+  });
+
   it('新增物品名稱空白時擋下', () => {
     const d = home();
     const r = mutations.saveInvoice(d.s, { invoice: invoice('AB00000003', [LINES[3]]), store: '', paymentMethod: 'Cash', ownerUserId: null,

@@ -103,6 +103,16 @@ describe('品項圖示', () => {
     a.run(m);
     expect(itemIconOf(itemViews(a.s).find((i) => i.name === '除濕機')!)).toBe('droplets');
   });
+
+  it('類型建立後不可更改：updateItem 帶 trackingType 也不寫入', () => {
+    const a = device('A');
+    a.run(mutations.createConsumable({ name: '洗衣精', baseUnit: '瓶', conversions: [], safetyStock: null, trackExpiry: false, defaultLocationId: null, tags: [] }));
+    const item = itemViews(a.s)[0] as ItemRow;
+    const m = mutations.updateItem(item, { name: '洗衣精補充包', trackingType: 'Asset' } as never);
+    expect(m.ops[0].fields).toEqual({ name: '洗衣精補充包' });
+    a.run(m);
+    expect(itemViews(a.s)[0]).toMatchObject({ name: '洗衣精補充包', trackingType: 'Consumable' });
+  });
 });
 
 describe('兩台裝置合併', () => {
