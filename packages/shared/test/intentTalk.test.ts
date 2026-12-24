@@ -139,6 +139,11 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(p('明天有寒流嗎')).toMatchObject({ intent: 'life_query', topic: 'weather' });
     expect(p('清明連假')).toMatchObject({ intent: 'life_query', topic: 'holiday' });
   });
+  it('第四十一輪：設備登錄名較長（客廳冷氣）也能用「冷氣洗好了」', () => {
+    const q = { ...ctx, assets: ['客廳冷氣'] };
+    expect(ruleParse('冷氣洗好了 1800', q)).toMatchObject({ intent: 'asset_event', asset: '客廳冷氣', eventType: 'maintenance', amount: 1800 });
+    expect(ruleParse('洗好衣服了', q).intent).not.toBe('asset_event');
+  });
 });
 
 describe('對話輔助', () => {

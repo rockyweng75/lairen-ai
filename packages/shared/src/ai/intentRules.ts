@@ -228,7 +228,10 @@ function ledgerRule(t: string, ctx: ExtraContext): Intent | null {
   // 設備保養維修、用掉丟掉交給倉管規則
   if (/清洗|保養|換濾|濾心|濾網|維修|修好|修理|送修|師傅|除垢|用完|用掉|丟掉|過期/.test(t)) return null;
   // 「冷氣洗好了 1800」：已登錄的設備交給倉管的保養紀錄
-  if (/洗(好|完|過)/.test(t) && ctx.assets.some((a) => a && t.includes(a))) return null;
+  if (/洗(好|完|過)/.test(t)) {
+    const subject = t.split(/洗/)[0].replace(/[\s的]/g, '');
+    if (ctx.assets.some((a) => a && (t.includes(a) || (subject.length >= 2 && a.includes(subject))))) return null;
+  }
   // 「結婚 10 週年 3/14」是紀念日，10 不是金額
   if (/週年|生日|紀念日|忌日/.test(t) && /\d{1,2}[月/]\d{1,2}/.test(t)) return null;
   const amount = amountOf(t);
