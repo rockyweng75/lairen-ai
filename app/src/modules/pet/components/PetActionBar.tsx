@@ -22,7 +22,7 @@ const HAND: Record<PetAction, [string, string, string]> = {
   pat: ['pat', '摸頭', '-42 -58 116 70'],
   tickle: ['poke', '搔癢', '-4 -18 80 38'],
   five: ['open', '擊掌', '-30 -44 50 84'],
-  bath: ['sponge', '洗澡', '-20 -22 80 42'],
+  bath: ['sponge', '洗澡', '-21 -21 42 42'],
 };
 
 function Art({ xml, viewBox, size }: { xml: string; viewBox: string; size: number }) {

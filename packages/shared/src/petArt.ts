@@ -1272,7 +1272,7 @@ export function petFoodSvg(f: string, b: number, id: string, C: PetArtColors): s
   return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="${C.art.white}"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`;
 }
 
-/** 手（手形＋手腕＋袖口，只留輪廓與拇指分隔，不畫掌紋、指節、指甲）：pat 摸頭、poke 搔癢、open 擊掌、hold 拿著、sponge 洗澡；skin＝膚色 0–2
+/** 手（手形＋手腕＋袖口，只留輪廓與拇指分隔，不畫掌紋、指節、指甲）：pat 摸頭、poke 搔癢、open 擊掌、hold 拿著（球）、sponge 洗澡海綿球（不畫手）；skin＝膚色 0–2
  * 畫法：每一層先畫加粗的外框、再畫填色，同一層的形狀合成一個輪廓（沒有內部線條）；後面的層蓋在前面（拇指、伸出的食指）才有分隔線 */
 export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
   const SKIN = [[C.art.hand1, C.art.hand2], [C.art.hand3, C.art.hand4], [C.art.hand5, C.art.hand6]];
@@ -1302,12 +1302,19 @@ export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
       + L(['M-15,-13Q-17,8 -9,15H9Q16,8 15,-12Q0,-19 -15,-13Z'], [['M-11,-10L-14,-35', 8.5], ['M-3.5,-12L-4.5,-40', 9], ['M4,-11L5,-37', 8.5], ['M11,-7L15,-29', 7.5]])
       + L([], [['M-11,6Q-20,2 -25,-9', 9]]);
   }
-  /* hold、sponge：從右邊握住物品（物品在原點），拳頭包在物品前面，拇指從上面扣住 */
-  const grip = L([], [['M30,0L40,0', 17]]) + cuff(40, 0, 0)
+  if (tp === 'sponge') {
+    /* 洗澡：只畫海綿球（不畫手），外緣一圈圓凸、上面有小孔 */
+    const n = 11, R = 14, bump = Array.from({ length: n }, (_, k) => {
+      const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2, am = (a0 + a1) / 2;
+      return `Q${r(Math.cos(am) * (R + 4.5))},${r(Math.sin(am) * (R + 4.5))} ${r(Math.cos(a1) * R)},${r(Math.sin(a1) * R)}`;
+    }).join('');
+    return `<path d="M${R},0${bump}Z" fill="${C.art.props3}" stroke="${C.art.hand7}" stroke-width="2" stroke-linejoin="round"/>`
+      + [[-6, -4, 2.2], [3, -7, 1.6], [6, 2, 2], [-2, 6, 1.7], [-9, 4, 1.3], [1, -1, 1.2]].map(([x, y, rr]) => `<circle cx="${x}" cy="${y}" r="${rr}" fill="${C.art.hand8}" stroke="${C.art.hand7}" stroke-width=".8"/>`).join('');
+  }
+  /* hold：從右邊握住物品（物品在原點），拳頭包在物品前面，拇指從上面扣住 */
+  return L([], [['M30,0L40,0', 17]]) + cuff(40, 0, 0)
     + L(['M12,-13Q30,-17 35,-4Q37,10 26,15Q12,17 6,9Q3,-2 12,-13Z'])
     + L([], [['M28,-12Q18,-19 8,-14', 7.5]]);
-  if (tp === 'sponge') return `<rect x="-16" y="-11" width="28" height="22" rx="6" fill="${C.art.props3}" stroke="${C.art.hand7}" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="${C.art.hand8}"/><circle cx="-2" cy="4" r="1.6" fill="${C.art.hand8}"/><circle cx="-11" cy="5" r="1.4" fill="${C.art.hand8}"/>` + grip;
-  return grip;
 }
 
 /** 特效粒子 */
