@@ -1272,17 +1272,54 @@ export function petFoodSvg(f: string, b: number, id: string, C: PetArtColors): s
   return `<defs><mask id="${id}"><rect x="-30" y="-30" width="60" height="60" fill="${C.art.white}"/>${bites}</mask></defs><g mask="url(#${id})">${sh}</g>`;
 }
 
-/** 手（只有手形＋一點手腕）：pat 摸頭、poke 搔癢、open 擊掌、hold 拿著、sponge 洗澡；skin＝膚色 0–2 */
+/** 手（手形＋手腕＋袖口）：pat 摸頭、poke 搔癢、open 擊掌、hold 拿著、sponge 洗澡；skin＝膚色 0–2
+ * 畫法：每一層先畫加粗的外框、再畫填色，同一層的形狀合成一個輪廓（沒有內部線條）；後面的層蓋在前面，手指之間才有分隔線 */
 export function petHandSvg(tp: string, skin: number, C: PetArtColors): string {
   const SKIN = [[C.art.hand1, C.art.hand2], [C.art.hand3, C.art.hand4], [C.art.hand5, C.art.hand6]];
-  const [S_, O] = SKIN[skin] ?? SKIN[0], f = `fill="${S_}" stroke="${O}" stroke-width="2"`;
-  if (tp === 'pat') return `<path d="M26,-22L44,-38Q53,-35 51,-25L36,-8Z" ${f}/><ellipse cx="14" cy="-6" rx="28" ry="17" transform="rotate(-18 14 -6)" ${f}/><g id="hf"><path d="M2,-18C-18,-22 -38,-14 -40,-4C-42,6 -30,10 2,8Z" ${f}/><path d="M-4,-13Q-22,-13 -34,-8M-4,-5Q-24,-3 -37,0M-4,2Q-20,4 -32,6" fill="none" stroke="${O}" stroke-width="1.3" opacity=".7"/></g><path d="M20,4C12,15 -6,15 -10,8C-4,4 8,0 20,4Z" ${f}/><ellipse cx="20" cy="-14" rx="8" ry="3" fill="${C.art.white}" opacity=".35" transform="rotate(-18 20 -14)"/>`;
-  if (tp === 'poke') return `<rect x="38" y="-8" width="20" height="20" rx="8" ${f}/><rect x="0" y="-5" width="28" height="10" rx="5" ${f}/><circle cx="32" cy="2" r="14" ${f}/><path d="M24,9q8,4 16,0" fill="none" stroke="${O}" stroke-width="1.5"/>`;
-  if (tp === 'open') return `<rect x="-10" y="8" width="20" height="22" rx="8" ${f}/>${[-13, -5, 3, 11].map((x, i) => `<rect x="${x}" y="${-40 + Math.abs(i - 1.5) * 3}" width="7" height="30" rx="3.5" ${f}/>`).join('')}<ellipse cx="-19" cy="2" rx="6" ry="11" transform="rotate(-35 -19 2)" ${f}/><ellipse cx="0" cy="0" rx="16" ry="18" ${f}/>`;
-  const fingers = `<ellipse cx="22" cy="2" rx="16" ry="13" ${f}/><ellipse cx="7" cy="-6" rx="8" ry="5" ${f}/><ellipse cx="8" cy="5" rx="8" ry="5" ${f}/>`;
-  const sl = `<rect x="30" y="-6" width="22" height="18" rx="8" ${f}/>`;
-  if (tp === 'sponge') return sl + `<rect x="-16" y="-11" width="28" height="22" rx="6" fill="${C.art.props3}" stroke="${C.art.hand7}" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="${C.art.hand8}"/><circle cx="-2" cy="4" r="1.6" fill="${C.art.hand8}"/><circle cx="-11" cy="5" r="1.4" fill="${C.art.hand8}"/>` + fingers;
-  return sl + fingers;
+  const [S_, O] = SKIN[skin] ?? SKIN[0], W = C.art.white;
+  /* 一層：f＝填色形狀的 d，c＝[d, 粗細] 圓頭線段（手指） */
+  const L = (f: string[], c: Array<[string, number]> = []) =>
+    `<g stroke="${O}" stroke-linejoin="round" stroke-linecap="round" fill="none">${f.map((d) => `<path d="${d}" fill="${O}" stroke-width="4"/>`).join('')}${c.map(([d, w]) => `<path d="${d}" stroke-width="${w + 4}"/>`).join('')}</g>`
+    + `<g stroke="${S_}" stroke-linejoin="round" stroke-linecap="round" fill="none">${f.map((d) => `<path d="${d}" fill="${S_}" stroke="none"/>`).join('')}${c.map(([d, w]) => `<path d="${d}" stroke-width="${w}"/>`).join('')}</g>`;
+  const ln = (d: string, op = 0.55, w = 1.3) => `<path d="${d}" fill="none" stroke="${O}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+  const hi = (d: string, op = 0.4) => `<path d="${d}" fill="none" stroke="${W}" stroke-width="2" stroke-linecap="round" opacity="${op}"/>`;
+  const nail = (x: number, y: number, rt: number) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="1.8" transform="rotate(${rt} ${x} ${y})" fill="${W}" opacity=".45"/>`;
+  /* 袖口：中心 (x,y)、旋轉 rt（袖子朝 +x 方向） */
+  const cuff = (x: number, y: number, rt: number) => `<g transform="translate(${x},${y}) rotate(${rt})"><path d="M-2,-13H16V13H-2Q-6,0 -2,-13Z" fill="${C.art.hand9}" stroke="${C.art.hand10}" stroke-width="2" stroke-linejoin="round"/><path d="M4,-12.5V12.5M9,-12.5V12.5" stroke="${C.art.hand10}" stroke-width="1.2" opacity=".6"/></g>`;
+  if (tp === 'pat') {
+    /* 側面、掌心朝下，手指往左下彎著貼在頭上；手腕往右上 */
+    return L([], [['M26,-16L46,-33', 17]]) + cuff(48, -34, -40)
+      + L([], [['M4,-22Q-14,-24 -24,-15', 8.5]]) + L([], [['M2,-18Q-20,-20 -31,-9', 9.5]]) + L([], [['M0,-13Q-24,-14 -36,-2', 10]]) + L([], [['M3,-8Q-20,-7 -32,5', 10]])
+      + L(['M-3,-22Q12,-29 29,-24Q39,-17 34,-7Q26,1 10,0Q-3,-1 -5,-9Z'])
+      + L([], [['M15,-1Q8,6 -3,7', 8.5]])
+      + nail(-34, 3, 40) + ln('M-6,-14Q-4,-10 -6,-5', 0.4) + ln('M-2,-19Q0,-16 -2,-12', 0.4) + hi('M6,-24Q18,-28 28,-22');
+  }
+  if (tp === 'poke') {
+    /* 握拳伸出食指往左（指尖在原點），拇指壓在彎著的中指上；手腕往右 */
+    return L([], [['M44,1L56,1', 17]]) + cuff(56, 1, 0)
+      + L(['M24,-11Q38,-15 47,-8Q52,2 46,11Q36,16 25,12Q19,0 24,-11Z'])
+      + L([], [['M6,-4L28,-5', 10]])
+      + L([], [['M37,6L27,6', 7]]) + L([], [['M38,12L30,12', 6.5]])
+      + L([], [['M44,-3Q37,1.5 28,0.5', 7.5]])
+      + nail(3, -5, 0) + ln('M17,-8Q18,-4 17,-1', 0.45) + hi('M30,-12Q40,-13 45,-7');
+  }
+  if (tp === 'open') {
+    /* 掌心朝外、五指張開（擊掌）；原點在掌心 */
+    return L([], [['M0,12V22', 19]]) + cuff(0, 21, 90)
+      + L([], [['M-11,-10L-14,-35', 8.5], ['M-3.5,-12L-4.5,-40', 9], ['M4,-11L5,-37', 8.5], ['M11,-7L15,-29', 7.5]])
+      + L(['M-15,-13Q-17,8 -9,15H9Q16,8 15,-12Q0,-19 -15,-13Z'])
+      + L([], [['M-11,6Q-20,2 -25,-9', 9]])
+      + ln('M-14,-24Q-12,-22 -10,-24', 0.5) + ln('M-6.5,-28Q-4.5,-26 -2.5,-28', 0.5) + ln('M2.5,-26Q4.5,-24 6.5,-26', 0.5) + ln('M10.5,-19Q12.5,-17 14.5,-19', 0.5)
+      + ln('M-10,-6Q-1,-2 10,-8', 0.45) + ln('M-6,2Q1,4 8,0', 0.4) + hi('M-6,-12Q4,-14 10,-10', 0.35);
+  }
+  /* hold、sponge：從右邊握住物品（物品在原點），四根手指由上到下包在物品前面，拇指從上面扣住 */
+  const grip = L([], [['M30,0L40,0', 17]]) + cuff(40, 0, 0)
+    + L(['M14,-14Q30,-16 34,-4Q36,10 26,15Q14,16 12,4Z'])
+    + L([], [['M20,-9L9,-9', 7]]) + L([], [['M21,-2L8,-2', 7]]) + L([], [['M21,5L8,5', 7]]) + L([], [['M20,11.5L10,11.5', 6.5]])
+    + L([], [['M28,-12Q18,-19 8,-14', 7.5]])
+    + nail(6, -14.5, -15) + hi('M24,-15Q30,-14 32,-8', 0.35);
+  if (tp === 'sponge') return `<rect x="-16" y="-11" width="28" height="22" rx="6" fill="${C.art.props3}" stroke="${C.art.hand7}" stroke-width="1.5"/><circle cx="-8" cy="-3" r="2" fill="${C.art.hand8}"/><circle cx="-2" cy="4" r="1.6" fill="${C.art.hand8}"/><circle cx="-11" cy="5" r="1.4" fill="${C.art.hand8}"/>` + grip;
+  return grip;
 }
 
 /** 特效粒子 */
