@@ -1149,3 +1149,11 @@
 ## 2026-12-24 落後檢視（第十一輪）
 - 先前記為「main 上也失敗」的 e2e：`legal` 現在通過（36 項）；`support` 用腳本開頭的建置方式（`EXPO_PUBLIC_SUPPORT_PUBLIC_URL`＋`SUPPORT_DIST`）通過，不是壞掉；`guides` 檢查的是 #105 之前的中繼教學（`docker run`、`RELAY_SECRET`），改為檢查映像名稱與設定網頁 `:8787/setup`，通過
 - CI 只跑單元測試、型別檢查與網頁建置，e2e 一直是本機或雲端 session 依改動挑著跑（不是落後）
+
+## 2026-12-24 落後檢視（第十二輪：e2e 全部跑一輪）
+- 60 支 e2e 依現在的網頁建置全部跑過；需要中繼的與自帶伺服器的分開跑
+- 修正 `storage-secrets.web.js`：#253 新家庭只接受簽章後，從備份還原的裝置是新裝置，要家人在安全性頁核准再按一次（App 行為正確，腳本落後）
+- 修正 `m5.web.js`：採購缺金額改為助手追問「◯◯花了多少錢？」（followUp），不再出確認卡錯誤；腳本改為回答金額後確認
+- 刪除 `m0.web.js`：本機優先之前的帳號註冊＋API 伺服器＋6 碼邀請流程（同 m1），邀請加入由 onboarding、relay 涵蓋
+- 仍過時：`drive.web.js`（需要填 Google 用戶端 ID 的建置；登入資料已改存加密區，不能用 localStorage 預先寫入），待改寫；`sample.web.js` 需 `EXPO_PUBLIC_DEV_MODULES=1` 建置（設計如此）
+- 其餘通過：deeplink、due、feedback、gps-weather、intents、lairen、legal、module-lock、no-leak、persona、personal-key、phone-ai、anniversary、bills、calendar-sync、calendar、circle、contacts、guides、household-key-rotate、invoice-match、key-share、layout、life-icons、life-more、life-timeout、life、local、m2、m3、m4、m6、meal、messages、modules、nas-pair、nav、onboarding、personal-key-rotate、pet、photo-library、plan-push、poll、quick-record、records、relay-sign、relay、rotate、security57、security59、suggest、today、tools、usedup、vehicle、support（另外建置）

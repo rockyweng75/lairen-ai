@@ -186,6 +186,13 @@ async function onlineKey(page) {
   check(true, '錯誤的通關密語被拒');
   await C.getByTestId('join-backup-pass').fill(PASS);
   await C.getByTestId('join-restore').click();
+  // #253 新家庭只接受簽章：還原的裝置是新裝置，要由家人在安全性頁核准後再按一次
+  await C.getByText('已送出這台的加入要求', { exact: false }).waitFor({ timeout: 15000 });
+  await A.goto('http://localhost:8081/security');
+  await A.locator('[data-testid^="relay-approve-"]').first().click({ timeout: 15000 });
+  await A.getByText('已核准', { exact: false }).waitFor();
+  check(true, '還原的裝置經家人核准（只接受簽章）');
+  await C.getByTestId('join-restore').click();
   await C.getByTestId('tab-home').waitFor({ timeout: 30000 });
   // #112：還原後顯示一次「需要重新設定」（備份預設含自備金鑰與親友圈，只剩 PIN／App 鎖與分享）
   await C.getByText('已從備份還原').waitFor({ timeout: 15000 });
