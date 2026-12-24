@@ -45,17 +45,35 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('pet-sec-accColor').click();
     await p.getByTestId('pet-acc-color-4').click();
     check(await p.getByTestId('pet-acc-color-4').getAttribute('aria-checked') === 'true', '配件可以自選顏色');
-    await p.getByTestId('pet-tab-scene').click();
+    // 居家環境：戶外與室內各自擺設（#天氣系統）
+    await p.getByTestId('pet-tab-yard').click();
     await p.getByTestId('pet-sec-props').click();
-    await p.getByTestId('pet-prop-rug').click();
     check(await p.getByTestId('pet-props-furniture').isVisible() && await p.getByTestId('pet-props-background').isVisible(), '擺設分成傢俱與背景裝置兩組');
-    await p.getByTestId('pet-prop-chair').click();
     await p.getByTestId('pet-prop-signpost').click();
-    check(await p.getByTestId('pet-move-chair-right').isVisible() && await p.getByTestId('pet-move-signpost-right').count() === 0, '新傢俱可以移動、背景裝置位置固定');
-    await p.getByTestId('pet-move-bed-right').click();
-    await p.getByTestId('pet-move-bed-right').click();
-    check(await p.getByTestId('pet-move-bed-reset').isVisible(), '擺設可以左右移動，移過的可以放回原位');
+    check(await p.getByTestId('pet-move-plant-right').isVisible() && await p.getByTestId('pet-move-signpost-right').count() === 0, '戶外傢俱可以移動、背景裝置位置固定');
+    await p.getByTestId('pet-move-plant-right').click();
+    await p.getByTestId('pet-move-plant-right').click();
+    check(await p.getByTestId('pet-move-plant-reset').isVisible(), '擺設可以左右移動，移過的可以放回原位');
     check(await p.getByTestId('pet-move-ball-left').count() === 0, '球的位置固定（不出現移動按鈕）');
+    check(await p.getByTestId('pet-prop-painting').count() === 0, '戶外不列室內限定的掛畫');
+    await p.getByTestId('pet-tab-room').click();
+    check(await p.getByTestId('pet-wall-cream').getAttribute('aria-checked') === 'true' && await p.getByTestId('pet-wall-mint').isVisible(), '室內可以換牆面');
+    await p.getByTestId('pet-wall-mint').click();
+    await p.getByTestId('pet-sec-roomGround').click();
+    await p.getByTestId('pet-roomGround-carpet').click();
+    await p.getByTestId('pet-sec-roomProps').click();
+    check(await p.getByTestId('pet-room-props-furniture').isVisible() && await p.getByTestId('pet-room-prop-flowers').count() === 0, '室內擺設不列花圃等戶外擺設');
+    await p.getByTestId('pet-room-prop-chair').click();
+    check(await p.getByTestId('pet-room-move-chair-right').isVisible(), '室內傢俱可以移動');
+    // 椅子移到最右邊（之後點椅子時避開寵物）
+    for (let i = 0; i < 10; i++) await p.getByTestId('pet-room-move-chair-right').click();
+    await p.getByTestId('pet-room-move-bed-right').click();
+    await p.getByTestId('pet-room-move-bed-right').click();
+    check(await p.getByTestId('pet-room-move-bed-reset').isVisible(), '室內擺設移過可以放回原位');
+    // 先固定待在室內（舞台才畫得出房間裡的窩，不受現在時間、天氣影響）
+    await p.getByTestId('pet-tab-weather').click();
+    await p.getByTestId('pet-sec-stay').click();
+    await p.getByTestId('pet-stay-in').click();
     await p.getByTestId('pet-save').click();
     await p.getByText('已領養「小藍」').waitFor();
     await p.getByTestId('pet-stage').waitFor();
@@ -173,18 +191,30 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check(await p.getByTestId('pet-acc-collartag').isVisible().catch(() => false) && (await p.getByTestId('pet-acc-mask').count()) === 1, '第二批配件出現在選單（名牌項圈、舞會面具）');
     check(/的寵物最愛：.+換上會很開心/.test(await p.getByTestId('pet-fav-acc').innerText().catch(() => '')), '配件顯示個性的最愛');
     check((await p.getByText(/（最愛）$/).count()) >= 1, '最愛的配件標「最愛」');
-    await p.getByTestId('pet-tab-scene').click();
+    // 擺設的取得途徑：小窩點數兌換未解鎖的擺設（新家庭點數 0 → 點數不夠）
+    await p.getByTestId('pet-tab-room').click();
+    await p.getByTestId('pet-sec-roomProps').click();
+    check((await p.getByTestId('pet-points').textContent()).includes('小窩點數'), '擺設頁顯示小窩點數');
+    check((await p.getByTestId('pet-room-prop-sofa').textContent()).includes('120 點'), '未解鎖的擺設標兌換價格');
+    await p.getByTestId('pet-room-prop-sofa').click();
+    await p.getByTestId('pet-buy-confirm').click();
+    check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('點數不夠'), () => false), '點數不夠時不能兌換');
+    await p.getByTestId('pet-tab-weather').click();
     await p.getByTestId('pet-sec-weather').click();
-    // issue 197：天氣可選「跟著現在」（沒有天氣快取時畫成晴天）
+    // issue 197：天氣可選「跟著現在」（沒有天氣快取時畫成晴天）；新增起霧、雷雨
     check(await p.getByTestId('pet-weather-auto').getByText('跟著現在').waitFor({ timeout: 5000 }).then(() => true, () => false), '天氣可選「跟著現在」');
+    check(await p.getByTestId('pet-weather-storm').isVisible() && await p.getByTestId('pet-weather-fog').isVisible(), '天氣有雷雨、起霧');
     await p.getByTestId('pet-weather-snow').click();
-    // 新場景依等級解鎖（#158）：海邊 Lv.3 還沒解鎖；室內 Lv.1，換遠景時帶入木地板
+    await p.getByTestId('pet-sec-season').click();
+    check(await p.getByTestId('pet-season-auto').getAttribute('aria-checked') === 'true', '新寵物的季節預設依現在月份');
+    await p.getByTestId('pet-sec-stay').click();
+    check(await p.getByTestId('pet-stay-in').getAttribute('aria-checked') === 'true' && (await p.getByTestId('pet-stay-hint').textContent()).includes('自己決定'), '可以選寵物待在哪（自己決定、室內、戶外）');
+    // 新場景依等級解鎖（#158）：海邊 Lv.3 還沒解鎖；戶外不再有「室內」遠景
+    await p.getByTestId('pet-tab-yard').click();
     await p.getByTestId('pet-sec-far').click();
     await p.getByTestId('pet-far-sea').click();
     check(await p.getByTestId('pet-error').textContent().then((x) => x.includes('還沒解鎖'), () => false), '海邊還沒解鎖');
-    await p.getByTestId('pet-far-window').click();
-    await p.getByTestId('pet-sec-ground').click();
-    check(await p.getByTestId('pet-ground-wood').getAttribute('aria-checked').then((x) => x === 'true', () => false), '換成室內時自動帶入木地板');
+    check(await p.getByTestId('pet-far-window').count() === 0, '戶外遠景不再列「室內」');
     await p.getByTestId('pet-save').click();
     await p.getByText('已更換背景').waitFor();
     await p.waitForTimeout(800);
@@ -199,6 +229,41 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.screenshot({ path: 'e2e/pet-snow.png' });
     await p.getByText('復原').click();
     await p.waitForTimeout(500);
+    // 換成待在戶外：寵物先走出去，再換成戶外場景
+    // 傢俱專屬動作：在舞台上點椅子，寵物走過去坐上去（坐上去會變高）
+    {
+      const stageFrame = p.frames().find((f) => f !== p.mainFrame() && f.parentFrame() === p.mainFrame());
+      const ifr = await p.getByTestId('pet-stage').locator('iframe').boundingBox();
+      const at = () => stageFrame.evaluate(() => { const svg = document.querySelector('svg'), m = svg.getScreenCTM(), q = svg.createSVGPoint(); q.x = 384 /* 椅子移到最右邊（380），寵物走不到 */; q.y = 240; const c = q.matrixTransform(m); return { x: c.x, y: c.y }; });
+      let pt = await at();
+      // 椅子在畫面外：往左拖動場景把右邊帶進來
+      for (let i = 0; i < 3 && pt.x > ifr.width - 10; i++) { await p.mouse.move(ifr.x + ifr.width * 0.8, ifr.y + 30); await p.mouse.down(); await p.mouse.move(ifr.x + ifr.width * 0.1, ifr.y + 30, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(150); pt = await at(); }
+      await p.mouse.click(ifr.x + pt.x, ifr.y + pt.y);
+    }
+    let sat = false;
+    for (let i = 0; i < 30 && !sat; i++) { await p.waitForTimeout(200); const tr = await frame.locator('#pp').getAttribute('transform'); sat = Number((/translate\([^,]+,([\d.]+)\)/.exec(tr) || [])[1]) < 240; }
+    check(sat, '傢俱專屬動作：寵物走到椅子坐上去');
+    await p.getByTestId('pet-stage').screenshot({ path: 'e2e/pet-furn.png' });
+    await p.waitForTimeout(3500);
+    // 也可以從清單選傢俱（螢幕閱讀器可用）
+    await p.getByTestId('pet-tab-game').click();
+    await p.getByTestId('pet-furn').click();
+    check(await p.getByTestId('pet-furn-chair').waitFor({ timeout: 5000 }).then(() => true, () => false) && await p.getByTestId('pet-furn-bed').count() === 0, '玩傢俱清單列出有動作的傢俱');
+    await p.getByTestId('pet-furn-rug').click();
+    await p.waitForTimeout(800);
+    check(await p.getByTestId('pet-furn-sheet').isVisible().catch(() => false) === false, '選了傢俱就關閉清單');
+    await p.waitForTimeout(3000);
+    const roomGround = await frame.locator('#c_ground').innerHTML();
+    await p.getByLabel('換配件').click();
+    await p.getByTestId('pet-tab-weather').click();
+    await p.getByTestId('pet-sec-stay').click();
+    await p.getByTestId('pet-stay-out').click();
+    await p.getByTestId('pet-save').click();
+    await p.getByText('已更換背景').waitFor();
+    await p.waitForTimeout(300);
+    check(await frame.locator('#c_ground').innerHTML() === roomGround, '換空間時寵物先走出畫面（場景還沒換）');
+    await p.waitForTimeout(4500);
+    check(await frame.locator('#c_ground').innerHTML() !== roomGround, '走出去後換成戶外場景');
     await p.goto(`${APP}/home`);
     await p.getByTestId('today-pet').waitFor();
     check((await p.getByTestId('today-pet').textContent()).includes('小藍'), '今天頁卡片顯示自己的寵物');
@@ -262,7 +327,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     // issue 200 通知設定的「電子寵物」：兩個開關預設開，關掉有提示列
     await p.goto(`${APP}/notification-settings`);
     await p.getByTestId('ns-pet').waitFor({ timeout: 10000 });
-    check(await p.getByTestId('ns-pet-mine').locator('input').isChecked() && await p.getByTestId('ns-pet-family').locator('input').isChecked(), '寵物推播預設開');
+    check(await p.getByTestId('ns-pet-mine').locator('input').isChecked() && await p.getByTestId('ns-pet-need').locator('input').isChecked() && await p.getByTestId('ns-pet-family').locator('input').isChecked(), '寵物推播預設開（含需要照顧）');
     await p.getByTestId('ns-pet-family').click();
     check(await p.getByText('已關閉家人的寵物提醒').isVisible().catch(() => false), '關掉家人的寵物提醒');
   } catch (e) {

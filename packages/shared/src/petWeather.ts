@@ -4,6 +4,7 @@
  */
 import type { Forecast } from './life/weather';
 import type { PetMotion, PetScene } from './pet';
+import { petSeasonOf } from './petArt';
 
 export type PetSky = Exclude<PetScene['weather'], 'auto'>;
 export type PetClimate = 'hot' | 'cold' | null;
@@ -16,7 +17,9 @@ export const PET_COLD_C = 12;
 /** WMO 天氣代碼 → 舞台天氣 */
 export function petSkyOfCode(code: number): PetSky {
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return 'rain';
+  if (code >= 95) return 'storm';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if (code === 45 || code === 48) return 'fog';
   if (code === 0 || code === 1) return 'sunny';
   return 'cloudy';
 }
@@ -35,19 +38,21 @@ export function petLiveWeather(f: Forecast | null | undefined, nowMs: number): P
  * 把背景換成畫得出來的天氣，並算出冷熱：
  * - 「跟著現在」：用現在的天氣（沒有時退回晴）；冷熱看溫度（≥30°C 熱、≤12°C 冷），沒有溫度時同手選
  * - 手選：下雪＝冷；夏天＋晴＝熱
+ * - 季節「依現在月份」換成實際季節
  */
-export function resolvePetScene(scene: PetScene, live: PetLiveWeather | null): { scene: PetScene; climate: PetClimate } {
+export function resolvePetScene(scene: PetScene, live: PetLiveWeather | null, nowMs: number = Date.now()): { scene: PetScene; climate: PetClimate } {
+  const season = petSeasonOf(scene, nowMs);
   const auto = scene.weather === 'auto';
   const sky: PetSky = auto ? live?.sky ?? 'sunny' : (scene.weather as PetSky);
   const temp = auto ? live?.temp ?? null : null;
   let climate: PetClimate = null;
   if (sky === 'snow') climate = 'cold';
   else if (temp != null) climate = temp >= PET_HOT_C ? 'hot' : temp <= PET_COLD_C ? 'cold' : null;
-  else if (scene.season === 'summer' && sky === 'sunny') climate = 'hot';
-  return { scene: { ...scene, weather: sky }, climate };
+  else if (season === 'summer' && sky === 'sunny') climate = 'hot';
+  return { scene: { ...scene, season, weather: sky }, climate };
 }
 
-/** 天氣動作的情境：戶外下雨、室內看雨、下雪、熱、冷 */
+/** 天氣動作的情境：戶外下雨（含雷雨）、室內看雨、下雪、熱、冷 */
 export type PetWeatherMood = 'rain' | 'rainIn' | 'snow' | 'hot' | 'cold';
 
 /** 天氣動作（舞台待機時穿插；只在這台裝置播放，不寫照顧紀錄、不影響生理需求）：台詞只描述樣子 */
@@ -62,7 +67,7 @@ export const PET_WEATHER_MOTIONS: Record<PetWeatherMood, readonly PetMotion[]> =
 /** 現在適用的天氣動作情境（帶出門時不播天氣動作，由舞台判斷） */
 export function petWeatherMoods(scene: PetScene, climate: PetClimate): PetWeatherMood[] {
   const out: PetWeatherMood[] = [];
-  if (scene.weather === 'rain') out.push(scene.far === 'window' ? 'rainIn' : 'rain');
+  if (scene.weather === 'rain' || scene.weather === 'storm') out.push(scene.far === 'window' ? 'rainIn' : 'rain');
   if (scene.weather === 'snow' && scene.far !== 'window') out.push('snow');
   if (climate) out.push(climate);
   return out;

@@ -3,7 +3,7 @@
  * 全部是純函式；狀態、經驗值、等級都不存，一律由家裡現有的資料推算（避免同步衝突）。
  * 只存 Pet（id＝成員 id）：名字、部位、背景（docs/data-model.md §12）。
  */
-import { PET_BG_DECOR_OPTIONS, PET_FURNITURE_OPTIONS } from './petPropArt';
+import { PET_BG_DECOR_OPTIONS, PET_FURNITURE_OPTIONS, PET_WALL_DECOR } from './petPropArt';
 import { addDays } from './stock';
 import type { PetFace, PetTime } from './petArt';
 import { petPropX } from './petArt';
@@ -91,8 +91,8 @@ export const PET_COLOR_NAMES = ['薄荷', '奶茶', '粉桃', '天空', '灰灰'
 
 export const PET_SCENE_OPTIONS = {
   time: [['auto', '依現在時間', 1], ['day', '白天', 1], ['dusk', '黃昏', 1], ['night', '夜晚', 1]],
-  season: [['spring', '春', 1], ['summer', '夏', 1], ['autumn', '秋', 1], ['winter', '冬', 1]],
-  weather: [['auto', '跟著現在', 1], ['sunny', '晴', 1], ['cloudy', '多雲', 1], ['rain', '下雨', 1], ['snow', '下雪', 1]],
+  season: [['auto', '依現在月份', 1], ['spring', '春', 1], ['summer', '夏', 1], ['autumn', '秋', 1], ['winter', '冬', 1]],
+  weather: [['auto', '跟著現在', 1], ['sunny', '晴', 1], ['cloudy', '多雲', 1], ['fog', '起霧', 1], ['rain', '下雨', 1], ['storm', '雷雨', 1], ['snow', '下雪', 1]],
   far: [['hill', '山丘', 1], ['city', '城市', 1], ['window', '室內', 1], ['sea', '海邊', 3], ['forest', '森林', 3], ['street', '街景', 5]],
   ground: [['grass', '草地', 1], ['wood', '木地板', 1], ['carpet', '地毯', 1], ['sand', '沙灘', 1], ['brick', '紅磚', 1]],
 } as const satisfies Record<string, readonly PetOption[]>;
@@ -107,11 +107,27 @@ export const PET_PROPS = [['bed', '窩', 1], ['bowl', '碗', 1], ['ball', '球',
   ...PET_BG_DECOR_OPTIONS, ...PET_FURNITURE_OPTIONS] as const satisfies readonly PetOption[];
 export type PetProp = (typeof PET_PROPS)[number][0];
 
-/** layout：玩家自己擺的位置（擺設 → 橫向位置 x，畫面寬 400）；沒設定的用預設位置 */
-export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[]; layout?: Partial<Record<PetProp, number>> };
+/**
+ * layout：玩家自己擺的位置（擺設 → 橫向位置 x，畫面寬 400）；沒設定的用預設位置。
+ * far／ground／props／layout 是「戶外」；room 是「室內」；stay＝寵物待在哪（自己決定、固定室內、固定戶外）。
+ * room、stay 由 normalizePet 補齊（舊資料的 far＝window 會搬進 room，並固定待在室內）。
+ */
+export type PetScene = { [K in PetSceneKey]: (typeof PET_SCENE_OPTIONS)[K][number][0] } & { props: PetProp[]; layout?: Partial<Record<PetProp, number>>; room?: PetRoom; stay?: PetStay };
 
-/** 可以自己移動位置的擺設（花圃、樹、圍籬是背景，球會被玩，位置固定） */
-export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope', ...PET_FURNITURE_OPTIONS.map((o) => o[0])];
+/** 室內：牆面、地板、擺設與位置 */
+export interface PetRoom { wall: PetRoomWall; ground: PetRoomGround; props: PetProp[]; layout?: Partial<Record<PetProp, number>> }
+export const PET_ROOM_WALLS = [['cream', '奶油', 1], ['mint', '薄荷', 1], ['peach', '蜜桃', 2], ['sky', '天空', 2], ['stone', '石灰', 3]] as const satisfies readonly PetOption[];
+export type PetRoomWall = (typeof PET_ROOM_WALLS)[number][0];
+export const PET_ROOM_GROUNDS = [['wood', '木地板', 1], ['carpet', '地毯', 1], ['brick', '紅磚', 2]] as const satisfies readonly PetOption[];
+export type PetRoomGround = (typeof PET_ROOM_GROUNDS)[number][0];
+export const PET_STAY_OPTIONS = [['auto', '自己決定'], ['in', '待在室內'], ['out', '待在戶外']] as const;
+export type PetStay = (typeof PET_STAY_OPTIONS)[number][0];
+/** 戶外可選的遠景（「室內」改由室內空間負責；舊資料的 window 仍可讀） */
+export const PET_YARD_FARS = PET_SCENE_OPTIONS.far.filter((o) => o[0] !== 'window');
+export const DEFAULT_PET_ROOM: PetRoom = { wall: 'cream', ground: 'wood', props: ['bed', 'bowl', 'rug'] };
+
+/** 可以自己移動位置的擺設（花圃、樹、圍籬等背景裝置與球位置固定；牆上的掛畫、掛鐘、相框牆可以移） */
+export const PET_MOVABLE_PROPS: readonly PetProp[] = ['bed', 'bowl', 'plant', 'lamp', 'rug', 'toybox', 'cushion', 'sofa', 'cattree', 'fishtank', 'swing', 'shelf', 'balloons', 'tent', 'pool', 'piano', 'mailbox', 'bench', 'clock', 'hammock', 'telescope', ...PET_FURNITURE_OPTIONS.map((o) => o[0]), ...PET_WALL_DECOR];
 /** 背景裝置（位置固定，畫在場景圖層）：舊的花圃、樹、圍籬＋第二批 30 種 */
 export const PET_BG_PROPS: readonly PetProp[] = ['flowers', 'tree', 'fence', ...PET_BG_DECOR_OPTIONS.map((o) => o[0])];
 export const PET_PROP_X_MIN = 20;
@@ -126,7 +142,7 @@ export function movePetProp(scene: PetScene, p: PetProp, dir: -1 | 1): PetScene 
 const validPropX = (x: unknown) => Number.isInteger(x) && (x as number) >= PET_PROP_X_MIN && (x as number) <= PET_PROP_X_MAX;
 
 export const DEFAULT_PET_PARTS: PetParts = { habit: 'cat', body: 'round', fur: 'tuft', ears: 'cat', extra: 'none', eyes: 'round', mouth: 'cat', tail: 'curl', pattern: 'belly', acc: 'sprout', color: 0 };
-export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'spring', weather: 'sunny', far: 'hill', ground: 'grass', props: ['bed', 'bowl', 'ball', 'plant'] };
+export const DEFAULT_PET_SCENE: PetScene = { time: 'auto', season: 'auto', weather: 'auto', far: 'hill', ground: 'grass', props: ['ball', 'plant'], room: DEFAULT_PET_ROOM, stay: 'auto' };
 
 /** 台灣原生動物的「套用外型」（套用後仍可再改） */
 export const PET_PRESETS: Partial<Record<PetHabit, Partial<PetParts>>> = {
@@ -165,13 +181,14 @@ export const isPetSceneUnlocked = (key: PetSceneKey, v: string, level: number) =
   const need = petSceneLevel(key, v);
   return need != null && level >= need;
 };
-export const isPetPropUnlocked = (p: string, level: number) => {
+/** 擺設能不能用：等級到了，或用小窩點數兌換過（owned，petShop.ts） */
+export const isPetPropUnlocked = (p: string, level: number, owned?: Partial<Record<string, number>>) => {
   const o = optionOf(PET_PROPS, p);
-  return !!o && level >= o[2];
+  return !!o && (level >= o[2] || owned?.[p] != null);
 };
 
 /** 驗證寵物資料；回傳錯誤訊息，沒問題時 null。level＝目前推算的等級（未解鎖的選項不能選） */
-export function checkPet(input: { name: string; parts: PetParts; scene: PetScene }, level: number): string | null {
+export function checkPet(input: { name: string; parts: PetParts; scene: PetScene }, level: number, owned?: Partial<Record<string, number>>): string | null {
   const name = input.name.trim();
   if (!name) return '請幫寵物取名字';
   if ([...name].length > 12) return '名字最多 12 個字';
@@ -195,14 +212,55 @@ export function checkPet(input: { name: string; parts: PetParts; scene: PetScene
   for (const p of input.scene.props) {
     const o = optionOf(PET_PROPS, p);
     if (!o) return '擺設不正確';
-    if (level < o[2]) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
+    if (level < o[2] && owned?.[p] == null) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
   }
   const lay = input.scene.layout;
   if (lay != null) {
     if (typeof lay !== 'object' || Array.isArray(lay)) return '擺設位置不正確';
     for (const [k, x] of Object.entries(lay)) if (!PET_MOVABLE_PROPS.includes(k as PetProp) || !validPropX(x)) return '擺設位置不正確';
   }
+  const st = input.scene.stay;
+  if (st != null && !PET_STAY_OPTIONS.some((o) => o[0] === st)) return '寵物待的地方不正確';
+  const rm = input.scene.room;
+  if (rm != null) {
+    if (typeof rm !== 'object' || Array.isArray(rm)) return '室內不正確';
+    const w = optionOf(PET_ROOM_WALLS, rm.wall as string), g = optionOf(PET_ROOM_GROUNDS, rm.ground as string);
+    if (!w) return '牆面的選項不正確';
+    if (level < w[2]) return `牆面「${w[1]}」要 Lv.${w[2]} 才能用`;
+    if (!g) return '室內地板的選項不正確';
+    if (level < g[2]) return `室內地板「${g[1]}」要 Lv.${g[2]} 才能用`;
+    if (!Array.isArray(rm.props)) return '室內擺設不正確';
+    for (const p of rm.props) {
+      const o = optionOf(PET_PROPS, p);
+      if (!o) return '室內擺設不正確';
+      if (level < o[2] && owned?.[p] == null) return `擺設「${o[1]}」要 Lv.${o[2]} 才能用`;
+    }
+    if (rm.layout != null) {
+      if (typeof rm.layout !== 'object' || Array.isArray(rm.layout)) return '擺設位置不正確';
+      for (const [k, x] of Object.entries(rm.layout)) if (!PET_MOVABLE_PROPS.includes(k as PetProp) || !validPropX(x)) return '擺設位置不正確';
+    }
+  }
   return null;
+}
+
+/** 戶外才有的擺設（室內舊資料搬家時不帶進去；搬到戶外時只帶這些） */
+const OUTDOOR_ONLY: readonly string[] = ['flowers', 'tree', 'fence', 'lamp'];
+const okLayout = (lay: unknown) => {
+  if (!lay || typeof lay !== 'object' || Array.isArray(lay)) return undefined;
+  const ok = Object.entries(lay).filter(([k, x]) => PET_MOVABLE_PROPS.includes(k as PetProp) && validPropX(x));
+  return ok.length ? (Object.fromEntries(ok) as Partial<Record<PetProp, number>>) : undefined;
+};
+function normalizeRoom(raw: unknown): PetRoom | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const x = raw as Partial<PetRoom>;
+  const room: PetRoom = {
+    wall: optionOf(PET_ROOM_WALLS, x.wall as string) ? (x.wall as PetRoomWall) : 'cream',
+    ground: optionOf(PET_ROOM_GROUNDS, x.ground as string) ? (x.ground as PetRoomGround) : 'wood',
+    props: Array.isArray(x.props) ? x.props.filter((p) => optionOf(PET_PROPS, p)) : [...DEFAULT_PET_ROOM.props],
+  };
+  const lay = okLayout(x.layout);
+  if (lay) room.layout = lay;
+  return room;
 }
 
 /** 把舊資料或缺欄位的資料補成完整的寵物（未知值用預設） */
@@ -222,10 +280,25 @@ export function normalizePet(parts: Partial<PetParts> | undefined, scene: Partia
     if (typeof v === 'string' && optionOf(PET_SCENE_OPTIONS[key], v)) sc[key] = v;
   }
   if (Array.isArray(scene?.props)) sc.props = scene!.props.filter((x) => optionOf(PET_PROPS, x));
-  const lay = scene?.layout;
-  if (lay && typeof lay === 'object' && !Array.isArray(lay)) {
-    const ok = Object.entries(lay).filter(([k, x]) => PET_MOVABLE_PROPS.includes(k as PetProp) && validPropX(x));
-    if (ok.length) sc.layout = Object.fromEntries(ok);
+  const lay = okLayout(scene?.layout);
+  if (lay) sc.layout = lay;
+  /* 室內與待的地方：舊資料（沒有 room）——
+     - 遠景是「室內」：原本的地板、擺設搬進室內，戶外用預設山丘，固定待在室內（看起來跟以前一樣）
+     - 戶外場景：室內帶入同樣的傢俱（不含花圃、樹等戶外擺設），寵物自己決定進出 */
+  const room = normalizeRoom(scene?.room);
+  const stay = PET_STAY_OPTIONS.some((o) => o[0] === scene?.stay) ? (scene!.stay as PetStay) : null;
+  if (room) { sc.room = room; sc.stay = stay ?? 'auto'; }
+  else if (sc.far === 'window') {
+    const props = sc.props as PetProp[];
+    sc.room = { wall: 'cream', ground: optionOf(PET_ROOM_GROUNDS, sc.ground as string) ? sc.ground : 'wood', props: props.filter((x) => !OUTDOOR_ONLY.includes(x)), ...(lay ? { layout: lay } : {}) };
+    sc.far = 'hill'; sc.ground = 'grass';
+    sc.props = props.filter((x) => OUTDOOR_ONLY.includes(x) || x === 'ball');
+    delete sc.layout;
+    sc.stay = stay ?? 'in';
+  } else {
+    const props = (sc.props as PetProp[]).filter((x) => !OUTDOOR_ONLY.includes(x));
+    sc.room = { wall: 'cream', ground: 'wood', props: props.length ? props : [...DEFAULT_PET_ROOM.props], ...(lay ? { layout: lay } : {}) };
+    sc.stay = stay ?? 'auto';
   }
   return { parts: fixPetPattern(p as PetParts), scene: sc as PetScene };
 }

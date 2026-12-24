@@ -1,4 +1,4 @@
-import { checkPet, checkPetLock, checkPetWalk, normalizePet, PET_CARE_DAILY_CAP, PET_CARE_KINDS, PET_FOODS, petDays, type PetCareKind, type PetFam, type PetParts, type PetScene } from '@home/shared';
+import { checkPet, checkPetBuy, normalizePetOwned, petPropPrice, PET_PROPS, checkPetLock, checkPetWalk, normalizePet, PET_CARE_DAILY_CAP, PET_CARE_KINDS, PET_FOODS, petDays, type PetCareKind, type PetFam, type PetParts, type PetScene } from '@home/shared';
 import { create, del, patch, uuid, type Mutation } from '../../data/mutationKit';
 import { getRow, type SyncState } from '../../data/sync';
 import { petCares, petViews, petVitalsOf, taipeiDate, type PetRow } from './data';
@@ -16,9 +16,11 @@ export const petMutations = {
   savePet(s: SyncState, me: string | null, input: { name: string; parts: PetParts; scene: PetScene }, level: number, nowIso: string = new Date().toISOString()): Mutation | string {
     if (!me) return '請先加入家庭';
     if (!getRow(s, 'member', me)) return '找不到你的成員資料';
-    const err = checkPet(input, level);
-    if (err) return err;
     const prev = getRow<PetRow>(s, 'pet', me);
+    // 兌換過的擺設可以用（重新領養時清空，所以過世後不算）
+    const alive = prev && !prev.isDeleted && petVitalsOf(s, me, nowIso)?.phase !== 'dead';
+    const err = checkPet(input, level, alive ? normalizePetOwned(prev.owned) : undefined);
+    if (err) return err;
     const fields = { name: input.name.trim(), parts: { ...input.parts }, scene: { ...input.scene, props: [...input.scene.props] } };
     // 沒有或已軟刪除（成員曾被移除）：重新建立
     if (!prev || prev.isDeleted) return { label: `領養「${fields.name}」`, ops: [create('pet', me, { ...fields, adoptedAt: nowIso })], ids: { id: me } };
@@ -26,7 +28,7 @@ export const petMutations = {
     if (vitals?.phase === 'dead') {
       const mid = uuid();
       const memorial = { memberId: me, name: prev.name, parts: prev.parts, adoptedAt: prev.adoptedAt ?? null, diedAt: vitals.diedAt, level: petViews(s, taipeiDate(nowIso)).find((v) => v.id === me)?.level.level ?? 1, days: petDays(prev.adoptedAt ?? prev.createdAt, vitals.diedAt!) };
-      return { label: `領養「${fields.name}」`, ops: [create('petMemorial', mid, memorial), patch('pet', me, { ...fields, adoptedAt: nowIso, expSince: nowIso })], ids: { id: me, memorialId: mid } };
+      return { label: `領養「${fields.name}」`, ops: [create('petMemorial', mid, memorial), patch('pet', me, { ...fields, adoptedAt: nowIso, expSince: nowIso, owned: null })], ids: { id: me, memorialId: mid } };
     }
     const lock = checkPetLock({ name: prev.name, parts: normalizePet(prev.parts, prev.scene).parts }, fields);
     if (lock) return lock;
@@ -70,10 +72,30 @@ export const petMutations = {
     return { label: '刪除散步紀錄', ops: [del('petWalk', id)] };
   },
   /** 復原寵物的變更：prev＝修改前（null＝剛領養，復原就是刪除）；memorialId＝重新領養時寫的紀念冊（一起刪掉） */
-  undoPet(me: string, prev: { name: string; parts: PetParts; scene: PetScene; adoptedAt?: string | null; expSince?: string | null } | null, memorialId?: string): Mutation {
+  /**
+   * 用小窩點數兌換還沒解鎖的擺設（只能換自己寵物的）；level＝目前等級。
+   * 兌換只記在寵物的 owned，不會自動擺出來；要在自訂畫面擺上去再儲存。
+   */
+  buyPetProp(s: SyncState, me: string | null, prop: string, level: number, today: string, nowIso: string = new Date().toISOString()): Mutation | string {
+    if (!me || !getRow(s, 'member', me)) return '請先加入家庭';
+    const prev = getRow<PetRow>(s, 'pet', me);
+    if (!prev || prev.isDeleted) return '先領養寵物';
+    if (petVitalsOf(s, me, nowIso)?.phase === 'dead') return `「${prev.name}」已經離開了`;
+    const view = petViews(s, today).find((v) => v.id === me);
+    if (!view) return '找不到你的寵物';
+    const err = checkPetBuy(prop, level, view.owned, view.points);
+    if (err) return err;
+    const name = PET_PROPS.find((o) => o[0] === prop)?.[1] ?? prop;
+    return { label: `兌換「${name}」`, ops: [patch('pet', me, { owned: { ...view.owned, [prop]: petPropPrice(prop)! } })], ids: { id: me } };
+  },
+  /** 復原兌換：owned 換回兌換前的 */
+  undoBuy(me: string, prevOwned: Record<string, number> | null | undefined): Mutation {
+    return { label: '復原兌換', ops: [patch('pet', me, { owned: prevOwned && Object.keys(prevOwned).length ? prevOwned : null })] };
+  },
+  undoPet(me: string, prev: { name: string; parts: PetParts; scene: PetScene; adoptedAt?: string | null; expSince?: string | null; owned?: Record<string, number> | null } | null, memorialId?: string): Mutation {
     if (!prev) return { label: '取消領養', ops: [del('pet', me)] };
     const fields: Record<string, unknown> = { name: prev.name, parts: prev.parts, scene: prev.scene };
-    if (memorialId) { fields.adoptedAt = prev.adoptedAt ?? null; fields.expSince = prev.expSince ?? null; }
+    if (memorialId) { fields.adoptedAt = prev.adoptedAt ?? null; fields.expSince = prev.expSince ?? null; fields.owned = prev.owned ?? null; }
     return { label: '復原寵物', ops: [patch('pet', me, fields), ...(memorialId ? [del('petMemorial', memorialId)] : [])] };
   },
 };

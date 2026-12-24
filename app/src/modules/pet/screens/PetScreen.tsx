@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
+  DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, petStageMove, type PetStagePlace, PET_FURN_USES, PET_PROPS, petFurnUsable, PET_HABIT_MOTIONS, PET_MOTIONS, PET_RESCUE_HOURS, normalizePet, petCareOutcome, petDays, petRhythm, petFavoriteFood, petLook, petVitalsLook, PET_FACE_LABEL, petFaceOf, petMilestoneOn, petMilestones, petNagPick, petNagText, petTimeline, petRoutine, petFestivalOn, petFestivalParts, petGameBest, petGameCare, PET_GAMES, petCollection, PET_A11Y_MOTION, petCareA11y, petReactA11y, petStageLabel, petNagMarkSeen, petNagSeenToday, type PetNagSeen, petCloseMember, petPersona, petPersonaInfo,
   type PetBall, type PetCareEffect, type PetCareKind, type PetFood
 } from '@home/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -89,8 +89,6 @@ function PetPage() {
   const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const favorite = mine ? petFavoriteFood(mine.id) : 'fish';
-  // issue 197 背景天氣「跟著現在」換成實際天氣；天氣動作情境（躲雨、撲雪花、喘氣、縮成一團）
-  const view = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE);
   // issue 198 領養紀念日（滿月、每 100 天、每週年）；過世的不慶祝
   const milestone = mine && !dead ? petMilestoneOn(mine.adoptedAt, today) : null;
   // issue 201 個性（由寵物 id 固定）與最近 14 天最常照顧的家人
@@ -115,6 +113,16 @@ function PetPage() {
   const announce = (text: string) => { if (reader) AccessibilityInfo.announceForAccessibility?.(text); };
   // issue 208 小遊戲（睡覺、病倒、減少動態時不能玩）
   const [game, setGame] = useState<PetGameKind | null>(null);
+  const [friendId, setFriendId] = useState<string | null>(null);
+  // issue 197 背景天氣「跟著現在」換成實際天氣、季節跟著月份；寵物自己決定待在室內或戶外（睡覺、雨雪、太熱太冷進屋）
+  // 玩遊戲、朋友來玩時先不換空間
+  const homeView = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE, { petId: mine?.id, sleeping: quiet || sleeping, freeze: !!game || !!friendId });
+  // 串門子：朋友來了之後可以一起去朋友家（舞台換成對方的家，室內戶外由對方的寵物決定；只在這台裝置，不存）
+  const [atFriend, setAtFriend] = useState(false);
+  const friendPet = friendId ? others.find((p) => p.id === friendId) ?? null : null;
+  const friendView = usePetScene(friendPet?.scene ?? DEFAULT_PET_SCENE, { petId: friendPet?.id, freeze: !!game });
+  const view = atFriend && friendPet ? friendView : homeView;
+  const lastSpace = useRef<PetStagePlace | null>(null);
   const startGame = (k: PetGameKind) => { setSleeping(false); setGame(k); stage.current?.send({ type: 'game', kind: k }); };
   // issue 204 寵物提醒家事：快過期、該補貨；同一件事一天只提一次（點了或關掉就不再提）
   const [nagSeen, setNagSeen] = useState<PetNagSeen | null | undefined>(undefined);
@@ -145,6 +153,7 @@ function PetPage() {
   const diary = useMemo(() => petDiary(places), [places]);
   // issue 209 收集冊（自己的寵物；全部由現有資料推算）
   const [collecting, setCollecting] = useState(false);
+  const [furnPick, setFurnPick] = useState(false);
   const collection = useMemo(() => (own && !dead ? petCollection({ habit: own.parts.habit, level: own.level.level, adoptedAt: own.adoptedAt, today, districts: placeCount(places), bestDaySteps: Math.max(0, ...diary.flatMap((m) => m.days.map((d) => d.steps))) }) : null), [own, dead, today, places, diary]);
   const milestoneList = useMemo(() => (mine && !dead ? petMilestones(mine.adoptedAt, today) : []), [mine?.adoptedAt, dead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -163,8 +172,14 @@ function PetPage() {
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
     if (!ready || !mine) return;
-    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival });
-  }, [ready, shownParts, festival, view.scene, view.moods.join(), !!milestone, routine, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+    // 換了室內／戶外：舞台播走出去、走進來（同一隻寵物才播；換看別人的寵物直接換）
+    // 去朋友家或回家也播走出去、走進來
+    const place = { pet: mine.id, where: atFriend && friendPet ? friendPet.id : 'home', space: view.space };
+    const goLine = petStageMove(lastSpace.current, place, view.why, friendPet?.name);
+    const goHome = !!goLine && lastSpace.current?.where !== place.where;
+    lastSpace.current = place;
+    stage.current?.send({ type: 'update', parts: shownParts!, scene: view.scene, look: petLookNow, stage: mine.level.stage, habits: PET_HABIT_MOTIONS[mine.parts.habit], favorite, weatherMoods: view.moods, anniv: !!milestone, routine, festival, ...(goLine ? { go: true, goLine, goHome } : {}) });
+  }, [ready, shownParts, festival, view.scene, atFriend, view.moods.join(), !!milestone, routine, petLookNow.full, petLookNow.mood, petLookNow.clean, petLookNow.face, mine?.level.stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 升級慶祝：比上次在這台裝置看到的等級高才播一次
   useEffect(() => {
@@ -201,7 +216,6 @@ function PetPage() {
   }, [ready, mine?.id, viewingOther, dead, down, routine, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // issue 200 串門子：選一隻家人的寵物來玩（過世、病倒的不能；只在這台裝置播放，不算照顧）
-  const [friendId, setFriendId] = useState<string | null>(null);
   const [friendPick, setFriendPick] = useState(false);
   const friendable = useMemo(() => others.filter((p) => { const v = petVitalsOf(sync, p.id, nowIso); return v?.phase !== 'dead' && v?.phase !== 'down'; }), [others.map((p) => p.id).join(), sync, nowIso]); // eslint-disable-line react-hooks/exhaustive-deps
   const callFriend = (id: string) => {
@@ -211,7 +225,8 @@ function PetPage() {
     setFriendId(id);
     stage.current?.send({ type: 'friend', parts: f.parts, look: otherLooks.get(id) ?? look, stage: f.level.stage, name: f.name });
   };
-  const sendFriendHome = () => { setFriendId(null); stage.current?.send({ type: 'friend', off: true }); };
+  const sendFriendHome = () => { setFriendId(null); setAtFriend(false); stage.current?.send({ type: 'friend', off: true }); };
+  const toggleVisit = () => { const go = !atFriend; setAtFriend(go); announce(go ? `一起去${friendPet?.name ?? '朋友'}家` : '回到自己家'); };
   // 換看別隻、自己的病倒或過世時送回家
   useEffect(() => { if (friendId && (viewingOther || dead || down || !friendable.some((p) => p.id === friendId))) sendFriendHome(); }, [viewingOther, dead, down, friendable.map((p) => p.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -268,7 +283,7 @@ function PetPage() {
     if (!mine || !vitals || !me) return null;
     const at = new Date().toISOString();
     const next = { at, kind, ...(kind === 'feed' ? { food: f } : {}) };
-    return { at, next, effect: petCareOutcome(mine.adoptedAt, vitals.cares, next, favorite) };
+    return { at, next, effect: petCareOutcome(mine.adoptedAt, vitals.cares, next, favorite, petRhythm(mine.id)) };
   };
   /** 寫入一筆照顧紀錄（不跳提示列） */
   const record = (kind: PetCareKind, o: { food?: PetFood } = {}): PetCareEffect => {
@@ -308,9 +323,19 @@ function PetPage() {
     return () => clearTimeout(id);
   }, [ready, prefsLoaded, mine?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** 用小窩點數兌換擺設（可復原） */
+  const buy = (prop: string): string | null => {
+    if (!me || !own) return '先領養寵物';
+    const prevOwned = { ...own.owned } as Record<string, number>;
+    const m = petMutations.buyPetProp(sync, me.id, prop, myLevel, today);
+    if (typeof m === 'string') return m;
+    mutate(m);
+    toast.show({ message: `已${m.label}`, onUndo: async () => mutate(petMutations.undoBuy(me.id, prevOwned)) });
+    return null;
+  };
   const save = (d: PetDraft): string | null => {
     if (!me) return '請先加入家庭';
-    const prev = own ? { name: own.name, parts: own.parts, scene: own.scene, adoptedAt: own.adoptedAt } : null;
+    const prev = own ? { name: own.name, parts: own.parts, scene: own.scene, adoptedAt: own.adoptedAt, owned: Object.keys(own.owned).length ? (own.owned as Record<string, number>) : null } : null;
     const m = petMutations.savePet(sync, me.id, d, myLevel);
     if (typeof m === 'string') return m === '沒有變更' ? (setEditing(false), null) : m;
     mutate(m);
@@ -328,13 +353,18 @@ function PetPage() {
     subtitle={live && persona ? `個性：${persona[1]}${closeName ? `・最常陪牠的是${closeName}` : ''}` : undefined} subtitleTestID="pet-persona" actions={mine && !viewingOther && !dead ? [{ icon: 'customize', label: '換配件', onPress: () => setEditing(true) }] : undefined} />;
   // 遊戲分頁：小遊戲（睡覺、病倒、減少動態時不能玩）、找朋友、收集冊
   const friendName = others.find((p) => p.id === friendId)?.name ?? '朋友';
+  const furnHere = petFurnUsable(view.scene.props);
+  const useFurn = (k: string) => { setFurnPick(false); setSleeping(false); stage.current?.send({ type: 'furn', k }); };
   const extras: PetExtra[] = [
     ...(!reduced && !down ? (game
       ? [{ key: 'game-off', label: '結束遊戲', active: true, onPress: () => stage.current?.send({ type: 'game', off: true }) }]
       : PET_GAMES.map(([k, n]) => ({ key: `game-${k}`, label: n, disabled: sleeping || !!busy, onPress: () => startGame(k) }))) : []),
     ...(!viewingOther && !dead && !down && friendable.length ? [friendId
-      ? { key: 'friend-off', label: `送${friendName}回家`, active: true, onPress: sendFriendHome }
+      ? { key: 'friend-off', label: atFriend ? `跟${friendName}道別` : `送${friendName}回家`, active: true, onPress: sendFriendHome }
       : { key: 'friend', label: '找朋友來玩', onPress: () => setFriendPick(true) }] : []),
+    ...(!viewingOther && !dead && !down && friendId && !game ? [{ key: 'visit', label: atFriend ? '回自己家' : `去${friendName}家`, active: atFriend, onPress: toggleVisit }] : []),
+    // 傢俱專屬動作：點舞台上的傢俱以外，也可以從清單選（螢幕閱讀器可用）
+    ...(!viewingOther && !dead && !down && !game && furnHere.length ? [{ key: 'furn', label: '玩傢俱', disabled: !!busy, onPress: () => setFurnPick(true) }] : []),
     ...(!viewingOther && collection ? [{ key: 'collection', label: '收集冊', onPress: () => setCollecting(true) }] : []),
   ];
   /*
@@ -482,8 +512,20 @@ function PetPage() {
           ))}
         </View>
       </BottomSheet>
+      <BottomSheet visible={furnPick} onClose={() => setFurnPick(false)} title="玩傢俱" testID="pet-furn-sheet">
+        <View style={{ gap: t.space[2] }}>
+          <Text style={[t.type.caption, { color: t.c.muted }]}>{view.space === 'in' ? '屋裡' : '院子'}的傢俱；選一個，寵物會走過去用（也可以直接點舞台上的傢俱）</Text>
+          {furnHere.map((k) => (
+            <Pressable key={k} onPress={() => useFurn(k)} accessibilityRole="button" accessibilityLabel={`請${mine?.name ?? '寵物'}去${PET_PROPS.find((o) => o[0] === k)?.[1] ?? k}`} testID={`pet-furn-${k}`}
+              style={{ minHeight: t.size.touch, justifyContent: 'center', gap: 2, backgroundColor: t.c.surface, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.c.border, paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
+              <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{PET_PROPS.find((o) => o[0] === k)?.[1] ?? k}</Text>
+              <Text style={[t.type.caption, { color: t.c.muted }]}>{PET_FURN_USES[k]?.line.replace(/^（|）$/g, '')}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </BottomSheet>
       {collection ? <PetCollectionSheet visible={collecting} onClose={() => setCollecting(false)} data={collection} /> : null}
-      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
+      <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} shop={own && !adopting && !dead ? { owned: own.owned, points: own.points, onBuy: buy } : undefined} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
     </SafeAreaView>
   );
 }

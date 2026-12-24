@@ -1,4 +1,4 @@
-import { PET_FACE_LABEL, PET_HABIT_MOTIONS, PET_PHOTO_POSES, petPoseEye, petPoseFrameSvg, type PetPhotoPose, petBallSvg, petCareOutcome, petFaceOf, petFavoriteFood, petFrameSvg, petLook, petVitalsLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
+import { PET_FACE_LABEL, PET_HABIT_MOTIONS, PET_PHOTO_POSES, petPoseEye, petPoseFrameSvg, type PetPhotoPose, petBallSvg, petCareOutcome, petFaceOf, petFavoriteFood, petRhythm, petFrameSvg, petLook, petVitalsLook, petWalkExp, PET_WALK_DAILY_CAP, type PetCareEffect, type PetCareKind } from '@home/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { DeviceMotion, Pedometer } from 'expo-sensors';
@@ -240,7 +240,7 @@ export default function PetArScreen() {
     const v = petVitalsOf(sync, mine.id, at);
     if (!v || v.phase === 'dead') return null;
     const next = { at, kind, ...(kind === 'feed' ? { food } : {}) };
-    return { at, next, food, effect: petCareOutcome(mine.adoptedAt, v.cares, next, food) };
+    return { at, next, food, effect: petCareOutcome(mine.adoptedAt, v.cares, next, food, petRhythm(mine.id)) };
   };
   const record = (kind: PetCareKind): PetCareEffect => {
     const r = outcome(kind);

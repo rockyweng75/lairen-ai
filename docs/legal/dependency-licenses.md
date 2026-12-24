@@ -4,7 +4,7 @@
 
 ## 各 workspace 授權統計
 
-- app（744 個套件）：MIT（660）、ISC（31）、BSD-3-Clause（15）、BSD-2-Clause（11）、BlueOak-1.0.0（8）、Apache-2.0（7）、(MIT OR CC0-1.0)（3）、Unlicense（2）、Python-2.0（1）、CC-BY-4.0（1）、(MIT OR Apache-2.0)（1）、0BSD（1）、MPL-2.0（1）、CC0-1.0（1）、(BSD-3-Clause OR GPL-2.0)（1）
+- app（746 個套件）：MIT（660）、ISC（31）、BSD-3-Clause（15）、BSD-2-Clause（13）、BlueOak-1.0.0（8）、Apache-2.0（7）、(MIT OR CC0-1.0)（3）、Unlicense（2）、Python-2.0（1）、CC-BY-4.0（1）、(MIT OR Apache-2.0)（1）、0BSD（1）、MPL-2.0（1）、CC0-1.0（1）、(BSD-3-Clause OR GPL-2.0)（1）
 - @home/shared（4 個套件）：MIT（4）
 - relay（36 個套件）：MIT（29）、ISC（7）
 

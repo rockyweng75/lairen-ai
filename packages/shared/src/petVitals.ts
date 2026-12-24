@@ -1,5 +1,6 @@
 import type { PetParts } from './pet';
 import { PET_FACE_LOW, type PetFace } from './petArt';
+import { petPersona } from './petPersona';
 
 /**
  * 寵物的生理需求（issue 147）：飢餓、清潔、精力、心情隨時間下降，靠照顧補充；健康由需求決定，歸零先病倒、24 小時沒救回就死亡。
@@ -32,17 +33,58 @@ export const PET_SICK_BELOW = 40;
 export const PET_CARE_DAILY_CAP = 80;
 
 const H = 3600000;
+
+/**
+ * 每隻的生活節奏（由寵物 id 推算、不存，所有裝置一致）：一天吃幾餐、洗幾次澡、多久沒人理會覺得無聊（醒著的小時數）。
+ * 個性讓範圍偏一邊：貪吃吃得多、好動容易髒、黏人很快就想找人、獨立可以自己待比較久。
+ */
+export interface PetRhythm { meals: number; baths: number; lonelyH: number }
+/** 新節奏從這個時間起生效（之前的照顧照舊規則推算，現有寵物的狀態不會因改版突然變差） */
+export const PET_RHYTHM_FROM = Date.parse('2026-12-23T16:00:00Z');
+export function petRhythm(petId: string): PetRhythm {
+  let h = 2166136261;
+  for (const ch of `rhythm:${petId}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const u = (k: number) => { const x = Math.imul(h ^ (h >>> 15) ^ k, 2654435761) >>> 0; return (x % 1000) / 999; };
+  const p = petPersona(petId);
+  const range = (lo: number, hi: number, v: number) => Math.round((lo + (hi - lo) * v) * 10) / 10;
+  return {
+    meals: p === 'greedy' ? range(2.5, 2.8, u(1)) : range(1.9, 2.7, u(1)),
+    baths: p === 'active' ? range(1.1, 1.5, u(2)) : range(0.6, 1.3, u(2)),
+    lonelyH: p === 'clingy' ? range(3, 4.5, u(3)) : p === 'independent' ? range(7, 9, u(3)) : range(4, 7, u(3)),
+  };
+}
+/**
+ * 節奏換成每小時的下降量：一餐約補 35（一般 +30、最愛 +40），一天下降＝白天 15 小時＋晚上 9 小時減半＝19.5 倍白天速度；
+ * 洗一次補 50，晚上掉白天的 1/3，一天＝18 倍白天速度。
+ */
+const rhythmRates = (r: PetRhythm) => ({ hunger: (r.meals * 35) / 19.5, clean: (r.baths * 50) / 18 });
+
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 const taipeiHour = (ms: number) => new Date(ms + 8 * H).getUTCHours();
 const isNight = (ms: number) => { const h = taipeiHour(ms); return h >= 22 || h < 7; };
 
-type State = { hunger: number; clean: number; energy: number; fun: number; health: number };
+/** awake＝上次有人理牠之後醒著的小時數（新節奏的無聊用） */
+type State = { hunger: number; clean: number; energy: number; fun: number; health: number; awake: number };
 
 /** 每小時的變化：白天醒著、晚上 22–7 點自己睡（精力回復、餓得慢） */
-function decay(st: State, hours: number, atMs: number, fam: PetFam | null | undefined) {
+function decay(st: State, hours: number, atMs: number, fam: PetFam | null | undefined, rh: PetRhythm | undefined) {
   const slowClean = fam?.clean != null && fam.clean < 50 ? 1.5 : 1;
   const slowFun = fam?.mood != null && fam.mood < 50 ? 1.5 : 1;
-  if (isNight(atMs)) {
+  if (rh && atMs >= PET_RHYTHM_FROM) {
+    // 新節奏：飢餓、清潔依每隻的餐數與洗澡次數；心情改成「多久沒人理」——醒著滿 lonelyH 小時就無聊（低於表情門檻），之後繼續慢慢掉
+    const k = rhythmRates(rh);
+    if (isNight(atMs)) {
+      st.hunger = clamp(st.hunger - (k.hunger / 2) * hours);
+      st.clean = clamp(st.clean - (k.clean / 3) * hours * slowClean);
+      st.energy = clamp(st.energy + 5 * hours);
+    } else {
+      st.hunger = clamp(st.hunger - k.hunger * hours);
+      st.clean = clamp(st.clean - k.clean * hours * slowClean);
+      st.energy = clamp(st.energy - 2.5 * hours);
+      st.awake += hours;
+      st.fun = st.awake >= rh.lonelyH ? clamp(Math.min(st.fun, PET_FACE_LOW - 1) - 2 * hours * slowFun) : clamp(st.fun - 0.5 * hours);
+    }
+  } else if (isNight(atMs)) {
     st.hunger = clamp(st.hunger - 1.5 * hours);
     st.clean = clamp(st.clean - 0.5 * hours * slowClean);
     st.energy = clamp(st.energy + 5 * hours);
@@ -112,12 +154,12 @@ function apply(st: State, cares: readonly PetCare[], i: number, favorite: string
  * 推算到 now 的狀態。adoptedAt＝領養時間（舊寵物沒有時，從第一筆照顧開始算）；cares 只取領養之後的；favorite＝最愛的食物。
  * 也回傳每筆照顧的效果（effects[i] 對應排序後的 cares[i]）。
  */
-export function petVitals(adoptedAt: string | null, caresIn: readonly PetCare[], now: string, favorite: string): PetVitals & { effects: PetCareEffect[]; cares: PetCare[] } {
+export function petVitals(adoptedAt: string | null, caresIn: readonly PetCare[], now: string, favorite: string, rhythm?: PetRhythm): PetVitals & { effects: PetCareEffect[]; cares: PetCare[] } {
   const cares = caresIn.filter((c) => !adoptedAt || c.at >= adoptedAt).slice().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const startIso = adoptedAt ?? cares[0]?.at ?? null;
-  const st: State = { ...PET_START };
+  const st: State = { ...PET_START, awake: 0 };
   const effects: PetCareEffect[] = [];
-  if (!startIso) return { ...st, phase: 'ok', downAt: null, diedAt: null, started: false, effects, cares };
+  if (!startIso) return { ...PET_START, phase: 'ok', downAt: null, diedAt: null, started: false, effects, cares };
   let t = Date.parse(startIso);
   const end = Math.max(t, Date.parse(now));
   let downAt: number | null = null;
@@ -126,7 +168,7 @@ export function petVitals(adoptedAt: string | null, caresIn: readonly PetCare[],
   const advance = (to: number) => {
     while (t < to && diedAt == null) {
       const step = Math.min(H, to - t);
-      if (downAt == null) decay(st, step / H, t, fam);
+      if (downAt == null) decay(st, step / H, t, fam, rhythm);
       t += step;
       if (downAt == null && st.health <= 0) downAt = t;
       if (downAt != null && t - downAt >= PET_RESCUE_HOURS * H) { diedAt = downAt + PET_RESCUE_HOURS * H; t = diedAt; }
@@ -137,6 +179,7 @@ export function petVitals(adoptedAt: string | null, caresIn: readonly PetCare[],
     advance(at);
     if (diedAt != null) { effects.push('none'); continue; }
     if (cares[i].fam !== undefined) fam = cares[i].fam;
+    st.awake = 0;
     if (downAt != null) {
       // 病倒時只有餵食、洗澡、睡覺有用：每次健康 +15，回到 30 就救回來
       const ok = cares[i].kind === 'feed' || cares[i].kind === 'bath' || cares[i].kind === 'sleep';
@@ -157,8 +200,8 @@ export function petVitals(adoptedAt: string | null, caresIn: readonly PetCare[],
 }
 
 /** 下一筆照顧會有什麼效果（按下去之前先算，舞台據此播有效或拒絕的動作） */
-export function petCareOutcome(adoptedAt: string | null, cares: readonly PetCare[], next: PetCare, favorite: string): PetCareEffect {
-  const v = petVitals(adoptedAt, [...cares, next], next.at, favorite);
+export function petCareOutcome(adoptedAt: string | null, cares: readonly PetCare[], next: PetCare, favorite: string, rhythm?: PetRhythm): PetCareEffect {
+  const v = petVitals(adoptedAt, [...cares, next], next.at, favorite, rhythm);
   const i = v.cares.findIndex((c) => c === next || (c.at === next.at && c.kind === next.kind));
   return v.effects[i] ?? 'none';
 }

@@ -5,13 +5,14 @@ const hour = (time: string, code: number, temp: number, feels: number | null = n
 const fc = (...hourly: ReturnType<typeof hour>[]): Forecast => ({ hourly, daily: [] });
 // 2026-12-16 14:20 台北＝06:20Z
 const NOW = Date.parse('2026-12-16T06:20:00Z');
-const scene = (x: Partial<PetScene>): PetScene => ({ ...DEFAULT_PET_SCENE, ...x });
+const scene = (x: Partial<PetScene>): PetScene => ({ ...DEFAULT_PET_SCENE, season: 'spring', ...x });
 
 describe('#197 寵物天氣', () => {
   it('WMO 天氣代碼對應', () => {
     expect([0, 1].map(petSkyOfCode)).toEqual(['sunny', 'sunny']);
-    expect([2, 3, 45, 48].map(petSkyOfCode)).toEqual(['cloudy', 'cloudy', 'cloudy', 'cloudy']);
-    expect([51, 61, 67, 80, 82, 95, 99].map(petSkyOfCode).every((x) => x === 'rain')).toBe(true);
+    expect([2, 3, 45, 48].map(petSkyOfCode)).toEqual(['cloudy', 'cloudy', 'fog', 'fog']);
+    expect([51, 61, 67, 80, 82].map(petSkyOfCode).every((x) => x === 'rain')).toBe(true);
+    expect([95, 96, 99].map(petSkyOfCode).every((x) => x === 'storm')).toBe(true);
     expect([71, 75, 77, 85, 86].map(petSkyOfCode).every((x) => x === 'snow')).toBe(true);
   });
 
@@ -49,6 +50,15 @@ describe('#197 寵物天氣', () => {
 
   it('auto 是合法的背景天氣；不認得的值退回預設', () => {
     expect(normalizePet(undefined, { weather: 'auto' }).scene.weather).toBe('auto');
-    expect(normalizePet(undefined, { weather: 'storm' as never }).scene.weather).toBe('sunny');
+    expect(normalizePet(undefined, { weather: 'storm' }).scene.weather).toBe('storm');
+    expect(normalizePet(undefined, { weather: 'hail' as never }).scene.weather).toBe('auto');
+  });
+
+  it('季節依現在月份：resolvePetScene 換成實際季節；雷雨也躲雨', () => {
+    expect(resolvePetScene(scene({ season: 'auto' }), null, NOW).scene.season).toBe('winter');
+    expect(resolvePetScene(scene({ season: 'auto', weather: 'sunny' }), null, Date.parse('2026-07-01T04:00:00Z'))).toMatchObject({ scene: { season: 'summer' }, climate: 'hot' });
+    expect(petWeatherMoods(scene({ weather: 'storm', far: 'hill' }), null)).toEqual(['rain']);
+    expect(petWeatherMoods(scene({ weather: 'storm', far: 'window' }), null)).toEqual(['rainIn']);
+    expect(petWeatherMoods(scene({ weather: 'fog' }), null)).toEqual([]);
   });
 });

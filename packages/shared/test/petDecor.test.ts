@@ -1,7 +1,8 @@
+import { PET_WALL_DECOR } from '../src';
 import { describe, expect, it } from 'vitest';
 import { checkPet, DEFAULT_PET_PARTS, DEFAULT_PET_SCENE, movePetProp, normalizePet, PET_ACC_COLOR_NAMES, PET_MOVABLE_PROPS, PET_PART_OPTIONS, PET_PROP_X_MAX, PET_PROP_X_MIN, PET_PROPS, type PetParts, type PetScene } from '../src/pet';
 import { PET_ACC_ART, PET_ACC_ART_KEYS } from '../src/petAccArt';
-import { PET_PROP_X, petAccColors, petPropsSvg, petPropX, petSideSvg, petSvg, type PetArtColors } from '../src/petArt';
+import { PET_FAR_DY, PET_PROP_X, petAccColors, petPropsSvg, petPropX, petSideSvg, petSvg, type PetArtColors } from '../src/petArt';
 
 // 測試用的假色（只看是否套用到正確的位置）
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -100,7 +101,7 @@ describe('傢俱（自己佈置）', () => {
   it('擺設畫在自訂的位置', () => {
     const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: ['bed', 'sofa'], layout: { bed: 290 } }, look, 'day', 200, 'tennis', C);
     expect(svg).toContain('translate(290,252)');
-    expect(svg).toContain(`translate(${PET_PROP_X.sofa},250)`);
+    expect(svg).toContain(`translate(${PET_PROP_X.sofa},${250 + PET_FAR_DY})`); // 傢俱在遠景
   });
 });
 
@@ -117,6 +118,7 @@ describe('傢俱細節', () => {
   });
   it('每個傢俱都畫得出來，且畫在自己的位置', () => {
     for (const p of PET_MOVABLE_PROPS) {
+      if ((PET_WALL_DECOR as readonly string[]).includes(p)) continue; // 牆上裝飾畫在場景圖層（petPropArt.test）
       const svg = petPropsSvg({ ...DEFAULT_PET_SCENE, props: [p], layout: { [p]: 140 } } as PetScene, look, 'day', 200, 'tennis', C);
       expect(svg, p).toMatch(/translate\(140,\d+\)/);
     }
