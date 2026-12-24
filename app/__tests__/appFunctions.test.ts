@@ -1,5 +1,6 @@
 import { answerAppFn, applyOp, buildAppFnSnapshot, emptyMaterialized, HlcClock, type Op } from '@home/shared';
 import { appFnSource } from '../src/data/appFunctions';
+import type { BillFields } from '../src/modules/ledger/bills';
 import { mutations, type Mutation } from '../src/data/mutations';
 import type { SyncState } from '../src/data/sync';
 
@@ -45,5 +46,16 @@ describe('issue 111 手機 AI 快照（App 端）', () => {
     expect(answerAppFn(snap, 'queryStock', { item: '衛生紙' }, call)).toMatchObject({ ok: true, text: '衛生紙：還有 4 包' });
     const withLedger = buildAppFnSnapshot({ ...src, life: {} }, ['ledger'], { enabled: true, today, at: call.at });
     expect(answerAppFn(withLedger, 'searchAll', { q: '午餐' }, call)).toMatchObject({ ok: true, items: ['帳目・午餐（2026/12/15）'] });
+  });
+  it('搜尋列與本機搜尋同範圍：共用固定支出、紀念日；個人固定支出與寵物不讀', () => {
+    const e = device();
+    const bill = { name: '電費', kind: 'Utility', category: 'utility', frequency: 'Monthly', months: [], dueDay: 15, windowStart: null, dueOffset: 0, amount: 1200, estimate: false, remindDays: [7, 1], paymentMethod: null, vehicleId: null, policyId: null, taxKey: null, startDate: today, active: true } satisfies BillFields;
+    e.run(mutations.saveBill(null, bill, null));
+    e.run(mutations.saveBill(null, { ...bill, name: '私房保費' }, 'me', () => 'sealed'));
+    e.run(mutations.saveAnniversary(null, { name: '奶奶生日', kind: 'Birthday', month: 8, day: 15, lunar: true, remindDays: [] }, 2026));
+    e.run({ label: '寵物', ops: [{ entity: 'pet', entityId: 'm', kind: 'create', fields: { name: '糰子' } }] } as Mutation);
+    const rows = appFnSource(e.s, today, 'm').search;
+    expect(rows).toEqual(expect.arrayContaining([{ m: 'ledger', kind: '固定支出', title: '電費', sub: '每期 15 日' }, { m: 'plans', kind: '紀念日', title: '奶奶生日', sub: '農曆 8/15' }]));
+    expect(JSON.stringify(rows)).not.toMatch(/私房保費|糰子|1200/);
   });
 });

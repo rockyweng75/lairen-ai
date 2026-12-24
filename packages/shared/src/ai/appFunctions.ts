@@ -44,7 +44,7 @@ const T = (max: number, required = false): ParamSpec => ({ type: 'text', max, re
 /** 與 #108 意圖、#110 連結指令共用：寫入一律轉成連結指令，走同一個確認卡流程 */
 export const APP_FN_DEFS: Record<AppFnName, AppFnDef> = {
   queryStock: { name: 'queryStock', kind: 'read', module: 'inventory', title: '查物品庫存與放在哪裡', params: { item: T(LINK_LIMITS.item, true) } },
-  searchAll: { name: 'searchAll', kind: 'read', module: null, title: '搜尋物品、共用帳目、行程、車輛、聯絡人', params: { q: T(LINK_LIMITS.q, true) } },
+  searchAll: { name: 'searchAll', kind: 'read', module: null, title: '搜尋物品、共用帳目與固定支出、行程與紀念日、車輛、聯絡人', params: { q: T(LINK_LIMITS.q, true) } },
   lifeInfo: { name: 'lifeInfo', kind: 'read', module: 'life', title: '天氣、油價、發票、停班課、放假（已下載的資料）', params: { kind: { type: 'enum', values: APP_FN_LIFE_KINDS, required: true } } },
   upcoming: { name: 'upcoming', kind: 'read', module: null, title: '近期到期、繳費、行程、保養', params: { days: { type: 'number', min: 1, max: 30, int: true } } },
   recordExpense: { name: 'recordExpense', kind: 'write', module: 'ledger', title: '記一筆支出（送到來人等待確認）', params: { item: T(LINK_LIMITS.item, true), amount: { type: 'number', min: 1, max: 9_999_999, required: true, int: true } } },
@@ -154,7 +154,7 @@ export function appFnAccess(name: AppFnName, settings: AppFnSettings, ctx: { ena
 // ── 快照（App 組好交給原生殼；原生殼只讀它回答） ──
 
 export interface AppFnStockRow { name: string; qty: number; unit: string; place: string | null; tags?: string[] }
-export interface AppFnSearchRow { m: AppFnModule; kind: '物品' | '設備' | '帳目' | '行程' | '車輛' | '聯絡人'; title: string; sub: string }
+export interface AppFnSearchRow { m: AppFnModule; kind: '物品' | '設備' | '帳目' | '固定支出' | '行程' | '紀念日' | '車輛' | '聯絡人'; title: string; sub: string }
 export interface AppFnUpcomingRow { m: AppFnModule; date: string; title: string }
 export interface AppFnSnapshot {
   v: 1;

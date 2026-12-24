@@ -3,6 +3,9 @@ import type { Mutation } from '../src/data/mutations';
 import { disabledModuleReply, onlineContext, respond } from '../src/data/assistant';
 import { petModule } from '../src/modules/pet/module';
 import { petMutations } from '../src/modules/pet/mutations';
+import { vehicleModule } from '../src/modules/vehicle/module';
+import { plansModule } from '../src/modules/plans/module';
+import { bookingsOfRemovedMember } from '../src/modules/vehicle/data';
 import type { SyncState } from '../src/data/sync';
 
 jest.mock('../src/data/persist', () => ({ persist: { read: async () => null, write: async () => {} } }));
@@ -37,6 +40,39 @@ describe('模組掛勾（issue 249）', () => {
     expect(petModule.onMemberRemoved!(d.s, 'mom')).toEqual([]);
     d.run(petMutations.savePet(d.s, 'mom', { name: '糰子', parts: DEFAULT_PET_PARTS, scene: DEFAULT_PET_SCENE }, 1));
     expect(petModule.onMemberRemoved!(d.s, 'mom')).toEqual([{ entity: 'pet', entityId: 'mom', kind: 'delete' }]);
+  });
+
+  it('成員移除：取消他還沒結束的共用車預約（過去、已取消、已還車、別人的不動）', () => {
+    const d = home(['vehicle']);
+    const b = (id: string, memberId: string, start: string, end: string, extra: Record<string, unknown> = {}) => ({ entity: 'vehicleBooking', entityId: id, kind: 'create' as const, fields: { vehicleId: 'v1', memberId, kind: 'Use', start, end, cancelled: false, returnedAt: null, ...extra } });
+    d.run({ label: '預約', ops: [
+      b('future', 'mom', '2026-12-30T09:00', '2026-12-30T12:00'),
+      b('now', 'mom', '2026-12-24T09:00', '2026-12-24T18:00'),
+      b('past', 'mom', '2026-12-01T09:00', '2026-12-01T12:00'),
+      b('gone', 'mom', '2026-12-31T09:00', '2026-12-31T12:00', { cancelled: true }),
+      b('back', 'mom', '2026-12-24T08:00', '2026-12-24T20:00', { returnedAt: '2026-12-24T10:00' }),
+      b('dad', 'dad', '2026-12-30T13:00', '2026-12-30T15:00'),
+    ] });
+    expect(bookingsOfRemovedMember(d.s, 'mom', '2026-12-24T10:30').map((x) => x.id).sort()).toEqual(['future', 'now']);
+    // 掛勾用現在時間：遠在未來的預約一定會被取消
+    d.run({ label: '更遠', ops: [b('far', 'mom', '2099-01-01T09:00', '2099-01-01T12:00')] });
+    expect(vehicleModule.onMemberRemoved!(d.s, 'mom')).toContainEqual({ entity: 'vehicleBooking', entityId: 'far', kind: 'patch', fields: { cancelled: true } });
+    expect(vehicleModule.onMemberRemoved!(d.s, 'dad').map((o) => o.entityId)).not.toContain('far');
+  });
+
+  it('成員移除：行程負責人與掌廚名單拿掉他；只指派給他的改成全家', () => {
+    const d = home(['plans']);
+    const ev = (id: string, assignees: string[]) => ({ entity: 'planEvent', entityId: id, kind: 'create' as const, fields: { kind: 'Todo', title: id, startDate: '2026-12-30', assignees } });
+    d.run({ label: '計劃', ops: [ev('onlyMom', ['mom']), ev('both', ['mom', 'dad']), ev('dadOnly', ['dad']), ev('all', []),
+      { entity: 'mealSettings', entityId: 'household', kind: 'create', fields: { cooks: ['mom', 'dad'] } }] });
+    const ops = plansModule.onMemberRemoved!(d.s, 'mom');
+    expect(ops).toEqual(expect.arrayContaining([
+      { entity: 'planEvent', entityId: 'onlyMom', kind: 'patch', fields: { assignees: [] } },
+      { entity: 'planEvent', entityId: 'both', kind: 'patch', fields: { assignees: ['dad'] } },
+      { entity: 'mealSettings', entityId: 'household', kind: 'patch', fields: { cooks: ['dad'] } },
+    ]));
+    expect(ops).toHaveLength(3);
+    expect(plansModule.onMemberRemoved!(d.s, 'kid')).toEqual([]);
   });
 
   it('線上 AI 只附帶模組宣告的名稱；上鎖的模組不送；沒宣告的模組（寵物）不送', () => {

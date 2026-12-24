@@ -5,6 +5,7 @@ import {
 import { appFnBridge } from '../features/appFunctions/bridge';
 import { billViews } from '../modules/ledger/bills';
 import { calSource } from '../modules/plans/calendarSync';
+import { anniversaries } from '../modules/plans/anniversaries';
 import { contactViews } from './contacts';
 import { dueViews } from './history';
 import { itemViews, locationNodes } from '../modules/inventory/data';
@@ -68,14 +69,16 @@ const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:0
 export function appFnSource(s: SyncState, today: string, me: string | null): Omit<AppFnSource, 'life'> {
   const nodes = locationNodes(s);
   const stock = itemViews(s).filter((i) => i.trackingType !== 'Asset').map((i) => ({ name: i.name, qty: i.stock, unit: i.baseUnit, place: locationPath(nodes, i.defaultLocationId) || null, tags: i.tags }));
-  // 搜尋列：與萬用輸入列的本機搜尋同範圍（物品、設備、共用帳、行程、車輛、共用聯絡人）；查詢由原生殼做
+  // 搜尋列：與萬用輸入列的本機搜尋同範圍（物品、設備、共用帳、共用固定支出、行程、紀念日、車輛、共用聯絡人；電子寵物不提供）；查詢由原生殼做
   const search: AppFnSearchRow[] = [];
   for (const i of itemViews(s)) search.push({ m: 'inventory', kind: i.trackingType === 'Asset' ? '設備' : '物品', title: i.name, sub: i.trackingType === 'Asset' ? '' : `還有 ${Math.round(i.stock * 100) / 100} ${i.baseUnit}` });
   for (const e of entryViews(s, null, () => null)) {
     const cat = LEDGER_CATEGORIES.find((c) => c.key === e.category)?.name ?? '';
     search.push({ m: 'ledger', kind: '帳目', title: e.note || cat, sub: e.date.replace(/-/g, '/') });
   }
+  for (const b of billViews(s, null, null)) search.push({ m: 'ledger', kind: '固定支出', title: b.name, sub: `每期 ${b.dueDay} 日` });
   for (const p of liveRows<{ title: string; startDate: string }>(s, 'planEvent')) search.push({ m: 'plans', kind: '行程', title: p.title, sub: p.startDate.replace(/-/g, '/') });
+  for (const a of anniversaries(s)) search.push({ m: 'plans', kind: '紀念日', title: a.name, sub: `${a.lunar ? '農曆 ' : ''}${a.month}/${a.day}` });
   for (const v of vehicles(s)) search.push({ m: 'vehicle', kind: '車輛', title: v.name, sub: '' });
   const contacts = contactViews(s, me, () => null).filter((c) => !c.private);
   for (const c of contacts) search.push({ m: 'contacts', kind: '聯絡人', title: c.name, sub: contactCategoryLabel(c.category) });

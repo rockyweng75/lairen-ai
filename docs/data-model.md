@@ -53,7 +53,7 @@
 - 擴充點（issue 250）：ModuleUi 另有 `Background`（根畫面背景元件）、`onAppReady`、`HomeAlert`（首頁置頂警示）、`useSections`（動態分段）；AppModule 另有 `sectionPages`、`sectionChips`、`onHouseholdCreated`（建立家庭時的初始資料）
 - 寫入彙整（issue 250）：`data/mutations.ts` 轉出 `modules/mutations.ts` 的 `mutations`（Proxy 依序查 core 與各模組，方法名稱不可重複）；核心寫入在 `data/coreMutations.ts`
 - 開發用模組與腳手架（issue 251）：清單的 `devOnly` 模組只在開發版出現（`setDevModules`，App 依 `__DEV__` 或 `EXPO_PUBLIC_DEV_MODULES=1` 打開；`isModuleOpen` 取代 `!comingSoon` 判斷可開啟）；範例模組 `sample`（資料表 `sampleNote`：text、createdAt）由 `npm run new-module` 產生，規則見 docs/module-guide.md
-- 寫入（issue 249）：共用零件在 `app/src/data/mutationKit.ts`（Mutation、create／patch／del／restore、withOperation）；已搬遷模組的寫入在 `modules/<key>/mutations.ts`（例 `petMutations`），只寫自己宣告的資料表、核心不寫模組資料表（規則測試）；成員移除時模組用 `onMemberRemoved` 回傳要一起軟刪除的紀錄，併進同一個 Mutation
+- 寫入（issue 249）：共用零件在 `app/src/data/mutationKit.ts`（Mutation、create／patch／del／restore、withOperation）；已搬遷模組的寫入在 `modules/<key>/mutations.ts`（例 `petMutations`），只寫自己宣告的資料表、核心不寫模組資料表（規則測試）；成員移除時模組用 `onMemberRemoved` 回傳要一起處理的紀錄，併進同一個 Mutation（電子寵物：軟刪除他的寵物；車輛：取消他還沒結束的共用車預約；家庭計劃：行程與待辦的負責人拿掉他、只指派給他的改成全家，掌廚名單拿掉他）
 - 助手（issue 249）：意圖所屬模組停用時回覆「X 模組沒有開啟」（`disabledModuleReply`；開畫面另有說明、生活資訊的節日／放假等本機主題照常）；「我可以幫你」的各行來自模組的 `assistHelp`，另加全家共用的通訊錄聯絡與開畫面／小工具；線上模型附帶的名稱來自模組的 `onlineNames`（見 §8）
 - 所有模組都可停用（含居家倉管），但家庭**至少保留一個模組**（`@home/shared` `checkModuleToggle`；首次設定至少選一個，都沒選時開居家倉管）
 - 開 App 進入跨模組的「今天」（`/home`，#63；模組都停用時到家庭與設定）；停在已停用模組的畫面時導回今天

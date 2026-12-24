@@ -27,7 +27,7 @@ describe('法律文件頁版面（splitLegalBody）', () => {
 
   it('服務條款：正文保留全部條文', () => {
     const r = splitLegalBody(legalDoc('terms').body);
-    expect(r.updates.map((u) => u.version)).toEqual(['1.2.0']);
+    expect(r.updates.map((u) => u.version)).toEqual(['1.2.1', '1.2.0']);
     expect(r.body).toMatch(/中華民國法律/);
     expect(r.toc[0]).toBe('1. 服務內容');
   });
