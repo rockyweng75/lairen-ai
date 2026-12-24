@@ -127,6 +127,14 @@ describe('日期與紀念日說法（第二十八輪）', () => {
     expect(ruleParse('用了 2 根蔥', q)).toMatchObject({ intent: 'consume', item: '蔥', quantity: 2, unit: '根' });
     expect(p('發票號碼')).toMatchObject({ intent: 'life_query', topic: 'invoice' });
   });
+  it('第三十七輪：個人帳的個不是單位、時段＋不吃、加入採購在前、路上買', () => {
+    expect(p('午餐 135 個人帳')).toMatchObject({ intent: 'ledger_entry', amount: 135, personal: true });
+    expect(p('今晚不吃')).toMatchObject({ intent: 'meal_rsvp', attend: false, meal: 'dinner' });
+    expect(p('明天中午不回家')).toMatchObject({ intent: 'meal_rsvp', attend: false, meal: 'lunch', date: '2026-12-22' });
+    expect(p('加入採購 洗衣精')).toMatchObject({ intent: 'shopping_add', item: '洗衣精' });
+    expect(p('回家路上買牛奶')).toMatchObject({ intent: 'shopping_add', item: '牛奶' });
+    expect(p('紫外線指數')).toMatchObject({ intent: 'life_query', topic: 'uv' });
+  });
 });
 
 describe('對話輔助', () => {

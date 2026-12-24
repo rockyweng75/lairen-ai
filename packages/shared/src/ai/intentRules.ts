@@ -109,7 +109,7 @@ function lifeRule(t: string, today: string): Intent | null {
   for (const [topic, re] of LIFE) {
     if (!re.test(t)) continue;
     // 敘述句（「今天天氣不錯」）不算；問句或只有主題（「今天天氣」「油價」）才算
-    const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查|時刻表?|班次|動態|下一個|下個|最近)/g, '').replace(/[,?!。\s]/g, '');
+    const rest = t.replace(new RegExp(re.source, `g${re.flags}`), '').replace(FUTURE_DATE_RE, '').replace(/(今天|明天|後天|現在|目前|最近|這週|下週|週末|早上|下午|晚上|下班|上班|的|是|了|會|呢|啊|喔|一下|幫我|告訴我|查|時刻表?|班次|動態|下一個|下個|最近|指數)/g, '').replace(/[,?!。\s]/g, '');
     if (!isQuestion(t) && rest.length > 1) continue;
     return { ...emptyIntent('life_query'), topic, date: futureDate(t, today) };
   }
@@ -153,7 +153,9 @@ function circleRule(t: string, ctx: ExtraContext): Intent | null {
 // ── 用餐確認 ──
 function mealRule(t: string, today: string): Intent | null {
   if (/吃(什麼|啥)|\d{2,}/.test(t)) return null;
-  const m = /(回家|回來)吃|吃(晚|午|早)?飯|煮我的|留(晚)?飯|(晚餐|午餐|早餐|晚飯|午飯).*(回家|回來|吃|不吃|不用)/.test(t) && /不|會|要|沒辦法|來不及|可以|回家|回來|留/.test(t);
+  // 「今晚不吃」「明天中午不回家」：只有時段＋不吃／不回家也算
+  const short = /^(今天|今晚|明天|後天|明晚|中午|晚上|早上|\s)*(不吃|不回家|不回來)(了|喔|囉)?$/.test(t) && /今晚|明晚|中午|晚上|早上/.test(t);
+  const m = short || (/(回家|回來)吃|吃(晚|午|早)?飯|煮我的|留(晚)?飯|(晚餐|午餐|早餐|晚飯|午飯).*(回家|回來|吃|不吃|不用)/.test(t) && /不|會|要|沒辦法|來不及|可以|回家|回來|留/.test(t));
   if (!m) return null;
   if (/吃了|吃掉|吃完/.test(t)) return null;
   const attend = !/不|沒辦法|來不及|別煮|免煮/.test(t);
@@ -250,8 +252,9 @@ function shoppingRule(t: string, ctx: ExtraContext): Intent | null {
   if (/(?:NT\$|\$)\s*\d|\d\s*(?:元|塊)|花了?\s*\d/.test(t)) return null;
   const body = (t.match(new RegExp(`^(?:幫我)?(?:把)?(.+?)(?:加到|加入|加進|放進|放到|列入)${LIST_WORD}`))?.[1]
     ?? t.match(new RegExp(`^(?:${LIST_WORD}|清單)(?:加上?|加入|新增|要)(.+)$`))?.[1]
+    ?? t.match(new RegExp(`^(?:幫我)?(?:加入|加到|加進|放進|列入)${LIST_WORD}[:：\\s]*(.+)$`))?.[1]
     ?? t.match(/(?:記得|要|得|該|需要|幫我|順便|再)(?:去)?買(.+)$/)?.[1]
-    ?? t.match(/(?:明天|後天|大後天|今晚|晚點|等一下|待會|下班|週末|(?:下|這)?(?:週|周|禮拜|星期)[一二三四五六日天])(?:要|會)?(?:去)?[^買]{0,6}?買(.+)$/)?.[1]
+    ?? t.match(/(?:明天|後天|大後天|今晚|晚點|等一下|待會|下班|回家路上|路上|週末|(?:下|這)?(?:週|周|禮拜|星期)[一二三四五六日天])(?:要|會)?(?:去)?[^買]{0,6}?買(.+)$/)?.[1]
     ?? t.match(/^(.+?)(?:快沒了|快用完了?|快不夠了?|剩不多了?|快見底了?)$/)?.[1]) ?? null;
   if (!body) return null;
   const qm = body.match(QTY_RE);
