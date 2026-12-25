@@ -856,6 +856,7 @@
         case 'pat': {
           // 摸頭：手指在頭頂來回撫摸，摸著時瞇眼、身體放鬆往手的方向靠、耳朵往兩邊貼；放開就坐正
           const T = t - act.t0, g = act.g, K = META.k * PS, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+          if (g.ok && t - g.ok > 1.2) g.touch = false; /* 摸夠了：再過一下自己收手坐正、結束 */
           g.ie = (g.ie || 0) + ((g.touch ? 1 : 0) - (g.ie || 0)) * Math.min(1, dt * 5);
           const ie = ease(g.ie), headTop = 255 + META.top * K, faceY = 255 + META.fy * K, hw = META.hw * K;
           g.sq = Math.max(0, (g.sq || 0) - dt * 2.5);
@@ -868,7 +869,7 @@
               if (g.trav > 32) {
                 g.trav = 0; g.n = (g.n || 0) + 1; g.sq = 1; buzz('light'); spawn('heart', walkX + (Math.random() - 0.5) * 30, headTop - 12);
                 if (g.n % 3 === 1) (own({ cat: SND.purr, dog: SND.pant }, P.habit) || SND.chirp)();
-                if (g.n === 6) { for (let i = 0; i < 3; i++) spawn('heart', walkX - 18 + i * 18, headTop - 6); post({ type: 'interacted', kind: 'pat' }); }
+                if (g.n === 6) { g.ok = t; for (let i = 0; i < 3; i++) spawn('heart', walkX - 18 + i * 18, headTop - 6); post({ type: 'interacted', kind: 'pat' }); }
               }
             }
             g.lean = (g.lean || 0) + (Math.max(-1, Math.min(1, (fin.x - walkX) / hw)) - (g.lean || 0)) * Math.min(1, dt * 6);
@@ -885,13 +886,14 @@
         case 'tickle': {
           // 搔癢：手指在肚子上快速搓，搓得夠快就笑得扭來扭去、歪向一邊、腳亂踢；停下來或放開就坐正
           const T = t - act.t0, g = act.g, dt = Math.min(0.05, t - (g.lt || t)); g.lt = t;
+          if (g.ok && t - g.ok > 1.5) g.touch = false; /* 笑過了：再扭一下就停、結束 */
           if (!g.side) g.side = Math.random() < 0.5 ? -1 : 1;
           if (g.touch && fin) { if (g.px != null) g.en = Math.min(1.4, (g.en || 0) + Math.hypot(fin.x - g.px, fin.y - g.py) / 110); g.px = fin.x; g.py = fin.y; } else g.px = g.py = null;
           g.en = Math.max(0, (g.en || 0) - dt * 0.9);
           g.rolled = g.rolled ? g.touch || g.en > 0.12 : g.en > 0.3;
           g.inn = (g.inn || 0) + ((g.rolled ? 1 : 0) - (g.inn || 0)) * Math.min(1, dt * 6);
           const inn = ease(g.inn), kick = RM ? 0 : Math.min(1, g.en);
-          if (g.en > 0.45 && t > (g.gt || 0)) { g.gt = t + 1.3; SND.giggle(); if (!g.said) { g.said = 1; spawn('text', walkX - g.side * 50, 200, BIRDS.includes(P.habit) ? '啾啾！' : '嘻嘻'); post({ type: 'interacted', kind: 'tickle' }); } }
+          if (g.en > 0.45 && t > (g.gt || 0)) { g.gt = t + 1.3; SND.giggle(); if (!g.said) { g.said = 1; g.ok = t; spawn('text', walkX - g.side * 50, 200, BIRDS.includes(P.habit) ? '啾啾！' : '嘻嘻'); post({ type: 'interacted', kind: 'tickle' }); } }
           if (g.touch && fin) hand('poke', fin.x, fin.y, 0, 1);
           if (BIRDS.includes(P.habit)) {
             /* 鳥：原地拍翅膀、跳一跳 */
@@ -910,14 +912,14 @@
           if (!g.touch && ((g.ever && g.inn < 0.03 && g.en < 0.05) || (!g.ever && T > 8))) act.done = true;
         } break;
         case 'five': {
-          // 擊掌：坐高一點、舉起前腳（鳥舉翅膀），點到掌心就擊掌；連續三次，每次高度不同；4.5 秒沒點就放下
+          // 擊掌：坐高一點、舉起前腳（鳥舉翅膀），點到掌心就擊掌，擊到就放下結束；4.5 秒沒點就放下
           const g = act.g, K = META.k * PS;
           if (g.ph == null) { g.ph = 'up'; g.t1 = t; g.hits = 0; g.th = 0; }
           const T = t - g.t1, TH = [-125, -100, -150][g.hits % 3];
           g.th += (TH - g.th) * 0.12;
           let inn = 1;
           if (g.ph === 'up') { inn = ease(Math.min(1, (t - act.t0) / 0.5)); if (T > 4.5) { g.ph = 'down'; g.t1 = t; if (!g.hits) say('沒擊到…下次再來！'); } }
-          else if (g.ph === 'hit') { if (T > 0.55) { g.ph = g.hits >= 3 ? 'down' : 'up'; g.t1 = t; } }
+          else if (g.ph === 'hit') { if (T > 0.55) { g.ph = 'down'; g.t1 = t; } }
           else { inn = 1 - ease(Math.min(1, T / 0.5)); if (T > 0.5) act.done = true; }
           const eye = g.ph === 'hit' || (g.ph === 'down' && g.hits) ? 'happy' : 'open';
           y = -[6, 2, 11][g.hits % 3] * inn; sy *= 1 + 0.05 * inn; rot = -4 * inn;
@@ -1010,7 +1012,7 @@
             }
             bx = g.bx; by = g.by;
           } else if (g.ph === 'rest') {
-            /* issue 174：球留在地上等你撿起來再丟；寵物坐著看球、搖尾巴；太久沒碰就結束 */
+            /* issue 174：球留在地上等你撿起來再丟；寵物坐著看球、搖尾巴；接到過（做完）一下就結束，沒接到太久沒碰也結束 */
             bx = g.bx; by = Gr; act.face = g.bx > walkX ? 1 : -1;
             act.pose = { eye: 'happy', tail: RM ? 0 : Math.sin(t * 10) * 18 }; wag = true;
             if (petBallIdleEnd(g, t)) { ballX = Math.max(30, Math.min(370, g.bx)); $('ballfx').style.display = 'none'; drawProps(); act.done = true; }
@@ -1036,16 +1038,18 @@
             }
             g.bx = bx; g.by = by;
             /* 玩完：球放在地上（擺設範圍內）等再丟 */
-            if (u >= 1) { g.ph = 'rest'; g.tr = t; g.bx = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); g.by = Gr; bx = g.bx; by = Gr; if (!g.hinted) { g.hinted = true; post({ type: 'hint', text: '撿起球再丟一次' }); } }
+            if (u >= 1) { g.ph = 'rest'; g.tr = t; g.bx = Math.max(30, Math.min(370, g.fin ?? walkX + 20)); g.by = Gr; bx = g.bx; by = Gr; if (!g.hinted && !g.caught) { g.hinted = true; post({ type: 'hint', text: '撿起球再丟一次' }); } }
           }
           if (!act.done) drawBall(bx, by, g.ang, g.ph === 'fly' || g.ph === 'pounce' ? g.sq : 0, Gr);
         } break;
         case 'bath': {
           // 洗澡：拿海綿在身上搓，搓過的地方長出泡沫；全身都是泡沫就甩水 → 香香亮晶晶（貓不喜歡水：耳朵往後貼）
           const G = SG(), dir = faceOf(act), g = act.g, catL = P.habit === 'cat' || P.habit === 'leopardcat';
-          if (!g.cells) { g.cells = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) g.cells.push({ x: (-0.72 + i * 0.36) * G.hw, y: G.bt + (j ? 0.78 : 0.22) * (G.bb - G.bt), c: 0 }); g.sx = walkX + dir * 110; g.sy = 255 + G.bt - 40; g.ph = 'scrub'; }
+          if (!g.cells) { g.cells = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) g.cells.push({ x: (-0.72 + i * 0.36) * G.hw, y: G.bt + (j ? 0.78 : 0.22) * (G.bb - G.bt), c: 0 }); g.sx = walkX + dir * 110; g.sy = 255 + G.bt - 40; g.ph = 'scrub'; g.last = t; }
           const cov = g.cells.reduce((s, c) => s + c.c, 0) / g.cells.length;
           if (g.ph === 'scrub') {
+            /* 12 秒沒碰海綿就自己結束（不用再按一次按鈕） */
+            if (g.touch) g.last = t; else if (t - g.last > 12) { act.done = true; break; }
             if (g.touch && fin) {
               const nx = g.sx + (fin.x - g.sx) * 0.5, ny = g.sy + (fin.y - g.sy) * 0.5, mv = Math.hypot(nx - g.sx, ny - g.sy); g.sx = nx; g.sy = ny;
               let on = false;
@@ -1741,6 +1745,8 @@
       case 'snuggle': if (busy() || manualSleep) break; play('rollover', 1.4); for (let i = 0; i < 6; i++) spawn('heart', walkX + (Math.random() - 0.5) * 80, 195 + Math.random() * 30); break;
       case 'tutorial': if (busy()) break; act = null; manualSleep = false; idleNext = performance.now() / 1000 + 6; tutDemo = { kind: m.kind, t0: performance.now() / 1000 }; break;
       case 'cancel': {
+        /* now：改按別的互動，立刻結束目前這個（不播收尾），接著開始新的 */
+        if (m.now) { if (busy()) { if (act.n === 'ball') { $('ballfx').style.display = 'none'; if (act.g && act.g.bx != null) ballX = Math.max(30, Math.min(370, act.g.bx)); drawProps(); } act = null; } break; }
         /* 再按一次同一個互動：收手結束（餵食、玩球把東西收回，洗澡、擊掌直接結束） */
         if (!act || !act.g) break;
         const g = act.g, now = performance.now() / 1000;
