@@ -57,16 +57,17 @@ export const petMutations = {
     if (care.kind === 'feed') fields.food = care.food;
     return { label: '照顧寵物', ops: [create('petCare', id, fields)], ids: { id } };
   },
-  /** 帶寵物散步（issue 147）：只記步數與分鐘（不含位置），只能記自己的 */
-  recordPetWalk(s: SyncState, me: string | null, input: { steps: number; minutes: number; date: string }, today: string): Mutation | string {
+  /** 帶寵物散步（issue 147；issue 284 背景散步加距離 meters）：只記步數、分鐘、公尺（不含位置），只能記自己的 */
+  recordPetWalk(s: SyncState, me: string | null, input: { steps: number; minutes: number; date: string; meters?: number }, today: string): Mutation | string {
     if (!me || !getRow(s, 'member', me)) return '請先加入家庭';
     if (!getRow(s, 'pet', me)) return '先領養寵物才能帶出門';
     const steps = Math.round(input.steps);
     const minutes = Math.max(1, Math.round(input.minutes));
-    const err = checkPetWalk({ steps, minutes, date: input.date }, today);
+    const meters = input.meters === undefined ? undefined : Math.round(input.meters);
+    const err = checkPetWalk({ steps, minutes, date: input.date, ...(meters === undefined ? {} : { meters }) }, today);
     if (err) return err;
     const id = uuid();
-    return { label: `散步 ${steps.toLocaleString('en-US')} 步`, ops: [create('petWalk', id, { memberId: me, date: input.date, steps, minutes })], ids: { id } };
+    return { label: `散步 ${steps.toLocaleString('en-US')} 步`, ops: [create('petWalk', id, { memberId: me, date: input.date, steps, minutes, ...(meters === undefined ? {} : { meters }) })], ids: { id } };
   },
   deletePetWalk(id: string): Mutation {
     return { label: '刪除散步紀錄', ops: [del('petWalk', id)] };

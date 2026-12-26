@@ -51,6 +51,7 @@ export * from './calendarSync';
 export * from './today';
 export * from './guides';
 export * from './pet';
+export * from './petWalk';
 export * from './petArt';
 export * from './petVitals';
 export * from './petWeather';

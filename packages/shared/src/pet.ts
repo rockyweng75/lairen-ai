@@ -357,9 +357,11 @@ export const PET_WALK_DAILY_CAP = 30;
 export const PET_WALK_MAX_STEPS = 50000;
 export const petWalkExp = (steps: number) => Math.floor(Math.max(0, steps) / 1000) * PET_WALK_EXP_PER_1000;
 
-/** 散步紀錄的驗證（步數由手機計步器取得；只能記自己的） */
-export function checkPetWalk(w: { steps: number; minutes: number; date: string }, today: string): string | null {
+/** 散步紀錄的驗證（步數由手機計步器或 Health Connect 取得；只能記自己的） */
+export function checkPetWalk(w: { steps: number; minutes: number; date: string; meters?: number }, today: string): string | null {
   if (!Number.isInteger(w.steps) || w.steps < 0 || w.steps > PET_WALK_MAX_STEPS) return '步數不正確';
+  // issue 284：距離（公尺，選填；舊紀錄沒有）
+  if (w.meters !== undefined && (!Number.isInteger(w.meters) || w.meters < 0 || w.meters > 100000)) return '距離不正確';
   if (!Number.isFinite(w.minutes) || w.minutes < 1 || w.minutes > 600) return '散步至少要 1 分鐘';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date > today) return '日期不正確';
   return null;

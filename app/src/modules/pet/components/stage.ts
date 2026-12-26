@@ -41,6 +41,8 @@ export type PetStageCmd =
   | { type: 'interact'; kind: PetInteractKind; food?: string; ball?: string }
   /** 結束進行中的手指互動（餵食、玩球收回；洗澡、擊掌直接結束），不會送 interacted */
   | { type: 'cancel'; now?: boolean }
+  /** issue 284 背景散步中：寵物在舞台上原地走路 */
+  | { type: 'stroll'; on: boolean }
   /** issue 174-B 帶出門：原地播走路（遠的用跑）sec 秒，面向 dir（1＝右）；位置由 App 移動 */
   | { type: 'walkTo'; dir: 1 | -1; sec: number; run?: boolean }
   /** issue 174-C：帶出門丟球時叼著球（走過去、走回來由 App 控制） */

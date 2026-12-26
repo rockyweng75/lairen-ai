@@ -104,7 +104,7 @@ export function petChores(s: SyncState): PetChore[] {
   return out;
 }
 
-export interface PetWalkRow { id: string; memberId: string; date: string; steps: number; minutes: number; isDeleted: boolean; createdAt: string; createdBy: string | null }
+export interface PetWalkRow { id: string; memberId: string; date: string; steps: number; minutes: number; meters?: number; isDeleted: boolean; createdAt: string; createdBy: string | null }
 
 /** 最近的散步紀錄（全家，新的在前） */
 export const petWalks = (s: SyncState, limit = 20): PetWalkRow[] =>

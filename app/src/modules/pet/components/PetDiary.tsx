@@ -25,10 +25,11 @@ function Stickers({ list }: { list: readonly PetDiarySticker[] }) {
 }
 
 /** 這次散步的數字（沒有就不顯示） */
-const stats = (d: { steps: number; minutes: number; balls: number }) =>
-  [d.steps ? `${n(d.steps)} 步` : '', d.minutes ? `${d.minutes} 分鐘` : '', d.balls ? `撿球 ${d.balls} 次` : ''].filter(Boolean);
+const stats = (d: { steps: number; minutes: number; balls: number; distance?: string }) =>
+  [d.steps ? `${n(d.steps)} 步` : '', d.distance ?? '', d.minutes ? `${d.minutes} 分鐘` : '', d.balls ? `撿球 ${d.balls} 次` : ''].filter(Boolean);
 
-export interface PetDiaryCardData { date: string; place: string; steps: number; minutes: number; balls: number; stickers: PetDiarySticker[] }
+/** distance：issue 284 距離（已格式化，例：約 2.5 公里） */
+export interface PetDiaryCardData { date: string; place: string; steps: number; minutes: number; balls: number; distance?: string; stickers: PetDiarySticker[] }
 
 /**
  * 散步日記卡（issue 202）：散步結束時顯示，可存成圖片。
