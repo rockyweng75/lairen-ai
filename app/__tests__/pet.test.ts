@@ -209,6 +209,12 @@ describe('帶寵物出門（issue 147）', () => {
     const w = d.run(petMutations.recordPetWalk(d.s, 'mom', { steps: 2600, minutes: 18.4, date: TODAY }, TODAY));
     expect(w.label).toBe('散步 2,600 步');
     expect(petWalks(d.s)[0]).toMatchObject({ memberId: 'mom', steps: 2600, minutes: 18 });
+    expect(petWalks(d.s)[0].meters).toBeUndefined();
+    // issue 284 背景散步：記距離（公尺，選填）
+    expect(petMutations.recordPetWalk(d.s, 'mom', { steps: 100, minutes: 5, date: TODAY, meters: 100001 }, TODAY)).toBe('距離不正確');
+    const w2 = d.run(petMutations.recordPetWalk(d.s, 'mom', { steps: 1200, minutes: 12, date: TODAY, meters: 840.4 }, TODAY));
+    expect(petWalks(d.s)[0]).toMatchObject({ steps: 1200, minutes: 12, meters: 840 });
+    d.run(petMutations.deletePetWalk(w2.ids!.id));
     const walkExp = () => petChores(d.s).filter((c) => c.kind === 'walk' && c.members.includes('mom')).reduce((a, c) => a + (c.exp ?? 0), 0);
     expect(walkExp()).toBe(20);
     // 別人寫的散步紀錄不算（只信任作者本人）

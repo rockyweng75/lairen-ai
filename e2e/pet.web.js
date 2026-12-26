@@ -259,7 +259,7 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     await p.getByTestId('today-pet').waitFor();
     check((await p.getByTestId('today-pet').textContent()).includes('小藍'), '今天頁卡片顯示自己的寵物');
     await p.getByTestId('today-pet').screenshot({ path: 'e2e/pet-today.png' });
-    // 帶寵物出門：相機畫面疊上寵物（背景透明）、互動、網頁版不支援計步
+    // 帶寵物出門：相機畫面疊上寵物（背景透明）、互動；issue 284 散步改從寵物頁開始，AR 不再計步
     await p.goto(`${APP}/pet`);
     await p.getByTestId('pet-ar-open').click();
     await p.getByTestId('pet-ar-camera').waitFor();
@@ -295,14 +295,19 @@ const APP = process.env.APP ?? 'http://localhost:8081';
       check(Math.abs((await footX()) - (cb.x + cb.width * 0.75)) < 3 && (await p.getByTestId('pet-ar-target').count()) === 0, 'AR：走到點的位置，落點消失');
     }
     await p.getByTestId('pet-ar-size-2').click();
-    await p.getByTestId('pet-ar-walk').click();
-    check(await p.getByText('這台裝置不支援計步').isVisible(), 'AR：網頁版提示不支援計步');
+    check(!(await p.getByTestId('pet-ar-walk').count()), 'AR：沒有「開始散步」（issue 284 改從寵物頁）');
     await p.screenshot({ path: 'e2e/pet-ar.png' });
     // issue 202 記下地點 → 寵物頁「散步日記」依月份列出（只顯示鄉鎮區）
     check(!(await p.getByTestId('pet-diary').count()), '還沒記地點時沒有散步日記');
     await p.getByTestId('pet-ar-here').click();
     await p.getByText('已記下：高雄市新興區').first().waitFor({ timeout: 15000 });
     await p.goto(`${APP}/pet`);
+    // issue 284 背景散步：預設關閉、網頁版顯示不支援，操作列沒有「去散步」
+    await p.getByTestId('pet-fold-walk').click({ timeout: 10000 });
+    check(await p.getByTestId('pet-walk-unsupported').isVisible(), '背景散步：網頁版顯示不支援');
+    check((await p.getByTestId('pet-fold-walk').textContent()).includes('未開啟'), '背景散步：預設關閉');
+    check(!(await p.getByTestId('pet-walk').count()), '背景散步：網頁版沒有「去散步」');
+    await p.getByTestId('pet-fold-walk').click();
     await p.getByTestId('pet-fold-diary').click({ timeout: 10000 });
     await p.getByTestId('pet-diary').waitFor({ timeout: 10000 });
     // 橫向：舞台在左、操作列在右，轉向時舞台不重新載入

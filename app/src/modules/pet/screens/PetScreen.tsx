@@ -17,6 +17,9 @@ import { PetDiaryList } from '../components/PetDiary';
 import { PetTimelineCard } from '../components/PetTimeline';
 import { loadPlaces, petDiary, placeCount, type PetPlace } from '../components/places';
 import { PetCollectionSheet } from '../components/PetCollectionSheet';
+import { PetWalkSettings } from '../components/PetWalkSettings';
+import { usePetDiary } from '../components/usePetDiary';
+import { usePetWalk } from '../components/usePetWalk';
 import { isModuleOn } from '../../../data/modules';
 import { onPetReact, takePetReacts, type PetReactEvent } from '../../../data/petReact';
 import { useSession } from '../../../data/session';
@@ -116,7 +119,15 @@ function PetPage() {
   const [friendId, setFriendId] = useState<string | null>(null);
   // issue 197 背景天氣「跟著現在」換成實際天氣、季節跟著月份；寵物自己決定待在室內或戶外（睡覺、雨雪、太熱太冷進屋）
   // 玩遊戲、朋友來玩時先不換空間
-  const homeView = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE, { petId: mine?.id, sleeping: quiet || sleeping, freeze: !!game || !!friendId });
+  // issue 284 背景散步（只有自己的寵物）：散步中舞台在戶外原地走路，其他互動暫停，只能按「回家」
+  const walkDiary = usePetDiary(today);
+  const walkOn = !!prefs.bgWalk;
+  const pw = usePetWalk({
+    enabled: walkOn && !!own && own.id === me?.id, petName: hidden.has('pet') ? null : own?.name ?? null, today,
+    onDone: (x) => { void walkDiary.open(x).then(() => loadPlaces().then(setPlaces)); },
+  });
+  const walking = !!pw.walk && !viewingOther;
+  const homeView = usePetScene(mine?.scene ?? DEFAULT_PET_SCENE, { petId: mine?.id, sleeping: quiet || sleeping, freeze: !!game || !!friendId, out: walking });
   // 串門子：朋友來了之後可以一起去朋友家（舞台換成對方的家，室內戶外由對方的寵物決定；只在這台裝置，不存）
   const [atFriend, setAtFriend] = useState(false);
   const friendPet = friendId ? others.find((p) => p.id === friendId) ?? null : null;
@@ -168,6 +179,11 @@ function PetPage() {
   useEffect(() => { setFood(favorite); }, [favorite]);
   // 病倒時躺著
   useEffect(() => { if (ready && down) { setSleeping(true); stage.current?.send({ type: 'sleep', on: true }); } }, [ready, down]);
+  useEffect(() => {
+    if (!ready) return;
+    if (walking) { setSleeping(false); stage.current?.send({ type: 'cancel', now: true }); }
+    stage.current?.send({ type: 'stroll', on: walking });
+  }, [ready, walking]);
 
   // 外型、背景、狀態變了 → 更新舞台（不重新載入）
   useEffect(() => {
@@ -367,6 +383,7 @@ function PetPage() {
     // 傢俱專屬動作：點舞台上的傢俱以外，也可以從清單選（螢幕閱讀器可用）
     ...(!viewingOther && !dead && !down && !game && furnHere.length ? [{ key: 'furn', label: '玩傢俱', disabled: !!busy, onPress: () => setFurnPick(true) }] : []),
     ...(!viewingOther && collection ? [{ key: 'collection', label: '收集冊', onPress: () => setCollecting(true) }] : []),
+    ...(!viewingOther && !dead && !down && walkOn && pw.supported && !game && !friendId ? [{ key: 'walk', label: '去散步', disabled: !!busy, onPress: () => void pw.start() }] : []),
   ];
   /*
    * 版面：直向時舞台約佔畫面高度 48%（不加外框），與操作列固定在上方，按了馬上看得到結果；
@@ -403,7 +420,14 @@ function PetPage() {
                 <Text style={[t.type.bodyStrong, { color: t.c.danger, flex: 1 }]}>病倒了・還剩 {leftHours} 小時</Text>
               </View>
   );
-  const actionBar = !live || !mine ? null : (
+  const walkBar = (
+            <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: t.radius.lg, backgroundColor: t.c.surface, borderWidth: 1, borderColor: t.c.border }} testID="pet-walking">
+              <Icon name="walk" size={20} color={t.c.ink2} />
+              <Text style={[t.type.bodyStrong, { color: t.c.ink, flex: 1 }]}>散步中・{pw.minutes} 分鐘</Text>
+              <Button label="回家" icon="home" onPress={pw.home} testID="pet-walk-home" />
+            </View>
+  );
+  const actionBar = !live || !mine ? null : walking ? walkBar : (
             <PetActionBar favorite={favorite} skin={prefs.skin} sleeping={sleeping} sound={prefs.sound}
               motions={[...PET_HABIT_MOTIONS[mine.parts.habit], ...PET_MOTIONS]}
               busyKey={busyKey} onCancel={() => stage.current?.send({ type: 'cancel' })}
@@ -471,6 +495,11 @@ function PetPage() {
             <PetTimelineCard bare days={timeline} today={today} nameOf={nameOf} />
           </PetFold>
         ) : null}
+        {own && !viewingOther && !dead ? (
+          <PetFold title="散步" summary={walking ? '散步中' : walkOn && pw.supported ? '背景散步已開啟' : '背景散步未開啟'} testID="pet-fold-walk">
+            <PetWalkSettings on={walkOn} supported={pw.supported} onChange={(v) => { setPref({ ...prefs, bgWalk: v }); toast.show({ message: v ? '已開啟背景散步；按「去散步」出門' : '已關閉背景散步', onUndo: () => setPref({ ...prefs, bgWalk: !v }) }); }} />
+          </PetFold>
+        ) : null}
         {mine && !viewingOther && diary.length ? (
           <PetFold title="散步日記" summary={`${diary.reduce((n, m) => n + m.days.length, 0)} 天`} testID="pet-fold-diary">
             <PetDiaryList bare months={diary} />
@@ -525,6 +554,7 @@ function PetPage() {
           ))}
         </View>
       </BottomSheet>
+      {own ? walkDiary.sheet({ name: own.name, parts: own.parts, look: petLookNow, stage: own.level.stage }) : null}
       {collection ? <PetCollectionSheet visible={collecting} onClose={() => setCollecting(false)} data={collection} /> : null}
       <PetCustomizeSheet visible={editing} onClose={() => setEditing(false)} shop={own && !adopting && !dead ? { owned: own.owned, points: own.points, onBuy: buy } : undefined} initial={draft} level={myLevel} adopting={adopting} onSave={save} look={adopting || viewingOther ? look : petLookNow} stage={adopting ? 0 : own?.level.stage ?? 0} persona={me ? petPersonaInfo(petPersona(me.id)) : undefined} festival={adopting ? undefined : { on: !prefs.festivalOff, onChange: (v) => setPref({ ...prefs, festivalOff: !v }) }} />
     </SafeAreaView>

@@ -1,0 +1,7 @@
+{
+  "name": "expo-walk-sensor",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "description": "issue 284 背景散步：讀手機內建計步器的累計值，以及 Health Connect 的步數與距離彙總（只讀）"
+}

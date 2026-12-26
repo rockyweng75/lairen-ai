@@ -732,9 +732,15 @@
   - 球的地面物理：沙灘最不彈、滾不遠，紅磚接近木地板
 - 作圖：全部程式產生 SVG（`petArt.ts`），顏色在 design/tokens.json `pet` 區段；舞台是 WebView（網頁版 iframe sandbox）跑 `app/pet-stage/engine.js`，`npm run gen:pet-stage -w app` 產生內嵌 HTML；不連網、不推播
 - **帶寵物出門**（`/pet-ar`，屬於 pet 模組）：相機畫面疊上寵物（不用 ARCore；舞台 `ar` 模式只畫寵物、背景透明），手機轉動（DeviceMotion，鏡頭方向向量算方位與仰角）時寵物留在點下的位置；相機畫面不上傳
-  - **PetWalk**：Id、MemberId、Date（台北）、Steps（整數 0–50000）、Minutes（1–600）；`recordPetWalk`（要先領養；日期不可在未來；Toast 復原 `deletePetWalk`）
+  - **PetWalk**：Id、MemberId、Date（台北）、Steps（整數 0–50000）、Minutes（1–600）、Meters（選填，整數 0–100000，#284；舊紀錄沒有、舊版 App 忽略）；`recordPetWalk`（要先領養；日期不可在未來；Toast 復原 `deletePetWalk`）
   - 散步經驗值：每 1000 步 10 點、每天最多 30 點（不受每日 200 上限以外的規則影響，連續加成照算）；**只信任作者本人**（MemberId＝建立者才算）
-  - 只在畫面開著、按「開始散步」後計步（Pedometer.watchStepCount）；離開畫面自動結束並記錄，不到 1 分鐘不記
+  - **背景散步**（#284，`@home/shared` petWalk、`modules/pet/walk.ts`）：寵物頁「散步」開關 `bgWalk`（裝置 `pet.prefs`，預設關閉；打開時要求「體能活動」權限）；Android 有內建計步器才支援（網頁版顯示不支援）
+    - 「去散步」：讀一次計步器累計值（原生模組 `expo-walk-sensor` TYPE_STEP_COUNTER），散步狀態 `PetWalkSession`（開始時間、起點累計值、開機時間、最後讀數、最後有步數時間、重開機、撿球數）存裝置 `pet.walk`，App 重開可接續；常駐通知（identifier pet-walk、channel walk）「回家」動作
+    - 散步中：舞台在戶外原地走路（stroll）、不能摸，其他互動暫停，只能按「回家」；AR 可開（撿球計入 balls）
+    - 回到前景（打開寵物頁、AppState active）讀一次計步器：重開機＝開機時間差 >2 分鐘或累計值變小（已走的保留，之後從 0 算）；**自動結束**：1 小時沒有新步數（有 Health Connect 用 10 分鐘分段找最後有步數的時間，否則用兩次讀數判斷），結束時間＝最後有步數的時間；最長 10 小時
+    - 結束：步數＝計步器相減，與 Health Connect 彙總取大；距離 Health Connect 優先，否則步數×0.7 公尺（`estimated`，畫面標「約」）；重開機且沒有 Health Connect 步數＝`partial`（提示「這次步數不完整」）；不到 1 分鐘不記；上限 50000 步、100000 公尺、600 分鐘
+    - Health Connect（選用，只讀步數與距離、全部來源由 HC 去重）：`androidx.health.connect:connect-client`；權限說明頁開 App 內隱私權政策
+  - 帶寵物出門（AR）不再計步，只留合照、丟球、記下這裡
   - 合照：拍照後疊上靜態寵物（`petFrameSvg`，與舞台同座標），按「存到相簿」才以 view-shot 合成存到手機相簿（只寫入）；網頁版不支援
   - 出門紀念：本機 `pet.places`（不同步、不寫變更紀錄），只存 {日期、縣市、鄉鎮區、步數?}，由概略位置換算後不保留座標；同天同區合併，最多 100 筆
 - 不送線上模型（§8）

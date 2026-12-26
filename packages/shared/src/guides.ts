@@ -12,7 +12,7 @@ export type GuideGroup = 'ai' | 'life' | 'sync';
 export type GuideCost = 'free' | 'freeTier' | 'paid' | 'depends';
 export type GuideId =
   | 'gemini' | 'claude' | 'openai' | 'compatible'
-  | 'cwa' | 'tdx' | 'openMeteo' | 'carrier'
+  | 'cwa' | 'tdx' | 'openMeteo' | 'carrier' | 'walk'
   | 'drive' | 'relay' | 'invite' | 'keyShare' | 'circles';
 
 export interface GuideStep { text: string; /** 官網或 App 上的按鈕名稱 */ button?: string; /** 要複製或輸入的文字 */ code?: string }
@@ -155,6 +155,18 @@ export const GUIDES: readonly Guide[] = [
     notes: ['來人只存條碼用來出示，不要把驗證碼（密碼）填進來人。', '勾選「讓家人在賣場模式出示我的載具」，家人也能幫你出示。'],
   },
   {
+    id: 'walk', group: 'life', module: 'pet', title: '背景散步與 Health Connect', summary: '帶寵物去散步時手機可以關螢幕，回家記步數、時間與距離。',
+    cost: 'free', minutes: 3, needs: ['Android 手機（有內建計步器）', '已領養寵物'], settingsHref: '/pet', verifiedAt: '2026-12-26',
+    steps: [
+      { text: '電子寵物 → 下方「散步」→ 打開「背景散步」，允許「體能活動」權限' },
+      { text: '想要更準、有實際距離（含手錶）：點「連結 Health Connect」，允許讀取步數與距離', button: '連結 Health Connect' },
+      { text: '操作列點「去散步」，手機可以關螢幕放口袋；通知列會顯示「散步中」', button: '去散步' },
+      { text: '回到家按寵物頁或通知上的「回家」，記一筆散步並跳出散步日記卡', button: '回家' },
+    ],
+    links: [{ label: '安裝 Health Connect', url: 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata' }],
+    notes: ['只同步日期、步數、分鐘與距離給家人，不含位置與路線。', '忘了按回家：1 小時沒走動會自動結束，時間記到最後走動的時候；最長 10 小時。', '散步中重開機：有 Health Connect 會改用它的步數，否則只算重開機後的步數。'],
+  },
+  {
     id: 'drive', group: 'sync', title: 'Google 雲端硬碟同步', summary: '家人共用一個雲端硬碟資料夾同步，不用自架伺服器。',
     cost: 'free', minutes: 5, needs: ['Google 帳號'], sendsTo: 'Google 雲端硬碟（只有加密檔案）', settingsHref: '/household?setup=drive', verifiedAt: VERIFIED,
     steps: [
@@ -275,6 +287,8 @@ export function guideState(id: GuideId, s: GuideStatusInput): GuideState {
     case 'invite': return s.members > 1 ? { kind: 'set' } : { kind: 'unset' };
     case 'keyShare': return s.sharing > 0 ? { kind: 'set' } : { kind: 'unset' };
     case 'circles': return s.circles > 0 ? { kind: 'set' } : { kind: 'unset' };
+    // 背景散步開關只存在寵物模組的裝置設定，教學頁不讀（一律顯示未設定）
+    case 'walk': return { kind: 'unset' };
   }
 }
 

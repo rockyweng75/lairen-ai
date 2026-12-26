@@ -58,7 +58,8 @@ export interface PetSceneView { scene: PetScene; climate: PetClimate; moods: Pet
  * - petId：給了才由寵物自己決定待在哪（petStayNow）；沒給時照傳進來的場景畫（自訂預覽用）
  * - sleeping：作息正在睡；freeze：玩遊戲、朋友來玩時先不換空間
  */
-export function usePetScene(scene: PetScene, o: { petId?: string; sleeping?: boolean; freeze?: boolean } = {}): PetSceneView {
+/** out：issue 284 背景散步中一律在戶外 */
+export function usePetScene(scene: PetScene, o: { petId?: string; sleeping?: boolean; freeze?: boolean; out?: boolean } = {}): PetSceneView {
   const w = usePetLiveWeather();
   const now = useTick();
   const last = useRef<{ space: PetSpace; why: PetStayWhy } | null>(null);
@@ -67,9 +68,10 @@ export function usePetScene(scene: PetScene, o: { petId?: string; sleeping?: boo
     const time = petTimeOfDay(scene, new Date(now));
     if (!o.petId) return { scene: r.scene, climate: r.climate, moods: petWeatherMoods(r.scene, r.climate), space: scene.far === 'window' ? 'in' : 'out', why: 'fixed' };
     let st: { space: PetSpace; why: PetStayWhy } = petStayNow({ petId: o.petId, stay: scene.stay, sky: r.scene.weather as PetSky, climate: r.climate, time, sleeping: o.sleeping, nowMs: now });
-    if (o.freeze && last.current) st = last.current;
+    if (o.out) st = { space: 'out', why: 'fixed' };
+    else if (o.freeze && last.current) st = last.current;
     last.current = st;
     const drawn = petSpaceScene(r.scene, st.space);
     return { scene: drawn, climate: r.climate, moods: petWeatherMoods(drawn, r.climate), ...st };
-  }, [scene, w, now, o.petId, o.sleeping, o.freeze]);
+  }, [scene, w, now, o.petId, o.sleeping, o.freeze, o.out]);
 }

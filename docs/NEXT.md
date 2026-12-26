@@ -125,6 +125,7 @@
 - 法律文件 1.2.0 重新同意、備份還原後自備金鑰與親友圈
 - 模組上鎖（生物辨識、PIN）、GPS 定位權限（只出現概略位置）、兩台手機分享金鑰、親友圈（中繼與 Google Drive）
 - 既有待測：分享進 App、推播、桌面小工具、機密加密區升級、App 鎖、相簿選取、月曆、深色模式、生活資訊連線與耗電、Google 雲端硬碟同步
+- #284 背景散步（新原生模組 expo-walk-sensor、ACTIVITY_RECOGNITION、Health Connect 權限，需重新打包 APK）：關螢幕走路後回家步數、App 被關後回來、通知「回家」、1 小時沒走動自動結束、Health Connect 授權與距離、重開機；上架前 Google Play 要填 Health Connect 權限宣告
 - AI 助手（PR #257）：Gemini PoC「批次」分頁跑 24 題（含中文金額、加入採購、待辦、存錢目標），看本機 Gemini Nano 意圖正確 ≥ 90%、JSON 有效 ≥ 95%
 - 其他細項見各 PR 的「需要實機測試」與 docs/progress.md 最後幾節
 

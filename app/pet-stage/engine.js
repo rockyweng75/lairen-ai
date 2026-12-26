@@ -72,7 +72,8 @@
   /* 震動回饋：交給 App（expo-haptics）；減少動態時不震 */
   const buzz = (kind) => { if (!RM) post({ type: 'haptic', kind }); };
   SVG.addEventListener('pointerdown', (e) => {
-    if (fin) return;
+    /* issue 284 散步中：寵物出門了，不能摸 */
+    if (fin || strollOn) return;
     const q = toStage(e), now = performance.now() / 1000;
     const f = { id: e.pointerId, x: q.x, y: q.y, t0: now, moved: 0, trail: [{ x: q.x, y: q.y, t: now }] };
     if (GAME && gameDown(q)) { if (GAME && GAME.kind === 'catch') { drag = { game: true, id: e.pointerId }; e.preventDefault(); } return; }
@@ -452,6 +453,8 @@
   let evoGlow = 0, evoOn = false, popT = -9;
   /* issue 174-C：帶出門丟球時叼著球（App 控制走過去、走回來）；叼著時不播待機動作 */
   let carryOn = false;
+  /** issue 284 背景散步中（寵物跟著出門）：原地走路 */
+  let strollOn = false;
   let lastPrint = 0, lastDream = 0;
   let act = null, walkX = 200, idleNext = 2, blinkT = 1, blinkOn = 0, lastZ = 0, stageSwapped = false;
   const fx = [];
@@ -754,6 +757,8 @@
     const LEG = !!(R.al && R.al.dataset.leg); let lL = 0, lR = 0, dL = 0, dR = 0, cL = 0, cR = 0, tk = 0;
     const per = sleeping ? 3.6 : g === 0 ? 2.8 : 1.8;
     if (!RM) { sy *= 1 + 0.03 * Math.sin((t * 2 * Math.PI) / per); sx *= 1 - 0.012 * Math.sin((t * 2 * Math.PI) / per); }
+    /* issue 284 背景散步中：側面原地走路（一段一段接著播），不播待機動作 */
+    if (strollOn && !act && !sleeping && !GAME) { play('goto', 6); act.to = walkX; act.face = 1; act.stroll = true; }
     if (!act && !sleeping && !carryOn && !GAME && t > idleNext) {
       /* 待機動作跟著主要表情：餓了肚子咕嚕、髒了抖灰塵、想睡打哈欠、無聊東張西望 */
       const pool = { happy: ['look', 'wag', 'walk', 'hop', 'wave', 'dance', 'walk', 'run'], ok: ['look', 'wag', 'walk', 'hop', 'stretch', 'wave', 'walk'], hungry: ['look', 'walk'], dirty: ['look', 'walk'], sleepy: ['stretch', 'look'], bored: ['look', 'walk'], sick: ['look'], down: ['look'] }[F] || ['look', 'walk'];
@@ -1707,6 +1712,7 @@
         if (faceChanged && !act && !manualSleep) playFace(petFaceOf(S));
         break;
       }
+      case 'stroll': strollOn = !!m.on; if (!strollOn && act && act.stroll) act = null; else if (strollOn && act && !busy()) act = null; break;
       case 'carry': carryOn = !!m.on; if (!carryOn && !(act && act.n === 'ball')) $('ballfx').style.display = 'none'; break;
       case 'walkTo': { if (busy()) break; wake(); play(m.run ? 'gorun' : 'goto', Math.max(0.3, Number(m.sec) || 1)); act.to = 200; act.face = m.dir < 0 ? -1 : 1; break; }
       case 'furn': { if (busy() || GO) break; wake(); goFurn(m.k, m.trick); break; }
