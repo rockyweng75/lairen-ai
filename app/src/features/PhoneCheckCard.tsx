@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import {
   diagnosePhone, PHONE_PERMISSION_TEXT, PHONE_SCOPE_KEYS, phoneCheckSummary,
-  type PhoneAction, type PhoneFinding, type PhoneGuide, type PhonePermission, type PhoneScope, type PhoneState,
+  type PhoneAction, type PhoneCheckKey, type PhoneFinding, type PhoneGuide, type PhonePermission, type PhoneScope, type PhoneState,
 } from '@home/shared';
 import { Button, ConfirmDialog, type ToastOptions } from '../components';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import {
   applyPhoneAction, applyPhoneFixes, loadDeclined, loadPhoneNormal, openPhonePanel, permissionPanel, phoneSupported, readPhoneState, settlePermission,
 } from '../data/phoneSettings';
@@ -13,6 +13,12 @@ import { useTheme } from '../theme';
 import { BigButton } from './BigButton';
 
 type Loaded = { state: PhoneState; findings: PhoneFinding[] };
+
+/** 每個檢查項目的圖示 */
+export const PHONE_CHECK_ICON: Record<PhoneCheckKey, IconName> = {
+  volume: 'volume', dnd: 'dnd', bluetooth: 'bluetooth', brightness: 'sun', fontScale: 'textSize', colors: 'colors', rotation: 'rotate',
+  airplane: 'airplane', network: 'wifi', battery: 'battery', torch: 'torch', keyboard: 'keyboard', location: 'place', storage: 'storage',
+};
 
 /**
  * ＃289 手機健檢卡（助手回覆）：在畫面上讀手機設定 → 判斷 → 能直接調的按一下調回、其他開系統設定並給大字步驟；
@@ -136,7 +142,7 @@ export function PhoneCheckCard({ scope, show }: { scope: PhoneScope; show: (o: T
       {bad.map((f) => (
         <View key={f.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderTopWidth: 1, borderTopColor: t.c.divider }} testID={`phone-row-${f.key}`}>
           <View style={{ width: t.size.touch, height: t.size.touch, borderRadius: t.radius.md, backgroundColor: f.status === 'bad' ? t.c.dangerTint : t.c.warningTint, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="warning" size={22} color={f.status === 'bad' ? t.c.danger : t.c.warning} />
+            <Icon name={PHONE_CHECK_ICON[f.key]} size={24} color={f.status === 'bad' ? t.c.danger : t.c.warning} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[t.type.bodyStrong, { color: t.c.ink }]}>{f.label}</Text>

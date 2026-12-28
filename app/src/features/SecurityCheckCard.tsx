@@ -1,14 +1,17 @@
 import {
   assessSecurity, DEVELOPER_STEPS, removeSteps, SECURITY_GUIDES, SECURITY_LIMIT_NOTE, securitySummary,
-  type SecurityFinding, type SecurityGuideKey, type SecurityReport,
+  type SecurityFinding, type SecurityGuideKey, type SecurityKind, type SecurityReport,
 } from '@home/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { Button, type ToastOptions } from '../components';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { call165, loadKnown, markKnown, openAppInfo, openSecurityPanel, readSecurityState, securitySupported, unmarkKnown } from '../data/phoneSecurity';
 import { useTheme } from '../theme';
 import { BigButton } from './BigButton';
+
+/** 每種權限的圖示 */
+export const SECURITY_KIND_ICON: Record<SecurityKind, IconName> = { accessibility: 'accessibility', admin: 'deviceAdmin', sms: 'sms', dialer: 'phone', notification: 'notifyAccess', developer: 'usb' };
 
 /**
  * ＃292 可疑權限健檢卡（助手回覆）：列出拿了無障礙、裝置管理員等危險權限的陌生 App，
@@ -73,7 +76,9 @@ export function SecurityCheckCard({ show }: { show: (o: ToastOptions) => void })
         return (
           <View key={f.key} style={{ borderRadius: t.radius.md, backgroundColor: f.level === 'high' ? t.c.dangerTint : t.c.cautionTint, padding: t.space[3], gap: t.space[1] }} testID={`security-row-${f.key}`}>
             <View style={{ flexDirection: 'row', gap: t.space[2], alignItems: 'flex-start' }}>
-              <Icon name="warning" size={22} color={f.level === 'high' ? t.c.danger : t.c.cautionStrong} />
+              <View style={{ width: t.size.touch, height: t.size.touch, borderRadius: t.radius.md, backgroundColor: t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={SECURITY_KIND_ICON[f.kind]} size={24} color={f.level === 'high' ? t.c.danger : t.c.cautionStrong} />
+              </View>
               <View style={{ flex: 1, gap: t.space[1] }}>
                 <Text style={[t.type.sheetTitle, { color: t.c.ink }]}>{f.title}</Text>
                 <Text style={[t.type.body, { color: t.c.ink2 }]}>{f.detail}</Text>
