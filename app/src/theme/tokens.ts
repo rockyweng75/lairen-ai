@@ -78,7 +78,10 @@ export const colors = {
     "memberAll": "#8A5A00",
     "member1": "#0F6B5C",
     "member2": "#A3264E",
-    "member3": "#1D5FA8"
+    "member3": "#1D5FA8",
+    "brandPaper": "#F4ECDD",
+    "brandInk": "#2B2622",
+    "brandGold": "#E8B23A"
   },
   "dark": {
     "bg": "#141311",
@@ -156,7 +159,10 @@ export const colors = {
     "memberAll": "#E0A43A",
     "member1": "#4DB6A3",
     "member2": "#E36D93",
-    "member3": "#7FB0EC"
+    "member3": "#7FB0EC",
+    "brandPaper": "#F4ECDD",
+    "brandInk": "#2B2622",
+    "brandGold": "#E8B23A"
   }
 } as const;
 

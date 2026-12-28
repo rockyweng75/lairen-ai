@@ -1,6 +1,7 @@
 /**
- * 產生 App 圖示與啟動畫面（logo「單片眼鏡管家」）：npm run gen:brand -w app
+ * 產生 App 圖示與啟動畫面（logo「貓頭鷹管家」）：npm run gen:brand -w app
  * 顏色取自 design tokens（tokens.ts 由 design/tokens.json 產生）；設計與 src/components/AppLogo.tsx 相同。
+ * 圖示多加一層手繪抖動濾鏡（feTurbulence＋feDisplacementMap），App 內的 AppLogo 沒有（react-native-svg 不支援）。
  * 輸出：assets/icon.png、android-icon-foreground/background/monochrome.png、splash-icon.png、favicon.png、brand/logo.svg
  */
 const fs = require('fs');
@@ -12,51 +13,60 @@ const pick = (scheme, name) => {
   const block = tokens.split(`"${scheme}": {`)[1];
   return new RegExp(`"${name}": "(#[0-9A-Fa-f]{6})"`).exec(block)[1];
 };
-const BG = pick('light', 'inventory');
-const SUIT = pick('light', 'inventoryStrong');
+const PAPER = pick('light', 'brandPaper');
+const INK = pick('light', 'brandInk');
+const GOLD = pick('light', 'brandGold');
 const WHITE = pick('light', 'surface');
-const GOLD = pick('dark', 'ledger');
 
-// 單片眼鏡管家（與 src/components/AppLogo.tsx 的 LOGO_PATHS 相同）
-const BODY = 'M150 412 V330 a106 92 0 0 1 212 0 V412 Z';
-const LAPEL = 'M206 254 L256 346 L306 254 L334 262 L282 412 H230 L178 262 Z';
-const SHIRT = 'M226 252 L256 318 L286 252 Z';
-const STACHE = 'M0 -6 C-14 -18 -40 -16 -52 -2 C-60 6 -70 6 -76 -4 C-74 14 -56 22 -38 16 C-22 11 -10 4 0 6 C10 4 22 11 38 16 C56 22 74 14 76 -4 C70 6 60 6 52 -2 C40 -16 14 -18 0 -6 Z';
-const WING = 'M-58 -30 Q-62 -38 -52 -36 L-12 -14 V14 L-52 36 Q-62 38 -58 30 Z';
-const CHAIN = 'M296 162 Q312 196 300 230';
-const bow = (c) => `<g transform="translate(256 262) scale(0.62)"><path d="${WING}" fill="${c}" stroke="${c}" stroke-width="10" stroke-linejoin="round"/>
-  <path d="${WING}" transform="scale(-1 1)" fill="${c}" stroke="${c}" stroke-width="10" stroke-linejoin="round"/><rect x="-16" y="-20" width="32" height="40" rx="10" fill="${c}"/></g>`;
-// 人物中心約在 (256, 255)；scale 讓內容落在自適應圖示的安全圓內
-const art = (scale) => `<g transform="translate(256 256) scale(${scale}) translate(-256 -255)">
-  <path d="${BODY}" fill="${WHITE}"/><path d="${LAPEL}" fill="${SUIT}"/><path d="${SHIRT}" fill="${WHITE}"/>
-  <circle cx="256" cy="166" r="66" fill="${WHITE}"/>
-  <circle cx="280" cy="152" r="18" fill="none" stroke="${GOLD}" stroke-width="7"/><path d="${CHAIN}" fill="none" stroke="${GOLD}" stroke-width="4"/>
-  <path d="${STACHE}" transform="translate(256 190) scale(0.6)" fill="${BG}"/>
-  ${bow(GOLD)}
-</g>`;
-// 單色（Android 13 主題圖示）：白色剪影，燕尾服、鬍子挖空
-const mono = (scale) => `<defs><mask id="m"><rect width="512" height="512" fill="#fff"/><path d="${LAPEL}" fill="#000"/><path d="${SHIRT}" fill="#fff"/>
-  <path d="${STACHE}" transform="translate(256 190) scale(0.6)" fill="#000"/>${bow('#fff')}</mask></defs>
-<g transform="translate(256 256) scale(${scale}) translate(-256 -255)"><g mask="url(#m)">
-  <path d="${BODY}" fill="#fff"/><circle cx="256" cy="166" r="66" fill="#fff"/>
-</g></g>`;
-const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${body}</svg>`;
+// 貓頭鷹管家（viewBox 0 0 100 100，與 src/components/AppLogo.tsx 的 LOGO_PATHS 相同）
+const HEAD = 'M16 44 C16 26 30 14 50 14 C70 14 84 26 84 44 C84 60 70 68 50 68 C30 68 16 60 16 44 Z';
+const HEART = 'M50 27 C43 17 22 18 22 38 C22 53 37 63 50 66 C63 63 78 53 78 38 C78 18 57 17 50 27 Z';
+const BODY = 'M34 62 C34 76 40 88 50 88 C60 88 66 76 66 62 Z';
+const FEET = 'M44 87 L42 92 M44 87 L46 92 M56 87 L54 92 M56 87 L58 92';
+const WINGS = 'M37 70 C40 74 41 80 40 84 M63 70 C60 74 59 80 60 84';
+const BEAK = 'M46 46 L54 46 L50 56 Z';
+const CHAIN = 'M70 43 C74 50 72 56 76 62';
+const BOW = 'M43 65.5 L50 70 L43 74.5 Z M57 65.5 L50 70 L57 74.5 Z';
+const OFF = 'transform="translate(2.5 2.5)"';
+
+const HAND = '<filter id="hand" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.8"/></filter>';
+// 內容中心約在 (50, 53)；scale 讓內容落在自適應圖示的安全圓內
+const place = (scale, inner) => `<g transform="translate(50 50) scale(${scale}) translate(-50 -53)">${inner}</g>`;
+const art = (scale) => `<defs>${HAND}</defs>` + place(scale, `<g filter="url(#hand)" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="${FEET}" stroke-width="2.2"/>
+  <path d="${BODY}" fill="${GOLD}" stroke="none" ${OFF}/><path d="${BODY}"/><path d="${WINGS}" stroke-width="2"/>
+  <path d="${HEAD}" fill="${GOLD}" stroke="none" ${OFF}/><path d="${HEAD}"/>
+  <path d="${HEART}" fill="${WHITE}" stroke-width="2.4"/>
+  <circle cx="38" cy="40" r="4" fill="${INK}" stroke="none"/><circle cx="62" cy="40" r="4" fill="${INK}" stroke="none"/>
+  <circle cx="39.4" cy="38.6" r="1.2" fill="${WHITE}" stroke="none"/><circle cx="63.4" cy="38.6" r="1.2" fill="${WHITE}" stroke="none"/>
+  <path d="${BEAK}" fill="${GOLD}" stroke-width="1.8"/>
+  <circle cx="62" cy="40" r="8" stroke="${GOLD}" stroke-width="3"/><path d="${CHAIN}" stroke-width="1.6" stroke-dasharray="2 2.2"/>
+  <path d="${BOW}" fill="${GOLD}" stroke-width="2.2"/>
+</g>`);
+// 單色（Android 13 主題圖示）：白色剪影，心形臉外框、眼睛、喙、單片眼鏡、領結挖空
+const mono = (scale) => `<defs><mask id="m"><rect width="100" height="100" fill="#fff"/>
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><path d="${HEART}" stroke-width="3"/>
+  <circle cx="38" cy="40" r="4.4" fill="#000" stroke="none"/><circle cx="62" cy="40" r="4.4" fill="#000" stroke="none"/>
+  <circle cx="62" cy="40" r="8" stroke-width="2.6"/><path d="${BEAK}" fill="#000" stroke-width="1.6"/><path d="${BOW}" fill="#000" stroke-width="1.6"/>
+  <path d="${WINGS}" stroke-width="2"/></g></mask></defs>
+${place(scale, `<g mask="url(#m)" fill="#fff" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path d="${HEAD}" stroke-width="3.4"/><path d="${BODY}" stroke-width="3.4"/><path d="${FEET}" fill="none" stroke-width="2.6"/></g>`)}`;
+const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">${body}</svg>`;
 
 const OUT = path.join(__dirname, '..', 'assets');
 const files = {
   // 一般圖示：滿版底色（系統自己裁圓角）
-  'icon.png': [1024, svg(`<rect width="512" height="512" fill="${BG}"/>${art(1)}`)],
+  'icon.png': [1024, svg(`<rect width="100" height="100" fill="${PAPER}"/>${art(0.92)}`)],
   // 自適應圖示：前景放在 108dp 畫布中央 66dp 安全區內
-  'android-icon-foreground.png': [1024, svg(art(0.78))],
-  'android-icon-background.png': [1024, svg(`<rect width="512" height="512" fill="${BG}"/>`)],
-  'android-icon-monochrome.png': [1024, svg(mono(0.78))],
+  'android-icon-foreground.png': [1024, svg(art(0.72))],
+  'android-icon-background.png': [1024, svg(`<rect width="100" height="100" fill="${PAPER}"/>`)],
+  'android-icon-monochrome.png': [1024, svg(mono(0.72))],
   // 啟動畫面：圓角方塊 logo，背景色由 app.json splash 設定
-  'splash-icon.png': [1024, svg(`<rect x="96" y="96" width="320" height="320" rx="72" fill="${BG}"/><g transform="translate(96 96) scale(0.625)">${art(1)}</g>`)],
-  'favicon.png': [196, svg(`<rect width="512" height="512" rx="112" fill="${BG}"/>${art(1)}`)],
+  'splash-icon.png': [1024, svg(`<rect x="18.75" y="18.75" width="62.5" height="62.5" rx="14" fill="${PAPER}"/><g transform="translate(18.75 18.75) scale(0.625)">${art(0.92)}</g>`)],
+  'favicon.png': [196, svg(`<rect width="100" height="100" rx="22" fill="${PAPER}"/>${art(0.92)}`)],
 };
 
 (async () => {
-  fs.writeFileSync(path.join(OUT, 'brand', 'logo.svg'), svg(`<rect width="512" height="512" rx="112" fill="${BG}"/>${art(1)}`) + '\n');
+  fs.writeFileSync(path.join(OUT, 'brand', 'logo.svg'), svg(`<rect width="100" height="100" rx="22" fill="${PAPER}"/>${art(0.92)}`) + '\n');
   const b = await chromium.launch();
   const p = await b.newPage();
   for (const [name, [px, s]] of Object.entries(files)) {
