@@ -136,7 +136,7 @@ jobs:
       # ＃111-B 手機 AI 回答邏輯（Kotlin AppFnCore）與 shared 的對照案例
       - name: 原生單元測試
         working-directory: app/android
-        run: ./gradlew :expo-app-functions:testReleaseUnitTest --no-daemon
+        run: ./gradlew :expo-app-functions:testDebugUnitTest --no-daemon
 
       - name: 整理 APK
         id: apk
