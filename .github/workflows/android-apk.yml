@@ -174,8 +174,9 @@ jobs:
       # 有設定公開的下載專用 repo（變數 RELEASES_REPO＋secret RELEASES_TOKEN）就發布到那裡，不用登入 GitHub 就能下載；
       # 沒設定時發布到本 repo（私人 repo 要登入才能下載）
       # 載點：https://github.com/<目標 repo>/releases/download/<類型>-latest/lairen-ai-<類型>.apk
+      # 只有 main 才更新固定載點；其他分支（驗證用）只留 Artifact，不蓋掉擁有者手機上用的版本
       - name: 發布到測試版 Release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           OWN_TOKEN: ${{ github.token }}
           PUBLIC_REPO: ${{ vars.RELEASES_REPO }}

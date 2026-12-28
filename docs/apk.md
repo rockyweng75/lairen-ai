@@ -39,6 +39,7 @@
    gh api -X POST repos/rockyweng75/lairen-ai/actions/workflows/android-apk.yml/dispatches -f ref=main -f 'inputs[buildType]=release'
    ```
    若被代理擋下，請擁有者到 Actions → Android APK → Run workflow 手動觸發，後續照常
+   - 只有 `ref=main` 會更新固定載點（`<類型>-latest`）；用開發分支打包驗證時只留 Artifact
    - 擁有者要求「含手機 AI」時另加 `-f 'inputs[appFunctions]=true'`（＃111-B，Android 16 以上的 AppFunctions，實驗中；預設不打包）
 2. 找到執行 ID 並追蹤（約 20～40 分鐘；用 Monitor 或 send_later，不要 sleep 輪詢）：
    ```bash
