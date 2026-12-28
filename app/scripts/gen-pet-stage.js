@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 產生電子寵物舞台（issue 147、156）：把 packages/shared/src/petArt.ts（作圖，含共用工具庫 draw.ts）、pet-stage/physics.js（球物理）與 pet-stage/engine.js（動畫、音效、手指互動）
+ * 產生電子寵物舞台（issue 147、156）：把 packages/shared/src/petArt.ts（作圖）、pet-stage/physics.js（球物理）與 pet-stage/engine.js（動畫、音效、手指互動）
  * 包成一份 HTML 字串 src/modules/pet/components/stageHtml.ts，給 WebView（Android）與 iframe（網頁）使用。
  * 顏色與寵物資料在執行時才注入（__PET_COLORS__、__PET_INIT__），產生的檔案不含色碼。
- * 改了 draw.ts、petArt.ts、physics.js 或 engine.js 後執行 `npm run gen:pet-stage -w app`；`--check` 只檢查是否已更新（測試用）。
+ * 改了 petArt.ts、physics.js 或 engine.js 後執行 `npm run gen:pet-stage -w app`；`--check` 只檢查是否已更新（測試用）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -16,19 +16,21 @@ const engine = fs.readFileSync(path.resolve(root, 'pet-stage/engine.js'), 'utf8'
 const physics = fs.readFileSync(path.resolve(root, 'pet-stage/physics.js'), 'utf8');
 const out = path.resolve(root, 'src/modules/pet/components/stageHtml.ts');
 
-const toJs = (src) => transformSync(src, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' }).code
-  // 工具庫（draw.ts）先包成 DRAW，各檔的 import 改成從 DRAW 取用；其餘 import 都在同一份 HTML 裡，直接拿掉
-  .replace(/^import \{([^}]*)\} from "\.\/draw";$/gm, (_, names) => `const {${names.replace(/ as /g, ': ')}} = DRAW;`)
-  .replace(/^import .*$/gm, '')
-  .replace(/^export \{\s*\};?$/gm, '')
-  .replace(/^export /gm, '');
-/** 工具庫（draw.ts）、第二批配件（petAccArt.ts）與場景擺設（petPropArt.ts）：各自包在自己的範圍裡（避免輔助函式同名），只露出 export 的名稱 */
-const wrap = (file, as) => {
+/** 第二批配件（petAccArt.ts）與場景擺設（petPropArt.ts）：各自包在自己的範圍裡（避免與 petArt 的輔助函式同名），只露出 export 的名稱 */
+const wrap = (file) => {
   const src = fs.readFileSync(path.resolve(root, '../packages/shared/src', file), 'utf8');
   const names = [...src.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]);
-  return `const ${as ?? `{ ${names.join(', ')} }`} = (() => {\n${toJs(src)}\nreturn { ${names.join(', ')} };\n})();\n`;
+  const code = transformSync(src, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
+    .code.replace(/^export \{\s*\};?$/gm, '')
+    .replace(/^export /gm, '');
+  return `const { ${names.join(', ')} } = (() => {\n${code}\nreturn { ${names.join(', ')} };\n})();\n`;
 };
-const art = wrap('draw.ts', 'DRAW') + wrap('petAccArt.ts') + wrap('petPropArt.ts') + toJs(artSrc);
+const accArt = wrap('petAccArt.ts') + wrap('petPropArt.ts');
+
+const art = accArt + transformSync(artSrc, { loader: 'ts', format: 'esm', target: 'es2020', legalComments: 'none' })
+  .code.replace(/^import .*$/gm, '')
+  .replace(/^export \{\s*\};?$/gm, '')
+  .replace(/^export /gm, '');
 
 /** 背景分層（issue 158）：每層畫成 800 寬一圈，左右各接一份；位移由 engine.js 依視差係數設定 */
 const lay = (k) => `<g id="L_${k}"><g id="c_${k}"></g><use href="#c_${k}" x="-800"/><use href="#c_${k}" x="800"/></g>`;

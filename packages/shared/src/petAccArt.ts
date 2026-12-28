@@ -9,7 +9,6 @@
  * - face：眼部，只畫一邊鏡片（半徑 g，外側往 -x）；正面左右各一（右邊鏡射），側面一個
  * - neck：頸部；strap＝繩子樣式，pendant 畫在繩子中央下方（nw＝脖子半寬）
  */
-import { flower, fluff as drawFluff, gem as drawGem, heartPath as heart, highlight, leaf as drawLeaf, mirror, mix, pom as drawPom, r1 as r, sparkle, starPath as star, stitch as st, tone as drawTone } from './draw';
 
 type Art = Record<string, string>;
 export type PetAccSlot = 'head' | 'float' | 'ear' | 'face' | 'neck';
@@ -24,25 +23,48 @@ interface FaceDef extends Base { slot: 'face'; lens: FaceDraw; single?: boolean 
 interface NeckDef extends Base { slot: 'neck'; strap: 'cord' | 'band' | 'beads' | 'flowers' | 'none'; pendant: NeckDraw; side?: (k: PetAccPaint, a: Required<PetAccNeckSideAnchor>) => string }
 export type PetAccDef = HeadDef | FaceDef | NeckDef;
 
-// ── 細節工具：畫法在 draw.ts，這裡只帶入配件的顏色（都由 tokens 混出來） ──
-/** 立體上色：亮面用白、暗面用墨色 */
-const tone = (k: PetAccPaint, c = k.c) => drawTone(c, k.A.white, k.A.ink, 'pa');
+const r = (n: number) => Math.round(n * 10) / 10;
+const mirror = (x: string) => `${x}<g transform="scale(-1,1)">${x}</g>`;
+const star = (R: number, k = 0.42) => 'M' + Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? R * k : R; return `${r(Math.cos(a) * q)},${r(Math.sin(a) * q)}`; }).join('L') + 'Z';
+const heart = (R: number) => `M0,${r(R * 0.9)}C${r(-R * 1.4)},${r(-R * 0.1)} ${r(-R * 0.7)},${r(-R * 1.1)} 0,${r(-R * 0.35)}C${r(R * 0.7)},${r(-R * 1.1)} ${r(R * 1.4)},${r(-R * 0.1)} 0,${r(R * 0.9)}Z`;
+
+// ── 細節工具：漸層、反光、投影、縫線、毛邊（顏色都由 tokens 混出來） ──
+/** 兩色混合（h 往 t 靠 f 比例）；只處理 #rrggbb */
+const mix = (h: string, t: string, f: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.substr(i, 2), 16) * (1 - f) + parseInt(t.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join('');
+/** 立體上色：直向漸層（上亮下暗）與球面漸層；id 由顏色決定，同色共用同一組定義 */
+function tone(k: PetAccPaint, c = k.c) {
+  const id = c.slice(1), W = k.A.white, K = k.A.ink, hi = mix(c, W, 0.55), lt = mix(c, W, 0.3), lo = mix(c, K, 0.22);
+  return {
+    hi, lo,
+    def: `<defs><linearGradient id="pal${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lt}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${lo}"/></linearGradient><radialGradient id="par${id}" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="${hi}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs>`,
+    lin: `url(#pal${id})`, rad: `url(#par${id})`,
+  };
+}
 /** 反光線 */
-const hl = (k: PetAccPaint, d: string, w = 1.6, o = 0.75) => highlight(d, k.A.white, w, o);
+const hl = (k: PetAccPaint, d: string, w = 1.6, o = 0.75) => `<path d="${d}" fill="none" stroke="${k.A.white}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/>`;
 /** 戴在頭上的淡淡投影 */
 const cast = (k: PetAccPaint, rx: number, y = 1.5) => `<ellipse cy="${y}" rx="${rx}" ry="3" fill="${k.A.ink}" opacity=".12"/>`;
+/** 縫線 */
+const st = (d: string, c: string, o = 0.7) => `<path d="${d}" fill="none" stroke="${c}" stroke-width=".9" stroke-dasharray="2 1.8" stroke-linecap="round" opacity="${o}"/>`;
 /** 小閃光（十字星） */
-const spark = (k: PetAccPaint, x: number, y: number, s = 3, c = k.A.white) => sparkle(x, y, s, c);
+const spark = (k: PetAccPaint, x: number, y: number, s = 3, c = k.A.white) => `<path d="M${x},${r(y - s)}Q${x},${y} ${r(x + s)},${y}Q${x},${y} ${x},${r(y + s)}Q${x},${y} ${r(x - s)},${y}Q${x},${y} ${x},${r(y - s)}Z" fill="${c}"/>`;
 /** 毛絨邊（聖誕帽、睡帽的白毛）：一排圓疊成毛邊 */
-const fluff = (k: PetAccPaint, x0: number, x1: number, y: number, h: number) => drawFluff(x0, x1, y, h, k.A.white, k.A.scene30);
+const fluff = (k: PetAccPaint, x0: number, x1: number, y: number, h: number) => {
+  const n = Math.max(3, Math.round((x1 - x0) / 3.6)), dx = (x1 - x0) / n, W = k.A.white, L = k.A.scene30;
+  const dots = Array.from({ length: n + 1 }, (_, i) => `<circle cx="${r(x0 + i * dx)}" cy="${r(y - h / 2 + 0.6 + (i % 2) * 0.5)}" r="${r(h / 3.6)}"/>${i < n ? `<circle cx="${r(x0 + i * dx + dx / 2)}" cy="${r(y + h / 2 - 0.6 - (i % 2) * 0.5)}" r="${r(h / 3.6)}"/>` : ''}`).join('');
+  return `<g fill="${W}" stroke="${L}" stroke-width="1">${dots}</g><rect x="${r(x0)}" y="${r(y - h / 2)}" width="${r(x1 - x0)}" height="${r(h)}" fill="${W}"/><path d="M${r(x0 + 3)},${r(y)}h2M${r(x0 + 12)},${r(y - 1.5)}h2M${r((x0 + x1) / 2)},${r(y + 1)}h2M${r(x1 - 9)},${r(y - 1)}h2" stroke="${L}" stroke-width="1" stroke-linecap="round"/>`;
+};
 /** 毛絨球 */
-const pom = (k: PetAccPaint, x: number, y: number, R: number) => drawPom(x, y, R, k.A.white, k.A.scene30);
+const pom = (k: PetAccPaint, x: number, y: number, R: number) => `<g fill="${k.A.white}" stroke="${k.A.scene30}" stroke-width="1">${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${r(x + Math.cos((a * Math.PI) / 180) * R * 0.45)}" cy="${r(y + Math.sin((a * Math.PI) / 180) * R * 0.45)}" r="${r(R * 0.6)}"/>`).join('')}</g><circle cx="${x}" cy="${y}" r="${r(R * 0.75)}" fill="${k.A.white}"/><path d="M${r(x - R * 0.3)},${r(y - R * 0.1)}q2,-2 4,0M${r(x + R * 0.1)},${r(y + R * 0.3)}q2,-1 3,1" fill="none" stroke="${k.A.scene30}" stroke-width=".8"/>`;
+/** 花：五片花瓣（各有亮面）＋花心點點 */
+const flower = (cx: number, cy: number, R: number, fill: string, mid: string, line: string, W = '') =>
+  `<g transform="translate(${r(cx)},${r(cy)})">${[0, 72, 144, 216, 288].map((a) => { const x = r(Math.cos(((a - 90) * Math.PI) / 180) * R), y = r(Math.sin(((a - 90) * Math.PI) / 180) * R); return `<ellipse cx="${x}" cy="${y}" rx="${r(R * 0.72)}" ry="${r(R * 0.9)}" transform="rotate(${a} ${x} ${y})" fill="${fill}" stroke="${line}" stroke-width=".6"/>`; }).join('')}${W ? [0, 72, 144, 216, 288].map((a) => `<path d="M0,0L${r(Math.cos(((a - 90) * Math.PI) / 180) * R * 1.2)},${r(Math.sin(((a - 90) * Math.PI) / 180) * R * 1.2)}" stroke="${line}" stroke-width=".5" opacity=".6"/>`).join('') : ''}<circle r="${r(R * 0.55)}" fill="${mid}" stroke="${line}" stroke-width=".5"/>${W ? `<circle cx="${r(-R * 0.15)}" cy="${r(-R * 0.15)}" r="${r(R * 0.18)}" fill="${W}" opacity=".7"/>` : ''}</g>`;
 /** 葉子（含葉脈） */
-const leaf = (k: PetAccPaint, x: number, y: number, len: number, rot: number, c = k.A.pet18, d = k.A.pet17) => drawLeaf(x, y, len, rot, c, d);
+const leaf = (k: PetAccPaint, x: number, y: number, len: number, rot: number, c = k.A.pet18, d = k.A.pet17) => `<g transform="translate(${r(x)},${r(y)}) rotate(${rot})"><path d="M0,0Q${r(len * 0.45)},${r(-len * 0.35)} ${r(len)},0Q${r(len * 0.45)},${r(len * 0.35)} 0,0Z" fill="${c}" stroke="${d}" stroke-width=".7"/><path d="M0,0H${r(len * 0.85)}" stroke="${d}" stroke-width=".6" opacity=".8"/></g>`;
 /** 髮箍 */
 const band = (k: PetAccPaint) => `<path d="M-27,4Q0,-12 27,4" fill="none" stroke="${k.d}" stroke-width="4.8" stroke-linecap="round"/><path d="M-27,4Q0,-12 27,4" fill="none" stroke="${k.c}" stroke-width="2.6" stroke-linecap="round"/>${hl(k, 'M-18,-1Q0,-9 14,-3', 0.9, 0.6)}`;
 /** 寶石：菱形切面＋亮點 */
-const gem = (k: PetAccPaint, x: number, y: number, R: number, c: string) => drawGem(x, y, R, c, k.A.white, k.A.ink);
+const gem = (k: PetAccPaint, x: number, y: number, R: number, c: string) => `<g transform="translate(${x},${y})"><path d="M0,${-R}L${R},0L0,${R}L${-R},0Z" fill="${c}" stroke="${mix(c, k.A.ink, 0.35)}" stroke-width=".7"/><path d="M0,${-R}L${r(R * 0.35)},0L0,${R}M${-R},0H${R}" fill="none" stroke="${mix(c, k.A.white, 0.5)}" stroke-width=".5"/><circle cx="${r(-R * 0.35)}" cy="${r(-R * 0.35)}" r="${r(R * 0.22)}" fill="${k.A.white}"/></g>`;
 
 /** 第二批配件的定義（順序＝選單順序；base 是 petAccColors 的顏色索引或自訂原色） */
 export const PET_ACC_ART: Record<string, PetAccDef> = {

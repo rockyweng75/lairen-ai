@@ -7,9 +7,11 @@
  *   原點在 (x, y) 的底部中央，往上畫（y 為負）。
  * - 傢俱（PET_FURNITURE）：畫在擺設層（寵物後面），可以左右移動；原點在 (x, y) 的地面中央。
  */
-import { groundShadow, mix, outline, r1 as r } from './draw';
 
 type Art = Record<string, string>;
+const r = (n: number) => Math.round(n * 10) / 10;
+/** 兩色混合（只處理 #rrggbb） */
+const mix = (h: string, t: string, f: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.substr(i, 2), 16) * (1 - f) + parseInt(t.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join('');
 
 // ── 背景裝置 ─────────────────────────────────────────────
 
@@ -210,8 +212,8 @@ export interface PetFurnCtx { A: Art; night: boolean }
 interface FurnDef { name: string; level: number; x: number; y: number; draw: (P: PetFurnCtx) => string }
 const D = (c: string, f: number, A: Art) => mix(c, A.black, f);
 const L = (c: string, f: number, A: Art) => mix(c, A.white, f);
-const shadow = (A: Art, rx: number, cy = 2) => groundShadow(A.black, rx, cy);
-const ol = (A: Art, c: string, w = 1.3) => outline(c, A.black, w);
+const shadow = (A: Art, rx: number, cy = 2) => `<ellipse cy="${cy}" rx="${rx}" ry="${r(rx * 0.12 + 2)}" fill="${A.black}" opacity=".12"/>`;
+const ol = (A: Art, c: string, w = 1.3) => `stroke="${D(c, 0.35, A)}" stroke-width="${w}"`;
 
 const FURN: Record<string, FurnDef> = {
   doghouse: { name: '狗屋', level: 2, x: 330, y: 254, draw: ({ A }) => `${shadow(A, 40)}<path d="M-34,0V-40H34V0Z" fill="${A.props12}" ${ol(A, A.props12)}/>${[-30, -20, -10].map((y) => `<path d="M-34,${y}H34" stroke="${D(A.props12, 0.2, A)}" stroke-width="1"/>`).join('')}<path d="M-40,-38L0,-70L40,-38Z" fill="${A.bgRed}" ${ol(A, A.bgRed)} stroke-linejoin="round"/><path d="M-30,-42L0,-64L4,-61L-24,-40Z" fill="${A.white}" opacity=".25"/><path d="M-14,0V-20A14,14 0 0 1 14,-20V0Z" fill="${A.bgShade}"/><rect x="-12" y="-58" width="24" height="9" rx="2" fill="${A.white}" ${ol(A, A.white, 1)}/><path d="M-6,-53.5q3,-3 6,0q3,-3 6,0" stroke="${A.bgRed}" stroke-width="1.4" fill="none"/>` },

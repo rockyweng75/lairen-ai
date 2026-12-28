@@ -1300,9 +1300,3 @@
 - 隱私權政策 1.2.11 補 3.18、security.md §17
 - 驗證：shared 1257 項、app 731 項、tsc、expo export web、e2e intents
 
-## 2026-12-28 程式作圖工具庫與作品集
-- 工具庫 `packages/shared/src/draw.ts`（從 `@home/shared` 以 `draw` 匯出）：把 petArt、petAccArt、petPropArt、logo 腳本裡重複的畫法整理成一份（混色、調暗、固定亂數、圓滑外框、稜線、漸層、錯版墨線、花葉雲等）；三個寵物作圖檔改用它，畫出來的圖不變
-- logo 路徑與畫法移到 `logoArt.ts`，`AppLogo` 與 `brand-assets.js` 共用一份；SVG 轉 PNG 移到 `scripts/lib/art-kit.js`
-- `gen-pet-stage.js` 把工具庫一起包進舞台；改了 `draw.ts` 也要執行 `npm run gen:pet-stage -w app`
-- 作品集 `design/art`：每件作品一個檔，`npm run art` 產生 SVG 與 README 作品表；`scripts/art.test.js`（CI 的 test:scripts）檢查資料完整、不寫死色碼、SVG 格式正確。先收 8 件既有作品與 2 件新作（守夜、冰箱門）
-- 驗證：重構前後 10,700 張 SVG 雜湊與 6 張圖示 PNG 完全相同

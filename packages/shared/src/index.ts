@@ -52,8 +52,6 @@ export * from './today';
 export * from './guides';
 export * from './pet';
 export * from './petWalk';
-export * as draw from './draw';
-export * from './logoArt';
 export * from './petArt';
 export * from './petVitals';
 export * from './petWeather';
