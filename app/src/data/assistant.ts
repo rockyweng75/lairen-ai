@@ -129,6 +129,8 @@ export interface ChatMessage {
   intent?: Intent;
   /** ＃289 手機設定小幫手：卡片在畫面上讀手機設定並判斷（狀態不存進對話） */
   phoneCheck?: { scope: PhoneScope };
+  /** ＃291 念給我聽卡（照片與辨識文字只在卡片畫面上，不存進對話） */
+  readAloud?: true;
 }
 
 /** ＃110 lairen://add-shopping：加入採購確認卡（比對家裡的物品；沒有的用自由文字） */
@@ -175,8 +177,8 @@ export async function understand(text: string, s: SyncState, today: string, mode
   const ctx = ruleContext(s, today);
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
-  // ＃289 手機設定：一律用內建規則在手機上處理，不交給模型
-  if (mode === 'rules' || parsed.intent === 'phone_check') return rules();
+  // ＃289 手機設定、＃291 念給我聽與放大鏡：一律用內建規則在手機上處理，不交給模型
+  if (mode === 'rules' || parsed.intent === 'phone_check' || parsed.intent === 'read_aloud' || (parsed.intent === 'navigate' && parsed.target === 'magnifier')) return rules();
   let note: string | undefined;
   if (local && (await local.available().catch(() => false))) {
     const res = await Promise.race([local.generate(intentSystemPrompt(today), text), new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]).catch((e: Error) => ({ text: '', error: e.message }));
@@ -295,7 +297,7 @@ export function disabledModuleReply(intent: Intent, enabled?: (m: IntentModule) 
   return { text: `${getModule(mod)?.name ?? '這個'}模組沒有開啟，可以到家庭與設定開啟。`, link: { label: '前往家庭與設定', href: '/household' } };
 }
 
-export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact' | 'quick' | 'phoneCheck'> {
+export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact' | 'quick' | 'phoneCheck' | 'readAloud'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
   // issue 249：意圖所屬模組沒有開啟時不回應（開畫面另外處理，會說明是哪個畫面）
@@ -372,6 +374,8 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       const scope = intent.phoneScope ?? 'all';
       return { text: scope === 'all' ? '幫你檢查手機的設定：' : `幫你檢查跟${PHONE_SCOPE_LABEL[scope]}有關的設定：`, phoneCheck: { scope } };
     }
+    case 'read_aloud':
+      return { text: '拍一張要念的東西，我念給你聽：', readAloud: true };
     case 'life_query':
       // 實際內容由畫面讀生活資訊快取回答（lifeAnswer）；這裡只是沒有快取時的退路
       return { text: '生活資訊在這裡看：', link: { label: '前往生活資訊', href: '/life' } };

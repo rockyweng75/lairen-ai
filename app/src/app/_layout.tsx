@@ -37,7 +37,7 @@ import { appModules } from '../modules/registry';
 installLogGuards();
 
 /** 全家共用（不屬於任何模組）的路由區域；模組的區域由模組註冊表的 areas 宣告（issue 248） */
-const CORE_AREAS = ['home', 'household', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'carrier', 'devices', 'security', 'feedback', 'legal', 'key-share', 'ask', 'link-commands', 'phone-ai', 'contacts', 'guides', 'tools', 'support', 'messages'];
+const CORE_AREAS = ['home', 'household', 'notifications', 'notification-settings', 'assistant', 'history', 'due', 'carrier', 'devices', 'security', 'feedback', 'legal', 'key-share', 'ask', 'link-commands', 'phone-ai', 'contacts', 'guides', 'tools', 'support', 'messages', 'magnifier'];
 const READY_AREAS = [...CORE_AREAS, ...appModules().flatMap((m) => m.areas)];
 
 /**

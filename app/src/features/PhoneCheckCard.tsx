@@ -10,6 +10,7 @@ import {
   applyPhoneAction, applyPhoneFixes, loadDeclined, loadPhoneNormal, openPhonePanel, permissionPanel, phoneSupported, readPhoneState, settlePermission,
 } from '../data/phoneSettings';
 import { useTheme } from '../theme';
+import { BigButton } from './BigButton';
 
 type Loaded = { state: PhoneState; findings: PhoneFinding[] };
 
@@ -191,19 +192,3 @@ export function PhoneCheckCard({ scope, show }: { scope: PhoneScope; show: (o: T
 }
 
 /** 給長輩按的大按鈕：至少 56px 高、字大 */
-function BigButton({ label, onPress, disabled, testID }: { label: string; onPress: () => void; disabled?: boolean; testID?: string }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => ({ minHeight: t.size.fab, borderRadius: t.radius.lg, backgroundColor: pressed ? t.c.inventoryStrong : t.c.inventory, alignItems: 'center', justifyContent: 'center', paddingHorizontal: t.space[4], marginTop: t.space[2], opacity: disabled ? 0.45 : 1 })}
-    >
-      <Text style={[t.type.title, { color: t.c.onAccent }]}>{label}</Text>
-    </Pressable>
-  );
-}

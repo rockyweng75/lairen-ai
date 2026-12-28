@@ -98,6 +98,11 @@ const APP = process.env.APP ?? 'http://localhost:8081';
     check((await p.getByTestId('power-more-0').textContent()).includes('384'), '耗電評估：定頻一年多 384 度');
     await back();
 
+    // #291 放大鏡：網頁版不支援
+    await p.getByTestId('tools-magnifier').click();
+    check(await p.getByTestId('magnifier-unsupported').waitFor({ timeout: 5000 }).then(() => true, () => false), '放大鏡：網頁版顯示不支援');
+    await back();
+
     // 計時器：泡麵 3 分 → 倒數 → 取消 → 復原
     await p.getByTestId('tools-timers').click();
     await p.getByTestId('timer-preset-noodle').click();

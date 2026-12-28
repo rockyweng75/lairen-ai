@@ -9,6 +9,7 @@ import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { AssistantCard } from './AssistantCard';
 import { PhoneCheckCard } from './PhoneCheckCard';
+import { ReadAloudCard } from './ReadAloud';
 import { TimerNote } from './TimerNote';
 import type { useAssistantChat } from './useAssistantChat';
 
@@ -59,6 +60,7 @@ export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnT
         />
       ) : null}
       {m.phoneCheck ? <PhoneCheckCard scope={m.phoneCheck.scope} show={chat.toast.show} /> : null}
+      {m.readAloud ? <ReadAloudCard /> : null}
       {m.timer ? <TimerNote endsAt={m.timer.endsAt} /> : null}
       {m.quick?.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>

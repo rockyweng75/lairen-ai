@@ -34,7 +34,7 @@ export function cardSummary(c: Card): string {
  */
 export function decorateReply(p: PersonaSettings, intent: Intent | null, reply: Pick<ChatMessage, 'text' | 'card' | 'consent' | 'locked' | 'external'> & { lowStock?: { name: string; left: string } }, last: string | null, rand: number): { text: string; line: string | null } {
   // ＃289 手機設定小幫手：給長輩看的，用一般語氣（不加管家開頭句）
-  if (reply.consent || reply.locked || intent?.intent === 'phone_check') return { text: reply.text, line: null };
+  if (reply.consent || reply.locked || intent?.intent === 'phone_check' || intent?.intent === 'read_aloud') return { text: reply.text, line: null };
   let r: { line: string; text: string } | null = null;
   let mode: 'replace' | 'prefix' = 'prefix';
   if (reply.card) {
