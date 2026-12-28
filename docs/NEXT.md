@@ -18,7 +18,7 @@
 - #105 映像第一次發布到 GHCR 後，擁有者需到 GitHub Packages 把 `lairen-relay` 設為公開
 - 待確認：#165 電動機車牌照稅沿用電動車免徵（使用牌照稅法第 5 條至 2030-12-31），官方網站雲端連不到未重新查證；#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
-- #105-B 新增原生模組 expo-lan-discovery（app/modules）、#133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics：需 `npx expo prebuild --clean` 重建 APK
+- #105-B 新增原生模組 expo-lan-discovery（app/modules）、#133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics、#289 新增原生模組 expo-phone-settings：需 `npx expo prebuild --clean` 重建 APK
 - #147 電子寵物與帶寵物出門：已合併；待實機確認舞台動畫、AR 轉動方向與比例、合照位置、計步與定位（見 handoff「電子寵物」）。改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
 - #156 寵物手指互動：已合併；待實機確認舞台與頁面捲動的手勢協調、震動、擊掌位置、甩球手感、AR 手勢（見 handoff「電子寵物」#156）
 - PR #162 AR 優化（透視投影、遠近縮放、One-Euro 濾波、看合照時暫停相機）與表情狀態（自己寵物的生理狀態、病倒躺著、合照選表情）：已合併；待實機確認（見 handoff「電子寵物」）
@@ -67,6 +67,7 @@
 - PR #282 已合併（2026-12-25）寵物操作：互動中改按別的直接換過去、不用先按「結束」；做完就自己結束（擊掌改擊到一次、玩球叼回就停）；洗澡 12 秒沒碰自己結束；待實機：連續換互動的手感、各互動結束時機
 - PR #285 已合併（2026-12-26）#284 背景散步（#284 已關閉）：寵物頁「散步」開關預設關閉、去散步／回家、常駐通知、內建計步器＋Health Connect、1 小時沒走動自動結束、PetWalk 加 Meters、AR 移除開始散步；新原生模組 expo-walk-sensor，待實機（見「實機測試」#284）
 - PR #287 已合併（2026-12-28）Logo 重新設計「貓頭鷹管家」（倉鴞心形臉＋大頭小身體、單片眼鏡與領結，芥末黃）：新增 tokens brand-paper／brand-ink／brand-gold，重新產生 App 圖示、自適應圖示（含單色）、啟動畫面、favicon；待實機：各啟動器裁切、Android 13 單色主題圖示、啟動畫面、上鎖畫面 Logo；上架前查商標相似度
+- #289 手機設定小幫手、#291 看與聽、#292 可疑權限健檢（2026-12-28 實作，同一分支 claude/brave-feynman-9z57pn，尚未開 PR）：助手說症狀查 14 項設定、直接調或引導、可復原；念給我聽（手機上辨識＋朗讀）與放大鏡；找出拿了危險權限的陌生 App（共用 expo-phone-settings，`<queries>` 待 Play 送審確認）；隱私權政策 1.2.11；待實機見 handoff「手機設定小幫手」「看與聽」「可疑權限健檢」
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
 - Actions 大版更新 #67／#68／#153／#154 已合併、#66 已關閉（2026-12-22）；CodeQL 改用 Default setup（repo 已公開）
 - CI 只改文件不跑；APK 只在擁有者要求時打包（repo 公開後 Actions 分鐘數不再受私人 repo 2,000 分鐘限制）

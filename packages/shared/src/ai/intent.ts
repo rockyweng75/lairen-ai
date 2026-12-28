@@ -7,9 +7,15 @@ import { APP_NAME } from '../brand';
 import { addDays } from '../stock';
 import { emptyIntent, INTENT_DEFS, INTENTS, NAV_TARGETS, type Intent, type IntentKind, type LifeTopic, type NavTarget } from './intentCatalog';
 import { earlyRules, planRule } from './intentRules';
+import { PHONE_SCOPES, phoneCheckScope } from './phoneCheck';
+import { seeHearRule } from './readAloud';
+import { phoneSecurityRule } from './phoneSecurity';
 import { canonicalOf, clean, cnNumber, futureDate, normalize, pick, pickItem, relDate, STORE_ALIASES, timeOf, UNITS } from './intentText';
 
 export * from './intentCatalog';
+export * from './phoneCheck';
+export * from './readAloud';
+export * from './phoneSecurity';
 export { BILL_ALIASES, canonicalOf, futureDate, ITEM_ALIASES, pickItem, STORE_ALIASES, timeOf } from './intentText';
 
 /** 模型偶爾會包 ```json 或多講話：抓出第一個完整 JSON 物件 */
@@ -56,6 +62,7 @@ function missingField(r: Intent): string | null {
     case 'life_query': return r.topic ? null : 'topic';
     case 'contact_action': return r.contact ? null : 'contact';
     case 'navigate': return r.target ? null : 'target';
+    case 'phone_check': return r.phoneScope ? null : 'phone_scope';
     case 'circle_lend': return r.item ? null : 'item';
     case 'tool': return r.tool ? null : 'tool';
     case 'shopping_add': return r.item ? null : 'item';
@@ -102,6 +109,7 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
     set('direction', oneOf(o.direction, ['lend', 'borrow', 'return'] as const));
     set('tool', oneOf(o.tool, ['timer', 'dinner'] as const));
     set('goalAction', oneOf(o.goal_action ?? o.goalAction, ['deposit', 'create', 'query'] as const));
+    set('phoneScope', oneOf(o.phone_scope ?? o.phoneScope, PHONE_SCOPES));
     const min = num(o.minutes);
     set('minutes', min != null && min > 0 && min <= 1440 ? min : null);
   }
@@ -112,6 +120,9 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
   return { ok: true, intent: r };
 }
 
+/** 給模型的意圖清單：#289 手機設定只用內建規則（不列給模型） */
+const MODEL_INTENTS = INTENTS.filter((k) => k !== 'phone_check' && k !== 'read_aloud' && k !== 'phone_security');
+
 const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
 /** 系統指令（刻意寫短：Gemini Nano 輸入上限約 4000 tokens；線上模型用同一份） */
@@ -121,7 +132,7 @@ export function intentSystemPrompt(today: string): string {
 今天是 ${today}（${wd}）。日期換算成 YYYY-MM-DD（過去的事用過去日期，行程與提醒用未來日期）。
 
 JSON 欄位（沒提到的填 null，不要猜）：
-{"intent":"${INTENTS.join('|')}",
+{"intent":"${MODEL_INTENTS.join('|')}",
  "item","quantity","unit","amount","store","date","asset","event_type":"maintenance|repair",
  "title","category","entry_type":"Expense|Income","personal":布林,
  "vehicle","record_type":"Fuel|Charge|Service|Repair|Parking","odometer","liters",
@@ -165,6 +176,15 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   const assets = ctx.assets ?? [];
   r.date = relDate(t, ctx.today);
 
+  // #292 手機安全：「檢查手機安全」在手機健檢（「檢查手機」）之前
+  if (phoneSecurityRule(t)) return emptyIntent('phone_security');
+  // #291 看與聽：「字太小看不到」是放大鏡，在手機設定（「字變小」）之前
+  const seeHear = seeHearRule(t);
+  if (seeHear === 'magnifier') return { ...emptyIntent('navigate'), target: 'magnifier' };
+  if (seeHear === 'read') return emptyIntent('read_aloud');
+  // #289 手機設定：最先判斷（「為什麼手機沒聲音」不是分析問題）
+  const phoneScope = phoneCheckScope(t);
+  if (phoneScope) return { ...emptyIntent('phone_check'), phoneScope };
   if (/為什麼|為何|比較|建議|怎麼(抓|規劃|省|分配)|分析|趨勢|統計|平均|哪個月|超支/.test(t) && !/買|用了|丟/.test(t)) return { ...emptyIntent('needs_cloud') };
   // #108：家計簿、車輛、行程、生活資訊…（在倉管規則之前，分開易混淆的句子）
   const early = earlyRules(t, { today: ctx.today, items, assets, vehicles: ctx.vehicles ?? [], circles: ctx.circles ?? [], goals: ctx.goals ?? [] });
@@ -310,6 +330,8 @@ export function ruleConfident(r: Intent): boolean {
     case 'tool': return r.tool != null;
     case 'shopping_add': return has(r.item);
     case 'todo': return has(r.title ?? null);
+    case 'phone_check': return r.phoneScope != null;
+    case 'read_aloud': case 'phone_security': return true;
     case 'goal': return r.goalAction === 'query' || (r.goalAction === 'deposit' && r.amount != null && r.amount > 0) || (r.goalAction === 'create' && has(r.title ?? null) && r.amount != null && r.amount > 0);
     default: return false;
   }

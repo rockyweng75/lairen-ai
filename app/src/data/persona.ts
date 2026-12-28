@@ -33,7 +33,8 @@ export function cardSummary(c: Card): string {
  * 上鎖、同意送出、錯誤等嚴肅情境不改。回傳新的 text（以及用掉的句子，避免下次重複）。
  */
 export function decorateReply(p: PersonaSettings, intent: Intent | null, reply: Pick<ChatMessage, 'text' | 'card' | 'consent' | 'locked' | 'external'> & { lowStock?: { name: string; left: string } }, last: string | null, rand: number): { text: string; line: string | null } {
-  if (reply.consent || reply.locked) return { text: reply.text, line: null };
+  // ＃289 手機設定小幫手：給長輩看的，用一般語氣（不加管家開頭句）
+  if (reply.consent || reply.locked || intent?.intent === 'phone_check' || intent?.intent === 'read_aloud' || intent?.intent === 'phone_security') return { text: reply.text, line: null };
   let r: { line: string; text: string } | null = null;
   let mode: 'replace' | 'prefix' = 'prefix';
   if (reply.card) {

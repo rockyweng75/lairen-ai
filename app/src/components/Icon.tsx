@@ -1,5 +1,5 @@
 import {
-  History, LayoutGrid, Lock, Moon, Volume2, VolumeX, ArrowLeftRight, Barcode, SlidersHorizontal, Vote, Cake, CalendarSync, Gift,
+  ZoomIn, Flashlight, Pause, Type, BellOff, Bluetooth, Palette, RotateCw, Plane, BatteryLow, Keyboard, HardDrive, ScanEye, ShieldAlert, BellRing, Usb, History, LayoutGrid, Lock, Moon, Volume2, VolumeX, ArrowLeftRight, Barcode, SlidersHorizontal, Vote, Cake, CalendarSync, Gift,
   ArrowRight, Banknote, Bell, Box, CalendarClock, CalendarDays, Camera, Car, ChartColumn, ChartPie, Check, ChevronDown, ChevronUp, Delete, ChevronLeft, ChevronRight,
   Circle, CircleCheck, CircleDot, Cloud, Coins, CreditCard, Ellipsis, FileText, Fuel, Gamepad2, Hammer, House, Image, Info, Landmark, LayoutDashboard,
   Lightbulb, ListChecks, Mic, MicOff, ArrowUp, ArrowDown, LayoutList, Pencil, Minus, ArrowLeft, ExternalLink, MapPin, Network, Package, PawPrint, Footprints, PackageMinus, PiggyBank, Plug, PlugZap, Plus, QrCode, Receipt, RefreshCw, Repeat, ScanBarcode,
@@ -35,6 +35,11 @@ const ICONS = {
   // 電子寵物（issue 147）
   pet: PawPrint, walk: Footprints,
   tools: Calculator, timer: Timer, compare: Scale, split: Split,
+  // ＃291 看與聽
+  magnifier: ZoomIn, torch: Flashlight, freeze: Pause, textSize: Type,
+  // ＃289 手機設定小幫手、＃292 可疑權限健檢
+  dnd: BellOff, bluetooth: Bluetooth, colors: Palette, rotate: RotateCw, airplane: Plane, battery: BatteryLow, keyboard: Keyboard, storage: HardDrive,
+  accessibility: ScanEye, deviceAdmin: ShieldAlert, notifyAccess: BellRing, usb: Usb,
   // 同步與成員
   cloud: Cloud, server: Server, wifi: Wifi, network: Network, user: User, admin: ShieldCheck,
   // 生活資訊

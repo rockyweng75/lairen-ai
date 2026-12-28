@@ -29,7 +29,7 @@ const hasQuantityUnit = (t: string) => new RegExp(`(\\d+(?:\\.\\d+)?|[一二兩�
 const isQuestion = (t: string) => /[?嗎呢]|了沒|好不好|如何|怎樣|怎麼樣|多少|多久|幾|會不會|有沒有|要不要|是不是|什麼|哪|查|看看/.test(t);
 
 // ── 開畫面 ──
-const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|顯示|查看|叫出|發起)\s*/;
+const NAV_VERB = /^(請|幫我|麻煩)?\s*(打開|開啟|開|進入|切到|切換到|去|到|看一?下?|[念唸讀]一?下?|顯示|查看|叫出|發起)\s*/;
 function navigateRule(t: string): Intent | null {
   if (!NAV_VERB.test(t)) return null;
   const rest = t.replace(NAV_VERB, '').replace(/(頁面?|畫面|看看|吧|一下|好了)$/g, '').replace(/[?!。\s]/g, '');

@@ -12,6 +12,9 @@ import { SharedKeyNotice } from '../features/keyShare/SharedKeyNotice';
 import { ModuleUnlockSheet } from '../features/ModuleLock';
 import { OnlineModelSettings } from '../features/OnlineModelSettings';
 import { PersonaSettingsSection } from '../features/PersonaSettings';
+import { PhoneSettingsSection } from '../features/PhoneSettingsSection';
+import { SecuritySettingsSection } from '../features/SecuritySettingsSection';
+import { phoneSupported } from '../data/phoneSettings';
 import { useAssistantChat } from '../features/useAssistantChat';
 import { STATUS_LABEL } from '../features/useLocalAi';
 import { useVoiceStatus, useWakeSetting, voice } from '../features/voice';
@@ -159,6 +162,14 @@ export default function Assistant() {
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         {!onlineReady(online) && sharedOnline ? <SharedKeyNotice service="ai" usedBy={(sharedOnline as OnlineSettings & { sharedBy?: string }).sharedBy} /> : null}
         <PersonaSettingsSection />
+        {phoneSupported() ? (
+          <>
+            <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+            <PhoneSettingsSection />
+            <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
+            <SecuritySettingsSection show={toast.show} />
+          </>
+        ) : null}
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />
         <OnlineModelSettings value={online} onChange={setOnline} />
         <View style={{ height: 1, backgroundColor: t.c.divider, marginVertical: t.space[2] }} />

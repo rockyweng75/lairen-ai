@@ -61,7 +61,7 @@ export function LairenProvider({ children }: { children: ReactNode }) {
 /** 上一次招呼（連續叫出來縮短、不重複；只在記憶體） */
 const lastGreet: { at: number | null; line: string | null } = { at: null, line: null };
 
-const QUICK_ICON: Record<string, IconName> = { ledger: 'wallet', items: 'items', shopping: 'shopping', scan: 'barcode', vehicle: 'fuel', plans: 'calendar', life: 'weather' };
+const QUICK_ICON: Record<string, IconName> = { ledger: 'wallet', items: 'items', shopping: 'shopping', scan: 'barcode', vehicle: 'fuel', plans: 'calendar', life: 'weather', magnifier: 'magnifier' };
 
 /** 掛在根版面（session ready 後）：面板本體 */
 export function LairenHost() {
