@@ -23,6 +23,7 @@ jest.mock('../modules/expo-phone-settings/src', () => ({
 
 import { respond, understand, type LocalModel } from '../src/data/assistant';
 import { decorateReply } from '../src/data/persona';
+import { isLatestCard } from '../src/features/ChatMessageView';
 import { call165, loadKnown, markKnown, openAppInfo, openSecurityPanel, readSecurityState, SECURITY_KNOWN_KEY, securitySupported, unmarkKnown } from '../src/data/phoneSecurity';
 
 const today = '2026-12-28';
@@ -85,3 +86,15 @@ describe('＃292 助手', () => {
     expect(decorateReply(DEFAULT_PERSONA, ruleParse('有沒有木馬', { today }), { text: '幫你檢查有沒有 App 拿了危險的權限：' }, null, 0)).toEqual({ text: '幫你檢查有沒有 App 拿了危險的權限：', line: null });
   });
 });
+
+describe('對話紀錄裡的健檢卡', () => {
+  it('只有最新那一則顯示（舊的不再讀手機狀態）', () => {
+    const m = (id: string, extra: object = {}) => ({ id, role: 'assistant' as const, text: '', at: '', ...extra });
+    const msgs = [m('a', { securityCheck: true }), m('b', { phoneCheck: { scope: 'all' as const } }), m('c', { securityCheck: true }), m('d')];
+    expect(isLatestCard(msgs, msgs[0], 'securityCheck')).toBe(false);
+    expect(isLatestCard(msgs, msgs[2], 'securityCheck')).toBe(true);
+    expect(isLatestCard(msgs, msgs[1], 'phoneCheck')).toBe(true);
+    expect(isLatestCard(msgs, msgs[3], 'readAloud')).toBe(false);
+  });
+});
+

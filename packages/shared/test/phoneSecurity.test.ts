@@ -21,6 +21,8 @@ describe('#292 說法判斷', () => {
     expect(p('打開安全設定')).toMatchObject({ intent: 'navigate', target: 'security' });
     expect(phoneSecurityRule('今天天氣如何')).toBe(false);
     expect(phoneSecurityRule('安全設定在哪')).toBe(false);
+    // 跟手機無關的中毒、病毒、偷看
+    for (const x of ['他食物中毒了', '流感病毒好可怕', '被偷看日記', '小孩是不是中毒了', '電腦中毒了']) expect([x, phoneSecurityRule(x)]).toEqual([x, false]);
   });
   it('只用內建規則：系統指令不列 phone_security', () => {
     expect(intentSystemPrompt(today)).not.toContain('phone_security');

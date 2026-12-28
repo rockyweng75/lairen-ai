@@ -14,6 +14,13 @@ import { SecurityCheckCard } from './SecurityCheckCard';
 import { TimerNote } from './TimerNote';
 import type { useAssistantChat } from './useAssistantChat';
 
+type LiveCard = 'phoneCheck' | 'readAloud' | 'securityCheck';
+/** 手機健檢、念給我聽、手機安全卡只在最新那一則顯示（舊的對話紀錄不再讀手機狀態） */
+export function isLatestCard(msgs: readonly ChatMessage[], m: ChatMessage, k: LiveCard): boolean {
+  for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i][k]) return msgs[i].id === m.id;
+  return false;
+}
+
 /** 一則對話（＃107：/assistant 全頁與「來人」面板共用）：文字、照片、同意、解鎖、收據、連結、確認卡、快速回覆、引擎標示 */
 export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnType<typeof useAssistantChat>; go: (href: string) => void }) {
   const t = useTheme();
@@ -60,9 +67,9 @@ export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnT
           onOpen={() => go(m.card!.result!.href)}
         />
       ) : null}
-      {m.phoneCheck ? <PhoneCheckCard scope={m.phoneCheck.scope} show={chat.toast.show} /> : null}
-      {m.readAloud ? <ReadAloudCard /> : null}
-      {m.securityCheck ? <SecurityCheckCard show={chat.toast.show} /> : null}
+      {m.phoneCheck ? (isLatestCard(chat.msgs, m, 'phoneCheck') ? <PhoneCheckCard scope={m.phoneCheck.scope} show={chat.toast.show} /> : <OldCard />) : null}
+      {m.readAloud ? (isLatestCard(chat.msgs, m, 'readAloud') ? <ReadAloudCard /> : <OldCard text="要再念一張，再說一次「幫我念這張」。" />) : null}
+      {m.securityCheck ? (isLatestCard(chat.msgs, m, 'securityCheck') ? <SecurityCheckCard show={chat.toast.show} /> : <OldCard />) : null}
       {m.timer ? <TimerNote endsAt={m.timer.endsAt} /> : null}
       {m.quick?.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
@@ -76,4 +83,9 @@ export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnT
       ) : null}
     </View>
   );
+}
+
+function OldCard({ text = '再說一次可以重新檢查。' }: { text?: string }) {
+  const t = useTheme();
+  return <Text style={[t.type.caption, { color: t.c.muted }]} testID="ai-old-card">{text}</Text>;
 }

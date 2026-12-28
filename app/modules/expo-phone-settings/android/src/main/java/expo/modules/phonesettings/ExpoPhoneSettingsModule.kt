@@ -69,6 +69,13 @@ class ExpoPhoneSettingsModule : Module() {
     runCatching { camera().registerTorchCallback(cb, Handler(Looper.getMainLooper())) }.onSuccess { torchCallback = cb }
   }
 
+  /** 亮度最大值：多數手機 255，部分廠牌（例如小米）是 2047 或 4095，讀系統設定值 */
+  private fun brightnessMax(): Int = runCatching {
+    val res = android.content.res.Resources.getSystem()
+    val id = res.getIdentifier("config_screenBrightnessSettingMaximum", "integer", "android")
+    if (id != 0) res.getInteger(id) else 255
+  }.getOrDefault(255).takeIf { it > 0 } ?: 255
+
   private fun secureInt(key: String): Int? = runCatching { Settings.Secure.getInt(ctx.contentResolver, key) }.getOrNull()
 
   private fun readState(): Map<String, Any?> {
@@ -90,7 +97,7 @@ class ExpoPhoneSettingsModule : Module() {
     val cr = ctx.contentResolver
     runCatching {
       out["autoBrightness"] = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
-      out["brightness"] = ratio(Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS), 255)
+      out["brightness"] = ratio(Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS), brightnessMax())
     }
     runCatching { out["autoRotate"] = Settings.System.getInt(cr, Settings.System.ACCELEROMETER_ROTATION) == 1 }
     runCatching { out["fontScale"] = ctx.resources.configuration.fontScale.toDouble() }
@@ -277,7 +284,7 @@ class ExpoPhoneSettingsModule : Module() {
       val cr = ctx.contentResolver
       runCatching {
         Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, if (auto) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-        if (!auto) Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (value.coerceIn(0.0, 1.0) * 255).roundToInt())
+        if (!auto) Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (value.coerceIn(0.0, 1.0) * brightnessMax()).roundToInt())
       }.isSuccess
     }
 
