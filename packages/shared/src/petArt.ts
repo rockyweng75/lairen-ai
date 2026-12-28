@@ -1,10 +1,11 @@
 /**
  * 電子寵物作圖（#147）：寵物、背景、擺設、手、食物、球、特效都由程式產生 SVG 字串。
- * 純函式、不 import 任何執行期模組：App 用 SvgXml 顯示靜態圖（今天頁卡片、家人的寵物），
+ * 純函式、只 import 作圖模組（共用積木在 draw.ts）：App 用 SvgXml 顯示靜態圖（今天頁卡片、家人的寵物），
  * scripts/gen-pet-stage.js 也把本檔轉成 JS 嵌進動畫舞台（WebView）。
  * 顏色一律由呼叫端傳入（design/tokens.json 的 pet 區段 → app/src/theme/tokens.ts petColors）。
  */
 import { isPetNeckAcc, petAccBaseColor, petAccDef, petAccFrontMidSvg, petAccFrontSvg, petAccSideHeadSvg, petAccSideNeckSvg } from './petAccArt';
+import { cloud, darken, linePath as ptsD, mix as mixC, r1 as r, ridgeAt as ridge, ridgePts as ridgeLine, seeded as seed, smoothPath } from './draw';
 import type { PetParts, PetScene } from './pet';
 import { petBgDecorLayers, petFurnitureSvg, PET_FURNITURE, PET_FURNITURE_X, PET_WALL_DECOR_X } from './petPropArt';
 
@@ -82,9 +83,8 @@ export interface PetMeta { k: number; fy: number; top: number; hw: number; /** �
 /** 轉身中間格的畫法：turn＝正面往右轉的程度（0～1.2），headOnly＝只畫脖子以上（接在側面身體上） */
 export interface PetTurnOpt { turn?: number; headOnly?: boolean }
 
-const r = (n: number) => Math.round(n * 10) / 10;
 /** 依比例調暗色碼 */
-export const petDarken = (h: string, f: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.substr(i, 2), 16) * (1 - f)).toString(16).padStart(2, '0')).join('');
+export const petDarken = darken;
 /**
  * 身形（依習性）：正面 Q 版坐姿，外框由「頭（橢圓）＋身體（橢圓，可上寬下窄）＋脖子」平滑接合而成，左右對稱、腳底 y=0。
  * 寬度是身體半寬的倍數；fy＝眼睛高度、eb＝耳朵根部、ny＝脖子（圍巾、領結）、w＝整體寬度倍數。
@@ -176,19 +176,8 @@ function shapeOutline(shape: PetShape, hw: number, sy: number, feather?: [number
     R = out.map(([x, y]) => { if (y <= y0 || y >= y1) return [x, y]; const u = (y - y0) / (y1 - y0), ph = ((y - y0) % P) / P; const env = Math.min(1, u * 3) * Math.min(1, (1 - u) * 5); return [x + 7.5 * env * Math.pow(ph, 1.2) * Math.pow(1 - ph, 0.3), y] as [number, number]; });
   }
   const ring: Array<[number, number]> = [...R, [0, R[R.length - 1][1] < 0 && R[R.length - 1][0] < hw * 0.3 ? R[R.length - 1][1] + 2 : 0], ...R.slice(1).reverse().map(([x, y]) => [-x, y] as [number, number])];
-  const n = ring.length, at = (i: number) => ring[(i + n) % n];
-  let d = `M${r(ring[0][0])},${r(ring[0][1])}`;
-  const poly: Array<[number, number]> = [];
-  for (let i = 0; i < n; i++) {
-    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-    const c1: [number, number] = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: [number, number] = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${r(c1[0])},${r(c1[1])} ${r(c2[0])},${r(c2[1])} ${r(p2[0])},${r(p2[1])}`;
-    for (let k = 0; k < 8; k++) { const t = k / 8, u = 1 - t; poly.push([u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0], u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1]]); }
-  }
-  return { d: d + 'Z', poly };
+  return smoothPath(ring);
 }
-const seed = (n: number) => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 
 /** 寵物本體；em='anim' 時輸出所有表情（舞台切換用），其餘輸出單一表情 */
 /** 台灣藍鵲習性：顏色依鳥種固定（藍鵲藍、喜鵲黑、綠鵲綠…），不套用所選顏色 */
@@ -863,7 +852,6 @@ export function petSvg(p: PetParts, s: PetLookState, id: string, em: PetEyeMode,
   return { svg, meta: { k, fy, top, hw, hcy: r(shape.head.cy * sy * k), ex: r((exx + hhw * 0.36 * T) * k), ey: r(fy * k) } };
 }
 
-const cloud = (w: number, col: string) => `<g fill="${col}"><ellipse cx="0" cy="0" rx="${w}" ry="${w * 0.45}"/><circle cx="${-w * 0.35}" cy="${-w * 0.25}" r="${w * 0.38}"/><circle cx="${w * 0.2}" cy="${-w * 0.38}" r="${w * 0.48}"/></g>`;
 
 const season = (C: PetArtColors, se: string) => {
   const S: Record<string, { g: string[]; h: string[]; leaf: string[] }> = {
@@ -913,11 +901,9 @@ export function petSeasonNow(nowMs: number): PetSeason {
 }
 /** 季節「依現在月份」換成實際季節 */
 export const petSeasonOf = (scene: Pick<PetScene, 'season'>, nowMs: number): PetSeason => (scene.season === 'auto' ? petSeasonNow(nowMs) : scene.season);
-const mixC = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => { const x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, '0'); }).join('');
-const ridgeAt = (y0: number, harm: number[][], x: number) => y0 + harm.reduce((s, [a, k, ph]) => s + a * Math.sin((2 * Math.PI * k * x) / LW + ph), 0);
+const ridgeAt = (y0: number, harm: number[][], x: number) => ridge(y0, harm, x, LW);
 /** 週期山稜線（整數頻率，x=0 與 x=800 相接） */
-const ridgePts = (y0: number, harm: number[][]) => { const p: number[][] = []; for (let x = -16; x <= LW + 16; x += 8) p.push([x, ridgeAt(y0, harm, x)]); return p; };
-const ptsD = (p: number[][]) => p.map(([x, y]) => `${r(x)},${r(y)}`).join('L');
+const ridgePts = (y0: number, harm: number[][]) => ridgeLine(y0, harm, LW);
 const area = (p: number[][], yb: number, fill: string) => `<path d="M${ptsD(p)}L${LW + 16},${yb}L-16,${yb}Z" fill="${fill}"/>`;
 const capOf = (p: number[][], th: number, fill: string, op: number) => `<path d="M${ptsD(p)}L${ptsD(p.slice().reverse().map(([x, y], i) => [x, y + th * (0.6 + 0.4 * Math.sin(i * 1.7))]))}Z" fill="${fill}" opacity="${op}"/>`;
 

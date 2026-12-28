@@ -19,7 +19,7 @@
 - 待確認：#165 電動機車牌照稅沿用電動車免徵（使用牌照稅法第 5 條至 2030-12-31），官方網站雲端連不到未重新查證；#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
 - #105-B 新增原生模組 expo-lan-discovery（app/modules）、#133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics、#289 新增原生模組 expo-phone-settings：需 `npx expo prebuild --clean` 重建 APK
-- #147 電子寵物與帶寵物出門：已合併；待實機確認舞台動畫、AR 轉動方向與比例、合照位置、計步與定位（見 handoff「電子寵物」）。改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
+- #147 電子寵物與帶寵物出門：已合併；待實機確認舞台動畫、AR 轉動方向與比例、合照位置、計步與定位（見 handoff「電子寵物」）。改了 `packages/shared/src/draw.ts`、`petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
 - #156 寵物手指互動：已合併；待實機確認舞台與頁面捲動的手勢協調、震動、擊掌位置、甩球手感、AR 手勢（見 handoff「電子寵物」#156）
 - PR #162 AR 優化（透視投影、遠近縮放、One-Euro 濾波、看合照時暫停相機）與表情狀態（自己寵物的生理狀態、病倒躺著、合照選表情）：已合併；待實機確認（見 handoff「電子寵物」）
 - #158／#160／#161 寵物背景、轉場與四格轉身（PR #159 已合併）：待實機確認低階手機拖曳環景與下雨時的流暢度、各場景在小螢幕是否清楚；坐↔走四格轉身的手感與速度（125 ms／格）、各品種轉角頭是否自然；鳥類轉角頭不畫耳朵（擁有者可再決定）
