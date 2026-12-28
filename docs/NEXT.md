@@ -68,6 +68,7 @@
 - PR #285 已合併（2026-12-26）#284 背景散步（#284 已關閉）：寵物頁「散步」開關預設關閉、去散步／回家、常駐通知、內建計步器＋Health Connect、1 小時沒走動自動結束、PetWalk 加 Meters、AR 移除開始散步；新原生模組 expo-walk-sensor，待實機（見「實機測試」#284）
 - PR #287 已合併（2026-12-28）Logo 重新設計「貓頭鷹管家」（倉鴞心形臉＋大頭小身體、單片眼鏡與領結，芥末黃）：新增 tokens brand-paper／brand-ink／brand-gold，重新產生 App 圖示、自適應圖示（含單色）、啟動畫面、favicon；待實機：各啟動器裁切、Android 13 單色主題圖示、啟動畫面、上鎖畫面 Logo；上架前查商標相似度
 - PR #293 已合併（2026-12-28）#289 手機設定小幫手、#291 看與聽、#292 可疑權限健檢（三個 issue 已關閉）：助手說症狀查 14 項設定、直接調或引導、可復原；念給我聽（手機上辨識＋朗讀）與放大鏡；找出拿了危險權限的陌生 App；新原生模組 expo-phone-settings（需 `npx expo prebuild --clean` 重建 APK，Kotlin 尚未編譯）；隱私權政策 1.2.11；待實機見 handoff「手機設定小幫手」「看與聽」「可疑權限健檢」（含 Google Play 對 `<queries>` 的送審）
+- PR #295 已合併（2026-12-28）重構：`app/src/data/session.tsx` 拆成 `sessionCore.ts` 與 9 個 hook（行為與 `useSession()` 介面不變），新增 `session.test.tsx`；待實機：「最高」安全等級切換、換家庭金鑰、降級，桌面小工具勾選與更新；待查：App 關閉時小工具的 `loadLocal`（localStore.ts）沒有濾掉被移除裝置之後的紀錄，App 內有
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
 - Actions 大版更新 #67／#68／#153／#154 已合併、#66 已關閉（2026-12-22）；CodeQL 改用 Default setup（repo 已公開）
 - CI 只改文件不跑；APK 只在擁有者要求時打包（repo 公開後 Actions 分鐘數不再受私人 repo 2,000 分鐘限制）
