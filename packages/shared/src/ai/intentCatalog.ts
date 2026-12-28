@@ -1,4 +1,5 @@
 import type { ModuleKey } from '../modules';
+import type { PhoneScope } from './phoneCheck';
 
 /**
  * AI 助手意圖目錄（#108）：意圖種類、欄位、所屬模組、例句與易混淆反例、畫面與生活資訊主題、快速指令。
@@ -10,14 +11,14 @@ export type IntentKind =
   | 'query_stock' | 'purchase' | 'consume' | 'discard' | 'asset_event'
   | 'ledger_entry' | 'vehicle_event' | 'plan_event' | 'meal_rsvp' | 'bill'
   | 'life_query' | 'contact_action' | 'navigate' | 'circle_lend' | 'tool'
-  | 'shopping_add' | 'todo' | 'goal'
+  | 'shopping_add' | 'todo' | 'goal' | 'phone_check'
   | 'needs_cloud' | 'unknown';
 
 export const INTENTS: readonly IntentKind[] = [
   'query_stock', 'purchase', 'consume', 'discard', 'asset_event',
   'ledger_entry', 'vehicle_event', 'plan_event', 'meal_rsvp', 'bill',
   'life_query', 'contact_action', 'navigate', 'circle_lend', 'tool',
-  'shopping_add', 'todo', 'goal',
+  'shopping_add', 'todo', 'goal', 'phone_check',
   'needs_cloud', 'unknown',
 ];
 
@@ -73,6 +74,8 @@ export interface Intent {
   minutes?: number | null;
   /** 存錢目標：存入（deposit）、新增（create）、問進度（query）；目標名稱放 title、目標日放 date */
   goalAction?: 'deposit' | 'create' | 'query' | null;
+  /** #289 手機設定小幫手：症狀主題（只有內建規則會設，一律在手機上處理） */
+  phoneScope?: PhoneScope | null;
 }
 
 export const emptyIntent = (intent: IntentKind): Intent => ({ intent, item: null, quantity: null, unit: null, amount: null, store: null, date: null, asset: null, eventType: null });
@@ -148,6 +151,8 @@ export const INTENT_DEFS: Record<Exclude<IntentKind, 'unknown'>, IntentDef> = {
   shopping_add: { kind: 'shopping_add', label: '加入採購', module: 'inventory', writes: true, examples: ['記得買牛奶', '要買衛生紙兩包', '把洗衣精加到採購清單', '採購清單加雞蛋', '醬油快沒了'], confusions: [{ input: '買了牛奶兩瓶 130 元', intent: 'purchase' }, { input: '洗衣精用完了', intent: 'consume' }] },
   todo: { kind: 'todo', label: '新增待辦', module: 'plans', writes: true, examples: ['提醒我倒垃圾', '待辦：換床單', '加個待辦 週六洗車', '別忘了明天收包裹', '記得幫植物澆水'], confusions: [{ input: '明天下午三點看牙醫', intent: 'plan_event' }, { input: '提醒我每月 5 號繳房租', intent: 'bill' }, { input: '提醒我 10 分鐘', intent: 'tool' }, { input: '記得買牛奶', intent: 'shopping_add' }] },
   goal: { kind: 'goal', label: '存錢目標', module: 'plans', writes: true, examples: ['存 500 到旅遊基金', '日本旅遊存了三千', '新增存錢目標 換車 30萬 明年底', '旅遊基金存多少了', '買車還差多少'], confusions: [{ input: '薪水入帳 52000', intent: 'ledger_entry' }, { input: '看目標', intent: 'navigate' }] },
+  // #289：內建規則專用（不交給模型），不屬於模組、不受上鎖影響
+  phone_check: { kind: 'phone_check', label: '手機設定', module: null, writes: false, examples: ['手機怎麼都沒聲音', '螢幕好暗', '不能上網了', '畫面一直轉', '手機怪怪的', '打字變英文', '手電筒關不掉', '字變好小'], confusions: [{ input: '打電話給媽媽', intent: 'contact_action' }, { input: '傳 LINE 給媽媽', intent: 'contact_action' }, { input: '計時 10 分鐘', intent: 'tool' }, { input: '網路費 599', intent: 'ledger_entry' }] },
   needs_cloud: { kind: 'needs_cloud', label: '分析', module: 'ledger', writes: false, examples: ['這個月日用品為什麼超支？', '幫我比較這三個月的餐飲花費', '下個月預算怎麼抓比較好', '分析一下今年的水電費趨勢', '哪個月花最多'], confusions: [] },
 };
 
@@ -167,7 +172,7 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
 export function helpText(enabled?: (m: IntentModule) => boolean, moduleLines: ReadonlyArray<{ module: IntentModule; line: string }> = DEFAULT_HELP_LINES): string {
   const on = (m: IntentModule) => !enabled || enabled(m);
   // 全家共用（不屬於模組）：通訊錄聯絡（#106）、開畫面與小工具
-  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人、留言給全家（「打給陳師傅」「傳 LINE 給媽媽」「跟全家說今晚吃火鍋」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）'];
+  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人、留言給全家（「打給陳師傅」「傳 LINE 給媽媽」「跟全家說今晚吃火鍋」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）', '檢查手機設定（「手機沒聲音」「螢幕好暗」「手機怪怪的」）'];
   return `我可以幫你：\n${lines.map((l) => `・${l}`).join('\n')}\n寫入前都會先讓你確認。`;
 }
 

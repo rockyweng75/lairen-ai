@@ -1,0 +1,7 @@
+{
+  "name": "expo-phone-settings",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "description": "#289 手機設定小幫手：讀取音量、勿擾、亮度、旋轉、字級、藍牙輸出、飛航、網路、省電、手電筒、輸入法、顏色、定位、儲存空間；能改的直接調，其他開系統設定頁（Android 限定）"
+}

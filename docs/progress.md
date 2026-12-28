@@ -1276,3 +1276,12 @@
 - 新增 tokens `brand-paper`／`brand-ink`／`brand-gold`（深淺色相同）；`AppLogo`、`scripts/brand-assets.js` 改用新路徑（viewBox 100），重新產生 icon、自適應圖示（前景、背景、單色）、啟動畫面、favicon、`brand/logo.svg`
 - app.json：自適應圖示底色改米色、通知顏色改墨色
 - 驗證：tsc、app 測試 704 項、expo export web、網頁版 onboarding 畫面看過；實機圖示（各啟動器裁切、單色主題圖示、啟動畫面）待擁有者確認；上架前查商標相似度
+
+## 2026-12-28 #289 手機設定小幫手
+- 新意圖 `phone_check`（`@home/shared` ai/phoneCheck）：依症狀查 14 項（音量、勿擾、藍牙、亮度、字的大小、顏色、自動旋轉、飛航模式、網路、省電、手電筒、輸入法、定位、儲存空間）；一律內建規則、不送模型、不用管家口吻
+- 健檢卡 `PhoneCheckCard`：直接調（音量、勿擾、亮度、旋轉、手電筒、輸入法選單）與引導（系統設定頁＋大字步驟，回 App 自動重查）；提示列可復原；兩個特殊權限被拒後改引導
+- 助手設定「手機設定小幫手」：正常值（預設音量 70%、自動亮度）、權限狀態；只存裝置
+- 新原生模組 `app/modules/expo-phone-settings`（Android，WRITE_SETTINGS、ACCESS_NOTIFICATION_POLICY），需重新打包 APK；雲端無法建置，待實機
+- 隱私權政策 1.2.11（1.2.10 已用於 #284；不需重新同意）
+- 驗證：shared 1222 項、app 713 項、tsc、expo export web、e2e intents（網頁版顯示不支援）
+

@@ -8,6 +8,7 @@ import { lockName, type LockKey } from '../data/moduleLock';
 import { useSession } from '../data/session';
 import { useTheme } from '../theme';
 import { AssistantCard } from './AssistantCard';
+import { PhoneCheckCard } from './PhoneCheckCard';
 import { TimerNote } from './TimerNote';
 import type { useAssistantChat } from './useAssistantChat';
 
@@ -57,6 +58,7 @@ export function ChatMessageView({ m, chat, go }: { m: ChatMessage; chat: ReturnT
           onOpen={() => go(m.card!.result!.href)}
         />
       ) : null}
+      {m.phoneCheck ? <PhoneCheckCard scope={m.phoneCheck.scope} show={chat.toast.show} /> : null}
       {m.timer ? <TimerNote endsAt={m.timer.endsAt} /> : null}
       {m.quick?.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>

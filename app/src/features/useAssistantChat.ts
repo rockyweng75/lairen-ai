@@ -288,6 +288,6 @@ export function useAssistantChat(opts: { onNavigate?: (href: string) => void; /*
 
   return {
     msgs, busy, errors, mode, setMode, access, setAccess, deviceModel, ai, online, setOnline, sharedOnline, effOnline, onlineModel, providerName, loaded,
-    persona, personaLoaded, withPersona, unlockFor, setUnlockFor, send, sendPhoto, afterUnlock, answerConsent, confirm, cancel, updateCard, clearError, patch, append, clear, hidden,
+    toast, persona, personaLoaded, withPersona, unlockFor, setUnlockFor, send, sendPhoto, afterUnlock, answerConsent, confirm, cancel, updateCard, clearError, patch, append, clear, hidden,
   };
 }

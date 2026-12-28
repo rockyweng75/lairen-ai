@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- #289 手機設定小幫手 -->
+  <!-- 修改系統設定（特殊權限，使用者在系統設定頁打開）：調回亮度、自動旋轉 -->
+  <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+  <!-- 勿擾權限（特殊權限）：關掉勿擾模式、從靜音切回一般 -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <!-- 判斷有沒有連上網路（一般權限，不需詢問） -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+</manifest>

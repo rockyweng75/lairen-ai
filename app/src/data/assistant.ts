@@ -1,4 +1,4 @@
-import { ANNIVERSARY_KIND_LABEL, DEFAULT_REMIND_DAYS, type AnniversaryKind, formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat, monthsFrom, billPeriodLabel, type BillFrequency, type BillKind } from '@home/shared';
+import { ANNIVERSARY_KIND_LABEL, DEFAULT_REMIND_DAYS, type AnniversaryKind, formatNtd, formatQuantity, getModule, helpText, INTENT_DEFS, intentSystemPrompt, LEDGER_CATEGORIES, ledgerCategory, locationPath, NAV_TARGETS, ONLINE_PROVIDERS, parseIntentJson, RECORD_LABEL, pickItem, ruleConfident, ruleParse, ruleSuggestions, toBase, type Intent, type IntentModule, type ModuleKey, type OnlineConfig, type OnlineRequest, type OpDraft, type PhotoResult, type RecordType, type Repeat, monthsFrom, billPeriodLabel, type BillFrequency, type BillKind, PHONE_SCOPE_LABEL, type PhoneScope } from '@home/shared';
 import { batchViews, itemViews, locationNodes, type ItemView } from '../modules/inventory/data';
 import { mutations, type Mutation } from './mutations';
 import { liveRows, type SyncState } from './sync';
@@ -127,6 +127,8 @@ export interface ChatMessage {
   ask?: FollowUp & { state: 'pending' | 'done'; round: number };
   /** 這則回覆理解成的意圖（「那牛奶呢？」沿用上一句） */
   intent?: Intent;
+  /** ＃289 手機設定小幫手：卡片在畫面上讀手機設定並判斷（狀態不存進對話） */
+  phoneCheck?: { scope: PhoneScope };
 }
 
 /** ＃110 lairen://add-shopping：加入採購確認卡（比對家裡的物品；沒有的用自由文字） */
@@ -173,7 +175,8 @@ export async function understand(text: string, s: SyncState, today: string, mode
   const ctx = ruleContext(s, today);
   const parsed = ruleParse(text, ctx);
   const rules = (note?: string) => ({ intent: parsed, engine: 'rules' as const, note });
-  if (mode === 'rules') return rules();
+  // ＃289 手機設定：一律用內建規則在手機上處理，不交給模型
+  if (mode === 'rules' || parsed.intent === 'phone_check') return rules();
   let note: string | undefined;
   if (local && (await local.available().catch(() => false))) {
     const res = await Promise.race([local.generate(intentSystemPrompt(today), text), new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]).catch((e: Error) => ({ text: '', error: e.message }));
@@ -292,7 +295,7 @@ export function disabledModuleReply(intent: Intent, enabled?: (m: IntentModule) 
   return { text: `${getModule(mod)?.name ?? '這個'}模組沒有開啟，可以到家庭與設定開啟。`, link: { label: '前往家庭與設定', href: '/household' } };
 }
 
-export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact' | 'quick'> {
+export function respond(s: SyncState, intent: Intent, today: string, opts: RespondOpts = {}): Pick<ChatMessage, 'text' | 'card' | 'link' | 'consent' | 'timer' | 'navigate' | 'contact' | 'quick' | 'phoneCheck'> {
   const blank: CardFields = { item: '', quantity: '', unit: '', amount: '', store: '', date: today, eventType: 'maintenance', note: '' };
   const amt = (n: number | null | undefined) => (n != null ? String(n) : '');
   // issue 249：意圖所屬模組沒有開啟時不回應（開畫面另外處理，會說明是哪個畫面）
@@ -364,6 +367,10 @@ export function respond(s: SyncState, intent: Intent, today: string, opts: Respo
       if (g && intent.title) return { text: `${goalLine(g)}。`, link: { label: '前往目標', href: '/plans/goals' } };
       if (intent.title) return { text: `沒有叫「${intent.title}」的目標。${goals.slice(0, 3).map(goalLine).join('；')}。`, link: { label: '前往目標', href: '/plans/goals' } };
       return { text: `${goals.slice(0, 3).map(goalLine).join('；')}${goals.length > 3 ? `，還有 ${goals.length - 3} 個目標` : ''}。`, link: { label: '前往目標', href: '/plans/goals' } };
+    }
+    case 'phone_check': {
+      const scope = intent.phoneScope ?? 'all';
+      return { text: scope === 'all' ? '幫你檢查手機的設定：' : `幫你檢查跟${PHONE_SCOPE_LABEL[scope]}有關的設定：`, phoneCheck: { scope } };
     }
     case 'life_query':
       // 實際內容由畫面讀生活資訊快取回答（lifeAnswer）；這裡只是沒有快取時的退路
