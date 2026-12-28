@@ -1307,3 +1307,8 @@
 - 注意：session.tsx 內 hook 的呼叫順序＝效果執行順序，不要任意調換；`openPersonal`／`openPrivate`／`openDirect` 每次重算要換新識別（畫面以它們為 memo 相依）
 - 新增 `session.test.tsx` 5 項（重構前的版本也通過）
 - 驗證：app 737 項、tsc、expo export web；同步、金鑰、加入、安全相關 e2e 17 支，重構前後輸出一致
+
+## 2026-12-28 修正：桌面小工具顯示被移除裝置之後的紀錄
+- App 關閉時小工具（`localStore.ts` 的 `loadLocal`）直接套用全部紀錄，沒有套用 #52「被移除裝置在移除之後的紀錄不收」，數字和待買清單可能比 App 內多
+- 改成和 App 內共用 `sessionCore.ts` 的 `materializeLocal`；從小工具勾選時也看不到那些項目
+- 測試：`widgets.test.ts` 加 2 項（移除紀錄在本機紀錄裡／只在快照裡），修正前會失敗

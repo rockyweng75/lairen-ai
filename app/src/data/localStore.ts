@@ -1,9 +1,10 @@
-import { emptyMaterialized, HlcClock, materialize, todayTaipei, type DeviceKeyPair, type Materialized, type Op } from '@home/shared';
+import { emptyMaterialized, HlcClock, todayTaipei, type DeviceKeyPair, type Materialized, type Op } from '@home/shared';
 import * as Crypto from 'expo-crypto';
 import type { Mutation } from './mutations';
 import { opStore } from './opstore';
 import { persist } from './persist';
 import { loadProfile, saveProfile } from './profileStore';
+import { materializeLocal } from './sessionCore';
 import type { SyncState } from './sync';
 import { snapshotKey, type SnapshotStore } from './syncManager';
 import { widgetData, type WidgetData } from './widgets';
@@ -43,14 +44,13 @@ export function setLiveSession(s: LiveSession | null) {
   live = s;
 }
 
-/** 由快照＋本機紀錄算出目前資料 */
+/** 由快照＋本機紀錄算出目前資料（規則和 App 內相同） */
 export async function loadLocal(): Promise<{ profile: Profile | null; mat: Materialized }> {
   const profile = await loadProfile();
   if (!profile?.householdId) return { profile, mat: emptyMaterialized() };
   const snap = await persist.read<SnapshotStore>(snapshotKey(profile.householdId));
   const ops = await opStore.load(profile.householdId);
-  const mat = materialize(ops, snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized());
-  return { profile, mat };
+  return { profile, mat: materializeLocal(snap, ops) };
 }
 
 /**
