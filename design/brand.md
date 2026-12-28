@@ -2,7 +2,7 @@
 
 **產品名稱「來人 AI」**；**手機桌面上的名稱是「來人啊」**（#113：Android 啟動器名稱 `app.json` `expo.name`，讓「Hey Google，打開來人啊」成為開 App 的標準句型）。Play 商店名稱、App 內 `APP_NAME`、法律文件、關於頁、網頁版標題仍是「來人 AI」。（標語：喊一聲，家裡大小事就辦好；程式內常數 `APP_NAME`／`APP_TAGLINE` 在 `@home/shared` brand.ts）。名稱來自一聲「來人啊」：表面是隨傳隨到的小廝，實際上把庫存、帳、行程都辦得妥妥的。「居家倉管」是庫存模組的名稱。沿革：居家倉管 → 家說 → 來人 AI。
 
-**Logo「單片眼鏡管家」**：倉管綠圓角方塊裡的管家半身像：白色圓臉、倉管綠八字翹鬍、深綠燕尾服 V 領、金色領結與單片眼鏡。刻意不用房子、對話框等常見居家意象，避免接近既有商標。原始檔 `app/assets/brand/logo.svg`，App 內元件 `AppLogo`（`LOGO_PATHS` 與產生腳本共用同一組路徑），圖示與啟動畫面由 `npm run gen:brand -w app` 從 tokens 產生（品牌色在深淺色模式相同）。
+**Logo「貓頭鷹管家」**（2026-12 重新設計，取代「單片眼鏡管家」）：米色圓角方塊裡的倉鴞，白色心形臉、大頭小身體，戴金色單片眼鏡與領結；夜裡也醒著、幫家裡看著的管家。手繪墨線風格：芥末黃色塊往右下錯開，再描深色外框；圖示另加手繪抖動濾鏡（App 內 `AppLogo` 用乾淨線條，react-native-svg 不支援該濾鏡）。品牌色 `brand-paper`／`brand-ink`／`brand-gold`（深淺色模式相同），與各模組主色分開。刻意不用房子、對話框等常見居家意象，避免接近既有商標；上架前仍需查商標相似度。原始檔 `app/assets/brand/logo.svg`，App 內元件 `AppLogo`（`LOGO_PATHS` 與產生腳本共用同一組路徑），圖示與啟動畫面由 `npm run gen:brand -w app` 從 tokens 產生。
 
 一家人共用的居家管理 App：物品與庫存、採購、家計簿、家庭計劃、車輛管理，加上一個寫入前一定先確認的 AI 助手。這份設計系統從 Claude Design 的 17 個原型畫面整理而來，是之後用 Claude Code 以 React Native 實作的唯一依據。
 
@@ -100,7 +100,7 @@
 - 常用尺寸：清單與按鈕 18–20px、底部選單 22px、FAB 24px。
 - 只有 icon 的按鈕一定要有 `aria-label`；裝飾性圖示加 `aria-hidden`。
 - 不使用 emoji。
-- Logo 見頁首「單片眼鏡管家」；App 內元件 `AppLogo`。
+- Logo 見頁首「貓頭鷹管家」；App 內元件 `AppLogo`。
 
 ## 電子寵物（#147）
 
