@@ -9,11 +9,13 @@ import { emptyIntent, INTENT_DEFS, INTENTS, NAV_TARGETS, type Intent, type Inten
 import { earlyRules, planRule } from './intentRules';
 import { PHONE_SCOPES, phoneCheckScope } from './phoneCheck';
 import { seeHearRule } from './readAloud';
+import { phoneSecurityRule } from './phoneSecurity';
 import { canonicalOf, clean, cnNumber, futureDate, normalize, pick, pickItem, relDate, STORE_ALIASES, timeOf, UNITS } from './intentText';
 
 export * from './intentCatalog';
 export * from './phoneCheck';
 export * from './readAloud';
+export * from './phoneSecurity';
 export { BILL_ALIASES, canonicalOf, futureDate, ITEM_ALIASES, pickItem, STORE_ALIASES, timeOf } from './intentText';
 
 /** 模型偶爾會包 ```json 或多講話：抓出第一個完整 JSON 物件 */
@@ -119,7 +121,7 @@ export function parseIntentJson(raw: string): { ok: true; intent: Intent } | { o
 }
 
 /** 給模型的意圖清單：#289 手機設定只用內建規則（不列給模型） */
-const MODEL_INTENTS = INTENTS.filter((k) => k !== 'phone_check' && k !== 'read_aloud');
+const MODEL_INTENTS = INTENTS.filter((k) => k !== 'phone_check' && k !== 'read_aloud' && k !== 'phone_security');
 
 const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
@@ -174,6 +176,8 @@ export function ruleParse(input: string, ctx: RuleContext): Intent {
   const assets = ctx.assets ?? [];
   r.date = relDate(t, ctx.today);
 
+  // #292 手機安全：「檢查手機安全」在手機健檢（「檢查手機」）之前
+  if (phoneSecurityRule(t)) return emptyIntent('phone_security');
   // #291 看與聽：「字太小看不到」是放大鏡，在手機設定（「字變小」）之前
   const seeHear = seeHearRule(t);
   if (seeHear === 'magnifier') return { ...emptyIntent('navigate'), target: 'magnifier' };
@@ -327,7 +331,7 @@ export function ruleConfident(r: Intent): boolean {
     case 'shopping_add': return has(r.item);
     case 'todo': return has(r.title ?? null);
     case 'phone_check': return r.phoneScope != null;
-    case 'read_aloud': return true;
+    case 'read_aloud': case 'phone_security': return true;
     case 'goal': return r.goalAction === 'query' || (r.goalAction === 'deposit' && r.amount != null && r.amount > 0) || (r.goalAction === 'create' && has(r.title ?? null) && r.amount != null && r.amount > 0);
     default: return false;
   }

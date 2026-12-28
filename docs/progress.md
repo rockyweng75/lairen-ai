@@ -1292,3 +1292,11 @@
 - app 加 `expo-file-system` 依賴（expo 內建，已在 APK 內，刪暫存照片用）；隱私權政策 1.2.11 一併補 3.17（尚未發布）
 - 驗證：shared 1243 項、app 724 項、tsc、expo export web、e2e intents／tools／lairen
 
+## 2026-12-28 #292 可疑權限健檢
+- 新意圖 `phone_security`（`@home/shared` ai/phoneSecurity）：「有沒有木馬」「手機被監控嗎」；一律內建規則、不送模型；「手機怪怪的」不含；新開畫面目標 `security`（「打開安全設定」）
+- 健檢卡：無障礙、裝置管理員、預設簡訊／電話、通知存取（讀得到時）、USB 偵錯；分級（不明來源＝高風險、商店＝注意、內建與我認得不提醒、簽章變了重新提醒）；怎麼移除、我認得（可復原）、讀不到的權限給步驟、165 反詐騙專線
+- 助手設定「手機安全」：我認得清單左滑取消；只存裝置 `security.known`
+- 原生 expo-phone-settings 加 `getSecurityState`、`openAppInfo`、安全相關設定頁；`<queries>` 不申請 QUERY_ALL_PACKAGES；待實機
+- 隱私權政策 1.2.11 補 3.18、security.md §17
+- 驗證：shared 1257 項、app 731 項、tsc、expo export web、e2e intents
+

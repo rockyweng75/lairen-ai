@@ -1,6 +1,6 @@
 // AI 助手新意圖 e2e（#108，網頁版、只用內建規則）：
 // 記一筆、車輛、行程、用餐確認、繳費提醒與已繳 → 各自的確認卡；確認後寫入、Toast 可復原；
-// 生活資訊沒有快取時引導更新；開畫面直接開啟；聯絡說明；小工具；手機設定、念給我聽（網頁版不支援）；上鎖模組（家計簿）先要求解鎖。
+// 生活資訊沒有快取時引導更新；開畫面直接開啟；聯絡說明；小工具；手機設定、念給我聽、手機安全（網頁版不支援）；上鎖模組（家計簿）先要求解鎖。
 // 執行：
 //   cd app && EXPO_OFFLINE=1 npx expo export --platform web
 //   node e2e/intents.web.js
@@ -137,6 +137,10 @@ const check = (ok, label) => { checks.push({ ok: !!ok, label }); console.log(`${
     await say('幫我念這張');
     check((await last()).startsWith('拍一張要念的東西'), '念給我聽：一般語氣回覆');
     check(await A.getByTestId('read-aloud-unsupported').last().isVisible(), '念給我聽：網頁版顯示不支援');
+    // #292 手機安全：網頁版沒有原生模組，說明不支援並提供 165
+    await say('有沒有木馬');
+    check((await last()).startsWith('幫你檢查有沒有 App 拿了危險的權限'), '手機安全：一般語氣回覆');
+    check(await A.getByTestId('security-unsupported').last().isVisible() && await A.getByTestId('security-165').last().isVisible(), '手機安全：網頁版顯示不支援與 165');
     // 存錢目標、待辦、加入採購
     await say('目標進度');
     check((await last()).includes('還沒有存錢目標'), '存錢目標：沒有目標時引導新增');

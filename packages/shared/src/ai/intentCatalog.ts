@@ -11,21 +11,21 @@ export type IntentKind =
   | 'query_stock' | 'purchase' | 'consume' | 'discard' | 'asset_event'
   | 'ledger_entry' | 'vehicle_event' | 'plan_event' | 'meal_rsvp' | 'bill'
   | 'life_query' | 'contact_action' | 'navigate' | 'circle_lend' | 'tool'
-  | 'shopping_add' | 'todo' | 'goal' | 'phone_check' | 'read_aloud'
+  | 'shopping_add' | 'todo' | 'goal' | 'phone_check' | 'read_aloud' | 'phone_security'
   | 'needs_cloud' | 'unknown';
 
 export const INTENTS: readonly IntentKind[] = [
   'query_stock', 'purchase', 'consume', 'discard', 'asset_event',
   'ledger_entry', 'vehicle_event', 'plan_event', 'meal_rsvp', 'bill',
   'life_query', 'contact_action', 'navigate', 'circle_lend', 'tool',
-  'shopping_add', 'todo', 'goal', 'phone_check', 'read_aloud',
+  'shopping_add', 'todo', 'goal', 'phone_check', 'read_aloud', 'phone_security',
   'needs_cloud', 'unknown',
 ];
 
 export type VehicleRecordKind = 'Fuel' | 'Charge' | 'Service' | 'Repair' | 'Parking';
 export type LifeTopic = 'weather' | 'rain' | 'air' | 'oil' | 'suspension' | 'invoice' | 'rail' | 'bus' | 'holiday' | 'alert' | 'uv' | 'sun' | 'almanac' | 'festival';
 export type NavTarget = 'ledger' | 'budget' | 'report' | 'items' | 'shopping' | 'locations' | 'plans' | 'todos' | 'vehicle' | 'life' | 'due' | 'notifications' | 'settings' | 'circles' | 'contacts' | 'history'
-  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices' | 'messages' | 'magnifier';
+  | 'pet' | 'meals' | 'goals' | 'polls' | 'anniversaries' | 'bills' | 'insurance' | 'tools' | 'scan' | 'devices' | 'messages' | 'magnifier' | 'security';
 export type ToolKind = 'timer' | 'dinner';
 export type MealKind = 'breakfast' | 'lunch' | 'dinner';
 export type PlanRepeat = 'None' | 'Weekly' | 'Monthly' | 'Yearly';
@@ -112,6 +112,8 @@ export const NAV_TARGETS: Record<NavTarget, { label: string; href: string; modul
   scan: { label: '掃描', href: '/scan', module: 'inventory', words: ['掃描', '掃條碼', '掃發票', '掃收據'] },
   // #291 放大鏡（相機放大、開燈、停住畫面）；「字太小看不到」等說法由 seeHearRule 判斷
   magnifier: { label: '放大鏡', href: '/magnifier', module: null, words: ['放大鏡'] },
+  // #292：「打開安全設定」開來人的安全設定（不是可疑權限健檢）
+  security: { label: '安全設定', href: '/security', module: null, words: ['安全設定', '安全等級', 'App 鎖', 'App鎖'] },
   devices: { label: '我的裝置', href: '/devices', module: null, words: ['我的裝置', '裝置'] },
   // issue 104-A 家庭訊息；「傳訊息給媽媽」沒有開畫面的動詞，仍是聯絡
   messages: { label: '家庭訊息', href: '/messages', module: null, words: ['家庭訊息', '家人訊息', '訊息', '聊天室'] },
@@ -157,6 +159,8 @@ export const INTENT_DEFS: Record<Exclude<IntentKind, 'unknown'>, IntentDef> = {
   phone_check: { kind: 'phone_check', label: '手機設定', module: null, writes: false, examples: ['手機怎麼都沒聲音', '螢幕好暗', '不能上網了', '畫面一直轉', '手機怪怪的', '打字變英文', '手電筒關不掉', '字變好小'], confusions: [{ input: '打電話給媽媽', intent: 'contact_action' }, { input: '傳 LINE 給媽媽', intent: 'contact_action' }, { input: '計時 10 分鐘', intent: 'tool' }, { input: '網路費 599', intent: 'ledger_entry' }] },
   // #291：內建規則專用（照片只在手機上辨識、念出來，不交給模型）
   read_aloud: { kind: 'read_aloud', label: '念給我聽', module: null, writes: false, examples: ['幫我念這張', '這張寫什麼', '藥袋怎麼吃', '念給我聽', '這封信在說什麼', '帳單上面寫什麼'], confusions: [{ input: '打開掃描', intent: 'navigate' }, { input: '念一下今天行程', intent: 'navigate' }, { input: '傳 LINE 給媽媽', intent: 'contact_action' }, { input: '字變好小', intent: 'phone_check' }] },
+  // #292：內建規則專用（在手機上讀哪些 App 拿了危險權限，不交給模型）；「手機怪怪的」不包含這個檢查
+  phone_security: { kind: 'phone_security', label: '手機安全', module: null, writes: false, examples: ['我的手機有沒有被監控', '手機是不是中毒了', '檢查手機安全', '有沒有木馬', '有奇怪的 App 嗎', '手機有病毒嗎'], confusions: [{ input: '手機怪怪的', intent: 'phone_check' }, { input: '打開安全設定', intent: 'navigate' }, { input: '幫我檢查手機', intent: 'phone_check' }] },
   needs_cloud: { kind: 'needs_cloud', label: '分析', module: 'ledger', writes: false, examples: ['這個月日用品為什麼超支？', '幫我比較這三個月的餐飲花費', '下個月預算怎麼抓比較好', '分析一下今年的水電費趨勢', '哪個月花最多'], confusions: [] },
 };
 
@@ -176,7 +180,7 @@ export const DEFAULT_HELP_LINES: ReadonlyArray<{ module: IntentModule; line: str
 export function helpText(enabled?: (m: IntentModule) => boolean, moduleLines: ReadonlyArray<{ module: IntentModule; line: string }> = DEFAULT_HELP_LINES): string {
   const on = (m: IntentModule) => !enabled || enabled(m);
   // 全家共用（不屬於模組）：通訊錄聯絡（#106）、開畫面與小工具
-  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人、留言給全家（「打給陳師傅」「傳 LINE 給媽媽」「跟全家說今晚吃火鍋」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）', '檢查手機設定（「手機沒聲音」「螢幕好暗」「手機怪怪的」）', '念給你聽或放大看（「幫我念這張」「藥袋怎麼吃」「放大鏡」）'];
+  const lines = [...moduleLines.filter((l) => on(l.module)).map((l) => l.line), '打電話或傳訊息給聯絡人、留言給全家（「打給陳師傅」「傳 LINE 給媽媽」「跟全家說今晚吃火鍋」）', '開畫面或小工具（「開家計簿」「計時 10 分鐘」）', '檢查手機設定（「手機沒聲音」「螢幕好暗」「手機怪怪的」）', '念給你聽或放大看（「幫我念這張」「藥袋怎麼吃」「放大鏡」）', '檢查手機有沒有可疑的 App（「手機有沒有被監控」「有沒有木馬」）'];
   return `我可以幫你：\n${lines.map((l) => `・${l}`).join('\n')}\n寫入前都會先讓你確認。`;
 }
 

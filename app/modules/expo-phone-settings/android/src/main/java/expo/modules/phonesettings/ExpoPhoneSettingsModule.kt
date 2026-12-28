@@ -1,6 +1,14 @@
 package expo.modules.phonesettings
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationManager
+import android.app.admin.DevicePolicyManager
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.provider.Telephony
+import android.telecom.TelecomManager
+import android.view.accessibility.AccessibilityManager
+import java.security.MessageDigest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -159,6 +167,14 @@ class ExpoPhoneSettingsModule : Module() {
     "keyboard" -> Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
     "writeSettings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${ctx.packageName}"))
     "dndAccess" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+    // #292 可疑權限健檢
+    "developer" -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+    "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+    "unknownSources" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+    "privacy" -> Intent(Settings.ACTION_PRIVACY_SETTINGS)
+    "defaultApps" -> Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+    "deviceAdmin" -> Intent().setClassName("com.android.settings", "com.android.settings.DeviceAdminSettings")
+    "notificationAccess" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
     else -> null
   }
 
@@ -166,7 +182,61 @@ class ExpoPhoneSettingsModule : Module() {
   private fun fallback(kind: String): Intent = when (kind) {
     "dnd" -> Intent(Settings.ACTION_SOUND_SETTINGS)
     "font" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    "developer", "deviceAdmin" -> Intent(Settings.ACTION_SECURITY_SETTINGS)
+    "privacy", "overlay", "unknownSources", "defaultApps", "notificationAccess" -> Intent(Settings.ACTION_APPLICATION_SETTINGS)
     else -> Intent(Settings.ACTION_SETTINGS)
+  }
+
+  // ── #292 可疑權限健檢：只讀拿了危險權限的 App（不申請 QUERY_ALL_PACKAGES，靠 <queries> 看得到這幾類） ──
+
+  /** 一個 App 的名稱、安裝來源、安裝日期、簽章雜湊；看不到（套件可見性）時只給套件名稱 */
+  private fun appInfo(pkg: String): Map<String, Any?> {
+    val pm = ctx.packageManager
+    return try {
+      val ai = pm.getApplicationInfo(pkg, 0)
+      val pi = if (Build.VERSION.SDK_INT >= 28) pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES) else @Suppress("DEPRECATION") pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+      val installer = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(pkg).installingPackageName else @Suppress("DEPRECATION") pm.getInstallerPackageName(pkg)
+      }.getOrNull()
+      val signer = if (Build.VERSION.SDK_INT >= 28) pi.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }?.firstOrNull() else @Suppress("DEPRECATION") pi.signatures?.firstOrNull()
+      val cert = signer?.let { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }
+      mapOf(
+        "pkg" to pkg,
+        "label" to pm.getApplicationLabel(ai).toString(),
+        "installer" to installer,
+        "system" to ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0),
+        "installedAt" to pi.firstInstallTime.toDouble(),
+        "cert" to cert,
+      )
+    } catch (e: Exception) {
+      mapOf("pkg" to pkg, "label" to pkg, "installer" to null, "system" to false, "installedAt" to null, "cert" to null)
+    }
+  }
+
+  private fun readSecurity(): Map<String, Any?> {
+    val out = mutableMapOf<String, Any?>()
+    runCatching {
+      val am = ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+      val pkgs = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).mapNotNull { it.resolveInfo?.serviceInfo?.packageName }.toMutableSet()
+      // 服務列表看不到的（套件可見性）用設定值補上
+      Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.split(':')?.mapNotNull { it.substringBefore('/').takeIf { p -> p.isNotBlank() } }?.let { pkgs.addAll(it) }
+      out["accessibility"] = pkgs.filter { it != ctx.packageName }.map { appInfo(it) }
+    }
+    runCatching {
+      val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+      out["admins"] = (dpm.activeAdmins ?: emptyList()).map { it.packageName }.distinct().map { appInfo(it) }
+    }
+    runCatching { out["sms"] = Telephony.Sms.getDefaultSmsPackage(ctx)?.let { appInfo(it) } }
+    runCatching { out["dialer"] = (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage?.let { appInfo(it) } }
+    runCatching { out["adb"] = Settings.Global.getInt(ctx.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1 }
+    runCatching { out["devOptions"] = Settings.Global.getInt(ctx.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1 }
+    // 通知存取：不是公開 API，新版 Android 可能讀不到（讀不到就不給，畫面改引導）
+    runCatching {
+      Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")?.let { v ->
+        out["notification"] = v.split(':').mapNotNull { it.substringBefore('/').takeIf { p -> p.isNotBlank() } }.distinct().filter { it != ctx.packageName }.map { appInfo(it) }
+      }
+    }
+    return out
   }
 
   override fun definition() = ModuleDefinition {
@@ -226,6 +296,12 @@ class ExpoPhoneSettingsModule : Module() {
     AsyncFunction("showInputPicker") {
       runCatching { (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }.isSuccess
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("getSecurityState") { readSecurity() }
+
+    Function("openAppInfo") { pkg: String ->
+      start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
+    }
 
     Function("openPanel") { kind: String ->
       val intent = panelIntent(kind) ?: return@Function false

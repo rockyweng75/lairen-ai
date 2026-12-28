@@ -319,7 +319,7 @@ describe('#108 模型輸出 schema', () => {
   it('系統指令列出所有意圖', () => {
     const sys = intentSystemPrompt(today);
     // #289 phone_check、#291 read_aloud 只用內建規則，不列給模型
-    for (const k of INTENTS) if (k !== 'phone_check' && k !== 'read_aloud') expect(sys).toContain(k);
+    for (const k of INTENTS) if (k !== 'phone_check' && k !== 'read_aloud' && k !== 'phone_security') expect(sys).toContain(k);
     expect(sys).not.toContain('phone_check');
     expect(sys.length).toBeLessThan(2400); // Gemini Nano 輸入上限約 4000 tokens，留空間給輸入
   });
