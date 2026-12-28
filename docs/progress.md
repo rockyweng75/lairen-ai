@@ -1300,3 +1300,10 @@
 - 隱私權政策 1.2.11 補 3.18、security.md §17
 - 驗證：shared 1257 項、app 731 項、tsc、expo export web、e2e intents
 
+## 2026-12-28 重構：session.tsx 拆分（行為不變）
+- `app/src/data/session.tsx` 999 → 292 行，只留載入、寫入、收紀錄、建立／離開家庭與組成 `useSession()`；對外型別與匯入路徑不變
+- 共用核心 `sessionCore.ts`（本機資料、寫入、祕密的 ref 與小工具）；各部分：`useSessionSync`、`useSyncSettings`、`useJoinHousehold`、`useInvites`、`usePersonalKeys`、`useKeyRotation`、`useHouseholdSecurity`、`useDeviceIdentity`、`useDirectMessages`
+- 12-14 暫不拆的「家庭規則與換金鑰互相依賴」：排除裝置的判斷抽成 `useDeviceExclusions` 先建立，兩邊共用
+- 注意：session.tsx 內 hook 的呼叫順序＝效果執行順序，不要任意調換；`openPersonal`／`openPrivate`／`openDirect` 每次重算要換新識別（畫面以它們為 memo 相依）
+- 新增 `session.test.tsx` 5 項（重構前的版本也通過）
+- 驗證：app 737 項、tsc、expo export web；同步、金鑰、加入、安全相關 e2e 17 支，重構前後輸出一致
