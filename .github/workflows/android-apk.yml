@@ -100,6 +100,16 @@ jobs:
             console.log("Google 用戶端 ID：android " + (g.androidClientId ? "已設定" : "未設定") + "、web " + (g.webClientId ? "已設定" : "未設定"));
           '
 
+      # 網頁版跟 APK 一起放進成品（同一個 commit、同樣的 Google 用戶端 ID），解壓後放到任何靜態主機
+      - name: 網頁版建置
+        working-directory: app
+        env:
+          EXPO_OFFLINE: '1'
+        run: |
+          npx expo export --platform web
+          (cd dist && zip -qr "$GITHUB_WORKSPACE/lairen-ai-web.zip" .)
+          rm -rf dist
+
       - name: expo prebuild
         working-directory: app
         run: npx expo prebuild -p android --clean --no-install
@@ -134,8 +144,10 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
-          name: lairen-ai-${{ env.BUILD_TYPE }}-apk
-          path: ${{ steps.apk.outputs.path }}
+          name: lairen-ai-${{ env.BUILD_TYPE }}
+          path: |
+            ${{ steps.apk.outputs.path }}
+            lairen-ai-web.zip
           retention-days: 14
           if-no-files-found: error
 
@@ -170,16 +182,19 @@ jobs:
             if [ ${#target[@]} -gt 0 ]; then
               gh api -X PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             fi
-            gh release upload "$tag" "$asset" --repo "$repo" --clobber
+            gh release upload "$tag" "$asset" lairen-ai-web.zip --repo "$repo" --clobber
             gh release edit "$tag" --repo "$repo" --title "$title" --notes "$notes" --prerelease --latest=false
           else
-            gh release create "$tag" "$asset" --repo "$repo" "${target[@]}" --title "$title" --notes "$notes" --prerelease --latest=false
+            gh release create "$tag" "$asset" lairen-ai-web.zip --repo "$repo" "${target[@]}" --title "$title" --notes "$notes" --prerelease --latest=false
           fi
           echo "載點：${GITHUB_SERVER_URL}/${repo}/releases/download/${tag}/${asset}" >> "$GITHUB_STEP_SUMMARY"
+          echo "網頁版：${GITHUB_SERVER_URL}/${repo}/releases/download/${tag}/lairen-ai-web.zip" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 附到 GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.apk.outputs.path }}
+          files: |
+            ${{ steps.apk.outputs.path }}
+            lairen-ai-web.zip
           generate_release_notes: true
