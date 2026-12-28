@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    ＃111-B：只有用建置旗標（lairen.appFunctions=true）打包時才用這份 manifest。
+    LairenAppFunctionService 由 appfunctions-compiler（KSP）產生；XML 描述檔產生在 APK 的 assets。
+    只有系統的手機 AI（持有 EXECUTE_APP_FUNCTIONS 的代理，例如 Gemini）能綁定（BIND_APP_FUNCTION_SERVICE）。
+  -->
+  <application>
+    <service
+      android:name="expo.modules.appfunctions.LairenAppFunctionService"
+      android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+      android:exported="true">
+      <property
+        android:name="android.app.appfunctions.schema"
+        android:value="app_functions_schema.xsd" />
+      <property
+        android:name="android.app.appfunctions.v2"
+        android:value="lairen_app_functions.xml" />
+      <property
+        android:name="android.app.appfunctions"
+        android:value="lairen_app_functions-v1.xml" />
+      <intent-filter>
+        <action android:name="android.app.appfunctions.AppFunctionService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

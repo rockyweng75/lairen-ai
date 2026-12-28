@@ -18,7 +18,7 @@
 - #105 映像第一次發布到 GHCR 後，擁有者需到 GitHub Packages 把 `lairen-relay` 設為公開
 - 待確認：#165 電動機車牌照稅沿用電動車免徵（使用牌照稅法第 5 條至 2030-12-31），官方網站雲端連不到未重新查證；#81 未查證：養管費汽車 4201cc 以上、機車、營業用，小規模營業稅期間（官方網站雲端連不到）
 - 個人帳發票中獎推播在個人帳上鎖時仍顯示金額（既有行為，#109 審查時發現），之後一併改為通用文字
-- #105-B 新增原生模組 expo-lan-discovery（app/modules）、#133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics、#289 新增原生模組 expo-phone-settings：需 `npx expo prebuild --clean` 重建 APK
+- #105-B 新增原生模組 expo-lan-discovery（app/modules）、#133 新增 expo-calendar、#139 新增原生模組 expo-device-identity、#147 新增 react-native-webview、expo-sensors、expo-media-library、react-native-view-shot、#156 新增 expo-haptics、#289 新增原生模組 expo-phone-settings、#111-B 新增原生模組 expo-app-functions：需 `npx expo prebuild --clean` 重建 APK
 - #147 電子寵物與帶寵物出門：已合併；待實機確認舞台動畫、AR 轉動方向與比例、合照位置、計步與定位（見 handoff「電子寵物」）。改了 `packages/shared/src/petArt.ts` 或 `app/pet-stage/engine.js` 要執行 `npm run gen:pet-stage -w app`
 - #156 寵物手指互動：已合併；待實機確認舞台與頁面捲動的手勢協調、震動、擊掌位置、甩球手感、AR 手勢（見 handoff「電子寵物」#156）
 - PR #162 AR 優化（透視投影、遠近縮放、One-Euro 濾波、看合照時暫停相機）與表情狀態（自己寵物的生理狀態、病倒躺著、合照選表情）：已合併；待實機確認（見 handoff「電子寵物」）
@@ -87,7 +87,7 @@
 9. ~~#165-B 強制險過期警示、車輛停用／已出售~~（PR #175 已合併；待實機：首頁警示卡左滑、通知重複提醒頻率）
 10. ~~#95 親友圈後續：贈送、徵求、合購~~（擁有者 2026-12-13 決定不做，issue 已關閉；借用維持）
 11. ~~#104-A 家庭訊息（走現有同步、端對端加密、已讀、私訊）~~（PR #175 已合併；待實機：推播、鍵盤、雲端硬碟延遲）；#104-B 區網直連／Nearby 需原生模組與實機，另開 PR
-12. #111-B Android AppFunctions 原生註冊（111-A 已完成；`appFnBridge` 接原生模組，實機驗證）
+12. #111-B Android AppFunctions 原生殼（2026-12-28 實作，分支 claude/brave-feynman-9z57pn，尚未開 PR）：新原生模組 expo-app-functions、建置旗標（線上打包勾選 `appFunctions`，預設不打包）；待實機：Android 16 以上 Gemini 呼叫
 13. ~~#181 @noble 2 遷移~~（PR #188 已合併；待實機：Hermes 載入、同步配對、備份還原、Key Attestation、PIN）；~~#182 TypeScript 7 遷移~~（已關閉）
 
 - 用餐平日／假日設定與臨時統計（飲料、宵夜）已合併（PR #163）；待實機：假日早餐提醒、臨時統計推播與複製清單、補班／國定假日判斷
