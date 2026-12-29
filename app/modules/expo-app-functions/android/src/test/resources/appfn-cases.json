@@ -1,0 +1,1174 @@
+{
+  "snapshots": {
+    "full": {
+      "v": 1,
+      "at": "2026-12-28T08:00:00.000Z",
+      "today": "2026-12-28",
+      "enabled": true,
+      "modules": [
+        "inventory",
+        "life",
+        "plans",
+        "ledger"
+      ],
+      "stock": [
+        {
+          "name": "衛生紙",
+          "qty": 3,
+          "unit": "包",
+          "place": "儲藏室 › 上層",
+          "tags": [
+            "日用品"
+          ]
+        },
+        {
+          "name": "廚房紙巾",
+          "qty": 1.5,
+          "unit": "捲",
+          "place": null
+        },
+        {
+          "name": "Coffee 豆",
+          "qty": 0.25,
+          "unit": "kg",
+          "place": "廚房"
+        },
+        {
+          "name": "洗衣精",
+          "qty": 0,
+          "unit": "瓶",
+          "place": "陽台",
+          "tags": [
+            "清潔"
+          ]
+        }
+      ],
+      "search": [
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙",
+          "sub": "還有 3 包"
+        },
+        {
+          "m": "inventory",
+          "kind": "設備",
+          "title": "冷氣",
+          "sub": ""
+        },
+        {
+          "m": "plans",
+          "kind": "行程",
+          "title": "回診",
+          "sub": "2027/01/03"
+        },
+        {
+          "m": "ledger",
+          "kind": "固定支出",
+          "title": "電費",
+          "sub": "每期 5 日"
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙補充包",
+          "sub": "還有 2 包"
+        }
+      ],
+      "upcoming": [
+        {
+          "m": "inventory",
+          "date": "2026-12-29",
+          "title": "牛奶到期"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-03 09:30",
+          "title": "回診"
+        },
+        {
+          "m": "ledger",
+          "date": "2027-01-05",
+          "title": "繳電費"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-20",
+          "title": "家庭聚餐"
+        }
+      ],
+      "life": {
+        "weather": "台北市今天多雲，18–23 度，降雨機率 20%。",
+        "oil": "92 無鉛 29.1 元"
+      }
+    },
+    "off": {
+      "v": 1,
+      "at": "2026-12-28T08:00:00.000Z",
+      "today": "2026-12-28",
+      "enabled": false,
+      "modules": [],
+      "stock": [
+        {
+          "name": "衛生紙",
+          "qty": 3,
+          "unit": "包",
+          "place": "儲藏室 › 上層",
+          "tags": [
+            "日用品"
+          ]
+        },
+        {
+          "name": "廚房紙巾",
+          "qty": 1.5,
+          "unit": "捲",
+          "place": null
+        },
+        {
+          "name": "Coffee 豆",
+          "qty": 0.25,
+          "unit": "kg",
+          "place": "廚房"
+        },
+        {
+          "name": "洗衣精",
+          "qty": 0,
+          "unit": "瓶",
+          "place": "陽台",
+          "tags": [
+            "清潔"
+          ]
+        }
+      ],
+      "search": [
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙",
+          "sub": "還有 3 包"
+        },
+        {
+          "m": "inventory",
+          "kind": "設備",
+          "title": "冷氣",
+          "sub": ""
+        },
+        {
+          "m": "plans",
+          "kind": "行程",
+          "title": "回診",
+          "sub": "2027/01/03"
+        },
+        {
+          "m": "ledger",
+          "kind": "固定支出",
+          "title": "電費",
+          "sub": "每期 5 日"
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙補充包",
+          "sub": "還有 2 包"
+        }
+      ],
+      "upcoming": [
+        {
+          "m": "inventory",
+          "date": "2026-12-29",
+          "title": "牛奶到期"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-03 09:30",
+          "title": "回診"
+        },
+        {
+          "m": "ledger",
+          "date": "2027-01-05",
+          "title": "繳電費"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-20",
+          "title": "家庭聚餐"
+        }
+      ],
+      "life": {
+        "weather": "台北市今天多雲，18–23 度，降雨機率 20%。",
+        "oil": "92 無鉛 29.1 元"
+      }
+    },
+    "none": {
+      "v": 1,
+      "at": "2026-12-28T08:00:00.000Z",
+      "today": "2026-12-28",
+      "enabled": true,
+      "modules": [],
+      "stock": [
+        {
+          "name": "衛生紙",
+          "qty": 3,
+          "unit": "包",
+          "place": "儲藏室 › 上層",
+          "tags": [
+            "日用品"
+          ]
+        },
+        {
+          "name": "廚房紙巾",
+          "qty": 1.5,
+          "unit": "捲",
+          "place": null
+        },
+        {
+          "name": "Coffee 豆",
+          "qty": 0.25,
+          "unit": "kg",
+          "place": "廚房"
+        },
+        {
+          "name": "洗衣精",
+          "qty": 0,
+          "unit": "瓶",
+          "place": "陽台",
+          "tags": [
+            "清潔"
+          ]
+        }
+      ],
+      "search": [
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙",
+          "sub": "還有 3 包"
+        },
+        {
+          "m": "inventory",
+          "kind": "設備",
+          "title": "冷氣",
+          "sub": ""
+        },
+        {
+          "m": "plans",
+          "kind": "行程",
+          "title": "回診",
+          "sub": "2027/01/03"
+        },
+        {
+          "m": "ledger",
+          "kind": "固定支出",
+          "title": "電費",
+          "sub": "每期 5 日"
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙補充包",
+          "sub": "還有 2 包"
+        }
+      ],
+      "upcoming": [
+        {
+          "m": "inventory",
+          "date": "2026-12-29",
+          "title": "牛奶到期"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-03 09:30",
+          "title": "回診"
+        },
+        {
+          "m": "ledger",
+          "date": "2027-01-05",
+          "title": "繳電費"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-20",
+          "title": "家庭聚餐"
+        }
+      ],
+      "life": {
+        "weather": "台北市今天多雲，18–23 度，降雨機率 20%。",
+        "oil": "92 無鉛 29.1 元"
+      }
+    },
+    "invOnly": {
+      "v": 1,
+      "at": "2026-12-28T08:00:00.000Z",
+      "today": "2026-12-28",
+      "enabled": true,
+      "modules": [
+        "inventory"
+      ],
+      "stock": [
+        {
+          "name": "衛生紙",
+          "qty": 3,
+          "unit": "包",
+          "place": "儲藏室 › 上層",
+          "tags": [
+            "日用品"
+          ]
+        },
+        {
+          "name": "廚房紙巾",
+          "qty": 1.5,
+          "unit": "捲",
+          "place": null
+        },
+        {
+          "name": "Coffee 豆",
+          "qty": 0.25,
+          "unit": "kg",
+          "place": "廚房"
+        },
+        {
+          "name": "洗衣精",
+          "qty": 0,
+          "unit": "瓶",
+          "place": "陽台",
+          "tags": [
+            "清潔"
+          ]
+        }
+      ],
+      "search": [
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙",
+          "sub": "還有 3 包"
+        },
+        {
+          "m": "inventory",
+          "kind": "設備",
+          "title": "冷氣",
+          "sub": ""
+        },
+        {
+          "m": "plans",
+          "kind": "行程",
+          "title": "回診",
+          "sub": "2027/01/03"
+        },
+        {
+          "m": "ledger",
+          "kind": "固定支出",
+          "title": "電費",
+          "sub": "每期 5 日"
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "衛生紙補充包",
+          "sub": "還有 2 包"
+        }
+      ],
+      "upcoming": [
+        {
+          "m": "inventory",
+          "date": "2026-12-29",
+          "title": "牛奶到期"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-03 09:30",
+          "title": "回診"
+        },
+        {
+          "m": "ledger",
+          "date": "2027-01-05",
+          "title": "繳電費"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-20",
+          "title": "家庭聚餐"
+        }
+      ],
+      "life": {
+        "weather": "台北市今天多雲，18–23 度，降雨機率 20%。",
+        "oil": "92 無鉛 29.1 元"
+      }
+    },
+    "missing": null,
+    "many": {
+      "v": 1,
+      "at": "2026-12-28T08:00:00.000Z",
+      "today": "2026-12-28",
+      "enabled": true,
+      "modules": [
+        "inventory",
+        "life",
+        "plans",
+        "ledger"
+      ],
+      "stock": [
+        {
+          "name": "衛生紙",
+          "qty": 3,
+          "unit": "包",
+          "place": "儲藏室 › 上層",
+          "tags": [
+            "日用品"
+          ]
+        },
+        {
+          "name": "廚房紙巾",
+          "qty": 1.5,
+          "unit": "捲",
+          "place": null
+        },
+        {
+          "name": "Coffee 豆",
+          "qty": 0.25,
+          "unit": "kg",
+          "place": "廚房"
+        },
+        {
+          "name": "洗衣精",
+          "qty": 0,
+          "unit": "瓶",
+          "place": "陽台",
+          "tags": [
+            "清潔"
+          ]
+        }
+      ],
+      "search": [
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙0",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙1",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙2",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙3",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙4",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙5",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙6",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙7",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙8",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙9",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙10",
+          "sub": ""
+        },
+        {
+          "m": "inventory",
+          "kind": "物品",
+          "title": "紙11",
+          "sub": ""
+        }
+      ],
+      "upcoming": [
+        {
+          "m": "inventory",
+          "date": "2026-12-29",
+          "title": "牛奶到期"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-03 09:30",
+          "title": "回診"
+        },
+        {
+          "m": "ledger",
+          "date": "2027-01-05",
+          "title": "繳電費"
+        },
+        {
+          "m": "plans",
+          "date": "2027-01-20",
+          "title": "家庭聚餐"
+        }
+      ],
+      "life": {
+        "weather": "台北市今天多雲，18–23 度，降雨機率 20%。",
+        "oil": "92 無鉛 29.1 元"
+      }
+    }
+  },
+  "cases": [
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "衛生紙"
+      },
+      "expect": {
+        "ok": true,
+        "text": "衛生紙：還有 3 包，放在儲藏室 › 上層",
+        "items": [
+          "衛生紙：還有 3 包，放在儲藏室 › 上層"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": " 紙 "
+      },
+      "expect": {
+        "ok": true,
+        "text": "衛生紙：還有 3 包，放在儲藏室 › 上層；廚房紙巾：還有 1.5 捲",
+        "items": [
+          "衛生紙：還有 3 包，放在儲藏室 › 上層",
+          "廚房紙巾：還有 1.5 捲"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "coffee豆"
+      },
+      "expect": {
+        "ok": true,
+        "text": "Coffee 豆：還有 0.25 kg，放在廚房",
+        "items": [
+          "Coffee 豆：還有 0.25 kg，放在廚房"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "清潔"
+      },
+      "expect": {
+        "ok": true,
+        "text": "洗衣精：還有 0 瓶，放在陽台",
+        "items": [
+          "洗衣精：還有 0 瓶，放在陽台"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "醬油"
+      },
+      "expect": {
+        "ok": false,
+        "code": "noData",
+        "message": "來人裡沒有「醬油」"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "searchAll",
+      "args": {
+        "q": "衛生紙"
+      },
+      "expect": {
+        "ok": true,
+        "text": "物品・衛生紙（還有 3 包）；物品・衛生紙補充包（還有 2 包）",
+        "items": [
+          "物品・衛生紙（還有 3 包）",
+          "物品・衛生紙補充包（還有 2 包）"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "searchAll",
+      "args": {
+        "q": "2027"
+      },
+      "expect": {
+        "ok": true,
+        "text": "行程・回診（2027/01/03）",
+        "items": [
+          "行程・回診（2027/01/03）"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "searchAll",
+      "args": {
+        "q": "沒有的東西"
+      },
+      "expect": {
+        "ok": false,
+        "code": "noData",
+        "message": "找不到「沒有的東西」"
+      }
+    },
+    {
+      "snap": "many",
+      "fn": "searchAll",
+      "args": {
+        "q": "紙"
+      },
+      "expect": {
+        "ok": true,
+        "text": "物品・紙0；物品・紙1；物品・紙2；物品・紙3；物品・紙4；物品・紙5；物品・紙6；物品・紙7；物品・紙8；物品・紙9",
+        "items": [
+          "物品・紙0",
+          "物品・紙1",
+          "物品・紙2",
+          "物品・紙3",
+          "物品・紙4",
+          "物品・紙5",
+          "物品・紙6",
+          "物品・紙7",
+          "物品・紙8",
+          "物品・紙9"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "lifeInfo",
+      "args": {
+        "kind": "weather"
+      },
+      "expect": {
+        "ok": true,
+        "text": "台北市今天多雲，18–23 度，降雨機率 20%。"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "lifeInfo",
+      "args": {
+        "kind": "holiday"
+      },
+      "expect": {
+        "ok": false,
+        "code": "noData",
+        "message": "還沒有這項資料，打開來人的生活資訊更新一下"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "lifeInfo",
+      "args": {
+        "kind": "stock"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "kind 只能是 weather、oil、invoice、suspension、holiday"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "upcoming",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "text": "12/29 牛奶到期；1/3 09:30 回診",
+        "items": [
+          "12/29 牛奶到期",
+          "1/3 09:30 回診"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "upcoming",
+      "args": null,
+      "expect": {
+        "ok": true,
+        "text": "12/29 牛奶到期；1/3 09:30 回診",
+        "items": [
+          "12/29 牛奶到期",
+          "1/3 09:30 回診"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "upcoming",
+      "args": {
+        "days": 30
+      },
+      "expect": {
+        "ok": true,
+        "text": "12/29 牛奶到期；1/3 09:30 回診；1/5 繳電費；1/20 家庭聚餐",
+        "items": [
+          "12/29 牛奶到期",
+          "1/3 09:30 回診",
+          "1/5 繳電費",
+          "1/20 家庭聚餐"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "upcoming",
+      "args": {
+        "days": "10"
+      },
+      "expect": {
+        "ok": true,
+        "text": "12/29 牛奶到期；1/3 09:30 回診；1/5 繳電費",
+        "items": [
+          "12/29 牛奶到期",
+          "1/3 09:30 回診",
+          "1/5 繳電費"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "upcoming",
+      "args": {
+        "days": 0
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "days 需在 1–30"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "upcoming",
+      "args": {
+        "days": 2.5
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "days 需在 1–30"
+      }
+    },
+    {
+      "snap": "invOnly",
+      "fn": "upcoming",
+      "args": {
+        "days": 1
+      },
+      "expect": {
+        "ok": true,
+        "text": "12/29 牛奶到期",
+        "items": [
+          "12/29 牛奶到期"
+        ]
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "recordExpense",
+      "args": {
+        "item": "午餐",
+        "amount": 120
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "recordExpense",
+          "args": {
+            "item": "午餐",
+            "amount": 120
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "recordExpense",
+      "args": {
+        "item": "午餐",
+        "amount": "120"
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "recordExpense",
+          "args": {
+            "item": "午餐",
+            "amount": 120
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "recordExpense",
+      "args": {
+        "item": "午餐"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "缺少 amount"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "recordExpense",
+      "args": {
+        "item": "午餐",
+        "amount": 0
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "amount 需在 1–9999999"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "recordPurchase",
+      "args": {
+        "item": "衛生紙",
+        "qty": 2,
+        "unit": "串",
+        "amount": 299
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "recordPurchase",
+          "args": {
+            "item": "衛生紙",
+            "qty": 2,
+            "unit": "串",
+            "amount": 299
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "recordPurchase",
+      "args": {
+        "item": "蘋果",
+        "qty": 1.255
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "recordPurchase",
+          "args": {
+            "item": "蘋果",
+            "qty": 1.25
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "markUsed",
+      "args": {
+        "item": "雞蛋",
+        "qty": "2",
+        "unit": "顆"
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "markUsed",
+          "args": {
+            "item": "雞蛋",
+            "qty": 2,
+            "unit": "顆"
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "addShopping",
+      "args": {
+        "item": "牛奶​\t 鮮奶",
+        "unit": ""
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "addShopping",
+          "args": {
+            "item": "牛奶 鮮奶"
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "addPlan",
+      "args": {
+        "title": "回診",
+        "date": "2027-01-03",
+        "time": "09:30"
+      },
+      "expect": {
+        "ok": true,
+        "text": "已送到來人等待確認，打開來人按確認後才會寫入。",
+        "pending": {
+          "fn": "addPlan",
+          "args": {
+            "title": "回診",
+            "date": "2027-01-03",
+            "time": "09:30"
+          }
+        }
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "addPlan",
+      "args": {
+        "title": "回診",
+        "date": "2027-02-30"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "date 要是 YYYY-MM-DD"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "addPlan",
+      "args": {
+        "title": "回診",
+        "date": "2027-1-3"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "date 要是 YYYY-MM-DD"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "addPlan",
+      "args": {
+        "title": "回診",
+        "date": "2027-01-03",
+        "time": "24:00"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "time 要是 HH:MM"
+      }
+    },
+    {
+      "snap": "invOnly",
+      "fn": "addPlan",
+      "args": {
+        "title": "回診",
+        "date": "2027-01-03"
+      },
+      "expect": {
+        "ok": false,
+        "code": "notGranted",
+        "message": "「家庭計劃」沒有開放給手機 AI，或已上鎖"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "deleteAll",
+      "args": {},
+      "expect": {
+        "ok": false,
+        "code": "unknownFunction",
+        "message": "沒有這個功能"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "衛生紙",
+        "apiKey": "x"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "不接受金鑰或同步設定類參數"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "衛生紙",
+        "color": "紅"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "不認得的參數：color"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "sk-abcdefghijklmnop"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "不接受金鑰或同步設定類參數"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": 3
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "item 要是文字"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一"
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "item 超過 40 字"
+      }
+    },
+    {
+      "snap": "full",
+      "fn": "queryStock",
+      "args": {
+        "item": "   "
+      },
+      "expect": {
+        "ok": false,
+        "code": "invalidArgument",
+        "message": "缺少 item"
+      }
+    },
+    {
+      "snap": "off",
+      "fn": "queryStock",
+      "args": {
+        "item": "衛生紙"
+      },
+      "expect": {
+        "ok": false,
+        "code": "disabled",
+        "message": "來人沒有開放手機 AI 使用，請到來人的設定打開"
+      }
+    },
+    {
+      "snap": "missing",
+      "fn": "queryStock",
+      "args": {
+        "item": "衛生紙"
+      },
+      "expect": {
+        "ok": false,
+        "code": "disabled",
+        "message": "來人沒有開放手機 AI 使用，請到來人的設定打開"
+      }
+    },
+    {
+      "snap": "none",
+      "fn": "searchAll",
+      "args": {
+        "q": "衛生紙"
+      },
+      "expect": {
+        "ok": false,
+        "code": "notGranted",
+        "message": "沒有開放任何模組給手機 AI"
+      }
+    },
+    {
+      "snap": "invOnly",
+      "fn": "lifeInfo",
+      "args": {
+        "kind": "weather"
+      },
+      "expect": {
+        "ok": false,
+        "code": "notGranted",
+        "message": "「生活資訊」沒有開放給手機 AI，或已上鎖"
+      }
+    },
+    {
+      "snap": "invOnly",
+      "fn": "recordExpense",
+      "args": {
+        "item": "午餐",
+        "amount": 120
+      },
+      "expect": {
+        "ok": false,
+        "code": "notGranted",
+        "message": "「家計簿（共用帳）」沒有開放給手機 AI，或已上鎖"
+      }
+    }
+  ]
+}

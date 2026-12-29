@@ -8,6 +8,10 @@ on:
         type: choice
         options: [release, debug]
         default: release
+      appFunctions:
+        description: 打包「讓手機 AI 使用來人」（＃111-B，Android 16 以上的 AppFunctions；實驗中，預設不打包）
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -112,6 +116,8 @@ jobs:
 
       - name: expo prebuild
         working-directory: app
+        env:
+          LAIREN_APPFN: ${{ (github.event_name == 'workflow_dispatch' && inputs.appFunctions) && '1' || '' }}
         run: npx expo prebuild -p android --clean --no-install
 
       - name: Gradle 打包
@@ -127,12 +133,25 @@ jobs:
           task=assembleRelease
           ./gradlew "$task" "-PreactNativeArchitectures=$arch" --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" -Dkotlin.daemon.jvm.options="-Xmx2g"
 
+      # ＃111-B 手機 AI 回答邏輯（Kotlin AppFnCore）與 shared 的對照案例
+      - name: 原生單元測試
+        working-directory: app/android
+        run: ./gradlew :expo-app-functions:testDebugUnitTest --no-daemon
+
       - name: 整理 APK
         id: apk
+        env:
+          LAIREN_APPFN: ${{ (github.event_name == 'workflow_dispatch' && inputs.appFunctions) && '1' || '' }}
         run: |
           f=$(find app/android/app/build/outputs/apk -name '*.apk' | head -n 1)
           [ -n "$f" ] || { echo "::error::找不到 APK"; exit 1; }
           case "$f" in *unsigned*) echo "::error::APK 沒有簽署（$f），手機無法安裝"; exit 1;; esac
+          # ＃111-B：開了「讓手機 AI 使用來人」就要有 AppFunctions 描述檔（KSP 產生，放在 APK 的 assets）
+          if [ "$LAIREN_APPFN" = "1" ]; then
+            for x in lairen_app_functions.xml lairen_app_functions-v1.xml; do
+              unzip -l "$f" | grep -q "assets/$x" || { echo "::error::APK 裡沒有 assets/$x，手機 AI 找不到來人的功能"; exit 1; }
+            done
+          fi
           name="lairen-ai-${BUILD_TYPE}-${GITHUB_REF_NAME//\//-}.apk"
           cp "$f" "$name"
           echo "path=$name" >> "$GITHUB_OUTPUT"
@@ -155,13 +174,15 @@ jobs:
       # 有設定公開的下載專用 repo（變數 RELEASES_REPO＋secret RELEASES_TOKEN）就發布到那裡，不用登入 GitHub 就能下載；
       # 沒設定時發布到本 repo（私人 repo 要登入才能下載）
       # 載點：https://github.com/<目標 repo>/releases/download/<類型>-latest/lairen-ai-<類型>.apk
+      # 只有 main 才更新固定載點；其他分支（驗證用）只留 Artifact，不蓋掉擁有者手機上用的版本
       - name: 發布到測試版 Release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           OWN_TOKEN: ${{ github.token }}
           PUBLIC_REPO: ${{ vars.RELEASES_REPO }}
           PUBLIC_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           SRC: ${{ steps.apk.outputs.path }}
+          LAIREN_APPFN: ${{ inputs.appFunctions && '1' || '' }}
         run: |
           tag="${BUILD_TYPE}-latest"
           asset="lairen-ai-${BUILD_TYPE}.apk"
@@ -173,8 +194,10 @@ jobs:
             if [ -n "$PUBLIC_REPO$PUBLIC_TOKEN" ]; then echo "::warning::RELEASES_REPO 與 RELEASES_TOKEN 要兩個都設定，這次改發布到本 repo"; fi
             repo="$GITHUB_REPOSITORY"; export GH_TOKEN="$OWN_TOKEN"; target=(--target "$GITHUB_SHA")
           fi
+          appfn=""; [ "$LAIREN_APPFN" = "1" ] && appfn="
+          - 含「讓手機 AI 使用來人」（實驗中）"
           notes="自動打包的${BUILD_TYPE}版（每次手動打包都會覆蓋）。
-          - commit：${GITHUB_SHA::7}（${GITHUB_REF_NAME}）
+          - commit：${GITHUB_SHA::7}（${GITHUB_REF_NAME}）${appfn}
           - 打包時間：${now}（台灣時間）"
           title="測試版（${BUILD_TYPE}）${now}"
           # 不刪除重建（剛刪掉的 tag 立刻重建會失敗）：已存在就覆蓋檔案、更新說明；本 repo 另把 tag 移到這次的 commit

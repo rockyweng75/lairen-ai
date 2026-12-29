@@ -1,0 +1,54 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tw.lairen.app'
+version = '0.1.0'
+
+// ＃111-B 建置旗標：gradle.properties 的 lairen.appFunctions=true（由 plugins/withAppFunctions 在 LAIREN_APPFN=1 時寫入）
+// 才打包 AppFunctionService（src/appfn）、androidx.appfunctions 與 KSP 編譯器；預設關閉，APK 不含手機 AI 入口
+def appFunctions = (findProperty('lairen.appFunctions') ?: 'false').toString() == 'true'
+if (appFunctions) {
+  apply plugin: 'com.google.devtools.ksp'
+}
+
+expoModule {
+  v2 true
+}
+
+android {
+  namespace "expo.modules.appfunctions"
+  defaultConfig {
+    minSdkVersion 26
+    buildConfigField "boolean", "LAIREN_APP_FUNCTIONS", appFunctions.toString()
+  }
+  buildFeatures {
+    buildConfig true
+  }
+  sourceSets {
+    main {
+      if (appFunctions) {
+        java.srcDirs += 'src/appfn/java'
+        manifest.srcFile 'src/appfn/AndroidManifest.xml'
+      }
+    }
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  // Android 的 org.json 在單元測試裡是空殼，用 JVM 版
+  testImplementation 'org.json:json:20240303'
+  if (appFunctions) {
+    implementation 'androidx.appfunctions:appfunctions:1.0.0'
+    ksp 'androidx.appfunctions:appfunctions-compiler:1.0.0'
+  }
+}
+
+if (appFunctions) {
+  ksp {
+    // 同時產生 Android 16 平台讀的 v1 描述檔（lairen_app_functions-v1.xml）
+    arg('appfunctions:generateV1Xml', 'true')
+  }
+}
