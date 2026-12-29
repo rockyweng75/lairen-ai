@@ -69,6 +69,7 @@
 - PR #287 已合併（2026-12-28）Logo 重新設計「貓頭鷹管家」（倉鴞心形臉＋大頭小身體、單片眼鏡與領結，芥末黃）：新增 tokens brand-paper／brand-ink／brand-gold，重新產生 App 圖示、自適應圖示（含單色）、啟動畫面、favicon；待實機：各啟動器裁切、Android 13 單色主題圖示、啟動畫面、上鎖畫面 Logo；上架前查商標相似度
 - PR #293 已合併（2026-12-28）#289 手機設定小幫手、#291 看與聽、#292 可疑權限健檢（三個 issue 已關閉）：助手說症狀查 14 項設定、直接調或引導、可復原；念給我聽（手機上辨識＋朗讀）與放大鏡；找出拿了危險權限的陌生 App；新原生模組 expo-phone-settings（需 `npx expo prebuild --clean` 重建 APK，Kotlin 尚未編譯）；隱私權政策 1.2.11；待實機見 handoff「手機設定小幫手」「看與聽」「可疑權限健檢」（含 Google Play 對 `<queries>` 的送審）
 - PR #294 已合併（2026-12-28）：打包 APK 時同時建置網頁版 `lairen-ai-web.zip`，附在測試版 Release、Artifact、`v*` Release（見 docs/apk.md）；下次打包時確認 Release 有網頁版
+- PR #296 已合併（2026-12-29）：#111-B 讓手機 AI 使用來人原生殼（expo-app-functions、androidx.appfunctions 1.0.0＋KSP、Kotlin 回答邏輯與 shared 對照測試）；只有 main 打包會更新測試版 Release；待實機：見 handoff「讓手機 AI 使用來人」
 - PR #254 已合併（2026-12-21）：中繼 0.4.0 權杖證明（請求簽章取代權杖，關閉 #253）；待實機：Android 在家 http 中繼同步與即時通知（不帶權杖）、最高等級（安全晶片）簽章、新舊版 App 與中繼混用、新家庭第二台裝置核准流程、被移除裝置顯示「已被移出」、Synology／QNAP 免費網域與 DuckDNS 步驟；中繼 Docker 映像需重新建置發布 0.4.0；DCO Signed-off-by 未補
 - Actions 大版更新 #67／#68／#153／#154 已合併、#66 已關閉（2026-12-22）；CodeQL 改用 Default setup（repo 已公開）
 - CI 只改文件不跑；APK 只在擁有者要求時打包（repo 公開後 Actions 分鐘數不再受私人 repo 2,000 分鐘限制）
@@ -87,7 +88,7 @@
 9. ~~#165-B 強制險過期警示、車輛停用／已出售~~（PR #175 已合併；待實機：首頁警示卡左滑、通知重複提醒頻率）
 10. ~~#95 親友圈後續：贈送、徵求、合購~~（擁有者 2026-12-13 決定不做，issue 已關閉；借用維持）
 11. ~~#104-A 家庭訊息（走現有同步、端對端加密、已讀、私訊）~~（PR #175 已合併；待實機：推播、鍵盤、雲端硬碟延遲）；#104-B 區網直連／Nearby 需原生模組與實機，另開 PR
-12. #111-B Android AppFunctions 原生殼（2026-12-28 實作，PR #296 待審；分支打包驗證通過）：新原生模組 expo-app-functions、建置旗標（線上打包勾選 `appFunctions`，預設不打包）；待實機：Android 16 以上 Gemini 呼叫
+12. ~~#111-B Android AppFunctions 原生殼~~（PR #296 已合併，#111 已關閉）：新原生模組 expo-app-functions、建置旗標（線上打包勾選 `appFunctions`，預設不打包）；待實機：Android 16 以上 Gemini 呼叫；隱私權政策 1.2.12 存取紀錄改記「手機 AI」（2026-12-29 擁有者決定）
 13. ~~#181 @noble 2 遷移~~（PR #188 已合併；待實機：Hermes 載入、同步配對、備份還原、Key Attestation、PIN）；~~#182 TypeScript 7 遷移~~（已關閉）
 
 - 用餐平日／假日設定與臨時統計（飲料、宵夜）已合併（PR #163）；待實機：假日早餐提醒、臨時統計推播與複製清單、補班／國定假日判斷
