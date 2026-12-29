@@ -50,7 +50,7 @@ export default function PhoneAi() {
             <SettingsRow key={n} icon={APP_FN_DEFS[n].kind === 'read' ? 'search' : 'edit'} label={APP_FN_SHORT[n]} detail={APP_FN_DEFS[n].title} testID={`phone-ai-fn-${n}`} />
           ))}
         </SettingsGroup>
-        <SettingsGroup title="AI 存取紀錄" footer="只記在這台裝置：功能、時間、哪個 App 呼叫、結果；不記問的內容。" testID="phone-ai-log">
+        <SettingsGroup title="AI 存取紀錄" footer="只記在這台裝置：功能、時間、結果，呼叫者記為「手機 AI」；不記問的內容。" testID="phone-ai-log">
           <SettingsRow icon="history" label="記錄每次呼叫" right={sw(s.log, (v) => save({ ...s, log: v }, v ? '已開啟存取紀錄' : '已關閉存取紀錄'), '記錄每次呼叫', 'phone-ai-log-on')} />
           {log.length ? log.slice(0, 50).map((e, i) => (
             <SettingsRow key={`${e.at}-${i}`} icon={e.result === 'ok' ? 'check' : 'close'} label={`${fnName(e.fn)}・${APP_FN_RESULT_LABEL[e.result] ?? e.result}`} detail={`${e.at.slice(0, 16).replace('T', ' ')}・${e.caller || '不明的 App'}`} testID={`phone-ai-log-${i}`} />
