@@ -89,6 +89,7 @@
       "./plugins/withBackupRules",
       "./plugins/withNetworkSecurity",
       "./plugins/withReleaseSigning",
+      "./plugins/withAppFunctions",
       [
         "expo-local-authentication",
         {

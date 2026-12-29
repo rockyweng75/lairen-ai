@@ -452,7 +452,11 @@
 - **輸入驗證**：只接受定義過的參數；文字去控制字元、限長（同連結指令）；數字、日期、時間、列舉限格式；金鑰類參數名稱或看起來像金鑰的值整個拒絕
 - **AI 存取紀錄**：本機 `appfn.log`，只記函式名、時間、呼叫者套件、結果，最多 200 筆；可關閉、可清除
 - **已知限制**：快照以 App 私有檔案存放（不受「標準」等級的資料加密保護，因原生殼要在 App 沒開時讀），內容已最小化；手機 AI 拿到回答後的處理依該服務的政策；快照只在 App 開過後更新，關閉 App 期間的資料變動要等下次打開
-- **狀態（111-A）**：函式層、設定、紀錄、快照與收件匣流程完成；原生註冊（`androidx.appfunctions` 1.0.0、KSP）需實機開發，放在建置旗標，未接上前 `appFnBridge.supported=false`，設定照存、不寫快照
+- **原生殼（111-B，`app/modules/expo-app-functions`）**：`AppFunctionService`（`androidx.appfunctions` 1.0.0，KSP 產生 `LairenAppFunctionService` 與 `assets/lairen_app_functions.xml`）宣告 `android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"`，只有系統綁得到；Android 16（API 36）以上才有。快照、收件匣、紀錄三個檔案放在 `noBackupFilesDir/appfn`（App 私有、不進雲端備份）；快照上限 2 MB、收件匣最多 20 行（App 一次取 5 筆）、紀錄最多 200 行；App 與服務同一個行程、同一把鎖
+- **Kotlin 與 shared 對齊**：驗證與回答在 `AppFnCore.kt`；對照案例 `android/src/test/resources/appfn-cases.json` 由 App 單元測試用 `answerAppFn` 產生並比對（`appFunctionsNative.test.ts`），Kotlin `AppFnCoreTest` 跑同一份（線上打包時執行）。錯誤對應：參數錯→`AppFunctionInvalidArgumentException`、沒有這個功能→`AppFunctionFunctionNotFoundException`、未開放／未授權／上鎖→`AppFunctionDeniedException`、查不到→正常回覆（ok＝false）
+- **呼叫者**：`AppFunctionService` 不把呼叫者套件交給函式，存取紀錄的呼叫者一律記為「手機 AI」
+- **建置旗標**：預設不打包（主 manifest 沒有服務，`registered=false`，App 不寫快照）；線上打包勾選 `appFunctions`（`LAIREN_APPFN=1` → `plugins/withAppFunctions` 加 KSP 與 `lairen.appFunctions=true`）才打包，打包時檢查 APK 有兩個描述檔
+- **狀態**：111-A 函式層與 111-B 原生殼完成；需實機確認系統 AI 實際呼叫（Android 16 以上、Gemini 對第三方 App 開放的情況）
 
 ## 17. 可疑權限健檢（#292，`@home/shared` `ai/phoneSecurity.ts`、`app/src/data/phoneSecurity.ts`、`app/src/features/SecurityCheckCard.tsx`、原生 `app/modules/expo-phone-settings`）
 - **目的**：防家人誤裝木馬或監控 App；只找拿了危險權限的陌生 App，不列出全部已安裝 App、不做黑名單（一般 App 做不到阻擋安裝）
