@@ -1316,6 +1316,11 @@
 - 驗證：對照案例 44 個（App jest 產生並比對 shared；kotlinc 2.2.0 跑 `AppFnCoreTest` 通過，故意改壞會失敗）；Service、Store、Core 對 androidx.appfunctions 1.0.0＋android-37 編譯通過；KSP2 命令列跑 appfunctions-compiler 1.0.0 產生服務與 XML 並編譯通過（9 個函式、選填參數正確）；`expo prebuild` 開／關旗標各一次確認產物；app jest、tsc、web export、e2e phone-ai
 - 需實機：見 handoff「讓手機 AI 使用來人」
 
+## 2026-12-28 修正：桌面小工具顯示被移除裝置之後的紀錄
+- App 關閉時小工具（`localStore.ts` 的 `loadLocal`）直接套用全部紀錄，沒有套用 #52「被移除裝置在移除之後的紀錄不收」，數字和待買清單可能比 App 內多
+- 改成和 App 內共用 `sessionCore.ts` 的 `materializeLocal`；從小工具勾選時也看不到那些項目
+- 測試：`widgets.test.ts` 加 2 項（移除紀錄在本機紀錄裡／只在快照裡），修正前會失敗
+
 ## 2026-12-29 隱私權政策 1.2.12
 - 擁有者決定：「讓手機 AI 使用來人」存取紀錄的呼叫者改寫「手機 AI」（Android 不提供呼叫者，程式本來就這樣記）；3.15 與設定頁 /phone-ai 說明同步修改
 - 小版號，不觸發重新同意；`legal.test.ts` 版本改 1.2.12

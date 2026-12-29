@@ -893,7 +893,7 @@
 - 快速記帳：記住上次的分類、付款方式、共用／個人存在裝置 `ui.lastEntry`（不同步、不寫變更紀錄）；最近 5 筆依建立時間新到舊，類型＋說明＋金額＋分類相同只列一次，金額待補不列；數字鍵不允許開頭 0、最多 8 位
 
 ## 桌面小工具（Android，issue #32）
-`react-native-android-widget`（Expo config plugin）以 JSX 畫小工具；資料讀手機上的同步快照（快照＋本機變更紀錄），不連網、不新增資料表。
+`react-native-android-widget`（Expo config plugin）以 JSX 畫小工具；資料讀手機上的同步快照（快照＋本機變更紀錄，和 App 內用同一套規則：被移除裝置在移除之後的紀錄不套用，#52），不連網、不新增資料表。
 - 資料組裝為純函式（`app/src/data/widgets.ts`）：摘要數字、採購清單項目、載具；畫面在 `app/src/widgets/`（只在 Android 載入：`register.android.ts`、`bridge.android.ts`，網頁版與 iOS 載入空模組）
 - 更新時機：App 每次寫入或收到同步（資料版本變動後 0.4 秒）重畫全部小工具；另設 Android 最短週期 30 分鐘更新（家人同步過來的變更、日期變化）
 - 寫入：小工具內勾選採購清單走 `mutations.toggleShopping`（只有待買項目可勾）。App 開著時交給工作階段寫入；沒開時由背景工作直接附加到本機變更紀錄並遞增流水號（`localStore.commitLocal`），下次同步送出

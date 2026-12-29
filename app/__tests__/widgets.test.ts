@@ -1,4 +1,4 @@
-import { addDays, applyOp, emptyMaterialized, HlcClock, type Op } from '@home/shared';
+import { addDays, applyOp, emptyMaterialized, formatHlc, HlcClock, type Op } from '@home/shared';
 import { dueViews } from '../src/data/history';
 import { homeSummary, itemViews, type ItemRow } from '../src/modules/inventory/data';
 import { shoppingViews } from '../src/modules/ledger/data';
@@ -8,6 +8,7 @@ import { petMutations } from '../src/modules/pet/mutations';
 import { opStore } from '../src/data/opstore';
 import { persist } from '../src/data/persist';
 import { getRow, liveRows, type SyncState } from '../src/data/sync';
+import { snapshotKey } from '../src/data/syncManager';
 import { restockViews } from '../src/modules/inventory/usage';
 import { petWidgetView, type WidgetPet } from '../src/modules/pet/widget';
 import { carrierLink, deepLink, nextCarrier, pickCarrier, WIDGET_LINKS, widgetData, widgetToggle } from '../src/data/widgets';
@@ -229,6 +230,34 @@ describe('桌面小工具：背景寫入', () => {
     await commitLocal((s) => widgetToggle(s, egg.id));
     expect(commit).toHaveBeenCalledTimes(1);
     expect((await currentWidgetData(today)).checkedCount).toBe(1);
+  });
+
+  describe('被移除裝置在移除之後的紀錄不顯示，和 App 內一致（#52）', () => {
+    const lost = (seq: number, id: string, name: string, hlcMs: number): Op =>
+      ({ id: `lost-${seq}`, device: 'lost', seq, hlc: formatHlc({ ms: hlcMs, counter: 0, device: 'lost' }), author: 'm2', entity: 'shopping', entityId: id, kind: 'create', fields: { itemId: null, name, quantity: 1, unit: '個', source: 'Manual', status: 'Pending', checked: false } }) as Op;
+    const T = 1_763_100_000_000;
+    const revoke = { id: 'rv', device: 'other', seq: 1, hlc: formatHlc({ ms: T + 5, counter: 0, device: 'other' }), author: ME, entity: 'deviceRevoke', entityId: 'lost', kind: 'create', fields: { deviceId: 'lost', member: 'm2', upToSeq: 1 } } as Op;
+    const names = async () => (await currentWidgetData(today)).shopping.map((r) => r.name);
+
+    it('移除紀錄在本機紀錄裡', async () => {
+      const { hid } = await seed();
+      await opStore.append(hid, [lost(1, 's-ok', '移除前加的', T), lost(2, 's-late', '移除後加的', T + 1), revoke]);
+      expect(await names()).toContain('移除前加的');
+      expect(await names()).not.toContain('移除後加的');
+      // 看不到的項目也不能從小工具勾選
+      expect(await commitLocal((s) => widgetToggle(s, 's-late'))).toBe('這個項目已經不在待買清單上');
+    });
+
+    it('移除紀錄只在快照裡', async () => {
+      const { d, hid } = await seed();
+      const data = JSON.parse(JSON.stringify(d.m)) as typeof d.m;
+      applyOp(data, revoke);
+      await persist.write(snapshotKey(hid), { vector: { d: d.seq, other: 1 }, data });
+      await opStore.append(hid, [lost(1, 's-ok', '移除前加的', T), lost(2, 's-late', '移除後加的', T + 1)]);
+      expect(await names()).toContain('移除前加的');
+      expect(await names()).not.toContain('移除後加的');
+      await persist.write(snapshotKey(hid), null);
+    });
   });
 
   it('驗證失敗時不寫入', async () => {
