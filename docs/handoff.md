@@ -157,8 +157,10 @@ lairen-ai/
 - [x] 唯讀只回最小欄位（不含價格與金額、私人聯絡人、電話）；不回金鑰、同步設定、其他家庭資料
 - [x] 收件匣重新驗證後在「來人」面板顯示確認卡（「手機 AI 送來 N 件待確認」），按確認才寫入
 - [x] AI 存取紀錄（本機，只記功能、時間、呼叫者、結果；可關閉、清除）；隱私權政策 3.15、docs/security.md §16
-- [ ] 111-B 原生註冊（`androidx.appfunctions` 1.0.0＋KSP、建置旗標）與 Kotlin 回答邏輯
-- 需實機：Android 16 以上、Gemini 說「用來人查衛生紙還有幾包」「用來人記午餐 120」（Pixel／Galaxy）
+- [x] 111-B 原生殼 `app/modules/expo-app-functions`：`AppFunctionService` 9 個函式（`androidx.appfunctions` 1.0.0＋KSP），只讀快照、寫入只進收件匣、每次呼叫記紀錄；放在建置旗標（線上打包勾選 `appFunctions`，預設不打包）
+- [x] Kotlin 回答邏輯 `AppFnCore` 與 shared `answerAppFn` 對照 44 個案例（App 單元測試產生並檢查、Kotlin `AppFnCoreTest` 跑同一份；雲端用 kotlinc 跑過、KSP 產生的服務編譯通過）
+- [x] 設定頁說明不支援的原因：不是 Android、這個 APK 沒打包、Android 15 以下
+- 需實機（勾選 `appFunctions` 打包）：Android 16 以上、Gemini 說「用來人查衛生紙還有幾包」「用來人記午餐 120」（Pixel／Galaxy）；`adb shell cmd app_function list-app-functions` 看得到來人的 9 個函式；關閉總開關或上鎖後手機 AI 被拒絕；記一筆後打開來人出現確認卡；存取紀錄有這次呼叫
 
 **「來人」統一入口**（#107，`features/Lairen.tsx`、`data/lairen.ts`；取代助手分頁與重複入口）
 - [x] 底部分頁（#63 全 App 統一）正中間「來人」按鈕：點一下開半頁面板、按住直接說話；物品頁與設備頁頁首「問來人」

@@ -1300,3 +1300,27 @@
 - 隱私權政策 1.2.11 補 3.18、security.md §17
 - 驗證：shared 1257 項、app 731 項、tsc、expo export web、e2e intents
 
+## 2026-12-28 重構：session.tsx 拆分（行為不變）
+- `app/src/data/session.tsx` 999 → 292 行，只留載入、寫入、收紀錄、建立／離開家庭與組成 `useSession()`；對外型別與匯入路徑不變
+- 共用核心 `sessionCore.ts`（本機資料、寫入、祕密的 ref 與小工具）；各部分：`useSessionSync`、`useSyncSettings`、`useJoinHousehold`、`useInvites`、`usePersonalKeys`、`useKeyRotation`、`useHouseholdSecurity`、`useDeviceIdentity`、`useDirectMessages`
+- 12-14 暫不拆的「家庭規則與換金鑰互相依賴」：排除裝置的判斷抽成 `useDeviceExclusions` 先建立，兩邊共用
+- 注意：session.tsx 內 hook 的呼叫順序＝效果執行順序，不要任意調換；`openPersonal`／`openPrivate`／`openDirect` 每次重算要換新識別（畫面以它們為 memo 相依）
+- 新增 `session.test.tsx` 5 項（重構前的版本也通過）
+- 驗證：app 737 項、tsc、expo export web；同步、金鑰、加入、安全相關 e2e 17 支，重構前後輸出一致
+
+## 2026-12-28 #111-B 讓手機 AI 使用來人（原生殼）
+- 新原生模組 `app/modules/expo-app-functions`：`ExpoAppFunctions`（registered、sdk、writeSnapshot、takeInbox、takeLog）、`AppFnStore`（noBackupFilesDir/appfn 三個檔案）、`AppFnCore`（驗證與回答，與 shared `answerAppFn` 對齊）
+- `src/appfn`（建置旗標才編譯）：`BaseLairenAppFunctionService` 9 個 `@AppFunctionDeclaration`、`LairenReply`；KSP 產生 `LairenAppFunctionService` 與 `assets/lairen_app_functions.xml`（v1 另產生 `-v1.xml`）
+- 建置旗標：`plugins/withAppFunctions`（`LAIREN_APPFN=1` → 根 build.gradle 加 KSP 2.2.0-2.0.2、gradle.properties `lairen.appFunctions=true`）；APK workflow 新增 `appFunctions` 選項、原生單元測試、檢查 APK 有描述檔、Release 說明標示
+- `appFnBridge` 接上原生模組（Android 16 以上且有打包才 supported）；設定頁依原因顯示不支援說明
+- 驗證：對照案例 44 個（App jest 產生並比對 shared；kotlinc 2.2.0 跑 `AppFnCoreTest` 通過，故意改壞會失敗）；Service、Store、Core 對 androidx.appfunctions 1.0.0＋android-37 編譯通過；KSP2 命令列跑 appfunctions-compiler 1.0.0 產生服務與 XML 並編譯通過（9 個函式、選填參數正確）；`expo prebuild` 開／關旗標各一次確認產物；app jest、tsc、web export、e2e phone-ai
+- 需實機：見 handoff「讓手機 AI 使用來人」
+
+## 2026-12-28 修正：桌面小工具顯示被移除裝置之後的紀錄
+- App 關閉時小工具（`localStore.ts` 的 `loadLocal`）直接套用全部紀錄，沒有套用 #52「被移除裝置在移除之後的紀錄不收」，數字和待買清單可能比 App 內多
+- 改成和 App 內共用 `sessionCore.ts` 的 `materializeLocal`；從小工具勾選時也看不到那些項目
+- 測試：`widgets.test.ts` 加 2 項（移除紀錄在本機紀錄裡／只在快照裡），修正前會失敗
+
+## 2026-12-29 隱私權政策 1.2.12
+- 擁有者決定：「讓手機 AI 使用來人」存取紀錄的呼叫者改寫「手機 AI」（Android 不提供呼叫者，程式本來就這樣記）；3.15 與設定頁 /phone-ai 說明同步修改
+- 小版號，不觸發重新同意；`legal.test.ts` 版本改 1.2.12

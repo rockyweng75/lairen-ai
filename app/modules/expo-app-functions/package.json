@@ -1,0 +1,7 @@
+{
+  "name": "expo-app-functions",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "description": "＃111-B 讓手機 AI 使用來人：Android AppFunctions 原生殼（快照、收件匣、存取紀錄；AppFunctionService 只在建置旗標 lairen.appFunctions=true 時打包，Android 16 以上）"
+}

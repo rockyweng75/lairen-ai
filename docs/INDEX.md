@@ -51,7 +51,7 @@
 - L1000 支持開發、未來計畫、許願板（#55-A）
 - L1011 使用聲明與法律文件（#90）
 
-## docs/security.md（68 KB，466 行）
+## docs/security.md（69 KB，470 行）
 
 - L7 1. 資產
 - L27 2. 威脅與防護
@@ -102,7 +102,7 @@
   - L432 14.4 信任的自架環境（`householdRule.trustedSelfHost`）
 - L440 15. 家庭訊息（issue 104-A）
 - L447 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
-- L457 17. 可疑權限健檢（#292，`@home/shared` `ai/phoneSecurity.ts`、`app/src/data/phoneSecurity.ts`、`app/src/features/SecurityCheckCard.tsx`、原生 `app/modules/expo-phone-settings`）
+- L461 17. 可疑權限健檢（#292，`@home/shared` `ai/phoneSecurity.ts`、`app/src/data/phoneSecurity.ts`、`app/src/features/SecurityCheckCard.tsx`、原生 `app/modules/expo-phone-settings`）
 
 ## docs/sync-design.md（34 KB，264 行）
 
@@ -127,7 +127,7 @@
 - L247 8. 實作狀態（2026-11-13）
 - L261 9. 待確認
 
-## docs/handoff.md（69 KB，597 行）
+## docs/handoff.md（70 KB，599 行）
 
 - L6 1. 範圍與里程碑
 - L20 2. 專案結構
@@ -135,24 +135,24 @@
 - L49 4. API 清單
 - L78 5. 畫面對照與驗收條件
   - L82 共用
-  - L244 居家倉管
-  - L292 家計簿
-  - L318 家庭計劃
-  - L376 車輛管理
-  - L412 生活資訊
-  - L428 通訊錄（#106）
-  - L440 家庭訊息（issue 104-A，`/messages`）
-  - L452 電子寵物（#147）
-  - L526 日常小工具（#65-A，`/tools`）
-  - L542 支持開發、未來計畫、許願板（#55-A，`/support`）
-  - L553 Android 小工具（Widget）
-- L557 6. 測試重點
-- L564 7. CLAUDE.md 草稿
-- L571 必讀
-- L576 規則
-- L585 指令
-- L589 完成定義
-- L594 8. 給 Claude Code 的第一個任務（建議）
+  - L246 居家倉管
+  - L294 家計簿
+  - L320 家庭計劃
+  - L378 車輛管理
+  - L414 生活資訊
+  - L430 通訊錄（#106）
+  - L442 家庭訊息（issue 104-A，`/messages`）
+  - L454 電子寵物（#147）
+  - L528 日常小工具（#65-A，`/tools`）
+  - L544 支持開發、未來計畫、許願板（#55-A，`/support`）
+  - L555 Android 小工具（Widget）
+- L559 6. 測試重點
+- L566 7. CLAUDE.md 草稿
+- L573 必讀
+- L578 規則
+- L587 指令
+- L591 完成定義
+- L596 8. 給 Claude Code 的第一個任務（建議）
 
 ## docs/feedback.md（13 KB，145 行）
 
@@ -175,7 +175,7 @@
   - L128 公開 JSON
   - L137 擁有者操作
 
-## docs/progress.md（191 KB，1303 行）
+## docs/progress.md（194 KB，1327 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -322,3 +322,7 @@
 - L1280 2026-12-28 #289 手機設定小幫手
 - L1288 2026-12-28 #291 看與聽
 - L1295 2026-12-28 #292 可疑權限健檢
+- L1303 2026-12-28 重構：session.tsx 拆分（行為不變）
+- L1311 2026-12-28 #111-B 讓手機 AI 使用來人（原生殼）
+- L1319 2026-12-28 修正：桌面小工具顯示被移除裝置之後的紀錄
+- L1324 2026-12-29 隱私權政策 1.2.12

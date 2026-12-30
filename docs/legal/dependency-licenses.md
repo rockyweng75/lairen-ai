@@ -16,4 +16,4 @@
 
 ## 可選擇寬鬆授權的雙授權套件
 
-- node-forge 1.4.5：(BSD-3-Clause OR GPL-2.0)（選用非 GPL 的授權即可）
+- node-forge 1.6.0：(BSD-3-Clause OR GPL-2.0)（選用非 GPL 的授權即可）
