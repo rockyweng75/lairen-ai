@@ -1,6 +1,6 @@
 // 工作階段（SessionProvider）各部分共用的核心：本機資料、寫入、裝置上的祕密。
 // session.tsx 建立一份（識別固定不變），交給 useSessionSync、useKeyRotation 等 hook 使用。
-import { emptyMaterialized, materialize, type DeviceKeyPair, type HlcClock, type Materialized, type RelaySigner } from '@home/shared';
+import { emptyMaterialized, materialize, type DeviceKeyPair, type HlcClock, type Materialized, type Op, type RelaySigner } from '@home/shared';
 import type { MutableRefObject } from 'react';
 import { opFilter } from './householdRotation';
 import type { Profile } from './localStore';
@@ -41,14 +41,20 @@ export interface SessionView {
 /** 快照（若有）當作資料基底；複製一份，之後就地套用紀錄不會改到快照 */
 export const snapshotBase = (snap: SnapshotStore | null): Materialized => (snap ? (JSON.parse(JSON.stringify(snap.data)) as Materialized) : emptyMaterialized());
 
+/** 快照＋本機紀錄算出資料（App 內與桌面小工具共用）；被移除裝置在移除之後的紀錄不套用（#52） */
+export function materializeLocal(snap: SnapshotStore | null, ops: Op[]): Materialized {
+  const base = snapshotBase(snap);
+  return materialize(ops.filter(opFilter({ entities: base.entities }, ops)), base);
+}
+
 /**
- * 用快照＋本機紀錄重算目前資料；被移除裝置在移除之後的紀錄不套用（#52）。
+ * 用快照＋本機紀錄重算目前資料。
  * 讀完紀錄後同步換上 mat（不回傳給呼叫端再指定），避免中間寫入的紀錄被蓋掉。
  */
 export async function reloadMaterialized(mat: MutableRefObject<Materialized>, hid: string): Promise<void> {
-  const base = snapshotBase(await persist.read<SnapshotStore>(snapshotKey(hid)));
+  const snap = await persist.read<SnapshotStore>(snapshotKey(hid));
   const ops = await opStore.load(hid);
-  mat.current = materialize(ops.filter(opFilter({ entities: base.entities }, ops)), base);
+  mat.current = materializeLocal(snap, ops);
 }
 
 /** 這台裝置的身分與 X25519 金鑰（封裝、解封裝用） */
