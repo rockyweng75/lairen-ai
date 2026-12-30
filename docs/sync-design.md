@@ -205,6 +205,7 @@ Android Keystore（不可匯出、不跟備份）── expo-secure-store：vaul
    - Android：套件名稱 `tw.lairen.app`、填入簽署憑證的 SHA-1
    - 網頁（選用）：已授權的 JavaScript 來源與重新導向 URI 填網頁版網址
 4. 把用戶端 ID 填到 `app/app.json` → `expo.extra.google`（`androidClientId`、`webClientId`），重新建置；開發時改完要用 `npx expo start -c` 清快取。網頁版也可以在建置時用環境變數 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` 提供（app.json 有填時以 app.json 為準；e2e `drive.web.js` 用這個）
+5. 常見錯誤：「已封鎖存取」`access_denied` → 同意畫面加測試使用者（使用者類型要「外部」）；「這個應用程式未經 Google 驗證」→ 按「進階 → 前往」，權限頁要勾選雲端硬碟；`invalid_request`（Custom URI scheme）→ Android 用戶端進階設定開啟自訂 URI 配置；`invalid_client`／`redirect_uri_mismatch` → 用戶端類型、套件名稱或 SHA-1 不符。App 會在登入畫面顯示 Google 回傳的錯誤
 
 ### B. 家裡自架（同步中繼）
 

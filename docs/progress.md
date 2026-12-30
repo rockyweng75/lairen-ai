@@ -1324,3 +1324,10 @@
 ## 2026-12-29 隱私權政策 1.2.12
 - 擁有者決定：「讓手機 AI 使用來人」存取紀錄的呼叫者改寫「手機 AI」（Android 不提供呼叫者，程式本來就這樣記）；3.15 與設定頁 /phone-ai 說明同步修改
 - 小版號，不觸發重新同意；`legal.test.ts` 版本改 1.2.12
+
+## 2026-12-30 修正：Android 無法登入 Google（雲端硬碟同步）
+- 原因：Android 用授權碼流程，expo-auth-session 的 Google hook 在 effect 裡換權杖，但 `promptAsync` 回傳的是換之前的結果（沒有 `authentication`），所以 Android 一律拿不到權杖；網頁版是隱含流程直接帶權杖，e2e 沒抓到
+- 修正：`shouldAutoExchangeCode: false`，由 `googleSignInResult.ts`（純函式）用 code＋PKCE 自己換；Google 回錯誤（access_denied 等）時顯示原因，不再當成取消
+- 驗證：`googleSignInResult.test.ts` 5 項、app 750 項、tsc；e2e drive.web.js 通過
+- 擁有者除錯紀錄：「已封鎖存取 access_denied」→ OAuth 同意畫面加測試使用者；「未經 Google 驗證」→ 進階 → 前往，並勾選雲端硬碟權限
+- 需實機：Android 登入 Google、建立資料夾、家人加入、隔天自動換新權杖

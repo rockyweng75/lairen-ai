@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback } from 'react';
 import { Platform } from 'react-native';
+import { resolveGoogleResult, type GoogleAuthResult } from './googleSignInResult';
 import { readSecret, writeSecret } from './secrets';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -70,16 +71,23 @@ export function useGoogleSignIn() {
     iosClientId: ids.iosClientId || 'not-configured',
     scopes: DRIVE_SCOPES,
     extraParams: { access_type: 'offline', prompt: 'consent' },
+    // Android／iOS 拿到的是一次性 code：自己換（hook 自動交換的結果不會從 prompt 回傳，見 googleSignInResult.ts）
+    shouldAutoExchangeCode: false,
   });
   const signIn = useCallback(async (): Promise<string | null> => {
     if (!googleConfigured) throw new Error('尚未設定 Google 用戶端 ID（app.json → extra.google）');
     const res = await prompt();
-    if (res.type !== 'success') return null;
-    const auth = res.authentication;
-    if (!auth?.accessToken) throw new Error('Google 沒有回傳存取權杖');
+    const auth = await resolveGoogleResult(res as GoogleAuthResult, async (code) => {
+      const t = await AuthSession.exchangeCodeAsync(
+        { clientId, code, redirectUri: request?.redirectUri ?? '', extraParams: { code_verifier: request?.codeVerifier ?? '' } },
+        discovery,
+      );
+      return { accessToken: t.accessToken, expiresIn: t.expiresIn, refreshToken: t.refreshToken ?? null };
+    });
+    if (!auth) return null;
     const email = await fetchEmail(auth.accessToken);
     await writeSecret(KEY, { accessToken: auth.accessToken, expiresAt: Date.now() + (auth.expiresIn ?? 3600) * 1000, refreshToken: auth.refreshToken ?? null, clientId, email } satisfies Stored);
     return email ?? '';
-  }, [prompt]);
+  }, [prompt, request]);
   return { ready: !!request && googleConfigured, configured: googleConfigured, signIn };
 }

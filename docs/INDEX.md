@@ -104,7 +104,7 @@
 - L447 16. 讓手機 AI 使用來人（issue 111，Android AppFunctions；`@home/shared` `ai/appFunctions.ts`、`app/src/data/appFunctions.ts`、`app/src/features/PhoneAiSync.tsx`）
 - L461 17. 可疑權限健檢（#292，`@home/shared` `ai/phoneSecurity.ts`、`app/src/data/phoneSecurity.ts`、`app/src/features/SecurityCheckCard.tsx`、原生 `app/modules/expo-phone-settings`）
 
-## docs/sync-design.md（34 KB，264 行）
+## docs/sync-design.md（34 KB，265 行）
 
 - L6 1. 核心原則
 - L13 2. 變更紀錄（Op）
@@ -120,12 +120,12 @@
   - L172 4.7 裝置身分金鑰與 v3 封裝（#59「最高」，需統籌確認）
 - L179 5. 三種管道
   - L181 A. 共用雲端資料夾（Google 雲端硬碟）
-  - L209 B. 家裡自架（同步中繼）
-  - L220 C. 同網路直連
-- L227 6. 對既有程式的影響
-- L237 7. 實作順序（取代原 M2 之前插入）
-- L247 8. 實作狀態（2026-11-13）
-- L261 9. 待確認
+  - L210 B. 家裡自架（同步中繼）
+  - L221 C. 同網路直連
+- L228 6. 對既有程式的影響
+- L238 7. 實作順序（取代原 M2 之前插入）
+- L248 8. 實作狀態（2026-11-13）
+- L262 9. 待確認
 
 ## docs/handoff.md（70 KB，599 行）
 
@@ -175,7 +175,7 @@
   - L128 公開 JSON
   - L137 擁有者操作
 
-## docs/progress.md（194 KB，1327 行）
+## docs/progress.md（195 KB，1334 行）
 
 - L5 回報問題與日誌蒐集（#86，需統籌確認）
 - L20 生活資訊：請求逾時、逐一更新卡片、不擋啟動（#87）
@@ -326,3 +326,4 @@
 - L1311 2026-12-28 #111-B 讓手機 AI 使用來人（原生殼）
 - L1319 2026-12-28 修正：桌面小工具顯示被移除裝置之後的紀錄
 - L1324 2026-12-29 隱私權政策 1.2.12
+- L1328 2026-12-30 修正：Android 無法登入 Google（雲端硬碟同步）
