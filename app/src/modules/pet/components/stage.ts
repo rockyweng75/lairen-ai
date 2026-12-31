@@ -1,5 +1,6 @@
 import { PET_FURN_USES, PET_FURN_HABITS, PET_FURN_TRICKS, PET_BALLS, PET_FACE_MOTIONS, PET_HABIT_MOTIONS, PET_MOTIONS, PET_WEATHER_MOTIONS, PET_PERSONA_IDLE, PET_PERSONA_MOTIONS, PET_PERSONA_FAVORITES, PET_PART_OPTIONS, PET_PROPS, petPersonaLikeAcc, petPersonaLikeProp, petFavoriteFood, petPersona, type PetPersona, type PetFace, type PetParts, type PetScene, type PetWeatherMood, type PetReactKind, type PetRoutine, type PetFestival } from '@home/shared';
 import { petColors } from '../../../theme/tokens';
+import liveArt from './petLiveArt.json';
 import { PET_STAGE_HTML } from './stageHtml';
 
 /** 舞台的初始資料（寵物、背景、外觀狀態）；互動與動作只在這台裝置播放、不同步 */
@@ -87,13 +88,31 @@ export function personaFavLines(p: PetPersona): { acc: Record<string, string>; p
   };
 }
 
-/** 注入顏色（tokens）與初始資料後的舞台 HTML */
+/** 現畫的寵物要的繪圖程式（私有，建置時才有；scripts/gen-pet-art.js）。沒有就是空字串，舞台改用 SVG 畫 */
+export function petLiveArt(habit: string, art: { files: Record<string, string>; of: Record<string, string[]> } = liveArt): string {
+  const need = Object.prototype.hasOwnProperty.call(art.of, habit) ? art.of[habit] : [];
+  return need.map((f) => art.files[f]).join('\n');
+}
+/** 換成別種動物、朋友來玩時，把還沒給過的繪圖程式跟指令一起送進舞台 */
+export function petArtSender(first: string, all?: Parameters<typeof petLiveArt>[1]): (cmd: PetStageCmd) => PetStageCmd & { art?: string } {
+  const sent = new Set([first]);
+  return (cmd) => {
+    const habit = (cmd.type === 'update' || cmd.type === 'friend') ? cmd.parts?.habit : undefined;
+    if (!habit || sent.has(habit)) return cmd;
+    sent.add(habit); const art = petLiveArt(habit, all); return art ? { ...cmd, art } : cmd;
+  };
+}
+/** 手機的舞台用這個網址當來源（不會真的連線）：有來源才能把畫好的動作存在裝置上 */
+export const PET_STAGE_ORIGIN = 'https://pet.invalid/';
+
+/** 注入顏色（tokens）、初始資料與繪圖程式後的舞台 HTML */
 export function stageHtml(init: PetStageInit): string {
   const persona = petPersona(init.petId);
   const data = { ...init, motions: PET_MOTIONS, faceMotions: PET_FACE_MOTIONS, habits: PET_HABIT_MOTIONS[init.parts.habit], favorite: petFavoriteFood(init.petId), balls: PET_BALLS, weatherMotions: PET_WEATHER_MOTIONS, personaIdle: PET_PERSONA_IDLE[persona], personaMotions: PET_PERSONA_MOTIONS[persona], personaFav: personaFavLines(persona), furnUses: PET_FURN_USES, furnHabits: PET_FURN_HABITS, furnTricks: PET_FURN_TRICKS };
   // </script> 不可能出現在資料裡（都是選項值），仍保險起見跳脫 <
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
-  return PET_STAGE_HTML.replace('__PET_COLORS__', json(petColors)).replace('__PET_INIT__', json(data));
+  // 用函式取代：繪圖程式裡有 $，直接給字串會被當成取代的記號
+  return PET_STAGE_HTML.replace('__PET_COLORS__', () => json(petColors)).replace('__PET_INIT__', () => json(data)).replace('__PET_ART__', () => petLiveArt(init.parts.habit));
 }
 
 export function parseStageEvent(raw: unknown): PetStageEvent | null {

@@ -72,8 +72,9 @@
     "gen:brand": "node scripts/brand-assets.js",
     "gen:legal": "node scripts/gen-legal.js",
     "gen:licenses": "node scripts/gen-licenses.js --report",
-    "postinstall": "node scripts/gen-licenses.js",
-    "gen:pet-stage": "node scripts/gen-pet-stage.js"
+    "postinstall": "node scripts/gen-licenses.js && node scripts/gen-pet-art.js",
+    "gen:pet-stage": "node scripts/gen-pet-stage.js",
+    "gen:pet-art": "node scripts/gen-pet-art.js"
   },
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",

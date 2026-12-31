@@ -755,6 +755,14 @@
   - 天氣：雨有地面倒影（中景、近景翻轉淡出）、水窪與漣漪；雪有積雪、草地與沙灘變雪地；室內雨雪只在窗外；星星、窗燈、招牌、浪花、燈塔是 CSS 動畫，減少動態效果時停止
   - 球的地面物理：沙灘最不彈、滾不遠，紅磚接近木地板
 - 作圖：全部程式產生 SVG（`petArt.ts`），顏色在 design/tokens.json `pet` 區段；舞台是 WebView（網頁版 iframe sandbox）跑 `app/pet-stage/engine.js`，`npm run gen:pet-stage -w app` 產生內嵌 HTML；不連網、不推播
+- **現畫的寵物（code-art）**：舞台上的寵物改由私有的 `rockyweng75/code-art` 畫好每一格再播，SVG 是退路
+  - 公開的只有三樣：播放器與對照表 `app/pet-stage/player.js`、接法 `app/pet-stage/live.js`、版本 `app/pet-stage/art-ref.json`。**繪圖核心與動物資料不可提交**（`app/pet-art/`、`petLiveArt.json` 都在 .gitignore，`petLive.test.ts` 會檢查）
+  - `npm run gen:pet-art -w app -- --from <code-art 資料夾>` 取得私有檔；postinstall 會產生空的 `petLiveArt.json`。沒有私有檔、畫不出來或等超過 12 秒，就用 `petArt.ts` 的 SVG
+  - 換版本：`--from … --update-player` → `npm run gen:pet-stage -w app` → 更新 `art-ref.json` 的 commit，三個一起提交
+  - 分工：動作照 `petLiveWant` 挑（12 種動物都對得到），傢俱動作照 code-art 的規範；走路路徑、上下傢俱的高度、手、食物、球、特效仍由 `engine.js` 算，位置跟著現畫的頭與身體
+  - 配件和 SVG 共用 `petAccSvg`。毛色、花紋、部位由 code-art 的對照表換成牠的特徵
+  - 畫好的動作存在裝置（舞台自己的 IndexedDB `pet-live`，只留最近 3 種外型），不進變更紀錄、不同步
+  - 還是 SVG 的：今天頁與清單縮圖、自訂預覽、日記卡、合照、桌面小工具
 - **帶寵物出門**（`/pet-ar`，屬於 pet 模組）：相機畫面疊上寵物（不用 ARCore；舞台 `ar` 模式只畫寵物、背景透明），手機轉動（DeviceMotion，鏡頭方向向量算方位與仰角）時寵物留在點下的位置；相機畫面不上傳
   - **PetWalk**：Id、MemberId、Date（台北）、Steps（整數 0–50000）、Minutes（1–600）、Meters（選填，整數 0–100000，#284；舊紀錄沒有、舊版 App 忽略）；`recordPetWalk`（要先領養；日期不可在未來；Toast 復原 `deletePetWalk`）
   - 散步經驗值：每 1000 步 10 點、每天最多 30 點（不受每日 200 上限以外的規則影響，連續加成照算）；**只信任作者本人**（MemberId＝建立者才算）

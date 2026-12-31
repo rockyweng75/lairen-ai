@@ -114,6 +114,26 @@ jobs:
           (cd dist && zip -qr "$GITHUB_WORKSPACE/lairen-ai-web.zip" .)
           rm -rf dist
 
+      # 電子寵物的繪圖核心與動物資料放在私有的 code-art，只在這時候取來、只放進 APK（上面的網頁版不帶）。
+      # 沒設定 Secret PET_ART_KEY（code-art 的唯讀 deploy key）就略過，寵物用 SVG 畫。步驟見 docs/apk.md §4
+      - name: 取得寵物的繪圖核心（私有）
+        env:
+          KEY: ${{ secrets.PET_ART_KEY }}
+          TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::沒有設定 PET_ART_KEY，這次的寵物用 SVG 畫"; exit 0; fi
+          repo=$(node -p 'require("./app/pet-stage/art-ref.json").repo'); ref=$(node -p 'require("./app/pet-stage/art-ref.json").ref')
+          dir="$RUNNER_TEMP/code-art"; key="$RUNNER_TEMP/pet-art-key"; hosts="$RUNNER_TEMP/pet-art-hosts"
+          (umask 077; printf '%s\n' "$KEY" > "$key"); unset KEY
+          trap 'rm -rf "$key" "$dir"' EXIT
+          # github.com 的主機金鑰用 HTTPS 向 GitHub 查，不直接相信第一次連線的回應
+          GH_TOKEN="$TOKEN" gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$hosts"; unset TOKEN
+          git init -q "$dir"
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$hosts -o StrictHostKeyChecking=yes" git -C "$dir" fetch -q --depth 1 "git@github.com:$repo.git" "$ref"
+          git -C "$dir" checkout -q FETCH_HEAD
+          (cd "$dir" && npm ci --no-audit --no-fund)
+          npm run gen:pet-art -w app -- --from "$dir"
+
       - name: expo prebuild
         working-directory: app
         env:

@@ -1324,3 +1324,10 @@
 ## 2026-12-29 隱私權政策 1.2.12
 - 擁有者決定：「讓手機 AI 使用來人」存取紀錄的呼叫者改寫「手機 AI」（Android 不提供呼叫者，程式本來就這樣記）；3.15 與設定頁 /phone-ai 說明同步修改
 - 小版號，不觸發重新同意；`legal.test.ts` 版本改 1.2.12
+
+## 2026-12-31 舞台寵物改用 code-art 現畫
+- 擁有者決定：公開 repo 只放播放器、對照表與接法，繪圖核心建置 APK 時才從私有的 code-art 取得；直接取代舞台上的 SVG 寵物，沒有核心時退回 SVG
+- 新增 `pet-stage/live.js`（舞台動作 → 現畫動作、配件對位、裝置上的存檔）、`pet-stage/player.js`（code-art 產生）、`pet-stage/art-ref.json`（固定版本）、`scripts/gen-pet-art.js`；`petArt.ts` 把配件抽成 `petAccSvg` 共用，SVG 畫出來的和之前相同
+- `android-apk.yml` 多一步「取得寵物的繪圖核心」（Secret `PET_ART_KEY`，沒設就略過）；網頁版不帶
+- 測試：`petLive.test.ts`（公開 repo 沒有核心、12 種動物都對得到、互動與傢俱的規則）；用瀏覽器截圖檢查 12 種動物、配件、互動、彈跳床、朋友來玩
+- 量到：一格約 0.3 秒、第一格約 0.5 秒（雲端電腦）；手機未實測

@@ -68,3 +68,16 @@
 4. 之後每次手動打包，APK 都發布到 `lairen-ai-releases`；兩個沒設齊時自動改發布到本 repo（打包紀錄會出現警告）
 - 公開 Release 只放 APK 與 commit 編號、打包時間，不含原始碼或執行紀錄連結
 - 雲端 session 回報載點前先確認：`gh api repos/rockyweng75/lairen-ai-releases/releases/tags/debug-latest`（公開 repo 不需權限）
+
+## 4. 擁有者：讓 APK 用現畫的寵物（只要設一次）
+繪圖核心在私有的 `code-art`，建置時用一把**只能讀、只能用在這個 repo** 的鑰匙（deploy key）去取。沒設定也能打包，寵物用原本的 SVG。
+1. 在自己的電腦產生一對鑰匙（不要設密碼）：
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "lairen-ai pet art" -f pet-art-key
+   ```
+2. `code-art` repo → Settings → Deploy keys → Add deploy key：貼上 `pet-art-key.pub` 的內容，**不要**勾 Allow write access
+3. `lairen-ai` repo → Settings → Secrets and variables → Actions → New repository secret：名稱 `PET_ART_KEY`，貼上 `pet-art-key` 的全部內容（含開頭與結尾兩行）
+4. 刪掉電腦上的兩個檔案。鑰匙不要貼到聊天、issue 或 repo 裡
+- 確認：打包紀錄「取得寵物的繪圖核心」出現「寵物用現畫的」
+- 要停用：刪掉 code-art 的那把 Deploy key，或刪掉 Secret
+- APK 裡會有混淆過的核心，花工夫拆得開；網頁版 `lairen-ai-web.zip` 不帶

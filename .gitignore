@@ -35,3 +35,7 @@ relay/data/
 
 # 開放原始碼授權清單：app 的 postinstall 產生（#90），不提交
 app/src/data/legal/licenses.json
+
+# 電子寵物的繪圖核心與動物資料（私有的 code-art）：建置時才放進來，不可提交到這個公開的 repo
+app/pet-art/
+app/src/modules/pet/components/petLiveArt.json
